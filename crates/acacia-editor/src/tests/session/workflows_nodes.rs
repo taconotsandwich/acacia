@@ -233,3 +233,62 @@ fn a_hierarchy_command_that_changes_a_node_reports_the_change() {
         assert_ne!(session.snapshot().nodes, before, "{message}");
     }
 }
+
+#[test]
+fn a_command_that_needs_one_fact_of_the_session_builds_no_snapshot() {
+    type Command = fn(&mut EditorSession, &[String; 3]) -> EditorCommandResult;
+    let commands: [(&str, Command); 19] = [
+        ("select for context", |session, [a, ..]| {
+            session.select_node_for_context(a)
+        }),
+        ("add to the selection", |session, [_, b, _]| {
+            session.select_viewport_pick(Some(b), true)
+        }),
+        ("move", |session, [a, _, c]| {
+            session.move_node(a, c, crate::state::DropPosition::After)
+        }),
+        ("reorder", |session, [a, ..]| session.reorder_node(a, 0)),
+        ("reparent", |session, [a, b, _]| session.reparent_node(b, Some(a))),
+        ("mark reparent source", |session, _| session.mark_reparent_source()),
+        ("reparent the marked node", |session, _| {
+            session.move_marked_node_into_selected()
+        }),
+        ("rename the selected node", |session, _| {
+            session.rename_selected_node("New")
+        }),
+        ("flush the inspector", |session, _| {
+            session.flush_selected_node_inspector("New", "0, 0, 0", "0, 0, 0, 1", "1, 1, 1")
+        }),
+        ("duplicate the selected node", |session, _| {
+            session.duplicate_selected_node()
+        }),
+        ("duplicate the selection", |session, _| {
+            session.duplicate_node_selection()
+        }),
+        ("delete the selected node", |session, _| session.delete_selected_node()),
+        ("delete the selection", |session, _| session.delete_node_selection()),
+        ("delete keeping children", |session, [a, ..]| {
+            session.delete_node_keeping_children(a)
+        }),
+        ("delete nothing", |session, _| session.delete_nodes(&[])),
+        ("open the selected asset", |session, _| session.open_selected_asset()),
+        ("delete the selected asset", |session, _| {
+            session.delete_selected_asset()
+        }),
+        ("instantiate the selected asset", |session, _| {
+            session.instantiate_selected_node_asset()
+        }),
+        ("create an asset folder", |session, _| {
+            session.create_and_select_asset_folder()
+        }),
+    ];
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, nodes) = with_three_nodes(&temp.path().join("sample-project"));
+    for (name, command) in commands {
+        let builds = EditorSession::snapshot_builds();
+
+        let result = command(&mut session, &nodes);
+
+        assert_eq!(EditorSession::snapshot_builds(), builds, "{name}: {result:?}");
+    }
+}

@@ -72,11 +72,10 @@ pub(crate) fn unique_project_asset_path(state: &EditorState, path: &str) -> Resu
         .and_then(|folder| folder.to_str())
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(path.clone()))?;
     let project_dir = open_project_dir_from_state(state)?;
-    let assets = state.snapshot().assets;
     for index in 0..=u32::MAX {
         let suffix = if index == 0 { String::new() } else { format!("-{index}") };
         let relative = format!("{folder}/{stem}{suffix}.{extension}");
-        if assets.iter().any(|asset| asset.path == relative) {
+        if state.assets().iter().any(|asset| asset.path == relative) {
             continue;
         }
         match std::fs::symlink_metadata(project_dir.join(&relative)) {

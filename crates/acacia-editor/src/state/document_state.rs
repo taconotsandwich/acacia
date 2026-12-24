@@ -279,6 +279,11 @@ impl EditorState {
         self.world_document.as_ref().map(|document| document.id)
     }
 
+    /// Whether the asset registry differs from the one last saved.
+    pub(crate) fn has_unsaved_asset_changes(&self) -> bool {
+        self.assets != self.saved_assets
+    }
+
     pub fn has_unsaved_world_changes(&self) -> bool {
         self.nodes != self.saved_nodes
     }

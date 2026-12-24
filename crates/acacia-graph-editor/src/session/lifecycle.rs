@@ -229,7 +229,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// a non-Graph asset closes the active authoring session; it does not expose
     /// a mutation API for compiled runtime assets.
     pub fn sync_selected_graph(&mut self) -> EditorCommandResult {
-        let selected = self.editor().editor_state().snapshot().selected_asset_id;
+        let selected = self.editor().editor_state().selected_asset_id().to_owned();
         match self.sync_graph_for_selected_asset(&selected) {
             Ok(true) => EditorCommandResult::succeeded(
                 format!("Synchronized Graph asset {selected}."),
@@ -356,7 +356,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// its exact-byte conflict check until the user explicitly reloads or fixes
     /// the source.
     pub(super) fn sync_graph_session_after_assets_changed(&mut self) {
-        let selected = self.editor().editor_state().snapshot().selected_asset_id;
+        let selected = self.editor().editor_state().selected_asset_id().to_owned();
         if let Err(error) = self.sync_graph_for_selected_asset(&selected) {
             self.editor_mut().edit_context().state().report_warn(
                 format!("Graph session could not synchronize after asset refresh: {error}"),
@@ -370,7 +370,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return;
         };
         if self.graph().sessions.is_empty() {
-            let selected = self.editor().editor_state().snapshot().selected_asset_id;
+            let selected = self.editor().editor_state().selected_asset_id().to_owned();
             let selected_id = selected.parse().ok();
             if selected_id.is_some_and(|id| replay.affected_asset_ids.contains(&id))
                 && let Err(error) = self.sync_graph_for_selected_asset(&selected)

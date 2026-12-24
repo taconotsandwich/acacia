@@ -9,16 +9,17 @@ pub enum WorldAssetTarget<'a> {
 
 impl EditorSession {
     pub fn instantiate_selected_node_asset(&mut self) -> EditorCommandResult {
-        let snapshot = self.snapshot();
-        if !snapshot
-            .assets
-            .iter()
-            .any(|asset| asset.id == snapshot.selected_asset_id && crate::authoring_source::is_node_asset(asset))
-        {
+        let state = &self.workspace.state;
+        let Some(asset) = state
+            .selected_asset()
+            .filter(|asset| crate::authoring_source::is_node_asset(asset))
+        else {
             return EditorCommandResult::no_op("Select a node asset to instantiate.", "world", Vec::new());
-        }
-        let parent = (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id.as_str());
-        self.drop_asset_into_world(&snapshot.selected_asset_id, WorldAssetTarget::Hierarchy { parent })
+        };
+        let asset = asset.id.clone();
+        let parent = state.selected_node_id().to_owned();
+        let parent = (!parent.is_empty()).then_some(parent.as_str());
+        self.drop_asset_into_world(&asset, WorldAssetTarget::Hierarchy { parent })
     }
 
     pub fn drop_asset_into_world(&mut self, asset_id: &str, target: WorldAssetTarget<'_>) -> EditorCommandResult {
@@ -95,13 +96,13 @@ impl EditorSession {
     }
 
     pub fn duplicate_node_selection(&mut self) -> EditorCommandResult {
-        let ids = self.snapshot().selected_node_ids;
+        let ids = self.selected_node_ids().to_vec();
         self.duplicate_nodes(&ids.iter().map(String::as_str).collect::<Vec<_>>())
             .0
     }
 
     pub fn delete_node_selection(&mut self) -> EditorCommandResult {
-        let ids = self.snapshot().selected_node_ids;
+        let ids = self.selected_node_ids().to_vec();
         self.delete_nodes(&ids.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
@@ -117,7 +118,7 @@ impl EditorSession {
         let base = crate::package::new_asset_template("primitive-mesh")
             .and_then(|provider| (provider.name)(self, shape))
             .unwrap_or_else(|| "Mesh".into());
-        let name = crate::project_paths::unique_asset_stem(&self.snapshot().assets, "meshes", &base);
+        let name = crate::project_paths::unique_asset_stem(self.assets(), "meshes", &base);
         self.create_primitive_mesh_node(shape, &name).0
     }
 

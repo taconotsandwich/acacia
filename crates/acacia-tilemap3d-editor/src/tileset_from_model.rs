@@ -20,25 +20,23 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
         "none" => StoredTileCollisionKind3D::None,
         _ => return Err("Collision must be box, mesh or none".into()),
     };
-    let snapshot = session.snapshot();
-    let selected = snapshot.selected_asset_id.as_str();
+    let assets = session.assets();
+    let selected = session.editor_state().selected_asset_id();
     if selected.is_empty() {
         return Err("Select an imported model asset first".into());
     }
     // An imported model is a top-level (no `#`) Mesh/Model entry that
     // carries a `<path>#node.acacia` sibling, the rule the editor host's
     // model thumbnails follow.
-    let instance_path = snapshot
-        .assets
+    let instance_path = assets
         .iter()
         .find(|asset| asset.id == selected)
         .filter(|asset| !asset.path.contains('#'))
         .filter(|asset| matches!(asset.kind.as_str(), "acacia.mesh.mesh" | "acacia.asset.model"))
         .map(|asset| format!("{}#node.acacia", asset.path))
-        .filter(|sibling| snapshot.assets.iter().any(|other| &other.path == sibling))
+        .filter(|sibling| assets.iter().any(|other| &other.path == sibling))
         .ok_or("Select an imported model with a node output")?;
-    let asset = snapshot
-        .assets
+    let asset = assets
         .iter()
         .find(|asset| asset.id == selected)
         .ok_or("The selected model is no longer available")?;

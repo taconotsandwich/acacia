@@ -234,7 +234,7 @@ impl EditorSession {
     }
 
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         if id.is_empty() {
             return self.duplicate_nodes(&[]).0;
         }
@@ -273,7 +273,7 @@ impl EditorSession {
     }
 
     pub fn delete_selected_node(&mut self) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         if id.is_empty() {
             return self.delete_nodes(&[]);
         }
@@ -406,7 +406,7 @@ impl EditorSession {
     }
 
     pub fn rename_selected_node(&mut self, name: &str) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         self.rename_node(&id, name)
     }
 

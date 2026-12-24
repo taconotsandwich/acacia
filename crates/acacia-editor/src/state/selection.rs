@@ -127,6 +127,11 @@ impl EditorState {
         }
     }
 
+    /// The folder the Assets panel shows; empty for the project's root.
+    pub(crate) fn asset_browser_folder(&self) -> &str {
+        &self.asset_browser_folder
+    }
+
     /// Scope the asset browser to `folder`. This is plain view-navigation state
     /// (not undoable): it only changes which folder/assets the panel displays.
     pub fn set_asset_browser_folder(&mut self, folder: &str) {
@@ -292,6 +297,11 @@ impl EditorState {
         &self.selected_node_ids
     }
 
+    /// The active node of the selection; empty when no node is selected.
+    pub fn selected_node_id(&self) -> &str {
+        &self.selected_node_id
+    }
+
     /// The node a viewport click on `picked` selects: the nearest of `picked`
     /// and its ancestors that a script or component marks as a selection
     /// base, so a click on a part selects the whole object. Once that base or
@@ -372,6 +382,11 @@ impl EditorState {
 
     pub fn inspector_debug(&self) -> bool {
         self.inspector_debug
+    }
+
+    /// The selected asset's id; empty when no asset is selected.
+    pub fn selected_asset_id(&self) -> &str {
+        &self.selected_asset_id
     }
 
     /// The asset entry for the active asset selection, or `None` when no asset is

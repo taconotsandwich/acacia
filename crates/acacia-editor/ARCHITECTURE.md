@@ -66,8 +66,8 @@ Package: `acacia-editor`. Zone: tooling.
    publishes, so a query after a command sees its effect.
 2. Before any host surface runs a route, `validate_request_spec` checks
    its api, its argument shape and that `EditorHost::serves` it.
-3. Readers take the snapshot by `Arc`, never a deep clone. Every publish raises the version, even
-   one equal to the last, so a Play step publishes only a snapshot that differs from the published one.
+3. Readers share the snapshot by `Arc`; a command reads ids, nodes and assets from `EditorState`.
+   Every publish raises the version, so a Play step publishes only a snapshot unlike the last one.
 4. A fresh `EditorTransactionId` is generated per undoable command; labels never correlate history.
    Selection history stores the ordered set of selected nodes, including changes that keep the active
    node. When Play ends its running nodes leave every stored selection, and a selection that lost its

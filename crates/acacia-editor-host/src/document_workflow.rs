@@ -63,7 +63,7 @@ impl DocumentWorkflow {
                 ..Default::default()
             };
         }
-        if session.snapshot().is_world_dirty {
+        if session.has_unsaved_world_changes() {
             self.pending = Some(intent);
             DocumentUpdate {
                 request: DocumentRequest::SaveChanges(intent),

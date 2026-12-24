@@ -48,24 +48,17 @@ fn fits(node: &Node, target: TrackTarget) -> bool {
 /// first one it can. Returns `None` for a scene with no such node, in which case
 /// the caller writes a placeholder slot id.
 pub(super) fn timeline_default_binding_target(state: &EditorState, target: TrackTarget) -> Option<String> {
-    let snapshot = state.snapshot();
-    if !snapshot.selected_node_id.is_empty()
-        && let Some(node) = snapshot.nodes.iter().find(|node| node.id == snapshot.selected_node_id)
-        && fits(node, target)
-    {
-        return Some(node.name.clone());
-    }
-    snapshot
-        .nodes
-        .iter()
-        .find(|node| fits(node, target))
+    state
+        .selected_node()
+        .filter(|node| fits(node, target))
+        .or_else(|| state.expanded_nodes().iter().find(|node| fits(node, target)))
         .map(|node| node.name.clone())
 }
 
 /// The scene's node names, for the panel's binding choices.
 pub(super) fn timeline_scene_nodes(state: &EditorState) -> TimelineSceneNodes {
     let mut nodes = TimelineSceneNodes::default();
-    for node in &state.snapshot().nodes {
+    for node in state.expanded_nodes() {
         nodes.all.push(node.name.clone());
         match node.dimension {
             NodeDimension::D2 => nodes.d2.push(node.name.clone()),
@@ -81,7 +74,7 @@ pub(super) fn timeline_scene_nodes(state: &EditorState) -> TimelineSceneNodes {
 /// same unique-name assumption the play-mode transform overlay relies on.
 pub(super) fn timeline_scene_transforms(state: &EditorState) -> TimelineSceneTransforms {
     let mut transforms = TimelineSceneTransforms::default();
-    for node in &state.snapshot().nodes {
+    for node in state.expanded_nodes() {
         if node.dimension == NodeDimension::D3 {
             transforms.d3.entry(node.name.clone()).or_insert_with(|| {
                 NodePose3D::new(

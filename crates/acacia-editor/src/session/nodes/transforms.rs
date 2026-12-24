@@ -113,7 +113,7 @@ impl EditorSession {
         rotation: &str,
         scale: &str,
     ) -> EditorCommandResult {
-        if self.snapshot().selected_node_id.is_empty() {
+        if self.workspace.state.selected_node_id().is_empty() {
             return EditorCommandResult::no_op("No selected node inspector to flush.", "inspector", vec![]);
         }
 
