@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color};
+use acacia_core::{Color, TextureRef};
 use acacia_ecs::Resource;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -143,11 +143,12 @@ pub struct GizmoMarker {
     pub _pad: u32,
 }
 
-/// Deferred world-space icon draw consumed by editor overlay systems.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Deferred world-space icon draw: a billboard of `texture`, `size_px`
+/// logical pixels across. The drawing calls record none for a nil texture.
+#[derive(Clone, Debug, PartialEq)]
 pub struct GizmoIconDraw {
     pub position: Vec3,
-    pub asset_id: AssetId,
+    pub texture: TextureRef,
     pub size_px: f32,
     pub color: Color,
     pub depth_mode: GizmoDepthMode,
@@ -192,7 +193,7 @@ impl Default for GizmoBatchTransform {
 }
 
 /// Collection of tessellated gizmo primitives ready for transformation or GPU upload.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GizmoPrimitiveBatch {
     pub segments: Vec<GizmoSegment>,
     pub triangles: Vec<GizmoTriangle>,
@@ -297,7 +298,7 @@ impl GizmoPrimitiveBatch {
         let opacity = transform.group.opacity.clamp(0.0, 1.0);
         self.icons.extend(other.icons.iter().map(|icon| GizmoIconDraw {
             position: matrix.transform_point3(icon.position),
-            asset_id: icon.asset_id,
+            texture: icon.texture,
             size_px: icon.size_px,
             color: Color::new(
                 icon.color.r * srgb_tint.r,

@@ -1,6 +1,7 @@
 use core::mem::size_of;
 
-use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane};
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane, TextureRef};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
@@ -10,6 +11,10 @@ use crate::{
     GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, RetainedGizmo2D, RetainedGizmo3D, pack_style_flags, unpack_cap,
     unpack_depth_mode_tag, unpack_is_2d, unpack_join, unpack_line_style, unpack_occluded_alpha,
 };
+
+fn icon_texture(name: &str) -> TextureRef {
+    texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name(name)))
+}
 
 #[test]
 fn pod_gpu_record_sizes_match_shader_layout() {
@@ -121,7 +126,7 @@ fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
     g3.axes(NodePose3D::IDENTITY, 1.0);
     g3.bezier(Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Z, 8, Color::WHITE);
     g3.marker(Vec3::ZERO, 12.0, GizmoMarkerShape::Diamond, Color::RED);
-    g3.icon(Vec3::Y, AssetId::from_stable_name("test://icon"), 24.0, Color::WHITE);
+    g3.icon(Vec3::Y, icon_texture("test://icon"), 24.0, Color::WHITE);
     g3.label(Vec3::Y, "probe", Color::WHITE, 12.0);
     assert!(g3.recorder.total_segments() > 50);
     assert!(g3.recorder.total_triangles() > 100);
@@ -243,12 +248,7 @@ fn gizmos_2d_is_empty_reflects_every_primitive_and_timed_bucket() {
 
     {
         let mut timed = g.with_duration(1.0);
-        timed.icon(
-            Vec2::ZERO,
-            AssetId::from_stable_name("test://timed-icon"),
-            16.0,
-            Color::WHITE,
-        );
+        timed.icon(Vec2::ZERO, icon_texture("test://timed-icon"), 16.0, Color::WHITE);
     }
     assert!(!g.recorder.is_empty());
     g.clear();
@@ -549,12 +549,13 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     );
     assert_eq!(marker_batch.markers.len(), 1);
 
-    let icon_id = AssetId::from_stable_name("test://gizmo-gizmo-icon");
+    let icon = icon_texture("test://gizmo-gizmo-icon");
     let icon_batch = assert_matches_immediate(
-        |a| a.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
-        |g| g.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
+        |a| a.icon(Vec3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
+        |g| g.icon(Vec3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
     );
     assert_eq!(icon_batch.icons.len(), 1);
+    assert_eq!(icon_batch.icons[0].texture, icon);
 
     let label_batch = assert_matches_immediate(
         |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
@@ -658,7 +659,7 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
 
 #[test]
 fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
-    let icon_id = AssetId::from_stable_name("test://gizmo-gizmo-2d-icon");
+    let icon = icon_texture("test://gizmo-gizmo-2d-icon");
     let poly = [Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)];
     let pose = NodePose2D::new(Vec2::new(3.0, -1.0), 0.25, Vec2::ONE);
 
@@ -676,7 +677,7 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
         s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
-        s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
+        s.icon(Vec2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
         s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
         s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
@@ -698,7 +699,7 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
         s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
-        s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
+        s.icon(Vec2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
         s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
         s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
@@ -749,4 +750,49 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
     assert_eq!(out3.segments.len(), 2);
     assert_eq!(unpack_join(out3.segments[0].style_flags), GizmoLineJoin::Bevel);
     assert_eq!(unpack_join(out3.segments[1].style_flags), GizmoLineJoin::Miter);
+}
+
+#[test]
+fn an_icon_takes_every_texture_kind_and_a_nil_texture_records_nothing() {
+    let id = AssetId::from_stable_name("test://icon-kinds");
+    let textures = [
+        texture_ref_from_parts(TextureRefParts::Asset(id)),
+        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
+        texture_ref_from_parts(TextureRefParts::Runtime(0x0000_0002_0000_0005)),
+        texture_ref_from_parts(TextureRefParts::Render(0x0000_0003_0000_0006)),
+    ];
+
+    let mut g3 = Gizmos3D::new();
+    let mut retained3 = RetainedGizmo3D::new();
+    let mut g2 = Gizmos2D::new();
+    let mut retained2 = RetainedGizmo2D::new();
+    for texture in textures.into_iter().chain([TextureRef::nil()]) {
+        g3.icon(Vec3::Y, texture, 24.0, Color::WHITE);
+        retained3.icon(Vec3::Y, texture, 24.0, Color::WHITE);
+        g2.icon(Vec2::X, texture, 24.0, Color::WHITE);
+        retained2.icon(Vec2::X, texture, 24.0, Color::WHITE);
+    }
+
+    let mut batch3 = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch3);
+    let mut batch2 = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut batch2);
+    for icons in [
+        &batch3.icons,
+        &retained3.batch.icons,
+        &batch2.icons,
+        &retained2.batch.icons,
+    ] {
+        let recorded: Vec<TextureRef> = icons.iter().map(|icon| icon.texture).collect();
+        assert_eq!(recorded, textures);
+    }
+
+    let mut nil_only = Gizmos3D::new();
+    nil_only
+        .with_duration(1.0)
+        .icon(Vec3::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
+    assert!(nil_only.recorder.is_empty());
+    let mut nil_retained = RetainedGizmo2D::new();
+    nil_retained.icon(Vec2::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
+    assert!(nil_retained.is_empty());
 }

@@ -1,7 +1,5 @@
-use acacia_core::engine::{
-    TextureRefParts, asset_id_as_bytes, asset_id_from_bytes, texture_ref_from_parts, texture_ref_parts,
-};
-use acacia_core::{AssetId, ComponentTypeId, Entity, TextureRef};
+use acacia_core::engine::{asset_id_as_bytes, asset_id_from_bytes, texture_ref_from_wire, texture_ref_to_wire};
+use acacia_core::{ComponentTypeId, Entity, TextureRef};
 use acacia_ffi_abi::In;
 use glam::{Quat, Vec2, Vec3};
 
@@ -144,23 +142,9 @@ impl From<FfiGCHandle> for GCHandle {
 
 // --- TextureRef ---
 
-// The `kind` byte of each `TextureRef` form in a `FfiTextureRef`, the values
-// of C# `TextureKind` with 0 for the empty reference.
-const TEXTURE_KIND_EMPTY: u8 = 0;
-const TEXTURE_KIND_ASSET: u8 = 1;
-const TEXTURE_KIND_RENDER_ASSET: u8 = 2;
-const TEXTURE_KIND_RUNTIME: u8 = 3;
-const TEXTURE_KIND_RENDER: u8 = 4;
-
 impl From<TextureRef> for FfiTextureRef {
     fn from(texture: TextureRef) -> Self {
-        let (kind, handle, asset_id) = match texture_ref_parts(texture) {
-            TextureRefParts::Nil => (TEXTURE_KIND_EMPTY, 0, AssetId::NIL),
-            TextureRefParts::Asset(id) => (TEXTURE_KIND_ASSET, 0, id),
-            TextureRefParts::RenderAsset(id) => (TEXTURE_KIND_RENDER_ASSET, 0, id),
-            TextureRefParts::Runtime(bits) => (TEXTURE_KIND_RUNTIME, bits, AssetId::NIL),
-            TextureRefParts::Render(bits) => (TEXTURE_KIND_RENDER, bits, AssetId::NIL),
-        };
+        let (kind, handle, asset_id) = texture_ref_to_wire(texture);
         FfiTextureRef {
             kind,
             _pad: [0; 7],
@@ -172,37 +156,14 @@ impl From<TextureRef> for FfiTextureRef {
 
 /// Decode the texture reference a script passed as `arg`.
 ///
-/// The bytes come from a script, so every field a kind does not use must be
-/// zero: an asset kind carries a non-nil id and no handle, a runtime or
-/// render kind a non-zero handle and a nil id, and the empty kind neither.
-/// Anything else, an unknown kind among it, records the reason and fails
-/// with [`StatusCode::InvalidArgument`]. Whether the texture exists is the
-/// host consumer's check, when it resolves the reference.
+/// The fields are checked as `texture_ref_from_wire` checks them, so an
+/// unknown kind or a field the kind does not use records the reason and
+/// fails with [`StatusCode::InvalidArgument`]. Whether the texture exists is
+/// the host consumer's check, when it resolves the reference.
 pub fn texture_ref(arg: &'static str, value: In<'_, FfiTextureRef>) -> Result<TextureRef, StatusCode> {
     let value = acacia_ffi_abi::required(value).map_err(|err| report(arg, err))?;
-    let id = asset_id_from_bytes(value.asset_id);
-    let parts = match value.kind {
-        TEXTURE_KIND_EMPTY if value.handle == 0 && id == AssetId::NIL => TextureRefParts::Nil,
-        TEXTURE_KIND_EMPTY => return invalid_arg(&format!("{arg}: an empty texture carries no handle or id")),
-        TEXTURE_KIND_ASSET | TEXTURE_KIND_RENDER_ASSET if value.handle != 0 => {
-            return invalid_arg(&format!("{arg}: a texture asset carries no handle"));
-        }
-        TEXTURE_KIND_ASSET | TEXTURE_KIND_RENDER_ASSET if id == AssetId::NIL => {
-            return invalid_arg(&format!("{arg}: a texture asset needs a non-nil id"));
-        }
-        TEXTURE_KIND_ASSET => TextureRefParts::Asset(id),
-        TEXTURE_KIND_RENDER_ASSET => TextureRefParts::RenderAsset(id),
-        TEXTURE_KIND_RUNTIME | TEXTURE_KIND_RENDER if value.handle == 0 => {
-            return invalid_arg(&format!("{arg}: a runtime or render texture needs a non-zero handle"));
-        }
-        TEXTURE_KIND_RUNTIME | TEXTURE_KIND_RENDER if id != AssetId::NIL => {
-            return invalid_arg(&format!("{arg}: a runtime or render texture carries no asset id"));
-        }
-        TEXTURE_KIND_RUNTIME => TextureRefParts::Runtime(value.handle),
-        TEXTURE_KIND_RENDER => TextureRefParts::Render(value.handle),
-        kind => return invalid_arg(&format!("{arg}: {kind} is not a texture kind")),
-    };
-    Ok(texture_ref_from_parts(parts))
+    texture_ref_from_wire(value.kind, value.handle, asset_id_from_bytes(value.asset_id))
+        .or_else(|err| invalid_arg(&format!("{arg}: {err}")))
 }
 
 #[cfg(test)]

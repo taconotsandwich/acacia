@@ -164,8 +164,9 @@ public static class Gizmos3D
     public static void MeshFilled(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, Color color) =>
         Writer.WriteMesh3D(vertices, indices, filled: true, color);
 
-    public static void Icon(Vector3 position, AssetId assetId, float sizePx, Color tint) =>
-        Writer.WriteIcon(position, assetId, sizePx, tint);
+    /// <summary>Record an icon billboard of <paramref name="texture"/>; an empty texture records nothing.</summary>
+    public static void Icon(Vector3 position, TextureRef texture, float sizePx, Color tint) =>
+        Writer.WriteIcon(position, texture, sizePx, tint);
 
     public static void Label(Vector3 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(position, text, fontSizePx, color);

@@ -1,4 +1,5 @@
-use acacia_core::{AssetId, Color, NodePose3D};
+use acacia_core::engine::{TextureRefParts, TextureRefWireError, asset_id_as_bytes, texture_ref_from_parts};
+use acacia_core::{AssetId, Color, NodePose3D, TextureRef};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::{
@@ -9,7 +10,7 @@ use crate::{
 
 #[test]
 fn binary_stream_roundtrip_3d_and_2d() {
-    let icon_id = AssetId::from_stable_name("test://gizmo/icon");
+    let icon = texture_ref_from_parts(TextureRefParts::Asset(AssetId::from_stable_name("test://gizmo/icon")));
     let mut enc3 = GizmoCommandEncoder::new(false);
     enc3.push_style(
         GizmoStyle::default()
@@ -24,7 +25,7 @@ fn binary_stream_roundtrip_3d_and_2d() {
     enc3.line_3d(Vec3::ZERO, Vec3::X, Color::RED);
     enc3.box_3d(NodePose3D::IDENTITY, Vec3::ONE, false, Color::GREEN);
     enc3.sphere_3d(Vec3::ZERO, 1.0, true, Color::BLUE);
-    enc3.icon(Vec3::ZERO, icon_id, 20.0, Color::WHITE);
+    enc3.icon(Vec3::ZERO, icon, 20.0, Color::WHITE);
     enc3.label(Vec3::Y, "nav_node", 14.0, Color::WHITE);
     enc3.pop_matrix();
     enc3.pop_style();
@@ -36,7 +37,7 @@ fn binary_stream_roundtrip_3d_and_2d() {
     assert!(batch3.segments.len() >= 13);
     assert!(!batch3.triangles.is_empty());
     assert_eq!(batch3.icons.len(), 1);
-    assert_eq!(batch3.icons[0].asset_id, icon_id);
+    assert_eq!(batch3.icons[0].texture, icon);
     assert_eq!(batch3.labels.len(), 1);
     assert_eq!(batch3.labels[0].text, "nav_node");
     assert_eq!(batch3.labels[0].font_size_px, 14.0);
@@ -221,4 +222,108 @@ fn decoder_accepts_grid_2d_opcode() {
         assert!((8.0..=12.0).contains(&seg.a[0]) && (8.0..=12.0).contains(&seg.b[0]));
         assert!((15.5..=24.5).contains(&seg.a[1]) && (15.5..=24.5).contains(&seg.b[1]));
     }
+}
+
+#[test]
+fn icon_payload_is_the_texture_wire_kind_handle_and_id() {
+    let id = AssetId::from_stable_name("test://gizmo/icon-layout");
+    let mut enc = GizmoCommandEncoder::new(false);
+    enc.icon(
+        Vec3::new(1.0, 2.0, 3.0),
+        texture_ref_from_parts(TextureRefParts::Render(0x0000_0007_0000_0002)),
+        24.0,
+        Color::RED,
+    );
+    enc.icon(
+        Vec3::ZERO,
+        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
+        8.0,
+        Color::WHITE,
+    );
+
+    let mut expected = GizmoCommandEncoder::new(false).into_bytes();
+    expected.push(GizmoOpcode::Icon as u8);
+    push_f32s(&mut expected, &[1.0, 2.0, 3.0]);
+    expected.push(4);
+    expected.extend_from_slice(&0x0000_0007_0000_0002_u64.to_le_bytes());
+    expected.extend_from_slice(&[0; 16]);
+    push_f32s(&mut expected, &[24.0, 1.0, 0.0, 0.0, 1.0]);
+    expected.push(GizmoOpcode::Icon as u8);
+    push_f32s(&mut expected, &[0.0, 0.0, 0.0]);
+    expected.push(2);
+    expected.extend_from_slice(&0_u64.to_le_bytes());
+    expected.extend_from_slice(asset_id_as_bytes(&id));
+    push_f32s(&mut expected, &[8.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(enc.as_bytes(), expected.as_slice());
+}
+
+#[test]
+fn every_icon_texture_kind_decodes_in_both_dimensions_and_nil_records_nothing() {
+    let id = AssetId::from_stable_name("test://gizmo/icon-kinds");
+    let textures = [
+        texture_ref_from_parts(TextureRefParts::Asset(id)),
+        texture_ref_from_parts(TextureRefParts::RenderAsset(id)),
+        texture_ref_from_parts(TextureRefParts::Runtime(0x0000_0001_0000_0004)),
+        texture_ref_from_parts(TextureRefParts::Render(0x0000_0002_0000_0009)),
+    ];
+    let mut enc3 = GizmoCommandEncoder::new(false);
+    let mut enc2 = GizmoCommandEncoder::new(true);
+    for texture in textures.into_iter().chain([TextureRef::nil()]) {
+        enc3.icon(Vec3::Y, texture, 16.0, Color::WHITE);
+        enc2.icon(Vec3::X, texture, 16.0, Color::WHITE);
+    }
+
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(enc3.as_bytes(), &mut g3).expect("3d icons decode");
+    let mut batch3 = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch3);
+    let mut g2 = Gizmos2D::new();
+    GizmoCommandDecoder::decode_2d(enc2.as_bytes(), &mut g2).expect("2d icons decode");
+    let mut batch2 = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut batch2);
+    for batch in [&batch3, &batch2] {
+        let decoded: Vec<TextureRef> = batch.icons.iter().map(|icon| icon.texture).collect();
+        assert_eq!(decoded, textures);
+    }
+    assert_eq!(batch2.icons[0].position, Vec3::X);
+}
+
+fn icon_stream(kind: u8, handle: u64, asset_id: [u8; 16]) -> Vec<u8> {
+    let mut bytes = GizmoCommandEncoder::new(false).into_bytes();
+    bytes.push(GizmoOpcode::Icon as u8);
+    push_f32s(&mut bytes, &[0.0, 0.0, 0.0]);
+    bytes.push(kind);
+    bytes.extend_from_slice(&handle.to_le_bytes());
+    bytes.extend_from_slice(&asset_id);
+    push_f32s(&mut bytes, &[16.0, 1.0, 1.0, 1.0, 1.0]);
+    bytes
+}
+
+#[test]
+fn decoder_refuses_icon_textures_no_writer_makes() {
+    let id = *asset_id_as_bytes(&AssetId::from_stable_name("test://gizmo/icon-refused"));
+    let refused = [
+        (icon_stream(5, 0, [0; 16]), TextureRefWireError::UnknownKind(5)),
+        (icon_stream(0, 3, [0; 16]), TextureRefWireError::EmptyWithPayload),
+        (icon_stream(1, 3, id), TextureRefWireError::AssetWithHandle),
+        (icon_stream(2, 0, [0; 16]), TextureRefWireError::AssetWithoutId),
+        (icon_stream(3, 0, [0; 16]), TextureRefWireError::MissingHandle),
+        (icon_stream(4, 1 << 32, id), TextureRefWireError::HandleWithAssetId),
+    ];
+    for (bytes, error) in refused {
+        let mut g3 = Gizmos3D::new();
+        assert_eq!(
+            GizmoCommandDecoder::decode_3d(&bytes, &mut g3),
+            Err(GizmoCodecError::InvalidTexture(error))
+        );
+    }
+
+    let whole = icon_stream(3, 1 << 32, [0; 16]);
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(&whole, &mut g3).expect("a runtime texture icon decodes");
+    let cut_in_texture = &whole[..8 + 1 + 12 + 1 + 4];
+    assert_eq!(
+        GizmoCommandDecoder::decode_3d(cut_in_texture, &mut Gizmos3D::new()),
+        Err(GizmoCodecError::UnexpectedEof)
+    );
 }

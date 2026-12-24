@@ -52,7 +52,7 @@ Package: `acacia-core`. Zone: runtime.
 | `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`); `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; the `TextureAssetType` seal |
+| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`); `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

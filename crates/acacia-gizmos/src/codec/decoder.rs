@@ -1,5 +1,6 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane};
+use acacia_core::engine::{asset_id_from_bytes, texture_ref_from_wire};
+use acacia_core::{Color, Frustum, NodePose2D, NodePose3D, Plane, TextureRef};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::{
@@ -207,13 +208,13 @@ impl<'a> GizmoCommandDecoder<'a> {
                 gizmos.triangle(a, b, c, color);
             }
             GizmoOpcode::Icon => {
-                let (pos, asset_id, size_px, tint) = (
+                let (pos, texture, size_px, tint) = (
                     self.read_vec3()?,
-                    self.read_asset_id()?,
+                    self.read_texture()?,
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.icon(pos.truncate(), asset_id, size_px, tint);
+                gizmos.icon(pos.truncate(), texture, size_px, tint);
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
@@ -430,13 +431,13 @@ impl<'a> GizmoCommandDecoder<'a> {
                 gizmos.axes(NodePose3D::new(origin, rot, Vec3::ONE), size);
             }
             GizmoOpcode::Icon => {
-                let (pos, asset_id, size_px, tint) = (
+                let (pos, texture, size_px, tint) = (
                     self.read_vec3()?,
-                    self.read_asset_id()?,
+                    self.read_texture()?,
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.icon(pos, asset_id, size_px, tint);
+                gizmos.icon(pos, texture, size_px, tint);
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
@@ -572,10 +573,18 @@ impl<'a> GizmoCommandDecoder<'a> {
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-    fn read_asset_id(&mut self) -> Result<AssetId, GizmoCodecError> {
-        let b = self.read_bytes(16)?;
-        let raw: [u8; 16] = b.try_into().expect("16 bytes");
-        Ok(acacia_core::engine::asset_id_from_bytes(raw))
+    fn read_u64(&mut self) -> Result<u64, GizmoCodecError> {
+        let b = self.read_bytes(8)?;
+        Ok(u64::from_le_bytes(b.try_into().expect("8 bytes")))
+    }
+
+    // A texture reference as `GizmoCommandEncoder::icon` writes it, checked by
+    // the rule the C ABI's `FfiTextureRef` decoder uses.
+    fn read_texture(&mut self) -> Result<TextureRef, GizmoCodecError> {
+        let kind = self.read_u8()?;
+        let handle = self.read_u64()?;
+        let raw: [u8; 16] = self.read_bytes(16)?.try_into().expect("16 bytes");
+        texture_ref_from_wire(kind, handle, asset_id_from_bytes(raw)).map_err(GizmoCodecError::InvalidTexture)
     }
 
     fn read_f32(&mut self) -> Result<f32, GizmoCodecError> {

@@ -142,8 +142,9 @@ public static class Gizmos2D
 
     public static void Axes(NodePose2D pose, float size) => Writer.WriteAxes2D(pose, size);
 
-    public static void Icon(Vector2 position, AssetId assetId, float sizePx, Color tint) =>
-        Writer.WriteIcon(new Vector3(position, 0f), assetId, sizePx, tint);
+    /// <summary>Record an icon billboard of <paramref name="texture"/>; an empty texture records nothing.</summary>
+    public static void Icon(Vector2 position, TextureRef texture, float sizePx, Color tint) =>
+        Writer.WriteIcon(new Vector3(position, 0f), texture, sizePx, tint);
 
     public static void Label(Vector2 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);

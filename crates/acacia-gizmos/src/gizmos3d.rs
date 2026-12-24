@@ -1,5 +1,5 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
+use acacia_core::{Aabb3D, Color, Frustum, NodePose3D, TextureRef};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -302,9 +302,9 @@ impl Gizmos3D {
         self.emit_target(|ctx| tessellate::push_mesh_3d(ctx, vertices, indices, true, color));
     }
 
-    /// Record a deferred world-space 3D icon billboard.
-    pub fn icon(&mut self, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
-        self.emit_target(|ctx| tessellate::push_icon(ctx, position, asset_id, size_px, tint));
+    /// Record a deferred world-space 3D icon billboard of `texture`; a nil texture records nothing.
+    pub fn icon(&mut self, position: Vec3, texture: TextureRef, size_px: f32, tint: Color) {
+        self.emit_target(|ctx| tessellate::push_icon(ctx, position, texture, size_px, tint));
     }
 
     /// Record a deferred world-space 3D label with an explicit pixel font size.

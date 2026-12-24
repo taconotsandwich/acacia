@@ -1,3 +1,6 @@
+use acacia_core::AssetId;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
 use super::*;
 
 #[test]

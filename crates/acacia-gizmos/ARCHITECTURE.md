@@ -104,13 +104,16 @@ Package: `acacia-rendering`. Zone: runtime.
 9. `GizmoStyle`, the `with_layer_mask` scopes and the renderer components
    take `acacia_app::RenderLayerMask`; the GPU records,
    `GizmoBatchTransform` and the command stream carry its raw `u32`.
+10. An icon names a `TextureRef` of any kind; a nil one records nothing.
+    The stream carries it in the checked wire form of `acacia_core::engine`
+    that `FfiTextureRef` uses. `acacia-render` draws no icons or labels.
 
 ## Dependencies
 
-- `acacia-core` (colors, bounds, poses, `GizmoTool`, `TransformSpace`),
-  `acacia-curve` (the `CubicSegment` a Bezier gizmo is tessellated
-  from), `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`, `serde`,
-  `thiserror`.
+- `acacia-core` (colors, bounds, poses, `GizmoTool`, `TransformSpace`,
+  `TextureRef`), `acacia-curve` (the `CubicSegment` a Bezier gizmo is
+  tessellated from), `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`,
+  `serde`, `thiserror`.
 - Dependents: `acacia-render` (`immediate`), `acacia-gizmos-ffi`,
   `acacia-runtime`, `acacia` (re-exports it as `gizmos`),
   `acacia-rendering-editor`, `acacia-editor-host`,

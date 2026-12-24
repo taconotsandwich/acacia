@@ -1,6 +1,6 @@
 use core::f32::consts::{FRAC_PI_2, TAU};
 
-use acacia_core::{AssetId, Color, Frustum, Plane};
+use acacia_core::{Color, Frustum, Plane, TextureRef};
 use acacia_curve::engine::CubicSegment;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -699,10 +699,19 @@ pub(crate) fn push_arrow(ctx: &mut TessellateTarget<'_>, start: Vec3, end: Vec3,
     }
 }
 
-pub(crate) fn push_icon(ctx: &mut TessellateTarget<'_>, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
+pub(crate) fn push_icon(
+    ctx: &mut TessellateTarget<'_>,
+    position: Vec3,
+    texture: TextureRef,
+    size_px: f32,
+    tint: Color,
+) {
+    if texture.is_nil() {
+        return;
+    }
     ctx.batch.icons.push(GizmoIconDraw {
         position: ctx.matrix.transform_point3(position),
-        asset_id,
+        texture,
         size_px: size_px.max(1.0),
         color: ctx.style.resolve_color(tint),
         depth_mode: ctx.style.depth_mode,
