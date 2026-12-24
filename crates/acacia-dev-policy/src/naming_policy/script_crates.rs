@@ -66,7 +66,10 @@ const HOST_ONLY_FEATURES: &[&str] = &[
 ];
 
 /// Test-only crates with `pub mod script` that are not reachable from
-/// `acacia-runtime` or `acacia`.
+/// `acacia-runtime` or `acacia`, each with the features its script module
+/// needs. Each resolves through the workspace like the game roots, so a crate
+/// it re-exports from is listed with the test features that turn the
+/// re-exported items on.
 const NON_CATALOG_SCRIPT_CRATES: &[(&str, &[&str])] = &[("acacia-test", &["native"])];
 
 /// Return the C# assembly (`Acacia.Engine`, `Acacia.Editor`, or
@@ -85,7 +88,8 @@ pub fn target_assembly_for_crate(package: &str) -> &'static str {
 
 /// Derive the portable Cargo feature set for every crate reachable from the
 /// game composition roots (`acacia-runtime` and `acacia`) with every catalog
-/// package turned on.
+/// package turned on, and from the test-only script crates with their
+/// features.
 pub fn derive_crate_features(root: &Path) -> Result<BTreeMap<String, Vec<String>>, String> {
     let workspace = CargoWorkspace::read(root).map_err(|error| format!("read cargo workspace: {error}"))?;
 
@@ -117,14 +121,19 @@ pub fn derive_crate_features(root: &Path) -> Result<BTreeMap<String, Vec<String>
         .compiled_crates(&["acacia"], &facade_selection, false)
         .map_err(|error| format!("resolve acacia facade catalog features: {error}"))?;
 
-    let mut merged = merge_resolved_features([runtime_crates, facade_crates]);
-    for &(crate_name, extras) in NON_CATALOG_SCRIPT_CRATES {
-        let slot = merged.entry(crate_name.to_owned()).or_default();
-        let mut combined: BTreeSet<String> = slot.iter().cloned().collect();
-        combined.extend(extras.iter().map(|&f| f.to_owned()));
-        *slot = combined.into_iter().collect();
+    let mut resolved = vec![runtime_crates, facade_crates];
+    for &(crate_name, features) in NON_CATALOG_SCRIPT_CRATES {
+        let selection = FeatureSelection {
+            default_features: false,
+            all_features: false,
+            features: features.iter().map(|&feature| feature.to_owned()).collect(),
+        };
+        let crates = workspace
+            .compiled_crates(&[crate_name], &selection, false)
+            .map_err(|error| format!("resolve {crate_name} features: {error}"))?;
+        resolved.push(crates);
     }
-    Ok(merged)
+    Ok(merge_resolved_features(resolved))
 }
 
 /// Merge resolved per-crate feature maps while omitting `default` and

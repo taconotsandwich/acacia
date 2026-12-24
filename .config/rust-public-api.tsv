@@ -9330,6 +9330,25 @@ acacia-test	Acacia.Testing	method	Expect	not_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	Expect	sequence_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	from_json	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	to_json	self|fallible	script
+acacia-test	Acacia.Testing	method	ScriptHarness	attach	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	ctx	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	destroy	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	fixed_update	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	insert_resource	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	late_update	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	new	assoc	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_application_focus_gained	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_application_focus_lost	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_application_quit	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_application_resumed	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_application_suspended	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	on_low_memory	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	script	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	set_delta_time	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	set_fixed_delta_time	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	set_unscaled_delta_time	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	spawn	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	update	self	script
 acacia-test	Acacia.Testing	method	ScriptTest	after_each	trait|fallible	script
 acacia-test	Acacia.Testing	method	ScriptTest	before_each	trait|fallible	script
 acacia-test	Acacia.Testing	method	ScriptTest	resume	trait|fallible	script
@@ -9387,6 +9406,7 @@ acacia-test	Acacia.Testing	struct	ImageTolerance		pub_fields=channel_delta,chang
 acacia-test	Acacia.Testing	struct	InputRecording		pub_fields=frame_delta,fixed_delta,duration_frames,commands	script
 acacia-test	Acacia.Testing	struct	ObservedEvent		pub_fields=value,frame,fixed_tick	script
 acacia-test	Acacia.Testing	struct	RecordedInput			script
+acacia-test	Acacia.Testing	struct	ScriptHarness			script
 acacia-test	Acacia.Testing	struct	SnapshotTolerance		pub_fields=absolute,relative	script
 acacia-test	Acacia.Testing	struct	SourceLocation		pub_fields=file,line	script
 acacia-test	Acacia.Testing	struct	TestContext			script

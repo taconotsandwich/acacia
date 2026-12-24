@@ -67,6 +67,11 @@ fn workspace_catalog_features_cover_script_crates_without_host_backends() {
     }
 
     assert_eq!(features_for_crate(&derived, "acacia-test"), "native");
+    let host_features = features_for_crate(&derived, "acacia-script-host");
+    assert!(
+        host_features.split(',').any(|feature| feature == "test-harness"),
+        "got: {host_features}"
+    );
 }
 
 #[test]
