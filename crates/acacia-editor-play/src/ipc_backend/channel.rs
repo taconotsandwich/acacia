@@ -57,9 +57,10 @@ impl Channel {
             }
         };
         if let Response::Invalid(message) = &envelope.response {
-            return Err(PlayError::backend(format!(
-                "the play child rejected a request frame: {message}"
-            )));
+            return Err(PlayError::backend(match envelope.id {
+                Some(_) => format!("the play child has no answer to give: {message}"),
+                None => format!("the play child rejected a request frame: {message}"),
+            }));
         }
         if envelope.id != Some(id) {
             let reason = match envelope.id {

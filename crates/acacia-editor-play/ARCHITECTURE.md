@@ -87,6 +87,9 @@ Package: `acacia-editor`. Zone: tooling.
    is killed and reaped and the failure is kept for the calls that
    follow. Dropping the proxy retires its child, so no child outlives its
    host. A navmesh bake runs in a child of its own with a longer deadline.
+   An answer that cannot travel, as one too long for a line, comes back as
+   `Response::Invalid` with the call's id: that call fails and the game goes
+   on.
 5. A client uses a project image when linked Rust scripts or the effective
    runtime switches require one. Projects without linked Rust scripts
    and with the default selection use the prebuilt child. A server never

@@ -64,6 +64,38 @@ fn a_child_that_never_answers_ends_the_request_at_the_deadline() {
 }
 
 #[test]
+fn a_child_with_no_answer_to_give_fails_the_request_and_keeps_its_session() {
+    fn answer_too_large(id: u64, request: &Request) -> Option<ResponseEnvelope> {
+        match request {
+            Request::Inspect { .. } | Request::InspectionCommand { .. } => Some(ResponseEnvelope {
+                id: Some(id),
+                response: Response::Invalid("too large".to_owned()),
+            }),
+            _ => answer_well(id, request),
+        }
+    }
+    let (mut backend, peer) = connect(answer_too_large);
+    let session = PlaySessionId::fresh();
+
+    for reply in [
+        backend.inspect(request(session)),
+        backend.inspection_command(request(session)),
+    ] {
+        assert_eq!(
+            reply,
+            Err(InspectionUnavailable::ProviderFailed {
+                domain: "fixture".to_owned(),
+                detail: "the play child has no answer to give: too large".to_owned(),
+            })
+        );
+    }
+
+    assert!(backend.inspection_session().is_some(), "the game must go on");
+    drop(backend);
+    assert_eq!(peer.conversation().len(), 4);
+}
+
+#[test]
 fn an_answer_of_the_wrong_shape_is_no_snapshot() {
     let (mut backend, peer) = connect(answer_with_a_predicate);
 

@@ -67,7 +67,9 @@ The Play input extension forwards a text-bearing key as one IPC request.
    of the same manifest.
 5. One request in is one line out, in order, flushed per answer. A line
    that is not a request is answered as such and the loop goes on; only
-   end of input or `Request::Shutdown` stops it.
+   end of input or `Request::Shutdown` stops it. An answer longer than
+   `MAX_LINE_FRAME_BYTES` is refused in its place, since the host takes
+   such a line for the end of the child.
 6. Backend errors are answers, not protocol failures.
 
 ## Dependencies
@@ -109,7 +111,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
 ## Testing
 
 - `src/tests/`: command line, entry, emission, editor declarations, the
-  service loop and its input, the play loop, backends and inspection.
+  service loop with its input and answers, the play loop, backends and
+  inspection.
 - `tests/integration/`: native snapshots, stderr warning delivery with
   intact stdout IPC through the staged child (`ACACIA_PLAY_CHILD_PATH`),
   mixed C# and Rust playback with a native export through `acacia::plugin`

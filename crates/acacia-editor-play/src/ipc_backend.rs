@@ -224,6 +224,28 @@ impl IpcPlayBackend {
         }
     }
 
+    /// Forward a request to the inspection provider of `domain`.
+    ///
+    /// A child that exits or passes its deadline with the request open takes
+    /// the session with it, and that is the request's answer. A child that has
+    /// no answer to give goes on with its session.
+    fn inspection(&self, domain: String, request: Request) -> InspectionReply {
+        let failure = match self.call(request) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) if self.takes_requests() => {
+                return Err(InspectionUnavailable::ProviderFailed {
+                    domain,
+                    detail: error.to_string(),
+                });
+            }
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
+    }
+
     /// Forward one of the trait's infallible predicates.
     ///
     /// The trait leaves these no way to report a failure, so a predicate that
@@ -567,28 +589,11 @@ impl InspectionTransport for IpcPlayBackend {
         None
     }
 
-    /// A child that exits or passes its deadline with the request open takes
-    /// the session with it, and that is the request's answer.
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::Inspect { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        self.inspection(request.domain.clone(), Request::Inspect { request })
     }
 
-    /// Answered like [`capture`](Self::capture), and for the same reason.
     fn command(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::InspectionCommand { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        self.inspection(request.domain.clone(), Request::InspectionCommand { request })
     }
 }

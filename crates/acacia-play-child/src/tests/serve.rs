@@ -19,6 +19,7 @@ use crate::serve;
 
 use super::{DefaultOnlyBackend, RecordingBackend};
 
+mod answers;
 mod input;
 
 const PROJECT_ROOT: &str = "/projects/demo";
