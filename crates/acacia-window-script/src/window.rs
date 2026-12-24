@@ -12,6 +12,8 @@ use acacia_window::{
 };
 use glam::{IVec2, UVec2, Vec2};
 
+mod clipboard;
+
 /// A window of the game, the twin of C# `Window`.
 ///
 /// It is a handle to the window by id: each member reads or writes the window

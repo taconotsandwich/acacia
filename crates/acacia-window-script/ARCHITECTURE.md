@@ -19,6 +19,8 @@ Package: `acacia-window`. Zone: runtime.
   and `apply_window_command_queue`.
 - `dropped_files` reads the window's `WindowInputFrame` through
   `read_dropped_files`.
+- `read_clipboard_text_async` and `write_clipboard_text_async` begin a
+  clipboard exchange and return the `acacia_core::Task` it ends.
 - Holds no state of its own: a `Window` is a `WindowId`.
 
 ## Layout
@@ -26,13 +28,15 @@ Package: `acacia-window`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `window` | `Window`: lookup, creation, getters and setters |
+| `src/window/clipboard.rs` | `Window`'s clipboard reads and writes |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
 - `Window`: a `Copy` handle; every member takes the `ScriptCtx`. Getters
   return `None` for a window the game no longer has, and setters return
-  `WindowError`.
+  `WindowError`. A clipboard call returns a `Task<_, WindowError>`, which
+  is polled without the context.
 
 ## Flow
 
@@ -62,20 +66,27 @@ Package: `acacia-window`. Zone: runtime.
 5. `Window` lives outside `acacia-window` because `acacia-script-host`
    with its `ui` feature depends on `acacia-window` through
    `acacia-ui-mount`, so the window crate cannot depend on it in turn.
+6. A clipboard call checks the window, `WindowInputFrames` and
+   `WindowCommands` before it begins the request on the frames, so no
+   request waits on a frame without its command in the queue. A refused
+   call begins nothing.
 
 ## Dependencies
 
 - `acacia-window` for the window resources, `WindowCommand`,
   `WindowDescriptor`, `WindowError` and the `engine` checks and applies;
   `acacia-app` for `WindowMode` and `PresentMode`; `acacia-core` for
-  `CursorLockMode`; `acacia-script-host` (`std`) for `ScriptCtx`.
+  `CursorLockMode` and `Task`; `acacia-script-host` (`std`) for
+  `ScriptCtx`.
   External: `glam`.
 - Dependents: `acacia`, under its `acacia-window` feature.
 
 ## Testing
 
 - `src/tests/window.rs` runs each call in a `ScriptHarness` with the
-  window resources inserted, and without them.
+  window resources inserted, and without them;
+  `src/tests/window/clipboard.rs` does so for the clipboard calls, and
+  answers their requests as a backend does.
 - Steps: `breadth.acacia-window-script`.
 
 ## Entry points
