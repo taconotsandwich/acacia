@@ -98,6 +98,7 @@ Package: `acacia-editor`. Zone: tooling.
 9. The session thread gets UI events in `Update` (`forward_presentation`)
    and element positions once the frame settled (`forward_placements`,
    after `UI_POST_CURSOR_SET`). A window that stays still sends nothing.
+   Editor code is handed a canvas once a document is mounted on it.
 
 ## Dependencies
 
