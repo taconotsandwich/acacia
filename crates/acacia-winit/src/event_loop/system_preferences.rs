@@ -177,15 +177,25 @@ fn native() -> SystemPreferences {
 }
 
 /// The pixels the browser gives `medium` text, measured on a hidden element
-/// that is removed again at once.
+/// that is removed again at once. The probe is styled through its style
+/// object, which a page whose content security policy refuses inline style
+/// attributes still allows, and takes a family of its own, since a browser
+/// makes `medium` smaller where the family is exactly `monospace`.
 #[cfg(target_arch = "wasm32")]
 fn browser_medium_pixels(window: &web_sys::Window) -> Option<f32> {
+    use wasm_bindgen::JsCast;
     let document = window.document()?;
     let body = document.body()?;
-    let probe = document.create_element("div").ok()?;
-    probe
-        .set_attribute("style", "position:absolute;visibility:hidden;font-size:medium")
-        .ok()?;
+    let probe: web_sys::HtmlElement = document.create_element("div").ok()?.dyn_into().ok()?;
+    let style = probe.style();
+    for (property, value) in [
+        ("position", "absolute"),
+        ("visibility", "hidden"),
+        ("font-family", "serif"),
+        ("font-size", "medium"),
+    ] {
+        style.set_property(property, value).ok()?;
+    }
     body.append_child(&probe).ok()?;
     let size = window
         .get_computed_style(&probe)
