@@ -2661,6 +2661,10 @@ acacia-core	Acacia.Engine	method	SkinInfluences	vertex_count	self	script
 acacia-core	Acacia.Engine	method	Sphere	closest_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	contains_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	new	assoc	script
+acacia-core	Acacia.Engine	method	Task	is_done	self	script
+acacia-core	Acacia.Engine	method	Task	map	self	script
+acacia-core	Acacia.Engine	method	Task	ready	assoc	script
+acacia-core	Acacia.Engine	method	Task	try_take	self|fallible	script
 acacia-core	Acacia.Engine	method	TextureWrapMode	as_str	self	script
 acacia-core	Acacia.Engine	method	Triangle	area	self	script
 acacia-core	Acacia.Engine	method	Triangle	closest_point	self	script
@@ -2697,7 +2701,6 @@ acacia-core	Acacia.Engine	struct	SaveMetadata		pub_fields=custom,playtime_second
 acacia-core	Acacia.Engine	struct	SaveReadResult		pub_fields=exists,data,data_version	script
 acacia-core	Acacia.Engine	struct	SaveSlotInfo		pub_fields=name,data_version,timestamp,playtime_seconds,thumbnail,custom_metadata	script
 acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,detail	script
-acacia-core	Acacia.Engine	struct	SaveTask			script
 acacia-core	Acacia.Engine	struct	SaveThumbnail			script
 acacia-core	Acacia.Engine	struct	SettingBlock			script
 acacia-core	Acacia.Engine	struct	SettingEnumValue		pub_fields=name,value	script
@@ -2709,9 +2712,11 @@ acacia-core	Acacia.Engine	struct	SettingSchema		pub_fields=type_name,fields	scri
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint,weight	script
 acacia-core	Acacia.Engine	struct	SkinInfluences			script
 acacia-core	Acacia.Engine	struct	Sphere		pub_fields=center,radius	script
+acacia-core	Acacia.Engine	struct	Task			script
 acacia-core	Acacia.Engine	struct	Triangle		pub_fields=a,b,c	script
 acacia-core	Acacia.Engine	trait	Asset			script
 acacia-core	Acacia.Engine	trait	Resource			script
+acacia-core	Acacia.Engine	type_alias	SaveTask		alias_of=acacia-core::Task|alias_kind=struct	script
 acacia-core	Acacia.Engine	variant	AssetIdParseError	InvalidUuid	data	script
 acacia-core	Acacia.Engine	variant	AssetState	Failed	unit	script
 acacia-core	Acacia.Engine	variant	AssetState	Loaded	unit	script
@@ -11181,6 +11186,8 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
+acacia-window	Acacia.Engine	variant	WindowError	ClipboardFocusLost	unit	script
+acacia-window	Acacia.Engine	variant	WindowError	ClipboardUnavailable	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptyTitle	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	MissingResource	data	script
@@ -11209,6 +11216,7 @@ acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	read_clipboard_text_async	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	request_attention	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	request_close	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	resizable	self|fallible	script
@@ -11232,6 +11240,7 @@ acacia-window-script	Acacia.Engine	method	Window	theme	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	title	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	try_get	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	width	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	write_clipboard_text_async	self|fallible	script
 acacia-window-script	Acacia.Engine	struct	Window			script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
 acacia-zone	Acacia.Engine	attribute		zone_override	derive_helper	script
