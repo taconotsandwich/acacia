@@ -15,7 +15,7 @@ use acacia_rhi::Handle as GpuHandle;
 use crate::engine::MaterialEngine;
 use crate::material::{
     AlphaMode, BaseTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
-    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources,
+    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, MaterialUniforms,
 };
 
 mod pipeline;
@@ -86,31 +86,14 @@ impl MaterialEngine for LitMaterial {
             ],
         )
     }
-    fn create_gpu_bind_group(
+    fn gpu_uniforms(
         &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture: GpuTextureId,
-        sampler: GpuSamplerId,
-        texture_ready: bool,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
+        texture_bindings: &MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
+    ) -> Option<MaterialUniforms> {
         let mut uniforms = self.to_uniforms();
-        uniforms.has_texture = u32::from(texture_ready);
-        Some(Self::create_bind_group_raw(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            &uniforms,
-            texture,
-            sampler,
-        ))
+        uniforms.has_texture = u32::from(texture_bindings.base().ready);
+        Some(MaterialUniforms::Lit(uniforms))
     }
 }
 

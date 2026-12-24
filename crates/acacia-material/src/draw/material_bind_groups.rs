@@ -147,16 +147,9 @@ impl MaterialBindGroupStore {
             let _ = bind_groups.destroy_group(entry.bind_group);
         }
 
-        let (buffer, bind_group) = material.create_gpu_bind_group_with_textures(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            texture_bindings,
-            profiles,
-        )?;
+        let uniforms = material.gpu_uniforms(&texture_bindings, profiles)?;
+        let (buffer, bind_group) =
+            uniforms.create_bind_group(gpu, buffers, bind_groups, textures, samplers, layout, texture_bindings);
 
         self.entries.insert(
             material_id,

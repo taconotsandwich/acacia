@@ -15,7 +15,7 @@ use acacia_rhi::Handle as GpuHandle;
 use crate::engine::MaterialEngine;
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialPassInfo,
-    MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
+    MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
 
 mod pipeline;
@@ -145,38 +145,16 @@ impl MaterialEngine for StylizedMaterial {
         )
     }
 
-    fn create_gpu_bind_group_with_textures(
+    fn gpu_uniforms(
         &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture_bindings: MaterialTextureBindings,
+        texture_bindings: &MaterialTextureBindings,
         _profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
+    ) -> Option<MaterialUniforms> {
         let MaterialTextureBindings::Stylized(texture_bindings) = texture_bindings else {
             panic!("stylized material received non-stylized texture bindings");
         };
-        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask());
-        Some(Self::create_bind_group_raw_full(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            &uniforms,
-            texture_bindings.base.texture,
-            texture_bindings.base.sampler,
-            Some(texture_bindings.normal.texture),
-            Some(texture_bindings.matcap.texture),
-            Some(texture_bindings.shade.texture),
-            Some(texture_bindings.shade_mask.texture),
-            Some(texture_bindings.matcap_mask.texture),
-            Some(texture_bindings.rim_mask.texture),
-            Some(texture_bindings.outline_mask.texture),
+        Some(MaterialUniforms::Stylized(
+            self.to_uniforms_with_texture_flags(texture_bindings.ready_mask()),
         ))
     }
 }
