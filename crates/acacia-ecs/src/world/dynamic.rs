@@ -533,10 +533,6 @@ impl World {
         &self.resources
     }
 
-    pub fn resources_mut(&mut self) -> &mut Resources {
-        &mut self.resources
-    }
-
     pub fn events(&self) -> &Events {
         &self.events
     }
