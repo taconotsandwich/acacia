@@ -20,7 +20,8 @@ use crate::camera_selection::active_camera_2d_with_transform;
 use crate::sort::ParallaxLayer;
 
 /// World-space offset applied to a parallax-tagged sprite at instance-emit
-/// time. Written each tick by `parallax_offset_system`; consumed at collect.
+/// time. Written by `parallax_offset_system` when it changes; consumed at
+/// collect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct ParallaxOffset(pub Vec2);
 
@@ -31,8 +32,8 @@ pub(crate) struct ParallaxOffsetScratch {
 
 impl Resource for ParallaxOffsetScratch {}
 
-/// Picks the active 2D camera's world position and writes `ParallaxOffset`
-/// for every entity that has both `ParallaxLayer` and `WorldTransform2D`.
+/// Picks the active 2D camera's world position and writes the
+/// `ParallaxOffset` of every `ParallaxLayer` entity whose offset it changes.
 ///
 /// Active-camera selection uses highest priority, then lowest entity index.
 /// With no Camera2D entity in the world the system early-returns without
@@ -49,8 +50,13 @@ pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
         .get_resource_mut::<ParallaxOffsetScratch>()
         .map_or_else(Vec::new, |scratch| std::mem::take(&mut scratch.targets));
     targets.clear();
-    world.query_each::<(Entity, &ParallaxLayer), Active, ()>(|(entity, layer)| {
-        targets.push((entity, cam_pos * layer.scroll_factor));
+    // An offset that already holds these bits is left alone, so a layer under
+    // a still camera does not read as changed.
+    world.query_each::<(Entity, &ParallaxLayer, Option<&ParallaxOffset>), Active, ()>(|(entity, layer, current)| {
+        let offset = cam_pos * layer.scroll_factor;
+        if current.map(|current| bits(current.0)) != Some(bits(offset)) {
+            targets.push((entity, offset));
+        }
     });
     for (entity, offset) in targets.drain(..) {
         world.add_component(entity, ParallaxOffset(offset));
@@ -58,6 +64,10 @@ pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
     if let Some(scratch) = world.get_resource_mut::<ParallaxOffsetScratch>() {
         scratch.targets = targets;
     }
+}
+
+fn bits(offset: Vec2) -> [u32; 2] {
+    offset.to_array().map(f32::to_bits)
 }
 
 #[cfg(test)]

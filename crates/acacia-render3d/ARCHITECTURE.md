@@ -66,9 +66,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 1. PreRender: `SyncMeshAssets` swaps node-loaded mesh ids for loaded
    handles. After it, `UpdateCameraAspect`, `PropagateTransforms` and
    `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` (main camera).
-2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect`
-   writes `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` updates
-   changed `InstanceTable` bounds spheres, layer masks and transforms.
+2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect` writes
+   `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` rebuilds records on
+   a component write, a mesh load or asset event, or a vertex override flip.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
    queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
 4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
@@ -141,7 +141,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
   proptest, cull parity, zero-instance culling, indirect fallback,
   `shader_registry` (`shader-authoring`).
-- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync.
+- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync, an unchanged frame.
 - Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 
 ## Entry points

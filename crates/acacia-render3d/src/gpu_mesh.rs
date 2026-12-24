@@ -115,11 +115,7 @@ impl MeshGpuStore {
     /// next use so draw calls cannot retain stale GPU buffers.
     pub fn invalidate_asset_events(&mut self, events: &[AssetEvent], buffers: &mut BufferStore) -> usize {
         let mut removed = 0;
-        for event in events {
-            let id = match event {
-                AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } => *id,
-                AssetEvent::Loaded { .. } | AssetEvent::Failed { .. } | AssetEvent::ReloadFailed { .. } => continue,
-            };
+        for id in events.iter().filter_map(stale_asset) {
             if self.remove(id, buffers) {
                 removed += 1;
             }
@@ -134,11 +130,7 @@ impl MeshGpuStore {
     /// so buffers are released through the store.
     pub fn invalidate_asset_events_without_buffers(&mut self, events: &[AssetEvent]) -> usize {
         let mut removed = 0;
-        for event in events {
-            let id = match event {
-                AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } => *id,
-                AssetEvent::Loaded { .. } | AssetEvent::Failed { .. } | AssetEvent::ReloadFailed { .. } => continue,
-            };
+        for id in events.iter().filter_map(stale_asset) {
             if self.meshes.remove(&id).is_some() {
                 removed += 1;
             }
@@ -176,6 +168,15 @@ impl Default for MeshGpuStore {
     }
 }
 
+/// The asset `event` reloaded, unloaded or removed: whatever was built from
+/// its earlier payload is stale.
+pub(crate) fn stale_asset(event: &AssetEvent) -> Option<AssetId> {
+    match event {
+        AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } => Some(*id),
+        AssetEvent::Loaded { .. } | AssetEvent::Failed { .. } | AssetEvent::ReloadFailed { .. } => None,
+    }
+}
+
 /// Optional per-entity vertex buffer overrides for dynamic mesh output.
 ///
 /// Systems such as cloth simulation can publish a replacement vertex stream
@@ -203,6 +204,11 @@ impl MeshVertexOverrideStore {
 
     pub fn get(&self, entity: Entity) -> Option<GpuBufferId> {
         self.overrides.get(&entity).copied()
+    }
+
+    /// The entities that hold an override, in no order.
+    pub(crate) fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.overrides.keys().copied()
     }
 
     pub fn len(&self) -> usize {

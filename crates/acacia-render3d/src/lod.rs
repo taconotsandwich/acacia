@@ -1,6 +1,6 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Active, Commands, Component, WorldTransform3D};
+use acacia_ecs::{Active, Commands, Component, Mut, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::{LodLevel, Mesh};
 
@@ -191,9 +191,9 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
 /// It runs before [`lod_select_system`], which needs `lod_meshes` populated to
 /// pick a level. The pass is idempotent: entities whose `lod_meshes` are
 /// already populated, whose base mesh has not loaded yet, or whose base mesh
-/// has no LOD references are left untouched.
-pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
-    for filter in mesh_filters.iter_mut() {
+/// has no LOD references are only read, so they do not count as changed.
+pub fn lod_bridge_system(mut mesh_filters: Query<'_, Mut<MeshFilter>, Active>) {
+    for mut filter in mesh_filters.iter_mut() {
         // Idempotent: never overwrite handles that are already wired.
         if !filter.lod_meshes.is_empty() {
             continue;
@@ -222,6 +222,7 @@ type LodEntityQuery<'w> = Query<
         &'static WorldTransform3D,
         &'static MeshFilter,
         Option<&'static LodIndex>,
+        Option<&'static LodCrossfade>,
         Option<&'static crate::SkinnedMeshRenderer>,
     ),
     Active,
@@ -234,7 +235,8 @@ type LodEntityQuery<'w> = Query<
 /// (the geometric defaults for boundaries it has none for) and writes a
 /// `LodIndex` (and, while inside the hysteresis band, a `LodCrossfade`)
 /// describing which alternative mesh the renderer should draw on the next
-/// frame. A skinned entity switches levels without a crossfade: its
+/// frame. Each is written only when it differs from the one the entity
+/// holds. A skinned entity switches levels without a crossfade: its
 /// deformed vertices belong to one level, so its `LodCrossfade` stays zero.
 ///
 /// The world-space bounding sphere radius is read from the entity's primary
@@ -274,7 +276,7 @@ pub fn lod_select_system(
     let cam_pos = cam_transform.position();
     let viewport_height = camera_viewport_height(camera, &frame_target);
 
-    for (entity, transform, mesh_filter, current, skinned) in entities.iter() {
+    for (entity, transform, mesh_filter, current, current_fade, skinned) in entities.iter() {
         if !visibility.test(entity.index()) {
             continue;
         }
@@ -303,8 +305,15 @@ pub fn lod_select_system(
                 boundary_threshold(acacia_mesh::engine::lods(&mesh), level, viewport_height)
             });
 
-        commands.insert(entity, LodIndex(level));
-        commands.insert(entity, LodCrossfade(if skinned.is_some() { 0.0 } else { crossfade }));
+        // A level or a fade the entity already holds is left alone, so an
+        // entity the camera sees as before does not count as changed.
+        if current.map(|current| current.0) != Some(level) {
+            commands.insert(entity, LodIndex(level));
+        }
+        let fade = if skinned.is_some() { 0.0 } else { crossfade };
+        if current_fade.map(|current| current.0.to_bits()) != Some(fade.to_bits()) {
+            commands.insert(entity, LodCrossfade(fade));
+        }
     }
 }
 
