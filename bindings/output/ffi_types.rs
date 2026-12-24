@@ -236,6 +236,15 @@ impl FfiSplineTangentMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTextureRef {
+    pub kind: u8,
+    pub _pad: [u8; 7],
+    pub handle: u64,
+    pub asset_id: [u8; 16],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiClockState {
     pub elapsed_secs: f64,
     pub scale: f32,

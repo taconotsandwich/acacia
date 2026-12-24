@@ -1,3 +1,20 @@
+# --- Texture reference ---
+
+# One TextureRef across the C ABI. kind: 0 empty, 1 asset, 2 render asset,
+# 3 runtime, 4 render. handle holds the runtime or render texture handle
+# bits; asset_id holds the asset kinds' big-endian uuid bytes, as FfiAssetRef.
+[[types]]
+name = "TextureRef"
+csharp_name = "FfiTextureRef"
+generate_ffi = true
+kind = "struct"
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "_pad", type = "[u8; 7]" },
+    { name = "handle", type = "u64" },
+    { name = "asset_id", type = "[u8; 16]" },
+]
+
 # --- Texture runtime API ---
 
 [[functions]]

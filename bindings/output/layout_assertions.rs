@@ -1324,6 +1324,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTerrainSettings, memory_budget_mb) == 20);
     assert!(std::mem::offset_of!(FfiTerrainSettings, max_concurrent_loads) == 24);
     assert!(std::mem::offset_of!(FfiTerrainSettings, mip_streaming) == 28);
+    assert!(std::mem::size_of::<FfiTextureRef>() == 32);
+    assert!(std::mem::offset_of!(FfiTextureRef, kind) == 0);
+    assert!(std::mem::offset_of!(FfiTextureRef, _pad) == 1);
+    assert!(std::mem::offset_of!(FfiTextureRef, handle) == 8);
+    assert!(std::mem::offset_of!(FfiTextureRef, asset_id) == 16);
     assert!(std::mem::size_of::<FfiClockState>() == 24);
     assert!(std::mem::offset_of!(FfiClockState, elapsed_secs) == 0);
     assert!(std::mem::offset_of!(FfiClockState, scale) == 8);
