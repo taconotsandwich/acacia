@@ -58,7 +58,6 @@ pub use compute_shader::{
     ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeParameterError, ComputeShaderEntry,
     ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
-    create_compute_shader_module,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
 #[cfg(feature = "compute")]

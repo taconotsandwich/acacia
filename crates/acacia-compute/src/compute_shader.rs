@@ -2,7 +2,7 @@ use acacia_ecs::{Borrow, BorrowMut};
 use acacia_gpu::{
     ComputeBufferRegistry, ComputeDispatchQueue, ComputeDispatchSize, ComputeShaderEntry, ComputeShaderHandle,
     ComputeShaderPackage, ComputeShaderRegistry, DroppedHandles, GpuDevice, PendingDispatch, ShaderModuleStore,
-    check_indirect_arguments, create_compute_shader_module,
+    check_indirect_arguments,
 };
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 use acacia_shader::engine::shader_compute_package;
@@ -39,24 +39,24 @@ impl ComputeShader {
         Self::load(ctx, package)
     }
 
-    /// Register `package` with a new shader module. This runs the two halves
-    /// of `ComputeShaderRegistry::load_package` in turn, since the context
-    /// lends one resource for writing at a time.
+    /// Register `package` with a new shader module, through
+    /// `ComputeShaderRegistry::load_package` with the registry and the module
+    /// store lent together.
     fn load(ctx: &mut ScriptCtx<'_>, package: ComputeShaderPackage) -> Result<Self, ComputeShaderError> {
         let gpu = ctx
             .resource::<GpuDevice>()
             .ok_or(ComputeShaderError::MissingResource("GpuDevice"))?
             .clone();
-        let dropped = shaders(ctx)?.dropped_handles();
-        let module = {
-            let mut modules = ctx
-                .resource_mut::<ShaderModuleStore>()
-                .ok_or(ComputeShaderError::MissingResource("ShaderModuleStore"))?;
-            create_compute_shader_module(&package, &gpu, &mut modules)
-                .map_err(|error| ComputeShaderError::ShaderModule(error.to_string()))?
-        };
-        let handle = shaders_mut(ctx)?.register_loaded_package(package, module);
-        Ok(Self { handle, dropped })
+        let (shaders, modules) = ctx.resources_mut::<(ComputeShaderRegistry, ShaderModuleStore)>();
+        let mut shaders = shaders.ok_or(ComputeShaderError::MissingResource("ComputeShaderRegistry"))?;
+        let mut modules = modules.ok_or(ComputeShaderError::MissingResource("ShaderModuleStore"))?;
+        let handle = shaders
+            .load_package(package, &gpu, &mut modules)
+            .map_err(|error| ComputeShaderError::ShaderModule(error.to_string()))?;
+        Ok(Self {
+            handle,
+            dropped: shaders.dropped_handles(),
+        })
     }
 
     /// The index of the kernel whose entry point is `name`, or `None` when

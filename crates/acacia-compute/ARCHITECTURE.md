@@ -12,8 +12,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `ComputeShader::new` turns a loaded baked `Shader` asset into a compute
   shader: `shader_compute_package` from `acacia-shader`, then
-  `create_compute_shader_module` and
-  `ComputeShaderRegistry::register_loaded_package` from `acacia-gpu`.
+  `ComputeShaderRegistry::load_package` from `acacia-gpu`.
 - `find_kernel`, `set_float`, `set_int`, `set_vector` and `set_buffer` go
   to `ComputeShaderRegistry`. `dispatch` and `dispatch_indirect` check the
   dispatch with `check_kernel`, `ComputeDispatchSize::groups` and
@@ -52,18 +51,16 @@ Package: `acacia-compute`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Every call reaches the world through `ScriptCtx::resource` and
-   `resource_mut`, which resolve the resource by name, and the shader
-   payload through `AssetHandle::asset`. Nothing reads a static of the
-   calling image or takes the whole `World`, so a plugin image runs the
-   same calls as the host.
-2. The context lends one resource for writing at a time, so `new` runs
-   `load_package`'s two halves in turn: it creates the shader module, then
-   registers the package with it.
-3. The Rust twins have no blocking `ComputeBuffer.GetData`; a script reads
-   data back asynchronously. `AsyncGpuReadback.Request(ComputeBuffer)` has
-   no twin, because it needs `ComputeBufferRegistry` and `BufferStore`
-   lent for writing together.
+1. Every call reaches the world through `ScriptCtx::resource`,
+   `resource_mut` and `resources_mut`, which resolve each resource by
+   name, and the shader payload through `AssetHandle::asset`. Nothing
+   reads a static of the calling image or takes the whole `World`, so a
+   plugin image runs the same calls as the host.
+2. A call that writes two resources takes them in one
+   `ScriptCtx::resources_mut`: `ComputeShader::new` the registry and the
+   shader module store.
+3. The Rust twins have no blocking `ComputeBuffer.GetData`, and
+   `AsyncGpuReadback.Request(ComputeBuffer)` has no twin.
 4. `ComputeShader.SetTexture` has no twin: a Rust `RuntimeTexture` is the
    registry's entry value and holds no handle to bind.
 5. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
