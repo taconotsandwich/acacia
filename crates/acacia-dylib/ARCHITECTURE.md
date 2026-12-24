@@ -96,7 +96,7 @@ and only then unloads the old image.
 
 ## Dependencies
 
-- `acacia-ffi-abi` for the shared export guard and checked UTF-8 reads;
+- `acacia-ffi-abi` for the shared export guard and checked table and string reads;
   `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`), `acacia-import-protocol` and
   `acacia-script-rs-derive` (`asset_importer`) for `native-importer`. Third-party:
   `libloading`, `linkme`, `object`, `spin`, `thiserror`.

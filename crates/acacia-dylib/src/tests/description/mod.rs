@@ -1,4 +1,5 @@
 use super::*;
+use crate::abi::PluginExport;
 
 unsafe extern "C" fn fail_without_message(_host: *const PluginHost) -> i32 {
     -1
@@ -50,4 +51,47 @@ fn run_load_preserves_non_empty_error_message() {
             message,
         } if library == "silent_plugin" && message == "explicit plugin load failure"
     ));
+}
+
+#[test]
+fn an_export_table_that_cannot_be_read_is_refused_by_its_reason() {
+    extern "C" fn exported() {}
+    let table = [
+        PluginExport {
+            name: c"first".as_ptr(),
+            function: exported as *const (),
+            signature: core::ptr::null(),
+        },
+        PluginExport {
+            name: c"second".as_ptr(),
+            function: exported as *const (),
+            signature: core::ptr::null(),
+        },
+    ];
+    let describe = |exports: *const PluginExport| {
+        let info = PluginInfo {
+            struct_size: size_of::<PluginInfo>() as u32,
+            abi_version: PLUGIN_ABI,
+            name: c"tables".as_ptr(),
+            version: c"0.1.0".as_ptr(),
+            exports,
+            export_count: 1,
+            load: None,
+            unload: None,
+        };
+        // SAFETY: `info` is a whole description, its strings are static, and
+        // `exports` is null or has room for its one entry.
+        unsafe { read_description(&info, "library") }.map(|plugin| plugin.exports)
+    };
+    let refusal = |exports| match describe(exports) {
+        Err(PluginFault::InvalidPlugin { reason, .. }) => reason,
+        other => panic!("expected an invalid plugin, got {other:?}"),
+    };
+
+    assert_eq!(describe(table.as_ptr()).expect("a readable table"), ["first"]);
+    assert_eq!(refusal(core::ptr::null()), "it declares exports through a null table");
+    assert_eq!(
+        refusal(table.as_ptr().wrapping_byte_add(1)),
+        "its export table is misaligned or too large"
+    );
 }

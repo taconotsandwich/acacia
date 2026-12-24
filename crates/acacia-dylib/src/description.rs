@@ -1,7 +1,9 @@
 //! Reading a plugin's description and running its `load`, whether the plugin came
 //! from a library file or was linked into this executable.
 
-use core::ffi::{CStr, c_char};
+use core::ffi::CStr;
+
+use acacia_ffi_abi::{ArgError, c_str, slice};
 
 use crate::abi::{LibMeta, PLUGIN_ABI, PLUGIN_OK, PluginHost, PluginInfo};
 use crate::exports::ExportedFunction;
@@ -110,34 +112,31 @@ pub(crate) unsafe fn read_description(info: *const PluginInfo, library: &str) ->
     let info = unsafe { &*info };
 
     // SAFETY: under `PLUGIN_ABI`, `name` and `version` are null or NUL-terminated
-    // strings in the plugin's static data, valid with its description;
-    // `read_c_str` handles the null case.
-    let name = unsafe { read_c_str(info.name) }.ok_or_else(|| invalid("its name is null or not UTF-8"))?;
+    // strings in the plugin's static data, valid with its description.
+    let name = unsafe { c_str(info.name) }.map_err(|_| invalid("its name is null or not UTF-8"))?;
     // SAFETY: as for `name` above.
-    let version = unsafe { read_c_str(info.version) }.ok_or_else(|| invalid("its version is null or not UTF-8"))?;
+    let version = unsafe { c_str(info.version) }.map_err(|_| invalid("its version is null or not UTF-8"))?;
 
     if info.export_count == 0 && info.load.is_none() && info.unload.is_none() {
-        return Err(PluginFault::EmptyPlugin { library: name });
+        return Err(PluginFault::EmptyPlugin {
+            library: name.to_owned(),
+        });
     }
-    if info.export_count != 0 && info.exports.is_null() {
-        return Err(invalid("it declares exports through a null table"));
-    }
-    let exports = if info.export_count == 0 {
-        &[]
-    } else {
-        // SAFETY: `exports` was checked non-null and `export_count` non-zero above;
-        // under `PLUGIN_ABI` it addresses `export_count` initialized `PluginExport`
-        // values in the plugin's static data, valid while the slice is used.
-        unsafe { core::slice::from_raw_parts(info.exports, info.export_count) }
-    };
+    // SAFETY: under `PLUGIN_ABI` a non-null `exports` addresses `export_count`
+    // initialized `PluginExport` values in the plugin's static data, valid while
+    // the slice is used.
+    let exports = unsafe { slice(info.exports, info.export_count) }.map_err(|err| match err {
+        ArgError::Null { .. } => invalid("it declares exports through a null table"),
+        _ => invalid("its export table is misaligned or too large"),
+    })?;
 
     let mut export_names = Vec::with_capacity(exports.len());
     let mut functions = Vec::with_capacity(exports.len());
     for export in exports {
         // SAFETY: each export's `name` comes from the table read above: null or a
-        // NUL-terminated static string in the plugin, as `read_c_str` requires.
+        // NUL-terminated static string in the plugin.
         let export_name =
-            unsafe { read_c_str(export.name) }.ok_or_else(|| invalid("an export's name is null or not UTF-8"))?;
+            unsafe { c_str(export.name) }.map_err(|_| invalid("an export's name is null or not UTF-8"))?;
         if export.function.is_null() {
             return Err(invalid("an export has a null function"));
         }
@@ -146,9 +145,11 @@ pub(crate) unsafe fn read_description(info: *const PluginInfo, library: &str) ->
         } else {
             // SAFETY: a non-null signature is, like the name, a NUL-terminated
             // static string in the plugin.
-            Some(unsafe { read_c_str(export.signature) }.ok_or_else(|| invalid("an export's signature is not UTF-8"))?)
+            let signature =
+                unsafe { c_str(export.signature) }.map_err(|_| invalid("an export's signature is not UTF-8"))?;
+            Some(signature.to_owned())
         };
-        export_names.push(export_name);
+        export_names.push(export_name.to_owned());
         functions.push(ExportedFunction {
             address: export.function as usize,
             signature,
@@ -156,27 +157,15 @@ pub(crate) unsafe fn read_description(info: *const PluginInfo, library: &str) ->
     }
 
     Ok(DescribedPlugin {
-        meta: LibMeta { name, version },
+        meta: LibMeta {
+            name: name.to_owned(),
+            version: version.to_owned(),
+        },
         exports: export_names,
         functions,
         load: info.load,
         unload: info.unload,
     })
-}
-
-/// Read a null-terminated UTF-8 string from a raw pointer.
-///
-/// # Safety
-/// The pointer must be null or point to a valid null-terminated byte sequence.
-unsafe fn read_c_str(ptr: *const c_char) -> Option<String> {
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: `ptr` was checked non-null above, and this function's `# Safety`
-    // section requires it to address a NUL-terminated byte sequence; the bytes are
-    // copied into an owned `String` before returning, so the borrow ends here.
-    let cstr = unsafe { CStr::from_ptr(ptr) };
-    cstr.to_str().ok().map(|s| s.to_owned())
 }
 
 #[cfg(all(test, feature = "std"))]
