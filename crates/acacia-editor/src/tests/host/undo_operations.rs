@@ -401,6 +401,67 @@ fn import_route(path: &str) -> EditorHostRequest {
     EditorHostRequest::new("Acacia.Project.Import").with_argument("paths", EditorHostValue::List(vec![path.into()]))
 }
 
+/// Importing a source again that has not changed leaves the history alone,
+/// however the import is asked for: no step to undo is added, and what was
+/// undone can still be redone.
+#[test]
+fn an_import_that_changes_nothing_leaves_no_undo_step() {
+    let (_temp, project_dir, mut host) = open_project();
+    let source = write_source(&project_dir, "plant trees\n");
+    succeeds(&mut host, import_route("assets/notes/todo.txt"));
+    let id = asset_id(&host, "assets/notes/todo.txt").unwrap();
+    let create = serde_json::json!({
+        "kind": "CreateFolder", "label": "Add forest", "parent": "", "name": "forest"
+    });
+    succeeds(&mut host, operation(EXECUTE, create));
+    undo(&mut host);
+    let history = |host: &EditorFixture| {
+        let snapshot = host.session.snapshot();
+        (snapshot.undo_label.clone(), snapshot.redo_label.clone())
+    };
+    let before = history(&host);
+    assert_eq!(before.1, "Add forest");
+
+    let reimport = serde_json::json!({ "kind": "ReimportAsset", "label": "Reimport notes", "asset": id });
+    succeeds(&mut host, operation(EXECUTE, reimport));
+    assert_eq!(history(&host), before, "a reimport");
+    succeeds(&mut host, import_route("assets/notes/todo.txt"));
+    assert_eq!(history(&host), before, "an import");
+
+    let completion = host
+        .session
+        .project_import_service()
+        .unwrap()
+        .import_files_with_progress(
+            &[source],
+            acacia_import::ImportOptions { force: true },
+            &acacia_import::ImportBatchCancellation::new(),
+            |_| {},
+        )
+        .unwrap();
+    let acacia_import::ImportBatchCompletion::Published {
+        outcomes,
+        generation_sha256,
+        base_generation_sha256,
+        ..
+    } = completion
+    else {
+        panic!("nothing cancelled this import");
+    };
+    assert_eq!(base_generation_sha256.as_ref(), Some(&generation_sha256));
+    let applied = host.session.apply_requested_import(
+        &["assets/notes/todo.txt".to_string()],
+        &outcomes,
+        &generation_sha256,
+        base_generation_sha256.as_ref(),
+    );
+    assert!(applied.is_success(), "{applied:?}");
+    assert_eq!(history(&host), before, "a background import");
+
+    redo(&mut host);
+    assert!(project_dir.join("assets/forest").is_dir());
+}
+
 /// Imports between StartAssetEditing and the StopAssetEditing that ends
 /// the outermost batch wait for it, and run then as one undo step.
 #[test]

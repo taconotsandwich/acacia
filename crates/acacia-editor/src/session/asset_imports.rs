@@ -118,7 +118,7 @@ impl EditorSession {
         match imported {
             Ok((operation, imported)) => {
                 if let Some(operation) = operation {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_import(operation);
                 }
                 self.previews_imports_replaced(&imported);
                 let message = match paths {
@@ -141,6 +141,14 @@ impl EditorSession {
                 )
             }
             Err(err) => (self.report_project_error("Asset import failed", "assets", err), None),
+        }
+    }
+
+    /// Journal an import someone asked for. One that changed nothing is no
+    /// undo step, so there is nothing to journal.
+    fn record_import(&mut self, operation: project::AssetFilesystemOperation) {
+        if operation.has_effect() {
+            self.workspace.record_asset_operation(operation);
         }
     }
 
@@ -171,7 +179,7 @@ impl EditorSession {
         let result = project::reimport_project_asset(&service, &mut self.workspace.state, asset_id);
         match result {
             Ok((operation, reimported)) => {
-                self.workspace.record_asset_operation(operation);
+                self.record_import(operation);
                 self.previews_imports_replaced(&[reimported]);
                 EditorCommandResult::succeeded(
                     format!("Reimported asset {asset_id}."),
@@ -207,7 +215,7 @@ impl EditorSession {
         match result {
             Ok((operation, imported)) => {
                 if let Some(operation) = operation {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_import(operation);
                 }
                 self.previews_imports_replaced(&imported);
                 let status = if imported.is_empty() {
@@ -269,7 +277,7 @@ impl EditorSession {
             }
             Err(error) => return self.report_project_error("Background import apply failed", "assets", error),
         };
-        self.workspace.record_asset_operation(operation);
+        self.record_import(operation);
         let replaced: Vec<_> = outcomes.iter().map(|outcome| outcome.asset_id).collect();
         self.previews_imports_replaced(&replaced);
         let message = match sources {
