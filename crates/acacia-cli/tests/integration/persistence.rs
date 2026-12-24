@@ -14,6 +14,7 @@ use serde_json::json;
 
 use super::{
     cli_support::{CargoLockSnapshot, acacia_bin, decode_hex, sha256_hex, wait_until},
+    export_support::wait_showing_stages,
     process::ProcessGuard,
     support,
 };
@@ -129,8 +130,7 @@ fn prepared_server() -> &'static PreparedServer {
             "acacia-build-server",
             &[],
         );
-        let status = build
-            .wait_timeout(BUILD_TIMEOUT)
+        let status = wait_showing_stages(&mut build, BUILD_TIMEOUT)
             .unwrap_or_else(|| panic!("acacia build --role server timed out\n{}", build.logs()));
         assert!(
             status.success(),

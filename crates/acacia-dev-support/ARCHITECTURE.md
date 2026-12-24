@@ -13,9 +13,9 @@ Package: none. Zone: dev.
   parses arguments, how it prints help, how it reports failure, and the
   engine profile it resolves when no selector is given
   (`DEFAULT_ENGINE_PROFILE`).
-- Owns contained helper processes (`run_captured_command`), workspace
-  path resolution, `git ls-files` enumeration, Cargo metadata and target
-  directories, and host telemetry.
+- Owns contained helper processes (`run_captured_command`,
+  `run_relayed_command`), workspace path resolution, `git ls-files`
+  enumeration, Cargo metadata and target directories, and host telemetry.
 - Owns the closed vocabularies other dev crates validate against: step
   needs (`step_needs`) and capability probes (`ProbeKind`).
 - Holds no check, step or policy of its own; those live in the crates
@@ -27,7 +27,7 @@ Package: none. Zone: dev.
 |---|---|
 | `src/lib.rs`, `arguments` | `DEFAULT_ENGINE_PROFILE`, `workspace_root` (`WorkspaceRootError`), `task_exit`, `print_task_help`, `simple_task` (`SimpleTaskError`), `SelectionOptions`, `require_tool_in_path` (`ToolRequirementError`); `prepare_clap_args`, `parse_clap` (`ParseArgsError`) |
 | `environment` | `drop_cargo_run_environment` and `positive_env_usize` (`EnvVarError`) |
-| `process`, `process_unix`, `process_helpers` | `run_captured_command` and `VERIFIER_HELPER_TIMEOUT`; Unix termination-signal handling; `exit_status_label` |
+| `process`, `process_unix`, `process_helpers` | `run_captured_command`, `run_relayed_command` and `VERIFIER_HELPER_TIMEOUT`; Unix termination-signal handling; `exit_status_label` |
 | `workspace_metadata`, `cargo_target` | `cargo metadata --no-deps` through a contained helper (`WorkspaceMetadataError`); `cargo_target_dir`, `current_host_triple`, `CargoTestTarget` |
 | `workspace_artifacts` | `resolve_workspace_path` and `require_produced` (`WorkspaceArtifactError`) for declared step outputs |
 | `git_source_files` | `enumerate` and `collect_workspace_files` (`GitSourceFilesError`) over `git ls-files --cached -z` |
@@ -54,7 +54,11 @@ Package: none. Zone: dev.
    including a normal exit that left background children, and a timeout
    or termination signal returns an error only after the tree is gone.
    On Unix a signal that arrives with no helper active exits at once with
-   `128 + signal`.
+   `128 + signal`. `run_relayed_command` runs a helper the same way and
+   also writes its output to this process's stdout and stderr while it
+   runs: a tool that needs the text of a helper that builds uses it, so
+   the step runner sees the build's lines as it goes on and keeps its
+   time out of the step's timeout.
 2. A task binary calls `drop_cargo_run_environment` first in `main`. The
    package variables `cargo run` sets (`CARGO`, `OUT_DIR`, `CARGO_PKG_*`,
    `CARGO_MANIFEST_*`) would make child builds rerun build scripts that
@@ -92,7 +96,7 @@ Package: none. Zone: dev.
 
 - Unit tests in `src/tests/`, one module per tested module, included
   through `#[path]`; the `process` tests spawn real helper trees and
-  check containment, timeouts and signals.
+  check containment, timeouts, signals and relayed output.
 - Step: `fast.dev-tests-support`. The crate is in `NAMED_STEP_PACKAGES`,
   so it has no breadth step.
 

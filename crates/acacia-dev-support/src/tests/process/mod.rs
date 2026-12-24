@@ -451,6 +451,109 @@ fn captured_output_is_bounded_and_drains_both_streams() {
     );
 }
 
+const RELAY_MODE_ENV: &str = "ACACIA_TEST_RELAY_MODE";
+const RELAY_RELEASE_ENV: &str = "ACACIA_TEST_RELAY_RELEASE";
+
+fn relay_test_command(mode: &str, release: &std::path::Path) -> Command {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "process::tests::relayed_output_is_passed_on_while_the_helper_runs",
+            "--nocapture",
+        ])
+        .env(RELAY_MODE_ENV, mode)
+        .env(RELAY_RELEASE_ENV, release);
+    command
+}
+
+/// Reads lines until one ends with `wanted`; panics when the stream ends
+/// first. With one test thread libtest writes a test's name before its body
+/// runs and leaves the line open, so the body's first line follows the name.
+fn read_until(lines: &mut impl std::io::BufRead, wanted: &str) {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let read = lines.read_line(&mut line).unwrap();
+        assert_ne!(read, 0, "the stream ended before `{wanted}`");
+        if line.trim_end().ends_with(wanted) {
+            return;
+        }
+    }
+}
+
+#[test]
+fn relayed_output_is_passed_on_while_the_helper_runs() {
+    let release = std::env::var_os(RELAY_RELEASE_ENV).map(std::path::PathBuf::from);
+    match std::env::var(RELAY_MODE_ENV).as_deref() {
+        Ok("speaker") => {
+            let release = release.unwrap();
+            std::io::Write::write_all(&mut std::io::stdout().lock(), b"out before\n").unwrap();
+            std::io::Write::write_all(&mut std::io::stderr().lock(), b"err before\n").unwrap();
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while !release.exists() {
+                assert!(Instant::now() < deadline, "the speaker was never released");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            std::io::Write::write_all(&mut std::io::stdout().lock(), b"out after\n").unwrap();
+            std::io::Write::write_all(&mut std::io::stderr().lock(), b"err after\n").unwrap();
+            return;
+        }
+        Ok("relayer") => {
+            let output = run_relayed_command(&mut relay_test_command("speaker", &release.unwrap()), None).unwrap();
+            assert!(output.status.success());
+            let stdout = String::from_utf8(output.stdout).unwrap();
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert!(
+                stdout.contains("out before\n") && stdout.contains("out after\n"),
+                "{stdout}"
+            );
+            assert!(
+                stderr.contains("err before\n") && stderr.contains("err after\n"),
+                "{stderr}"
+            );
+            assert!(
+                !stdout.contains("err before") && !stderr.contains("out before"),
+                "{stdout}\n{stderr}"
+            );
+            return;
+        }
+        Ok(mode) => panic!("unexpected relay helper mode {mode:?}"),
+        Err(_) => {}
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let release = directory.path().join("release");
+    let mut relayer = relay_test_command("relayer", &release)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdout = std::io::BufReader::new(relayer.stdout.take().unwrap());
+    let mut stderr = std::io::BufReader::new(relayer.stderr.take().unwrap());
+    // The speaker holds its second lines back until the release file is
+    // there, so both first lines are read here while it still runs.
+    read_until(&mut stdout, "out before");
+    read_until(&mut stderr, "err before");
+    std::fs::write(&release, b"").unwrap();
+    read_until(&mut stdout, "out after");
+    read_until(&mut stderr, "err after");
+    assert!(relayer.wait().unwrap().success());
+
+    let started = Instant::now();
+    let error = run_relayed_command(
+        &mut capture_output_test_command("hang"),
+        Some(Duration::from_millis(100)),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "relayed-output timeout exceeded its cleanup bound"
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn windows_job_cleans_descendants_after_exit_and_timeout() {

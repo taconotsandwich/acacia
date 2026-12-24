@@ -1,6 +1,6 @@
 use std::{
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Output},
 };
 
 use acacia_engine_packages::{
@@ -9,7 +9,10 @@ use acacia_engine_packages::{
 };
 use serde::Serialize;
 
-use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
+use acacia_dev_support::{
+    process::run_relayed_command,
+    workspace_artifacts::{ArtifactKind, require_produced},
+};
 
 const OUTPUT: &str = "target/acacia-dev/managed-contract";
 pub(crate) const REPORT: &str = "target/acacia-dev/managed-contract/report.json";
@@ -72,21 +75,26 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     )
     .map_err(|error| error.to_string())?;
     let artifacts = output.join("tool");
+    // The build's output is passed on as MSBuild writes it: the step runner
+    // reads its lines to keep the build's time out of the step's timeout.
     logged(
         Command::new("dotnet")
             .current_dir(&root)
             .args(["build", TOOL, "--nologo", "--no-incremental", "--artifacts-path"])
             .arg(&artifacts),
+        |command| run_relayed_command(command, None),
         &output.join("tool-build.log"),
     )?;
     let binary = artifacts.join("bin/Acacia.PackageContract/debug/Acacia.PackageContract.dll");
     logged(
         Command::new("dotnet").arg(&binary).arg("--self-test"),
+        Command::output,
         &output.join("self-test.log"),
     )?;
     let report = root.join(REPORT);
     let result = logged(
         Command::new("dotnet").arg(&binary).arg(&input_path).arg(&report),
+        Command::output,
         &output.join("contract.log"),
     );
     println!("managed package contract report: {}", report.display());
@@ -157,10 +165,13 @@ pub(crate) fn marker_sources(root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
-fn logged(command: &mut Command, log: &Path) -> Result<(), String> {
-    let output = command
-        .output()
-        .map_err(|error| format!("start {command:?}: {error}"))?;
+/// Runs `command` through `run` and keeps its output in `log`.
+fn logged(
+    command: &mut Command,
+    run: impl FnOnce(&mut Command) -> std::io::Result<Output>,
+    log: &Path,
+) -> Result<(), String> {
+    let output = run(command).map_err(|error| format!("run {command:?}: {error}"))?;
     let mut text = output.stdout;
     text.extend_from_slice(&output.stderr);
     std::fs::write(log, &text).map_err(|error| format!("write {}: {error}", log.display()))?;

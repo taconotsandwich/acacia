@@ -86,6 +86,11 @@ Package: none. Zone: dev.
 7. A Kani check belongs to a harness by its function name, not its file: a
    harness a macro defines names the macro's file as its source, and its
    checks name the file that expands it.
+8. `kani` and `miri` run cargo through `run_relayed_command`, which
+   writes cargo's output as it comes. The step runner reads cargo's build
+   lines there, so the time cargo builds harnesses and suites stays out
+   of the step's timeout and the timeout bounds the proofs and the
+   interpretation.
 
 ## Dependencies
 

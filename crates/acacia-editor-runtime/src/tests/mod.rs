@@ -118,6 +118,10 @@ fn fixture_source_dir(owner: &str, name: &str) -> std::path::PathBuf {
 /// `CARGO_BUILD_TARGET` is cleared: the callers read the flat
 /// `<shared target>/debug` layout, and a fixture library is dlopen'd - or a
 /// fixture image run - by this very process, so the build must stay host-native.
+///
+/// Cargo writes its status lines to this process's own stderr as it builds:
+/// the step runner reads them there to keep the build's time out of the
+/// step's timeout.
 fn build_fixture(owner: &str, name: &str) -> std::path::PathBuf {
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = manifest_dir
@@ -137,13 +141,13 @@ fn build_fixture(owner: &str, name: &str) -> std::path::PathBuf {
         .current_dir(fixture_source_dir(owner, name))
         .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
+        .stderr(std::process::Stdio::inherit())
         .output()
         .unwrap_or_else(|err| panic!("failed to build fixture `{owner}/{name}`: {err}"));
     assert!(
         output.status.success(),
-        "cargo build failed for fixture `{owner}/{name}`:\nstdout: {}\nstderr: {}",
+        "cargo build failed for fixture `{owner}/{name}`; its diagnostics are on stderr above\nstdout: {}",
         String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
     );
     shared_target
 }

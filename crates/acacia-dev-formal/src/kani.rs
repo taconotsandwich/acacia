@@ -92,18 +92,17 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
+/// Runs cargo with its output passed on as it is written, so the step runner
+/// sees cargo build a group's harnesses and keeps that time out of the step's
+/// timeout, which then bounds the proofs alone.
 fn command(root: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
     let output =
-        acacia_dev_support::process::run_captured_command(&mut cargo(root, args), Duration::from_secs(seconds))
+        acacia_dev_support::process::run_relayed_command(&mut cargo(root, args), Some(Duration::from_secs(seconds)))
             .map_err(|error| format!("cargo {}: {error}", args.join(" ")))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    print!("{stdout}");
-    eprint!("{stderr}");
     if !output.status.success() {
         return Err(format!("cargo {} failed: {}", args.join(" "), output.status));
     }
-    Ok(stdout.into_owned())
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 #[cfg(test)]

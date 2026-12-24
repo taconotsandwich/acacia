@@ -12,7 +12,7 @@ use wait_timeout::ChildExt;
 pub(super) struct ProcessGuard {
     child: Child,
     pub(super) stdout_path: PathBuf,
-    stderr_path: PathBuf,
+    pub(super) stderr_path: PathBuf,
 }
 
 impl ProcessGuard {
