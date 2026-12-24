@@ -77,12 +77,37 @@ fn is_editor_dotnet_dir(path: &Path) -> bool {
         && acacia_engine_packages::is_editor_managed_engine_assembly(&path.join("Acacia.Engine.dll"))
 }
 
-pub(super) fn managed_importer_runtime(
-    project_dir: &Path,
-) -> Result<Option<ManagedImporterRuntime>, EditorProjectError> {
+/// The assemblies the project's importers come from, as the last build of its
+/// scripts for the editor lists them; `None` without such a build. A list that
+/// is gone or names a missing file is `ScriptMetadataFailed`: a build that fails
+/// has removed the list of the build before it, and the list of a project that
+/// moved names files of its old folder.
+pub(super) fn importer_assemblies(project_dir: &Path) -> Result<Option<Vec<PathBuf>>, EditorProjectError> {
     if super::built_script_assembly(project_dir)?.is_none() {
         return Ok(None);
     }
+    let list = acacia_paths::editor_script_metadata_assembly_list(project_dir);
+    acacia_scripting_build::read_metadata_assembly_list(&list)
+        .map(Some)
+        .map_err(|error| EditorProjectError::ScriptMetadataFailed(error.to_string()))
+}
+
+/// The importers a project opens with. Without a usable list of their
+/// assemblies it has none until its scripts are built, as a project whose
+/// scripts were never built.
+pub(super) fn managed_importers_at_open(
+    project_dir: &Path,
+) -> Result<Option<ManagedImporterRuntime>, EditorProjectError> {
+    match managed_importer_runtime(project_dir) {
+        Err(EditorProjectError::ScriptMetadataFailed(_)) => Ok(None),
+        runtime => runtime,
+    }
+}
+
+fn managed_importer_runtime(project_dir: &Path) -> Result<Option<ManagedImporterRuntime>, EditorProjectError> {
+    let Some(assemblies) = importer_assemblies(project_dir)? else {
+        return Ok(None);
+    };
     let directory = resolve_editor_dotnet_dir().ok_or_else(|| {
         EditorProjectError::ManagedImporters(
             "editor .NET directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle".to_string(),
@@ -93,9 +118,6 @@ pub(super) fn managed_importer_runtime(
     let hostfxr = sdk
         .hostfxr_path()
         .map_err(|error| EditorProjectError::ManagedImporters(error.to_string()))?;
-    let assembly_list = acacia_paths::editor_script_metadata_assembly_list(project_dir);
-    let assemblies = acacia_scripting_build::read_metadata_assembly_list(&assembly_list)
-        .map_err(|error| EditorProjectError::ScriptMetadataFailed(error.to_string()))?;
     acacia_import::pin_managed_importers(&hostfxr, &directory, &assemblies)
         .map(Some)
         .map_err(|error| match error {
