@@ -30,7 +30,10 @@ public static class Shadows
         }
     }
 
-    /// <summary>The width and height in texels of the shadow atlas, or <c>null</c> for the renderer's.</summary>
+    /// <summary>
+    /// The width and height in texels of the shadow atlas, or <c>null</c> for the renderer's. A size past the widest
+    /// texture the device draws is drawn at that width, and this property keeps the size set.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The size is below 1.</exception>
     public static int? AtlasSize
     {

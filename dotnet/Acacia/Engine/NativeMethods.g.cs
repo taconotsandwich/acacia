@@ -23976,7 +23976,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Read the render scale the cameras draw at, or 0 when the render pipeline settings choose it.</summary>
+    /// <summary>Read the render scale set for the cameras, or 0 when the render pipeline settings choose it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_render_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_get_render_scale_native(IntPtr @out);
@@ -24000,7 +24000,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Draw the cameras at render_scale times their outputs' size, or at the render pipeline's scale for 0.</summary>
+    /// <summary>Draw the cameras at render_scale times their outputs' size, or at the render pipeline's scale for 0. A size past the device's widest texture is drawn lowered to it, keeping the aspect.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_render_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_set_render_scale_native(float render_scale);
@@ -24024,7 +24024,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Read the multisample count the cameras draw with, or 0 when the render pipeline settings choose it.</summary>
+    /// <summary>Read the multisample count set for the cameras, or 0 when the render pipeline settings choose it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_msaa_sample_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_get_msaa_sample_count_native(IntPtr @out);
@@ -24048,7 +24048,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pipeline's count for 0.</summary>
+    /// <summary>Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pipeline's count for 0. A count the device lacks is drawn as the highest it has below it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_msaa_sample_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_set_msaa_sample_count_native(uint msaa_sample_count);
@@ -27923,7 +27923,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0.</summary>
+    /// <summary>Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0. A size past the device's widest texture is drawn at that width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_set_atlas_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_shadows_set_atlas_size_native(uint atlas_size);

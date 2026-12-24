@@ -73,7 +73,7 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
 
     let mut graph = RhiRenderGraph::new(native_width, native_height);
     graph.set_native_output_rect(0, 0, native_width, native_height);
-    let (render_width, render_height) = settings.scaled_extent(native_width, native_height);
+    let (render_width, render_height) = settings.scaled_extent(native_width, native_height, u32::MAX);
     graph.set_viewport(render_width, render_height);
     graph.add_pass("scene", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
@@ -607,6 +607,64 @@ fn mixed_render_and_compute_writers_union_usage_flags() {
     assert!(usage.contains(acacia_rhi::TextureUsages::STORAGE_BINDING));
     assert!(usage.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING));
     assert!(usage.contains(acacia_rhi::TextureUsages::COPY_SRC));
+}
+
+/// Eight samples asked through `Graphics` reach no texture on a device that
+/// lacks them for a render target format: the frame's targets take the
+/// highest count the device has, and the option still reads eight.
+#[test]
+fn a_graphics_sample_count_the_device_lacks_allocates_one_it_has() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut world = acacia_ecs::World::new();
+    let mut graphics = crate::Graphics::default();
+    graphics.set_msaa_sample_count(Some(crate::MsaaSampleCount::Eight));
+    world.insert_resource(graphics);
+    world.insert_resource(gpu.clone());
+    crate::graphics::apply_graphics_options(&mut world);
+    crate::target_settings::fit_render_target_to_device(&mut world);
+    let settings = *world.resource::<RenderTargetSettings>();
+    let drawn = RenderTargetSettings {
+        sample_count: 8,
+        ..settings
+    }
+    .supported_by(gpu.capabilities())
+    .sample_count;
+    assert_eq!(settings.sample_count(), drawn);
+
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let mut graph = RhiRenderGraph::new(64, 64);
+    graph.set_sample_count(settings.sample_count());
+    graph.add_pass("geometry", |b| {
+        b.write_color("hdr", settings.hdr_format);
+        b.write_depth("depth", settings.depth_format);
+    });
+    graph.set_output("hdr");
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        &gpu,
+    )
+    .unwrap();
+
+    for name in ["hdr", "depth"] {
+        let attachment = allocs.attachment_handle(graph.resource_names[name]).unwrap();
+        assert_eq!(textures.sample_count(attachment).unwrap(), drawn, "{name}");
+    }
+    assert_eq!(
+        world.resource::<crate::Graphics>().msaa_sample_count(),
+        Some(crate::MsaaSampleCount::Eight)
+    );
+    allocs.release_all(&mut pool, &mut buffer_pool);
 }
 
 mod reuse;

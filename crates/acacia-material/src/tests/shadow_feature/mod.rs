@@ -1,3 +1,4 @@
+use super::settings::fit_atlas_size;
 use super::*;
 use acacia_binary::{Table, Value};
 use acacia_core::SettingValue;
@@ -188,6 +189,45 @@ fn changed_shadow_options_replace_the_renderers_settings() {
     world.insert_resource(Shadows::default());
     apply_shadow_options(&mut world);
     assert_eq!(*world.resource::<ShadowConfig>(), renderer);
+}
+
+#[test]
+fn an_atlas_at_or_under_the_device_limit_is_drawn_as_set() {
+    let config = |atlas_size| ShadowConfig {
+        atlas_size,
+        ..ShadowConfig::default()
+    };
+    assert_eq!(fit_atlas_size(config(8192), 8192), config(8192), "at the limit");
+    assert_eq!(fit_atlas_size(config(2048), 8192), config(2048), "under the limit");
+}
+
+#[test]
+fn an_atlas_over_the_device_limit_and_its_tiles_fit_the_device() {
+    let asked = ShadowConfig {
+        atlas_size: 65_536,
+        ..ShadowConfig::default()
+    };
+    let fitted = fit_atlas_size(asked.clone(), 8192);
+    assert_eq!(
+        fitted,
+        ShadowConfig {
+            atlas_size: 8192,
+            ..asked
+        }
+    );
+    assert!(cascade_array_resolution(&fitted, 1) <= 8192);
+    assert!(point_cube_resolution(&fitted) <= 8192);
+    assert!(spot_array_resolution(&fitted) <= 8192);
+    assert_eq!(fit_atlas_size(fitted, 0).atlas_size, 1, "an atlas keeps a texel");
+}
+
+#[test]
+fn a_world_without_a_device_draws_the_atlas_as_set() {
+    let mut world = World::new();
+    world.insert_resource(shadow_options(|shadows| shadows.set_atlas_size(Some(65_536)).unwrap()));
+    apply_shadow_settings(&mut world, &shadow_renderer(&[]));
+    assert_eq!(world.resource::<ShadowConfig>().atlas_size, 65_536);
+    assert_eq!(world.resource::<Shadows>().atlas_size(), Some(65_536));
 }
 
 #[test]

@@ -39,7 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate`, `world_text` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`, `AcaciaSelectionOutlineFeature` (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`); `TextRenderer` (`acacia.render.TextRenderer`), `FontAssets`, `WorldTextDrawList`, `WorldTextGpu`, `AcaciaWorldTextFeature` (`shaders/render/world_text.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialPassTag` (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, checking built-in tags plus renderer/feature/registry `drawn_pass_tags`; `RenderTextureAsset`; mip-chain and RGBA8 texture uploads |
-| `settings`, `target_settings`, `graphics`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`; `Graphics` (`MsaaSampleCount`, `GraphicsError`), the runtime render scale, sample count and brightness laid over them; `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
+| `settings`, `target_settings`, `graphics`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, whose sample count `fit_render_target_to_device` lowers to one the device has after each writer; `Graphics` (`MsaaSampleCount`, `GraphicsError`), the runtime render scale, sample count and brightness laid over them; `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderCamera`, `RegisteredScriptFeatures`, `ScriptFeatureCallback`, `ScriptFeatureHost`, `install_script_feature_host`, `register_render_feature`, `register_host_render_feature` |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (`RenderGraph`, handles, builders, descriptors); engine-only `RhiRenderGraph`, execution hooks, viewport, authoring, sampler and validated `TextRenderer` write helpers |
@@ -65,11 +65,11 @@ Package: `acacia-rendering`. Zone: runtime.
 1. `RenderCorePlugin` registers the settings, resources (`FontSystem`, `GlyphAtlas` with its frame end when it
    inserts it, `FontAssets`, `WorldTextDrawList`, `Graphics`), `TextRenderer` descriptor, scene font collector, and
    asset loaders (`FontLoader` among them). `EarlyUpdate` assembles renderers, rebuilds `RenderTargetSettings` once
-   `Graphics` changes them, and prepares depth resolve, filter and immediate GPU state; `LateUpdate` syncs font
+   `Graphics` changes them and fits them to the device, and prepares depth resolve, filter and immediate GPU state; `LateUpdate` syncs font
    assets; `PreRender` begins the frame target, prepares zones, and shapes `TextRenderer` into `WorldTextDrawList`.
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
-   sets extents, sample count and clears, begins the view history (with
+   sets extents (scaled within the device's widest texture), sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
    features drawn, builds the graph, warms the renderer and executes it.
 4. Execution compiles (or reuses) the plan, allocates via `TexturePool`

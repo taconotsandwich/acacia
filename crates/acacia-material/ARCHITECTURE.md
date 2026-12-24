@@ -111,7 +111,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
 12. Shadow settings layer renderer < `Shadows` options < camera. A camera changes only what each output fits
     and uploads alone (max distance, cascade split, depth and normal bias, filter); atlas size, cascade count
-    and slope bias stay the frame's.
+    and slope bias stay the frame's. The world's atlas is no wider than the device's widest texture.
 
 ## Dependencies
 

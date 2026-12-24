@@ -64,8 +64,10 @@ impl Graphics {
     /// their outputs' size, or at the scale the render pipeline settings
     /// choose for `None`; a renderer's composite brings them to the output's
     /// size. Targets sized to the output, the output among them, keep its
-    /// size, and scene captures draw at `1`.
-    /// Refuses a scale that is not finite or not above zero.
+    /// size, and scene captures draw at `1`. A scale that sizes a target
+    /// past the widest texture the device draws is drawn lowered to that
+    /// width, keeping the output's aspect, and the getter keeps the scale
+    /// set. Refuses a scale that is not finite or not above zero.
     pub fn set_render_scale(&mut self, render_scale: Option<f32>) -> Result<(), GraphicsError> {
         let render_scale = check_set_render_scale(self, render_scale)?;
         apply_set_render_scale(self, render_scale);
@@ -82,7 +84,9 @@ impl Graphics {
     /// the count the render pipeline settings choose for `None`. Only the
     /// targets a pass draws together with the graph's depth take the
     /// samples: passes without depth, such as a 2D renderer's sprites and
-    /// the screen overlay UI, draw single-sampled.
+    /// the screen overlay UI, draw single-sampled. A count the device lacks
+    /// for a render target format is drawn as the highest it has below it,
+    /// down to one sample, and the getter keeps the count set.
     pub fn set_msaa_sample_count(&mut self, msaa_sample_count: Option<MsaaSampleCount>) {
         apply_set_msaa_sample_count(self, msaa_sample_count);
     }

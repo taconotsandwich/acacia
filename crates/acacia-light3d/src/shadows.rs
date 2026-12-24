@@ -50,7 +50,9 @@ impl Shadows {
     }
 
     /// Draw shadows into an atlas `atlas_size` texels wide and high, or the
-    /// renderer's for `None`. Refuses a size of 0.
+    /// renderer's for `None`. A size past the widest texture the device
+    /// draws is drawn at that width, and the getter keeps the size set.
+    /// Refuses a size of 0.
     pub fn set_atlas_size(&mut self, atlas_size: Option<u32>) -> Result<(), ShadowsError> {
         let atlas_size = crate::engine::check_set_shadows_atlas_size(self, atlas_size)?;
         crate::engine::apply_set_shadows_atlas_size(self, atlas_size);

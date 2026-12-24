@@ -219,6 +219,7 @@ impl SettingsProvider for AcaciaRenderPipelineAsset {
         Ok(Box::new(move |world| {
             world.insert_resource(self);
             world.insert_resource(target_settings);
+            crate::target_settings::fit_render_target_to_device(world);
         }))
     }
 }

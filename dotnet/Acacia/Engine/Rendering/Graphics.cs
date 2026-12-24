@@ -15,7 +15,9 @@ public static class Graphics
     /// The scale of the cameras' viewport-sized render targets against their outputs, or <c>null</c> when the
     /// render pipeline settings and the quality level choose it. A set scale holds at every quality level from
     /// the next frame. A renderer's composite brings the scaled targets to the output's size; targets sized to the
-    /// output, the output among them, keep its size, and scene captures draw at 1.
+    /// output, the output among them, keep its size, and scene captures draw at 1. A scale that sizes a target past
+    /// the widest texture the device draws is drawn lowered to that width, keeping the output's aspect, and this
+    /// property keeps the scale set.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The scale is not finite or not above zero.</exception>
     public static float? RenderScale
@@ -51,7 +53,9 @@ public static class Graphics
     /// How many samples multisample anti-aliasing takes of each pixel, or <c>null</c> when the render pipeline
     /// settings and the quality level choose it. A set count holds at every quality level from the next frame.
     /// Only the targets a pass draws together with depth take the samples: passes without depth, such as a 2D
-    /// renderer's sprites and the screen overlay UI, draw single-sampled.
+    /// renderer's sprites and the screen overlay UI, draw single-sampled. A count the device lacks for a render
+    /// target format is drawn as the highest it has below it, down to one sample, and this property keeps the
+    /// count set.
     /// </summary>
     public static MsaaSampleCount? MsaaSampleCount
     {

@@ -133,7 +133,7 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
         }
         return;
     };
-    let shadow = match resolve(&[&feature.settings, &options_settings(world)]) {
+    let shadow = match world_shadow_config(world, &[&feature.settings, &options_settings(world)]) {
         Ok(shadow) => shadow,
         Err(error) => {
             tracing::error!("renderer shadow settings: {error}");
@@ -203,6 +203,35 @@ fn resolve(layers: &[&Table]) -> Result<ShadowConfig, FeatureSettingError> {
     settings_block(&std::sync::Arc::new(settings_schema()), &settings).and_then(|settings| shadow_config(&settings))
 }
 
+/// The world's shadow configuration of the settings of `layers`: an atlas
+/// past the widest texture the world's device draws is drawn that wide, so
+/// the cascade, spot and point tiles cut from it fit the device too. Logs
+/// an atlas it lowers.
+fn world_shadow_config(world: &World, layers: &[&Table]) -> Result<ShadowConfig, FeatureSettingError> {
+    let config = resolve(layers)?;
+    let max_dimension = world
+        .get_resource::<GpuDevice>()
+        .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d);
+    let asked = config.atlas_size;
+    let config = fit_atlas_size(config, max_dimension);
+    if config.atlas_size < asked {
+        tracing::warn!(
+            "the device draws textures {max_dimension} texels wide at most, so the {asked} texel shadow atlas is \
+             drawn {} wide",
+            config.atlas_size
+        );
+    }
+    Ok(config)
+}
+
+/// `config` with its atlas no wider than `max_dimension` texels.
+pub(super) fn fit_atlas_size(config: ShadowConfig, max_dimension: u32) -> ShadowConfig {
+    ShadowConfig {
+        atlas_size: config.atlas_size.min(max_dimension.max(1)),
+        ..config
+    }
+}
+
 /// The shadow settings of the renderer `Camera3D` cameras draw with, or none
 /// when it names no shadow feature.
 fn renderer_settings(world: &World) -> Table {
@@ -270,7 +299,7 @@ pub(crate) fn apply_shadow_options(world: &mut World) {
     let Some(current) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
         return;
     };
-    match resolve(&[&renderer_settings(world), &options_settings(world)]) {
+    match world_shadow_config(world, &[&renderer_settings(world), &options_settings(world)]) {
         Ok(shadow) if shadow != current => {
             world.insert_resource(shadow);
             rebuild_pipelines(world);

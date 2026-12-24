@@ -89,7 +89,7 @@ name = "acacia_shadows_set_atlas_size"
 package = "acacia-rendering3d"
 returns = "StatusCode"
 params = [{ name = "atlas_size", type = "u32" }]
-doc = "Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0."
+doc = "Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0. A size past the device's widest texture is drawn at that width."
 
 [[functions]]
 name = "acacia_shadows_get_cascade_count"

@@ -47,6 +47,10 @@ impl Plugin for RenderCorePlugin {
             .add_exclusive_system(Phase::EarlyUpdate, crate::config::switch_quality_level);
         app.schedule
             .add_exclusive_system(Phase::EarlyUpdate, crate::graphics::apply_graphics_options);
+        // After every writer of the render target settings in the phase, so
+        // the frame's readers see the sample count the device draws.
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, crate::target_settings::fit_render_target_to_device);
         app.schedule
             .add_exclusive_system(Phase::PreRender, crate::frame_target::begin_frame_target);
         acacia_zone::engine::install_zones(&mut app.world);

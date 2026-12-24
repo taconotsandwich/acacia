@@ -221,6 +221,7 @@ pub(crate) fn assemble_on(
     }
     if let Some(target_settings) = target_settings {
         world.insert_resource(target_settings);
+        crate::target_settings::fit_render_target_to_device(world);
     }
     let default_ids = defaults.iter().map(|(kind, default)| (*kind, default.id)).collect();
     if world.get_resource::<CameraRenderers>().is_none() {
