@@ -335,7 +335,13 @@ unsafe fn parse_optional_mat4(ptr: *const f32, param_name: &str) -> Result<Optio
         return Ok(None);
     }
     // SAFETY: caller guarantees `ptr` points to 16 readable floats when non-null.
-    let floats = unsafe { std::slice::from_raw_parts(ptr, 16) };
+    let floats = match unsafe { slice(ptr, 16) } {
+        Ok(floats) => floats,
+        Err(err) => {
+            set_last_error(&format!("{param_name}: {err}"));
+            return Err(err.into());
+        }
+    };
     let mat = Mat4::from_cols_slice(floats);
     if !mat.is_finite() {
         return Err(record_graph_error(RenderGraphError::InvalidParameterValue {

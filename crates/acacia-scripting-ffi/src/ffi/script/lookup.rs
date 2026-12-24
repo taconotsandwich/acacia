@@ -1,8 +1,9 @@
+use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::script_teardown::{is_script_attachment_retiring, is_script_entity_retiring};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
+use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode, report};
 
 /// Collect the managed GC handles of every live script instance attached to
 /// `entity`, in dispatch order.
@@ -20,7 +21,8 @@ use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 /// total is written to `out_count`.
 ///
 /// Failure modes leave `*out_count` zeroed and return:
-/// - [`StatusCode::InvalidArgument`] if `out_count` is null;
+/// - [`StatusCode::InvalidArgument`] if `out_count` is null or `out_handles`
+///   is misaligned;
 /// - [`StatusCode::EntityDead`] if `entity` is not alive;
 /// - [`StatusCode::InternalError`] if no world pointer is installed on this
 ///   thread (e.g. called off the engine's script thread) — the caller observes a
@@ -28,16 +30,15 @@ use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 ///
 /// # Safety
 ///
-/// `out_count` must be null or point to a writable `i32`. `out_handles` must be
-/// null, or point to at least `capacity` writable `u64` slots. Nothing is
-/// retained past the call.
+/// `out_handles` must be null, or point to at least `capacity` writable `u64`
+/// slots. Nothing is retained past the call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_collect_handles(
     entity: FfiEntity,
     out_handles: *mut u64,
     capacity: i32,
-    out_count: *mut i32,
+    mut out_count: Out<'_, i32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
@@ -46,14 +47,14 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
         }
         // Zero the count first: every early return below leaves a well-defined
         // "nothing to read" result the caller can trust without inspecting status.
-        // SAFETY: `out_count` was rejected above when null, and the `# Safety` contract makes a
-        // non-null `out_count` point to a writable, aligned i32 owned by the managed caller for this
-        // call.
-        unsafe {
-            out_count.write(0);
-        }
+        out_count.reborrow().write(0);
 
-        let capacity = capacity.max(0) as usize;
+        // SAFETY: the `# Safety` contract gives a non-null `out_handles` at least `capacity`
+        // writable u64 slots.
+        let out_handles = match unsafe { query_out_slice(out_handles, capacity.max(0)) } {
+            Ok(out) => out,
+            Err(err) => return report("out_handles", err),
+        };
 
         let resolved = read_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -113,23 +114,8 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             }
         };
 
-        let count = handles.len();
-        // SAFETY: the same non-null `out_count` checked at entry still points to the caller's writable,
-        // aligned i32; nothing retains or frees it during the call. `count` is the length of a Vec of
-        // registered script handles on one entity, far below i32::MAX.
-        unsafe {
-            out_count.write(count as i32);
-        }
-        if !out_handles.is_null() {
-            let writable = count.min(capacity);
-            // SAFETY: `out_handles` is non-null here, so the `# Safety` contract gives at least
-            // `capacity` writable, aligned u64 slots. `writable` is `min(count, capacity)`, which is
-            // within both the `count` handles in the Rust-owned `handles` Vec and the caller's slots,
-            // and that freshly built Vec cannot overlap the caller's buffer.
-            unsafe {
-                std::ptr::copy_nonoverlapping(handles.as_ptr(), out_handles, writable);
-            }
-        }
+        // One entity's script handles are far fewer than i32::MAX.
+        out_count.write(copy_truncating(out_handles, &handles).required as i32);
         StatusCode::Ok
     })
 }

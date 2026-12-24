@@ -57,14 +57,11 @@ pub extern "C" fn acacia_render_graph_context_get_info(
 }
 
 /// Read view-projection matrices from the active [`RenderGraphContext`].
-///
-/// # Safety
-/// `out_view_proj` and `out_prev_view_proj` each point to 16 writable `f32` elements.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_graph_context_get_matrices(
-    out_view_proj: *mut f32,
-    out_prev_view_proj: *mut f32,
+pub extern "C" fn acacia_render_graph_context_get_matrices(
+    out_view_proj: Out<'_, [f32; 16]>,
+    out_prev_view_proj: Out<'_, [f32; 16]>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
@@ -81,11 +78,8 @@ pub unsafe extern "C" fn acacia_render_graph_context_get_matrices(
                 .context
                 .previous_view_projection
                 .map_or([0.0_f32; 16], |m| m.to_cols_array());
-            // SAFETY: caller guarantees each output pointer holds 16 writable floats.
-            unsafe {
-                std::ptr::copy_nonoverlapping(vp.as_ptr(), out_view_proj, 16);
-                std::ptr::copy_nonoverlapping(prev_vp.as_ptr(), out_prev_view_proj, 16);
-            }
+            out_view_proj.write(vp);
+            out_prev_view_proj.write(prev_vp);
             StatusCode::Ok
         })
         .unwrap_or_else(no_active_graph)
@@ -93,12 +87,9 @@ pub unsafe extern "C" fn acacia_render_graph_context_get_matrices(
 }
 
 /// Read camera metadata from the active [`RenderGraphContext`].
-///
-/// # Safety
-/// `out_viewport` points to 4 writable `f32` elements and `out_renderer_id` points to 16 writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_graph_context_get_camera(
+pub extern "C" fn acacia_render_graph_context_get_camera(
     out_entity: Out<'_, u64>,
     out_kind: Out<'_, i32>,
     out_pixel_width: Out<'_, u32>,
@@ -106,8 +97,8 @@ pub unsafe extern "C" fn acacia_render_graph_context_get_camera(
     out_culling_mask: Out<'_, u32>,
     out_clear_mode: Out<'_, u8>,
     out_flags: Out<'_, u8>,
-    out_viewport: *mut f32,
-    out_renderer_id: *mut u8,
+    out_viewport: Out<'_, [f32; 4]>,
+    out_renderer_id: Out<'_, [u8; 16]>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
@@ -170,11 +161,8 @@ pub unsafe extern "C" fn acacia_render_graph_context_get_camera(
             out_culling_mask.write(camera.culling_mask().value());
             out_clear_mode.write(clear_mode);
             out_flags.write(flags);
-            // SAFETY: caller guarantees `out_viewport` (4 floats) and `out_renderer_id` (16 bytes).
-            unsafe {
-                std::ptr::copy_nonoverlapping(viewport.as_ptr(), out_viewport, 4);
-                std::ptr::copy_nonoverlapping(renderer_bytes.as_ptr(), out_renderer_id, 16);
-            }
+            out_viewport.write(viewport);
+            out_renderer_id.write(renderer_bytes);
             StatusCode::Ok
         })
         .unwrap_or_else(no_active_graph)

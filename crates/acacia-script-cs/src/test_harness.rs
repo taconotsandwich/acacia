@@ -219,18 +219,18 @@ pub fn retain_core_ffi_exports() {
     std::hint::black_box(crate::ffi::script::acacia_script_exchange as unsafe extern "C" fn(*mut u8, u32) -> u32);
     std::hint::black_box(
         acacia_scripting_ffi::ffi::script::acacia_script_fixed_arena_page_address
-            as unsafe extern "C" fn(u16, *mut u64) -> StatusCode,
+            as extern "C" fn(u16, Out<'_, u64>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_scripting_ffi::ffi::script::acacia_script_fixed_arena_slot_lookup
-            as unsafe extern "C" fn(
+            as extern "C" fn(
                 FfiEntity,
                 FfiScriptTypeId,
                 u64,
-                *mut u16,
-                *mut u16,
-                *mut u32,
-                *mut u32,
+                Out<'_, u16>,
+                Out<'_, u16>,
+                Out<'_, u32>,
+                Out<'_, u32>,
             ) -> StatusCode,
     );
     std::hint::black_box(
@@ -292,7 +292,7 @@ pub fn retain_core_ffi_exports() {
     std::hint::black_box(crate::ffi::script::acacia_script_overlay_end as extern "C" fn());
     std::hint::black_box(
         crate::ffi::script::acacia_script_collect_handles
-            as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
+            as unsafe extern "C" fn(FfiEntity, *mut u64, i32, Out<'_, i32>) -> StatusCode,
     );
     std::hint::black_box(crate::ffi::events::acacia_events_drain as *const ());
     {

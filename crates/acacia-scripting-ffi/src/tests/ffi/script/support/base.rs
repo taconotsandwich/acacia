@@ -1,4 +1,5 @@
 pub(crate) use acacia_ecs::world::World;
+pub(crate) use acacia_ffi_abi::Out;
 pub(crate) use acacia_scripting_core::script_slot::ScriptSlot;
 pub(crate) use acacia_scripting_core::script_type_map::ScriptTypeMap;
 pub(crate) use {

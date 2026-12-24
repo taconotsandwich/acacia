@@ -614,6 +614,7 @@ dependencies = [
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
  "acacia-benchmark-support",
+ "acacia-ffi-abi",
 ]
 
 [[package]]

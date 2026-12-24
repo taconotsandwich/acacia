@@ -5,6 +5,7 @@ use acacia_audio_effects::{
     effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS},
 };
 use acacia_audio_plugin_api as sdk;
+use acacia_ffi_abi::slice;
 use std::borrow::Cow;
 
 /// The parameter entries, after the count and setter checks.
@@ -21,9 +22,9 @@ unsafe fn input(descriptor: &sdk::FfiAudioEffectDescriptor) -> Result<&[sdk::Ffi
     if descriptor.parameters.is_null() || descriptor.processor.set_param.is_none() {
         return Err(invalid("parameter descriptors and setter are required"));
     }
-    // SAFETY: the pointer is non-null and the caller keeps it readable for
-    // `parameter_count` entries.
-    Ok(unsafe { std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize) })
+    // SAFETY: the caller keeps the pointer readable for `parameter_count` entries.
+    unsafe { slice(descriptor.parameters, descriptor.parameter_count) }
+        .map_err(|_| invalid("parameter descriptors are misaligned"))
 }
 
 /// Bytes the copied parameter names and data defaults will hold.
@@ -119,16 +120,13 @@ pub(super) unsafe fn descriptors(
 /// # Safety
 /// A non-null `pointer` must be readable for `length` bytes for `'a`.
 unsafe fn bytes<'a>(pointer: *const u8, length: u32, max: usize) -> Result<&'a [u8], AudioError> {
-    if length as usize > max || (length != 0 && pointer.is_null()) {
-        return Err(invalid("invalid processor metadata buffer"));
+    let refused = || invalid("invalid processor metadata buffer");
+    if length as usize > max {
+        return Err(refused());
     }
-    Ok(if length == 0 {
-        &[]
-    } else {
-        // SAFETY: `pointer` is non-null and readable for `length` bytes, as
-        // this function's contract states.
-        unsafe { std::slice::from_raw_parts(pointer, length as usize) }
-    })
+    // SAFETY: a non-null `pointer` is readable for `length` bytes, as this
+    // function's contract states.
+    unsafe { slice(pointer, length) }.map_err(|_| refused())
 }
 
 pub(super) fn value_storage_bytes(parameters: &[AudioEffectParameterInfo]) -> usize {

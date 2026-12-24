@@ -135,6 +135,11 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     descriptor.parameters = std::ptr::null();
     // SAFETY: the descriptor and its parameters outlive the call.
     assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    descriptor.parameter_count = 3;
+    descriptor.parameters = parameters.as_ptr().wrapping_byte_add(1);
+    // SAFETY: three entries from one byte in stay inside the four parameters.
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    descriptor.parameter_count = 4;
     descriptor.parameters = parameters.as_ptr();
     parameters[1].info.shape = 99;
     // SAFETY: the descriptor and its parameters outlive the call.

@@ -140,36 +140,76 @@ fn frame_exports_validate_boundary_arguments_before_frame_lookup() {
     let mut flags = 0_u8;
     let mut viewport = [0.0_f32; 4];
     let mut renderer_id = [0_u8; 16];
-    // SAFETY: all output buffers are valid writable storage.
-    unsafe {
-        assert_eq!(acacia_render_pipeline_events_set_callback(None), StatusCode::NotReady);
-        assert_eq!(
-            acacia_render_pipeline_event_get_camera(
-                Out::from(&mut entity),
-                Out::from(&mut kind),
-                Out::from(&mut width),
-                Out::from(&mut height),
-                Out::from(&mut mask),
-                Out::from(&mut clear_mode),
-                Out::from(&mut flags),
-                viewport.as_mut_ptr(),
-                renderer_id.as_mut_ptr(),
-            ),
-            StatusCode::NotReady
-        );
-        assert_eq!(
-            acacia_render_pipeline_event_get_camera(
-                Out::null(),
-                Out::from(&mut kind),
-                Out::from(&mut width),
-                Out::from(&mut height),
-                Out::from(&mut mask),
-                Out::from(&mut clear_mode),
-                Out::from(&mut flags),
-                viewport.as_mut_ptr(),
-                renderer_id.as_mut_ptr(),
-            ),
-            StatusCode::InvalidArgument
-        );
-    }
+    assert_eq!(
+        // SAFETY: a null callback is never called.
+        unsafe { acacia_render_pipeline_events_set_callback(None) },
+        StatusCode::NotReady
+    );
+    assert_eq!(
+        acacia_render_pipeline_event_get_camera(
+            Out::from(&mut entity),
+            Out::from(&mut kind),
+            Out::from(&mut width),
+            Out::from(&mut height),
+            Out::from(&mut mask),
+            Out::from(&mut clear_mode),
+            Out::from(&mut flags),
+            Out::from(&mut viewport),
+            Out::from(&mut renderer_id),
+        ),
+        StatusCode::NotReady
+    );
+    assert_eq!(
+        acacia_render_pipeline_event_get_camera(
+            Out::null(),
+            Out::from(&mut kind),
+            Out::from(&mut width),
+            Out::from(&mut height),
+            Out::from(&mut mask),
+            Out::from(&mut clear_mode),
+            Out::from(&mut flags),
+            Out::from(&mut viewport),
+            Out::from(&mut renderer_id),
+        ),
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
+fn a_cull_refuses_a_misaligned_matrix_or_entity_buffer() {
+    let floats = [0.0_f32; 17];
+    let mut entities = [0_u64; 2];
+    let matrix = floats.as_ptr();
+    let misaligned_matrix = matrix.wrapping_byte_add(1);
+    let misaligned_entities = entities.as_mut_ptr().wrapping_byte_add(1);
+    let cull = |view, projection, out_entities| {
+        let mut count = 0_i32;
+        // SAFETY: each pointer has room for what the export reads or writes
+        // through it: 16 floats behind a matrix, one `u64` behind the entities.
+        unsafe {
+            acacia_render_pipeline_frame_cull(
+                view,
+                projection,
+                u32::MAX,
+                0,
+                0,
+                0,
+                out_entities,
+                1,
+                Out::from(&mut count),
+            )
+        }
+    };
+    let aligned_entities = entities.as_mut_ptr();
+
+    assert_eq!(
+        cull(misaligned_matrix, matrix, aligned_entities),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        cull(matrix, misaligned_matrix, aligned_entities),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(cull(matrix, matrix, misaligned_entities), StatusCode::InvalidArgument);
+    assert_eq!(cull(matrix, matrix, aligned_entities), StatusCode::NotReady);
 }

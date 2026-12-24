@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ffi_abi::{ArgError, utf8};
+use acacia_ffi_abi::{slice, utf8};
 use acacia_render::engine::{
     buffer_handle_from_raw, culling_results_from_raw, primitive_topology_from_u8, render_sort_criteria_from_u8,
     texture_handle_from_raw, validate_buffer_handle, validate_color_texture_handle, validate_depth_texture_handle,
@@ -620,31 +620,13 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
         }
         match parse_bool_u8(has_culling_results, "has_culling_results") {
             Ok(true) => {
-                if culling_entities_len < 0 {
-                    return report(
-                        "culling_entities_ptr",
-                        ArgError::NegativeLength {
-                            len: i64::from(culling_entities_len),
-                        },
-                    );
-                }
-                if culling_entities_len > 0 && culling_entities_ptr.is_null() {
-                    return report(
-                        "culling_entities_ptr",
-                        ArgError::Null {
-                            len: Some(culling_entities_len as usize),
-                        },
-                    );
-                }
-                let entities = if culling_entities_len == 0 {
-                    Vec::new()
-                } else {
-                    // SAFETY: `culling_entities_len > 0` checked non-null and caller guarantees readable `u64`s.
-                    let raw =
-                        unsafe { std::slice::from_raw_parts(culling_entities_ptr, culling_entities_len as usize) };
-                    raw.iter()
+                // SAFETY: caller guarantees `culling_entities_len` readable `u64`s.
+                let entities = match unsafe { slice(culling_entities_ptr, culling_entities_len) } {
+                    Ok(raw) => raw
+                        .iter()
                         .map(|&bits| Entity::new(bits as u32, (bits >> 32) as u32))
-                        .collect()
+                        .collect(),
+                    Err(err) => return report("culling_entities_ptr", err),
                 };
                 let results = culling_results_from_raw(
                     entities,

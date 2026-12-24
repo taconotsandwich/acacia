@@ -7,6 +7,7 @@
 //! made in place reach the mutation journal through
 //! [`acacia_script_fixed_fields_publish`].
 
+use acacia_ffi_abi::Out;
 use acacia_script_fields::fixed_field_arena::fixed_arena_page_base;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -21,13 +22,9 @@ pub const FIXED_FIELD_PUBLISH_RECORD_WORDS: usize = 5;
 /// Write the base address of fixed-field arena page `page`.
 ///
 /// Page bases remain valid for the life of the process once allocated.
-///
-/// # Safety
-///
-/// `out_address` must be null or point to writable `u64` storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_fixed_arena_page_address(page: u16, out_address: *mut u64) -> StatusCode {
+pub extern "C" fn acacia_script_fixed_arena_page_address(page: u16, out_address: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_address.is_null() {
             set_last_error("arena page address output must be valid");
@@ -37,29 +34,22 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_page_address(page: u16, out_a
             set_last_error("fixed-field arena page is not allocated");
             return StatusCode::InvalidArgument;
         };
-        // SAFETY: `out_address` was rejected above when null, and the `# Safety`
-        // contract makes any other value point to writable `u64` storage.
-        unsafe { *out_address = base.expose_provenance() as u64 };
+        out_address.write(base.expose_provenance() as u64);
         StatusCode::Ok
     })
 }
 
 /// Look up the fixed-field arena slot coordinates of one exact managed attachment.
-///
-/// # Safety
-///
-/// `out_page`, `out_word_offset`, `out_len`, and `out_generation` must each be
-/// null or point to writable storage of their type.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
+pub extern "C" fn acacia_script_fixed_arena_slot_lookup(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
     attachment_identity: u64,
-    out_page: *mut u16,
-    out_word_offset: *mut u16,
-    out_len: *mut u32,
-    out_generation: *mut u32,
+    out_page: Out<'_, u16>,
+    out_word_offset: Out<'_, u16>,
+    out_len: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_page.is_null()
@@ -89,14 +79,10 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
                 return StatusCode::InvalidHandle;
             }
             let slot = entry.fixed_fields_slot();
-            // SAFETY: each output was rejected above when null, and the `# Safety`
-            // contract makes every non-null value point to writable storage of its type.
-            unsafe {
-                *out_page = slot.page;
-                *out_word_offset = slot.word_offset;
-                *out_len = slot.len;
-                *out_generation = slot.generation;
-            }
+            out_page.write(slot.page);
+            out_word_offset.write(slot.word_offset);
+            out_len.write(slot.len);
+            out_generation.write(slot.generation);
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)

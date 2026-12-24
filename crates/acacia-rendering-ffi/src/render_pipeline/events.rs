@@ -97,14 +97,9 @@ pub unsafe extern "C" fn acacia_render_pipeline_events_set_callback(
 
 /// Read the camera snapshot for the active [`RenderPipelineEvent`] callback on
 /// this thread.
-///
-/// # Safety
-///
-/// `out_viewport` points to 4 writable `f32` elements and `out_renderer_id`
-/// points to 16 writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_event_get_camera(
+pub extern "C" fn acacia_render_pipeline_event_get_camera(
     out_entity: Out<'_, u64>,
     out_kind: Out<'_, i32>,
     out_pixel_width: Out<'_, u32>,
@@ -112,8 +107,8 @@ pub unsafe extern "C" fn acacia_render_pipeline_event_get_camera(
     out_culling_mask: Out<'_, u32>,
     out_clear_mode: Out<'_, u8>,
     out_flags: Out<'_, u8>,
-    out_viewport: *mut f32,
-    out_renderer_id: *mut u8,
+    out_viewport: Out<'_, [f32; 4]>,
+    out_renderer_id: Out<'_, [u8; 16]>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_entity.is_null()
@@ -180,11 +175,8 @@ pub unsafe extern "C" fn acacia_render_pipeline_event_get_camera(
             out_culling_mask.write(camera.culling_mask().value());
             out_clear_mode.write(clear_mode);
             out_flags.write(flags);
-            // SAFETY: caller guarantees `out_viewport` (4 floats) and `out_renderer_id` (16 bytes).
-            unsafe {
-                std::ptr::copy_nonoverlapping(viewport.as_ptr(), out_viewport, 4);
-                std::ptr::copy_nonoverlapping(renderer_bytes.as_ptr(), out_renderer_id, 16);
-            }
+            out_viewport.write(viewport);
+            out_renderer_id.write(renderer_bytes);
             StatusCode::Ok
         })
     })

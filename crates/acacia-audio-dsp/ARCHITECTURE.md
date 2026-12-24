@@ -70,7 +70,8 @@ destroyed.
 - `acacia-audio-plugin-api` (the ABI), `acacia-audio-core` (`AudioError`,
   `AudioMemory`), `acacia-audio-effects` (`AudioEffectProcessor`,
   `AudioEffectParameterInfo`, `validate_processor_name`),
-  `acacia-audio-spatial` (`HrtfSpatializer`).
+  `acacia-audio-spatial` (`HrtfSpatializer`), `acacia-ffi-abi` (the checked
+  reads of a descriptor's parameters, names and data defaults).
 - Dependents: `acacia-audio-mixer`, `acacia-audio-mixer-control`,
   `acacia-audio-source-graph`, `acacia-audio-device`, `acacia-audio-ffi`.
 
