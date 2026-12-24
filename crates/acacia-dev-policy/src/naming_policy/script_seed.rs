@@ -44,6 +44,7 @@ pub const DEFAULT_SEED_CRATES: &[&str] = &[
     "acacia-asset",
     "acacia-loader",
     "acacia-node",
+    "acacia-spline",
     "acacia-tree",
     "acacia-zone",
     "acacia-profiler",

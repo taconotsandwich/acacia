@@ -10,15 +10,16 @@
 //! plugins name. Audio processor plugins are the one exception: they name the
 //! dependency-free C ABI crate `acacia-audio-plugin-api` instead. Each module
 //! is made of engine crates' `script` modules, the script API those crates
-//! declare. The core tier modules (`app`, `core`, `curves`, `ecs`, `loader`,
-//! `node`, `plugin`, `tree`) and `script` are one crate's `script` module
-//! each. Every other module is one `Acacia.Engine` namespace: a crate's whole
-//! `script` module when it holds that namespace alone, or the items of several
-//! crates' `script` modules that C# keeps in the namespace, listed by name.
-//! `editor` is the API of editor and importer plugins, one submodule per
-//! `Acacia.Editor` namespace taken from the script modules that hold it.
-//! `script`, behind the feature of that name, is the API every script is
-//! written against. A crate that leaves the feature off links no script API
+//! declare. The core tier modules (`app`, `core`, `ecs`, `loader`, `node`,
+//! `plugin`, `tree`) and `script` are one crate's `script` module each;
+//! `curves` lists the items of `acacia-curve`'s and `acacia-spline`'s, which C#
+//! keeps in one namespace. Every other module is one `Acacia.Engine` namespace:
+//! a crate's whole `script` module when it holds that namespace alone, or the
+//! items of several crates' `script` modules that C# keeps in the namespace,
+//! listed by name. `editor` is the API of editor and importer plugins, one
+//! submodule per `Acacia.Editor` namespace taken from the script modules that
+//! hold it. `script`, behind the feature of that name, is the API every script
+//! is written against. A crate that leaves the feature off links no script API
 //! and loads as a library. The feature lattice is generated from the
 //! engine-package catalog; every package feature name is an engine package id,
 //! the same vocabulary a C# game names in `acacia.toml`.
@@ -27,7 +28,6 @@ extern crate alloc;
 
 pub use acacia_app::script as app;
 pub use acacia_core::script as core;
-pub use acacia_curve::script as curves;
 pub use acacia_dylib::script as plugin;
 pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
@@ -42,6 +42,18 @@ pub use acacia_script_rs::script;
 #[cfg(feature = "test-harness")]
 pub use acacia_test::script as testing;
 pub use acacia_tree::script as tree;
+
+/// `Acacia.Engine.Curves`: easing, keyed curves and splines.
+pub mod curves {
+    pub use acacia_curve::script::{
+        Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveKeyIter, Ease, EaseDirection,
+        StepPosition,
+    };
+    pub use acacia_spline::script::{
+        Spline2D, Spline3D, SplineData, SplineError, SplineNearest2D, SplineNearest3D, SplinePoint2D, SplinePoint3D,
+        SplineTangentMode,
+    };
+}
 
 /// What the engine's macros expand through in a game, which names no engine
 /// crate but this one. Not an API: its paths change with the macros.

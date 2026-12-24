@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_curve::SplinePoint2D;
+use acacia_spline::SplinePoint2D;
 
 use super::*;
 use crate::terrain2d::{ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill};

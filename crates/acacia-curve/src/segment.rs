@@ -53,7 +53,7 @@ impl SegmentPoint for Vec4 {
 /// The outgoing Bezier handle a uniform Catmull-Rom curve gives the point between
 /// `previous` and `next`: a sixth of the step between its neighbours. The incoming handle
 /// is its negation.
-pub(crate) fn catmull_rom_handle<T: SegmentPoint>(previous: T, next: T) -> T {
+pub fn catmull_rom_handle<T: SegmentPoint>(previous: T, next: T) -> T {
     (next - previous) / T::Scalar::SIX
 }
 

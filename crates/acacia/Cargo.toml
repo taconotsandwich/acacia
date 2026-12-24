@@ -22,6 +22,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
+acacia-spline = { path = "../acacia-spline", default-features = false }
 acacia-tree = { path = "../acacia-tree", default-features = false }
 # The script API, behind the hand-managed `script` feature: `acacia::script`,
 # and the support module the script macros expand through
@@ -126,6 +127,7 @@ std = [
     "acacia-ecs/std",
     "acacia-loader/std",
     "acacia-node/std",
+    "acacia-spline/std",
     "acacia-tree/std",
     "acacia-script-rs?/std",
     "dep:acacia-zone",
@@ -138,6 +140,7 @@ dimension-2d = [
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
+    "acacia-spline/dimension-2d",
     "acacia-script-rs?/dimension-2d",
     "acacia-zone?/dimension-2d",
     "acacia-audio?/dimension-2d",
@@ -151,6 +154,7 @@ dimension-3d = [
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
+    "acacia-spline/dimension-3d",
     "acacia-script-rs?/dimension-3d",
     "acacia-zone?/dimension-3d",
     "acacia-audio?/dimension-3d",

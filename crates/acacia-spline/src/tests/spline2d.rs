@@ -4,9 +4,9 @@ use core::f32::consts::{FRAC_PI_2, PI};
 
 use glam::Vec2;
 
-use crate::engine::{
-    CubicSegment, MAX_SPLINE_POINTS, spline_segment_at, spline_tangent_mode_from_u8, spline2d_segment,
-};
+use acacia_curve::engine::CubicSegment;
+
+use crate::engine::{MAX_SPLINE_POINTS, spline_segment_at, spline_tangent_mode_from_u8, spline2d_segment};
 use crate::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 
 fn assert_near(actual: Vec2, expected: Vec2, tolerance: f32, what: &str) {

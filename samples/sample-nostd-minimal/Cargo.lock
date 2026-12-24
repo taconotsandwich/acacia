@@ -22,6 +22,7 @@ dependencies = [
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-script-rs",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-tree",
  "acacia-zone",
@@ -165,7 +166,6 @@ name = "acacia-curve"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-ecs",
  "acacia-value",
  "glam 0.34.2",
  "libm",
@@ -763,6 +763,22 @@ dependencies = [
  "acacia-loader",
  "acacia-rhi",
  "lz4_flex",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-spline"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-node",
+ "glam 0.34.2",
+ "libm",
+ "serde",
  "thiserror",
 ]
 

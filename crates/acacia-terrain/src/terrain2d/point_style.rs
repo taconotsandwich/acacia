@@ -1,6 +1,6 @@
 //! What a Terrain2D draws at each point of its spline, kept beside the spline.
 
-use acacia_curve::{Spline2D, SplineData};
+use acacia_spline::{Spline2D, SplineData};
 use serde::{Deserialize, Serialize};
 
 use super::TerrainError;

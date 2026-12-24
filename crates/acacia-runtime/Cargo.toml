@@ -138,6 +138,7 @@ editor-host = [
     "acacia-render?/authoring",
     "acacia-render2d?/authoring",
     "acacia-render3d?/authoring",
+    "acacia-spline?/authoring",
     "acacia-terrain-runtime?/authoring",
     "acacia-tilemap?/authoring",
     "acacia-ui?/authoring",
@@ -315,6 +316,8 @@ dimension-2d = [
     "acacia-tween-ffi?/dimension-2d",
     "acacia-ui?/dimension-2d",
     "acacia-ui-ffi?/dimension-2d",
+    "dep:acacia-spline",
+    "acacia-spline?/dimension-2d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-2d",
 ]
@@ -335,6 +338,8 @@ dimension-3d = [
     "acacia-tween-ffi?/dimension-3d",
     "acacia-ui?/dimension-3d",
     "acacia-ui-ffi?/dimension-3d",
+    "dep:acacia-spline",
+    "acacia-spline?/dimension-3d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-3d",
 ]
@@ -689,6 +694,7 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"], optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }

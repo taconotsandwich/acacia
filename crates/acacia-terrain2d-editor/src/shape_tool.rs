@@ -2,8 +2,8 @@
 //! in that tool; this facade forwards edits to the same selected points.
 
 use crate::routes::api;
-use acacia_curve::{Spline2D, SplinePoint2D};
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
+use acacia_spline::{Spline2D, SplinePoint2D};
 use acacia_terrain::terrain2d::{ShapePointStyle, TerrainError};
 use serde::Deserialize;
 

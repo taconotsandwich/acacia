@@ -311,6 +311,7 @@ fn an_entity_spline_copies_out_after_a_count_query() {
 
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
+    acacia_spline::engine::install_splines(&mut world);
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let mut count = 0;

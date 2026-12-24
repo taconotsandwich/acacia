@@ -55,6 +55,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
+acacia-spline = { path = "../acacia-spline", features = ["authoring"] }
 # `scripting` is the C# managed host the backend calls unconditionally
 # (`managed_play_is_loaded`, `load_managed_play`, ...). It is named explicitly -
 # rather than relying on another workspace member unifying the default-on

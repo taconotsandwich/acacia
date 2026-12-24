@@ -2,21 +2,19 @@
 
 use alloc::vec::Vec;
 
+use acacia_curve::engine::CubicSegment;
 use glam::Vec2;
 
-use super::MAX_SPLINE_POINTS;
-use super::path::{Knot, Path, direction, locate};
-use super::point::SplinePoint2D;
 use crate::error::SplineError;
-use crate::segment::CubicSegment;
+use crate::path::{Knot, MAX_SPLINE_POINTS, Path, direction, locate};
+use crate::point::SplinePoint2D;
 
 /// A 2D spline: cubic Bezier segments through its points, open or closed.
 ///
 /// It is also the component a node carries to hold a path that other components follow;
 /// its points are in the node's local space. Sampling by fraction and by distance is
-/// described in the [module documentation](crate::spline).
-#[derive(Debug, Clone, PartialEq, Default)]
-#[cfg_attr(feature = "ecs", derive(acacia_ecs::Component))]
+/// described in the [crate documentation](crate).
+#[derive(Debug, Clone, PartialEq, Default, acacia_ecs::Component)]
 pub struct Spline2D {
     points: Vec<SplinePoint2D>,
     closed: bool,
@@ -34,7 +32,7 @@ pub struct SplineNearest2D {
 
 impl Spline2D {
     /// This spline through `points`, refused when a value is not finite or there are more
-    /// than [`MAX_SPLINE_POINTS`].
+    /// than [`MAX_SPLINE_POINTS`](crate::engine::MAX_SPLINE_POINTS).
     pub fn with_points(mut self, points: Vec<SplinePoint2D>) -> Result<Self, SplineError> {
         check_points(&points)?;
         self.points = points;
@@ -108,7 +106,8 @@ impl Spline2D {
     }
 
     /// This spline with a point inserted at `fraction` that leaves the curve's shape as it
-    /// was, or `None` without a segment or when the spline holds [`MAX_SPLINE_POINTS`].
+    /// was, or `None` without a segment or when the spline holds
+    /// [`MAX_SPLINE_POINTS`](crate::engine::MAX_SPLINE_POINTS).
     ///
     /// The new point follows the point its segment starts at. A straight segment between
     /// two linear points takes a linear point; any other segment takes a continuous point

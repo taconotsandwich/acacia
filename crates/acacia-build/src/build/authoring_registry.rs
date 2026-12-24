@@ -12,6 +12,7 @@
 /// metadata the runtime uses.
 pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     acacia_node::register_node_runtime_components(&mut app.world);
+    acacia_spline::engine::install_splines(&mut app.world);
 
     #[cfg(feature = "acacia-rendering")]
     {

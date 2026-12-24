@@ -4,8 +4,6 @@
 //! carries the points, builds the spline and asks it. The entity reads copy a
 //! node's spline component out for the managed side to hold.
 
-use acacia_curve::engine::spline_tangent_mode_from_u8;
-use acacia_curve::{Spline2D, Spline3D, SplineError, SplinePoint2D, SplinePoint3D, SplineTangentMode};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::{ArgError, Out, guard, query_out_slice, slice};
@@ -15,6 +13,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiQuat, StatusCode, report};
+use acacia_spline::engine::spline_tangent_mode_from_u8;
+use acacia_spline::{Spline2D, Spline3D, SplineError, SplinePoint2D, SplinePoint3D, SplineTangentMode};
 use glam::{Vec2, Vec3};
 
 /// One point of a 2D spline on the wire.

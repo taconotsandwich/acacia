@@ -21,6 +21,7 @@ pub(super) fn build_node_app() -> App {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
+    acacia_spline::engine::install_splines(&mut app.world);
     app
 }
 
@@ -30,6 +31,7 @@ pub(super) fn build_scripting_app() -> App {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
+    acacia_spline::engine::install_splines(&mut app.world);
     install_scripting(&mut app, true);
     app
 }

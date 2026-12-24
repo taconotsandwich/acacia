@@ -121,7 +121,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-import`, `acacia-project`, `acacia-scripting-build`,
   `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,
   `acacia-runtime`, `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`,
-  `acacia-render`, `acacia-window`, optional `acacia-editor-test-support`.
+  `acacia-render`, `acacia-spline`, `acacia-window`, optional `acacia-editor-test-support`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, package editor crates.
 
 ## Features

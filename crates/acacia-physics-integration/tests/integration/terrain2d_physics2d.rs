@@ -2,11 +2,11 @@
 
 use acacia_app::{App, ControlledClock};
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{Collider2D, ColliderShape2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
 

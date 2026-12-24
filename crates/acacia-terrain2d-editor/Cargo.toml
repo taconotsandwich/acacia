@@ -11,9 +11,9 @@ default = ["plugin"]
 # script runtime. The headless editor CLI links only the routes and their
 # host handlers, so it leaves them out and does not reach the script runtime.
 plugin = [
-    "dep:acacia-curve",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
+    "dep:acacia-spline",
     "dep:acacia-terrain",
     "dep:serde",
     "dep:serde_json",
@@ -25,8 +25,8 @@ routes = []
 host = [
     "routes",
     "dep:acacia-core",
-    "dep:acacia-curve",
     "dep:acacia-editor",
+    "dep:acacia-spline",
     "dep:acacia-terrain",
     "dep:glam",
     "dep:serde",
@@ -46,7 +46,6 @@ world-view = [
 
 [dependencies]
 acacia-core = { path = "../acacia-core", optional = true }
-acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
@@ -54,6 +53,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

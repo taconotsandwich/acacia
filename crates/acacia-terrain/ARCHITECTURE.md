@@ -105,12 +105,12 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `acacia-binary` always; `acacia-core`, `acacia-ecs`, `acacia-app`,
   `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-curve`,
-  `acacia-image` for the CPU halves; `acacia-render2d` for 2D sprites;
-  `acacia-gpu`, `acacia-rhi`, `acacia-render`, `acacia-render3d`,
-  `acacia-material`, `acacia-light3d`, `acacia-gizmos`, `acacia-shader` to
-  draw; `acacia-physics2d`, `acacia-physics3d` for colliders;
-  `acacia-paths` for persistence; `acacia-script-host` for the script
-  twins; `acacia-wgsl-minify` to build.
+  `acacia-spline`, `acacia-image` for the CPU halves; `acacia-render2d` for
+  2D sprites; `acacia-gpu`, `acacia-rhi`, `acacia-render`,
+  `acacia-render3d`, `acacia-material`, `acacia-light3d`, `acacia-gizmos`,
+  `acacia-shader` to draw; `acacia-physics2d`, `acacia-physics3d` for
+  colliders; `acacia-paths` for persistence; `acacia-script-host` for the
+  script twins; `acacia-wgsl-minify` to build.
 - Dependents: `acacia-runtime` and `acacia` (as `acacia-terrain-runtime`,
   re-exported as `terrain3d` and `terrain2d`), `acacia-editor-manifest`,
   `acacia-build`, `acacia-import`, the terrain satellite crates and

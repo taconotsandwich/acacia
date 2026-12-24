@@ -32,6 +32,7 @@ host = [
     "dep:acacia-profiler",
     "acacia-profiler?/export",
     "dep:acacia-shader",
+    "dep:acacia-spline",
     "dep:acacia-window",
     "dep:acacia-editor",
     "dep:acacia-editor-host",
@@ -82,6 +83,7 @@ acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = 
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-project = { path = "../acacia-project" }
+acacia-spline = { path = "../acacia-spline", features = ["authoring"], optional = true }
 acacia-render = { path = "../acacia-render", features = ["authoring", "profiler-gpu"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-rendering"] }

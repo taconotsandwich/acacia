@@ -3,28 +3,39 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use acacia_binary::{Table, Value};
-use acacia_curve::SplineTangentMode;
-#[cfg(feature = "dimension-2d")]
-use acacia_curve::{Spline2D, SplinePoint2D};
-#[cfg(feature = "dimension-3d")]
-use acacia_curve::{Spline3D, SplinePoint3D};
 use acacia_ecs::World;
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry};
 
-use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+use crate::SplineTangentMode;
+use crate::engine::install_splines;
+#[cfg(feature = "dimension-2d")]
+use crate::engine::register_spline2d_node_descriptor;
+#[cfg(feature = "dimension-3d")]
+use crate::engine::register_spline3d_node_descriptor;
+#[cfg(feature = "dimension-2d")]
+use crate::{Spline2D, SplinePoint2D};
+#[cfg(feature = "dimension-3d")]
+use crate::{Spline3D, SplinePoint3D};
+
+/// A world with the node runtime's components and the splines installed.
+fn spline_world() -> World {
+    let mut world = World::new();
+    acacia_node::register_node_runtime_components(&mut world);
+    install_splines(&mut world);
+    world
+}
 
 fn round_trip<T: acacia_ecs::Component + Clone + PartialEq + core::fmt::Debug>(
     descriptor: &NodeComponentDescriptor,
     component: T,
 ) -> Value {
-    let mut source = World::new();
-    super::super::register_node_runtime_components(&mut source);
+    let mut source = spline_world();
     let entity = source.spawn();
     source.add_component(entity, component.clone());
     let value = descriptor.serialize_fn.as_ref().unwrap()(&source, entity)
         .unwrap()
         .unwrap();
-    let mut target = World::new();
-    super::super::register_node_runtime_components(&mut target);
+    let mut target = spline_world();
     let loaded = target.spawn();
     (descriptor.deserialize_fn)(&mut target, loaded, &value).unwrap();
     assert_eq!(target.get_component::<T>(loaded).as_deref(), Some(&component));
@@ -32,8 +43,7 @@ fn round_trip<T: acacia_ecs::Component + Clone + PartialEq + core::fmt::Debug>(
 }
 
 fn decode_error(descriptor: &NodeComponentDescriptor, value: Value) -> String {
-    let mut world = World::new();
-    super::super::register_node_runtime_components(&mut world);
+    let mut world = spline_world();
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &value)
         .unwrap_err()
@@ -64,7 +74,7 @@ fn point_table(entries: &[(&str, Value)]) -> Value {
 #[test]
 fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
     let mut registry = NodeComponentRegistry::new();
-    super::super::splines::register_spline2d_node_descriptor(&mut registry);
+    register_spline2d_node_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Spline2D").unwrap();
     assert_eq!(descriptor.component_descriptor.key.as_str(), "acacia.curve.Spline2D");
     let modes = [
@@ -103,8 +113,7 @@ fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
 
     let default = (descriptor.default_fn.as_ref().unwrap())().unwrap();
     assert_eq!(default, spline_table(vec![], false));
-    let mut world = World::new();
-    super::super::register_node_runtime_components(&mut world);
+    let mut world = spline_world();
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
     assert_eq!(
@@ -121,13 +130,13 @@ fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn a_2d_point_table_codec_is_the_one_the_spline_saves_with() {
-    use crate::plugin::splines::{decode_spline_point2d, encode_spline_point2d, spline_point2d_fields};
+    use crate::engine::{decode_spline_point2d, encode_spline_point2d, spline_point2d_fields};
 
     let fields = spline_point2d_fields();
     let names: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
     assert_eq!(names, ["Position", "InTangent", "OutTangent", "Mode"]);
     let mut registry = NodeComponentRegistry::new();
-    super::super::splines::register_spline2d_node_descriptor(&mut registry);
+    register_spline2d_node_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Spline2D").unwrap();
     let points = descriptor
         .component_descriptor
@@ -166,7 +175,7 @@ fn a_2d_point_table_codec_is_the_one_the_spline_saves_with() {
 #[test]
 fn a_2d_spline_refuses_malformed_tables() {
     let mut registry = NodeComponentRegistry::new();
-    super::super::splines::register_spline2d_node_descriptor(&mut registry);
+    register_spline2d_node_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Spline2D").unwrap();
     let cases = [
         (Value::Boolean(true), "expected value table"),
@@ -212,7 +221,7 @@ fn a_2d_spline_refuses_malformed_tables() {
 #[test]
 fn a_3d_spline_saves_its_rolls_and_loads_them_back() {
     let mut registry = NodeComponentRegistry::new();
-    super::super::splines::register_spline3d_node_descriptor(&mut registry);
+    register_spline3d_node_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Spline3D").unwrap();
     assert_eq!(descriptor.component_descriptor.key.as_str(), "acacia.curve.Spline3D");
     let points = vec![
@@ -260,11 +269,15 @@ fn a_3d_spline_saves_its_rolls_and_loads_them_back() {
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
-fn the_node_runtime_registers_both_splines() {
+fn installing_splines_registers_both_components_and_descriptors() {
     let mut world = World::new();
-    super::super::ensure_node_runtime(&mut world);
+    acacia_node::ensure_node_runtime(&mut world);
+    install_splines(&mut world);
+    install_splines(&mut world);
     {
         let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
+        let names: Vec<&str> = registry.descriptors().map(|descriptor| descriptor.name).collect();
+        assert_eq!(names[names.len() - 3..], ["NodeRole", "Spline2D", "Spline3D"]);
         for (name, dimension) in [
             ("Spline2D", acacia_api_desc::ComponentDimension::Requires2D),
             ("Spline3D", acacia_api_desc::ComponentDimension::Requires3D),
@@ -278,4 +291,158 @@ fn the_node_runtime_registers_both_splines() {
     world.add_component(entity, Spline2D::default());
     world.add_component(entity, Spline3D::default());
     assert!(world.get_component::<Spline2D>(entity).is_some());
+}
+
+/// The `Spline2D` of `saved_splines` as a node file holds it: the component and
+/// its fields keyed by the descriptor ids `acacia.curve.Spline2D` seeds.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+const SAVED_SPLINE2D: &str = r#"[node.components.71e5347f-8c1c-581a-8da6-e9729c851970.fields]
+682591fc-512d-5dc6-a2f2-53c2fe0ea4a4 = true
+
+[[node.components.71e5347f-8c1c-581a-8da6-e9729c851970.fields.3e74677f-e677-5e25-8b85-849a6a439808]]
+InTangent = [
+    -0.5,
+    0.25,
+]
+Mode = "Broken"
+OutTangent = [
+    0.5,
+    -0.25,
+]
+Position = [
+    0.0,
+    1.5,
+]
+
+[[node.components.71e5347f-8c1c-581a-8da6-e9729c851970.fields.3e74677f-e677-5e25-8b85-849a6a439808]]
+InTangent = [
+    0.0,
+    0.0,
+]
+Mode = "Auto"
+OutTangent = [
+    0.0,
+    0.0,
+]
+Position = [
+    4.0,
+    -2.0,
+]
+"#;
+
+/// The `Spline3D` of `saved_splines` as a node file holds it, keyed by the
+/// descriptor ids `acacia.curve.Spline3D` seeds.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+const SAVED_SPLINE3D: &str = r#"[node.components.0de8f70b-bb1a-5612-91fa-49aeeb33d6ce.fields]
+7e27a70a-93e3-59fc-94ce-0bf59f9293bd = false
+
+[[node.components.0de8f70b-bb1a-5612-91fa-49aeeb33d6ce.fields.1f8a3de1-28c4-5299-8ed4-7db1d39a7498]]
+InTangent = [
+    -1.0,
+    0.0,
+    0.5,
+]
+Mode = "Continuous"
+OutTangent = [
+    1.0,
+    0.0,
+    -0.5,
+]
+Position = [
+    1.0,
+    2.0,
+    3.0,
+]
+Roll = 0.75
+
+[[node.components.0de8f70b-bb1a-5612-91fa-49aeeb33d6ce.fields.1f8a3de1-28c4-5299-8ed4-7db1d39a7498]]
+InTangent = [
+    0.0,
+    0.0,
+    0.0,
+]
+Mode = "Linear"
+OutTangent = [
+    0.0,
+    0.0,
+    0.0,
+]
+Position = [
+    0.0,
+    0.0,
+    0.0,
+]
+Roll = 0.0
+"#;
+
+/// A world with the node runtime and the splines, holding a 2D node with a closed
+/// `Spline2D` and a 3D node with an open `Spline3D`.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+fn saved_splines() -> (World, [acacia_core::Entity; 2]) {
+    use acacia_node::{NodeDimension, create_node};
+
+    let mut world = World::new();
+    acacia_node::ensure_node_runtime(&mut world);
+    install_splines(&mut world);
+    let flat = create_node(&mut world, NodeDimension::D2);
+    world.assign_specific_id(flat, uuid::Uuid::from_u128(2));
+    let points = vec![
+        SplinePoint2D {
+            position: glam::Vec2::new(0.0, 1.5),
+            in_tangent: glam::Vec2::new(-0.5, 0.25),
+            out_tangent: glam::Vec2::new(0.5, -0.25),
+            mode: SplineTangentMode::Broken,
+        },
+        SplinePoint2D {
+            position: glam::Vec2::new(4.0, -2.0),
+            mode: SplineTangentMode::Auto,
+            ..SplinePoint2D::default()
+        },
+    ];
+    world.add_component(flat, Spline2D::default().with_points(points).unwrap().with_closed(true));
+    let deep = create_node(&mut world, NodeDimension::D3);
+    world.assign_specific_id(deep, uuid::Uuid::from_u128(3));
+    let points = vec![
+        SplinePoint3D {
+            position: glam::Vec3::new(1.0, 2.0, 3.0),
+            in_tangent: glam::Vec3::new(-1.0, 0.0, 0.5),
+            out_tangent: glam::Vec3::new(1.0, 0.0, -0.5),
+            mode: SplineTangentMode::Continuous,
+            roll: 0.75,
+        },
+        SplinePoint3D::default(),
+    ];
+    world.add_component(deep, Spline3D::default().with_points(points).unwrap());
+    (world, [flat, deep])
+}
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn a_node_file_saves_both_splines_under_their_descriptor_ids_and_loads_them_back() {
+    use acacia_node::{canonicalize_node_components, load_node_into_world, save_world_node, to_toml_string};
+
+    let (source, nodes) = saved_splines();
+    let file = save_world_node(&source, uuid::Uuid::from_u128(1), "Splines", &nodes).unwrap();
+    let text = to_toml_string(&file).unwrap();
+    assert!(text.contains(SAVED_SPLINE2D), "{text}");
+    assert!(text.contains(SAVED_SPLINE3D), "{text}");
+
+    let registry = source.resource::<NodeComponentRegistry>();
+    let (canonical, issues) = canonicalize_node_components(&file, &registry);
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(to_toml_string(&canonical).unwrap(), text);
+
+    let mut loaded = World::new();
+    acacia_node::ensure_node_runtime(&mut loaded);
+    install_splines(&mut loaded);
+    load_node_into_world(&mut loaded, &text).unwrap();
+    let [flat, deep] = nodes.map(|node| loaded.lookup_by_id(source.get_entity_id(node).unwrap()).unwrap());
+    assert_eq!(
+        loaded.get_component::<Spline2D>(flat).as_deref(),
+        source.get_component::<Spline2D>(nodes[0]).as_deref()
+    );
+    assert_eq!(
+        loaded.get_component::<Spline3D>(deep).as_deref(),
+        source.get_component::<Spline3D>(nodes[1]).as_deref()
+    );
 }

@@ -12,6 +12,10 @@ pub(super) fn add_core_plugins(app: &mut App) {
 /// The plugins every world carries, the scripting host aside.
 pub(super) fn add_world_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
+    // Splines are node components of every 2D and 3D game; they follow the
+    // node runtime so their descriptors come right after its own.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    acacia_spline::engine::install_splines(&mut app.world);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     #[cfg(feature = "profiler")]
     app.add_plugin(acacia_inspection::profiler_provider::ProfilerInspectionPlugin);

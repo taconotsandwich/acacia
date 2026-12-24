@@ -46,7 +46,7 @@ Package: `acacia-editor`. Zone: tooling.
 ## Invariants and decisions
 
 1. `NodePlugin` is added first: it creates the `NodeComponentRegistry`,
-   and the other plugins register descriptors only when it exists. Every
+   and the splines and other plugins register descriptors only when it exists. Every
    plugin added is headless-safe; no `run` is invoked.
 2. A component's defaults come from the registry's `default_fn`, copied
    into `FieldDescriptor.default_value`; floats stay floats and integers
@@ -67,7 +67,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-node`,
   `acacia-asset`, `acacia-binary`, `acacia-engine-packages`,
-  `acacia-project`, `acacia-paths`, `acacia-script-manifest`,
+  `acacia-project`, `acacia-paths`, `acacia-script-manifest`, `acacia-spline`,
   `thiserror`; each engine domain crate is optional behind its
   `editor-package-*` feature.
 - Dependents: `acacia-editor-host`, `acacia-editor-runtime`,

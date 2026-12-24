@@ -71,7 +71,7 @@ pub(super) unsafe fn spline(
     points: *const FfiSplinePoint2D,
     count: u32,
     closed: u8,
-) -> Result<acacia_curve::Spline2D, StatusCode> {
+) -> Result<acacia_spline::Spline2D, StatusCode> {
     let closed = closed_flag(closed)?;
     // SAFETY: forwarded caller contract.
     unsafe { read_spline2d(points, count, closed) }
@@ -84,14 +84,14 @@ pub(super) unsafe fn spline(
 pub(super) unsafe fn point_styles(
     styles: *const FfiShapePointStyle,
     count: u32,
-) -> Result<acacia_curve::SplineData<ShapePointStyle>, StatusCode> {
+) -> Result<acacia_spline::SplineData<ShapePointStyle>, StatusCode> {
     // SAFETY: forwarded caller contract.
     let raw = unsafe { acacia_ffi_abi::slice(styles, count) }
         .map_err(|error| acacia_scripting_core::report("styles", error))?;
     raw.iter()
         .map(|style| style.decode())
         .collect::<Result<Vec<_>, _>>()
-        .map(acacia_curve::SplineData::new)
+        .map(acacia_spline::SplineData::new)
 }
 
 /// Writes `outline` as packed (x, y) pairs when all of it fits in `output`,

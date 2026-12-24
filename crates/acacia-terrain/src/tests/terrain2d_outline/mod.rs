@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Geometry2D;
-use acacia_curve::SplineData;
+use acacia_spline::SplineData;
 use glam::Vec2;
 
 use crate::terrain2d::{ShapePointStyle, Terrain2D};

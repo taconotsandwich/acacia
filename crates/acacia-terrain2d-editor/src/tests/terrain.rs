@@ -1,6 +1,6 @@
 use super::*;
 use crate::routes::api;
-use acacia_curve::{Spline2D, SplinePoint2D, SplineTangentMode};
+use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
 fn request(api: &str, fields: Value) -> EditorHostRequest {

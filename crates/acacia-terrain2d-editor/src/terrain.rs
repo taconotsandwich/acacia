@@ -3,8 +3,8 @@
 
 use crate::routes::Terrain2DRoute;
 use crate::spline::{arg, finite, spline};
-use acacia_curve::SplineData;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_spline::SplineData;
 use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D};
 use serde_json::{Value, json};
 

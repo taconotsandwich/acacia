@@ -297,6 +297,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-ui-style"
         | "acacia-text"
         | "acacia-curve"
+        | "acacia-spline"
         | "acacia-value"
         | "acacia-vfx"
         | "acacia-particles2d"

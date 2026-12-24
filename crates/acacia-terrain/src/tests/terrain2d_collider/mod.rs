@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Geometry2D;
-use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 
 use crate::terrain2d::{ShapePointStyle, TerrainPlugin2D};
 

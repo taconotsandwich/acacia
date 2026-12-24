@@ -102,11 +102,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-play`, `acacia-editor-protocol`, `acacia-editor-manifest`, `acacia-app`,
-  `acacia-runtime`, `acacia-ecs`, `acacia-node`, `acacia-asset`, `acacia-loader`,
-  `acacia-inspection`, `acacia-project`, `acacia-engine-packages`, `acacia-script-cs`,
-  `acacia-scripting-core`, `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`,
-  `thiserror`; optional `acacia-script-host`, `acacia-test`, `acacia-test-host`, `acacia-editor`.
+- `acacia-editor-play`, `acacia-editor-protocol`, `acacia-editor-manifest`, `acacia-app`, `acacia-runtime`,
+  `acacia-ecs`, `acacia-node`, `acacia-asset`, `acacia-loader`, `acacia-inspection`, `acacia-project`,
+  `acacia-engine-packages`, `acacia-script-cs`, `acacia-scripting-core`, `acacia-script-fields`,
+  `acacia-scripting-ffi`, `acacia-dylib`, `acacia-spline`, `thiserror`; optional `acacia-script-host`,
+  `acacia-test`, `acacia-test-host`, `acacia-editor`.
 - Dependents: `acacia-play-child`, `acacia-editor-app` and the package
   editor crates.
 

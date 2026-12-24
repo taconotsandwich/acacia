@@ -113,7 +113,7 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-script-fields` and
   `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`, `acacia-curve`,
-  `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
+  `acacia-spline`, `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
 - Dependents: `acacia-script-cs`, `acacia-script-host`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 
@@ -132,8 +132,8 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
   zone query buffer test can refuse a capacity; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the
   sequential runners.
-- Curve and spline exports compare against `acacia-curve`. Asset tests register the sole global
-  `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
+- Curve and spline exports compare against `acacia-curve` and `acacia-spline`. Asset tests register the
+  sole global `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),
   `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`, `net.node-commands-native`,

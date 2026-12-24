@@ -1,10 +1,10 @@
 use acacia_core::AssetId;
-use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
 use glam::Vec2;
 use uuid::Uuid;

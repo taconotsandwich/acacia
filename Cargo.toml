@@ -14,6 +14,7 @@ members = [
     "crates/acacia-ecs",
     "crates/acacia-app",
     "crates/acacia-node",
+    "crates/acacia-spline",
     "crates/acacia-binary",
     "crates/acacia-tree",
     "crates/acacia-loader",

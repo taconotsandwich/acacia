@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry` (`get_by_stored_key` finds a component by any identity a file stores it under), `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
-| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `role` (`NodeRole`, the roles a node and its children are in; `nodes_outside_role`, `remove_nodes` and `empty_node_references`, which builds, Play and the editor filter by), console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `role` (`NodeRole`, the roles a node and its children are in; `nodes_outside_role`, `remove_nodes` and `empty_node_references`, which builds, Play and the editor filter by), console |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy` and `UnloadedComponent`, what a game that runs from authored files leaves out or refuses because of its role; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
@@ -109,11 +109,12 @@ decodes each component through the registry, and runs the
 ## Dependencies
 
 - Workspace: `acacia-api-desc`, `acacia-app`, `acacia-binary`,
-  `acacia-core`, `acacia-curve` (with `ecs`), `acacia-ecs`, `acacia-loader`,
-  all without default features, and `acacia-derive`; `acacia-script-fields` with
-  `scripting`, `acacia-console` with `console`, `acacia-paths` with
-  `authoring`. External: `glam`, `serde`, `thiserror`, `tracing`, `uuid`,
-  `xxhash-rust`; `serde_json`, `toml` and `toml_edit` with `authoring`.
+  `acacia-core`, `acacia-curve` (for `Curve` fields), `acacia-ecs`,
+  `acacia-loader`, all without default features, and `acacia-derive`;
+  `acacia-script-fields` with `scripting`, `acacia-console` with
+  `console`, `acacia-paths` with `authoring`. External: `glam`, `serde`,
+  `thiserror`, `tracing`, `uuid`, `xxhash-rust`; `serde_json`, `toml` and
+  `toml_edit` with `authoring`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
   keeps the editor crates out of this crate's dependency closure.
 - Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
@@ -128,8 +129,7 @@ decodes each component through the registry, and runs the
 - `scripting`: script table decoding; off, files with script tables are
   refused. `managed-scripting` (default) adds C# script fields.
 - `node-references` (default): the packed reference table codec.
-- `dimension-2d`, `dimension-3d` (default): transforms, propagation and
-  the dimension's spline component and descriptor.
+- `dimension-2d`, `dimension-3d` (default): transforms and propagation.
 - `authoring`: TOML, saving, merge, canonical form and lazy reads; turns
   on `managed-scripting` and both dimensions, with a separate packed codec.
 

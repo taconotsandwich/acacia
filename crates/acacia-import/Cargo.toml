@@ -294,6 +294,7 @@ acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
+acacia-spline = { path = "../acacia-spline", features = ["authoring"] }
 # Stage 1 importers emit CPU asset data only. Stage 2 project shader and
 # material compilation lives behind the opt-in `shader-compiler` feature so
 # `acacia-import-worker` never links naga or backend shader compilers.

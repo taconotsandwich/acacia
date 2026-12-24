@@ -64,7 +64,7 @@ fn spawn_terrain(
     terrain
         .set_spline(
             linear_spline(&square, true),
-            acacia_curve::SplineData::new(vec![ShapePointStyle::default(); 4]),
+            acacia_spline::SplineData::new(vec![ShapePointStyle::default(); 4]),
         )
         .expect("valid square shape");
     let entity = world.spawn();
@@ -166,7 +166,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
     };
     let loaded = sprites.each_ref().map(|sprite| sprite.get().unwrap());
     let line = linear_spline(&[Vec2::ZERO, Vec2::X, Vec2::X * 2.0], false);
-    let styles = acacia_curve::SplineData::new(vec![
+    let styles = acacia_spline::SplineData::new(vec![
         ShapePointStyle::default(),
         ShapePointStyle {
             sprite_variant: 1,
@@ -200,15 +200,15 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
     }
 }
 
-fn linear_spline(positions: &[Vec2], closed: bool) -> acacia_curve::Spline2D {
+fn linear_spline(positions: &[Vec2], closed: bool) -> acacia_spline::Spline2D {
     let points = positions
         .iter()
-        .map(|&position| acacia_curve::SplinePoint2D {
+        .map(|&position| acacia_spline::SplinePoint2D {
             position,
-            ..acacia_curve::SplinePoint2D::default()
+            ..acacia_spline::SplinePoint2D::default()
         })
         .collect();
-    acacia_curve::Spline2D::default()
+    acacia_spline::Spline2D::default()
         .with_points(points)
         .expect("finite points")
         .with_closed(closed)

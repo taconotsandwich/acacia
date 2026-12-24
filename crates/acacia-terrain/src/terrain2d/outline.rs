@@ -6,8 +6,8 @@
 //! open ones keep the points' direction.
 
 use acacia_core::Geometry2D;
-use acacia_curve::engine::spline2d_segment;
-use acacia_curve::{Spline2D, SplinePoint2D, SplineTangentMode};
+use acacia_spline::engine::spline2d_segment;
+use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
 /// The fewest samples a curved segment flattens to.

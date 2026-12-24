@@ -8,6 +8,4 @@ mod preparation;
 mod registered_load;
 mod reparent;
 mod scene_readiness;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-mod splines;
 mod unload;

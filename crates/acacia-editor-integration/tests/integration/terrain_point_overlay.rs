@@ -2,7 +2,6 @@
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
 use acacia_app::App;
-use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
 use acacia_editor::{
     session::EditorSession,
     state::{EditorState, Node, NodeDimension},
@@ -21,6 +20,7 @@ use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D};
 use acacia_terrain2d_editor as _;
 use acacia_ui_api::{

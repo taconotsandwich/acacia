@@ -212,7 +212,7 @@ acacia-import-obj = [
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
-    "dep:acacia-curve",
+    "dep:acacia-spline",
     "acacia-runtime/acacia-terrain2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
     "acacia-editor-shaders?/acacia-terrain2d",
@@ -502,6 +502,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, optio
 acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }

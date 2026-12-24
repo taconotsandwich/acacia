@@ -107,7 +107,7 @@ Commit writes one generation and morph bindings.
   `acacia-process-supervisor`, `acacia-import-core`, `acacia-project`,
   `acacia-paths`, `acacia-core`, `acacia-fs` (`watch`), `acacia-loader`
   (`hot-reload`), `acacia-ecs`, `acacia-app`, `acacia-node`, `acacia-binary`,
-  `acacia-api-desc`, `acacia-zone` (`authoring`), `ureq`.
+  `acacia-api-desc`, `acacia-spline` and `acacia-zone` (`authoring`), `ureq`.
 - Engine package features add format and domain import crates and the
   package crates `authoring_registry` registers descriptors from; 2D and
   3D packages enable that `acacia-audio` dimension and its descriptors;

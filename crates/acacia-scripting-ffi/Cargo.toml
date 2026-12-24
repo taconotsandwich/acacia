@@ -14,12 +14,14 @@ dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
     "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
+    "acacia-spline/dimension-2d",
     "acacia-zone/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
     "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
+    "acacia-spline/dimension-3d",
     "acacia-zone/dimension-3d",
 ]
 
@@ -30,7 +32,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std", "managed"] }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
-acacia-curve = { path = "../acacia-curve", features = ["ecs"] }
+acacia-curve = { path = "../acacia-curve" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", features = ["ecs"] }
@@ -40,6 +42,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"] }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 serde.workspace = true

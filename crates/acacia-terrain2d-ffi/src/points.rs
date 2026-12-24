@@ -239,7 +239,7 @@ fn point_edit(
 ) -> Result<
     (
         usize,
-        acacia_curve::SplinePoint2D,
+        acacia_spline::SplinePoint2D,
         acacia_terrain::terrain2d::ShapePointStyle,
     ),
     StatusCode,

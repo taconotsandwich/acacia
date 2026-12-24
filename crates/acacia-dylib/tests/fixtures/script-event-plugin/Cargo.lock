@@ -69,7 +69,6 @@ name = "acacia-curve"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-ecs",
  "acacia-value",
  "glam",
  "libm",

@@ -1,6 +1,6 @@
 use super::*;
-use acacia_curve::SplineTangentMode;
 use acacia_editor::panels::{PanelAvailability, VIEWPORT};
+use acacia_spline::SplineTangentMode;
 
 impl PointEditor {
     fn edit(&mut self, id: &str, value: &str, finish: UIEventKey) {

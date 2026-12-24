@@ -45,7 +45,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-terrain` (`terrain2d`), `acacia-curve`, `acacia-ffi-abi`,
+- `acacia-terrain` (`terrain2d`), `acacia-spline`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
   `acacia-loader`, `acacia-core`. Dependent: `acacia-runtime`.
 

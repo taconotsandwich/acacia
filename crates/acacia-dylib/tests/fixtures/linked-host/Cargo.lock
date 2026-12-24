@@ -15,6 +15,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
+ "acacia-spline",
  "acacia-tree",
  "acacia-zone",
  "glam",
@@ -88,7 +89,6 @@ name = "acacia-curve"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-ecs",
  "acacia-value",
  "glam",
  "libm",
@@ -354,6 +354,22 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-spline"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-node",
+ "glam",
+ "libm",
+ "serde",
  "thiserror",
 ]
 

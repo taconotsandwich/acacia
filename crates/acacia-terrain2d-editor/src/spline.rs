@@ -2,8 +2,8 @@
 //! `Spline2D`, so a managed editor tool samples splines in a host that cannot reach the
 //! runtime's C exports.
 
-use acacia_curve::{Spline2D, SplinePoint2D};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_spline::{Spline2D, SplinePoint2D};
 use glam::Vec2;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

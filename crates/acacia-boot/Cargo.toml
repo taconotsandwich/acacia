@@ -22,6 +22,7 @@ std = [
     "acacia-script-host/std",
     "acacia-script-time/std",
     "acacia-scripting-core/std", "acacia-script-fields/std",
+    "acacia-spline/std",
     "thiserror/std",
     "tracing/std",
 ]
@@ -32,6 +33,7 @@ dimension-2d = [
     "acacia-node/dimension-2d",
     "acacia-script-host/dimension-2d",
     "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
+    "acacia-spline/dimension-2d",
 ]
 dimension-3d = [
     "acacia-audio?/dimension-3d",
@@ -40,6 +42,7 @@ dimension-3d = [
     "acacia-node/dimension-3d",
     "acacia-script-host/dimension-3d",
     "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
+    "acacia-spline/dimension-3d",
 ]
 tracing-max-off = ["tracing/release_max_level_off"]
 test-fixtures = [
@@ -77,6 +80,7 @@ acacia-script-host = { path = "../acacia-script-host", default-features = false,
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", default-features = false, features = ["host-time"] }
+acacia-spline = { path = "../acacia-spline", default-features = false }
 libc = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 talc = { workspace = true }
