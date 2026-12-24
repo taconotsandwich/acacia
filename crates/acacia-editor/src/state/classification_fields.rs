@@ -154,7 +154,7 @@ impl super::EditorState {
                 rewrite_source(source, old, new)?;
             }
             if !new.is_empty() {
-                command = super::command_state::EditorCommand::TagRename {
+                command = super::command_state::EditorCommand::WorldAndSources {
                     transaction_id,
                     label: label.to_string(),
                     before,

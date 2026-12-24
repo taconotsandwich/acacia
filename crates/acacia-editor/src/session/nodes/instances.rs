@@ -1,4 +1,4 @@
-use acacia_node::NodeData;
+use acacia_node::{NodeData, NodeFile};
 
 use crate::{
     project,
@@ -57,6 +57,9 @@ impl EditorSession {
         }
     }
 
+    /// Write the overrides of the instance `entity` belongs to into its node
+    /// asset and clear them, as one undo step: undo puts back the asset's
+    /// file and the overrides.
     pub fn apply_node_asset_overrides(&mut self, entity: &str) -> EditorCommandResult {
         let (path, node_asset) = match self.workspace.state.applied_node_asset_file_for_instance(entity) {
             Ok(value) => value,
@@ -71,28 +74,40 @@ impl EditorSession {
                 );
             }
         };
+        let label = format!("Apply overrides to {path}");
+        let scope = self.begin_operation_scope(&label);
+        let result = self.write_applied_node_asset(entity, path, node_asset, &label);
+        let ended = self.end_operation_scope(scope);
+        debug_assert!(ended.is_success());
+        result
+    }
 
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Apply node asset write failed", "assets", error);
+    fn write_applied_node_asset(
+        &mut self,
+        entity: &str,
+        path: String,
+        node_asset: NodeFile,
+        label: &str,
+    ) -> EditorCommandResult {
+        let written = self
+            .edit_context()
+            .project(|service, state| project::write_existing_node_asset(service, state, &path, &node_asset, label));
+        let normalized_path = match written {
+            Ok((operation, normalized_path)) => {
+                self.record_asset_operation(operation);
+                normalized_path
+            }
+            Err(err) => {
+                let message = format!("Apply node asset write failed: {err}");
+                self.workspace.state.report_error(&message, "assets");
+                return EditorCommandResult::failed(
+                    message,
+                    "assets",
+                    EditorCommandErrorKind::Project,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
+                );
             }
         };
-        let normalized_path =
-            match project::write_existing_node_asset(&service, &mut self.workspace.state, &path, &node_asset) {
-                Ok(path) => path,
-                Err(err) => {
-                    let message = format!("Apply node asset write failed: {err}");
-                    self.workspace.state.report_error(&message, "assets");
-                    return EditorCommandResult::failed(
-                        message,
-                        "assets",
-                        EditorCommandErrorKind::Project,
-                        vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
-                    );
-                }
-            };
-
         match self
             .workspace
             .state
@@ -106,6 +121,7 @@ impl EditorSession {
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::Assets,
+                    EditorRefreshHint::History,
                 ],
             ),
             Err(err) => {

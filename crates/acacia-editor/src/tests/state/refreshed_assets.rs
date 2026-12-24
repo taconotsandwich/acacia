@@ -121,7 +121,7 @@ fn a_tag_rename_goes_only_once_a_source_it_read_changed() {
     };
     let sources = HashMap::from([("assets/a.acacia".to_string(), source)]);
     let world = state.current_world_state();
-    state.execute_command(EditorCommand::TagRename {
+    state.execute_command(EditorCommand::WorldAndSources {
         transaction_id: EditorTransactionId::new(),
         label: "Rename tag".to_string(),
         before: world.clone(),

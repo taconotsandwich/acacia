@@ -175,7 +175,10 @@ pub(super) enum EditorCommand {
         before: WorldState,
         after: WorldState,
     },
-    TagRename {
+    /// A world edit that also changes the node asset sources the world
+    /// expands from: a tag rename rewrites the tags they hold, and an Apply
+    /// writes an instance's overrides into one.
+    WorldAndSources {
         transaction_id: EditorTransactionId,
         label: String,
         before: WorldState,
@@ -213,7 +216,7 @@ impl EditorCommand {
             Self::Selection { transaction_id, .. }
             | Self::Tool { transaction_id, .. }
             | Self::World { transaction_id, .. }
-            | Self::TagRename { transaction_id, .. }
+            | Self::WorldAndSources { transaction_id, .. }
             | Self::Assets { transaction_id, .. }
             | Self::Settings { transaction_id, .. }
             | Self::Group { transaction_id, .. } => *transaction_id,
@@ -234,7 +237,7 @@ impl EditorCommand {
             Self::Selection { label, .. }
             | Self::Tool { label, .. }
             | Self::World { label, .. }
-            | Self::TagRename { label, .. }
+            | Self::WorldAndSources { label, .. }
             | Self::Assets { label, .. }
             | Self::Settings { label, .. }
             | Self::Group { label, .. } => label,
@@ -245,7 +248,7 @@ impl EditorCommand {
     pub(super) fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
         match self {
             Self::Selection { before, after, .. } => vec![before, after],
-            Self::World { before, after, .. } | Self::TagRename { before, after, .. } => {
+            Self::World { before, after, .. } | Self::WorldAndSources { before, after, .. } => {
                 vec![&mut before.selection, &mut after.selection]
             }
             Self::Assets { before, after, .. } => {
@@ -267,7 +270,7 @@ impl EditorCommand {
             Self::World { before, .. } => {
                 state.apply_world_state(before);
             }
-            Self::TagRename {
+            Self::WorldAndSources {
                 before, sources_before, ..
             } => {
                 state.node_asset_sources = sources_before.clone();
@@ -298,7 +301,7 @@ impl EditorCommand {
             Self::World { after, .. } => {
                 state.apply_world_state(after);
             }
-            Self::TagRename {
+            Self::WorldAndSources {
                 after, sources_after, ..
             } => {
                 state.node_asset_sources = sources_after.clone();

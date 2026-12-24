@@ -196,31 +196,66 @@ pub fn write_node_asset(
     Ok((operation, relative_path))
 }
 
+/// Write `node_asset` over the node asset at `relative_path` and reconcile it
+/// into the asset registry, as one undo step labelled `label`: the journal
+/// entry holds the bytes the file held and the ones it holds now. Returns
+/// the journal entry and the normalized project-relative path.
 pub fn write_existing_node_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     relative_path: &str,
     node_asset: &NodeFile,
-) -> Result<String, EditorProjectError> {
+    label: &str,
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let mut write = ProjectImportStore::begin_write(&project_dir)?;
     let stripped = relative_path
         .split_once("://")
         .map(|(_, rest)| rest)
         .unwrap_or(relative_path)
         .trim_start_matches('/');
     let (normalized, node_asset_path) = writable_project_relative_file(&project_dir, stripped)?;
+    let (mut write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
+    let before_bytes = match std::fs::read(&node_asset_path) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
-    write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(service, write.registry_mut(), &normalized, NodeAsset::TYPE_NAME)?;
-    let store = commit_project_asset_write(service, write)?;
-    state.set_assets(asset_entries_from_store(
-        service,
-        &project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
+    let after_bytes = to_toml_string(&node_asset)?.into_bytes();
+    write_project_file_atomically(&node_asset_path, &after_bytes)?;
+    let registered = register_project_source_asset(service, write.registry_mut(), &normalized, NodeAsset::TYPE_NAME)
+        .and_then(|asset_id| Ok((asset_id, commit_project_asset_write(service, write)?)));
+    let (asset_id, store) = match registered {
+        Ok(registered) => registered,
+        Err(error) => {
+            match &before_bytes {
+                Some(bytes) => write_project_file_atomically(&node_asset_path, bytes)?,
+                None => std::fs::remove_file(&node_asset_path)?,
+            }
+            return Err(error);
+        }
+    };
+    let after_generation_sha256 = committed_generation(&store)?;
+    let transaction_id = state.record_asset_filesystem_edit(
+        label,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+    );
     state.report_info(format!("Updated node asset {normalized}."), "assets");
-    Ok(normalized)
+    let operation = AssetFilesystemOperation {
+        transaction_id,
+        label: label.to_string(),
+        project_dir,
+        before_generation_sha256,
+        after_generation_sha256,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: node_asset_path.clone(),
+            reimport_file: node_asset_path,
+            asset_id,
+            before_bytes,
+            after_bytes,
+        }],
+    };
+    Ok((operation, normalized))
 }
