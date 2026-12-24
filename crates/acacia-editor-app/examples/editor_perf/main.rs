@@ -58,6 +58,11 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
     let report = Report::measure(&gpu, None, &Scenario::ALL, FRAMES);
     print!("{}", report.table());
+    if let Some(output) = std::env::var_os("ACACIA_BENCH_OUTPUT") {
+        let json = serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?;
+        std::fs::write(PathBuf::from(output).with_file_name("report.json"), json + "\n")
+            .map_err(|error| error.to_string())?;
+    }
     for scenario in &report.scenarios {
         set_case(&format!("editor.perf.{}", scenario.name));
         record_measurement("nanoseconds", scenario.frame_us.p99 * 1_000.0);

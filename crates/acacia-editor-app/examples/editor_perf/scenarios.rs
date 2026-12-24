@@ -106,10 +106,7 @@ fn run(
             let timings = acacia_ecs::take_frame_timings().expect("a profiled frame is timed");
             Frame::from_timings(&timings)
         } else {
-            Frame {
-                total_us: 0.0,
-                phases: Default::default(),
-            }
+            Frame::default()
         };
         measured.frames.push(frame);
         for (name, count) in acacia_ui_mount::test_support::take_counters() {
