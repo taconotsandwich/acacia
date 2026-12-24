@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use acacia_core::{PersistenceError, SaveTask, SaveTaskHandle};
+use acacia_core::{PersistenceError, SaveTask, TaskHandle};
 
 type Job = Box<dyn FnOnce() + Send>;
 
@@ -299,7 +299,7 @@ impl<T> Outcome<T> {
 impl<T: Send + 'static> Outcome<T> {
     /// The one task that takes this result.
     fn task(&self) -> SaveTask<T> {
-        acacia_core::engine::save_task_from_handle(TakenOutcome(self.clone()))
+        acacia_core::engine::task_from_handle(TakenOutcome(self.clone()))
     }
 }
 
@@ -307,7 +307,7 @@ impl<T: Clone + Send + 'static> Outcome<T> {
     /// One of the tasks that each take a copy of this result, as every save
     /// one write carries does.
     pub(crate) fn shared_task(&self) -> SaveTask<T> {
-        acacia_core::engine::save_task_from_handle(CopiedOutcome(self.clone()))
+        acacia_core::engine::task_from_handle(CopiedOutcome(self.clone()))
     }
 }
 
@@ -315,7 +315,7 @@ impl<T: Clone + Send + 'static> Outcome<T> {
 /// operation still runs.
 struct TakenOutcome<T>(Outcome<T>);
 
-impl<T: Send + 'static> SaveTaskHandle<T> for TakenOutcome<T> {
+impl<T: Send + 'static> TaskHandle<T, PersistenceError> for TakenOutcome<T> {
     fn is_done(&self) -> bool {
         self.0.lock().is_some()
     }
@@ -328,7 +328,7 @@ impl<T: Send + 'static> SaveTaskHandle<T> for TakenOutcome<T> {
 /// A task that takes a copy of a result other tasks share.
 struct CopiedOutcome<T>(Outcome<T>);
 
-impl<T: Clone + Send + 'static> SaveTaskHandle<T> for CopiedOutcome<T> {
+impl<T: Clone + Send + 'static> TaskHandle<T, PersistenceError> for CopiedOutcome<T> {
     fn is_done(&self) -> bool {
         self.0.lock().is_some()
     }

@@ -5,7 +5,7 @@
 
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
-    AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, SaveTask, SaveTaskHandle, TextureWrapMode,
+    AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, Task, TaskHandle, TextureWrapMode,
 };
 
 /// Reconstruct an [`AssetId`] from its raw big-endian UUID bytes.
@@ -80,7 +80,7 @@ pub const fn playback_stop_from_raw(raw: u8) -> Option<PlaybackStop> {
     PlaybackStop::from_raw(raw)
 }
 
-/// Wrap a backend [`SaveTaskHandle`] in a pollable [`SaveTask`].
-pub fn save_task_from_handle<T: Send + 'static>(handle: impl SaveTaskHandle<T> + 'static) -> SaveTask<T> {
-    SaveTask::from_handle(handle)
+/// Wrap a backend [`TaskHandle`] in a pollable [`Task`].
+pub fn task_from_handle<T: Send + 'static, E: Send + 'static>(handle: impl TaskHandle<T, E> + 'static) -> Task<T, E> {
+    Task::from_handle(handle)
 }

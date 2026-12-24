@@ -57,6 +57,7 @@ pub use crate::SkinInfluence;
 pub use crate::SkinInfluences;
 pub use crate::SkinInfluencesError;
 pub use crate::Sphere;
+pub use crate::Task;
 pub use crate::TextureWrapMode;
 pub use crate::Triangle;
 pub use crate::acacia_math::approximately;
