@@ -95,3 +95,291 @@ fn metadata_refuses_a_kernel_binding_no_layout_declares_beside_storage_textures(
         })
     );
 }
+
+/// A compute package for `gpu`'s backend whose kernel `main` uses
+/// `bindings`, with the storage textures `image` (binding 0, `Rgba16Float`)
+/// and `mask` (binding 1, `R32Float`).
+fn mock_storage_package(gpu: &GpuDevice, bindings: &[u32]) -> ComputeShaderPackage {
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [7; 32],
+            artifact_digest: [7; 32],
+            interface_digest: [7; 32],
+            artifact: ShaderArtifact {
+                backend: gpu.backend().id,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: std::sync::Arc::from([]),
+                backend_abi: std::sync::Arc::from([]),
+            },
+        }],
+        vec![crate::api::ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = storage_metadata(
+        bindings,
+        Vec::new(),
+        vec![
+            storage_layout("image", 0, crate::TextureFormat::Rgba16Float),
+            storage_layout("mask", 1, crate::TextureFormat::R32Float),
+        ],
+    )
+    .unwrap();
+    ComputeShaderPackage::new(shader, metadata).unwrap()
+}
+
+/// The stores a dispatch reads, on the mock device that records each
+/// compute pass it is given.
+struct StorageDispatch {
+    fixture: crate::test_helpers::backend::Fixture,
+    gpu: GpuDevice,
+    modules: ShaderModuleStore,
+    shaders: ComputeShaderRegistry,
+    compute_buffers: ComputeBufferRegistry,
+    bind_groups: BindGroupStore,
+    buffer_store: BufferStore,
+    texture_store: TextureStore,
+    runtime_textures: RuntimeTextureRegistry,
+    render_textures: RenderTextureRegistry,
+    sampler_cache: SamplerCache,
+    pipeline_cache: PipelineCache,
+    shader: ComputeShaderHandle,
+}
+
+impl StorageDispatch {
+    fn new(bindings: &[u32]) -> Self {
+        let fixture = crate::test_helpers::backend::Fixture::with_resources();
+        let gpu = fixture.gpu.clone().with_pipeline_waiting(true);
+        let mut modules = ShaderModuleStore::new();
+        let mut shaders = ComputeShaderRegistry::new();
+        let shader = shaders
+            .load_package(mock_storage_package(&gpu, bindings), &gpu, &mut modules)
+            .unwrap();
+        Self {
+            fixture,
+            gpu,
+            modules,
+            shaders,
+            compute_buffers: ComputeBufferRegistry::new(),
+            bind_groups: BindGroupStore::new(),
+            buffer_store: BufferStore::new(),
+            texture_store: TextureStore::new(),
+            runtime_textures: RuntimeTextureRegistry::new(),
+            render_textures: RenderTextureRegistry::new(),
+            sampler_cache: SamplerCache::new(),
+            pipeline_cache: PipelineCache::new(),
+            shader,
+        }
+    }
+
+    /// Binds a new 4x4 render texture of `format` to `name`.
+    fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RenderTexture> {
+        let texture = self.render_textures.create(4, 4, format).unwrap();
+        assert!(
+            self.shaders
+                .set_storage_texture_binding(self.shader, name, texture.value())
+        );
+        texture
+    }
+
+    fn dispatch(&mut self) -> Result<usize, ComputeDispatchError> {
+        let mut queue = ComputeDispatchQueue::new();
+        queue.push(PendingDispatch {
+            shader_handle: self.shader,
+            kernel_index: 0,
+            size: ComputeDispatchSize::Groups([2, 3, 1]),
+        });
+        let mut context = ComputeDispatchContext {
+            gpu: &self.gpu,
+            shader_modules: &self.modules,
+            bind_groups: &mut self.bind_groups,
+            buffer_store: &mut self.buffer_store,
+            texture_store: &mut self.texture_store,
+            runtime_textures: &mut self.runtime_textures,
+            render_textures: &mut self.render_textures,
+            sampler_cache: &self.sampler_cache,
+            pipeline_cache: &mut self.pipeline_cache,
+        };
+        execute_compute_dispatches(&mut queue, &mut self.shaders, &mut self.compute_buffers, &mut context)
+    }
+
+    fn color_texture(&self, texture: Handle<crate::RenderTexture>) -> Option<crate::GpuTextureId> {
+        crate::engine::RenderTextureState::of(self.render_textures.get(texture).unwrap()).color_texture
+    }
+
+    /// The layout entries the kernel's bind group was made from.
+    fn kernel_layout_entries(&self) -> Vec<acacia_rhi::BindGroupLayoutEntry> {
+        let layout = self.shaders.get(self.shader).unwrap().kernels[0]
+            .bind_group_layout
+            .expect("the dispatch made the kernel's bind group layout");
+        self.bind_groups.get_layout(layout).unwrap().entries.to_vec()
+    }
+
+    fn dispatched_groups(&self) -> Vec<[u32; 3]> {
+        self.fixture
+            .raw
+            .state()
+            .compute
+            .iter()
+            .filter_map(|command| match command {
+                acacia_rhi::ComputeCommand::DispatchWorkgroups(groups) => Some(*groups),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Asserts that `result` failed with an error naming the binding `image`
+/// that `check` accepts.
+#[track_caller]
+fn assert_image_error<T: std::fmt::Debug>(
+    result: Result<T, ComputeDispatchError>,
+    check: impl FnOnce(&ComputeDispatchError) -> Option<&String>,
+) {
+    let error = result.unwrap_err();
+    assert_eq!(check(&error).map(String::as_str), Some("image"), "{error}");
+}
+
+fn missing(error: &ComputeDispatchError) -> Option<&String> {
+    match error {
+        ComputeDispatchError::MissingStorageTextureBinding { name } => Some(name),
+        _ => None,
+    }
+}
+
+fn invalid(error: &ComputeDispatchError) -> Option<&String> {
+    match error {
+        ComputeDispatchError::InvalidStorageTextureHandle { name } => Some(name),
+        _ => None,
+    }
+}
+
+fn multisampled(error: &ComputeDispatchError) -> Option<&String> {
+    match error {
+        ComputeDispatchError::MultisampledStorageTexture { name } => Some(name),
+        _ => None,
+    }
+}
+
+/// A format mismatch where the binding declares `Rgba16Float` and the
+/// texture is `Rgba32Float`.
+fn rgba32_for_rgba16(error: &ComputeDispatchError) -> Option<&String> {
+    match error {
+        ComputeDispatchError::StorageTextureFormatMismatch {
+            name,
+            expected: acacia_rhi::TextureFormat::Rgba16Float,
+            found: acacia_rhi::TextureFormat::Rgba32Float,
+        } => Some(name),
+        _ => None,
+    }
+}
+
+fn write_only_entry(binding: u32, format: acacia_rhi::TextureFormat) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
+        binding,
+        visibility: acacia_rhi::ShaderStages::COMPUTE,
+        ty: acacia_rhi::BindingType::StorageTexture {
+            access: acacia_rhi::StorageTextureAccess::WriteOnly,
+            format,
+            view_dimension: acacia_rhi::TextureViewDimension::D2,
+        },
+        count: None,
+    }
+}
+
+#[test]
+fn storage_texture_binding_takes_only_a_storage_texture_name_of_a_live_shader() {
+    let mut fixture = StorageDispatch::new(&[0, 1]);
+    let texture = fixture
+        .render_textures
+        .create(4, 4, crate::TextureFormat::Rgba16Float)
+        .unwrap();
+    let shader = fixture.shader;
+    assert!(fixture.shaders.set_storage_texture_binding(shader, "image", texture.value()));
+    assert!(!fixture.shaders.set_storage_texture_binding(shader, "missing", texture.value()));
+    assert_eq!(
+        fixture.shaders.get(shader).unwrap().storage_texture_bindings,
+        HashMap::from([("image".to_string(), texture.value())])
+    );
+
+    assert!(fixture.shaders.destroy_with_modules(shader, &mut fixture.modules, None));
+    assert!(!fixture.shaders.set_storage_texture_binding(shader, "image", texture.value()));
+}
+
+#[test]
+fn direct_dispatch_writes_the_bound_render_textures() {
+    let mut fixture = StorageDispatch::new(&[0, 1]);
+    let image = fixture.bind("image", crate::TextureFormat::Rgba16Float);
+    let mask = fixture.bind("mask", crate::TextureFormat::R32Float);
+    assert_eq!(fixture.color_texture(image), None);
+
+    assert_eq!(fixture.dispatch().unwrap(), 1);
+
+    assert!(fixture.color_texture(image).is_some());
+    assert!(fixture.color_texture(mask).is_some());
+    assert_eq!(
+        fixture.kernel_layout_entries(),
+        [
+            write_only_entry(0, acacia_rhi::TextureFormat::Rgba16Float),
+            write_only_entry(1, acacia_rhi::TextureFormat::R32Float),
+        ]
+    );
+    assert_eq!(fixture.dispatched_groups(), [[2, 3, 1]]);
+}
+
+#[test]
+fn direct_dispatch_needs_only_the_storage_textures_its_kernel_uses() {
+    let mut fixture = StorageDispatch::new(&[1]);
+    let mask = fixture.bind("mask", crate::TextureFormat::R32Float);
+
+    assert_eq!(fixture.dispatch().unwrap(), 1);
+
+    assert!(fixture.color_texture(mask).is_some());
+    assert_eq!(
+        fixture.kernel_layout_entries(),
+        [write_only_entry(1, acacia_rhi::TextureFormat::R32Float)]
+    );
+}
+
+#[test]
+fn direct_dispatch_refuses_an_unbound_storage_texture() {
+    let mut fixture = StorageDispatch::new(&[0, 1]);
+    fixture.bind("mask", crate::TextureFormat::R32Float);
+    assert_image_error(fixture.dispatch(), missing);
+    assert!(fixture.dispatched_groups().is_empty());
+}
+
+#[test]
+fn direct_dispatch_refuses_a_render_texture_handle_that_names_nothing() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let shader = fixture.shader;
+    assert!(fixture.shaders.set_storage_texture_binding(shader, "image", 0));
+    assert_image_error(fixture.dispatch(), invalid);
+
+    fixture.bind("image", crate::TextureFormat::Rgba16Float);
+    fixture.render_textures = RenderTextureRegistry::new();
+    assert_image_error(fixture.dispatch(), invalid);
+    assert!(fixture.dispatched_groups().is_empty());
+}
+
+#[test]
+fn direct_dispatch_refuses_a_render_texture_of_another_format() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let texture = fixture.bind("image", crate::TextureFormat::Rgba32Float);
+    assert_image_error(fixture.dispatch(), rgba32_for_rgba16);
+    assert_eq!(fixture.color_texture(texture), None);
+}
+
+#[test]
+fn direct_dispatch_refuses_a_multisampled_render_texture() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let texture = fixture.bind("image", crate::TextureFormat::Rgba16Float);
+    crate::engine::RenderTextureState::of_mut(fixture.render_textures.get_mut(texture).unwrap()).sample_count = 4;
+    assert_image_error(fixture.dispatch(), multisampled);
+    assert_eq!(fixture.color_texture(texture), None);
+}

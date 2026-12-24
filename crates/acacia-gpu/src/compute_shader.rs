@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_ecs::Resource;
 use thiserror::Error;
 
-use acacia_rhi::{Handle, ShaderStage, TextureSampleClass};
+use acacia_rhi::{Handle, ShaderStage, TextureFormat as RhiTextureFormat, TextureSampleClass};
 
 use crate::api::ShaderArtifactPackage;
 use crate::bind_group_store::BindGroupStore;
@@ -33,6 +33,9 @@ pub struct ComputeShaderEntry {
     pub buffer_bindings: HashMap<String, u64>,
     /// Texture bindings: name -> texture handle bits (set via FFI, consumed by render system).
     pub texture_bindings: HashMap<String, u64>,
+    /// Storage texture bindings: name -> render texture handle bits, written
+    /// by the dispatch.
+    pub storage_texture_bindings: HashMap<String, u64>,
     /// Parsed group-0 storage buffer binding declarations.
     pub storage_buffer_layouts: Vec<ComputeStorageBufferLayout>,
     /// Parsed group-0 uniform buffer binding declarations.
@@ -268,6 +271,22 @@ pub enum ComputeDispatchError {
     #[error("invalid runtime texture handle for binding '{name}'")]
     InvalidTextureHandle { name: String },
 
+    #[error("missing storage texture binding '{name}'")]
+    MissingStorageTextureBinding { name: String },
+
+    #[error("invalid render texture handle for storage texture binding '{name}'")]
+    InvalidStorageTextureHandle { name: String },
+
+    #[error("storage texture binding '{name}' takes a single-sample texture")]
+    MultisampledStorageTexture { name: String },
+
+    #[error("storage texture binding '{name}' declares {expected:?}, but the texture is {found:?}")]
+    StorageTextureFormatMismatch {
+        name: String,
+        expected: RhiTextureFormat,
+        found: RhiTextureFormat,
+    },
+
     #[error("uniform binding '{name}' has no parsed uniform data")]
     EmptyUniformData { name: String },
 
@@ -385,6 +404,7 @@ impl ComputeShaderRegistry {
             uniform_data: vec![0u8; uniform_size],
             buffer_bindings: HashMap::new(),
             texture_bindings: HashMap::new(),
+            storage_texture_bindings: HashMap::new(),
             storage_buffer_layouts,
             uniform_layouts,
             texture_layouts,
@@ -551,6 +571,28 @@ impl ComputeShaderRegistry {
             return false;
         }
         entry.texture_bindings.insert(name.to_string(), texture_handle_bits);
+        true
+    }
+
+    /// Bind the render texture `render_texture_bits` to the storage texture
+    /// binding `name` (recorded for later GPU dispatch, which writes it).
+    /// Returns `false` for an invalid handle or a name that is not a storage
+    /// texture binding of the shader.
+    pub fn set_storage_texture_binding(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        render_texture_bits: u64,
+    ) -> bool {
+        let Ok(entry) = self.shaders.get_mut(handle) else {
+            return false;
+        };
+        if !entry.storage_texture_layouts.iter().any(|layout| layout.name == name) {
+            return false;
+        }
+        entry
+            .storage_texture_bindings
+            .insert(name.to_string(), render_texture_bits);
         true
     }
 

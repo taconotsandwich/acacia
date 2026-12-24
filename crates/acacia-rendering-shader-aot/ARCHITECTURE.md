@@ -119,9 +119,11 @@ Package: `acacia-rendering`. Zone: tooling.
   compute gating and Metal on macOS.
 - `tests/integration/` runs render graphs on a GPU: `frame_passes`
   (`filters`, `keyed_sort`, `selection_outline`), `kept_passes`,
-  `graph_volumes`, `msaa_depth`.
+  `graph_volumes`, `msaa_depth`; `compute_storage` dispatches a project
+  compute shader that writes a render texture through a storage binding.
 - Steps: `breadth.acacia-rendering-shader-aot`, `gpu.frame-passes`,
-  `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.msaa-depth`.
+  `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.compute-storage-textures`,
+  `gpu.msaa-depth`.
 
 ## Entry points
 

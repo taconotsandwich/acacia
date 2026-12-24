@@ -207,6 +207,15 @@ gpu-capture-outputs:
 gpu-graph-volumes:
     cargo test -p acacia-rendering-shader-aot --test integration --locked -- graph_volumes::
 
+# Check compute storage texture writes.
+[private, group("gpu")]
+[metadata("id=gpu.compute-storage-textures", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-compute-storage-textures:
+    cargo test -p acacia-rendering-shader-aot --test integration --locked -- compute_storage::
+
 # Check render output sizing.
 [private, group("gpu")]
 [metadata("id=gpu.output-sizing", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
