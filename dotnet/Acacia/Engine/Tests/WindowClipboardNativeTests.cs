@@ -46,24 +46,28 @@ public class WindowClipboardNativeTests : IDisposable
         {
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_install());
             var main = Window.Window.Main;
-
-            var empty = main.ReadClipboardTextAsync().GetAwaiter();
-            Assert.False(empty.IsCompleted);
-            Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Serve));
-            Assert.True(empty.IsCompleted);
-            Assert.Equal(string.Empty, empty.GetResult());
-
             const string text = "caf\u00e9 \u2615 copied";
-            var write = main.WriteClipboardTextAsync(text).GetAwaiter();
-            Assert.False(write.IsCompleted);
-            Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Serve));
-            Assert.True(write.IsCompleted);
-            write.GetResult();
+            string? empty = null;
+            string? read = null;
 
-            var read = main.ReadClipboardTextAsync().GetAwaiter();
+            Task readingEmpty = Run(async () => empty = await main.ReadClipboardTextAsync(TestToken));
+            Assert.False(readingEmpty.IsCompleted);
             Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Serve));
-            Assert.True(read.IsCompleted);
-            Assert.Equal(text, read.GetResult());
+            ContinuationScheduler.Tick();
+            Assert.True(readingEmpty.IsCompletedSuccessfully);
+            Assert.Equal(string.Empty, empty);
+
+            Task writing = Run(async () => await main.WriteClipboardTextAsync(text, TestToken));
+            Assert.False(writing.IsCompleted);
+            Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Serve));
+            ContinuationScheduler.Tick();
+            Assert.True(writing.IsCompletedSuccessfully);
+
+            Task reading = Run(async () => read = await main.ReadClipboardTextAsync(TestToken));
+            Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Serve));
+            ContinuationScheduler.Tick();
+            Assert.True(reading.IsCompletedSuccessfully);
+            Assert.Equal(text, read);
         }
         finally
         {
@@ -85,8 +89,8 @@ public class WindowClipboardNativeTests : IDisposable
             string? pasted = null;
             async void Paste()
             {
-                await Window.Window.Main.WriteClipboardTextAsync("copied");
-                pasted = await Window.Window.Main.ReadClipboardTextAsync();
+                await Window.Window.Main.WriteClipboardTextAsync("copied", TestToken);
+                pasted = await Window.Window.Main.ReadClipboardTextAsync(TestToken);
             }
 
             Paste();
@@ -120,9 +124,11 @@ public class WindowClipboardNativeTests : IDisposable
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_install());
             var main = Window.Window.Main;
 
-            var refusedRead = main.ReadClipboardTextAsync().GetAwaiter();
-            var refusedWrite = main.WriteClipboardTextAsync("cut").GetAwaiter();
+            var refusedRead = main.ReadClipboardTextAsync(TestToken).GetAwaiter();
+            var refusedWrite = main.WriteClipboardTextAsync("cut", TestToken).GetAwaiter();
             Assert.Equal(2, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(Refuse));
+            Assert.False(refusedRead.IsCompleted);
+            ContinuationScheduler.Tick();
             Assert.True(refusedRead.IsCompleted);
             Assert.True(refusedWrite.IsCompleted);
             var unavailable = Assert.Throws<InvalidOperationException>(() => refusedRead.GetResult());
@@ -130,8 +136,9 @@ public class WindowClipboardNativeTests : IDisposable
             unavailable = Assert.Throws<InvalidOperationException>(refusedWrite.GetResult);
             Assert.Contains("the clipboard is unavailable to the window", unavailable.Message);
 
-            var unfocused = main.ReadClipboardTextAsync().GetAwaiter();
+            var unfocused = main.ReadClipboardTextAsync(TestToken).GetAwaiter();
             Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_clipboard(LoseFocus));
+            ContinuationScheduler.Tick();
             Assert.True(unfocused.IsCompleted);
             var focusLost = Assert.Throws<InvalidOperationException>(() => unfocused.GetResult());
             Assert.Contains("the window lost focus before the clipboard answered", focusLost.Message);
@@ -154,9 +161,9 @@ public class WindowClipboardNativeTests : IDisposable
         {
             var main = Window.Window.Main;
 
-            var read = Assert.Throws<InvalidOperationException>(() => main.ReadClipboardTextAsync());
+            var read = Assert.Throws<InvalidOperationException>(() => main.ReadClipboardTextAsync(TestToken));
             Assert.Contains("the world has no Windows", read.Message);
-            var write = Assert.Throws<InvalidOperationException>(() => main.WriteClipboardTextAsync("cut"));
+            var write = Assert.Throws<InvalidOperationException>(() => main.WriteClipboardTextAsync("cut", TestToken));
             Assert.Contains("the world has no Windows", write.Message);
         }
         finally
@@ -172,8 +179,12 @@ public class WindowClipboardNativeTests : IDisposable
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
-        Assert.Throws<ArgumentNullException>(() => main.WriteClipboardTextAsync(null!));
+        Assert.Throws<ArgumentNullException>(() => main.WriteClipboardTextAsync(null!, TestToken));
         Assert.Throws<OperationCanceledException>(() => main.WriteClipboardTextAsync("cut", cancelled.Token));
         Assert.Throws<OperationCanceledException>(() => main.ReadClipboardTextAsync(cancelled.Token));
     }
+
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    private static Task Run(Func<Task> body) => body();
 }

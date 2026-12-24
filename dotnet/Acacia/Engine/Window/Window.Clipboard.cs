@@ -44,10 +44,10 @@ public sealed partial class Window
 
     /// <summary>
     /// A clipboard read or write the window system runs behind a native handle. The script
-    /// thread polls it each frame and takes its result in the frame the exchange ends, and the
-    /// code awaiting it resumes in that frame's <see cref="ContinuationScheduler.Tick"/>. Taking
-    /// the result releases the handle; the finalizer releases one nothing waits on any more, as
-    /// after a cancelled await.
+    /// thread polls it in each frame's <see cref="ContinuationScheduler.Tick"/>, and in the
+    /// frame the exchange ends it takes the result and resumes the code awaiting it, which may
+    /// have begun to wait on any thread. Taking the result releases the handle; the finalizer
+    /// releases one nothing waits on any more, as after a cancelled await.
     /// </summary>
     private sealed class ClipboardOperation : IResultContinuation<string>, IExceptionContinuation
     {
@@ -56,7 +56,7 @@ public sealed partial class Window
         private ulong _handle;
         private string _text = string.Empty;
         private Exception? _error;
-        private bool _finished;
+        private volatile bool _finished;
 
         private ClipboardOperation(ulong handle, string failure, CancellationToken cancellationToken)
         {
@@ -70,7 +70,7 @@ public sealed partial class Window
             Release();
         }
 
-        public bool IsCompleted => TryFinish();
+        public bool IsCompleted => _finished;
 
         /// <summary>
         /// Wait on the exchange a native call began behind <paramref name="handle"/>. A zero
@@ -94,7 +94,7 @@ public sealed partial class Window
 
         private string Result()
         {
-            if (!TryFinish())
+            if (!_finished)
                 throw new InvalidOperationException("The window clipboard operation has not finished.");
             if (_error is not null)
                 ExceptionDispatchInfo.Throw(_error);
