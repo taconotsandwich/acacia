@@ -2,10 +2,10 @@ use acacia_app::{PresentMode, WindowMode};
 use acacia_core::CursorLockMode;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::{
-    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
-    WindowTheme, Windows,
+    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowEvent, WindowEventKind,
+    WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 use super::*;
 
@@ -140,6 +140,75 @@ fn writes_to_the_main_window_show_in_its_reads_and_queue_for_the_platform() {
                     theme: WindowTheme::Light
                 },
                 WindowCommand::RequestClose { id },
+            ]
+        );
+    });
+}
+
+#[test]
+fn asking_for_attention_queues_it_for_the_platform() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        Window::main().request_attention(ctx).unwrap();
+        assert_eq!(queued(ctx), [WindowCommand::RequestAttention { id: WindowId::PRIMARY }]);
+    });
+}
+
+#[test]
+fn dropped_files_read_what_the_platform_dropped_this_frame() {
+    let (mut harness, node) = harness();
+    let mut frames = WindowInputFrames::default();
+    frames.ingest(&WindowEvent {
+        id: WindowId::PRIMARY,
+        kind: WindowEventKind::FileDropped("/maps/harbour.map".to_owned()),
+    });
+    harness.insert_resource(frames);
+    harness.ctx(node, |ctx| {
+        assert_eq!(
+            Window::main().dropped_files(ctx),
+            Some(vec!["/maps/harbour.map".to_owned()])
+        );
+        assert_eq!(Window::try_get(ctx, WindowId(3)), None);
+    });
+}
+
+#[test]
+fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        let main = Window::main();
+
+        assert_eq!(main.maximized(ctx), Some(false));
+        assert_eq!(main.min_size(ctx), None);
+        assert_eq!(main.position(ctx), None);
+
+        main.set_maximized(ctx, true).unwrap();
+        main.set_min_size(ctx, Some(UVec2::new(640, 360))).unwrap();
+        main.set_position(ctx, IVec2::new(-20, 48)).unwrap();
+        assert_eq!(
+            main.set_min_size(ctx, Some(UVec2::new(640, 0))),
+            Err(WindowError::EmptySize)
+        );
+
+        assert_eq!(main.maximized(ctx), Some(true));
+        assert_eq!(main.min_size(ctx), Some(UVec2::new(640, 360)));
+        assert_eq!(main.position(ctx), Some(IVec2::new(-20, 48)));
+        main.set_min_size(ctx, None).unwrap();
+        assert_eq!(main.min_size(ctx), None);
+        let id = WindowId::PRIMARY;
+        assert_eq!(
+            queued(ctx),
+            [
+                WindowCommand::SetMaximized { id, maximized: true },
+                WindowCommand::SetMinSize {
+                    id,
+                    size: Some([640, 360])
+                },
+                WindowCommand::SetPosition {
+                    id,
+                    position: [-20, 48]
+                },
+                WindowCommand::SetMinSize { id, size: None },
             ]
         );
     });

@@ -3,13 +3,14 @@ use acacia_core::CursorLockMode;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_window_command_queue,
-    apply_window_command_state, check_create_window, check_window_command, read_window_state, window_ids,
+    apply_window_command_state, check_create_window, check_window_command, read_dropped_files, read_window_state,
+    window_ids,
 };
 use acacia_window::{
-    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
-    WindowTheme, Windows,
+    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowInputFrames,
+    WindowState, WindowTheme, Windows,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 /// A window of the game, the twin of C# `Window`.
 ///
@@ -165,6 +166,70 @@ impl Window {
         self.read(ctx, |state| state.minimized)
     }
 
+    /// The paths of the files and folders dropped on the window this frame,
+    /// in the order the platform reported them, or `None` when the window is
+    /// gone.
+    pub fn dropped_files(&self, ctx: &ScriptCtx<'_>) -> Option<Vec<String>> {
+        read_dropped_files(
+            ctx.resource::<Windows>().as_deref(),
+            ctx.resource::<WindowState>().as_deref(),
+            ctx.resource::<WindowInputFrames>().as_deref(),
+            self.id,
+        )
+        .map(<[String]>::to_vec)
+    }
+
+    /// Whether the window is maximized, as the platform last reported it.
+    pub fn maximized(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.maximized)
+    }
+
+    /// Maximize the window, or restore it. The platform says after the frame
+    /// whether it did.
+    pub fn set_maximized(&self, ctx: &mut ScriptCtx<'_>, maximized: bool) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetMaximized { id: self.id, maximized })
+    }
+
+    /// The smallest client area the user can resize the window to, in
+    /// physical pixels, or `None` when it has no minimum or is gone.
+    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
+        self.read(ctx, |state| state.min_size.map(UVec2::from_array)).flatten()
+    }
+
+    /// Keep the user from resizing the client area below `size` physical
+    /// pixels, neither of them zero, or with `None` let them make it as
+    /// small as the platform allows.
+    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<UVec2>) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetMinSize {
+                id: self.id,
+                size: size.map(|size| size.to_array()),
+            },
+        )
+    }
+
+    /// Where the window's client area sits on the desktop, its top-left
+    /// corner in physical pixels, or `None` where the platform does not say,
+    /// as on Wayland, the web and mobile, or when the window is gone.
+    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<IVec2> {
+        self.read(ctx, |state| state.desktop_origin.map(IVec2::from_array))
+            .flatten()
+    }
+
+    /// Move the window so its client area's top-left corner sits at
+    /// `position` on the desktop, in physical pixels. A platform that keeps
+    /// windows from placing themselves leaves it where it is.
+    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: IVec2) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetPosition {
+                id: self.id,
+                position: position.to_array(),
+            },
+        )
+    }
+
     /// Seconds an outstanding frame request has waited to be submitted for
     /// presentation, zero when none waits. This is not when the display shows
     /// the frame.
@@ -253,6 +318,13 @@ impl Window {
     /// now on.
     pub fn request_close(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), WindowError> {
         self.write(ctx, WindowCommand::RequestClose { id: self.id })
+    }
+
+    /// Draw the user's eye to the window, as a flashing taskbar entry or a
+    /// bouncing dock icon does, until it gains focus. A platform without
+    /// such a signal ignores it.
+    pub fn request_attention(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::RequestAttention { id: self.id })
     }
 
     fn read<T>(&self, ctx: &ScriptCtx<'_>, read: impl FnOnce(&WindowState) -> T) -> Option<T> {

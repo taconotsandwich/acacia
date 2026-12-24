@@ -679,3 +679,27 @@ fn released_this_frame_is_false_on_press_frame_and_true_on_release_frame() {
     assert!(!pointer.pressed_this_frame(PointerButton::Left));
     assert!(pointer.released_this_frame(PointerButton::Left));
 }
+
+#[test]
+fn dropped_files_reach_their_own_window_for_one_frame() {
+    let dropped = |id, path: &str| WindowEvent {
+        id,
+        kind: WindowEventKind::FileDropped(path.to_owned()),
+    };
+    let mut frames = frames_with(&[
+        dropped(SECONDARY, "/maps/harbour.map"),
+        dropped(SECONDARY, "/maps/tiles"),
+        dropped(PRIMARY_WINDOW_ID, "/saves/one.sav"),
+    ]);
+
+    assert_eq!(
+        frames.get(SECONDARY).unwrap().dropped_files(),
+        ["/maps/harbour.map", "/maps/tiles"]
+    );
+    assert_eq!(
+        frames.get(PRIMARY_WINDOW_ID).unwrap().dropped_files(),
+        ["/saves/one.sav"]
+    );
+    frames.begin_frame();
+    assert!(frames.get(SECONDARY).unwrap().dropped_files().is_empty());
+}

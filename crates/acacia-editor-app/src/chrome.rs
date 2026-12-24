@@ -6,7 +6,12 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowState, WindowTheme,
 #[derive(Default)]
 struct DocumentChrome {
     current: Option<(String, bool)>,
+    /// The main window's scale factor when its minimum size was last set.
+    min_size_scale: Option<f64>,
 }
+
+/// The smallest the editor's main window can be made, in logical pixels.
+const MIN_LOGICAL_SIZE: [u32; 2] = [1100, 720];
 impl Resource for DocumentChrome {}
 
 pub fn install(app: &mut acacia_app::App) {
@@ -24,7 +29,6 @@ pub fn install(app: &mut acacia_app::App) {
     }
     let commands = app.world.resource_mut::<WindowCommands>();
     commands.set_theme_for(PRIMARY_WINDOW_ID, WindowTheme::Dark);
-    commands.set_min_size_for(PRIMARY_WINDOW_ID, Some([1100, 720]));
     commands.set_maximized_for(PRIMARY_WINDOW_ID, true);
     app.add_exclusive_system(Phase::LateUpdate, sync);
 }
@@ -67,6 +71,7 @@ fn document_chrome(world: &World) -> (String, bool) {
 }
 
 fn sync(world: &mut World) {
+    keep_min_size(world);
     let current = document_chrome(world);
     if world.resource::<DocumentChrome>().current.as_ref() == Some(&current) {
         return;
@@ -75,6 +80,26 @@ fn sync(world: &mut World) {
     commands.set_title(&current.0);
     commands.set_document_edited_for(PRIMARY_WINDOW_ID, current.1);
     world.resource_mut::<DocumentChrome>().current = Some(current);
+}
+
+/// Keep the main window no smaller than [`MIN_LOGICAL_SIZE`]: a window's
+/// minimum size is in physical pixels, so it is set again whenever the
+/// window's scale factor changes.
+fn keep_min_size(world: &mut World) {
+    let Some(scale) = world.get_resource::<WindowState>().map(|state| state.scale_factor) else {
+        return;
+    };
+    if world.resource::<DocumentChrome>().min_size_scale == Some(scale) {
+        return;
+    }
+    world.resource_mut::<DocumentChrome>().min_size_scale = Some(scale);
+    world
+        .resource_mut::<WindowCommands>()
+        .set_min_size_for(PRIMARY_WINDOW_ID, Some(physical_min_size(scale)));
+}
+
+fn physical_min_size(scale_factor: f64) -> [u32; 2] {
+    MIN_LOGICAL_SIZE.map(|side| (f64::from(side) * scale_factor).round() as u32)
 }
 
 #[cfg(test)]

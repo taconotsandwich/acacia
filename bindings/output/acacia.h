@@ -5342,6 +5342,15 @@ acacia_status_code acacia_window_set_cursor_visible_by_id(uint64_t window_id, ui
 uint8_t acacia_window_get_cursor_lock_mode_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, uint8_t mode);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
+acacia_status_code acacia_window_request_attention_by_id(uint64_t window_id);
+int32_t acacia_window_get_dropped_file_count_by_id(uint64_t window_id);
+int32_t acacia_window_get_dropped_file_by_id(uint64_t window_id, int32_t index, uint8_t* out_buf, int32_t buf_len);
+uint8_t acacia_window_is_maximized_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_maximized_by_id(uint64_t window_id, uint8_t maximized);
+uint8_t acacia_window_get_min_size_by_id(uint64_t window_id, int32_t* out_width, int32_t* out_height);
+acacia_status_code acacia_window_set_min_size_by_id(uint64_t window_id, uint8_t has_min_size, int32_t width, int32_t height);
+uint8_t acacia_window_get_position_by_id(uint64_t window_id, int32_t* out_x, int32_t* out_y);
+acacia_status_code acacia_window_set_position_by_id(uint64_t window_id, int32_t x, int32_t y);
 acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
 acacia_status_code acacia_zone2d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec2* out_points, uint32_t capacity, uint32_t* out_required);
 acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data, const acacia_vec2* points, uint32_t point_count);

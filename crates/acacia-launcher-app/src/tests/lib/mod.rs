@@ -1,7 +1,7 @@
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowTheme};
 
 #[test]
-fn the_launcher_opens_maximized_with_room_for_both_panes() {
+fn the_launcher_opens_maximized() {
     let mut window = WindowCommands::default();
     super::open_window(&mut window);
     assert_eq!(
@@ -15,15 +15,39 @@ fn the_launcher_opens_maximized_with_room_for_both_panes() {
                 id: PRIMARY_WINDOW_ID,
                 title: "Acacia Launcher".into(),
             },
-            WindowCommand::SetMinSize {
-                id: PRIMARY_WINDOW_ID,
-                size: Some([960, 600]),
-            },
             WindowCommand::SetMaximized {
                 id: PRIMARY_WINDOW_ID,
                 maximized: true,
             },
         ]
+    );
+}
+
+#[test]
+fn the_launcher_keeps_room_for_both_panes_at_its_windows_scale() {
+    use acacia_ecs::World;
+    use acacia_window::WindowState;
+
+    let mut world = World::new();
+    world.insert_resource(super::MinSizeScale::default());
+    world.insert_resource(WindowState {
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(WindowCommands::default());
+    let min_size = |size| WindowCommand::SetMinSize {
+        id: PRIMARY_WINDOW_ID,
+        size: Some(size),
+    };
+
+    super::keep_min_size(&mut world);
+    super::keep_min_size(&mut world);
+    world.resource_mut::<WindowState>().scale_factor = 1.25;
+    super::keep_min_size(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [min_size([1920, 1200]), min_size([1200, 750])]
     );
 }
 

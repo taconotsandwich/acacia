@@ -114,6 +114,8 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::
         primary.theme = WindowTheme::Dark;
     }
     open_window(app.world.resource_mut::<WindowCommands>());
+    app.add_resource(MinSizeScale::default());
+    app.add_exclusive_system(Phase::LateUpdate, keep_min_size);
     native_dialogs::install(app);
     expose_launcher_resources(app)?;
     Ok(())
@@ -129,13 +131,37 @@ fn expose_launcher_resources(app: &mut App) -> Result<(), acacia_runtime::Native
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }
 
-/// Open the launcher filling the screen, and never smaller than the project
-/// list beside the inspector needs.
+/// Open the launcher filling the screen.
 fn open_window(window: &mut WindowCommands) {
     window.set_theme(WindowTheme::Dark);
     window.set_title("Acacia Launcher");
-    window.set_min_size_for(PRIMARY_WINDOW_ID, Some([960, 600]));
     window.set_maximized_for(PRIMARY_WINDOW_ID, true);
+}
+
+/// The smallest the launcher can be made, in logical pixels: room for the
+/// project list beside the inspector.
+const MIN_LOGICAL_SIZE: [u32; 2] = [960, 600];
+
+/// The main window's scale factor when its minimum size was last set.
+#[derive(Default)]
+struct MinSizeScale(Option<f64>);
+impl Resource for MinSizeScale {}
+
+/// Keep the launcher no smaller than [`MIN_LOGICAL_SIZE`]: a window's minimum
+/// size is in physical pixels, so it is set again whenever the window's
+/// scale factor changes.
+fn keep_min_size(world: &mut World) {
+    let Some(scale) = world.get_resource::<WindowState>().map(|state| state.scale_factor) else {
+        return;
+    };
+    if world.resource::<MinSizeScale>().0 == Some(scale) {
+        return;
+    }
+    world.resource_mut::<MinSizeScale>().0 = Some(scale);
+    let size = MIN_LOGICAL_SIZE.map(|side| (f64::from(side) * scale).round() as u32);
+    world
+        .resource_mut::<WindowCommands>()
+        .set_min_size_for(PRIMARY_WINDOW_ID, Some(size));
 }
 
 #[cfg(test)]

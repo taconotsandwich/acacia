@@ -216,6 +216,8 @@ pub enum WindowEventKind {
     Text(WindowTextEvent),
     /// The platform's answer to one clipboard exchange this window asked for.
     Clipboard(WindowClipboardResult),
+    /// The user dropped the file or folder at this path on the window.
+    FileDropped(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -353,6 +355,11 @@ pub struct WindowState {
     pub pixels_per_inch: Option<f32>,
     pub focused: bool,
     pub minimized: bool,
+    /// Whether the window is maximized, as the platform last reported it.
+    pub maximized: bool,
+    /// The smallest client area the user can resize the window to, in
+    /// physical pixels, or `None` when the window has no minimum.
+    pub min_size: Option<[u32; 2]>,
     /// Seconds the oldest outstanding render request has waited for a frame
     /// to be submitted for presentation. Zero when idle or just presented;
     /// this is not a display scan-out timestamp or an OS overview detector.
@@ -414,6 +421,8 @@ impl Default for WindowState {
             pixels_per_inch: None,
             focused: true,
             minimized: false,
+            maximized: false,
+            min_size: None,
             presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,

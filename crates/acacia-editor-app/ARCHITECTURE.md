@@ -24,8 +24,8 @@ Package: `acacia-editor`. Zone: tooling.
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names. It looks
   at the documents after each frame only until it has reported Ready.
 - Provides the native side of the shell: floating panel windows,
-  dialogs through `rfd`, dark window chrome, title and minimum size, surface
-  frames from the World Views, asset thumbnails as UI images, and the
+  dialogs through `rfd`, dark window chrome, title and minimum size (in physical pixels, set again when
+  the scale factor changes), surface frames from the World Views, asset thumbnails as UI images, and the
   return to the launcher (`PlatformRequest::ReturnToLauncher` quits through
   the document workflow, focuses a running launcher when one holds its
   control socket, and otherwise starts the install's launcher once the

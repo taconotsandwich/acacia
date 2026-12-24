@@ -4,8 +4,8 @@ use acacia_ecs::World;
 
 use super::*;
 use crate::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowState,
-    WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowEvent,
+    WindowEventKind, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
 };
 
 fn every_pointer_capability() -> PointerCapabilities {
@@ -135,6 +135,15 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
             id,
             theme: WindowTheme::Dark,
         },
+        WindowCommand::SetMinSize {
+            id,
+            size: Some([320, 240]),
+        },
+        WindowCommand::SetPosition {
+            id,
+            position: [-40, 120],
+        },
+        WindowCommand::SetMaximized { id, maximized: true },
         WindowCommand::RequestClose { id },
     ] {
         apply_window_command_state(&mut state, &checked(command));
@@ -142,12 +151,33 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
 
     assert_eq!(state.title, "Lighthouse");
     assert_eq!((state.width, state.height), (800, 600));
+    assert_eq!(state.min_size, Some([320, 240]));
+    assert_eq!(state.desktop_origin, Some([-40, 120]));
+    assert!(state.maximized);
     assert!(state.resized);
     assert_eq!(state.fullscreen, WindowMode::Exclusive);
     assert!(!state.resizable);
     assert_eq!(state.present_mode, PresentMode::Mailbox);
     assert_eq!(state.theme, WindowTheme::Dark);
     assert!(state.close_requested);
+}
+
+#[test]
+fn clearing_the_minimum_size_or_restoring_the_window_records_it() {
+    let id = PRIMARY_WINDOW_ID;
+    let mut state = WindowState {
+        min_size: Some([320, 240]),
+        maximized: true,
+        ..WindowState::default()
+    };
+
+    apply_window_command_state(&mut state, &checked(WindowCommand::SetMinSize { id, size: None }));
+    apply_window_command_state(
+        &mut state,
+        &checked(WindowCommand::SetMaximized { id, maximized: false }),
+    );
+
+    assert_eq!(state, WindowState::default());
 }
 
 #[test]
@@ -296,6 +326,17 @@ fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
     assert_eq!(check_window_command_values(&size(640, 0)), Err(WindowError::EmptySize));
     assert_eq!(check_window_command_values(&size(0, 480)), Err(WindowError::EmptySize));
     assert_eq!(check_window_command_values(&size(640, 480)), Ok(()));
+    let min_size = |size| WindowCommand::SetMinSize { id: gone, size };
+    assert_eq!(
+        check_window_command_values(&min_size(Some([320, 0]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check_window_command_values(&min_size(Some([0, 240]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(check_window_command_values(&min_size(Some([320, 240]))), Ok(()));
+    assert_eq!(check_window_command_values(&min_size(None)), Ok(()));
     assert_eq!(
         check_window_command_values(&WindowCommand::RequestClose { id: gone }),
         Ok(())
@@ -394,4 +435,22 @@ fn the_window_ids_are_the_listed_ones_or_the_main_window() {
 
     assert_eq!(window_ids(Some(&windows)), [PRIMARY_WINDOW_ID, map]);
     assert_eq!(window_ids(None), [PRIMARY_WINDOW_ID]);
+}
+
+#[test]
+fn dropped_files_read_empty_for_a_quiet_window_and_none_for_a_gone_one() {
+    let windows = Windows::from_primary(WindowState::default());
+    let mut frames = WindowInputFrames::default();
+    frames.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::FileDropped("/saves/one.sav".to_owned()),
+    });
+
+    let read = |frames, id| read_dropped_files(Some(&windows), None, frames, id).map(<[String]>::to_vec);
+    assert_eq!(
+        read(Some(&frames), PRIMARY_WINDOW_ID),
+        Some(vec!["/saves/one.sav".to_owned()])
+    );
+    assert_eq!(read(None, PRIMARY_WINDOW_ID), Some(Vec::new()));
+    assert_eq!(read(Some(&frames), WindowId(9)), None);
 }

@@ -4,8 +4,10 @@ use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
-use acacia_window::engine::{check_window_command_values, read_window_state, write_window};
-use acacia_window::{WindowCommand, WindowCommands, WindowError, WindowId, WindowState, WindowTheme, Windows};
+use acacia_window::engine::{check_window_command_values, read_dropped_files, read_window_state, write_window};
+use acacia_window::{
+    WindowCommand, WindowCommands, WindowError, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
+};
 
 pub const FFI_ERROR_BOOL: u8 = 255;
 pub const FFI_ERROR_ENUM: u8 = 255;
@@ -36,6 +38,25 @@ pub fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Op
             WindowId(id),
             f,
         )
+    })
+    .flatten()
+    .or_else(|| {
+        set_last_error("window id not found or no world pointer set");
+        None
+    })
+}
+
+/// Read the files and folders dropped on window `id` this frame, through
+/// `acacia_window::engine::read_dropped_files`.
+pub fn with_dropped_files_by_id<T, F: FnOnce(&[String]) -> T>(id: u64, f: F) -> Option<T> {
+    read_world(|world| {
+        read_dropped_files(
+            world.get_resource::<Windows>().as_deref(),
+            world.get_resource::<WindowState>().as_deref(),
+            world.get_resource::<WindowInputFrames>().as_deref(),
+            WindowId(id),
+        )
+        .map(f)
     })
     .flatten()
     .or_else(|| {
@@ -146,15 +167,19 @@ pub use lifecycle::{
 #[path = "window/properties.rs"]
 mod properties;
 pub use properties::{
-    acacia_window_get_cursor_lock_mode_by_id, acacia_window_get_height_by_id, acacia_window_get_mode_by_id,
-    acacia_window_get_present_mode_by_id, acacia_window_get_presentation_wait_seconds_by_id,
-    acacia_window_get_scale_factor_by_id, acacia_window_get_theme_by_id, acacia_window_get_title_by_id,
-    acacia_window_get_width_by_id, acacia_window_is_close_requested_by_id, acacia_window_is_cursor_visible_by_id,
-    acacia_window_is_focused_by_id, acacia_window_is_minimized_by_id, acacia_window_is_resizable_by_id,
-    acacia_window_is_resized_this_frame_by_id, acacia_window_request_close_by_id,
-    acacia_window_set_cursor_lock_mode_by_id, acacia_window_set_cursor_visible_by_id, acacia_window_set_mode_by_id,
-    acacia_window_set_present_mode_by_id, acacia_window_set_resizable_by_id, acacia_window_set_size_by_id,
-    acacia_window_set_theme_by_id, acacia_window_set_title_by_id,
+    acacia_window_get_cursor_lock_mode_by_id, acacia_window_get_dropped_file_by_id,
+    acacia_window_get_dropped_file_count_by_id, acacia_window_get_height_by_id, acacia_window_get_min_size_by_id,
+    acacia_window_get_mode_by_id, acacia_window_get_position_by_id, acacia_window_get_present_mode_by_id,
+    acacia_window_get_presentation_wait_seconds_by_id, acacia_window_get_scale_factor_by_id,
+    acacia_window_get_theme_by_id, acacia_window_get_title_by_id, acacia_window_get_width_by_id,
+    acacia_window_is_close_requested_by_id, acacia_window_is_cursor_visible_by_id, acacia_window_is_focused_by_id,
+    acacia_window_is_maximized_by_id, acacia_window_is_minimized_by_id, acacia_window_is_resizable_by_id,
+    acacia_window_is_resized_this_frame_by_id, acacia_window_request_attention_by_id,
+    acacia_window_request_close_by_id, acacia_window_set_cursor_lock_mode_by_id,
+    acacia_window_set_cursor_visible_by_id, acacia_window_set_maximized_by_id, acacia_window_set_min_size_by_id,
+    acacia_window_set_mode_by_id, acacia_window_set_position_by_id, acacia_window_set_present_mode_by_id,
+    acacia_window_set_resizable_by_id, acacia_window_set_size_by_id, acacia_window_set_theme_by_id,
+    acacia_window_set_title_by_id,
 };
 
 #[cfg(test)]
@@ -172,9 +197,13 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_create,
         acacia_window_exists,
         acacia_window_get_cursor_lock_mode_by_id,
+        acacia_window_get_dropped_file_by_id,
+        acacia_window_get_dropped_file_count_by_id,
         acacia_window_get_height_by_id,
         acacia_window_get_ids,
+        acacia_window_get_min_size_by_id,
         acacia_window_get_mode_by_id,
+        acacia_window_get_position_by_id,
         acacia_window_get_present_mode_by_id,
         acacia_window_get_presentation_wait_seconds_by_id,
         acacia_window_get_scale_factor_by_id,
@@ -184,14 +213,19 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_is_close_requested_by_id,
         acacia_window_is_cursor_visible_by_id,
         acacia_window_is_focused_by_id,
+        acacia_window_is_maximized_by_id,
         acacia_window_is_minimized_by_id,
         acacia_window_is_resizable_by_id,
         acacia_window_is_resized_this_frame_by_id,
         acacia_window_primary_id,
+        acacia_window_request_attention_by_id,
         acacia_window_request_close_by_id,
         acacia_window_set_cursor_lock_mode_by_id,
         acacia_window_set_cursor_visible_by_id,
+        acacia_window_set_maximized_by_id,
+        acacia_window_set_min_size_by_id,
         acacia_window_set_mode_by_id,
+        acacia_window_set_position_by_id,
         acacia_window_set_present_mode_by_id,
         acacia_window_set_resizable_by_id,
         acacia_window_set_size_by_id,

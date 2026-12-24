@@ -256,6 +256,7 @@ impl AcaciaApp {
             .unwrap_or_else(|| window.scale_factor());
         self.native_window_ids.insert(window.id(), id);
         let desktop_origin = window.inner_position().ok().map(|point| [point.x, point.y]);
+        let maximized = window.is_maximized();
         let pixels_per_inch = monitor::window_pixels_per_inch(&window);
         #[cfg(not(target_arch = "wasm32"))]
         self.app
@@ -269,6 +270,7 @@ impl AcaciaApp {
             state.height = size.height.max(1);
             state.scale_factor = scale_factor;
             state.desktop_origin = desktop_origin;
+            state.maximized = maximized;
             state.pixels_per_inch = pixels_per_inch;
             state.title = descriptor.title.clone();
             state.fullscreen = descriptor.fullscreen;

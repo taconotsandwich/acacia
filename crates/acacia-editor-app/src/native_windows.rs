@@ -253,7 +253,8 @@ const FLOATING_MIN_SIZE: [u32; 2] = [320, 240];
 const FLOATING_OFFSET: f64 = 72.0;
 
 /// Opens the native window of a floating panel: at the panel's opening size, a
-/// little below and right of the main window, and no smaller than its minimum.
+/// little below and right of the main window, and no smaller than its minimum
+/// at the main window's scale, the one the panel opens beside.
 fn open_floating_window(world: &mut World, title: &str) -> WindowId {
     let descriptor = WindowDescriptor {
         title: title.to_string(),
@@ -264,8 +265,9 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
         ..Default::default()
     };
     let windows = world.resource_mut::<Windows>();
+    let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
     let origin = windows.primary().and_then(|main| {
-        let offset = (FLOATING_OFFSET * main.scale_factor).round() as i32;
+        let offset = (FLOATING_OFFSET * scale).round() as i32;
         main.desktop_origin.map(|[x, y]| [x + offset, y + offset])
     });
     let id = windows.create(&descriptor);
@@ -274,7 +276,8 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
     }
     let commands = world.resource_mut::<WindowCommands>();
     commands.create_for(id, descriptor);
-    commands.set_min_size_for(id, Some(FLOATING_MIN_SIZE));
+    let min_size = FLOATING_MIN_SIZE.map(|side| (f64::from(side) * scale).round() as u32);
+    commands.set_min_size_for(id, Some(min_size));
     id
 }
 

@@ -5,7 +5,7 @@ use acacia_ecs::World;
 
 use crate::{
     PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowCommands, WindowDescriptor,
-    WindowId, WindowState, Windows,
+    WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
 };
 
 /// Why a window refused what a script asked of it.
@@ -45,6 +45,23 @@ impl CheckedWindowCommand {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedWindowDescriptor(WindowDescriptor);
 
+/// The paths of the files and folders dropped on window `id` this frame, in
+/// the order the platform reported them, or `None` when the game has no such
+/// window, as [`read_window_state`] judges it.
+pub fn read_dropped_files<'a>(
+    windows: Option<&Windows>,
+    primary: Option<&WindowState>,
+    frames: Option<&'a WindowInputFrames>,
+    id: WindowId,
+) -> Option<&'a [String]> {
+    read_window_state(windows, primary, id, |_| ())?;
+    Some(
+        frames
+            .and_then(|frames| frames.get(id))
+            .map_or(&[], WindowInputFrame::dropped_files),
+    )
+}
+
 /// Read the state of window `id` as the game sees it this frame: its entry in
 /// `windows`, or for the primary window the `primary` mirror, or the default
 /// window in a world that has neither. `None` when the game has no such window.
@@ -82,11 +99,16 @@ pub fn window_ids(windows: Option<&Windows>) -> Vec<WindowId> {
 }
 
 /// Check the values `command` writes, which need no window to judge: a
-/// title must hold more than whitespace and a size must not be empty.
+/// title must hold more than whitespace, and a size or minimum size must not
+/// be empty.
 pub fn check_window_command_values(command: &WindowCommand) -> Result<(), WindowError> {
     match command {
         WindowCommand::SetTitle { title, .. } => check_title(title),
-        WindowCommand::SetSize { width, height, .. } => check_size(*width, *height),
+        WindowCommand::SetSize { width, height, .. }
+        | WindowCommand::SetMinSize {
+            size: Some([width, height]),
+            ..
+        } => check_size(*width, *height),
         _ => Ok(()),
     }
 }
@@ -126,6 +148,9 @@ pub fn apply_window_command_state(state: &mut WindowState, command: &CheckedWind
             state.height = *height;
             state.resized = true;
         }
+        WindowCommand::SetMinSize { size, .. } => state.min_size = *size,
+        WindowCommand::SetPosition { position, .. } => state.desktop_origin = Some(*position),
+        WindowCommand::SetMaximized { maximized, .. } => state.maximized = *maximized,
         WindowCommand::SetFullscreen { mode, .. } => state.fullscreen = *mode,
         WindowCommand::SetResizable { resizable, .. } => state.resizable = *resizable,
         WindowCommand::SetPresentMode { mode, .. } => state.present_mode = *mode,

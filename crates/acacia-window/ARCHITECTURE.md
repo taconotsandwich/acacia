@@ -48,12 +48,12 @@ Package: `acacia-window`. Zone: runtime.
   `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
-  theme, fullscreen, present mode, cursor, text input, clipboard, focus,
-  close); the backend drains and applies it.
+  minimum size, position, maximize, theme, fullscreen, present mode, cursor,
+  text input, clipboard, attention, focus, close); the backend applies it.
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that
-  reported input.
+  reported input, files dropped on it among them.
 - `TextInputClaims`: who wants text input on a window, `TextInputOwner`
   `UI` or `Game`; `claim_text_input` updates the window state at once and
   queues only changes.
@@ -74,9 +74,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 ## Invariants and decisions
 
-1. Positions are physical window pixels, as the platform reports them;
-   conversion to logical units belongs to the consumer that knows the
-   target window's scale.
+1. Positions, sizes and minimum sizes are physical pixels, as the
+   platform reports them; conversion to logical units belongs to the
+   consumer that knows the target window's scale.
 2. An event folds only into its own window's frame. Resize, minimize
    and close carry no input fact and never create a frame; a clipboard
    answer or pointer leave only updates a frame that exists.

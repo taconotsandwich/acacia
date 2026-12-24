@@ -1,3 +1,4 @@
+using Acacia.Engine.Mathematics;
 using static Acacia.Engine.NativeErrors;
 
 namespace Acacia.Engine.Window;
@@ -146,6 +147,113 @@ public sealed class Window
     /// <summary>Whether the window is minimized.</summary>
     public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
 
+    /// <summary>
+    /// The paths of the files and folders dropped on the window this frame, in the order the platform reported them.
+    /// </summary>
+    public unsafe IReadOnlyList<string> DroppedFiles
+    {
+        get
+        {
+            int count = NativeMethods.acacia_window_get_dropped_file_count_by_id(Id.Value);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped files"));
+            var paths = new string[count];
+            for (int index = 0; index < count; index++)
+                paths[index] = ReadDroppedFile(index);
+            return paths;
+        }
+    }
+
+    private unsafe string ReadDroppedFile(int index)
+    {
+        int required = NativeMethods.acacia_window_get_dropped_file_by_id(Id.Value, index, IntPtr.Zero, 0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped file"));
+        if (required == 0)
+            return string.Empty;
+        byte[] bytes = new byte[required < 0 ? -required : required];
+        fixed (byte* ptr = bytes)
+        {
+            int written = NativeMethods.acacia_window_get_dropped_file_by_id(
+                Id.Value,
+                index,
+                (IntPtr)ptr,
+                bytes.Length
+            );
+            if (written == int.MinValue)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped file"));
+            if (written < 0 || written > bytes.Length)
+                throw new InvalidOperationException("Native dropped file buffer contract was violated.");
+            return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
+        }
+    }
+
+    /// <summary>
+    /// Whether the window is maximized, as the platform last reported it. Setting it maximizes or restores the
+    /// window; the platform says after the frame whether it did.
+    /// </summary>
+    public bool Maximized
+    {
+        get => ReadBoolByte(NativeMethods.acacia_window_is_maximized_by_id(Id.Value), nameof(Maximized));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_maximized_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to maximize or restore the window"
+            );
+    }
+
+    /// <summary>
+    /// The smallest client area the user can resize the window to, in physical pixels, or null when it has no
+    /// minimum.
+    /// </summary>
+    public unsafe WindowSize? MinSize
+    {
+        get
+        {
+            int width = 0;
+            int height = 0;
+            byte found = NativeMethods.acacia_window_get_min_size_by_id(Id.Value, (IntPtr)(&width), (IntPtr)(&height));
+            return ReadFound(found, nameof(MinSize)) ? new WindowSize(width, height) : null;
+        }
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_min_size_by_id(
+                    Id.Value,
+                    value is null ? (byte)0 : (byte)1,
+                    value?.Width ?? 0,
+                    value?.Height ?? 0
+                ),
+                "failed to set window minimum size"
+            );
+    }
+
+    /// <summary>
+    /// Where the window's client area sits on the desktop, its top-left corner in physical pixels, or null where
+    /// the platform does not say, as on Wayland, the web and mobile.
+    /// </summary>
+    public unsafe Vector2Int? Position
+    {
+        get
+        {
+            int x = 0;
+            int y = 0;
+            byte found = NativeMethods.acacia_window_get_position_by_id(Id.Value, (IntPtr)(&x), (IntPtr)(&y));
+            return ReadFound(found, nameof(Position)) ? new Vector2Int(x, y) : null;
+        }
+    }
+
+    /// <summary>
+    /// Moves the window so its client area's top-left corner sits at <paramref name="position"/> on the desktop, in
+    /// physical pixels. A platform that keeps windows from placing themselves leaves it where it is.
+    /// </summary>
+    public void SetPosition(Vector2Int position)
+    {
+        ThrowIfFailed(
+            NativeMethods.acacia_window_set_position_by_id(Id.Value, position.X, position.Y),
+            "failed to move window"
+        );
+    }
+
     /// <summary>Seconds an outstanding frame request has waited for presentation submission.
     /// Zero when idle. This is not a display scan-out timestamp.</summary>
     public double PresentationWaitSeconds
@@ -277,6 +385,18 @@ public sealed class Window
         ThrowIfFailed(NativeMethods.acacia_window_request_close_by_id(Id.Value), "failed to request window close");
     }
 
+    /// <summary>
+    /// Draws the user's eye to the window, as a flashing taskbar entry or a bouncing dock icon does, until it gains
+    /// focus. A platform without such a signal ignores it.
+    /// </summary>
+    public void RequestAttention()
+    {
+        ThrowIfFailed(
+            NativeMethods.acacia_window_request_attention_by_id(Id.Value),
+            "failed to request attention for the window"
+        );
+    }
+
     private static unsafe IReadOnlyList<Window> ReadAll()
     {
         int required = NativeMethods.acacia_window_get_ids(IntPtr.Zero, 0);
@@ -358,6 +478,16 @@ public sealed class Window
         if (!double.IsFinite(value) || value <= 0d)
             throw new InvalidOperationException($"Native {name} must be finite and greater than zero.");
         return value;
+    }
+
+    /// <summary>Whether a native read that answers 1 for a value, 0 for none and 255 on error found one.</summary>
+    private static bool ReadFound(byte value, string name)
+    {
+        if (value is 0)
+            return false;
+        if (value is 1)
+            return true;
+        throw new InvalidOperationException(NativeErrors.Describe($"Failed to read window {name}"));
     }
 
     private static bool ReadBoolByte(byte value, string name)

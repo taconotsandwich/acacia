@@ -8,8 +8,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
-    CursorIcon, PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowId,
-    WindowSafeArea, WindowState, WindowTheme, Windows,
+    CursorIcon, PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowEvent,
+    WindowEventKind, WindowId, WindowInputFrames, WindowSafeArea, WindowState, WindowTheme, Windows,
 };
 
 fn setup_world() -> World {
@@ -169,6 +169,172 @@ fn window_setters_update_state_and_queue_backend_commands() {
             assert_eq!(primary.cursor_grab, CursorLockMode::None);
         });
         scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 9));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn window_geometry_reads_and_writes_through_the_engine() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let id = PRIMARY_WINDOW_ID.0;
+        let (mut width, mut height) = (0_i32, 0_i32);
+        let (mut x, mut y) = (0_i32, 0_i32);
+
+        assert_eq!(acacia_window_is_maximized_by_id(id), 0);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            0
+        );
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::from(&mut x), Out::from(&mut y)),
+            0
+        );
+
+        assert_eq!(acacia_window_set_maximized_by_id(id, 1), StatusCode::Ok);
+        assert_eq!(acacia_window_set_min_size_by_id(id, 1, 640, 360), StatusCode::Ok);
+        assert_eq!(acacia_window_set_position_by_id(id, -20, 48), StatusCode::Ok);
+
+        assert_eq!(acacia_window_is_maximized_by_id(id), 1);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            1
+        );
+        assert_eq!((width, height), (640, 360));
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::from(&mut x), Out::from(&mut y)),
+            1
+        );
+        assert_eq!((x, y), (-20, 48));
+
+        assert_eq!(acacia_window_set_min_size_by_id(id, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            0
+        );
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<WindowCommands>().queue,
+                [
+                    WindowCommand::SetMaximized {
+                        id: PRIMARY_WINDOW_ID,
+                        maximized: true
+                    },
+                    WindowCommand::SetMinSize {
+                        id: PRIMARY_WINDOW_ID,
+                        size: Some([640, 360])
+                    },
+                    WindowCommand::SetPosition {
+                        id: PRIMARY_WINDOW_ID,
+                        position: [-20, 48]
+                    },
+                    WindowCommand::SetMinSize {
+                        id: PRIMARY_WINDOW_ID,
+                        size: None
+                    },
+                ]
+            );
+            let state = world.resource::<WindowState>().clone();
+            assert_eq!(world.resource::<Windows>().primary(), Some(&state));
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn window_attention_queues_for_a_known_window_only() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_window_request_attention_by_id(PRIMARY_WINDOW_ID.0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_window_request_attention_by_id(999), StatusCode::InvalidHandle);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<WindowCommands>().queue,
+                [WindowCommand::RequestAttention { id: PRIMARY_WINDOW_ID }]
+            );
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn dropped_files_count_and_copy_this_frames_paths() {
+    let mut world = setup_world();
+    let mut frames = WindowInputFrames::default();
+    for path in ["/maps/harbour.map", "/maps/tiles"] {
+        frames.ingest(&WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::FileDropped(path.to_owned()),
+        });
+    }
+    world.insert_resource(frames);
+    enter_world(&mut world, |_| {
+        let id = PRIMARY_WINDOW_ID.0;
+        let mut bytes = [0_u8; 17];
+
+        assert_eq!(acacia_window_get_dropped_file_count_by_id(id), 2);
+        assert_eq!(acacia_window_get_dropped_file_count_by_id(999), -1);
+        // SAFETY: a null buffer with capacity zero is a length query.
+        let required = unsafe { acacia_window_get_dropped_file_by_id(id, 0, std::ptr::null_mut(), 0) };
+        assert_eq!(required, -17);
+        // SAFETY: `bytes` holds `bytes.len()` writable bytes.
+        let written = unsafe { acacia_window_get_dropped_file_by_id(id, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
+        assert_eq!(written, 17);
+        assert_eq!(&bytes, b"/maps/harbour.map");
+        // SAFETY: the out-of-range index is refused before `bytes` is written.
+        let past = unsafe { acacia_window_get_dropped_file_by_id(id, 2, bytes.as_mut_ptr(), bytes.len() as i32) };
+        assert_eq!(past, i32::MIN);
+        assert_eq!(peek_last_error(), "dropped file index out of range");
+        // SAFETY: the unknown window is refused before `bytes` is written.
+        let gone = unsafe { acacia_window_get_dropped_file_by_id(999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
+        assert_eq!(gone, i32::MIN);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn window_geometry_refuses_bad_values_and_unknown_windows() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let id = PRIMARY_WINDOW_ID.0;
+        let (mut width, mut height) = (7_i32, 7_i32);
+
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 1, 0, 360),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "window size must be greater than zero");
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 1, 640, -1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 2, 640, 360),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "has min size must be 0 or 1");
+        assert_eq!(acacia_window_set_maximized_by_id(id, 2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_window_set_position_by_id(999, 0, 0), StatusCode::InvalidHandle);
+        assert_eq!(acacia_window_is_maximized_by_id(999), FFI_ERROR_BOOL);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(999, Out::from(&mut width), Out::from(&mut height)),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::null(), Out::from(&mut height)),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(peek_last_error(), "out_x: null pointer");
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::null()),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(peek_last_error(), "out_height: null pointer");
+        assert_eq!((width, height), (7, 7));
+        scope.with_mut(|world| assert!(world.resource::<WindowCommands>().queue.is_empty()));
     })
     .expect("no world is bound");
 }

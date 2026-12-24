@@ -23,10 +23,16 @@ pub enum WindowCommand {
         width: u32,
         height: u32,
     },
-    /// Minimum client area in logical pixels; `None` clears the constraint.
+    /// Minimum client area in physical pixels; `None` clears the constraint.
     SetMinSize {
         id: WindowId,
         size: Option<[u32; 2]>,
+    },
+    /// Move the window so its client area's top-left corner sits at
+    /// `position`, in desktop physical pixels.
+    SetPosition {
+        id: WindowId,
+        position: [i32; 2],
     },
     SetMaximized {
         id: WindowId,
@@ -100,6 +106,12 @@ pub enum WindowCommand {
     RequestClose {
         id: WindowId,
     },
+    /// Draw the user's eye to the window, as a flashing taskbar entry or a
+    /// bouncing dock icon does, until it gains focus. A platform without
+    /// such a signal ignores it.
+    RequestAttention {
+        id: WindowId,
+    },
     Focus {
         id: WindowId,
     },
@@ -117,6 +129,7 @@ impl WindowCommand {
             | Self::SetTitle { id, .. }
             | Self::SetSize { id, .. }
             | Self::SetMinSize { id, .. }
+            | Self::SetPosition { id, .. }
             | Self::SetMaximized { id, .. }
             | Self::SetDocumentEdited { id, .. }
             | Self::SetFullscreen { id, .. }
@@ -132,6 +145,7 @@ impl WindowCommand {
             | Self::ReadClipboardText { id, .. }
             | Self::WriteClipboardText { id, .. }
             | Self::RequestClose { id }
+            | Self::RequestAttention { id }
             | Self::Focus { id }
             | Self::SetTheme { id, .. } => *id,
         }

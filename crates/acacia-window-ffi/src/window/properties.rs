@@ -1,4 +1,4 @@
-use acacia_ffi_abi::{copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{WindowCommand, WindowId};
@@ -6,7 +6,7 @@ use acacia_window::{WindowCommand, WindowId};
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, present_mode_from_u8,
     present_mode_to_u8, window_mode_from_u8, window_mode_to_u8, window_theme_from_u8, window_theme_to_u8,
-    with_window_state_by_id, write_window_command,
+    with_dropped_files_by_id, with_window_state_by_id, write_window_command,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -267,6 +267,71 @@ pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCod
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_request_attention_by_id(window_id: u64) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_window_command(WindowCommand::RequestAttention {
+            id: WindowId(window_id),
+        })
+    })
+}
+
+/// The number of files and folders dropped on the window this frame, or -1
+/// when the window is unknown.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_dropped_file_count_by_id(window_id: u64) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        with_dropped_files_by_id(window_id, |paths| i32::try_from(paths.len()).unwrap_or(i32::MAX)).unwrap_or(-1)
+    })
+}
+
+/// Copy the path of the `index`th file or folder dropped on the window this
+/// frame as UTF-8.
+///
+/// Returns the byte length when the whole path fits, or its negated byte
+/// length when `out_buf` is null, too small, or rejected, and `i32::MIN` when
+/// the window is unknown or `index` is past the last path.
+///
+/// # Safety
+///
+/// `out_buf` must be null or point to at least `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_window_get_dropped_file_by_id(
+    window_id: u64,
+    index: i32,
+    out_buf: *mut u8,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                Default::default()
+            }
+        };
+        let Some(path) = with_dropped_files_by_id(window_id, |paths| {
+            usize::try_from(index).ok().and_then(|index| paths.get(index)).cloned()
+        }) else {
+            return i32::MIN;
+        };
+        let Some(path) = path else {
+            set_last_error("dropped file index out of range");
+            return i32::MIN;
+        };
+        let required = path.len().min(i32::MAX as usize) as i32;
+        if copy_exact(out, path.as_bytes()).is_complete() {
+            required
+        } else {
+            -required
+        }
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_theme_by_id(window_id: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
         with_window_state_by_id(window_id, |state| window_theme_to_u8(state.theme)).unwrap_or(FFI_ERROR_ENUM)
@@ -284,6 +349,119 @@ pub extern "C" fn acacia_window_set_theme_by_id(window_id: u64, theme: u8) -> St
         write_window_command(WindowCommand::SetTheme {
             id: WindowId(window_id),
             theme,
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_is_maximized_by_id(window_id: u64) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        with_window_state_by_id(window_id, |state| u8::from(state.maximized)).unwrap_or(FFI_ERROR_BOOL)
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_maximized_by_id(window_id: u64, maximized: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let maximized = match bool_from_u8(maximized, "maximized") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        write_window_command(WindowCommand::SetMaximized {
+            id: WindowId(window_id),
+            maximized,
+        })
+    })
+}
+
+/// Write the window's minimum client area size into `out_width` and
+/// `out_height`, and return 1, or return 0 when the window has no minimum and
+/// 255 when the window is unknown or an output is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_min_size_by_id(
+    window_id: u64,
+    out_width: Out<'_, i32>,
+    out_height: Out<'_, i32>,
+) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        for (name, null) in [("out_width", out_width.is_null()), ("out_height", out_height.is_null())] {
+            if null {
+                report(name, ArgError::Null { len: None });
+                return FFI_ERROR_BOOL;
+            }
+        }
+        match with_window_state_by_id(window_id, |state| state.min_size) {
+            Some(Some([width, height])) => {
+                out_width.write(width.min(i32::MAX as u32) as i32);
+                out_height.write(height.min(i32::MAX as u32) as i32);
+                1
+            }
+            Some(None) => 0,
+            None => FFI_ERROR_BOOL,
+        }
+    })
+}
+
+/// Set the window's minimum client area size in physical pixels, or with
+/// `has_min_size` 0 let it be made as small as the platform allows.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_min_size_by_id(
+    window_id: u64,
+    has_min_size: u8,
+    width: i32,
+    height: i32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let has_min_size = match bool_from_u8(has_min_size, "has min size") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        // A negative side is as empty as a zero one, and the engine refuses both.
+        let size = has_min_size.then(|| [u32::try_from(width).unwrap_or(0), u32::try_from(height).unwrap_or(0)]);
+        write_window_command(WindowCommand::SetMinSize {
+            id: WindowId(window_id),
+            size,
+        })
+    })
+}
+
+/// Write where the window's client area sits on the desktop, in physical
+/// pixels, into `out_x` and `out_y`, and return 1, or return 0 when the
+/// platform does not say and 255 when the window is unknown or an output is
+/// null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_position_by_id(window_id: u64, out_x: Out<'_, i32>, out_y: Out<'_, i32>) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        for (name, null) in [("out_x", out_x.is_null()), ("out_y", out_y.is_null())] {
+            if null {
+                report(name, ArgError::Null { len: None });
+                return FFI_ERROR_BOOL;
+            }
+        }
+        match with_window_state_by_id(window_id, |state| state.desktop_origin) {
+            Some(Some([x, y])) => {
+                out_x.write(x);
+                out_y.write(y);
+                1
+            }
+            Some(None) => 0,
+            None => FFI_ERROR_BOOL,
+        }
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_position_by_id(window_id: u64, x: i32, y: i32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_window_command(WindowCommand::SetPosition {
+            id: WindowId(window_id),
+            position: [x, y],
         })
     })
 }

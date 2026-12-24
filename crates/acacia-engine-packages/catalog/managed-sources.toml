@@ -4007,6 +4007,7 @@ files = [
 requirements = [["acacia-window"]]
 files = [
   "AppRuntimeApiValidationTests.cs",
+  "WindowNativeTests.cs",
   "WindowSizingTests.cs",
 ]
 

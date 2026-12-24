@@ -492,12 +492,13 @@ mod wiring {
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::Input>();
         // What a Rust script's `Window` reads and writes: the window list, the
-        // main window's state, the queue the backend drains, and what the
-        // pointer can do.
+        // main window's state, each window's input this frame, the queue the
+        // backend drains, and what the pointer can do.
         #[cfg(feature = "acacia-window")]
         {
             resources.register::<acacia_window::Windows>();
             resources.register::<acacia_window::WindowState>();
+            resources.register::<acacia_window::WindowInputFrames>();
             resources.register::<acacia_window::WindowCommands>();
             resources.register::<acacia_window::PointerCapabilities>();
         }
