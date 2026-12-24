@@ -1,31 +1,31 @@
 use super::*;
 
-const EXECUTE: &str = "Acacia.Editor.Session.Undo.Execute";
+pub(super) const EXECUTE: &str = "Acacia.Editor.Session.Undo.Execute";
 const UNDO: &str = "Acacia.Editor.Session.Undo.Undo";
 const REDO: &str = "Acacia.Editor.Session.Undo.Redo";
 
-fn open_project() -> (tempfile::TempDir, std::path::PathBuf, EditorFixture) {
+pub(super) fn open_project() -> (tempfile::TempDir, std::path::PathBuf, EditorFixture) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     (temp, project_dir, EditorFixture::with_session(session))
 }
 
-fn operation(api: &str, value: serde_json::Value) -> EditorHostRequest {
+pub(super) fn operation(api: &str, value: serde_json::Value) -> EditorHostRequest {
     EditorHostRequest::new(api).with_argument("operation", EditorHostValue::from_json(value))
 }
 
-fn succeeds(host: &mut EditorFixture, request: EditorHostRequest) {
+pub(super) fn succeeds(host: &mut EditorFixture, request: EditorHostRequest) {
     let api = request.api.clone();
     let response = host.dispatch(request);
     assert!(response.is_success(), "{api}: {response:?}");
 }
 
-fn undo(host: &mut EditorFixture) {
+pub(super) fn undo(host: &mut EditorFixture) {
     succeeds(host, EditorHostRequest::new(UNDO));
 }
 
-fn redo(host: &mut EditorFixture) {
+pub(super) fn redo(host: &mut EditorFixture) {
     succeeds(host, EditorHostRequest::new(REDO));
 }
 
@@ -59,7 +59,7 @@ fn execute_creates_and_deletes_folders_through_the_trash() {
     assert!(!folder.exists());
 }
 
-fn asset_id(host: &EditorFixture, path: &str) -> Option<String> {
+pub(super) fn asset_id(host: &EditorFixture, path: &str) -> Option<String> {
     host.session
         .snapshot()
         .assets
@@ -69,7 +69,7 @@ fn asset_id(host: &EditorFixture, path: &str) -> Option<String> {
         .map(|asset| asset.id)
 }
 
-fn write_source(project_dir: &std::path::Path, text: &str) -> std::path::PathBuf {
+pub(super) fn write_source(project_dir: &std::path::Path, text: &str) -> std::path::PathBuf {
     let source = project_dir.join("assets/notes/todo.txt");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, text).unwrap();
@@ -130,7 +130,7 @@ fn execute_reimport_asset_undo_restores_the_previous_import() {
     assert_eq!(import_of(&host), second);
 }
 
-fn general_node(host: &mut EditorFixture, name: &str, parent: Option<&str>) -> String {
+pub(super) fn general_node(host: &mut EditorFixture, name: &str, parent: Option<&str>) -> String {
     let parent = parent.map_or(EditorHostValue::Null, |parent| parent.into());
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
@@ -147,7 +147,7 @@ fn general_node(host: &mut EditorFixture, name: &str, parent: Option<&str>) -> S
 }
 
 /// The children of `parent`, in sibling order.
-fn children_of(host: &EditorFixture, parent: Option<&str>) -> Vec<String> {
+pub(super) fn children_of(host: &EditorFixture, parent: Option<&str>) -> Vec<String> {
     let mut children: Vec<_> = host
         .session
         .snapshot()
@@ -299,7 +299,7 @@ fn replacing_custom_commands_puts_a_barrier_behind_their_steps() {
     assert_eq!(*noted.lock().unwrap(), ["tests.paint(color=red)"]);
 }
 
-const RECORD: &str = "Acacia.Editor.Session.Undo.Record";
+pub(super) const RECORD: &str = "Acacia.Editor.Session.Undo.Record";
 
 /// Recording a folder other code already made or deleted adds the step
 /// without doing the edit again: undo deletes the made folder and makes the
@@ -397,7 +397,7 @@ fn record_refuses_operations_whose_data_lacks_their_undo() {
     );
 }
 
-fn import_route(path: &str) -> EditorHostRequest {
+pub(super) fn import_route(path: &str) -> EditorHostRequest {
     EditorHostRequest::new("Acacia.Project.Import").with_argument("paths", EditorHostValue::List(vec![path.into()]))
 }
 

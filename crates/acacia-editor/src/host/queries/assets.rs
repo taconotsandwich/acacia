@@ -312,7 +312,7 @@ pub(in crate::host) fn asset_source_revision(
     }
 }
 
-fn missing_asset_response(id: &str) -> EditorHostResponse {
+pub(in crate::host) fn missing_asset_response(id: &str) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::Asset, format!("Asset '{id}' was not found."))
 }
 
