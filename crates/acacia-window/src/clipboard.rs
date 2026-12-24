@@ -75,12 +75,9 @@ impl WindowClipboardExchange {
         self.pending.contains_key(&request)
     }
 
-    /// Drop the previous frame's answers, keeping what is still outstanding
-    /// but the requests whose tasks have waited their frames out.
+    /// Drop the previous frame's answers. Requests still outstanding are kept.
     pub(crate) fn begin_frame(&mut self) {
         self.results.clear();
-        self.pending
-            .retain(|_, promise| promise.as_mut().is_none_or(WindowClipboardPromise::wait_a_frame));
     }
 
     /// Wait for the answer to `request`, which settles `promise` when a

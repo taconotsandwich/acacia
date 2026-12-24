@@ -88,9 +88,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    platform reports its release, unless the pointer left the window,
    which cancels it as `PointerCancel` does: its button edges are
    `canceled`, never releases.
-5. Clipboard requests stay pending on the asking window's frame until answered; focus loss abandons
-   them, and request ids are unique across windows. A script's request ends its task wherever it ends:
-   with the answer, on focus loss, after `ANSWER_FRAMES` unanswered frames, or when its frame goes.
+5. Clipboard requests stay pending on the asking window's frame until answered; focus loss abandons them, and
+   request ids are unique across windows. A script's task ends with the answer, on focus loss, when the frame goes,
+   or by itself after `ANSWER_TIMEOUT` of real time, since a host may never answer, nor begin another frame.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
    allocates an id above every existing one, never 0.
 7. `CursorIcon::Hidden` is a shape: only a change into or out of
@@ -116,7 +116,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
   `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
   `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
-  `raw-window-handle`, `thiserror`; optional `acacia-input` and `rfd`.
+  `raw-window-handle`, `thiserror`, `web-time`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,

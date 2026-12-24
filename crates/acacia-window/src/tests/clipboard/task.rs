@@ -221,60 +221,61 @@ fn the_first_end_of_an_exchange_stands() {
     assert_eq!(task.try_take().ok(), Some(Ok("copied".to_owned())));
 }
 
-#[test]
-fn a_task_nobody_answers_waits_its_frames_out_and_ends_as_unavailable() {
-    let (mut frames, request, mut task) = begun_read();
-
-    for frame in 0..ANSWER_FRAMES {
-        frames.begin_frame();
-        assert!(!task.is_done(), "frame {frame}");
-        task = match task.try_take() {
-            Err(task) => task,
-            Ok(result) => panic!("nothing answered in frame {frame}, found {result:?}"),
-        };
-    }
-    assert!(
-        frames
-            .get(PRIMARY_WINDOW_ID)
-            .expect("its frame")
-            .is_clipboard_pending(request)
-    );
-
-    frames.begin_frame();
-
-    assert!(task.is_done());
-    let frame = frames.get(PRIMARY_WINDOW_ID).expect("its frame");
-    assert!(!frame.is_clipboard_pending(request));
-    // The answer that comes after the wait ended is dropped with the request.
-    frames.ingest(&answer(PRIMARY_WINDOW_ID, request, text("late")));
-    let frame = frames.get(PRIMARY_WINDOW_ID).expect("its frame");
-    assert!(frame.clipboard_results().is_empty());
-    assert_eq!(task.try_take().ok(), Some(Err(WindowError::ClipboardUnavailable)));
+/// The task's half of an exchange that stops waiting at `deadline`, and the
+/// promise that can still answer it.
+fn waiting_until(deadline: Instant) -> (WindowClipboardPromise, AwaitedAnswer) {
+    let slot = Arc::new(AnswerSlot::default());
+    let owed = OwedAnswer {
+        window: PRIMARY_WINDOW_ID,
+        slot: slot.clone(),
+    };
+    (WindowClipboardPromise(Arc::new(owed)), AwaitedAnswer { slot, deadline })
 }
 
 #[test]
-fn an_answer_in_the_last_frame_of_the_wait_still_ends_the_task() {
-    let (mut frames, request, task) = begun_write();
-    for _ in 0..ANSWER_FRAMES {
-        frames.begin_frame();
-    }
+fn a_wait_nobody_answers_ends_as_unavailable_at_its_deadline() {
+    let deadline = Instant::now() + ANSWER_TIMEOUT;
+    let (promise, waiting) = waiting_until(deadline);
 
-    frames.ingest(&answer(PRIMARY_WINDOW_ID, request, WindowClipboardOutcome::Written));
-    frames.begin_frame();
+    assert_eq!(*waiting.slot_at(deadline - Duration::from_nanos(1)), None);
+    assert_eq!(*waiting.slot_at(deadline), Some(Err(WindowError::ClipboardUnavailable)));
 
-    assert_eq!(task.try_take().ok(), Some(Ok(())));
+    // The answer that comes after the wait ended changes nothing.
+    promise.settle(Ok(text("late")));
+    assert_eq!(*waiting.slot_at(deadline), Some(Err(WindowError::ClipboardUnavailable)));
 }
 
 #[test]
-fn a_request_no_task_waits_on_stays_pending_however_long() {
-    let mut frames = WindowInputFrames::default();
-    let mut commands = WindowCommands::default();
-    let request = frames.read_clipboard_text(PRIMARY_WINDOW_ID, &mut commands);
+fn an_answer_that_came_is_handed_over_however_late_the_task_is_polled() {
+    let deadline = Instant::now() + ANSWER_TIMEOUT;
+    let (promise, waiting) = waiting_until(deadline);
+    promise.settle(Ok(text("copied")));
 
-    for _ in 0..=ANSWER_FRAMES {
+    assert_eq!(*waiting.slot_at(deadline + ANSWER_TIMEOUT), Some(Ok(text("copied"))));
+}
+
+#[test]
+fn a_poll_judges_the_deadline_by_the_clock() {
+    let (_promise, waiting) = waiting_until(Instant::now());
+    assert!(waiting.is_done());
+
+    let (_promise, mut waiting) = waiting_until(Instant::now());
+    assert_eq!(waiting.try_take(), Some(Err(WindowError::ClipboardUnavailable)));
+
+    let (_promise, mut waiting) = waiting_until(Instant::now() + ANSWER_TIMEOUT);
+    assert!(!waiting.is_done());
+    assert_eq!(waiting.try_take(), None);
+}
+
+#[test]
+fn frames_that_pass_do_not_end_a_wait() {
+    let (mut frames, request, task) = begun_read();
+
+    for _ in 0..1000 {
         frames.begin_frame();
     }
 
+    assert!(!task.is_done());
     assert!(
         frames
             .get(PRIMARY_WINDOW_ID)
@@ -318,12 +319,6 @@ fn a_copy_of_the_frames_keeps_the_task_waiting_and_can_answer_it() {
     let (frames, request, task) = begun_read();
     let mut copy = frames.clone();
     assert_eq!(frames.get(PRIMARY_WINDOW_ID), copy.get(PRIMARY_WINDOW_ID));
-    copy.begin_frame();
-    assert_ne!(
-        frames.get(PRIMARY_WINDOW_ID),
-        copy.get(PRIMARY_WINDOW_ID),
-        "the copy has waited a frame longer"
-    );
 
     drop(frames);
     assert!(!task.is_done(), "the copy can still answer");

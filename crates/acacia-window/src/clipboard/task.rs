@@ -4,25 +4,30 @@
 //! wherever it likes, with no world at hand. The window's exchange keeps the
 //! other half, a promise, beside the pending request, and settles it where
 //! the request stops being pending: with the platform's answer, with
-//! [`WindowError::ClipboardFocusLost`] when the window loses focus first,
-//! with [`WindowError::ClipboardUnavailable`] when [`ANSWER_FRAMES`] frames
-//! pass with no answer, and with [`WindowError::UnknownWindow`] when the
-//! window's frame goes with the request still on it. So every task ends,
-//! whatever the host does with the request.
+//! [`WindowError::ClipboardFocusLost`] when the window loses focus first, and
+//! with [`WindowError::UnknownWindow`] when the window's frame goes with the
+//! request still on it. The task itself ends the wait, with
+//! [`WindowError::ClipboardUnavailable`], once [`ANSWER_TIMEOUT`] has passed
+//! with none of these. So every task ends, whatever the host does with the
+//! request.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use acacia_core::{Task, TaskHandle};
 use acacia_ecs::World;
+use web_time::Instant;
 
 use crate::writes::{CheckedWindowCommand, apply_window_command_queue};
 use crate::{WindowClipboardOutcome, WindowCommand, WindowCommands, WindowError, WindowId, WindowInputFrames, Windows};
 
-/// How many frames a task waits for the platform's answer. A backend answers
-/// in the frames after the request, or as soon as another application hands
-/// the clipboard over; a host that has not answered by now serves no
-/// clipboard, and the wait ends.
-const ANSWER_FRAMES: u32 = 600;
+/// How long a task waits for the platform's answer. The text of a read comes
+/// from the application that copied it, which a Wayland compositor lets take
+/// as long as it likes, and a host may serve no clipboard and say nothing. It
+/// is time and not frames, since what is waited on does not run at the game's
+/// frame rate, and it is longer than any clipboard limit a platform keeps
+/// itself, so those answer first.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How one exchange ended: the platform's answer, or why none came.
 type Answer = Result<WindowClipboardOutcome, WindowError>;
@@ -46,15 +51,32 @@ impl AnswerSlot {
 }
 
 /// The task's half of an exchange.
-struct AwaitedAnswer(Arc<AnswerSlot>);
+struct AwaitedAnswer {
+    slot: Arc<AnswerSlot>,
+    /// When the task stops waiting.
+    deadline: Instant,
+}
+
+impl AwaitedAnswer {
+    /// The slot as it stands at `now`, where a wait whose deadline has come
+    /// with no answer ends as [`WindowError::ClipboardUnavailable`]. The
+    /// deadline is judged only here, so an answer that arrived in a long frame
+    /// is handed over however late the task is polled.
+    fn slot_at(&self, now: Instant) -> MutexGuard<'_, Option<Answer>> {
+        if now >= self.deadline {
+            self.slot.settle(Err(WindowError::ClipboardUnavailable));
+        }
+        self.slot.lock()
+    }
+}
 
 impl TaskHandle<WindowClipboardOutcome, WindowError> for AwaitedAnswer {
     fn is_done(&self) -> bool {
-        self.0.lock().is_some()
+        self.slot_at(Instant::now()).is_some()
     }
 
     fn try_take(&mut self) -> Option<Answer> {
-        self.0.lock().take()
+        self.slot_at(Instant::now()).take()
     }
 }
 
@@ -77,15 +99,11 @@ impl Drop for OwedAnswer {
 /// that hold it shares the promise, so the task ends when any copy settles
 /// it, or when the last one is dropped.
 #[derive(Debug, Clone)]
-pub(crate) struct WindowClipboardPromise {
-    owed: Arc<OwedAnswer>,
-    /// The frames the window may still begin before the task stops waiting.
-    frames_left: u32,
-}
+pub(crate) struct WindowClipboardPromise(Arc<OwedAnswer>);
 
 impl PartialEq for WindowClipboardPromise {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.owed, &other.owed) && self.frames_left == other.frames_left
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -94,33 +112,16 @@ impl WindowClipboardPromise {
     /// that waits on it.
     pub(crate) fn new(window: WindowId) -> (Self, Task<WindowClipboardOutcome, WindowError>) {
         let slot = Arc::new(AnswerSlot::default());
-        let task = acacia_core::engine::task_from_handle(AwaitedAnswer(slot.clone()));
-        let promise = Self {
-            owed: Arc::new(OwedAnswer { window, slot }),
-            frames_left: ANSWER_FRAMES,
-        };
-        (promise, task)
+        let task = acacia_core::engine::task_from_handle(AwaitedAnswer {
+            slot: slot.clone(),
+            deadline: Instant::now() + ANSWER_TIMEOUT,
+        });
+        (Self(Arc::new(OwedAnswer { window, slot })), task)
     }
 
     /// End the task with `answer`. The first answer stands.
     pub(crate) fn settle(&self, answer: Answer) {
-        self.owed.slot.settle(answer);
-    }
-
-    /// Count a frame the window begins with the request unanswered. Returns
-    /// whether the task still waits: once [`ANSWER_FRAMES`] frames have
-    /// passed, it ends as [`WindowError::ClipboardUnavailable`].
-    pub(crate) fn wait_a_frame(&mut self) -> bool {
-        match self.frames_left.checked_sub(1) {
-            Some(frames_left) => {
-                self.frames_left = frames_left;
-                true
-            }
-            None => {
-                self.settle(Err(WindowError::ClipboardUnavailable));
-                false
-            }
-        }
+        self.0.slot.settle(answer);
     }
 }
 
