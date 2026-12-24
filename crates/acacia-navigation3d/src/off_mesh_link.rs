@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 /// An authored connection between two navmesh points. Attached to a node as
 /// an ECS component or stored directly inside a baked navmesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 pub struct OffMeshLink {
     /// Start position (must be on or near the navmesh).
     pub(crate) start: Vec3,

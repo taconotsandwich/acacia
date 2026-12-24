@@ -27,6 +27,7 @@ pub enum Interpolation {
 /// Acacia 2D rigid body component, with three extension fields
 /// (`world`, `interpolation`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct Rigidbody2D {
     body_type: BodyType,
@@ -40,10 +41,9 @@ pub struct Rigidbody2D {
     ccd_enabled: bool,
     mass_override: Option<f32>,
     /// Which physics world this body lives in. Default `WorldId2D(0)`.
-    #[serde(default, rename = "world")]
+    #[serde(rename = "world")]
     world_id: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
-    #[serde(default)]
     interpolation: Interpolation,
 }
 

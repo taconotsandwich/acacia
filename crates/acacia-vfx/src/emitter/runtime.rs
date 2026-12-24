@@ -45,6 +45,7 @@ const fn default_clock() -> acacia_core::ClockId {
 /// `auto_play` decides the starting state.
 #[derive(serde::Deserialize)]
 pub struct AuthoredParticleSystem {
+    #[serde(default)]
     pub effect: AssetRef<ParticleEffect>,
     #[serde(default)]
     pub seed: u64,

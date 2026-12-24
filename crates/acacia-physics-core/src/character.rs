@@ -37,7 +37,7 @@ bitflags! {
 
 /// Kinematic-body character controller parameterized over 2D (`Vec2`) or 3D (`Vec3`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
+#[serde(default, bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
 pub struct CharacterController<V: PhysicsVector> {
     pub shape: CharacterShape<V>,
     pub skin_width: f32,

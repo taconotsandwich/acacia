@@ -139,6 +139,27 @@ fn script_harness_adds_a_component_to_a_node_as_the_editor_does() {
     assert_eq!(zoned, Some(true));
 }
 
+/// The component export adds a component at its own defaults.
+#[cfg(all(feature = "authoring", feature = "acacia-physics3d"))]
+#[test]
+fn script_harness_adds_a_rigid_body_at_its_defaults() {
+    const RIGIDBODY_3D: u32 = 19;
+    // SAFETY: as in `script_harness_world_is_built_as_a_game_world`.
+    let handle = unsafe { acacia_script_harness_install(Some(dispatch_nothing)) };
+    assert_ne!(handle, 0, "{}", peek_last_error());
+    let node = acacia_script_cs::ffi::node::acacia_node_create_with_dimension(2);
+    let added = crate::test_world::acacia_script_harness_add_component(handle, node, RIGIDBODY_3D);
+    let error = peek_last_error();
+    let body = read_world(|world| {
+        world
+            .get_component::<acacia_physics3d::Rigidbody3D>(acacia_core::Entity::from(node))
+            .map(|body| *body)
+    });
+    assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
+    assert_eq!(added, StatusCode::Ok, "{error}");
+    assert_eq!(body, Some(Some(acacia_physics3d::Rigidbody3D::default())));
+}
+
 #[cfg(feature = "acacia-tweening")]
 #[test]
 fn script_harness_world_installs_the_tween_package_as_a_game_does() {
