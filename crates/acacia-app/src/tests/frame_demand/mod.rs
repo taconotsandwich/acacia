@@ -7,10 +7,12 @@ use super::*;
 const NO_WORK: FrameWork = FrameWork {
     update: false,
     render: false,
+    timed: false,
 };
 const ONE_UPDATE: FrameWork = FrameWork {
     update: true,
     render: false,
+    timed: false,
 };
 
 fn idle_on_demand() -> FrameDemand {
@@ -37,6 +39,7 @@ fn initial_frame_is_requested_for_every_policy() {
         FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
     assert_eq!(
@@ -44,6 +47,7 @@ fn initial_frame_is_requested_for_every_policy() {
         FrameWork {
             update: false,
             render: false,
+            timed: false,
         }
     );
 }
@@ -59,6 +63,7 @@ fn update_and_render_requests_are_independent() {
         FrameWork {
             update: true,
             render: false,
+            timed: false,
         }
     );
 
@@ -68,6 +73,7 @@ fn update_and_render_requests_are_independent() {
         FrameWork {
             update: false,
             render: true,
+            timed: false,
         }
     );
 }
@@ -88,6 +94,7 @@ fn continuous_modes_do_not_consume_the_other_request() {
         FrameWork {
             update: false,
             render: true,
+            timed: false,
         }
     );
 }
@@ -113,6 +120,7 @@ fn clones_share_requests_and_wake_the_host_once() {
         FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }
@@ -153,7 +161,11 @@ fn due_timed_request_becomes_one_update() {
     assert_eq!(demand.time_until_timed_update(), Some(Duration::ZERO));
     assert!(demand.has_update_work());
     assert!(!demand.has_render_work());
-    assert_eq!(demand.take_work(), ONE_UPDATE);
+    let answers_the_deadline = FrameWork {
+        timed: true,
+        ..ONE_UPDATE
+    };
+    assert_eq!(demand.take_work(), answers_the_deadline);
     assert_eq!(demand.time_until_timed_update(), None);
     assert_eq!(demand.take_work(), NO_WORK);
 }

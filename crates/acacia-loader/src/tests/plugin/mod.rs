@@ -54,6 +54,7 @@ fn plugin_connects_asset_completion_to_frame_demand() {
         FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }

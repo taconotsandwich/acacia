@@ -36,6 +36,7 @@ fn stable_animator_stops_requesting_frames() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 
@@ -45,6 +46,7 @@ fn stable_animator_stops_requesting_frames() {
         acacia_app::FrameWork {
             update: false,
             render: false,
+            timed: false,
         }
     );
 }
@@ -78,6 +80,7 @@ fn animator_parameter_change_requests_a_frame() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }
@@ -105,6 +108,7 @@ fn inactive_animator_requests_no_frames_until_it_is_enabled() {
         acacia_app::FrameWork {
             update: false,
             render: false,
+            timed: false,
         }
     );
 
@@ -115,6 +119,7 @@ fn inactive_animator_requests_no_frames_until_it_is_enabled() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }

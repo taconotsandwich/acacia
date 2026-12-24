@@ -213,6 +213,7 @@ fn connecting_frame_demand_reports_already_queued_work() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }
@@ -249,6 +250,7 @@ fn connecting_frame_demand_reports_already_pending_loads() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }
@@ -270,6 +272,7 @@ fn hot_reload_queue_requests_frame_and_drains() {
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
     let reloads = server.drain_reload_requests();

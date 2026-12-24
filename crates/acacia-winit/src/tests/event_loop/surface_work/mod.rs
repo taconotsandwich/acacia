@@ -101,11 +101,13 @@ use std::collections::BTreeMap;
 const RENDER: FrameWork = FrameWork {
     update: false,
     render: true,
+    timed: false,
 };
 /// A loop pass that brings no new work: no input, no timer, no wake.
 const IDLE: FrameWork = FrameWork {
     update: false,
     render: false,
+    timed: false,
 };
 
 #[test]
@@ -153,7 +155,8 @@ fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
         select_work(
             FrameWork {
                 update: true,
-                render: false
+                render: false,
+                timed: false,
             },
             &mut windows
         ),

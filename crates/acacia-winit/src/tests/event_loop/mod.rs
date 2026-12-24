@@ -43,6 +43,7 @@ fn frame_work_maps_to_independent_schedule_execution() {
         execution_for_work(FrameWork {
             update: true,
             render: true,
+            timed: false,
         }),
         Some(FrameExecution::UpdateAndRender)
     );
@@ -50,6 +51,7 @@ fn frame_work_maps_to_independent_schedule_execution() {
         execution_for_work(FrameWork {
             update: true,
             render: false,
+            timed: false,
         }),
         Some(FrameExecution::UpdateOnly)
     );
@@ -57,6 +59,7 @@ fn frame_work_maps_to_independent_schedule_execution() {
         execution_for_work(FrameWork {
             update: false,
             render: true,
+            timed: false,
         }),
         Some(FrameExecution::RenderOnly)
     );
@@ -64,6 +67,7 @@ fn frame_work_maps_to_independent_schedule_execution() {
         execution_for_work(FrameWork {
             update: false,
             render: false,
+            timed: false,
         }),
         None
     );

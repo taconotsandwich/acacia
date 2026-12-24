@@ -11,12 +11,14 @@ use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
 const ONE_UPDATE: FrameWork = FrameWork {
     update: true,
     render: false,
+    timed: false,
 };
 
 /// Nothing asked for.
 const NO_FRAME: FrameWork = FrameWork {
     update: false,
     render: false,
+    timed: false,
 };
 
 /// Put an on-demand host behind `world`, with the frame every host starts

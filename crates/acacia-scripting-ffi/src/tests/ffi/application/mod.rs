@@ -55,7 +55,8 @@ fn frame_modes_and_requests_share_typed_demand_state() {
             demand.take_work(),
             acacia_app::FrameWork {
                 update: true,
-                render: false
+                render: false,
+                timed: false,
             }
         );
         assert_eq!(acacia_application_request_render(), StatusCode::Ok);
@@ -63,7 +64,8 @@ fn frame_modes_and_requests_share_typed_demand_state() {
             demand.take_work(),
             acacia_app::FrameWork {
                 update: false,
-                render: true
+                render: true,
+                timed: false,
             }
         );
         assert_eq!(acacia_application_request_frame(), StatusCode::Ok);
@@ -71,7 +73,8 @@ fn frame_modes_and_requests_share_typed_demand_state() {
             demand.take_work(),
             acacia_app::FrameWork {
                 update: true,
-                render: true
+                render: true,
+                timed: false,
             }
         );
 
