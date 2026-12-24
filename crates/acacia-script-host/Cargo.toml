@@ -51,6 +51,11 @@ plugin = ["dep:acacia-dylib", "dep:linkme"]
 # compiles nothing. `acacia-script-rs` forwards it, and a game turns that on in
 # its dev-dependencies only, so no player build carries it.
 test-harness = ["plugin"]
+# Editor-only authoring: the test harness's `add_component`, which adds a
+# component the way the editor's inspector adds one. Authoring lives only in
+# the editor, so no crate a game links turns it on; a crate's tests turn it on
+# in their `[dev-dependencies]`.
+authoring = ["test-harness"]
 ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-mount"]
 profiler = ["std", "dep:acacia-profiler"]
 replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
@@ -115,7 +120,7 @@ uuid = { version = "=1.29.0", default-features = false }
 # The unit tests register scripts through the `export` module, which only the
 # `plugin` feature compiles, and test `test_harness`; this edge turns both on
 # for test builds alone.
-acacia-script-host = { path = ".", features = ["plugin", "test-harness"] }
+acacia-script-host = { path = ".", features = ["plugin", "test-harness", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }

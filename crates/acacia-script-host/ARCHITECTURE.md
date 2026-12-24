@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `Document` (`ScriptCtx::ui_document`) and bound script methods (`ScriptCtx::ui_listener` -> `UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeId`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) and `store_loader_handle` |
-| `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs each frame phase as boot installs it (declared nodes, then the exclusive runner) on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
+| `test_harness` | `ScriptHarness`: a world, empty (`new`) or the one an app's package plugins built (`from_app`), wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs each frame phase as boot installs it (declared nodes, then the exclusive runner) on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
 
@@ -122,7 +122,8 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-dylib`, `linkme`. `acacia-script-rs` forwards it; editor crates,
   `acacia-runtime`'s `scripting-rs` and the unit tests turn it on.
 - `test-harness` (adds `plugin`): `test_harness` with `std`, for games'
-  tests through `acacia-test`'s `native` and for the unit tests.
+  tests through `acacia-test`'s `native` and for the unit tests;
+  `authoring` (adds it), editor-only, compiles `ScriptHarness::add_component`.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local asset
   and debug seam arms, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
   `acacia-node`): attach adds required engine components, for `acacia-boot`.

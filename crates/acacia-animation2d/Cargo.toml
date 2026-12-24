@@ -53,7 +53,7 @@ uuid.workspace = true
 acacia-animation2d = { path = ".", features = ["native-scripts"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring", "assets"] }
 # The declared-access tests declare their scripts with `#[script]`.
 acacia-script-rs = { path = "../acacia-script-rs" }
 toml = { workspace = true, features = ["parse", "display"] }

@@ -56,7 +56,7 @@ thiserror = { version = "=2.0.21", default-features = false }
 # The `of` tests run a script context in a `ScriptHarness`; the self edge turns
 # `native-scripts` on for test builds.
 acacia-spline = { path = ".", default-features = false, features = ["native-scripts"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 serde_json.workspace = true
 uuid.workspace = true

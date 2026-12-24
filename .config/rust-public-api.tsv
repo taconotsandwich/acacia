@@ -9334,6 +9334,7 @@ acacia-test	Acacia.Testing	method	ScriptHarness	attach	self	script
 acacia-test	Acacia.Testing	method	ScriptHarness	ctx	self	script
 acacia-test	Acacia.Testing	method	ScriptHarness	destroy	self	script
 acacia-test	Acacia.Testing	method	ScriptHarness	fixed_update	self	script
+acacia-test	Acacia.Testing	method	ScriptHarness	from_app	assoc	script
 acacia-test	Acacia.Testing	method	ScriptHarness	insert_resource	self	script
 acacia-test	Acacia.Testing	method	ScriptHarness	late_update	self	script
 acacia-test	Acacia.Testing	method	ScriptHarness	new	assoc	script
