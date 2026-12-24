@@ -1,0 +1,286 @@
+//! The on-screen keyboard a game's text session opens while the player is on
+//! a controller: what the session reads while the player types, what Done and
+//! Cancel hand it, and when the keyboard stays closed.
+
+use std::sync::{Arc, Mutex};
+
+use acacia_input::engine::InputState;
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider};
+use acacia_input::types::InputControlBindingKind;
+use acacia_input::{Input, InputDeviceId, InputValue, QueuedInputEvent, TextInputOptions, TextInputSession};
+use acacia_window::WindowInputFrames;
+
+use super::*;
+
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
+    html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
+    #hud { width: 400px; height: 200px; padding-bottom: env(keyboard-inset-bottom, 0px); }
+    button, input { width: 200px; height: 30px; }
+</style></head><body><div id="hud"><button id="play">Play</button><input id="name"></div></body></html>"#;
+
+type Queue = Arc<Mutex<Vec<QueuedInputEvent>>>;
+
+struct PadProvider {
+    devices: Vec<InputDeviceDescription>,
+    queue: Queue,
+}
+
+impl InputProvider for PadProvider {
+    fn poll(
+        &mut self,
+        events: &mut Vec<acacia_input::RawInputEvent>,
+        _text_events: &mut Vec<acacia_input::raw::TextInputEvent>,
+        controls: &mut acacia_input::ControlPathInterner,
+    ) {
+        let mut queued = self.queue.lock().unwrap();
+        events.extend(queued.drain(..).map(|event| event.intern(controls)));
+    }
+    fn devices(&self) -> &[InputDeviceDescription] {
+        &self.devices
+    }
+    fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: InputDeviceId) {}
+}
+
+/// The page with `#play` focused, and input from a gamepad when `on_pad`,
+/// from nothing (keyboard and mouse) otherwise.
+fn page(on_pad: bool) -> (World, Entity, Queue) {
+    let (mut world, base) = input_canvas(PAGE, 960, 540);
+    world.insert_resource(UIOnScreenKeyboard::default());
+    let queue = Queue::default();
+    let mut input = InputState::new();
+    if on_pad {
+        input.set_provider(Box::new(PadProvider {
+            devices: vec![InputDeviceDescription {
+                id: InputDeviceId(2),
+                layout: "Gamepad".into(),
+                name: "Gamepad".to_owned(),
+                platform_user: None,
+                controls: vec![
+                    ControlInfo::new("DpadRight", InputControlBindingKind::Button),
+                    ControlInfo::new("South", InputControlBindingKind::Button),
+                    ControlInfo::new("East", InputControlBindingKind::Button),
+                ],
+            }],
+            queue: Arc::clone(&queue),
+        }));
+    }
+    input.enable_ui_actions();
+    world.insert_resource(input.into_input());
+    focus(&mut world, base, "#play");
+    (world, base, queue)
+}
+
+fn focus(world: &mut World, base: Entity, selector: &str) {
+    let node = node_index(world, base, selector);
+    with_canvas_mut(world, base, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, base, node).unwrap();
+    });
+}
+
+/// Route a frame in which the gamepad button `control` goes down or up.
+fn button(world: &mut World, queue: &Queue, control: &'static str, pressed: bool) {
+    world.resource_mut::<WindowInputFrames>().begin_frame();
+    queue.lock().unwrap().push(QueuedInputEvent {
+        device_id: InputDeviceId(2),
+        control_path: control.into(),
+        value: InputValue::Bool(pressed),
+    });
+    step_ui_input(world);
+}
+
+/// Press and release a gamepad button, a frame each.
+fn press(world: &mut World, queue: &Queue, control: &'static str) {
+    button(world, queue, control, true);
+    button(world, queue, control, false);
+}
+
+fn begin(world: &mut World) -> TextInputSession {
+    world
+        .resource_mut::<Input>()
+        .begin_text_input(TextInputOptions::default())
+        .unwrap()
+}
+
+fn open(world: &World) -> bool {
+    world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID)
+}
+
+fn for_game(world: &World) -> bool {
+    world.resource::<UIOnScreenKeyboard>().types_for_game(PRIMARY_WINDOW_ID)
+}
+
+/// What `session` reads: its composition and the text committed this frame.
+fn reads(world: &World, session: TextInputSession) -> (String, String) {
+    let input = world.resource::<Input>();
+    (
+        session.composition(&input).to_owned(),
+        session.committed_this_frame(&input).to_owned(),
+    )
+}
+
+fn inset(world: &World) -> f32 {
+    world.resource::<WindowState>().keyboard_inset_bottom
+}
+
+#[test]
+fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
+    let (mut world, base, queue) = page(true);
+    let play = node_index(&world, base, "#play");
+    let session = begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(
+        open(&world) && for_game(&world),
+        "the session opens the keyboard for the game"
+    );
+    assert_eq!(inset(&world), crate::osk::OSK_KEYBOARD_INSET_HEIGHT);
+    assert_eq!(focused(&world, base), None, "the keyboard takes focus from the page");
+
+    press(&mut world, &queue, "Gamepad/DpadRight");
+    press(&mut world, &queue, "Gamepad/South");
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:@");
+    assert_eq!(
+        world.resource::<UIOnScreenKeyboard>().active_draft(PRIMARY_WINDOW_ID),
+        Some("w@")
+    );
+    assert_eq!(
+        reads(&world, session),
+        ("w@".to_owned(), String::new()),
+        "the draft is composing"
+    );
+
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "done");
+    assert!(!open(&world));
+    assert_eq!(
+        reads(&world, session),
+        (String::new(), "w@".to_owned()),
+        "Done commits the draft"
+    );
+    assert_eq!(inset(&world), 0.0);
+    assert_eq!(
+        focused(&world, base),
+        Some(play),
+        "closing gives the page its focus back"
+    );
+
+    step_ui_input(&mut world);
+    assert!(
+        !open(&world),
+        "the session the player closed the keyboard on does not open it again"
+    );
+    assert_eq!(reads(&world, session), (String::new(), String::new()));
+
+    session.end(world.resource_mut::<Input>());
+    let next = begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(open(&world) && for_game(&world), "the next session opens it again");
+
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:x");
+    next.end(world.resource_mut::<Input>());
+    step_ui_input(&mut world);
+    assert!(!open(&world), "the last session ending closes the keyboard");
+    assert_eq!(reads(&world, next), (String::new(), String::new()));
+    assert_eq!(
+        InputState::of(&world.resource::<Input>())
+            .raw_state
+            .keyboard
+            .composition()
+            .preedit,
+        "",
+        "and drops its draft unsent"
+    );
+    assert_eq!(inset(&world), 0.0);
+    assert_eq!(focused(&world, base), Some(play));
+}
+
+#[test]
+fn a_csharp_session_shows_the_same_keyboard() {
+    const CSHARP_SESSION: u64 = 7;
+    let (mut world, _, _) = page(true);
+    InputState::of_mut(world.resource_mut::<Input>())
+        .begin_text_session(CSHARP_SESSION, TextInputOptions::default())
+        .unwrap();
+    step_ui_input(&mut world);
+    assert!(open(&world) && for_game(&world));
+
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:k");
+    let composition = |world: &World| {
+        InputState::of(&world.resource::<Input>())
+            .raw_state
+            .keyboard
+            .composition()
+            .preedit
+            .clone()
+    };
+    assert_eq!(composition(&world), "k", "the composition C# reads holds the draft");
+
+    InputState::of_mut(world.resource_mut::<Input>()).end_text_sessions(CSHARP_SESSION);
+    step_ui_input(&mut world);
+    assert!(!open(&world), "ending the script session's text sessions closes it");
+    assert_eq!(composition(&world), "");
+}
+
+#[test]
+fn cancel_closes_the_keyboard_and_commits_nothing() {
+    let (mut world, _, queue) = page(true);
+    let session = begin(&mut world);
+    step_ui_input(&mut world);
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:w");
+    assert_eq!(reads(&world, session), ("w".to_owned(), String::new()));
+    button(&mut world, &queue, "Gamepad/East", true);
+    assert!(!open(&world), "UI/Cancel closes the keyboard");
+    assert_eq!(
+        reads(&world, session),
+        (String::new(), String::new()),
+        "and drops the draft"
+    );
+    button(&mut world, &queue, "Gamepad/East", false);
+    assert!(!open(&world), "cancelling closes it for the rest of the session");
+    assert!(
+        session.is_active(&world.resource::<Input>()),
+        "the session itself stays open"
+    );
+}
+
+#[test]
+fn the_keyboard_stays_closed_off_a_controller() {
+    let (mut world, _, _) = page(false);
+    begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(!open(&world), "a physical keyboard types for the session");
+}
+
+#[test]
+fn the_platforms_own_keyboard_keeps_the_engine_keyboard_closed() {
+    let (mut world, _, _) = page(true);
+    world.resource_mut::<WindowState>().native_touch_osk_active = true;
+    begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(!open(&world));
+
+    world.resource_mut::<WindowState>().native_touch_osk_active = false;
+    step_ui_input(&mut world);
+    assert!(
+        open(&world) && for_game(&world),
+        "without it the session's keyboard shows"
+    );
+}
+
+#[test]
+fn a_focused_text_field_takes_the_text_before_the_session() {
+    let (mut world, base, _) = page(true);
+    focus(&mut world, base, "#name");
+    begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(
+        !open(&world),
+        "the field opens its own keyboard when the controller activates it"
+    );
+
+    focus(&mut world, base, "#play");
+    step_ui_input(&mut world);
+    assert!(
+        open(&world) && for_game(&world),
+        "once the field lets go, the session's keyboard shows"
+    );
+}

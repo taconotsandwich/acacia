@@ -168,7 +168,11 @@ impl InputState {
 
 impl Input {
     /// Open a text session: the game takes text until it ends. While a UI
-    /// field has focus, the field's caret places the candidates.
+    /// field has focus, the field's caret places the candidates. Where no
+    /// physical keyboard types, an on-screen keyboard shows for the session:
+    /// the platform's own on a phone or tablet, and the engine UI's while the
+    /// player drives the game with a controller, which composes its draft and
+    /// commits it on Done.
     pub fn begin_text_input(&mut self, options: TextInputOptions) -> Result<TextInputSession, TextInputError> {
         let handle = self.state.begin_text_session(RUST_SCRIPT_SESSION, options)?;
         Ok(TextInputSession { handle })

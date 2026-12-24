@@ -14,7 +14,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Publishes semantic actions, pushes UI focus, text-input and modal context claims onto `Input`, and resolves window cursors into `CursorState`.
 - Holds what a cancelable event goes on to do while a listener may cancel it, and runs it once none did.
 - Carries out platform accessibility requests through the same reducers a pointer and keyboard use.
-- Opens the in-engine on-screen keyboard for controller text entry.
+- Opens the in-engine on-screen keyboard for controller text entry, for a
+  UI field or for the game's text sessions (`osk::follow_game_text_input`).
 
 ## Layout
 
@@ -39,12 +40,13 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `ui_input_system`: the one routing pass per frame; `ui_event_dispatch_system` drains pending events and defaults.
 - `UIPointerCapture`: pointer to element bindings while pressed.
-- `UIOnScreenKeyboard`: the open on-screen keyboard per window.
+- `UIOnScreenKeyboard`: the open on-screen keyboard per window, the owner
+  it types for, and the newest game text session it opened for.
 
 ## Flow
 
 1. `ui_accessibility_action_system` applies what a platform client asked while the previous frame was shown.
-2. `ui_input_system` releases stale captures, settles focus, applies native select answers, reads `WindowFramesFeed` and `UITextEditQueue`, routes each window in the order `acacia-ui-mount` gives, applies queued text-edit commands to the focused field, updates context claims and window cursors, then serves file inputs' file dialogs.
+2. `ui_input_system` releases stale captures, settles focus, applies native select answers, reads `WindowFramesFeed` and `UITextEditQueue`, routes each window in the order `acacia-ui-mount` gives, opens or closes the on-screen keyboard for the keys the windows took and for the game's text sessions, applies queued text-edit commands to the focused field, updates context claims and window cursors, then serves file inputs' file dialogs.
 3. Input drains listeners after native select and file answers and between routing steps. In `LateUpdate`, event dispatch runs after popup state and again after cursor work. Context claims, prompts and cursors refresh after layout.
 
 ## Invariants and decisions
@@ -82,10 +84,17 @@ Package: `acacia-ui`. Zone: runtime.
    pointers stay held until release or cancel.
 9. Scroll offsets are asked of `acacia-ui-mount`'s scroll module; this
    crate has no scroll policy of its own.
-10. The on-screen keyboard opens only when a controller activates an
-    editable field and no native touch keyboard is active. Its layouts
-    are constructed directly as `NodeAsset`s in `src/osk_layout.rs`
-    without linking `acacia-ui-compiler`.
+10. The on-screen keyboard opens only while the player is on a controller
+    and the platform's own soft keyboard is not showing
+    (`native_touch_osk_active`): for a field, when the controller
+    activates it; for the game, once for each text session that becomes
+    the newest while no UI field on the primary window has focus, and it
+    closes when the last session ends. A field's value takes the draft on
+    Done; the game's sessions read the draft as the keyboard composition
+    and take it as committed text on Done, through `InputState`'s raw
+    keyboard, so Rust and C# sessions read it alike. Its layouts are
+    constructed directly as `NodeAsset`s in `src/osk_layout.rs` without
+    linking `acacia-ui-compiler`.
 11. A native select picker is one `WindowMenus` context request, anchored
     at the select's bottom-left in logical window units, with one item
     per eligible option keyed by its selection key. Its answer is taken
@@ -125,7 +134,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `src/tests/lib/`: one file per interaction (frame builder, pointer capture,
   hover, focus scopes, key order and repeat, text input, IME, clipboard,
-  scrolling, popups, drag, on-screen keyboard, canceled defaults and more);
+  scrolling, popups, drag, the on-screen keyboard for a field and for a
+  game text session, canceled defaults and more);
   `mounted_wheel.rs` mounts a canvas at a host element without paint;
   `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
 - Routing is tested here, not only through `acacia-ui`, so the crate's

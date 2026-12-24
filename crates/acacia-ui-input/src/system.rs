@@ -81,6 +81,7 @@ pub fn ui_input_system(world: &mut World) {
             topology_changed = true;
         }
     }
+    topology_changed |= osk::follow_game_text_input(world);
     let order = if topology_changed {
         acacia_ui_mount::systems::mount::routing_order(world)
     } else {

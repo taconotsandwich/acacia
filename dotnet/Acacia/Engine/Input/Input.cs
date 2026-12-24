@@ -58,7 +58,11 @@ public static partial class Input
     /// <summary>
     /// Begins taking text: the main window's input method stays on until the
     /// session is disposed or the running scripts end. While a UI field has
-    /// focus, the field's caret places the candidates.
+    /// focus, the field's caret places the candidates. Where no physical
+    /// keyboard types, an on-screen keyboard shows for the session: the
+    /// platform's own on a phone or tablet, and the engine UI's while the
+    /// player drives the game with a controller, which composes its draft and
+    /// commits it on Done.
     /// </summary>
     public static TextInputSession BeginTextInput(in TextInputOptions options) =>
         InputSession.Current.BeginText(options);
