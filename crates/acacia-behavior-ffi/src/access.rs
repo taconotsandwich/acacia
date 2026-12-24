@@ -1,14 +1,25 @@
-use acacia_behavior::engine::TaskWorld;
-use acacia_behavior::{BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner};
-use acacia_ecs::{ComponentTypeId, World, WorldAccess};
+use acacia_behavior::{
+    BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner,
+};
+use acacia_core::Entity;
+use acacia_ecs::{ComponentRowMut, ComponentTypeId, World, WorldAccess};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_teardown::is_script_attachment_retiring;
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 
+use super::tasks::task_world;
+
 pub(super) fn owner(entity: FfiEntity, script_type_id: u64, attachment_identity: u64) -> BehaviorOwner {
-    BehaviorOwner::new(acacia_core::Entity::from(entity), script_type_id, attachment_identity)
+    BehaviorOwner::new(Entity::from(entity), script_type_id, attachment_identity)
+}
+
+/// The behavior set on `entity`, borrowed through its column so the world
+/// stays shared with the native tasks its brains run.
+pub(super) fn runtime_set(world: &World, entity: Entity) -> Option<ComponentRowMut<'_>> {
+    WorldAccess::from_shared(world)
+        .component_row_mut_by_id_unasserted(entity, ComponentTypeId::of::<BehaviorRuntimeSet>())
 }
 
 pub(super) fn invalid_handle(message: &str) -> StatusCode {
@@ -87,15 +98,20 @@ pub(super) fn with_instance<T>(
     })
 }
 
+/// Runs `operation` on the instance `handle` names, with the world its
+/// native tasks run against.
 pub(super) fn with_instance_mut<T>(
     owner: BehaviorOwner,
     handle: u64,
-    operation: impl FnOnce(&mut BehaviorVm) -> Result<T, StatusCode>,
+    operation: impl FnOnce(&mut BehaviorInstance, &World) -> Result<T, StatusCode>,
 ) -> Result<T, StatusCode> {
     with_bound_world_mut(|world| {
         validate_live_owner(world, owner)?;
-        let Some(instance) = world
-            .get_component_mut::<BehaviorRuntimeSet>(owner.entity)
+        let world = &*world;
+        let mut set = runtime_set(world, owner.entity);
+        let Some(instance) = set
+            .as_mut()
+            .and_then(|row| row.typed_mut::<BehaviorRuntimeSet>())
             .and_then(|set| set.get_mut(BehaviorInstanceId::from_bits(handle)))
         else {
             return Err(invalid_handle("behavior instance handle is stale"));
@@ -103,21 +119,17 @@ pub(super) fn with_instance_mut<T>(
         if instance.owner() != owner {
             return Err(invalid_handle("behavior instance owner does not match"));
         }
-        operation(instance.vm_mut())
+        operation(instance, world)
     })
 }
 
 pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> ReleasedOwner {
     let (removed, remove_component) = {
-        let access = WorldAccess::from_shared(world);
-        let set_type = ComponentTypeId::of::<BehaviorRuntimeSet>();
-        let Some(mut row) = access.component_row_mut_by_id_unasserted(owner.entity, set_type) else {
+        let mut row = runtime_set(world, owner.entity);
+        let Some(set) = row.as_mut().and_then(|row| row.typed_mut::<BehaviorRuntimeSet>()) else {
             return ReleasedOwner::default();
         };
-        let Some(set) = row.typed_mut::<BehaviorRuntimeSet>() else {
-            return ReleasedOwner::default();
-        };
-        let removed = set.remove_owner(owner, &TaskWorld::immediate(access));
+        let removed = set.remove_owner(owner, &task_world(world));
         (removed, set.is_empty())
     };
     if remove_component {

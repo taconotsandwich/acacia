@@ -1,16 +1,19 @@
 # acacia-behavior-ffi
 
 The C ABI that C# scripts use to run behavior graphs: `extern "C"`
-exports over the `BehaviorVm` instances `acacia-behavior` keeps in each
+exports over the `BehaviorInstance`s `acacia-behavior` keeps in each
 entity's `BehaviorRuntimeSet`.
 
 Package: `acacia-behavior`. Zone: runtime.
 
 ## Responsibilities
 
-- Creates, drives, reads and destroys one `BehaviorVm` per managed brain,
-  and removes an attachment's brains when its script detaches. Holds no
-  behavior logic: every operation forwards to `BehaviorVm`.
+- Creates, drives, reads and destroys one `BehaviorInstance` per managed
+  brain, and removes an attachment's brains when its script detaches.
+- Binds a graph's native task nodes against the world's `NativeTaskSet`
+  at create and swap, and passes every operation through
+  `BehaviorInstance::drive`, so native leaves never reach C#. Holds no
+  other behavior logic.
 
 ## Layout
 
@@ -20,6 +23,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `operations`, `clock` | Tick, leaf answers, event continuation, cancel, stop, reset, pause, forced state, graph swap; `acacia_behavior_step`, `acacia_behavior_configure_clock`, `acacia_behavior_post_feedback` |
 | `query`, `snapshot` | `acacia_behavior_get_state`; `BehaviorSnapshot` as `ACBS` bytes through `acacia_behavior_snapshot_len` and `acacia_behavior_snapshot_copy` |
 | `access`, `input`, `wire` | Owner validation and world access; graph and `VmError` to `StatusCode`; `VmYield` to `FfiBehaviorYield`, stamped with `graph_revision` |
+| `tasks` | `bind_tasks`, which binds nothing for a world that registers no native task type; `task_world`, which defers native writes as script commands while `is_deferred` |
 | `ffi_types` | Includes `src/ffi_types_behavior.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/behavior.toml` |
 
 ## Key types
@@ -42,6 +46,9 @@ Package: `acacia-behavior`. Zone: runtime.
 5. `VmError::RuntimeInvariant` and a leaf kind that disagrees with the
    graph map to `StatusCode::InternalError`; other VM errors map to
    `StatusCode::InvalidArgument`, with the message in the last-error buffer.
+6. A graph whose native nodes cannot bind fails create and swap with
+   `StatusCode::InvalidArgument`, naming every problem. A native task
+   still running ends as `Cancelled` on destroy and `OwnerLost` on detach.
 
 ## Dependencies
 
@@ -52,7 +59,7 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Testing
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
-  cleanup, and the `clock`, `detach` and `lifecycle` modules.
+  cleanup, and the `clock`, `detach`, `lifecycle` and `native` modules.
 - `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
   parallel-region tests using `acacia-script-cs::test_harness` and
   `ScriptTestAssembly`. Each brain runs a compiled graph asset from

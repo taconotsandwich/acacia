@@ -5,6 +5,7 @@ mod lifecycle;
 mod operations;
 mod query;
 mod snapshot;
+mod tasks;
 mod wire;
 
 pub(crate) use access::remove_owner_instances;

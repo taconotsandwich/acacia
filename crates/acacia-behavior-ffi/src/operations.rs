@@ -1,11 +1,12 @@
 use crate::ffi_types::FfiBehaviorYield;
-use acacia_behavior::{BehaviorVm, ExitCause, LayerStatus, LeafResult, VmError, VmYield};
+use acacia_behavior::{BehaviorInstance, ExitCause, LayerStatus, LeafResult, VmError, VmYield};
 use acacia_ffi_abi::{ArgError, Out, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::access::{owner, with_instance_mut};
+use super::access::{owner, validate_live_owner, with_bound_world, with_instance_mut};
 use super::input::{map_vm_error, parse_graph};
+use super::tasks::{bind_tasks, task_world};
 use super::wire::encode_yield;
 
 pub(super) fn advance(
@@ -14,15 +15,16 @@ pub(super) fn advance(
     attachment_identity: u64,
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
-    operation: impl FnOnce(&mut BehaviorVm) -> Result<VmYield, VmError>,
+    operation: impl FnOnce(&mut BehaviorInstance) -> Result<VmYield, VmError>,
 ) -> StatusCode {
     if out_yield.is_null() {
         return report("out_yield", ArgError::Null { len: None });
     }
     let owner = owner(entity, script_type_id, attachment_identity);
-    let result = with_instance_mut(owner, handle, |vm| {
-        let yielded = operation(vm).map_err(map_vm_error)?;
-        encode_yield(vm, yielded)
+    let result = with_instance_mut(owner, handle, |instance, world| {
+        let first = operation(instance);
+        let yielded = instance.drive(&task_world(world), first).map_err(map_vm_error)?;
+        encode_yield(instance.vm(), yielded)
     });
     match result {
         Ok(yielded) => {
@@ -44,9 +46,14 @@ pub extern "C" fn acacia_behavior_tick(
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.begin_tick(delta_time)
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().begin_tick(delta_time),
+        )
     })
 }
 
@@ -61,9 +68,14 @@ pub extern "C" fn acacia_behavior_resume_condition(
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.submit(LeafResult::Condition(value != 0))
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().submit(LeafResult::Condition(value != 0)),
+        )
     })
 }
 
@@ -87,9 +99,14 @@ pub extern "C" fn acacia_behavior_resume_task(
                 return StatusCode::InvalidArgument;
             }
         };
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.submit(LeafResult::Task(status))
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().submit(LeafResult::Task(status)),
+        )
     })
 }
 
@@ -103,9 +120,14 @@ pub extern "C" fn acacia_behavior_resume_action(
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.submit(LeafResult::Action)
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().submit(LeafResult::Action),
+        )
     })
 }
 
@@ -125,7 +147,7 @@ pub extern "C" fn acacia_behavior_continue_event(
             attachment_identity,
             handle,
             out_yield,
-            BehaviorVm::continue_event,
+            |instance| instance.vm_mut().continue_event(),
         )
     })
 }
@@ -140,7 +162,9 @@ pub extern "C" fn acacia_behavior_cancel(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let owner = owner(entity, script_type_id, attachment_identity);
-        match with_instance_mut(owner, handle, |vm| vm.cancel_operation().map_err(map_vm_error)) {
+        match with_instance_mut(owner, handle, |instance, _| {
+            instance.vm_mut().cancel_operation().map_err(map_vm_error)
+        }) {
             Ok(()) => StatusCode::Ok,
             Err(status) => status,
         }
@@ -163,7 +187,7 @@ pub extern "C" fn acacia_behavior_reset(
             attachment_identity,
             handle,
             out_yield,
-            BehaviorVm::begin_reset,
+            |instance| instance.vm_mut().begin_reset(),
         )
     })
 }
@@ -187,9 +211,14 @@ pub extern "C" fn acacia_behavior_stop(
                 return StatusCode::InvalidArgument;
             }
         };
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.begin_stop(cause)
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().begin_stop(cause),
+        )
     })
 }
 
@@ -204,7 +233,8 @@ pub extern "C" fn acacia_behavior_set_paused(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let owner = owner(entity, script_type_id, attachment_identity);
-        match with_instance_mut(owner, handle, |vm| {
+        match with_instance_mut(owner, handle, |instance, _| {
+            let vm = instance.vm_mut();
             if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
         }) {
             Ok(()) => StatusCode::Ok,
@@ -241,9 +271,14 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
             Ok(state) => state,
             Err(err) => return report("state_ptr", err),
         };
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.begin_force_state(region, state)
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().begin_force_state(region, state),
+        )
     })
 }
 
@@ -272,8 +307,21 @@ pub unsafe extern "C" fn acacia_behavior_swap(
             Ok(graph) => graph,
             Err(status) => return status,
         };
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.begin_swap(graph, preserve_state != 0)
-        })
+        let owner = owner(entity, script_type_id, attachment_identity);
+        let tasks = match with_bound_world(|world| {
+            validate_live_owner(world, owner)?;
+            bind_tasks(world, &graph)
+        }) {
+            Ok(tasks) => tasks,
+            Err(status) => return status,
+        };
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.begin_swap(graph, preserve_state != 0, tasks),
+        )
     })
 }
