@@ -55,7 +55,9 @@ impl From<ComputeDispatchError> for ComputeShaderError {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ComputeBufferError {
-    /// The world lacks the named resource, which `GpuComputePlugin` installs.
+    /// The world lacks the named resource. `GpuComputePlugin` installs
+    /// `ComputeBufferRegistry`, and a readback also needs `GpuPlugin`'s
+    /// `GpuDevice` and `BufferStore`.
     #[error("the world has no {0}, which compute buffers need")]
     MissingResource(&'static str),
 
@@ -64,4 +66,7 @@ pub enum ComputeBufferError {
 
     #[error("the compute buffer is gone or the data is not count * stride bytes")]
     DataRejected,
+
+    #[error("the compute buffer is gone or its GPU buffer cannot be made")]
+    GpuBufferUnavailable,
 }

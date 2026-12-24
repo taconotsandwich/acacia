@@ -6,6 +6,7 @@ use crate::dropped_handles::DroppedHandles;
 use acacia_rhi::{BufferUsages, Handle};
 
 use crate::handle::GpuBufferId;
+use crate::readback::GpuReadbackRequest;
 use crate::slot_map::SlotMap;
 
 /// The most bytes one compute buffer holds: the largest byte length a C#
@@ -127,6 +128,22 @@ impl ComputeBufferRegistry {
                 Some(gpu_buffer)
             }
         }
+    }
+
+    /// Request an asynchronous readback of the compute buffer's bytes as its
+    /// GPU storage buffer holds them, creating that buffer or uploading the
+    /// buffer's pending CPU data first, as [`Self::ensure_gpu_buffer`] does.
+    /// `None` when `handle` names no buffer or its GPU buffer cannot be made.
+    pub fn request_readback(
+        &mut self,
+        handle: ComputeBufferHandle,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+    ) -> Option<GpuReadbackRequest> {
+        let gpu_buffer = self.ensure_gpu_buffer(handle, gpu, buffers)?;
+        let size = self.buffers.get(handle).ok()?.data.len() as u64;
+        let source = buffers.get(gpu_buffer).ok()?;
+        Some(GpuReadbackRequest::of_buffer(gpu, source, size))
     }
 
     /// Synchronize GPU buffer contents back into CPU-side storage.

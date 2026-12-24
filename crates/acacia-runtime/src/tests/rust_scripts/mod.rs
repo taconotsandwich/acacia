@@ -83,12 +83,15 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot() {
 fn without_compute_scripts_cannot_reach_the_gpu_device() {
     let resources = super::wiring::build_resource_access_registry();
     assert!(resources.resolve("GpuDevice").is_none());
+    assert!(resources.resolve("BufferStore").is_none());
     assert!(resources.resolve("ShaderModuleStore").is_none());
 }
 
-/// A Rust script's `ComputeShader` and `ComputeBuffer` reach the compute
-/// registries, the dispatch queue, and for a new shader the device, its module
-/// store and the baked shader library, each by its bare type name.
+/// A Rust script's `ComputeShader`, `ComputeBuffer` and `AsyncGpuReadback`
+/// reach the compute registries, the dispatch queue, for a new shader the
+/// device, its module store and the baked shader library, and for a buffer
+/// readback the device and the store of GPU buffers, each by its bare type
+/// name.
 #[cfg(feature = "acacia-compute")]
 #[test]
 fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
@@ -104,6 +107,7 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
         ),
         ("ComputeDispatchQueue", TypeId::of::<acacia_gpu::ComputeDispatchQueue>()),
         ("GpuDevice", TypeId::of::<acacia_gpu::GpuDevice>()),
+        ("BufferStore", TypeId::of::<acacia_gpu::BufferStore>()),
         ("ShaderModuleStore", TypeId::of::<acacia_gpu::ShaderModuleStore>()),
         ("ShaderVariantCache", TypeId::of::<acacia_shader::ShaderVariantCache>()),
     ];

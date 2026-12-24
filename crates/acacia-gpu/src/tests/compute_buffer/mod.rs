@@ -137,6 +137,47 @@ fn dirty_gpu_upload_handles_unaligned_size() {
     assert_eq!(reg.get_data(h).unwrap(), &[4, 5, 6]);
 }
 
+/// Poll `request` until it is done or failed, for at most 20 seconds.
+fn wait_for(request: &GpuReadbackRequest) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn request_readback_reads_the_bytes_the_gpu_buffer_holds() {
+    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut reg = ComputeBufferRegistry::new();
+    let mut store = BufferStore::new();
+    let h = reg.create(3, 1, ComputeBufferType::Raw).unwrap();
+    assert!(reg.set_data(h, &[7, 8, 9]));
+
+    let request = reg.request_readback(h, &gpu, &mut store).unwrap();
+    wait_for(&request);
+
+    assert!(request.done());
+    assert!(!request.has_error());
+    assert!(!reg.get(h).unwrap().dirty, "the pending data was uploaded first");
+    assert!(reg.get(h).unwrap().gpu_buffer.is_some());
+    let mut out = vec![0xAB; 5];
+    assert!(request.get_data_into(&mut out));
+    assert_eq!(out, [7, 8, 9]);
+}
+
+#[test]
+fn request_readback_refuses_a_destroyed_buffer() {
+    let gpu = crate::test_helpers::backend::Fixture::new().gpu;
+    let mut reg = ComputeBufferRegistry::new();
+    let mut store = BufferStore::new();
+    let h = reg.create(1, 4, ComputeBufferType::Default).unwrap();
+    assert!(reg.destroy(h));
+
+    assert!(reg.request_readback(h, &gpu, &mut store).is_none());
+}
+
 #[test]
 fn destroy_invalidates_handle() {
     let mut reg = ComputeBufferRegistry::new();

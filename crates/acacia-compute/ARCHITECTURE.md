@@ -1,10 +1,10 @@
 # acacia-compute
 
-The Rust script surface of the compute package: `ComputeShader` and
-`ComputeBuffer`, the twins of the C# classes in `Acacia.Engine.Compute`.
-They are handles into the registries and the dispatch queue that
-`acacia-gpu` owns, and every call runs the `acacia-gpu` function the C ABI
-in `acacia-compute-ffi` runs.
+The Rust script surface of the compute package: `ComputeShader`,
+`ComputeBuffer` and `AsyncGpuReadback`, the twins of the C# classes in
+`Acacia.Engine.Compute`. They are handles into the registries and the
+dispatch queue that `acacia-gpu` owns, and every call runs the
+`acacia-gpu` function the C ABI in `acacia-compute-ffi` runs.
 
 Package: `acacia-compute`. Zone: runtime.
 
@@ -18,6 +18,10 @@ Package: `acacia-compute`. Zone: runtime.
   dispatch with `check_kernel`, `ComputeDispatchSize::groups` and
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
+- `AsyncGpuReadback::request_buffer` runs
+  `ComputeBufferRegistry::request_readback`; `request_texture` runs
+  `acacia-gpu`'s `engine::request_render_texture_readback`. Both hand back
+  `acacia-gpu`'s `GpuReadbackRequest`.
 - Holds no state of its own: a value is a registry handle plus the
   registry's `DroppedHandles` list.
 
@@ -27,6 +31,7 @@ Package: `acacia-compute`. Zone: runtime.
 |---|---|
 | `compute_shader` | `ComputeShader` and its calls |
 | `compute_buffer` | `ComputeBuffer`: shape, `set_data`, and the handle `ComputeShader` binds |
+| `async_gpu_readback` | `AsyncGpuReadback`: buffer and render texture readback requests |
 | `error` | `ComputeShaderError` and `ComputeBufferError`, mapped from the `acacia-gpu` errors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -34,6 +39,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `ComputeShader`, `ComputeBuffer`: `self` methods that take the
   `ScriptCtx`, since each value carries the handle of its registry entry.
+- `AsyncGpuReadback`: associated functions, like the C# static class.
 - `ComputeShaderError`, `ComputeBufferError`: the step that failed; a
   missing resource names the resource.
 
@@ -44,7 +50,11 @@ Package: `acacia-compute`. Zone: runtime.
    `AssetHandle::asset`, which reads the payload through the asset seam.
 2. Parameter and binding calls write the registry entry. A dispatch is
    queued, never run: `GpuComputePlugin` runs the queue in `PreRender`.
-3. Dropping a value pushes its handle onto the registry's dropped list.
+3. A buffer readback uploads the buffer's pending data, submits the copy
+   and maps it on a worker thread. The script polls
+   `GpuReadbackRequest::done` on later frames, or waits in a
+   `BehaviorStep::until`, then reads the bytes.
+4. Dropping a value pushes its handle onto the registry's dropped list.
    `GpuComputePlugin` destroys those entries and their GPU objects in
    `ComputeRelease`, after `ComputeDispatch`, so a dispatch queued before
    the drop still runs.
@@ -58,17 +68,18 @@ Package: `acacia-compute`. Zone: runtime.
    plugin image runs the same calls as the host.
 2. A call that writes two resources takes them in one
    `ScriptCtx::resources_mut`: `ComputeShader::new` the registry and the
-   shader module store.
-3. The Rust twins have no blocking `ComputeBuffer.GetData`, and
-   `AsyncGpuReadback.Request(ComputeBuffer)` has no twin.
+   shader module store, `request_buffer` the buffer registry and the
+   `BufferStore`.
+3. No call waits for the GPU: the Rust twins have no blocking
+   `ComputeBuffer.GetData`, and a readback is polled.
 4. `ComputeShader.SetTexture` has no twin: a Rust `RuntimeTexture` is the
    registry's entry value and holds no handle to bind.
 5. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
 
 ## Dependencies
 
-- `acacia-gpu` (`compute`) for the registries, queue, checks and
-  `DroppedHandles`; `acacia-shader` (`compute`) for `Shader`,
+- `acacia-gpu` (`compute`) for the registries, queue, checks, readback
+  requests and `DroppedHandles`; `acacia-shader` (`compute`) for `Shader`,
   `ShaderVariantCache` and `engine::shader_compute_package`;
   `acacia-script-host` (`std`) for `ScriptCtx` and `AssetHandle`;
   `acacia-ecs` for the resource borrows. External: `glam`, `thiserror`.
@@ -83,15 +94,17 @@ None.
 
 ## Testing
 
-- `src/tests/compute_shader.rs` and `src/tests/compute_buffer.rs` run each
-  call in a `ScriptHarness` with the compute resources inserted. The
-  shader tests register a package without a shader module, so they need
-  no GPU.
+- `src/tests/compute_shader.rs`, `src/tests/compute_buffer.rs` and
+  `src/tests/async_gpu_readback.rs` run each call in a `ScriptHarness`
+  with the compute resources inserted. The shader tests register a
+  package without a shader module, so they need no GPU; a buffer
+  readback's GPU round trip is `acacia-gpu`'s `request_readback` test.
 - Steps: `breadth.acacia-compute`.
 
 ## Entry points
 
-- `script`: `ComputeShader`, `ComputeBuffer`, `ComputeShaderError` and
-  `ComputeBufferError`, re-exported by the `compute` module of `acacia`.
+- `script`: `ComputeShader`, `ComputeBuffer`, `AsyncGpuReadback`,
+  `ComputeShaderError` and `ComputeBufferError`, re-exported by the
+  `compute` module of `acacia`.
 - The host exposes the resources the calls name in `acacia-runtime`'s
   `build_resource_access_registry`.

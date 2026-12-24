@@ -1,8 +1,6 @@
 //! Script-facing API re-exports.
 
 #[cfg(feature = "compute")]
-pub use crate::AsyncGpuReadback;
-#[cfg(feature = "compute")]
 pub use crate::ComputeBufferType;
 #[cfg(feature = "compute")]
 pub use crate::GpuReadbackRequest;

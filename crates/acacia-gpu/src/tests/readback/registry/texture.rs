@@ -166,8 +166,8 @@ fn request_gpu_texture_reads_rgba8_and_rgba16f_textures() {
 }
 
 #[test]
-fn async_gpu_readback_request_texture_reads_render_texture_and_rejects_unbacked() {
-    use crate::readback::AsyncGpuReadback;
+fn render_texture_readback_reads_a_backed_render_texture_and_rejects_an_unbacked_one() {
+    use crate::engine::request_render_texture_readback;
     use crate::render_texture::RenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
@@ -175,7 +175,7 @@ fn async_gpu_readback_request_texture_reads_render_texture_and_rejects_unbacked(
     let mut rt_registry = RenderTextureRegistry::new();
     let unbacked_handle = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
     assert!(
-        AsyncGpuReadback::request_texture(rt_registry.get(unbacked_handle).unwrap()).is_none(),
+        request_render_texture_readback(rt_registry.get(unbacked_handle).unwrap()).is_none(),
         "render texture without GPU backing cannot submit readback"
     );
 
@@ -209,7 +209,7 @@ fn async_gpu_readback_request_texture_reads_render_texture_and_rejects_unbacked(
     )
     .unwrap();
 
-    let request = AsyncGpuReadback::request_texture(rt).expect("GPU-backed render texture starts readback");
+    let request = request_render_texture_readback(rt).expect("GPU-backed render texture starts readback");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));

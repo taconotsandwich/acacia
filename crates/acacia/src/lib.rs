@@ -105,8 +105,10 @@ pub use acacia_collections::script as collections;
 /// they come from, and asynchronous GPU readback.
 #[cfg(feature = "acacia-compute")]
 pub mod compute {
-    pub use acacia_compute::script::{ComputeBuffer, ComputeBufferError, ComputeShader, ComputeShaderError};
-    pub use acacia_gpu::script::{AsyncGpuReadback, ComputeBufferType, GpuReadbackRequest};
+    pub use acacia_compute::script::{
+        AsyncGpuReadback, ComputeBuffer, ComputeBufferError, ComputeShader, ComputeShaderError,
+    };
+    pub use acacia_gpu::script::{ComputeBufferType, GpuReadbackRequest};
     pub use acacia_shader::script::Shader;
 }
 
