@@ -24,8 +24,8 @@ Package: `acacia-editor`. Zone: tooling.
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names. It looks
   at the documents after each frame only until it has reported Ready.
 - Provides the native side of the shell: floating panel windows,
-  dialogs through `rfd`, dark window chrome, title and minimum size (in physical pixels, set again when
-  the scale factor changes), surface frames from the World Views, asset thumbnails as UI images, and the
+  dialogs through `rfd`, dark window chrome, title and window sizes (named in logical pixels, kept in
+  physical pixels at each window's scale), surface frames from the World Views, asset thumbnails as UI images, and the
   return to the launcher (`PlatformRequest::ReturnToLauncher` quits through
   the document workflow, focuses a running launcher when one holds its
   control socket, and otherwise starts the install's launcher once the
@@ -41,7 +41,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/opening.rs` | `Opening`: the startup project and its editor lock |
 | `src/services.rs`, `src/startup.rs`, `src/arguments.rs` | Service construction, startup reporting, command line |
 | `src/control.rs` | The control endpoint (Unix only) |
-| `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
+| `src/native_windows.rs`, `src/window_sizes.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/`. Every window's minimum size, set again when its scale factor changes, and the main window's opening size, the project's default size, asked for when it is first restored |
 | `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher; the UI's file inputs' file dialog (`serve_file_dialogs`) |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI; a session told to close asks the UI to quit, as Exit does |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, editor DOM presentation endpoint (binding `acacia_ui_ffi::bind_dom_fallback` on the session thread), editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |
@@ -124,7 +124,7 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: arguments, asset images, chrome, the editor driver, editor UI documents, native dialogs
-  and windows, taking the project, session presentation, startup reporting and surfaces. Other crates'
+  and windows, taking the project, session presentation, startup reporting, surfaces and window sizes. Other crates'
   tests include the editor driver by path; it routes menu shortcuts with Control as the primary
   modifier on every host, so their results do not depend on the host.
 - `tests/integration/`: play overlay, photometric exposure and texture sources.

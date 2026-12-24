@@ -1,18 +1,21 @@
+use acacia_app::PlayerSettings;
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowState, WindowTheme, Windows};
 
+use crate::window_sizes::{self, LogicalSizes};
+
 #[derive(Default)]
 struct DocumentChrome {
     current: Option<(String, bool)>,
-    /// The main window's scale factor when its minimum size was last set.
-    min_size_scale: Option<f64>,
 }
 impl Resource for DocumentChrome {}
 
 pub fn install(app: &mut acacia_app::App) {
     app.add_resource(DocumentChrome::default());
+    let sizes = main_window_sizes(&app.world);
+    window_sizes::track(&mut app.world, PRIMARY_WINDOW_ID, sizes);
     let (title, _) = document_chrome(&app.world);
     if let Some(window) = app.world.get_resource_mut::<WindowState>() {
         window.title = title.clone();
@@ -34,6 +37,19 @@ const DEFAULT_UNTITLED_WORLD_PATH: &str = "assets/worlds/untitled.acacia";
 
 /// The smallest the editor's main window can be made, in logical pixels.
 const MIN_LOGICAL_SIZE: [u32; 2] = [1100, 720];
+
+/// The main window's sizes in logical pixels: its minimum, and for its
+/// opening size the default size of the editor's own project. The window is
+/// created at that size in physical pixels, so it is asked for again at the
+/// window's scale.
+fn main_window_sizes(world: &World) -> LogicalSizes {
+    LogicalSizes {
+        min: MIN_LOGICAL_SIZE,
+        opening: world
+            .get_resource::<PlayerSettings>()
+            .map(|player| [player.default_width, player.default_height]),
+    }
+}
 
 fn window_title(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
     let project = snapshot.project_name.trim();
@@ -71,7 +87,6 @@ fn document_chrome(world: &World) -> (String, bool) {
 }
 
 fn sync(world: &mut World) {
-    keep_min_size(world);
     let current = document_chrome(world);
     if world.resource::<DocumentChrome>().current.as_ref() == Some(&current) {
         return;
@@ -80,26 +95,6 @@ fn sync(world: &mut World) {
     commands.set_title(&current.0);
     commands.set_document_edited_for(PRIMARY_WINDOW_ID, current.1);
     world.resource_mut::<DocumentChrome>().current = Some(current);
-}
-
-/// Keep the main window no smaller than [`MIN_LOGICAL_SIZE`]: a window's
-/// minimum size is in physical pixels, so it is set again whenever the
-/// window's scale factor changes.
-fn keep_min_size(world: &mut World) {
-    let Some(scale) = world.get_resource::<WindowState>().map(|state| state.scale_factor) else {
-        return;
-    };
-    if world.resource::<DocumentChrome>().min_size_scale == Some(scale) {
-        return;
-    }
-    world.resource_mut::<DocumentChrome>().min_size_scale = Some(scale);
-    world
-        .resource_mut::<WindowCommands>()
-        .set_min_size_for(PRIMARY_WINDOW_ID, Some(physical_min_size(scale)));
-}
-
-fn physical_min_size(scale_factor: f64) -> [u32; 2] {
-    MIN_LOGICAL_SIZE.map(|side| (f64::from(side) * scale_factor).round() as u32)
 }
 
 #[cfg(test)]

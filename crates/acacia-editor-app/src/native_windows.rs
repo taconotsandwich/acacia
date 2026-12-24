@@ -252,20 +252,22 @@ const FLOATING_MIN_SIZE: [u32; 2] = [320, 240];
 /// pixels on each axis.
 const FLOATING_OFFSET: f64 = 72.0;
 
-/// Opens the native window of a floating panel: at the panel's opening size, a
-/// little below and right of the main window, and no smaller than its minimum
-/// at the main window's scale, the one the panel opens beside.
+/// Opens the native window of a floating panel: at the panel's opening size
+/// and a little below and right of the main window, both at the scale of the
+/// main window, the one the panel opens beside, and no smaller than its
+/// minimum at whatever scale the panel's own window has.
 fn open_floating_window(world: &mut World, title: &str) -> WindowId {
+    let windows = world.resource_mut::<Windows>();
+    let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
+    let [width, height] = crate::window_sizes::physical(FLOATING_SIZE, scale);
     let descriptor = WindowDescriptor {
         title: title.to_string(),
-        width: FLOATING_SIZE[0],
-        height: FLOATING_SIZE[1],
+        width,
+        height,
         decorations: true,
         theme: acacia_window::WindowTheme::Dark,
         ..Default::default()
     };
-    let windows = world.resource_mut::<Windows>();
-    let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
     let origin = windows.primary().and_then(|main| {
         let offset = (FLOATING_OFFSET * scale).round() as i32;
         main.desktop_origin.map(|[x, y]| [x + offset, y + offset])
@@ -273,11 +275,15 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
     let id = windows.create(&descriptor);
     if let Some(state) = windows.get_mut(id) {
         state.desktop_origin = origin;
+        // The scale the window was sized at, until the platform gives its own.
+        state.scale_factor = scale;
     }
-    let commands = world.resource_mut::<WindowCommands>();
-    commands.create_for(id, descriptor);
-    let min_size = FLOATING_MIN_SIZE.map(|side| (f64::from(side) * scale).round() as u32);
-    commands.set_min_size_for(id, Some(min_size));
+    world.resource_mut::<WindowCommands>().create_for(id, descriptor);
+    let sizes = crate::window_sizes::LogicalSizes {
+        min: FLOATING_MIN_SIZE,
+        opening: None,
+    };
+    crate::window_sizes::track(world, id, sizes);
     id
 }
 

@@ -32,28 +32,26 @@ fn window_title_handles_no_project_no_world_unsaved_world_and_saved_world() {
 }
 
 #[test]
-fn the_main_windows_minimum_size_follows_its_scale_factor() {
-    use acacia_window::WindowCommand;
-
+fn the_main_window_takes_the_editors_minimum_and_its_projects_default_size() {
     let mut world = World::new();
-    world.insert_resource(DocumentChrome::default());
-    world.insert_resource(WindowState {
-        scale_factor: 2.0,
-        ..WindowState::default()
-    });
-    world.insert_resource(WindowCommands::default());
-    let min_size = |size| WindowCommand::SetMinSize {
-        id: PRIMARY_WINDOW_ID,
-        size: Some(size),
-    };
-
-    keep_min_size(&mut world);
-    keep_min_size(&mut world);
-    world.resource_mut::<WindowState>().scale_factor = 1.5;
-    keep_min_size(&mut world);
-
     assert_eq!(
-        world.resource::<WindowCommands>().queue,
-        [min_size([2200, 1440]), min_size([1650, 1080])]
+        main_window_sizes(&world),
+        LogicalSizes {
+            min: [1100, 720],
+            opening: None,
+        }
+    );
+
+    world.insert_resource(PlayerSettings {
+        default_width: 1280,
+        default_height: 800,
+        ..PlayerSettings::default()
+    });
+    assert_eq!(
+        main_window_sizes(&world),
+        LogicalSizes {
+            min: [1100, 720],
+            opening: Some([1280, 800]),
+        }
     );
 }
