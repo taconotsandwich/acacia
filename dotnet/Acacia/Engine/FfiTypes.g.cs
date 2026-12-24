@@ -1802,6 +1802,17 @@ internal struct InputRebindState
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiInputProcessorOverrides
+{
+    public float ScaleX;
+    public float ScaleY;
+    public float Deadzone;
+    public byte InvertX;
+    public byte InvertY;
+    public byte HasDeadzone;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiInputTriggerEffect
 {
     public byte Kind;

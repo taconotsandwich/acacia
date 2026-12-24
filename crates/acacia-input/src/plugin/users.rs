@@ -4,23 +4,17 @@ use crate::users::{InputUserError, UserState};
 use crate::{FrameInput, InputDeviceId, InputUser};
 
 impl InputState {
-    /// Clears play-owned users, pairings and overrides when play ends, not on reload.
+    /// Clears play-owned users, pairings, overrides and the rumble setting when
+    /// play ends, not on reload.
     pub fn end_play(&mut self) {
-        let devices = self
-            .users
-            .iter()
-            .flat_map(|(_, state)| state.paired_devices())
-            .collect::<Vec<_>>();
-        for device in devices {
-            self.providers.stop_haptics(device);
-        }
+        self.stop_all_haptics();
+        self.rumble = Default::default();
         self.users.end_play();
         self.scheme_event_cursor = self.frame;
         self.engine_scheme_cursor = self.frame;
         self.published_device_frame = None;
         self.published_action_frame = None;
         self.fixed_readers.clear();
-        self.playing_curves.clear();
         self.pending_rebind_finished.clear();
         self.pending_unpaired_device_uses.clear();
         self.pending_device_changes.clear();

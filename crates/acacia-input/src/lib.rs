@@ -164,7 +164,7 @@ pub mod users;
 pub use users::InputUserError;
 
 #[cfg(feature = "action-maps")]
-pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};
+pub use rebind::{BindingError, InputBindingSlot, InputCompositePart, InputProcessorOverrides};
 
 #[cfg(feature = "action-maps")]
 pub use rebind::{InputRebind, InputRebindFinished, InputRebindOptions};

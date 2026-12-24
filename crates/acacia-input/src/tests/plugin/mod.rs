@@ -111,6 +111,8 @@ include!("unpaired.rs");
 
 include!("overrides.rs");
 
+include!("processor_overrides.rs");
+
 include!("rebinding.rs");
 
 include!("rebinding_aliases.rs");

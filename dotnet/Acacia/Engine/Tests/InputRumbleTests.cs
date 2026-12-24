@@ -52,6 +52,33 @@ public sealed class InputRumbleTests : IDisposable
     }
 
     [Fact]
+    public void TheRumbleSettingScalesEveryRumbleAndSilencesItWhileOff()
+    {
+        var user = Input.Input.PrimaryUser;
+        user.Pair(Input.Input.Devices[0]);
+        Assert.True(Input.Input.RumbleEnabled);
+        Assert.Equal(1f, Input.Input.RumbleStrength);
+        foreach (float invalid in new[] { -0.25f, 1.5f, float.NaN })
+            Assert.Throws<ArgumentOutOfRangeException>(() => Input.Input.RumbleStrength = invalid);
+        Input.Input.RumbleStrength = 0.5f;
+        Assert.Equal(0.5f, Input.Input.RumbleStrength);
+        user.Rumble(1, 0.5f, TimeSpan.FromMilliseconds(500));
+        Assert.Equal(new Call(7, 0.5f, 0.25f, 0.5f, false), Calls()[^1]);
+
+        Input.Input.RumbleEnabled = false;
+        Assert.False(Input.Input.RumbleEnabled);
+        Assert.True(Calls()[^1].Stopped);
+        int stopped = Calls().Length;
+        user.Rumble(1, 1, TimeSpan.FromSeconds(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(2, 0, TimeSpan.Zero));
+        Assert.Equal(stopped, Calls().Length);
+
+        Input.Input.RumbleEnabled = true;
+        user.Rumble(1, 1, TimeSpan.FromSeconds(1));
+        Assert.Equal(new Call(7, 0.5f, 0.5f, 1f, false), Calls()[^1]);
+    }
+
+    [Fact]
     public void RumbleValidatesArgumentsBeforeReachingTheProvider()
     {
         var user = Input.Input.PrimaryUser;

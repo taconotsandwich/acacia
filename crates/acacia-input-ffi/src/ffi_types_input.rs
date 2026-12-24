@@ -186,6 +186,17 @@ pub struct FfiInputRebindState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputProcessorOverrides {
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub deadzone: f32,
+    pub invert_x: u8,
+    pub invert_y: u8,
+    pub has_deadzone: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiInputTriggerEffect {
     pub kind: u8,
     pub start: f32,

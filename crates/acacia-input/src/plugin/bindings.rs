@@ -1,7 +1,7 @@
 use super::InputState;
 use crate::rebind::parts;
 use crate::rebind::slots::{BindingIdentity, BindingSlotKey, bindings_for_action, find_binding};
-use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart};
+use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, InputProcessorOverrides};
 use crate::{ActionId, InputUser};
 
 impl InputState {
@@ -159,6 +159,40 @@ impl InputState {
 
     pub fn reset_all_bindings(&mut self, user: InputUser) -> Result<(), BindingError> {
         self.user_mut(user)?.binding_overrides.clear();
+        Ok(())
+    }
+
+    /// The processor overrides `user` holds for `action`, or the defaults.
+    pub fn processor_overrides(
+        &self,
+        user: InputUser,
+        action: ActionId,
+    ) -> Result<InputProcessorOverrides, BindingError> {
+        let state = self.user(user)?;
+        let key = self.action_key(action).ok_or(BindingError::UnknownAction)?;
+        Ok(state
+            .binding_overrides
+            .processors(action)
+            .filter(|entry| entry.action_key == key)
+            .map_or_else(InputProcessorOverrides::default, |entry| entry.overrides))
+    }
+
+    /// Sets the processor overrides `user` holds for `action`, from the next
+    /// input frame; the defaults remove them.
+    pub fn set_processor_overrides(
+        &mut self,
+        user: InputUser,
+        action: ActionId,
+        overrides: InputProcessorOverrides,
+    ) -> Result<(), BindingError> {
+        self.user(user)?;
+        let key = self.action_key(action).ok_or(BindingError::UnknownAction)?.to_owned();
+        if !overrides.fits() {
+            return Err(BindingError::InvalidProcessorOverrides);
+        }
+        self.user_mut(user)?
+            .binding_overrides
+            .set_processors(action, key, overrides);
         Ok(())
     }
 

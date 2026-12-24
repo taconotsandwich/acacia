@@ -215,3 +215,53 @@ fn rumble_curves_cross_as_keys_and_play_at_each_poll() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn the_rumble_setting_crosses_as_a_flag_byte_and_a_strength() {
+    let mut world = world_with_a_paired_pad();
+    enter_world(&mut world, |_| {
+        let mut enabled = 9u8;
+        let mut strength = -1.0f32;
+        assert_eq!(acacia_input_rumble_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(
+            acacia_input_rumble_get_strength(Out::from(&mut strength)),
+            StatusCode::Ok
+        );
+        assert_eq!((enabled, strength), (1, 1.0));
+        assert_eq!(
+            acacia_input_rumble_get_enabled(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_input_rumble_get_strength(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_input_rumble_set_strength(1.5), StatusCode::InvalidArgument);
+        assert_eq!(acacia_input_rumble_set_strength(f32::NAN), StatusCode::InvalidArgument);
+        assert_eq!(acacia_input_rumble_set_enabled(2), StatusCode::InvalidArgument);
+
+        assert_eq!(acacia_input_rumble_set_strength(0.5), StatusCode::Ok);
+        assert_eq!(acacia_input_user_rumble_triggers(0, 0.5, 1.0, 0.25), StatusCode::Ok);
+        assert_eq!(acacia_input_rumble_set_enabled(0), StatusCode::Ok);
+        assert_eq!(acacia_input_user_rumble_triggers(0, 0.5, 1.0, 0.25), StatusCode::Ok);
+        assert_eq!(acacia_input_rumble_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(
+            acacia_input_rumble_get_strength(Out::from(&mut strength)),
+            StatusCode::Ok
+        );
+        assert_eq!((enabled, strength), (0, 0.5));
+        let log = haptics_log();
+        let calls = log.as_array().expect("a list of calls");
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0]["Output"], serde_json::json!("Triggers"));
+        assert_eq!(
+            (calls[0]["Low"].as_f64(), calls[0]["High"].as_f64()),
+            (Some(0.25), Some(0.5))
+        );
+        assert_eq!(calls[1]["Stopped"], serde_json::json!(true));
+        assert_eq!(acacia_input_rumble_set_enabled(1), StatusCode::Ok);
+        assert_eq!(acacia_input_rumble_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(enabled, 1);
+    })
+    .expect("no world is bound");
+}

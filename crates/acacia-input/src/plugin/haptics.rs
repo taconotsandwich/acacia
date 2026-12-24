@@ -18,6 +18,52 @@ pub enum InputRumbleError {
     InvalidColor,
 }
 
+/// The game's rumble setting, for every user: whether motors, motor curves,
+/// trigger motors and trigger effects reach the devices, and the fraction
+/// their intensities and strengths are multiplied by.
+pub(super) struct RumbleSetting {
+    enabled: bool,
+    strength: f32,
+}
+
+impl Default for RumbleSetting {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            strength: 1.0,
+        }
+    }
+}
+
+/// `effect` with its strength or amplitude multiplied by `strength`.
+fn scaled_effect(effect: InputTriggerEffect, strength: f32) -> InputTriggerEffect {
+    match effect {
+        InputTriggerEffect::Off => InputTriggerEffect::Off,
+        InputTriggerEffect::Resistance { start, strength: push } => InputTriggerEffect::Resistance {
+            start,
+            strength: push * strength,
+        },
+        InputTriggerEffect::Weapon {
+            start,
+            end,
+            strength: push,
+        } => InputTriggerEffect::Weapon {
+            start,
+            end,
+            strength: push * strength,
+        },
+        InputTriggerEffect::Vibration {
+            start,
+            amplitude,
+            frequency,
+        } => InputTriggerEffect::Vibration {
+            start,
+            amplitude: amplitude * strength,
+            frequency,
+        },
+    }
+}
+
 /// The motor curves one user's devices play, timed in seconds from when they
 /// started.
 pub(super) struct RumbleCurves {
@@ -78,16 +124,68 @@ impl InputState {
         Ok(self.user(user)?.paired_devices().collect())
     }
 
+    /// The devices of `user` that rumble reaches: none while it is off.
+    fn rumble_devices(&self, user: InputUser) -> Result<Vec<InputDeviceId>, InputUserError> {
+        let mut devices = self.haptic_devices(user)?;
+        if !self.rumble.enabled {
+            devices.clear();
+        }
+        Ok(devices)
+    }
+
+    pub fn rumble_enabled(&self) -> bool {
+        self.rumble.enabled
+    }
+
+    /// Turns rumble on or off for every user; off stops every haptic output
+    /// of every held device and ends every motor curve.
+    pub fn set_rumble_enabled(&mut self, enabled: bool) {
+        self.rumble.enabled = enabled;
+        if !enabled {
+            self.stop_all_haptics();
+        }
+    }
+
+    pub fn rumble_strength(&self) -> f32 {
+        self.rumble.strength
+    }
+
+    /// Sets the fraction, 0 to 1, that later motor, trigger motor and trigger
+    /// effect calls and the playing motor curves' samples are multiplied by.
+    pub fn set_rumble_strength(&mut self, strength: f32) -> Result<(), InputRumbleError> {
+        if !unit(strength) {
+            return Err(InputRumbleError::InvalidIntensity);
+        }
+        self.rumble.strength = strength;
+        Ok(())
+    }
+
+    /// Stops every haptic output of every device a user holds and ends every
+    /// motor curve.
+    pub(super) fn stop_all_haptics(&mut self) {
+        let devices = self
+            .users
+            .iter()
+            .flat_map(|(_, state)| state.paired_devices())
+            .collect::<Vec<_>>();
+        for device in devices {
+            self.providers.stop_haptics(device);
+        }
+        self.playing_curves.clear();
+    }
+
     /// Rumbles the low- and high-frequency motors of every device `user`
     /// holds, ending any motor curves the user plays.
     pub fn rumble(&mut self, user: InputUser, low: f32, high: f32, duration: Duration) -> Result<(), InputRumbleError> {
-        let devices = self.haptic_devices(user)?;
+        let devices = self.rumble_devices(user)?;
         if !unit(low) || !unit(high) {
             return Err(InputRumbleError::InvalidIntensity);
         }
         self.end_rumble_curves(user);
+        let strength = self.rumble.strength;
         for device in devices {
-            self.providers.set_haptics(device, low, high, duration.as_secs_f32());
+            self.providers
+                .set_haptics(device, low * strength, high * strength, duration.as_secs_f32());
         }
         Ok(())
     }
@@ -111,20 +209,22 @@ impl InputState {
         right: f32,
         duration: Duration,
     ) -> Result<(), InputRumbleError> {
-        let devices = self.haptic_devices(user)?;
+        let devices = self.rumble_devices(user)?;
         if !unit(left) || !unit(right) {
             return Err(InputRumbleError::InvalidIntensity);
         }
+        let strength = self.rumble.strength;
         for device in devices {
             self.providers
-                .set_trigger_haptics(device, left, right, duration.as_secs_f32());
+                .set_trigger_haptics(device, left * strength, right * strength, duration.as_secs_f32());
         }
         Ok(())
     }
 
     /// Plays `low` and `high` on the low- and high-frequency motors of every
     /// device `user` holds, each curve's time in seconds from now, until
-    /// both reach their last key. A later rumble or stop ends them.
+    /// both reach their last key. A later rumble or stop ends them; while
+    /// rumble is off they do not play.
     pub fn rumble_curves(
         &mut self,
         user: InputUser,
@@ -141,7 +241,7 @@ impl InputState {
             high: high.clone(),
             elapsed: 0.0,
         };
-        if self.send_rumble_curves(&curves) {
+        if self.rumble.enabled && self.send_rumble_curves(&curves) {
             self.playing_curves.push(curves);
         }
         Ok(())
@@ -154,10 +254,11 @@ impl InputState {
         trigger: GamepadTrigger,
         effect: InputTriggerEffect,
     ) -> Result<(), InputRumbleError> {
-        let devices = self.haptic_devices(user)?;
+        let devices = self.rumble_devices(user)?;
         if !effect_fits(effect) {
             return Err(InputRumbleError::InvalidTriggerEffect);
         }
+        let effect = scaled_effect(effect, self.rumble.strength);
         for device in devices {
             self.providers.set_trigger_effect(device, trigger, effect);
         }
@@ -202,9 +303,11 @@ impl InputState {
         };
         let left = curves.end() - curves.elapsed;
         let (low, high) = curves.intensities();
+        let strength = self.rumble.strength;
         for device in devices {
             if left > 0.0 {
-                self.providers.set_haptics(device, low, high, left);
+                self.providers
+                    .set_haptics(device, low * strength, high * strength, left);
             } else {
                 self.providers.stop_haptics(device);
             }

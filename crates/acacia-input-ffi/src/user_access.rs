@@ -3,7 +3,7 @@ use acacia_input::{InputUser, users::UserState};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-fn user_handle(input: &InputState, index: i32) -> Result<InputUser, StatusCode> {
+pub(super) fn user_handle(input: &InputState, index: i32) -> Result<InputUser, StatusCode> {
     u32::try_from(index)
         .ok()
         .and_then(|index| input.user_at(index))

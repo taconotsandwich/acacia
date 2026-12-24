@@ -21,6 +21,8 @@ pub use crate::InputContext;
 #[cfg(feature = "action-maps")]
 pub use crate::InputOverrideIssue;
 #[cfg(feature = "action-maps")]
+pub use crate::InputProcessorOverrides;
+#[cfg(feature = "action-maps")]
 pub use crate::InputRebind;
 #[cfg(feature = "action-maps")]
 pub use crate::InputRebindOptions;

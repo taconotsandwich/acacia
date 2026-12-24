@@ -209,6 +209,8 @@ mod providers;
 
 mod haptics;
 
+mod processor_overrides;
+
 mod buffers;
 
 mod data_assets;

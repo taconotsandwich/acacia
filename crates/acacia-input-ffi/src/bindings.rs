@@ -4,6 +4,7 @@ use super::names::{intern, name};
 use crate::ffi_types::FfiInputBindingKey;
 #[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiInputBindingState;
+use crate::ffi_types::FfiInputProcessorOverrides;
 #[cfg(not(feature = "input-maps"))]
 use crate::ffi_types::{FfiInputBindingKey, FfiInputBindingState};
 #[cfg(feature = "input-maps")]
@@ -13,7 +14,7 @@ use acacia_ffi_abi::{In, Out};
 #[cfg(feature = "input-maps")]
 use acacia_input::engine::InputState;
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart};
+use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputProcessorOverrides};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
@@ -273,6 +274,80 @@ pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
         crate::with_input_maps!((user_index), StatusCode::Unsupported, {
             super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
                 .unwrap_or_else(|status| status)
+        })
+    })
+}
+
+/// The overrides as C# reads them: each flag a 0 or 1 byte, and a dead
+/// zone of 0 behind `has_deadzone` 0 when there is none.
+#[cfg(feature = "input-maps")]
+fn ffi_processor_overrides(overrides: InputProcessorOverrides) -> FfiInputProcessorOverrides {
+    FfiInputProcessorOverrides {
+        scale_x: overrides.scale.x,
+        scale_y: overrides.scale.y,
+        deadzone: overrides.deadzone.unwrap_or(0.0),
+        invert_x: u8::from(overrides.invert_x),
+        invert_y: u8::from(overrides.invert_y),
+        has_deadzone: u8::from(overrides.deadzone.is_some()),
+    }
+}
+
+/// The overrides C# passed, or `None` for a flag byte other than 0 or 1.
+#[cfg(feature = "input-maps")]
+fn processor_overrides(overrides: FfiInputProcessorOverrides) -> Option<InputProcessorOverrides> {
+    let flag = |byte: u8| match byte {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    };
+    Some(InputProcessorOverrides {
+        scale: [overrides.scale_x, overrides.scale_y].into(),
+        invert_x: flag(overrides.invert_x)?,
+        invert_y: flag(overrides.invert_y)?,
+        deadzone: flag(overrides.has_deadzone)?.then_some(overrides.deadzone),
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_processor_overrides_get(
+    user_index: i32,
+    action_id: u64,
+    out_overrides: Out<'_, FfiInputProcessorOverrides>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, out_overrides), StatusCode::Unsupported, {
+            if out_overrides.is_null() {
+                return report("out_overrides", ArgError::Null { len: None });
+            }
+            crate::read_input(|input| match super::user_access::user_handle(input, user_index) {
+                Ok(user) => status(input.processor_overrides(user, ActionId(action_id)).map(|overrides| {
+                    out_overrides.write(ffi_processor_overrides(overrides));
+                })),
+                Err(status) => status,
+            })
+            .unwrap_or(StatusCode::InternalError)
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_processor_overrides_set(
+    user_index: i32,
+    action_id: u64,
+    overrides: FfiInputProcessorOverrides,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, overrides), StatusCode::Unsupported, {
+            let Some(overrides) = processor_overrides(overrides) else {
+                set_last_error("processor override flags must be 0 or 1");
+                return StatusCode::InvalidArgument;
+            };
+            super::user_access::write_user(user_index, |input, user| {
+                status(input.set_processor_overrides(user, ActionId(action_id), overrides))
+            })
+            .unwrap_or_else(|status| status)
         })
     })
 }

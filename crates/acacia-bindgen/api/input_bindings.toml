@@ -59,6 +59,21 @@ fields = [
     { name = "swapped", type = "InputBindingKey" },
 ]
 
+[[types]]
+name = "InputProcessorOverrides"
+kind = "struct"
+generate_ffi = true
+rust_module = "input"
+csharp_name = "FfiInputProcessorOverrides"
+fields = [
+    { name = "scale_x", type = "f32" },
+    { name = "scale_y", type = "f32" },
+    { name = "deadzone", type = "f32" },
+    { name = "invert_x", type = "u8" },
+    { name = "invert_y", type = "u8" },
+    { name = "has_deadzone", type = "u8" },
+]
+
 [[functions]]
 name = "acacia_input_binding_count"
 returns = "i32"
@@ -119,6 +134,24 @@ params = [
     { name = "key", type = "*const InputBindingKey" },
     { name = "path", type = "u32" },
     { name = "out_key", type = "*mut InputBindingKey" },
+]
+
+[[functions]]
+name = "acacia_input_processor_overrides_get"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "action_id", type = "u64" },
+    { name = "out_overrides", type = "*mut InputProcessorOverrides" },
+]
+
+[[functions]]
+name = "acacia_input_processor_overrides_set"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "action_id", type = "u64" },
+    { name = "overrides", type = "InputProcessorOverrides" },
 ]
 
 [[functions]]

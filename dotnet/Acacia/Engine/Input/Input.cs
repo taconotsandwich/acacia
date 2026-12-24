@@ -299,6 +299,51 @@ public static partial class Input
         }
     }
 
+    /// <summary>
+    /// Whether rumble reaches any device, for every user: the game's rumble setting. Off, every
+    /// motor, motor curve, trigger motor and trigger effect call still checks its arguments but
+    /// reaches no device, and turning it off stops what plays. On until a script turns it off;
+    /// play's end turns it on again.
+    /// </summary>
+    public static unsafe bool RumbleEnabled
+    {
+        get
+        {
+            byte enabled = 0;
+            RequireRumbleSetting(NativeMethods.acacia_input_rumble_get_enabled((IntPtr)(&enabled)));
+            return enabled != 0;
+        }
+        set => RequireRumbleSetting(NativeMethods.acacia_input_rumble_set_enabled(value ? (byte)1 : (byte)0));
+    }
+
+    /// <summary>
+    /// The fraction, 0 to 1, that every user's motor, motor curve, trigger motor and trigger effect
+    /// strengths are multiplied by: later calls, and the playing motor curves' next samples. 1 until
+    /// set; play's end restores it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not between 0 and 1.</exception>
+    public static unsafe float RumbleStrength
+    {
+        get
+        {
+            float strength = 0;
+            RequireRumbleSetting(NativeMethods.acacia_input_rumble_get_strength((IntPtr)(&strength)));
+            return strength;
+        }
+        set
+        {
+            if (!float.IsFinite(value) || value is < 0 or > 1)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            RequireRumbleSetting(NativeMethods.acacia_input_rumble_set_strength(value));
+        }
+    }
+
+    private static void RequireRumbleSetting(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input rumble setting failed", status));
+    }
+
     public static InputUser AddUser()
     {
         int index = NativeMethods.acacia_input_add_user();

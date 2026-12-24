@@ -169,7 +169,7 @@ mod bindings;
 pub use bindings::{
     acacia_input_binding_conflict, acacia_input_binding_count, acacia_input_binding_get_state,
     acacia_input_binding_override, acacia_input_binding_reset, acacia_input_binding_resolve,
-    acacia_input_bindings_reset,
+    acacia_input_bindings_reset, acacia_input_processor_overrides_get, acacia_input_processor_overrides_set,
 };
 
 mod binding_overrides;
@@ -185,8 +185,10 @@ pub use binding_display::{acacia_input_binding_glyph, acacia_input_device_displa
 
 mod haptics;
 pub use haptics::{
-    acacia_input_user_rumble, acacia_input_user_rumble_curves, acacia_input_user_rumble_triggers,
-    acacia_input_user_set_light_bar_color, acacia_input_user_set_trigger_effect, acacia_input_user_stop_rumble,
+    acacia_input_rumble_get_enabled, acacia_input_rumble_get_strength, acacia_input_rumble_set_enabled,
+    acacia_input_rumble_set_strength, acacia_input_user_rumble, acacia_input_user_rumble_curves,
+    acacia_input_user_rumble_triggers, acacia_input_user_set_light_bar_color, acacia_input_user_set_trigger_effect,
+    acacia_input_user_stop_rumble,
 };
 mod test_haptics;
 pub use test_haptics::acacia_input_test_world_haptics;
@@ -259,6 +261,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_binding_reset,
         acacia_input_bindings_reset,
         acacia_input_binding_conflict,
+        acacia_input_processor_overrides_get,
+        acacia_input_processor_overrides_set,
         acacia_input_push_context,
         acacia_input_pop_context,
         acacia_input_context_is_active,
@@ -292,6 +296,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_user_rumble_curves,
         acacia_input_user_set_trigger_effect,
         acacia_input_user_set_light_bar_color,
+        acacia_input_rumble_get_enabled,
+        acacia_input_rumble_set_enabled,
+        acacia_input_rumble_get_strength,
+        acacia_input_rumble_set_strength,
         acacia_input_intern_name,
         acacia_input_interned_name,
         acacia_input_layout_base,
