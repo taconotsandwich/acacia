@@ -219,8 +219,7 @@ impl RuntimePlayBackend {
             // `settings/project/*.acaciadata` picks the edits up at play start. This
             // publishes registered tags, separate render and physics layer names,
             // collision presets, input action maps, and physics configuration.
-            let settings = acacia_app::load_authored_runtime_settings(&mut app.world, project_root)
-                .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))?;
+            let settings = project_config::load_settings(&mut app, project_root, self.role)?;
             // The packages start here, as they do in the built player: the
             // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.

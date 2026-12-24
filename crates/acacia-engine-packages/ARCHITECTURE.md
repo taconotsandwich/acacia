@@ -99,9 +99,9 @@ Package entries select input independently of settings authoring.
 6. Server runtime features are opt-in per package
    (`server_runtime_features`), so a presentation package does not reach
    a dedicated server; `managed-server-headlessness` checks the resolved
-   graphs. `settings_providers` names the settings keys a package's
-   plugins register, and `asset_types` the asset types its loaders read;
-   a build stages or packs one only for a role running a package that lists it.
+   graphs. `settings_providers` names the settings keys a package's plugins register: builds
+   and Play leave out a file none of the role's packages reads (`engine_packages_read_settings`).
+   `asset_types` names those its loaders read, packed only for a role running such a package.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.

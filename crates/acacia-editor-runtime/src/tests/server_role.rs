@@ -130,7 +130,7 @@ fn a_client_refuses_by_name_a_package_both_roles_run() {
 fn a_presenting_player_runs_the_client_packages() {
     let project = project_with(&["acacia-http-server", "acacia-networking"]);
     assert_eq!(
-        project_config::engine_packages(project.path()).unwrap(),
+        project_config::engine_packages(project.path(), RuntimeRole::Client).unwrap(),
         ["acacia-core", "acacia-http", "acacia-networking"]
     );
 }
@@ -343,6 +343,70 @@ fn a_server_session_has_no_window_graphics_audio_or_input() {
     assert_eq!(window_resources(server.play_session().unwrap().world()), [""; 0]);
     assert_eq!(node_y(&server.snapshot().unwrap()), 1.0);
     server.exit().unwrap();
+}
+
+/// Input, audio and render settings, whose providers only packages register
+/// that no server runs.
+fn write_package_settings(project: &Path) {
+    for file in ["input", "audio_mixer", "render_pipeline"] {
+        write_test_setting(project, &format!("settings/project/{file}.acaciadata"), "");
+    }
+}
+
+/// A project's settings files are there for all its games, so a server starts
+/// beside the ones only its clients read, as a built server does.
+#[test]
+fn a_server_session_starts_beside_the_settings_only_clients_read() {
+    let project = project_with(&["acacia-audio", "acacia-input", "acacia-rendering"]);
+    write_package_settings(project.path());
+    write_test_setting(
+        project.path(),
+        "settings/player/player.acaciadata",
+        "target_frame_rate = 30\n",
+    );
+    let mut server = RuntimePlayBackend::new_server(&["acacia-core"]);
+    server
+        .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
+        .unwrap();
+    assert_eq!(server.target_frame_rate(), Some(30));
+    server.exit().unwrap();
+}
+
+/// The files of a package the project no longer enables stay behind, and a
+/// built player leaves them out.
+#[test]
+fn a_session_of_either_role_starts_beside_the_settings_of_a_disabled_package() {
+    let project = project_with(&[]);
+    write_package_settings(project.path());
+    for mut backend in [
+        RuntimePlayBackend::new(&[]),
+        RuntimePlayBackend::new_server(&["acacia-core"]),
+    ] {
+        backend
+            .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
+            .unwrap();
+        backend.exit().unwrap();
+    }
+}
+
+/// A file no engine package knows may be one a project's own plugin registers
+/// a provider for, so a session without the provider refuses it.
+#[test]
+fn a_session_of_either_role_refuses_settings_nothing_provides() {
+    let project = project_with(&[]);
+    write_test_setting(project.path(), "settings/project/unowned.acaciadata", "value = 1\n");
+    for mut backend in [
+        RuntimePlayBackend::new(&[]),
+        RuntimePlayBackend::new_server(&["acacia-core"]),
+    ] {
+        let error = backend
+            .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
+            .expect_err("settings without a provider refuse the start");
+        assert_eq!(
+            error.to_string(),
+            "failed to load settings: Cannot load settings 'unowned': no registered settings provider owns that key"
+        );
+    }
 }
 
 /// The same checks find the window of a client's session.

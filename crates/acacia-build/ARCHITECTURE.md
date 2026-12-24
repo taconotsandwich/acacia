@@ -108,7 +108,7 @@ optionally measure the bundle. The import service shuts down after node packing.
 8. App-host test builds and managed importer builds compile project scripts with
    the editor-flavor settings and reference `Acacia.Editor.dll`. Test builds'
    assembly list and weaver outputs use the editor paths from `acacia-paths`.
-9. A key in a package's `settings_providers` stages only if it ships.
+9. A settings file stages only if `acacia_engine_packages::engine_packages_read_settings` says the role's packages read it.
 
 ## Dependencies
 

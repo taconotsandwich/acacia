@@ -65,8 +65,8 @@ pub struct EnginePackageSpec {
     /// inheriting their ordinary runtime features.
     pub server_runtime_features: &'static [&'static str],
     /// The settings file stems whose `SettingsProvider` the package's runtime
-    /// plugins register. A build stages such a file only for a role whose
-    /// runtime package set includes the package.
+    /// plugins register. A game reads such a file only when it runs the
+    /// package ([`engine_packages_read_settings`]).
     pub settings_providers: &'static [&'static str],
     /// The catalog asset type names the package's runtime registers a loader
     /// or data-asset hook for. A type some package lists is packed only for a
@@ -369,6 +369,28 @@ pub fn catalog() -> &'static [EnginePackageSpec] {
 
 pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
     catalog().iter().find(|spec| spec.id == id)
+}
+
+/// The packages whose runtime plugins register the `SettingsProvider` of the
+/// settings file with the stem `key`, in the order of the catalog.
+pub fn settings_provider_packages(key: &str) -> impl Iterator<Item = &'static str> {
+    catalog()
+        .iter()
+        .filter(move |spec| spec.settings_providers.contains(&key))
+        .map(|spec| spec.id)
+}
+
+/// Whether a game that runs the packages `running` reads the settings file
+/// with the stem `key`. It refuses a file no provider of its own owns, so one
+/// whose provider only other packages register is left out of it: a dedicated
+/// server runs without its project's input settings.
+///
+/// A key no package of the catalog provides is always read. Every game has the
+/// providers of the player and layer settings, and the catalog knows none that
+/// a project's own plugin registers.
+pub fn engine_packages_read_settings(running: &[String], key: &str) -> bool {
+    let mut providers = settings_provider_packages(key).peekable();
+    providers.peek().is_none() || providers.any(|provider| running.iter().any(|package| package == provider))
 }
 
 pub fn catalog_hash() -> String {

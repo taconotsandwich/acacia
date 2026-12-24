@@ -8,6 +8,7 @@
 use std::path::Path;
 
 use acacia_app::App;
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 use acacia_runtime::PlayerComposition;
@@ -76,8 +77,7 @@ fn load_world(
     }
     project_config::mount_project_imports(app, project_root, presenter)?;
     failed_loads::collect_each_frame(app);
-    acacia_app::load_authored_runtime_settings(&mut app.world, project_root)
-        .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))?;
+    project_config::load_settings(app, project_root, RuntimeRole::Client)?;
     composition
         .apply_renderers(app)
         .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;

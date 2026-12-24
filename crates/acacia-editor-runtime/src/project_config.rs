@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_app::App;
+use acacia_app::settings::SettingsFile;
 use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayError;
-use acacia_engine_packages::{engine_package_runs_in_role, engine_packages_for_role};
+use acacia_engine_packages::{engine_package_runs_in_role, engine_packages_for_role, engine_packages_read_settings};
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -65,14 +66,28 @@ pub(super) fn launch_defaults(project_root: &Path) -> Result<BTreeMap<String, St
     Ok(load_manifest(project_root, "the game's launch values")?.launch)
 }
 
-/// The engine packages the project's player runs: those it enables and every
-/// package they require, without the ones only a dedicated server runs.
-pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
-    let manifest = load_manifest(project_root, "the player's packages")?;
+/// The engine packages the project's game of `role` runs: those it enables
+/// and every package they require, without the ones only the other role runs.
+pub(super) fn engine_packages(project_root: &Path, role: RuntimeRole) -> Result<Vec<String>, PlayError> {
+    let manifest = load_manifest(project_root, "the game's packages")?;
     let packages = manifest
         .resolve_engine_packages()
-        .map_err(|error| PlayError::backend(format!("failed to resolve the player's packages: {error}")))?;
-    Ok(engine_packages_for_role(&packages, false))
+        .map_err(|error| PlayError::backend(format!("failed to resolve the game's packages: {error}")))?;
+    Ok(engine_packages_for_role(&packages, role.is_server()))
+}
+
+/// Load the project's authored settings into the game of `role`, but for the
+/// files whose providers only packages it doesn't run register.
+pub(super) fn load_settings(
+    app: &mut App,
+    project_root: &Path,
+    role: RuntimeRole,
+) -> Result<Vec<SettingsFile>, PlayError> {
+    let running = engine_packages(project_root, role)?;
+    acacia_app::load_authored_runtime_settings(&mut app.world, project_root, |key| {
+        engine_packages_read_settings(&running, key)
+    })
+    .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))
 }
 
 pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Result<(), PlayError> {

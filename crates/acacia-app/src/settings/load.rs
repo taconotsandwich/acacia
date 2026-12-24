@@ -48,18 +48,20 @@ pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> 
 }
 
 /// Load the authored settings of the project at `project_path` into a game's
-/// world, as a built player loads the ones its build staged: every file of
-/// a runtime scope but those only authoring tools read
-/// ([`is_authoring_only_settings`]), each by the provider of its scope.
-/// Returns the files it applied, or, when it applied none, why.
+/// world, as a built game loads the ones its build staged: every file of a
+/// runtime scope whose key the game `reads`, each by the provider of its
+/// scope. Files only authoring tools read ([`is_authoring_only_settings`])
+/// are left out without asking. Returns the files it applied, or, when it
+/// applied none, why.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_authored_runtime_settings(
     world: &mut acacia_ecs::World,
     project_path: &Path,
+    reads: impl Fn(&str) -> bool,
 ) -> Result<Vec<SettingsFile>, SettingsLoadReport> {
     let mut scan = scan_authored_settings_dir_report(project_path);
     scan.files
-        .retain(|file| !is_authoring_only_settings(file.scope, &file.key));
+        .retain(|file| !is_authoring_only_settings(file.scope, &file.key) && reads(&file.key));
     load_scanned_settings(world, scan)
 }
 

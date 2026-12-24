@@ -81,7 +81,7 @@ fn a_new_project_s_settings_load_through_both_readers() {
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let mut app = RuntimePlayBackend::build_scripting_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, &project, PACKAGES).unwrap();
-    let settings = acacia_app::load_authored_runtime_settings(&mut app.world, &project)
+    let settings = acacia_app::load_authored_runtime_settings(&mut app.world, &project, |_| true)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
     let mut keys: Vec<&str> = settings.iter().map(|file| file.key.as_str()).collect();
     keys.sort_unstable();

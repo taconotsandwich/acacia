@@ -53,6 +53,18 @@ fn offscreen_world_loads_the_projects_settings_beside_authoring_only_ones() {
     assert_eq!(app.world.resource::<acacia_app::PlayerSettings>().target_frame_rate, 30);
 }
 
+/// The frame is drawn as the client's, without the settings of a package the
+/// project does not enable.
+#[test]
+fn offscreen_world_leaves_out_the_settings_of_a_disabled_package() {
+    let project = project_with_authoring_only_settings();
+    write_test_setting(project.path(), "settings/project/input.acaciadata", "");
+
+    let app = offscreen_world(project.path()).unwrap();
+
+    assert_eq!(app.world.resource::<acacia_app::PlayerSettings>().target_frame_rate, 30);
+}
+
 /// Settings that do not load fail the frame, as they fail Play, instead of
 /// drawing the world with none of them.
 #[test]

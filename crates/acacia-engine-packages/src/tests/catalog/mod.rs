@@ -39,6 +39,35 @@ fn catalog_parses_settings_providers_from_the_catalog_source() {
     assert!(providers("acacia-core").is_empty());
 }
 
+#[test]
+fn settings_are_read_by_a_game_that_runs_a_package_providing_them() {
+    let reads = |running: &[&str], key: &str| {
+        let running: Vec<String> = running.iter().map(|package| (*package).to_owned()).collect();
+        engine_packages_read_settings(&running, key)
+    };
+
+    assert!(reads(&["acacia-core", "acacia-input"], "input"));
+    assert!(!reads(&["acacia-core", "acacia-audio"], "input"));
+    assert!(!reads(&[], "input"));
+
+    assert_eq!(
+        settings_provider_packages("navigation").collect::<Vec<_>>(),
+        ["acacia-navigation2d", "acacia-navigation3d"]
+    );
+    assert!(reads(&["acacia-navigation2d"], "navigation"));
+    assert!(reads(&["acacia-navigation3d"], "navigation"));
+    assert!(!reads(&["acacia-navigation3d"], "navigation2d"));
+    assert!(!reads(&["acacia-navigation"], "navigation"));
+}
+
+#[test]
+fn settings_no_package_provides_are_always_read() {
+    for key in ["player", "tags", "a_projects_own"] {
+        assert_eq!(settings_provider_packages(key).next(), None, "{key}");
+        assert!(engine_packages_read_settings(&[], key), "{key}");
+    }
+}
+
 /// A catalog-independent spec: the facade hash contracts below prove the
 /// hash function covers their field for any spec, without inspecting the
 /// authored catalog source.

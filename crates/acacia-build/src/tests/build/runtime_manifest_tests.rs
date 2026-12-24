@@ -628,7 +628,7 @@ fn linked_settings_providers_own_their_literal_keys() {
     ];
     for key in keys {
         assert!(
-            super::runtime_manifest::declaring_packages(key).next().is_some(),
+            acacia_engine_packages::settings_provider_packages(key).next().is_some(),
             "settings key `{key}` is declared by no catalog package"
         );
     }
@@ -664,7 +664,7 @@ fn catalog_settings_providers_give_each_role_the_settings_it_always_staged() {
             let from_catalog: std::collections::BTreeSet<&str> = declared
                 .iter()
                 .copied()
-                .filter(|key| super::runtime_manifest::declaring_packages(key).any(|package| package == spec.id))
+                .filter(|key| acacia_engine_packages::settings_provider_packages(key).any(|package| package == spec.id))
                 .collect();
             let from_rows: std::collections::BTreeSet<&str> = CATALOG_SETTINGS_PROVIDER_ROWS
                 .iter()
@@ -679,7 +679,7 @@ fn catalog_settings_providers_give_each_role_the_settings_it_always_staged() {
             );
         }
         for (key, packages) in CATALOG_SETTINGS_PROVIDER_ROWS {
-            let from_catalog: Vec<&str> = super::runtime_manifest::declaring_packages(key)
+            let from_catalog: Vec<&str> = acacia_engine_packages::settings_provider_packages(key)
                 .filter(|package| acacia_engine_packages::engine_package_runs_in_role(package, role.is_server()))
                 .collect();
             let from_rows: Vec<&str> = packages
