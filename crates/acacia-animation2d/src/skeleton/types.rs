@@ -17,6 +17,7 @@ pub const MAX_ATTACHMENT_INDICES_2D: usize = 49_152;
 pub const MAX_BONE_INFLUENCES_PER_VERTEX_2D: usize = 16;
 pub const MAX_CONSTRAINTS_2D: usize = 512;
 pub const MAX_NAMED_SUBASSETS_2D: usize = 4096;
+pub const MAX_SEQUENCE_FRAMES_2D: usize = 4096;
 
 /// How a 2D bone inherits its parent's world transform.
 #[repr(u8)]
@@ -268,6 +269,7 @@ pub enum SkeletonValidationError {
         index: u16,
     },
     InvalidIKChain(String),
+    InvalidConstraintBoneList(String),
     InvalidConstraintParameter(String),
     InvalidSubassetDirectory(usize),
     TooManySkinEntries(usize),
@@ -319,6 +321,12 @@ impl fmt::Display for SkeletonValidationError {
                 write!(
                     f,
                     "IK constraint '{name}' must constrain 1 or 2 parent-child bones with bend -1 or 1"
+                )
+            }
+            Self::InvalidConstraintBoneList(name) => {
+                write!(
+                    f,
+                    "constraint '{name}' bone list is empty, exceeds skeleton bone count, or repeats a bone"
                 )
             }
             Self::InvalidConstraintParameter(name) => {

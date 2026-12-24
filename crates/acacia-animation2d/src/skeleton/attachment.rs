@@ -8,8 +8,8 @@ use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use super::types::{
-    MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D, SkeletonValidationError,
-    is_valid_unit_color,
+    MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_SEQUENCE_FRAMES_2D,
+    SkeletonValidationError, is_valid_unit_color,
 };
 
 /// Canonical `(slot, entry_name)` address inside a [`super::Skin2D`].
@@ -205,6 +205,9 @@ impl Attachment2D {
         };
         match self {
             Self::Region(region) => {
+                if region.sequence_frames.len() > MAX_SEQUENCE_FRAMES_2D {
+                    return Err(bad("region sequence_frames exceeds MAX_SEQUENCE_FRAMES_2D"));
+                }
                 if region.sprite == AssetId::NIL || region.sequence_frames.contains(&AssetId::NIL) {
                     return Err(bad("region or sequence sprite AssetId must not be nil"));
                 }
@@ -238,6 +241,9 @@ impl Attachment2D {
                 })
             }
             Self::Mesh(mesh) => {
+                if mesh.sequence_frames.len() > MAX_SEQUENCE_FRAMES_2D {
+                    return Err(bad("mesh sequence_frames exceeds MAX_SEQUENCE_FRAMES_2D"));
+                }
                 if mesh.sprite == AssetId::NIL || mesh.sequence_frames.contains(&AssetId::NIL) {
                     return Err(bad("mesh or sequence sprite AssetId must not be nil"));
                 }

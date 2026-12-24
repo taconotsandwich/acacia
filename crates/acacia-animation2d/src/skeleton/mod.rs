@@ -27,10 +27,10 @@ pub use skin::{
 };
 pub use types::{
     BoneData2D, BoneInheritMode, BonePose2D, IKConstraintData2D, MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D,
-    MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_NAMED_SUBASSETS_2D, MAX_SKIN_ENTRIES_2D,
-    MAX_SKINS_2D, MAX_SLOTS_2D, PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode,
-    PhysicsConstraintData2D, SKELETON2D_FORMAT_VERSION, SkeletonValidationError, SlotBlendMode, SlotData2D,
-    TransformConstraintData2D,
+    MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_NAMED_SUBASSETS_2D,
+    MAX_SEQUENCE_FRAMES_2D, MAX_SKIN_ENTRIES_2D, MAX_SKINS_2D, MAX_SLOTS_2D, PathConstraintData2D, PathPositionMode,
+    PathRotateMode, PathSpacingMode, PhysicsConstraintData2D, SKELETON2D_FORMAT_VERSION, SkeletonValidationError,
+    SlotBlendMode, SlotData2D, TransformConstraintData2D,
 };
 
 #[cfg(test)]

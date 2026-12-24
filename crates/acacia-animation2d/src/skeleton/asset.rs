@@ -284,6 +284,27 @@ fn check_constraint_name<'a>(names: &mut BTreeSet<&'a str>, name: &'a str) -> Re
     Ok(())
 }
 
+fn validate_constraint_bone_list(name: &str, list: &[u16], bone_count: u16) -> Result<(), SkeletonValidationError> {
+    if list.is_empty() || list.len() > usize::from(bone_count) {
+        return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
+    }
+    let mut seen = vec![false; usize::from(bone_count)];
+    for &b in list {
+        if b >= bone_count {
+            return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
+                name: name.to_owned(),
+                index: b,
+            });
+        }
+        let slot = &mut seen[usize::from(b)];
+        if *slot {
+            return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
+        }
+        *slot = true;
+    }
+    Ok(())
+}
+
 fn validate_constraints(
     bones: &[BoneData2D],
     slot_count: u16,
@@ -334,17 +355,7 @@ fn validate_constraints(
                 index: c.target,
             });
         }
-        if c.bones.is_empty() {
-            return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
-        }
-        for &b in &c.bones {
-            if b >= bone_count {
-                return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
-                    name: c.name.clone(),
-                    index: b,
-                });
-            }
-        }
+        validate_constraint_bone_list(&c.name, &c.bones, bone_count)?;
         let mixes = [
             c.mix_rotate,
             c.mix_x,
@@ -366,17 +377,7 @@ fn validate_constraints(
                 index: c.target_slot,
             });
         }
-        if c.bones.is_empty() {
-            return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
-        }
-        for &b in &c.bones {
-            if b >= bone_count {
-                return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
-                    name: c.name.clone(),
-                    index: b,
-                });
-            }
-        }
+        validate_constraint_bone_list(&c.name, &c.bones, bone_count)?;
         let scalars = [c.offset_rotation, c.position, c.spacing, c.mix_rotate, c.mix_x, c.mix_y];
         if scalars.into_iter().any(|v| !v.is_finite()) {
             return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
@@ -484,6 +485,7 @@ fn build_update_plan(
     }
 
     let mut bone_sorted = vec![false; bone_count];
+    let mut root_mask = vec![false; bone_count];
     let mut ops = Vec::with_capacity(bone_count + ordered.len());
 
     let sort_bone = |mut b: u16, sorted: &mut [bool], out: &mut Vec<UpdateOp2D>| {
@@ -505,13 +507,19 @@ fn build_update_plan(
         }
     };
 
-    let reset_descendants = |roots: &[u16], sorted: &mut [bool]| {
+    let mut reset_descendants = |roots: &[u16], sorted: &mut [bool]| {
+        for &r in roots {
+            root_mask[usize::from(r)] = true;
+        }
         for b in 0..bone_count {
             if let Some(parent) = bones[b].parent
-                && (roots.contains(&parent) || !sorted[usize::from(parent)])
+                && (root_mask[usize::from(parent)] || !sorted[usize::from(parent)])
             {
                 sorted[b] = false;
             }
+        }
+        for &r in roots {
+            root_mask[usize::from(r)] = false;
         }
     };
 
