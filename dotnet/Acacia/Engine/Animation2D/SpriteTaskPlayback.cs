@@ -4,12 +4,12 @@ using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation2D;
 
-internal sealed class SpriteTaskPlayback(Animator2D animator, SpritePlayback playback, PlaybackOwner owner)
+internal sealed class SpriteTaskPlayback(SpriteAnimator animator, SpritePlayback playback, PlaybackOwner owner)
     : TaskPlayback
 {
     // With the animator still there, what a sprite playback lost is its clip.
     internal override AnimationTaskFailureKind LostKind =>
-        ComponentRegistry.TryGet<Animator2D>(animator.Entity, out _)
+        ComponentRegistry.TryGet<SpriteAnimator>(animator.Entity, out _)
             ? AnimationTaskFailureKind.MissingAsset
             : AnimationTaskFailureKind.PlaybackEnded;
 

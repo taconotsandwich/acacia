@@ -63,7 +63,7 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
         "2D editor play must preserve authored SpriteRenderer components"
     );
     assert!(
-        registry.get_by_name("Animator2D").is_none(),
+        registry.get_by_name("SpriteAnimator").is_none(),
         "2D editor play must not install animator components without the animation package"
     );
     assert!(
@@ -100,7 +100,7 @@ enabled = ["acacia-tilemap"]
 #[test]
 fn project_2d_engine_packages_expose_managed_component_probes() {
     crate::initialize_editor_registry();
-    const ANIMATOR_2D_KIND: u32 = 36;
+    const SPRITE_ANIMATOR_KIND: u32 = 36;
     const TRANSFORM_2D_KIND: u32 = 53;
     const AUDIO_SOURCE_2D_KIND: u32 = 54;
 
@@ -140,9 +140,9 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
         "scripted editor play must expose Transform2D to managed component wrappers"
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, ANIMATOR_2D_KIND),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, SPRITE_ANIMATOR_KIND),
         Some(true),
-        "scripted editor play must expose Animator2D to managed component wrappers"
+        "scripted editor play must expose SpriteAnimator to managed component wrappers"
     );
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, AUDIO_SOURCE_2D_KIND),

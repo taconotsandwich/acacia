@@ -1,10 +1,10 @@
-use acacia_animation2d::Animator2D;
+use acacia_animation2d::SpriteAnimator;
 
 use super::Animation2dCommand;
 
-fn with_animator(world: &mut acacia_ecs::World, entity: acacia_core::Entity, f: impl FnOnce(&mut Animator2D)) {
+fn with_animator(world: &mut acacia_ecs::World, entity: acacia_core::Entity, f: impl FnOnce(&mut SpriteAnimator)) {
     if world.is_alive(entity)
-        && let Some(mut animator) = world.get_component_mut::<Animator2D>(entity)
+        && let Some(mut animator) = world.get_component_mut::<SpriteAnimator>(entity)
     {
         f(&mut animator);
     }

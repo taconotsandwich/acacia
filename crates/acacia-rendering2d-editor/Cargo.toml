@@ -30,7 +30,7 @@ world-view = [
     "dep:acacia-render2d",
     "dep:glam",
 ]
-# The frame an Animator2D shows, which sprite picking resolves.
+# The frame a SpriteAnimator shows, which sprite picking resolves.
 animation2d = ["world-view", "dep:acacia-animation2d"]
 # The tween preview's binding of a 2D camera's projection.
 tweening = ["dep:acacia-tween", "acacia-tween/camera-2d", "dep:acacia-tweening-editor"]

@@ -58,7 +58,7 @@ internal static class EngineEventId
 
     // Animation & Timeline (0x0600..=0x06FF)
     internal const ushort AnimationTag = 0x0600;
-    internal const ushort Animator2DFinished = 0x0601;
+    internal const ushort SpriteAnimatorFinished = 0x0601;
     internal const ushort TimelineMarker = 0x0602;
     internal const ushort TimelineFinished = 0x0603;
 

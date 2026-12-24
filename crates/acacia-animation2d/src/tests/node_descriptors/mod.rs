@@ -9,9 +9,9 @@ use acacia_node::node_component::equivalence::{descriptor_id_report, value_repor
 use crate::clip::SpriteAnimationClip;
 
 /// The registry name for the animator now lives on the derive.
-const SCHEMA_NAME: &str = Animator2D::COMPONENT_NAME;
+const SCHEMA_NAME: &str = SpriteAnimator::COMPONENT_NAME;
 
-/// The `DescriptorId` and both `FieldId`s of `Animator2D`, spelled out.
+/// The `DescriptorId` and both `FieldId`s of `SpriteAnimator`, spelled out.
 ///
 /// These UUIDs are a cross-process contract: baked node files, the editor's
 /// animation view and the managed side address this component and its fields by
@@ -20,14 +20,14 @@ const SCHEMA_NAME: &str = Animator2D::COMPONENT_NAME;
 /// field order that would silently re-seed them fails here instead of in the
 /// field.
 const DESCRIPTOR_PIN: &str = "\
-key acacia.animation.Animator2D
-id fff94b29-7d09-5775-93bc-b9e35e775dac
+key acacia.animation.SpriteAnimator
+id cd6d225a-fc05-5ead-8897-c11488ecd1cc
 field 0 Clip
-  id afdff036-c2a1-5124-81f4-b267d9b376a1
+  id bc563dfd-c6b3-5284-97ee-ce4b13f0f43f
 field 1 Speed
-  id b8fb265d-5048-533c-8323-5f80b31e2cb7
+  id d97838a3-6bad-50bc-b5b6-22dc1890ff39
 field 2 Clock
-  id 5c3f23c1-94ce-5f85-a5e5-721ad755b0c3
+  id 5ccc1bac-2d47-522d-95d2-984077d9ec35
 ";
 
 /// The authored table a freshly added animator starts from: no clip bound and
@@ -42,28 +42,28 @@ table
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SpriteAnimator>("SpriteAnimator");
     let mut registry = NodeComponentRegistry::new();
-    register_animator_2d_descriptor(&mut registry);
+    register_sprite_animator_descriptor(&mut registry);
     (world, registry)
 }
 
 /// Decode `table` onto a fresh entity and hand back what it produced.
-fn decode(table: Table) -> Result<Animator2D, String> {
+fn decode(table: Table) -> Result<SpriteAnimator, String> {
     decode_value(&Value::Table(table))
 }
 
-fn decode_value(value: &Value) -> Result<Animator2D, String> {
+fn decode_value(value: &Value) -> Result<SpriteAnimator, String> {
     let (mut world, registry) = fresh_world_and_registry();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
     let entity = world.spawn();
     match (descriptor.deserialize_fn)(&mut world, entity, value) {
         Ok(()) => Ok(world
-            .get_component::<Animator2D>(entity)
+            .get_component::<SpriteAnimator>(entity)
             .expect("a decode that succeeded added the component")
             .clone()),
         Err(error) => {
-            assert!(world.get_component::<Animator2D>(entity).is_none());
+            assert!(world.get_component::<SpriteAnimator>(entity).is_none());
             Err(error.to_string())
         }
     }
@@ -82,7 +82,7 @@ fn descriptor_round_trips() {
 
     let anim_id = AssetId::new();
     let e = world.spawn();
-    let mut p = Animator2D::new(Handle::<SpriteAnimationClip>::new(anim_id));
+    let mut p = SpriteAnimator::new(Handle::<SpriteAnimationClip>::new(anim_id));
     p.set_speed(2.0);
     world.add_component(e, p);
 
@@ -92,7 +92,7 @@ fn descriptor_round_trips() {
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-    let p2 = world.get_component::<Animator2D>(loaded).unwrap();
+    let p2 = world.get_component::<SpriteAnimator>(loaded).unwrap();
     assert_eq!(p2.animation().id(), anim_id);
     assert_eq!(p2.speed(), 2.0);
     // Runtime cursor is reset on deserialize.
@@ -103,14 +103,17 @@ fn descriptor_round_trips() {
 #[test]
 fn descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_id_report(&Animator2D::component_descriptor()),
+        descriptor_id_report(&SpriteAnimator::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }
 
 #[test]
 fn authored_default_is_unchanged() {
-    assert_eq!(value_report(&Animator2D::default_component_value()), DEFAULT_VALUE_PIN);
+    assert_eq!(
+        value_report(&SpriteAnimator::default_component_value()),
+        DEFAULT_VALUE_PIN
+    );
 }
 
 /// A table carrying neither key decodes to an unbound animator running at the

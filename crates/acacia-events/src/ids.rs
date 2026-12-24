@@ -24,7 +24,7 @@ impl EventBlock {
     pub const TWEEN: u16 = 0x0400;
     /// Semantic UI actions (`0x0500..=0x05FF`).
     pub const UI: u16 = 0x0500;
-    /// Animation tags, Animator2D finished, Timeline markers/finished (`0x0600..=0x06FF`).
+    /// Animation tags, SpriteAnimator finished, Timeline markers/finished (`0x0600..=0x06FF`).
     pub const ANIMATION: u16 = 0x0600;
     /// Audio notices (`0x0700..=0x07FF`).
     pub const AUDIO: u16 = 0x0700;
@@ -193,7 +193,7 @@ impl EventId {
     // 0x0600..=0x06FF: Animation & Timeline
     // ------------------------------------------------------------------
     pub const ANIMATION_TAG: Self = Self(EventBlock::ANIMATION);
-    pub const ANIMATOR2D_FINISHED: Self = Self(EventBlock::ANIMATION + 1);
+    pub const SPRITE_ANIMATOR_FINISHED: Self = Self(EventBlock::ANIMATION + 1);
     pub const TIMELINE_MARKER: Self = Self(EventBlock::ANIMATION + 2);
     pub const TIMELINE_FINISHED: Self = Self(EventBlock::ANIMATION + 3);
 

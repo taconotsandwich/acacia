@@ -10,7 +10,7 @@ use acacia_loader::Handle;
 use uuid::Uuid;
 
 use super::{SpriteAnimationInspectionRecorder, install_sprite_animation_inspection};
-use crate::animator::Animator2D;
+use crate::animator::SpriteAnimator;
 use crate::clip::SpriteAnimationClip;
 use crate::plugin::add_animator_tick;
 
@@ -40,7 +40,7 @@ impl SpriteAnimationPreview {
         install_sprite_animation_inspection(&mut app);
         let entity = app.world.spawn();
         let id = app.world.assign_id(entity);
-        app.world.add_component(entity, Animator2D::new(clip));
+        app.world.add_component(entity, SpriteAnimator::new(clip));
         Self { app, entity, id }
     }
 
@@ -58,18 +58,18 @@ impl SpriteAnimationPreview {
             .run_frame(&mut self.app.world, FrameExecution::UpdateOnly);
     }
 
-    pub fn animator(&self) -> Borrow<'_, Animator2D> {
+    pub fn animator(&self) -> Borrow<'_, SpriteAnimator> {
         self.app
             .world
-            .get_component::<Animator2D>(self.entity)
+            .get_component::<SpriteAnimator>(self.entity)
             .expect("a preview's entity lives as long as the preview")
     }
 
     /// The animator, for playing what the preview should show.
-    pub fn animator_mut(&mut self) -> MutRef<'_, Animator2D> {
+    pub fn animator_mut(&mut self) -> MutRef<'_, SpriteAnimator> {
         self.app
             .world
-            .get_component_mut::<Animator2D>(self.entity)
+            .get_component_mut::<SpriteAnimator>(self.entity)
             .expect("a preview's entity lives as long as the preview")
     }
 

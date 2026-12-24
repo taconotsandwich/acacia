@@ -3,32 +3,32 @@
 # Columns: crate	target	kind	type_name	member_name	detail	script
 acacia-animation2d	Acacia.Engine	enum	SpritePlayError			script
 acacia-animation2d	Acacia.Engine	enum	SpriteReplacement			script
-acacia-animation2d	Acacia.Engine	field	Animator2DFinishedEvent	clip		script
-acacia-animation2d	Acacia.Engine	field	Animator2DFinishedEvent	entity		script
-acacia-animation2d	Acacia.Engine	method	Animator2D	clock	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	current_frame	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	current_playback	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	is_playing	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	just_finished	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	of	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	pause	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	play	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	play_owned	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	progress	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	release_owner	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	release_playback	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	resume	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	seek	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	set_clock	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	set_speed	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	speed	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	stop_playback	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	time	self	script
+acacia-animation2d	Acacia.Engine	field	SpriteAnimatorFinishedEvent	clip		script
+acacia-animation2d	Acacia.Engine	field	SpriteAnimatorFinishedEvent	entity		script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	playback_duration	self|fallible	script
-acacia-animation2d	Acacia.Engine	struct	Animator2D			script
-acacia-animation2d	Acacia.Engine	struct	Animator2DFinishedEvent		pub_fields=entity,clip	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	clock	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	current_frame	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	current_playback	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	is_playing	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	just_finished	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	pause	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	play	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	play_owned	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	progress	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	query_playback	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	release_owner	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	release_playback	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	resume	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	seek	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	set_clock	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	set_speed	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	speed	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	stop_playback	self	script
+acacia-animation2d	Acacia.Engine	method	SpriteAnimator	time	self	script
 acacia-animation2d	Acacia.Engine	struct	SpriteAnimationClip			script
+acacia-animation2d	Acacia.Engine	struct	SpriteAnimator			script
+acacia-animation2d	Acacia.Engine	struct	SpriteAnimatorFinishedEvent		pub_fields=entity,clip	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	EmptyClip	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	MissingAnimator	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	Speed	unit	script

@@ -14,9 +14,9 @@ fn owned() -> SpritePlayOptions {
     }
 }
 
-fn animator(clip: SpriteAnimationClip) -> (Animator2D, Handle<SpriteAnimationClip>) {
+fn animator(clip: SpriteAnimationClip) -> (SpriteAnimator, Handle<SpriteAnimationClip>) {
     let handle = loaded_handle(clip);
-    (Animator2D::new(handle.clone()), handle)
+    (SpriteAnimator::new(handle.clone()), handle)
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn stopping_holds_the_frame_and_later_results_do_not_overwrite_it() {
 #[test]
 fn a_failed_clip_loses_the_playback() {
     let failed = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    let mut player = Animator2D::new(failed.clone());
+    let mut player = SpriteAnimator::new(failed.clone());
     let playback = player.play_owned_handle(failed.clone(), owned());
 
     player.tick(0.1);
@@ -207,7 +207,7 @@ fn a_failed_clip_loses_the_playback() {
 #[test]
 fn a_missing_clip_loses_the_playback() {
     let missing = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    let mut player = Animator2D::new(missing.clone());
+    let mut player = SpriteAnimator::new(missing.clone());
     let playback = player.play_owned_handle(missing.clone(), owned());
 
     assert!(acacia_loader::engine::handle_set_missing(&missing));
@@ -230,7 +230,7 @@ fn a_clip_with_nothing_to_traverse_loses_the_playback() {
 #[test]
 fn a_direct_play_on_a_failed_clip_keeps_its_state() {
     let failed = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    let mut player = Animator2D::new(failed.clone());
+    let mut player = SpriteAnimator::new(failed.clone());
     player.play_handle(failed.clone());
 
     assert!(acacia_loader::engine::handle_set_loading(&failed));

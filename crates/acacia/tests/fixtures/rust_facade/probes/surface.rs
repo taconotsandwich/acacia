@@ -1,5 +1,5 @@
 use acacia::{
-    animation::PlaybackHandle, animation2d::Animator2D, animation3d::Animator3D, app::Time, audio::AudioClip,
+    animation::PlaybackHandle, animation2d::SpriteAnimator, animation3d::Animator3D, app::Time, audio::AudioClip,
     behavior::BehaviorGraph, cloth::ClothSkinningCoefficient, collections::SpatialHandle, compute::ComputeBufferType,
     core::AssetId, ecs::Transform3D, environments::Atmosphere, gizmos::RetainedGizmo3D, http::HttpServer,
     input::Input, lighting2d::PointLight2D, lighting3d::DirectionalLight3D, loader::Text, mathematics::Aabb3D,
@@ -18,7 +18,7 @@ fn existing_public_symbol<T: ?Sized + 'static>() {
 
 fn main() {
     existing_public_symbol::<PlaybackHandle>();
-    existing_public_symbol::<Animator2D>();
+    existing_public_symbol::<SpriteAnimator>();
     existing_public_symbol::<Animator3D>();
     existing_public_symbol::<Time>();
     existing_public_symbol::<AudioClip>();

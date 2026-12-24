@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::extensions::{
     preload_world_view_assets, single_world_view_asset_status,
 };
 
-/// Loads the clips the world's Animator2Ds play, and counts them until they
+/// Loads the clips the world's SpriteAnimators play, and counts them until they
 /// load.
 struct AnimationClipAssets;
 
@@ -16,14 +16,14 @@ impl WorldViewExtension for AnimationClipAssets {
     fn preload_assets(&self, world: &World) {
         preload_world_view_assets::<acacia_animation2d::SpriteAnimationClip>(
             world,
-            collect_world_view_asset_ids::<acacia_animation2d::Animator2D>(world, |animator| {
+            collect_world_view_asset_ids::<acacia_animation2d::SpriteAnimator>(world, |animator| {
                 acacia_animation2d::engine::animator_animation(animator).id()
             }),
         );
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
-        single_world_view_asset_status::<acacia_animation2d::Animator2D, acacia_animation2d::SpriteAnimationClip>(
+        single_world_view_asset_status::<acacia_animation2d::SpriteAnimator, acacia_animation2d::SpriteAnimationClip>(
             world,
             |animator| acacia_animation2d::engine::animator_animation(animator).id(),
             |status, count| status.anim_clips = count,

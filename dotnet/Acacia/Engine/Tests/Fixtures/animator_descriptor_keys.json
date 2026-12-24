@@ -1,4 +1,4 @@
 {
-  "Animator2D": "acacia.animation.Animator2D",
+  "SpriteAnimator": "acacia.animation.SpriteAnimator",
   "Animator3D": "acacia.animation.Animator3D"
 }

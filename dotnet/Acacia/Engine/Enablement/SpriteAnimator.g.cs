@@ -3,7 +3,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
 namespace Acacia.Engine.Animation2D;
 
-public partial class Animator2D : global::Acacia.Engine.IEnableableComponent
+public partial class SpriteAnimator : global::Acacia.Engine.IEnableableComponent
 {
     public bool Enabled
     {

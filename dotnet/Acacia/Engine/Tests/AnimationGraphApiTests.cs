@@ -189,9 +189,9 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
-    public void Animator2D_RejectsInvalidInputsBeforeNativeCalls()
+    public void SpriteAnimator_RejectsInvalidInputsBeforeNativeCalls()
     {
-        var animator = new Animator2D(TestEntity);
+        var animator = new SpriteAnimator(TestEntity);
 
         Assert.Throws<ArgumentException>(() => animator.Play(AssetRef<SpriteAnimationClipAsset>.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Speed = float.NaN);

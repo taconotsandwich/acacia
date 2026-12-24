@@ -35,7 +35,7 @@ internal enum ManagedComponentKind : uint
     Transform3D = 33,
     Camera2D = 34,
     Rigidbody2D = 35,
-    Animator2D = 36,
+    SpriteAnimator = 36,
     PointLight2D = 37,
     DirectionalLight2D = 38,
     AmbientLight = 39,
@@ -184,7 +184,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Physics2D.Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-        RegisterNativeKind<global::Acacia.Engine.Animation2D.Animator2D>(ManagedComponentKind.Animator2D);
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.SpriteAnimator>(ManagedComponentKind.SpriteAnimator);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
@@ -421,7 +421,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Rigidbody2D => new global::Acacia.Engine.Physics2D.Rigidbody2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entity),
+            ManagedComponentKind.SpriteAnimator => new global::Acacia.Engine.Animation2D.SpriteAnimator(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entity),

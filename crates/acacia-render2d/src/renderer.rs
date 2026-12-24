@@ -3,7 +3,7 @@
 //!
 //! Compose with `Transform2D` / `WorldTransform2D` for placement and
 //! with an optional effective-sprite override (see
-//! [`crate::effective_sprite`]) such as `acacia-animation2d`'s `Animator2D`
+//! [`crate::effective_sprite`]) such as `acacia-animation2d`'s `SpriteAnimator`
 //! for frame-based playback.
 
 use acacia_core::Color;
@@ -62,7 +62,7 @@ pub enum PivotMode {
 /// Per-entity sprite renderer.
 ///
 /// Compose with `WorldTransform2D` for placement. Optionally compose with a
-/// component that registers an effective-sprite override — `Animator2D` in
+/// component that registers an effective-sprite override — `SpriteAnimator` in
 /// `acacia-animation2d` — whose resolved sprite replaces `self.sprite` at
 /// collect time without mutating this component.
 ///

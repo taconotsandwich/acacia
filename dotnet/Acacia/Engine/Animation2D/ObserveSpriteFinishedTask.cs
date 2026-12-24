@@ -15,7 +15,7 @@ public sealed class ObserveSpriteFinishedTask : BehaviorTask<ObserveSpriteFinish
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {
         ObserveSpriteFinishedTaskConfig config = Configuration;
-        return SpriteTasks.TryResolve(context, config.Target, Id, out Animator2D animator)
+        return SpriteTasks.TryResolve(context, config.Target, Id, out SpriteAnimator animator)
             ? AnimationTasks.Observe(animator.JustFinished, config.Mode)
             : LayerStatus.Failure;
     }

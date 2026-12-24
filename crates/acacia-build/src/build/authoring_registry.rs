@@ -77,7 +77,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     #[cfg(feature = "acacia-animation2d")]
     {
         app.world
-            .register_component::<acacia_animation2d::Animator2D>("Animator2D");
+            .register_component::<acacia_animation2d::SpriteAnimator>("SpriteAnimator");
     }
 
     #[cfg(feature = "acacia-tilemap")]

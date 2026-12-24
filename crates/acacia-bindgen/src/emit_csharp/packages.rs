@@ -88,7 +88,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "SkinnedMeshRenderer"
         | "BillboardRenderer" => Some("acacia-rendering3d"),
         "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
-        "Animator2D" => Some("acacia-animation2d"),
+        "SpriteAnimator" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "Tilemap3D" => Some("acacia-tilemap3d"),
         "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),

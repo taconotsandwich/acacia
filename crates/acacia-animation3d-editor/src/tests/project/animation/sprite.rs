@@ -242,7 +242,7 @@ fn sprite_animation_clip_timing_edits_reject_invalid_values() {
 }
 
 #[test]
-fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
+fn selected_animation_view_opens_sprite_animator_bound_clip_from_node_selection() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -284,14 +284,14 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
     node.components
-        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
+        .insert("SpriteAnimator".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
     let view = selected_animation_view(&state).expect("node-bound animation view");
     assert_eq!(view.asset_id, "idle-clip");
     assert_eq!(view.asset_name, "goblin__idle_down.acaciadata");
-    assert_eq!(view.context_label, "Animator2D: goblin_24153");
+    assert_eq!(view.context_label, "SpriteAnimator: goblin_24153");
     assert_eq!(view.status_label, "Node-bound sprite clip · 2 keys");
     assert!(!view.editable);
     assert_eq!(view.lanes.len(), 1);
@@ -305,7 +305,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
 }
 
 #[test]
-fn selected_animation_view_reports_missing_animator2d_clip_asset() {
+fn selected_animation_view_reports_missing_sprite_animator_clip_asset() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -319,17 +319,17 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
     node.components
-        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
+        .insert("SpriteAnimator".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
     let view = selected_animation_view(&state).expect("missing clip view");
     assert_eq!(view.asset_id, "missing-clip");
     assert_eq!(view.asset_name, "goblin_24153");
-    assert_eq!(view.context_label, "Animator2D");
+    assert_eq!(view.context_label, "SpriteAnimator");
     assert!(
         view.status_label
-            .contains("Animator2D clip asset not found: missing-clip")
+            .contains("SpriteAnimator clip asset not found: missing-clip")
     );
     assert!(view.lanes.is_empty());
 }

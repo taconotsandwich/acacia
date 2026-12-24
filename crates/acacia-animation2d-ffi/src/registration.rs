@@ -16,7 +16,7 @@ fn component_probe(
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
     match kind {
-        36 => component_exists!(36, world, entity, acacia_animation2d::Animator2D),
+        36 => component_exists!(36, world, entity, acacia_animation2d::SpriteAnimator),
         _ => None,
     }
 }

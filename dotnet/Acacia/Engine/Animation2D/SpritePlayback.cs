@@ -10,9 +10,9 @@ namespace Acacia.Engine.Animation2D;
 /// </summary>
 public readonly struct SpritePlayback
 {
-    private readonly Animator2D? _animator;
+    private readonly SpriteAnimator? _animator;
 
-    internal SpritePlayback(Animator2D animator, PlaybackHandle handle)
+    internal SpritePlayback(SpriteAnimator animator, PlaybackHandle handle)
     {
         _animator = animator;
         Handle = handle;

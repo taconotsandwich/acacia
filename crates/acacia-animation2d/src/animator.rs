@@ -1,9 +1,9 @@
-//! `Animator2D` component and its tick system.
+//! `SpriteAnimator` component and its tick system.
 //!
 //! The player owns animation playback state (`time`, `playing`, `speed`,
 //! `finished_pulse`). The tick system advances `time` each `Phase::Update`
 //! tick; the 2D collect step reads the resolved sprite via
-//! [`Animator2D::current_sprite`] — reached through the effective-sprite
+//! [`SpriteAnimator::current_sprite`] — reached through the effective-sprite
 //! override this crate's plugin registers with `acacia-render2d` — and draws
 //! it in place of the entity's `SpriteRenderer.sprite`. The renderer's
 //! authored `sprite` field is never mutated — editor preview and gameplay
@@ -73,12 +73,12 @@ impl Default for SpritePlayOptions {
 
 /// Event emitted once on the frame a finite `Once` clip completes playback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Animator2DFinishedEvent {
+pub struct SpriteAnimatorFinishedEvent {
     pub entity: acacia_core::Entity,
     pub clip: acacia_core::AssetId,
 }
 
-impl acacia_ecs::Event for Animator2DFinishedEvent {}
+impl acacia_ecs::Event for SpriteAnimatorFinishedEvent {}
 
 /// Frame-based sprite-animation playback component.
 ///
@@ -88,18 +88,18 @@ impl acacia_ecs::Event for Animator2DFinishedEvent {}
 /// is an unconditional dependency, so the derive needs no condition of its own.
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
-    key = "acacia.animation.Animator2D",
+    key = "acacia.animation.SpriteAnimator",
     icon = acacia_node::EditorIcons::FILM,
     category = Rendering,
     dimension = Requires2D
 )]
 #[component(enableable)]
-pub struct Animator2D {
+pub struct SpriteAnimator {
     #[node_component(rename = "Clip")]
     animation: Handle<SpriteAnimationClip>,
     /// Part of the runtime cursor, not of the authored intent: an editor saves
     /// which clip to play, not where the playhead had got to. Loading a node
-    /// file starts the cursor where [`Animator2D::new`] starts it.
+    /// file starts the cursor where [`SpriteAnimator::new`] starts it.
     #[node_component(skip)]
     time: f32,
     /// A node file carrying no `Speed` key describes an animation that runs at
@@ -121,7 +121,7 @@ pub struct Animator2D {
     current: PlaybackHandle,
 }
 
-impl Animator2D {
+impl SpriteAnimator {
     /// New player bound to `animation`, paused at time 0, speed 1.0.
     pub(crate) fn new(animation: Handle<SpriteAnimationClip>) -> Self {
         Self {
@@ -168,8 +168,8 @@ impl Animator2D {
         handle
     }
 
-    /// [`Animator2D::play_owned_handle`] under a handle from
-    /// [`Animator2D::issue_playback`]. A handle this animator did not issue, or
+    /// [`SpriteAnimator::play_owned_handle`] under a handle from
+    /// [`SpriteAnimator::issue_playback`]. A handle this animator did not issue, or
     /// has already seen, changes nothing.
     pub(crate) fn play_owned_as(
         &mut self,
@@ -404,14 +404,14 @@ impl Animator2D {
     }
 }
 
-/// Advances `Animator2D::time` each frame for playing animations.
+/// Advances `SpriteAnimator::time` each frame for playing animations.
 /// Indefinite playback wraps to its shortest complete period so float
 /// precision stays bounded across long play sessions. Finite playback stops
 /// after exactly `repeat_count` authored traversals and pulses `just_finished`.
-pub fn animator_2d_tick_system(
-    mut players: Query<'_, (acacia_core::Entity, &'static mut Animator2D), Active>,
+pub fn sprite_animator_tick_system(
+    mut players: Query<'_, (acacia_core::Entity, &'static mut SpriteAnimator), Active>,
     time: Option<Res<'_, Time>>,
-    mut finished_events: acacia_ecs::EventWriter<'_, Animator2DFinishedEvent>,
+    mut finished_events: acacia_ecs::EventWriter<'_, SpriteAnimatorFinishedEvent>,
     mut engine_events: Option<acacia_ecs::ResMut<'_, acacia_events::EngineEventQueue>>,
 ) {
     for (entity, mut player) in players.iter_mut() {
@@ -421,10 +421,10 @@ pub fn animator_2d_tick_system(
             .map_or(0.0, |c| c.delta_secs);
         if player.tick_step(dt) {
             let clip = player.animation().id();
-            finished_events.send(Animator2DFinishedEvent { entity, clip });
+            finished_events.send(SpriteAnimatorFinishedEvent { entity, clip });
             if let Some(queue) = engine_events.as_deref_mut() {
                 let mut draft = acacia_events::EventDraft::new(
-                    acacia_events::EventId::ANIMATOR2D_FINISHED,
+                    acacia_events::EventId::SPRITE_ANIMATOR_FINISHED,
                     acacia_events::EventPhase::End,
                 );
                 draft.source_entity = entity;
@@ -438,7 +438,7 @@ pub fn animator_2d_tick_system(
 /// Why a script could not play a sprite clip on a node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpritePlayError {
-    /// The node is dead or carries no [`Animator2D`].
+    /// The node is dead or carries no [`SpriteAnimator`].
     MissingAnimator,
     /// The clip reference is empty.
     EmptyClip,
@@ -453,7 +453,7 @@ pub enum SpritePlayError {
 impl core::fmt::Display for SpritePlayError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
-            Self::MissingAnimator => "the node has no Animator2D",
+            Self::MissingAnimator => "the node has no SpriteAnimator",
             Self::EmptyClip => "the sprite animation clip reference is empty",
             Self::UnresolvedClip => "the sprite animation clip could not be resolved",
             Self::Speed => "sprite animation speed must be finite",
@@ -463,27 +463,27 @@ impl core::fmt::Display for SpritePlayError {
 
 impl core::error::Error for SpritePlayError {}
 
-/// What the script calls of [`Animator2D`] reach: the node's animator, read
+/// What the script calls of [`SpriteAnimator`] reach: the node's animator, read
 /// by the calls taking `&ScriptCtx` and written by those taking
-/// `&mut ScriptCtx`. A declared script names `Animator2D` in `call_read` or
+/// `&mut ScriptCtx`. A declared script names `SpriteAnimator` in `call_read` or
 /// `call_write`; clips are reached through asset handles, which take no
 /// declaration.
 #[cfg(feature = "native-scripts")]
-impl acacia_script_host::access::CallAccess for Animator2D {
+impl acacia_script_host::access::CallAccess for SpriteAnimator {
     const READ: &'static [acacia_script_host::registry::records::LayoutClaim] =
-        &[acacia_script_host::access::layout_claim::<Animator2D>(
-            "Animator2D",
+        &[acacia_script_host::access::layout_claim::<SpriteAnimator>(
+            "SpriteAnimator",
             acacia_script_host::registry::records::CLAIM_AXIS_COMPONENT_READ,
         )];
     const WRITE: &'static [acacia_script_host::registry::records::LayoutClaim] =
-        &[acacia_script_host::access::layout_claim::<Animator2D>(
-            "Animator2D",
+        &[acacia_script_host::access::layout_claim::<SpriteAnimator>(
+            "SpriteAnimator",
             acacia_script_host::registry::records::CLAIM_AXIS_COMPONENT_WRITE,
         )];
 }
 
 #[cfg(feature = "native-scripts")]
-impl Animator2D {
+impl SpriteAnimator {
     /// The animator on `entity`, or `None` when the node is dead or has none.
     pub fn of<'a>(
         ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
@@ -574,7 +574,7 @@ fn bound_clip(
     entity: acacia_ecs::Entity,
 ) -> Option<(acacia_script_host::ctx::AssetHandle<SpriteAnimationClip>, f32)> {
     let (id, time) = {
-        let animator = ctx.get_on::<Animator2D>(entity)?;
+        let animator = ctx.get_on::<SpriteAnimator>(entity)?;
         (animator.animation.id(), animator.time)
     };
     Some((ctx.load_asset_by_id(id).ok()?, time))

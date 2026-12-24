@@ -5,8 +5,8 @@ using Acacia.Engine.Behavior;
 
 namespace Acacia.Engine.Animation2D;
 
-/// <summary>Plays a sprite clip on an <see cref="Animator2D"/>.</summary>
-[BehaviorTaskType(Id, Category = "Animation", Tooltip = "Plays a sprite clip on an Animator2D.")]
+/// <summary>Plays a sprite clip on a <see cref="SpriteAnimator"/>.</summary>
+[BehaviorTaskType(Id, Category = "Animation", Tooltip = "Plays a sprite clip on a SpriteAnimator.")]
 public sealed class PlaySpriteClipTask : BehaviorTask<PlaySpriteClipTaskConfig>
 {
     /// <summary>The task's stable identifier.</summary>
@@ -21,7 +21,7 @@ public sealed class PlaySpriteClipTask : BehaviorTask<PlaySpriteClipTaskConfig>
     private LayerStatus Start(BehaviorTaskContext context)
     {
         PlaySpriteClipTaskConfig config = Configuration;
-        if (!SpriteTasks.TryResolve(context, config.Target, Id, out Animator2D animator))
+        if (!SpriteTasks.TryResolve(context, config.Target, Id, out SpriteAnimator animator))
             return LayerStatus.Failure;
         var run = new TaskPlaybackRun(context, Id, config.Playback, config.Completion);
         if (!run.TryClaim(context, out PlaybackOwner owner))

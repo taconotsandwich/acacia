@@ -58,7 +58,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         #[cfg(feature = "acacia-rendering2d")]
         "SpriteRenderer",
         #[cfg(feature = "acacia-animation2d")]
-        "Animator2D",
+        "SpriteAnimator",
         #[cfg(feature = "acacia-tilemap")]
         "Tilemap2D",
         #[cfg(feature = "acacia-tilemap")]

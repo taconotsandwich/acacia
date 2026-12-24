@@ -422,7 +422,7 @@ public partial class SourceGeneratorTests
 
             namespace MyGame
             {
-                [RequireComponent(typeof(Animator2D))]
+                [RequireComponent(typeof(SpriteAnimator))]
                 [RequireComponent(typeof(Animator3D))]
                 public sealed partial class RequiresAnimators : AcaciaScript
                 {

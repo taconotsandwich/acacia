@@ -48,7 +48,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
    an unreadable manifest, draws it over the tone-mapped image.
 2. Picking orders sprites by `sprite_sort_key`, the key the 2D pass
    draws by, and skips sprites that are hidden or not loaded, so what
-   is invisible never picks. With `animation2d` an `Animator2D` frame
+   is invisible never picks. With `animation2d` a `SpriteAnimator` frame
    overrides the authored sprite, as in rendering.
 3. The editor's 2D camera starts from the `Camera2D` a player would
    draw through, ignoring its own, and falls back to zoom 1 without

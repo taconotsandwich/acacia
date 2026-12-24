@@ -224,7 +224,7 @@ fn event_access_registry_resolves_all_registered_domains() {
         assert_eq!(tag.size(), size_of::<acacia_animation3d::AnimationTagEvent>());
     }
     #[cfg(feature = "acacia-animation2d")]
-    assert!(events.resolve("Animator2DFinishedEvent").is_some());
+    assert!(events.resolve("SpriteAnimatorFinishedEvent").is_some());
     #[cfg(feature = "acacia-audio")]
     assert!(events.resolve("AudioNotice").is_some());
     #[cfg(feature = "acacia-particles2d")]

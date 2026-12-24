@@ -580,13 +580,13 @@ internal static class EngineEventDispatcher
 #endif
                 break;
             }
-            case EngineEventId.Animator2DFinished:
+            case EngineEventId.SpriteAnimatorFinished:
             {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
                 var reader = new ArenaSpanReader(payload);
                 var clip = new AssetId(new Guid(reader.ReadBytes(16), bigEndian: true));
                 Node? node = TryLiveNode(evt.SourceEntity);
-                var finished = new Animation2D.Animator2DFinishedEvent(node, clip);
+                var finished = new Animation2D.SpriteAnimatorFinishedEvent(node, clip);
                 Events.Send(finished);
                 if (node is not null)
                 {

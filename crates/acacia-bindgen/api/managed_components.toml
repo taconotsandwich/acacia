@@ -119,9 +119,9 @@ csharp_type = "global::Acacia.Engine.Physics2D.Rigidbody2D"
 
 [[managed_components]]
 id = 36
-name = "Animator2D"
+name = "SpriteAnimator"
 enableable = true
-csharp_type = "global::Acacia.Engine.Animation2D.Animator2D"
+csharp_type = "global::Acacia.Engine.Animation2D.SpriteAnimator"
 
 [[managed_components]]
 id = 37

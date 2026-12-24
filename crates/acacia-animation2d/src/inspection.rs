@@ -15,7 +15,7 @@ use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};
 use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, history_record, identity};
 use uuid::Uuid;
 
-use crate::animator::Animator2D;
+use crate::animator::SpriteAnimator;
 
 mod preview;
 
@@ -24,7 +24,7 @@ pub use preview::SpriteAnimationPreview;
 const RECORD_SYSTEM: &str = "SpriteAnimationInspectionRecord";
 const RECORD_KEY: ScheduleNodeKey = ScheduleNodeKey::new(0x4143_414e_494d_3244, 1);
 
-/// Runtime inspection provider for [`Animator2D`] playbacks and playback history.
+/// Runtime inspection provider for [`SpriteAnimator`] playbacks and playback history.
 pub struct SpriteInspectionProvider;
 
 /// Build a [`SpriteInspectionProvider`].
@@ -91,7 +91,7 @@ pub fn install_sprite_animation_inspection(app: &mut App) {
 fn record_animators(world: &mut World) {
     let frame = world.get_resource::<Time>().map_or(0, |time| time.frame_count());
     let mut unnamed = Vec::new();
-    world.for_each_instance::<Animator2D>(IncludeInactive, |entity, _| unnamed.push(entity));
+    world.for_each_instance::<SpriteAnimator>(IncludeInactive, |entity, _| unnamed.push(entity));
     for entity in unnamed {
         if world.get_entity_id(entity).is_none() {
             world.assign_id(entity);
@@ -101,7 +101,7 @@ fn record_animators(world: &mut World) {
     {
         let world = &*world;
         let recorder = world.resource::<SpriteAnimationInspectionRecorder>();
-        world.for_each_instance::<Animator2D>(IncludeInactive, |entity, animator| {
+        world.for_each_instance::<SpriteAnimator>(IncludeInactive, |entity, animator| {
             let Some(id) = world.get_entity_id(entity) else {
                 return;
             };
@@ -128,7 +128,7 @@ fn record_animators(world: &mut World) {
 
 /// The animator's rows. A direct play has no handle and no result, but its clip
 /// still shows, so it reads as a row of its own under the invalid handle.
-fn read_rows(animator: &Animator2D, previous: &[PlaybackRow]) -> Vec<PlaybackRow> {
+fn read_rows(animator: &SpriteAnimator, previous: &[PlaybackRow]) -> Vec<PlaybackRow> {
     let current = animator.current_playback();
     let mut rows: Vec<PlaybackRow> = animator
         .playbacks()
@@ -178,7 +178,7 @@ fn read_rows(animator: &Animator2D, previous: &[PlaybackRow]) -> Vec<PlaybackRow
 }
 
 fn shown_row(
-    animator: &Animator2D,
+    animator: &SpriteAnimator,
     result: PlaybackResult,
 ) -> (Option<AssetId>, Option<f32>, Option<f32>, PlaybackPhase) {
     let phase = if result.is_terminal() {

@@ -6,7 +6,7 @@
 //! deserialises, and the loader bridges ids into handles.
 //!
 //! The playback helpers below are the single source of truth for directional
-//! traversal semantics: `Animator2D` and the loader's validation both go
+//! traversal semantics: `SpriteAnimator` and the loader's validation both go
 //! through them, so an authored clip samples identically wherever it is read.
 
 use acacia_core::{Asset, AssetId, Resource};

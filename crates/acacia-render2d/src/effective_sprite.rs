@@ -3,7 +3,7 @@
 //!
 //! The collect step and the atlas upload bridge both need the *effective*
 //! sprite, not the authored one. The component that supplies it
-//! (`Animator2D`) lives in `acacia-animation2d`, which depends on this crate
+//! (`SpriteAnimator`) lives in `acacia-animation2d`, which depends on this crate
 //! for [`crate::sprite_asset::Sprite`] — so the resolution is registered
 //! downward as a static callback instead of `acacia-render2d` naming the
 //! component. Same shape as [`crate::render_feature::RenderDrawRegistry2D`].

@@ -1,11 +1,11 @@
 //! The 2D animation domain: the authored sprite-animation clip, its loader,
-//! the `Animator2D` playback component, and the plugin that registers them.
+//! the `SpriteAnimator` playback component, and the plugin that registers them.
 //!
 //! Shipped here:
 //! - Asset types: [`SpriteAnimationClip`] and its stored form [`StoredSpriteAnimationClip`]
 //! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
 //!   [`playback_repeat_duration`]
-//! - Component: [`Animator2D`] + [`animator_2d_tick_system`]
+//! - Component: [`SpriteAnimator`] + [`sprite_animator_tick_system`]
 //! - [`SpriteAnimationClipLoader`] for baked `.acaciadata` records
 //! - [`AnimationPlugin2D`] — data-only registration (no GPU dependency)
 //!
@@ -33,7 +33,8 @@ pub mod skeleton;
 
 #[cfg(feature = "render")]
 pub use animator::{
-    Animator2D, Animator2DFinishedEvent, SpritePlayError, SpritePlayOptions, SpriteReplacement, animator_2d_tick_system,
+    SpriteAnimator, SpriteAnimatorFinishedEvent, SpritePlayError, SpritePlayOptions, SpriteReplacement,
+    sprite_animator_tick_system,
 };
 pub use clip::{
     ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, PlaybackStep, SpriteAnimationClip,
@@ -43,10 +44,11 @@ pub use clip::{
 #[cfg(feature = "render")]
 pub use loader::SpriteAnimationClipLoader;
 #[cfg(feature = "render")]
-pub use node_descriptors::register_animator_2d_descriptor;
+pub use node_descriptors::register_sprite_animator_descriptor;
 #[cfg(feature = "render")]
 pub use plugin::{
-    ANIMATOR2D_OVERRIDE_ID, AnimationPlugin2D, animator_2d_effective_sprite, register_animator_2d_effective_sprite,
+    AnimationPlugin2D, SPRITE_ANIMATOR_OVERRIDE_ID, register_sprite_animator_effective_sprite,
+    sprite_animator_effective_sprite,
 };
 
 pub mod script;

@@ -253,7 +253,7 @@ pub(super) fn project() -> Project {
     .into_iter()
     .collect();
     let sprite_components: Table = [component(
-        "acacia.animation.Animator2D",
+        "acacia.animation.SpriteAnimator",
         &[
             ("Clip", Value::String(sprite_clip.to_string())),
             ("Speed", Value::Float(1.0)),
