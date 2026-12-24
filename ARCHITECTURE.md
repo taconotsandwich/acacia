@@ -265,13 +265,14 @@ into a headless build. With `server`:
 - boot installs `ServerPlugins` from `acacia-app` in place of
   `DefaultPlugins`, and the plugins gated `not(feature = "server")` stay
   out: input, audio, video, images, rendering and gizmos;
-- startup node files lose their presentation components (cameras,
-  renderers, lights, UI canvases, audio sources, particles, ...) through a
-  `NodeLoadPolicy` (`world_boot` in `acacia-runtime`);
 - the build imports with `ImportRole::Server` into a `server` folder under
-  the target's build folder, bakes no shader library, stages no
-  client-only settings (`PROVIDER_OWNED_SETTINGS` in `acacia-build`), and
-  turns on a native plugin's own `server` feature when it declares one;
+  the target's build folder, leaves the nodes of the client and the
+  presentation components (cameras, renderers, lights, UI canvases, audio
+  sources, particles, ...) out of every node file it packs
+  (`AuthoringComponents::filter_for_role` in `acacia-import`), bakes no
+  shader library, stages no client-only settings
+  (`PROVIDER_OWNED_SETTINGS` in `acacia-build`), and turns on a native
+  plugin's own `server` feature when it declares one;
 - the build compiles the game's C# with `ACACIA_SERVER` defined, against
   an engine assembly holding only the managed sources of the server's
   packages. The material and morph binding generators then pass over

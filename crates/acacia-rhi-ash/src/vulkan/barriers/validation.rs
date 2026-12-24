@@ -100,8 +100,10 @@ fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAcces
 /// has thousands of accesses and hardly ever one of these. Only these are worth
 /// comparing pair by pair.
 ///
-/// Comparing with the first access to a resource finds every such resource: if
-/// none conflicts with it, all of them read it in one layout.
+/// Comparing with the first access to a resource finds every such resource, as
+/// every access here reads or writes: if none conflicts with the first, all of
+/// them read it in one layout. An access that did neither would hide those
+/// after it when it came first.
 fn contested_accesses<'a, A, R: Copy + Eq + Hash>(
     render_operations: &[bool],
     accesses: &'a [A],
