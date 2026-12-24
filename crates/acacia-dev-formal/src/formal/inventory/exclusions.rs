@@ -247,6 +247,18 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-material build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-net-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-net-editor build script compiles the Network window's HTML into ",
+            "embedded OUT_DIR assets when shell is enabled; it has no independent Cargo ",
+            "target selector and only this implementation target is excluded from ",
+            "target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-net-ffi",
         target: "build-script-build",
         target_kind: "custom-build",

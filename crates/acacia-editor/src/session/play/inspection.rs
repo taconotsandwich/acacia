@@ -8,6 +8,7 @@ use acacia_inspection::{
 
 use crate::session::EditorSession;
 
+use super::error::SessionPlayError;
 use super::instance::PlayInstance;
 
 impl InspectionTransport for PlayInstance {
@@ -65,5 +66,15 @@ impl EditorSession {
     /// Hand a domain of the running Play session a command.
     pub fn command_play(&mut self, request: InspectionRequest) -> InspectionReply {
         self.play.focused_mut().command(request)
+    }
+
+    /// The running game `name` of Play, to inspect whether or not it has the
+    /// focus.
+    pub(crate) fn play_game_inspection(
+        &mut self,
+        name: &str,
+    ) -> Result<&mut dyn InspectionTransport, SessionPlayError> {
+        let index = self.play.running_game(name)?;
+        Ok(&mut self.play.instances[index])
     }
 }

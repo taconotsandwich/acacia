@@ -19,7 +19,9 @@ pub(in crate::host) fn dispatch(
     match route {
         ApplicationRoute::EditorApplicationSession => snapshot_queries::session_summary(&session.snapshot()),
         ApplicationRoute::EditorApplicationPlayModeState => snapshot_queries::play_mode_state(&session.snapshot()),
-        ApplicationRoute::EditorApplicationPlayInspectionSession => inspection_routes::running_session(session),
+        ApplicationRoute::EditorApplicationPlayInspectionSession => {
+            inspection_routes::running_session(session, request)
+        }
         ApplicationRoute::EditorApplicationPlayInspect => inspection_routes::inspect(session, request),
         ApplicationRoute::EditorApplicationPlayInspectionCommand => inspection_routes::command(session, request),
         ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session, request),

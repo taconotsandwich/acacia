@@ -27,6 +27,8 @@ mod focus;
 mod games;
 #[path = "play_instances/headless.rs"]
 mod headless;
+#[path = "play_instances/inspection.rs"]
+mod inspection;
 #[path = "play_instances/launch_values.rs"]
 mod launch_values;
 #[path = "play_instances/plans.rs"]

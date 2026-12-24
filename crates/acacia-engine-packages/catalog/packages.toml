@@ -740,7 +740,7 @@ server_runtime_features = ["acacia-networking"]
 editor_features = ["editor-package-acacia-networking"]
 runtime_feature_entries = ["dep:acacia-net", "acacia-net/replication", "dep:acacia-net-ffi"]
 editor_cli_feature_entries = ["dep:acacia-net-editor", "acacia-net-editor/host"]
-editor_app_feature_entries = ["acacia-net-editor/host"]
+editor_app_feature_entries = ["acacia-net-editor/host", "acacia-net-editor/shell"]
 facade_features = ["acacia-networking"]
 facade_feature_entries = ["dep:acacia-net", "acacia-script-rs?/replication"]
 

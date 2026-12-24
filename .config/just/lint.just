@@ -485,6 +485,7 @@ _lint-editor *args:
         --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-net-editor/host \
+        --features acacia-net-editor/shell \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
         --features acacia-rendering3d-editor/project-tests \
