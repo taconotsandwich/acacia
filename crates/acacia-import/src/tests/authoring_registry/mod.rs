@@ -64,10 +64,18 @@ fn authoring_registry_resolves_authorable_component_names() {
         "TextRenderer",
         #[cfg(feature = "acacia-rendering")]
         "CameraRenderOverrides",
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         "AudioSource2D",
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         "AudioSource3D",
+        #[cfg(all(feature = "acacia-audio", any(feature = "dimension-2d", feature = "dimension-3d")))]
+        "AudioRoom",
+        #[cfg(all(feature = "acacia-audio", any(feature = "dimension-2d", feature = "dimension-3d")))]
+        "AudioPortal",
+        #[cfg(all(feature = "acacia-audio", any(feature = "dimension-2d", feature = "dimension-3d")))]
+        "AudioSurface",
+        #[cfg(all(feature = "acacia-audio", any(feature = "dimension-2d", feature = "dimension-3d")))]
+        "MultiPositionEmitter",
         #[cfg(feature = "acacia-navigation3d")]
         "NavMeshAgent3D",
         #[cfg(feature = "acacia-terrain2d")]
