@@ -54,7 +54,8 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
 - **Crate feature lists:** `cargo_features` (`acacia-editor-app`),
   `editor_cli_cargo_features` (`acacia-editor-cli`),
   `play_child_cargo_features` (`acacia-play-child`, with default features
-  off: combined with `play-backend,gamepad,input-maps,node-references` for
+  off: combined with
+  `play-backend,gamepad,input-maps,node-references,presentation` for
   the prebuilt child; generated Play images combine `dimension-2d,dimension-3d`
   and the project's `[build.features]` switch features (`gamepad`,
   `input-maps`, `node-references`) selected through `play_cargo_features()`
