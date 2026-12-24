@@ -94,11 +94,11 @@ Package: `acacia-networking`. Zone: runtime.
 10. A launch value can be a secret: its error names the key, never the value.
 11. The `net.sim.*` launch keys are read once per session start. What an
     inspection command sets in their place ends with that session's generation.
-12. A script snapshot names its type and fields by position in the agreed
-    schema: only a catalog of that schema can read it. It holds the fields changed
-    since the client's last one, or all of them after a full resync. The client
-    refuses fewer for a script it lacks or beside an input acknowledgement, and
-    writes them into one it has: a script attached again is removed a batch before.
+12. A script snapshot names its type and fields by position in the agreed schema: only a catalog of
+    that schema can read it. It holds the fields changed since the client's last one, or all of them
+    after a full resync. The client refuses fewer for a script it lacks or beside an input
+    acknowledgement, and writes them into one it has: a script attached again is removed a batch before.
+    A C# script the server ends, alone or with its entity, runs its callbacks, then the detach hooks.
 13. An emit does not walk the scripts when none was attached or removed: `KeptScripts` has
     the replicated entities, scripts, owners and node instances, updated from the change
     stamps of the ECS and the revisions of `ManagedScriptStore`. It reads the world anew
