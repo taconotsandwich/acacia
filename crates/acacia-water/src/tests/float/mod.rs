@@ -55,8 +55,8 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     use acacia_physics3d::events::{CollisionEvent3D, TriggerEvent3D};
     use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
     use acacia_physics3d::{
-        Collider3D, ColliderShape3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsSettings3D, PhysicsWorld3D,
-        Rigidbody3D,
+        Collider3D, ColliderShape3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsLiveEntities, PhysicsSettings3D,
+        PhysicsWorld3D, Rigidbody3D,
     };
     use glam::{Quat, Vec3};
     use std::any::Any;
@@ -80,7 +80,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
         fn remove_body(&mut self, _: Entity) {}
         fn remove_collider(&mut self, _: Entity) {}
-        fn cleanup_dead(&mut self, _: &mut dyn Iterator<Item = Entity>) {}
+        fn cleanup_dead(&mut self, _: &PhysicsLiveEntities) {}
         fn has_body(&self, entity: Entity) -> bool {
             entity == self.body
         }

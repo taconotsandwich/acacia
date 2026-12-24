@@ -2,10 +2,10 @@ use std::any::Any;
 
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Resource, World, WorldTransform3D};
-use acacia_physics_core::PhysicsMaterial;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
+use acacia_physics_core::{PhysicsLiveEntities, PhysicsMaterial};
 use glam::{Quat, Vec3};
 use hashbrown::{HashMap, HashSet};
 
@@ -35,6 +35,9 @@ pub struct PhysicsWorld3D {
     /// Entities whose body stands for a collider without an active rigidbody.
     /// Motion set on such an entity is for the body its rigidbody will get.
     collider_bodies: HashSet<Entity>,
+    /// The live entities the cleanup system collects each frame, kept so the
+    /// sets hold their capacity.
+    cleanup_live_entities: PhysicsLiveEntities,
     /// Pending joint broken events, drained by the caller after each step.
     pub pending_joint_broken_events: Vec<JointBrokenEvent3D>,
 }
@@ -65,6 +68,7 @@ impl PhysicsWorld3D {
             unbuilt_bodies: HashMap::new(),
             kinematic_targets: HashMap::new(),
             collider_bodies: HashSet::new(),
+            cleanup_live_entities: PhysicsLiveEntities::default(),
             pending_joint_broken_events: Vec::new(),
         }
     }
@@ -207,12 +211,27 @@ impl PhysicsWorld3D {
         self.backend.remove_collider(entity);
     }
 
-    /// Remove every tracked body and collider whose entity is not in `alive`.
-    pub fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
-        self.backend.cleanup_dead(alive);
+    /// Drop the bodies and colliders of entities missing from `live.bodies` and
+    /// the joints of entities missing from `live.joints`.
+    pub fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
+        self.backend.cleanup_dead(live);
         self.collider_bodies.retain(|entity| self.backend.has_body(*entity));
         self.kinematic_targets
             .retain(|entity, _| self.backend.has_body(*entity));
+    }
+
+    /// The emptied sets the cleanup system fills with this frame's live
+    /// entities.
+    pub(crate) fn cleanup_live_entities_mut(&mut self) -> &mut PhysicsLiveEntities {
+        self.cleanup_live_entities.clear();
+        &mut self.cleanup_live_entities
+    }
+
+    /// [`Self::cleanup_dead`] against the sets the cleanup system filled.
+    pub(crate) fn cleanup_dead_collected(&mut self) {
+        let live = core::mem::take(&mut self.cleanup_live_entities);
+        self.cleanup_dead(&live);
+        self.cleanup_live_entities = live;
     }
 
     /// Whether a rigid body is tracked for the entity.

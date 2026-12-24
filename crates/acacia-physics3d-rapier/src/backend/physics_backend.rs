@@ -2,6 +2,7 @@ use std::any::Any;
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::WorldTransform3D;
+use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim3::{
     body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
 };
@@ -193,8 +194,8 @@ impl PhysicsBackend3D for RapierBackend3D {
     fn remove_collider(&mut self, entity: Entity) {
         RapierBackend3D::remove_collider(self, entity);
     }
-    fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
-        self.cleanup_dead_with_alive(alive);
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
+        self.cleanup_dead_live(live);
     }
     fn has_body(&self, entity: Entity) -> bool {
         self.core.has_body(entity)

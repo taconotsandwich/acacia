@@ -394,7 +394,9 @@
         world.insert_collider(kept_child, make_ball_collider(1.0), body_handle);
         let dead_handle = world.insert_collider(dead_child, make_ball_collider(1.0), body_handle);
 
-        world.cleanup_dead_with_alive([body_entity, kept_child]);
+        let mut live = PhysicsLiveEntities::default();
+        live.bodies.extend([body_entity, kept_child]);
+        world.cleanup_dead_live(&live);
 
         assert!(world.lookup_body(body_entity).is_some(), "the body stays");
         assert!(world.lookup_collider(kept_child).is_some());

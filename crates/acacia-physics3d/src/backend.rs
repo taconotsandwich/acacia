@@ -10,6 +10,7 @@ use std::any::Any;
 
 use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
+use acacia_physics_core::PhysicsLiveEntities;
 use glam::{Quat, Vec3};
 
 use crate::components::{Collider3D, ColliderShape3D, Joint3D, Rigidbody3D};
@@ -59,8 +60,9 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Remove a collider without removing its parent body.
     fn remove_collider(&mut self, entity: Entity);
 
-    /// Remove every tracked body and collider whose entity is not in `alive`.
-    fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>);
+    /// Drop the bodies and colliders of entities missing from `live.bodies` and
+    /// the joints of entities missing from `live.joints`.
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities);
 
     /// Whether a rigid body is tracked for the entity.
     fn has_body(&self, entity: Entity) -> bool;

@@ -6,6 +6,7 @@ mod physics_backend;
 mod query;
 
 use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim3::RapierCore;
 use acacia_physics3d::{CollisionEvent3D, TriggerEvent3D};
 use glam::Vec3;
@@ -72,11 +73,13 @@ impl RapierBackend3D {
         self.core.tracked_entities()
     }
 
-    pub(crate) fn cleanup_dead_with_alive(&mut self, alive_entities: impl IntoIterator<Item = Entity>) {
+    /// Drop what the entities missing from `live` left in the simulation, and
+    /// queue the exit events of the collisions and triggers that ended with it.
+    pub(crate) fn cleanup_dead_live(&mut self, live: &PhysicsLiveEntities) {
         let pending_collisions = &mut self.pending_collision_events;
         let pending_triggers = &mut self.pending_trigger_events;
-        self.core.cleanup_dead_with_alive(
-            alive_entities,
+        self.core.cleanup_dead_live(
+            live,
             |entity_a, entity_b| {
                 pending_collisions.push(acacia_physics3d::engine::collision_event_3d(
                     entity_a,
