@@ -299,19 +299,10 @@ where
     }
 }
 
-/// Name one declared-access entry of a hand-built record's `static` list. An
-/// identity on the name, since an [`AccessName`] *is* the name.
-pub const fn access_name(s: &'static str) -> AccessName {
-    s
-}
-
 /// Borrow a `'static` [`AccessName`] array as an [`AccessList`].
 pub const fn access_list(names: &'static [AccessName]) -> AccessList {
     names
 }
-
-/// The empty declared-access list (an axis with no declared access).
-pub const EMPTY_ACCESS: AccessList = &[];
 
 pub fn construct_thunk<T: Default + Send + Sync + 'static>() -> Box<dyn Any + Send + Sync> {
     Box::new(T::default())

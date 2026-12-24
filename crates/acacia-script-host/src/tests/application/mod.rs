@@ -26,9 +26,7 @@ use crate::callbacks::{
     OnDestroy, OnDisable, OnLowMemory,
 };
 use crate::ctx::ScriptCtx;
-use crate::export::{
-    AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields, DeserializeFields, access_list, access_name,
-};
+use crate::export::{AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields, DeserializeFields, access_list};
 use crate::mask::Callback;
 use crate::parallel::install_declared_script_nodes;
 use crate::registry::NativeScriptRegistry;
@@ -74,13 +72,19 @@ macro_rules! record_reading_position {
             $name,
             field_deserialize_thunk::<$ty>,
             slots,
-            [READ_POSITION, EMPTY_ACCESS, EMPTY_ACCESS, EMPTY_ACCESS, EMPTY_ACCESS],
+            [
+                READ_POSITION,
+                access_list(&[]),
+                access_list(&[]),
+                access_list(&[]),
+                access_list(&[]),
+            ],
             EMPTY_FIELDS,
         )
     }};
 }
 
-static POSITION_NAME: [AccessName; 1] = [access_name("Position")];
+static POSITION_NAME: [AccessName; 1] = ["Position"];
 static READ_POSITION: AccessList = access_list(&POSITION_NAME);
 
 struct Position {

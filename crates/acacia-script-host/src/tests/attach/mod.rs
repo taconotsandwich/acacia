@@ -44,7 +44,7 @@ macro_rules! record {
         // The glob brings both the gated `…Slot` impls (on `Probe<T>`) and the
         // unconditional `…SlotFallback` impls (on `&Probe<T>`) into scope so
         // method resolution can pick between them, plus `make_record` /
-        // `field_deserialize_thunk` / `EMPTY_ACCESS`.
+        // `field_deserialize_thunk` / `access_list`.
         use crate::export::*;
         let slots: [crate::registry::records::OptCallbackThunk; 14] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
@@ -66,7 +66,7 @@ macro_rules! record {
             $name,
             field_deserialize_thunk::<$ty>,
             slots,
-            [EMPTY_ACCESS; 5],
+            [access_list(&[]); 5],
             EMPTY_FIELDS,
         )
     }};

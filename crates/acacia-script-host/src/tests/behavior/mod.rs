@@ -1,8 +1,7 @@
 use crate::behavior::*;
 use crate::{access::ResourceAccessRegistry, ctx::ScriptCtx, registry::NativeScriptRegistry};
 use crate::{
-    export::EMPTY_ACCESS, export::EMPTY_FIELDS, export::access_list, export::access_name, export::behavior_thunk,
-    export::deserialize_thunk, export::make_record,
+    export::EMPTY_FIELDS, export::access_list, export::behavior_thunk, export::deserialize_thunk, export::make_record,
 };
 use acacia_app::Time;
 use acacia_app::engine::TimeState;
@@ -249,14 +248,18 @@ struct Fixture {
 }
 impl Fixture {
     fn new(declared: bool, conflict: bool) -> Self {
-        static TIME: [&str; 1] = [access_name("Time")];
-        static COUNTER: [&str; 1] = [access_name("Counter")];
+        static TIME: [&str; 1] = ["Time"];
+        static COUNTER: [&str; 1] = ["Counter"];
         let access = [
-            EMPTY_ACCESS,
-            EMPTY_ACCESS,
-            if declared { access_list(&TIME) } else { EMPTY_ACCESS },
-            if conflict { access_list(&COUNTER) } else { EMPTY_ACCESS },
-            EMPTY_ACCESS,
+            access_list(&[]),
+            access_list(&[]),
+            if declared { access_list(&TIME) } else { access_list(&[]) },
+            if conflict {
+                access_list(&COUNTER)
+            } else {
+                access_list(&[])
+            },
+            access_list(&[]),
         ];
         let mut records = [
             make_record::<Left>(

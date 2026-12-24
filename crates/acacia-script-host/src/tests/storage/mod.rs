@@ -14,12 +14,12 @@ use crate::registry::records::ScriptRecord;
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
-    use crate::{export::EMPTY_ACCESS, export::EMPTY_FIELDS, export::deserialize_thunk, export::make_record};
+    use crate::{export::EMPTY_FIELDS, export::access_list, export::deserialize_thunk, export::make_record};
     make_record::<T>(
         name,
         deserialize_thunk::<T>,
         [None; 14],
-        [EMPTY_ACCESS; 5],
+        [access_list(&[]); 5],
         EMPTY_FIELDS,
     )
 }
