@@ -183,7 +183,6 @@ fn an_idle_frame_marks_only_these_components_changed() {
         ("SkinnedMeshRenderer", 3),
         ("SkinningData", 3),
         ("Transform3D", 3),
-        ("WorldTransform3D", 10),
     ]);
     assert_eq!(changed, expected);
 }

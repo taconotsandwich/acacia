@@ -121,6 +121,6 @@ pub(crate) fn animation_transform_propagate(mut query: Query<TransformPropagateI
         let (Some(mut global), Some(value)) = (global, computed.get(&entity)) else {
             continue;
         };
-        *global = *value;
+        global.write_if_changed(*value);
     }
 }
