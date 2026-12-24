@@ -44,6 +44,7 @@ mod scroll_rest;
 mod select_keys;
 mod select_native;
 mod split_drag;
+mod text_input_claims;
 mod wheel_event;
 mod wheel_motion;
 mod window_cancellation;

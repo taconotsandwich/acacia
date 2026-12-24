@@ -14,7 +14,6 @@ use acacia_input::gesture::{
     SurfacePointerSample, SurfaceTap,
 };
 use acacia_input::ui_bridge::InputDeviceKind;
-use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts};
 use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{
@@ -87,7 +86,6 @@ pub(super) fn route_step(
     if !world.resources().contains::<UIDocumentStore>() || !world.resources().contains::<UIPointerCapture>() {
         return None;
     }
-    let scale = frame_context.window_scale(window);
     let pointer = pointers.primary_frame();
 
     let pointing = {
@@ -149,13 +147,10 @@ pub(super) fn route_step(
             .filter(|frame| frame.any_held)
             .map(|frame| frame.pointer)
             .collect(),
-        any_focused_input: false,
-        candidate_area: None,
         owns_pointer: false,
         cursor_request: None,
         focus_took: None,
         hover_stale: false,
-        text_input_purpose: TextInputPurpose::default(),
         cancel_unconsumed: false,
         osk_keys: Vec::new(),
         osk_open: None,
@@ -511,32 +506,6 @@ pub(super) fn route_step(
                                 answer.hover_stale |=
                                     scrolling.publish(world, state, stream.as_mut(), entity, window, modifiers);
 
-                                if let Some(focused) = state.focused_node {
-                                    let focused_purpose = {
-                                        let views = UIWorldViews::new(world);
-                                        let view = views.tree(state);
-                                        (control_kind(view, focused) == Some(ControlKind::TextInput))
-                                            .then(|| crate::text_edit::element_text_input_purpose(view, focused))
-                                    };
-                                    if let Some(purpose) = focused_purpose {
-                                        if !answer.any_focused_input {
-                                            answer.text_input_purpose = purpose;
-                                        }
-                                        answer.any_focused_input = true;
-                                        answer.candidate_area = answer.candidate_area.or_else(|| {
-                                            text_edit::candidate_area(
-                                                world,
-                                                state,
-                                                focused,
-                                                scale,
-                                                &frame_context.window_sizes,
-                                                frame_context.authoring_preview.as_ref(),
-                                                runtime_viewport,
-                                            )
-                                        });
-                                    }
-                                }
-
                                 if !cursor_stated && let Some(bound) = primary.bound() {
                                     let (owns_pointer, cursor_request) =
                                         window::window_cursor_request(world, state, bound);
@@ -555,41 +524,6 @@ pub(super) fn route_step(
                             keyboard,
                             takes_keys && !field_escape_consumed,
                         );
-                        if popup_took_escape {
-                            answer.any_focused_input = false;
-                            answer.candidate_area = None;
-                            answer.text_input_purpose = TextInputPurpose::default();
-                            if let Some(store) = world.get_resource::<UIDocumentStore>() {
-                                let views = UIWorldViews::new(world);
-                                for &entity in canvases {
-                                    let Some(state) = store.get(entity) else {
-                                        continue;
-                                    };
-                                    let view = views.tree(state);
-                                    if let Some(focused) = state.focused_node
-                                        && control_kind(view, focused) == Some(ControlKind::TextInput)
-                                    {
-                                        let runtime_viewport = screen_camera_viewport_for_state(state, frame_context);
-                                        if !answer.any_focused_input {
-                                            answer.text_input_purpose =
-                                                crate::text_edit::element_text_input_purpose(view, focused);
-                                        }
-                                        answer.any_focused_input = true;
-                                        answer.candidate_area = answer.candidate_area.or_else(|| {
-                                            text_edit::candidate_area(
-                                                world,
-                                                state,
-                                                focused,
-                                                scale,
-                                                &frame_context.window_sizes,
-                                                frame_context.authoring_preview.as_ref(),
-                                                runtime_viewport,
-                                            )
-                                        });
-                                    }
-                                }
-                            }
-                        }
                         if takes_keys && keyboard.cancel && !field_escape_consumed && !popup_took_escape {
                             answer.cancel_unconsumed = true;
                         }

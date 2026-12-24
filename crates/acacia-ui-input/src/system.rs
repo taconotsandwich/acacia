@@ -111,16 +111,7 @@ pub fn ui_input_system(world: &mut World) {
         }
     }
 
-    for answer in &answers {
-        text_edit::sync_window_text_input(
-            world,
-            answer.window,
-            answer.any_focused_input,
-            answer.candidate_area,
-            answer.text_input_purpose,
-        );
-    }
-
+    text_edit::claim_text_input(world, &order);
     let claims = build_window_claims(world, &order);
     apply_claims_and_cursors(world, &claims);
 
@@ -131,12 +122,14 @@ pub fn ui_input_system(world: &mut World) {
     ui_event_dispatch_system(world);
 }
 
-/// Refreshes [`UIWindowContextClaim`] context claims (focus, text input, modal
-/// state) after `Update`/`LateUpdate` layout, popups, or script focus updates,
-/// while preserving each window's settled hover cursor request.
+/// Refreshes the UI's claim on each window's text input and the
+/// [`UIWindowContextClaim`] context claims (focus, text input, modal state)
+/// after `Update`/`LateUpdate` layout, popups, or script focus updates, while
+/// preserving each window's settled hover cursor request.
 pub fn publish_ui_context_claims(world: &mut World) {
     flush_forgotten_gesture_nodes(world);
     let order = acacia_ui_mount::systems::mount::routing_order(world);
+    text_edit::claim_text_input(world, &order);
     let claims = build_window_claims(world, &order);
     apply_claims_and_cursors(world, &claims);
 }
@@ -204,12 +197,9 @@ pub(crate) fn build_window_claims(world: &World, order: &[(WindowId, Vec<Entity>
                     .focused_node
                     .is_some_and(|node| focus::is_focusable(views.tree(state), node))
             });
-            let text_input_claimed = store.canvases_iter_for(canvases).any(|state| {
-                let view = views.tree(state);
-                state.focused_node.is_some_and(|focused| {
-                    control_kind(view, focused) == Some(ControlKind::TextInput) && !view.is_disabled(focused)
-                })
-            });
+            let text_input_claimed = store
+                .canvases_iter_for(canvases)
+                .any(|state| text_edit::focused_text_field(views.tree(state), state).is_some());
             let (claims_all_keys, claimed_keys) = focused_key_claims(world, answering);
             let (owns_pointer, cursor_request) = cursors.as_deref().map_or((false, None), |map| map.get(*window));
             UIWindowContextClaim {
@@ -260,10 +250,7 @@ fn apply_pending_text_edits(
                         let views = UIWorldViews::new(world);
                         canvases.iter().copied().find_map(|canvas| {
                             let state = store.get(canvas)?;
-                            let focused = state.focused_node?;
-                            let view = views.tree(state);
-                            (control_kind(view, focused) == Some(ControlKind::TextInput) && !view.is_disabled(focused))
-                                .then_some((canvas, focused))
+                            Some((canvas, text_edit::focused_text_field(views.tree(state), state)?))
                         })
                     };
                     let Some((canvas, focused)) = target else {
@@ -335,13 +322,10 @@ fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
 pub(super) struct WindowAnswer {
     pub(super) window: WindowId,
     pub(super) held: Vec<UIPointerId>,
-    pub(super) any_focused_input: bool,
-    pub(super) candidate_area: Option<acacia_core::Rect>,
     pub(super) owns_pointer: bool,
     pub(super) cursor_request: Option<CursorRequest>,
     pub(super) focus_took: Option<Entity>,
     pub(super) hover_stale: bool,
-    pub(super) text_input_purpose: TextInputPurpose,
     pub(super) cancel_unconsumed: bool,
     pub(super) osk_keys: Vec<String>,
     pub(super) osk_open: Option<(Entity, Entity, TextInputPurpose)>,

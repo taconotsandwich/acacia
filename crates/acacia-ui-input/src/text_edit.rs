@@ -3,17 +3,9 @@ use acacia_text::TextComposition;
 
 use super::*;
 use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};
+use acacia_ui_mount::systems::inert::is_inert;
+use acacia_window::{TextInputClaim, TextInputClaims, TextInputOwner, WindowState, Windows};
 
-/// State the UI's claim on `window`'s text input: an input method should be
-/// capturing keys while one of the window's fields has focus, composing at
-/// `candidate_area`.
-///
-/// Every window composes for itself, so the claim names the window. The claim
-/// is the UI's alone: a field losing focus releases it, and the window keeps
-/// taking text while the game still claims it. The window's state takes the
-/// answer at once, in the frame focus moved in, so whatever runs after input in
-/// that frame -- a script deciding whether a key belongs to a field -- reads
-/// the focus the press just gave.
 /// Infer semantic [`TextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
 pub fn element_text_input_purpose(view: UITreeView<'_, '_>, control: Entity) -> TextInputPurpose {
     if view
@@ -46,18 +38,78 @@ pub fn element_text_input_purpose(view: UITreeView<'_, '_>, control: Entity) -> 
     TextInputPurpose::Text
 }
 
-pub(super) fn sync_window_text_input(
-    world: &mut acacia_ecs::World,
-    window: acacia_window::WindowId,
-    any_focused_input: bool,
-    candidate_area: Option<acacia_core::Rect>,
-    purpose: TextInputPurpose,
-) {
-    let claim = any_focused_input.then_some(acacia_window::TextInputClaim {
-        candidate_area,
-        purpose,
+/// The text field that takes what is typed on the canvas of `view`: the
+/// focused one, unless it is disabled or inert. Routing drops focus from such
+/// a field, but only once its window has input to route.
+pub(super) fn focused_text_field(view: UITreeView<'_, '_>, state: &MountedUIInstance) -> Option<Entity> {
+    state.focused_node.filter(|&node| {
+        control_kind(view, node) == Some(ControlKind::TextInput)
+            && !is_within_disabled_control(view, node)
+            && !is_inert(view, node)
+    })
+}
+
+/// State the UI's claim on each window's text input: an input method should be
+/// capturing keys while one of the window's fields has focus, composing at its
+/// caret. `order` holds each window's canvases, topmost first.
+///
+/// The claim is read from the canvases as they stand rather than from the
+/// frame's routing, so it follows a field a script focuses, blurs, changes or
+/// removes in a frame without window input, and a window whose last canvas is
+/// gone holds none.
+///
+/// Every window composes for itself, so the claim names the window. The claim
+/// is the UI's alone: a field losing focus releases it, and the window keeps
+/// taking text while the game still claims it. The window's state takes the
+/// answer at once, in the frame focus moved in, so whatever runs after input in
+/// that frame -- a script deciding whether a key belongs to a field -- reads
+/// the focus the press just gave.
+pub(super) fn claim_text_input(world: &mut World, order: &[(WindowId, Vec<Entity>)]) {
+    let claimed: Vec<(WindowId, TextInputClaim)> = order
+        .iter()
+        .filter_map(|(window, canvases)| Some((*window, field_claim(world, *window, canvases)?)))
+        .collect();
+    let released: Vec<WindowId> = world.get_resource::<TextInputClaims>().map_or_else(Vec::new, |held| {
+        let windows = world.get_resource::<Windows>();
+        let primary = world.get_resource::<WindowState>();
+        windows
+            .iter()
+            .flat_map(|windows| windows.ids())
+            .chain(primary.iter().map(|state| state.id))
+            .filter(|&window| held.get(window, TextInputOwner::UI).is_some())
+            .filter(|window| claimed.iter().all(|(claiming, _)| claiming != window))
+            .collect()
     });
-    acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::UI, claim);
+    for window in released {
+        acacia_window::claim_text_input(world, window, TextInputOwner::UI, None);
+    }
+    for (window, claim) in claimed {
+        acacia_window::claim_text_input(world, window, TextInputOwner::UI, Some(claim));
+    }
+}
+
+/// What the focused text field on `canvases` asks of `window`.
+fn field_claim(world: &World, window: WindowId, canvases: &[Entity]) -> Option<TextInputClaim> {
+    let store = world.get_resource::<UIDocumentStore>()?;
+    let views = UIWorldViews::new(world);
+    let context = ui_frame_context(world);
+    canvases.iter().find_map(|&canvas| {
+        let state = store.get(canvas)?;
+        let view = views.tree(state);
+        let field = focused_text_field(view, state)?;
+        Some(TextInputClaim {
+            candidate_area: candidate_area(
+                world,
+                state,
+                field,
+                context.window_scale(window),
+                &context.window_sizes,
+                context.authoring_preview.as_ref(),
+                screen_camera_viewport_for_state(state, &context),
+            ),
+            purpose: element_text_input_purpose(view, field),
+        })
+    })
 }
 
 /// Where the platform stands its candidate window for `control`: the caret the
@@ -65,9 +117,9 @@ pub(super) fn sync_window_text_input(
 ///
 /// An input method puts its candidates against the text being composed rather
 /// than against the field, so the area it is handed is the caret itself. The
-/// geometry is the one the last paint used, which is the caret the person
+/// geometry is that of the latest layout, which is the caret the person
 /// composing is looking at.
-pub(super) fn candidate_area(
+fn candidate_area(
     world: &World,
     state: &MountedUIInstance,
     control: Entity,
