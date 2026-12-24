@@ -46,6 +46,7 @@ fn setup_ui_project(project_dir: &std::path::Path) -> EditorSession {
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
     assert!(pkg.is_success(), "{pkg:?}");
+    acacia_gpu_test_support::play_project_on_linked_gpu(project_dir);
     std::fs::write(project_dir.join("assets/ui/hud.html"), HUD_HTML).unwrap();
     let refresh = host.dispatch(
         &mut session,

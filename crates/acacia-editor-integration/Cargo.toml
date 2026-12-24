@@ -34,7 +34,7 @@ package-parity = [
     "dep:acacia-gpu-test-support",
     "dep:image",
 ]
-inspection-test-support = ["acacia-editor-runtime?/test-support"]
+inspection-test-support = ["acacia-editor-runtime?/test-support", "dep:acacia-gpu-test-support"]
 import-worker-fixtures = [
     "acacia-editor",
     "acacia-editor?/test-support",

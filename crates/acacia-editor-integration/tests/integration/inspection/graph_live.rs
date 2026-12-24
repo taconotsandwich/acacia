@@ -234,6 +234,7 @@ fn open_project_with_packages(packages: &[&str]) -> (tempfile::TempDir, std::pat
             .with_argument("enabled", EditorHostValue::List(enabled)),
     );
     assert!(pkg.is_success(), "{pkg:?}");
+    acacia_gpu_test_support::play_project_on_linked_gpu(&root);
     (temp, root, session)
 }
 
