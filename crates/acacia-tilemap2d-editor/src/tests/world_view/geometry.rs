@@ -242,3 +242,27 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
         }
     }
 }
+
+#[test]
+fn grid_edges_outline_each_cell_the_view_reaches() {
+    let tileset = tiles(UVec2::splat(32));
+    let ppu = 16.0;
+    let origin = Vec2::new(1.0, 2.0);
+    let tilemap = layer(grid(UVec2::new(3, 2)), TilemapProjection::Hexagonal).with_hex_side_length(16);
+    // A view over the whole map: six hexagons of six edges.
+    let edges = grid_edges(origin, &tilemap, &tileset, ppu, [-10.0, -10.0, 10.0, 10.0]);
+    assert_eq!(edges.len(), 36);
+    let outline = tilemap_2d_tile_outline(&tilemap, IVec2::new(1, 1), &tileset, ppu);
+    for (index, &corner) in outline.iter().enumerate() {
+        let edge = (origin + corner, origin + outline[(index + 1) % outline.len()]);
+        assert!(edges.contains(&edge), "{edge:?}");
+    }
+    // A view off the map reaches no cell.
+    assert!(grid_edges(origin, &tilemap, &tileset, ppu, [50.0, 50.0, 60.0, 60.0]).is_empty());
+
+    // A view over more cells than the overlay draws draws none.
+    let wide = layer(grid(UVec2::splat(100)), TilemapProjection::Orthogonal);
+    assert!(grid_edges(Vec2::ZERO, &wide, &tileset, ppu, [0.0, 0.0, 200.0, 200.0]).is_empty());
+    let near = grid_edges(Vec2::ZERO, &wide, &tileset, ppu, [0.0, 0.0, 3.0, 3.0]);
+    assert!(!near.is_empty() && near.len() <= MAX_GRID_CELLS * 4);
+}
