@@ -13,6 +13,7 @@ acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

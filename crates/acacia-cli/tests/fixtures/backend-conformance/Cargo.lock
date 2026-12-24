@@ -292,6 +292,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-plugin-api",
  "acacia-audio-spatial",
+ "acacia-ffi-abi",
 ]
 
 [[package]]
