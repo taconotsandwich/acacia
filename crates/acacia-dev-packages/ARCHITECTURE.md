@@ -21,7 +21,7 @@ Package: none. Zone: dev.
 |---|---|
 | `src/main.rs` | Dispatch: `capture-identity`, `managed`, `sync`, `plan`, and the default compile-contract report |
 | `engine_packages` | `engine_package_report`, `engine_package_sync`, `editor_build_plan`; their options and `shell_quote` |
-| `managed_contract` | `run`: catalog consistency, `contract_input`, the `dotnet` build, self-test and contract run, with each command's log kept beside `REPORT` |
+| `managed_contract` | `run`: catalog consistency, `contract_input`, the `dotnet` build, self-test and contract run, with each command's log kept beside `REPORT`; the build's output is also written as it comes, so the step runner keeps its time out of the step's timeout |
 
 ## Key types
 
