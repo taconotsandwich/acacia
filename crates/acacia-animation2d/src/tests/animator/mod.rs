@@ -34,13 +34,13 @@ fn loaded_handle(anim: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
 
 #[test]
 fn component_name_matches_2d_public_api() {
-    assert_eq!(Animator2D::name(), "Animator2D");
+    assert_eq!(SpriteAnimator::name(), "SpriteAnimator");
 }
 
 #[test]
 fn new_player_is_paused_and_at_time_zero() {
     let h = loaded_handle(forward_animation(2, 0.1, 0));
-    let p = Animator2D::new(h);
+    let p = SpriteAnimator::new(h);
     assert!(!p.is_playing());
     assert_eq!(p.time(), 0.0);
     assert_eq!(p.speed(), 1.0);
@@ -50,7 +50,7 @@ fn new_player_is_paused_and_at_time_zero() {
 #[test]
 fn seek_moves_the_playhead_and_ignores_non_finite_times() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     p.seek(0.5);
     assert_eq!(p.time(), 0.5);
     assert_eq!(p.resolved_progress(), Some(0.5));
@@ -64,7 +64,7 @@ fn seek_moves_the_playhead_and_ignores_non_finite_times() {
 #[test]
 fn play_resets_time_and_starts() {
     let h = loaded_handle(forward_animation(2, 0.1, 0));
-    let mut p = Animator2D::new(h.clone());
+    let mut p = SpriteAnimator::new(h.clone());
     p.seek(0.5);
     p.pause();
     assert!(!p.is_playing());
@@ -76,7 +76,7 @@ fn play_resets_time_and_starts() {
 #[test]
 fn current_frame_advances_with_time() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     p.seek(0.0);
     assert_eq!(p.resolved_frame(), Some(0));
     p.seek(0.30);
@@ -90,7 +90,7 @@ fn current_frame_advances_with_time() {
 #[test]
 fn indefinite_forward_wraps_after_one_traversal() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     p.seek(1.05);
     assert_eq!(p.resolved_frame(), Some(0));
 }
@@ -98,7 +98,7 @@ fn indefinite_forward_wraps_after_one_traversal() {
 #[test]
 fn reverse_direction_starts_at_the_last_frame() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::Reverse));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     assert_eq!(p.resolved_frame(), Some(3));
     p.seek(0.30);
     assert_eq!(p.resolved_frame(), Some(2));
@@ -107,7 +107,7 @@ fn reverse_direction_starts_at_the_last_frame() {
 #[test]
 fn ping_pong_skips_the_turning_endpoint() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPong));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     p.seek(1.0);
     assert_eq!(p.resolved_frame(), Some(2));
     p.seek(1.30);
@@ -123,7 +123,7 @@ fn ping_pong_skips_the_turning_endpoint() {
 #[test]
 fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPongReverse));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     assert_eq!(p.resolved_frame(), Some(3));
     p.seek(0.80);
     assert_eq!(p.resolved_frame(), Some(0));
@@ -137,11 +137,11 @@ fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
 
 #[test]
 fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
-    let mut one = Animator2D::new(loaded_handle(make_animation(4, 0.25, 1, PlaybackDirection::PingPong)));
+    let mut one = SpriteAnimator::new(loaded_handle(make_animation(4, 0.25, 1, PlaybackDirection::PingPong)));
     one.seek(8.0);
     assert_eq!(one.resolved_frame(), Some(3));
 
-    let mut two = Animator2D::new(loaded_handle(make_animation(4, 0.25, 2, PlaybackDirection::PingPong)));
+    let mut two = SpriteAnimator::new(loaded_handle(make_animation(4, 0.25, 2, PlaybackDirection::PingPong)));
     two.seek(8.0);
     assert_eq!(two.resolved_frame(), Some(0));
 }
@@ -149,7 +149,7 @@ fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
 #[test]
 fn finite_player_stops_after_exact_repeat_count() {
     let clip = make_animation(4, 0.25, 2, PlaybackDirection::PingPong);
-    let mut p = Animator2D::new(loaded_handle(clip.clone()));
+    let mut p = SpriteAnimator::new(loaded_handle(clip.clone()));
     p.resume();
 
     p.advance(&clip, 1.5);
@@ -170,7 +170,7 @@ fn finite_player_stops_after_exact_repeat_count() {
 #[test]
 fn finite_player_with_negative_speed_finishes_at_start() {
     let clip = forward_animation(4, 0.25, 2);
-    let mut p = Animator2D::new(loaded_handle(clip.clone()));
+    let mut p = SpriteAnimator::new(loaded_handle(clip.clone()));
     p.seek(1.0);
     p.set_speed(-1.0);
     p.resume();
@@ -185,44 +185,44 @@ fn finite_player_with_negative_speed_finishes_at_start() {
 #[test]
 fn current_sprite_none_when_clip_empty() {
     let h = loaded_handle(forward_animation(0, 0.1, 0));
-    let p = Animator2D::new(h);
+    let p = SpriteAnimator::new(h);
     assert!(p.current_sprite().is_none());
 }
 
 #[test]
 fn finite_progress_covers_all_traversals() {
     let h = loaded_handle(forward_animation(4, 0.25, 2));
-    let mut p = Animator2D::new(h);
+    let mut p = SpriteAnimator::new(h);
     p.seek(1.0);
     assert_eq!(p.resolved_progress(), Some(0.5));
 }
 
 #[test]
-fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
+fn sprite_animator_tick_system_isolates_game_real_and_custom_clocks() {
     use acacia_app::{App, MinimalPlugins};
     use acacia_ecs::Phase;
 
     let cutscene = ClockId::new("cutscene").unwrap();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.world.register_component::<Animator2D>("Animator2D");
-    app.world.register_event::<Animator2DFinishedEvent>();
-    app.schedule.add_system(Phase::Update, animator_2d_tick_system);
+    app.world.register_component::<SpriteAnimator>("SpriteAnimator");
+    app.world.register_event::<SpriteAnimatorFinishedEvent>();
+    app.schedule.add_system(Phase::Update, sprite_animator_tick_system);
 
     let clip = loaded_handle(forward_animation(4, 0.25, 0));
     let game_e = app.world.spawn();
-    let mut game_anim = Animator2D::new(clip.clone());
+    let mut game_anim = SpriteAnimator::new(clip.clone());
     game_anim.play_handle(clip.clone());
     app.world.add_component(game_e, game_anim);
 
     let real_e = app.world.spawn();
-    let mut real_anim = Animator2D::new(clip.clone());
+    let mut real_anim = SpriteAnimator::new(clip.clone());
     real_anim.set_clock_id(ClockId::REAL);
     real_anim.play_handle(clip.clone());
     app.world.add_component(real_e, real_anim);
 
     let cutscene_e = app.world.spawn();
-    let mut cutscene_anim = Animator2D::new(clip.clone());
+    let mut cutscene_anim = SpriteAnimator::new(clip.clone());
     cutscene_anim.set_clock_id(cutscene);
     cutscene_anim.play_handle(clip);
     app.world.add_component(cutscene_e, cutscene_anim);
@@ -237,9 +237,12 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
 
     app.update();
 
-    assert_eq!(app.world.get_component::<Animator2D>(game_e).unwrap().time(), 0.0);
-    assert_eq!(app.world.get_component::<Animator2D>(real_e).unwrap().time(), 0.25);
-    assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
+    assert_eq!(app.world.get_component::<SpriteAnimator>(game_e).unwrap().time(), 0.0);
+    assert_eq!(app.world.get_component::<SpriteAnimator>(real_e).unwrap().time(), 0.25);
+    assert_eq!(
+        app.world.get_component::<SpriteAnimator>(cutscene_e).unwrap().time(),
+        0.5
+    );
 
     {
         let time = app.world.resource_mut::<Time>();
@@ -249,9 +252,12 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
 
     app.update();
 
-    assert_eq!(app.world.get_component::<Animator2D>(game_e).unwrap().time(), 0.0);
-    assert_eq!(app.world.get_component::<Animator2D>(real_e).unwrap().time(), 0.5);
-    assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
+    assert_eq!(app.world.get_component::<SpriteAnimator>(game_e).unwrap().time(), 0.0);
+    assert_eq!(app.world.get_component::<SpriteAnimator>(real_e).unwrap().time(), 0.5);
+    assert_eq!(
+        app.world.get_component::<SpriteAnimator>(cutscene_e).unwrap().time(),
+        0.5
+    );
 }
 
 mod lookup;

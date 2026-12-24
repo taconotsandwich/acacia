@@ -1,4 +1,4 @@
-use acacia_animation2d::{Animator2D, PlaybackDirection, SpriteAnimationClip, engine};
+use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, SpriteAnimator, engine};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
@@ -44,12 +44,12 @@ fn loaded_clip() -> Handle<SpriteAnimationClip> {
     handle
 }
 
-/// A live entity with an `Animator2D`. With no asset server in this world,
+/// A live entity with a `SpriteAnimator`. With no asset server in this world,
 /// playing by id binds a clip that stays unloaded, so a playback started here
 /// holds `Active` until a test settles it.
 fn scene() -> Scene {
     let mut world = Box::new(World::new());
-    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SpriteAnimator>("SpriteAnimator");
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -65,7 +65,7 @@ fn scene() -> Scene {
 impl Scene {
     fn play(&self, replacement: u8, owner: u64) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
-        let status = acacia_animator2d_play_owned(
+        let status = acacia_sprite_animator_play_owned(
             self.entity.into(),
             Some(&self.clip),
             1.0,
@@ -83,7 +83,7 @@ impl Scene {
             result: u8::MAX,
             contribution: u8::MAX,
         };
-        let status = acacia_animator2d_query_playback(self.entity.into(), handle, Out::from(&mut out));
+        let status = acacia_sprite_animator_query_playback(self.entity.into(), handle, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (decode_result(out.result), decode_contribution(out.contribution))
     }
@@ -93,9 +93,9 @@ impl Scene {
         self.world.with_owner(f).expect("the scene's world is installed")
     }
 
-    fn animator<R>(&mut self, f: impl FnOnce(&mut Animator2D) -> R) -> R {
+    fn animator<R>(&mut self, f: impl FnOnce(&mut SpriteAnimator) -> R) -> R {
         let entity = self.entity;
-        self.host(|world| f(&mut world.get_component_mut::<Animator2D>(entity).expect("animator")))
+        self.host(|world| f(&mut world.get_component_mut::<SpriteAnimator>(entity).expect("animator")))
     }
 
     fn is_playing(&mut self) -> bool {
@@ -194,14 +194,14 @@ fn stop_cancels_and_a_later_stop_changes_nothing() {
     let playback = scene.play(INTERRUPT, OWNER);
 
     assert_eq!(
-        acacia_animator2d_stop_playback(scene.entity.into(), playback),
+        acacia_sprite_animator_stop_playback(scene.entity.into(), playback),
         StatusCode::Ok
     );
 
     assert_eq!(scene.query(playback).0, PlaybackResult::Cancelled);
     assert!(!scene.is_playing());
     assert_eq!(
-        acacia_animator2d_stop_playback(scene.entity.into(), playback),
+        acacia_sprite_animator_stop_playback(scene.entity.into(), playback),
         StatusCode::Ok
     );
     assert_eq!(scene.query(playback).0, PlaybackResult::Cancelled);
@@ -214,7 +214,7 @@ fn release_reclaims_the_result_and_keeps_it_playing() {
     let playback = scene.play(INTERRUPT, OWNER);
 
     assert_eq!(
-        acacia_animator2d_release_playback(scene.entity.into(), playback),
+        acacia_sprite_animator_release_playback(scene.entity.into(), playback),
         StatusCode::Ok
     );
 
@@ -229,13 +229,13 @@ fn releasing_the_owner_stops_and_reclaims() {
     let playback = scene.play(INTERRUPT, OWNER);
 
     assert_eq!(
-        acacia_animator2d_release_playback_owner(scene.entity.into(), OWNER + 1),
+        acacia_sprite_animator_release_playback_owner(scene.entity.into(), OWNER + 1),
         StatusCode::Ok
     );
     assert!(scene.is_playing());
 
     assert_eq!(
-        acacia_animator2d_release_playback_owner(scene.entity.into(), OWNER),
+        acacia_sprite_animator_release_playback_owner(scene.entity.into(), OWNER),
         StatusCode::Ok
     );
 
@@ -250,7 +250,7 @@ fn a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds() {
     let playback = scene.play(INTERRUPT, OWNER);
     let entity = scene.entity;
 
-    scene.host(|world| world.remove_component::<Animator2D>(entity));
+    scene.host(|world| world.remove_component::<SpriteAnimator>(entity));
     assert_eq!(
         scene.query(playback),
         (PlaybackResult::TargetLost, PlaybackContribution::None)
@@ -261,13 +261,16 @@ fn a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds() {
         scene.query(playback),
         (PlaybackResult::TargetLost, PlaybackContribution::None)
     );
-    assert_eq!(acacia_animator2d_stop_playback(entity.into(), playback), StatusCode::Ok);
     assert_eq!(
-        acacia_animator2d_release_playback(entity.into(), playback),
+        acacia_sprite_animator_stop_playback(entity.into(), playback),
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_animator2d_release_playback_owner(entity.into(), OWNER),
+        acacia_sprite_animator_release_playback(entity.into(), playback),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_sprite_animator_release_playback_owner(entity.into(), OWNER),
         StatusCode::Ok
     );
 }
@@ -290,13 +293,13 @@ fn an_owned_play_refuses_bad_arguments() {
     let id = Some(&clip);
     let invalid = StatusCode::InvalidArgument;
     let play = |id: Option<&[u8; 16]>, speed, replacement, out: Out<'_, FfiPlaybackHandle>| {
-        acacia_animator2d_play_owned(entity, id, speed, 0, replacement, out)
+        acacia_sprite_animator_play_owned(entity, id, speed, 0, replacement, out)
     };
     assert_eq!(play(id, f32::NAN, INTERRUPT, Out::from(&mut out)), invalid);
     assert_eq!(play(id, 1.0, 9, Out::from(&mut out)), invalid);
     assert_eq!(play(None, 1.0, INTERRUPT, Out::from(&mut out)), invalid);
     assert_eq!(play(id, 1.0, INTERRUPT, Out::null()), invalid);
-    assert_eq!(acacia_animator2d_query_playback(entity, out, Out::null()), invalid);
+    assert_eq!(acacia_sprite_animator_query_playback(entity, out, Out::null()), invalid);
     assert_eq!(out.id, 0);
     assert!(!scene.is_playing());
 }
@@ -306,10 +309,11 @@ fn an_owned_play_needs_an_animator_and_a_live_entity() {
     crate::register();
     let mut scene = scene();
     let entity = scene.entity;
-    scene.host(|world| world.remove_component::<Animator2D>(entity));
+    scene.host(|world| world.remove_component::<SpriteAnimator>(entity));
     let mut out = FfiPlaybackHandle { id: 0 };
     let clip = scene.clip;
-    let mut play = || acacia_animator2d_play_owned(entity.into(), Some(&clip), 1.0, 0, INTERRUPT, Out::from(&mut out));
+    let mut play =
+        || acacia_sprite_animator_play_owned(entity.into(), Some(&clip), 1.0, 0, INTERRUPT, Out::from(&mut out));
 
     assert_eq!(play(), StatusCode::ComponentNotFound);
     enter_deferred();
@@ -334,7 +338,7 @@ fn a_deferred_handle_is_valid_at_once_and_applies_in_order() {
         "queued, not yet applied",
     );
     assert_eq!(
-        acacia_animator2d_stop_playback(scene.entity.into(), second),
+        acacia_sprite_animator_stop_playback(scene.entity.into(), second),
         StatusCode::Ok
     );
     assert_eq!(scene.query(second).0, PlaybackResult::Active);
@@ -355,11 +359,11 @@ fn a_deferred_release_applies_in_order() {
     let owned = scene.play(INTERRUPT, OWNER);
     enter_deferred();
     assert_eq!(
-        acacia_animator2d_release_playback(scene.entity.into(), unowned),
+        acacia_sprite_animator_release_playback(scene.entity.into(), unowned),
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_animator2d_release_playback_owner(scene.entity.into(), OWNER),
+        acacia_sprite_animator_release_playback_owner(scene.entity.into(), OWNER),
         StatusCode::Ok
     );
     assert_eq!(scene.query(unowned).0, PlaybackResult::Interrupted);

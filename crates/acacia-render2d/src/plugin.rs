@@ -1,7 +1,7 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
 //! transforms, Camera2D, sort markers, SpriteRenderer, ParallaxOffset, the
 //! parallax system, the importer-emitted asset loaders, and all `.node`
-//! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
+//! descriptors. The animation domain (`SpriteAnimator`, its clip loader and tick)
 //! is `acacia-animation2d`'s `AnimationPlugin2D`.
 //!
 //! Data-only. GPU rendering is the responsibility of `RenderPlugin2D`

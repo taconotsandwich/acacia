@@ -11,19 +11,24 @@ internal static class SpriteTasks
         BehaviorTaskContext context,
         AnimatorTarget target,
         string task,
-        out Animator2D animator
+        out SpriteAnimator animator
     )
     {
         animator = null!;
         if (!AnimationTasks.TryResolveTarget(context, target, task, out Entity entity))
             return false;
-        if (ComponentRegistry.TryGet<Animator2D>(entity, out Animator2D? found))
+        if (ComponentRegistry.TryGet<SpriteAnimator>(entity, out SpriteAnimator? found))
         {
             animator = found!;
             return true;
         }
 
-        AnimationTasks.Fail(context, task, AnimationTaskFailureKind.MissingAnimator, "The target has no Animator2D.");
+        AnimationTasks.Fail(
+            context,
+            task,
+            AnimationTaskFailureKind.MissingAnimator,
+            "The target has no SpriteAnimator."
+        );
         return false;
     }
 }

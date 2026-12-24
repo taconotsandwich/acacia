@@ -600,7 +600,7 @@ mod wiring {
         #[cfg(feature = "acacia-animation3d")]
         events.register::<acacia_animation3d::AnimationTagEvent>();
         #[cfg(feature = "acacia-animation2d")]
-        events.register::<acacia_animation2d::Animator2DFinishedEvent>();
+        events.register::<acacia_animation2d::SpriteAnimatorFinishedEvent>();
         #[cfg(feature = "acacia-particles2d")]
         {
             events.register::<acacia_particles2d::ParticleDeathEvent2D>();

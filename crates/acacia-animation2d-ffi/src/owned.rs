@@ -1,4 +1,4 @@
-use acacia_animation2d::{Animator2D, SpritePlayOptions, engine};
+use acacia_animation2d::{SpriteAnimator, SpritePlayOptions, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
@@ -25,8 +25,8 @@ fn issue_playback(world: &World, entity: Entity) -> Result<PlaybackHandle, Statu
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    let Some(animator) = world.get_component::<Animator2D>(entity) else {
-        set_last_error("entity has no Animator2D");
+    let Some(animator) = world.get_component::<SpriteAnimator>(entity) else {
+        set_last_error("entity has no SpriteAnimator");
         return Err(StatusCode::ComponentNotFound);
     };
     Ok(engine::animator_issue_playback(&animator))
@@ -40,22 +40,22 @@ pub(crate) fn write_play_owned(
     options: SpritePlayOptions,
 ) {
     let clip = engine::clip_handle(world.get_resource::<AssetServer>().as_deref(), animation);
-    if let Some(mut animator) = world.get_component_mut::<Animator2D>(entity) {
+    if let Some(mut animator) = world.get_component_mut::<SpriteAnimator>(entity) {
         engine::animator_play_owned_as(&mut animator, handle, clip, options);
     }
 }
 
 /// Play a `SpriteAnimationClip` from time 0 and write the handle its result is
 /// read by. The handle is valid at once, for a deferred call too, which is why
-/// the entity must already have an `Animator2D`: unlike
-/// [`acacia_animator2d_play`](super::acacia_animator2d_play), this entry point
+/// the entity must already have a `SpriteAnimator`: unlike
+/// [`acacia_sprite_animator_play`](super::acacia_sprite_animator_play), this entry point
 /// has no animator to issue from otherwise. `replacement` 0 interrupts what is
 /// running, 1 refuses the request while anything runs; the refused request
 /// still gets a handle, whose result reads `Rejected`. `asset_id_ptr` holds
 /// the UUID bytes in RFC 4122 byte order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_play_owned(
+pub extern "C" fn acacia_sprite_animator_play_owned(
     entity: FfiEntity,
     asset_id_ptr: IdIn<'_>,
     speed: f32,
@@ -124,7 +124,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
 /// result. A sprite has nothing to fade, so there is no stop mode to choose.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let handle = handle_from_raw(handle.id);
         dispatch_component_command(
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: Ffi
             |entity| {
                 push_domain_command(Animation2dCommand::StopPlayback { entity, handle });
             },
-            |animator: &mut Animator2D| animator.stop_playback(handle),
+            |animator: &mut SpriteAnimator| animator.stop_playback(handle),
         )
     })
 }
@@ -142,19 +142,21 @@ pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: Ffi
 /// neither is an error, so a waiter never has to tell them apart by status.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_query_playback(
+pub extern "C" fn acacia_sprite_animator_query_playback(
     entity: FfiEntity,
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::query_playback))
+    acacia_ffi_abi::guard(|| {
+        query_owned_playback::<SpriteAnimator>(entity, handle, out, SpriteAnimator::query_playback)
+    })
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
 /// still running keeps playing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let handle = handle_from_raw(handle.id);
         dispatch_component_command(
@@ -162,7 +164,7 @@ pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: 
             |entity| {
                 push_domain_command(Animation2dCommand::ReleasePlayback { entity, handle });
             },
-            |animator: &mut Animator2D| animator.release_playback(handle),
+            |animator: &mut SpriteAnimator| animator.release_playback(handle),
         )
     })
 }
@@ -170,7 +172,7 @@ pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: 
 /// An owner has exited: stop what it still plays and reclaim its results.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         dispatch_component_command(
@@ -178,7 +180,7 @@ pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, ow
             |entity| {
                 push_domain_command(Animation2dCommand::ReleaseOwner { entity, owner });
             },
-            |animator: &mut Animator2D| animator.release_owner(owner),
+            |animator: &mut SpriteAnimator| animator.release_owner(owner),
         )
     })
 }

@@ -1,11 +1,11 @@
 //! The first acceptance milestone as a project runs it. A script build declares the engine's
 //! sprite task, the machine is authored on that declaration, a 2D node binds the machine and an
-//! `Animator2D`, and the compiled child runs the saved world while the Behavior and Animation
+//! `SpriteAnimator`, and the compiled child runs the saved world while the Behavior and Animation
 //! Inspectors answer through the routes their windows use.
 //!
 //! A behavior graph has no preview of its own: its brain needs the managed runtime, so what
 //! interrupts a playback and reads its result here is Play. The clip's own preview runs a real
-//! `Animator2D` and is asserted as it is, on its frames.
+//! `SpriteAnimator` and is asserted as it is, on its frames.
 
 use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
@@ -163,7 +163,7 @@ fn world_text(session: &EditorSession) -> String {
     acacia_node::to_toml_string(&session.to_node_file().unwrap()).unwrap()
 }
 
-/// A 2D node holding an `Animator2D` with no clip of its own, so anything it plays comes from the
+/// A 2D node holding a `SpriteAnimator` with no clip of its own, so anything it plays comes from the
 /// task, and the brain running `graph`. Each edit is one step of the history.
 fn bind_hero(session: &mut EditorSession, graph: &str) -> String {
     let created = session.new_world_with_root(Some(WORLD_PATH.to_string()), NodeDimension::D2);
@@ -172,7 +172,7 @@ fn bind_hero(session: &mut EditorSession, graph: &str) -> String {
         session.create_node_with_options(Some("Hero"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
     let hero = hero.unwrap();
-    let attached = session.attach_component_to_node(&hero, "Animator2D");
+    let attached = session.attach_component_to_node(&hero, "SpriteAnimator");
     assert!(attached.is_success(), "{}", attached.message);
     let attached = session.attach_script_to_node(&hero, BRAIN_NAME);
     assert!(attached.is_success(), "{}", attached.message);

@@ -6,7 +6,7 @@ use acacia_script_host::test_harness::ScriptHarness;
 
 use super::{forward_animation, loaded_handle};
 use crate::clip::{PlaybackDirection, StoredSpriteAnimationClip};
-use crate::{Animator2D, SpriteAnimationClip, SpriteAnimationClipLoader, SpritePlayError, SpriteReplacement};
+use crate::{SpriteAnimationClip, SpriteAnimationClipLoader, SpriteAnimator, SpritePlayError, SpriteReplacement};
 
 mod declared;
 
@@ -14,13 +14,13 @@ mod declared;
 fn of_finds_the_animator_and_writes_through_to_it() {
     let mut harness = ScriptHarness::new();
     let node = harness.spawn();
-    harness.add_component(node, Animator2D::new(loaded_handle(forward_animation(4, 0.1, 0))));
+    harness.add_component(node, SpriteAnimator::new(loaded_handle(forward_animation(4, 0.1, 0))));
 
     let speed = harness.ctx(node, |ctx| {
-        Animator2D::of(ctx, node)
+        SpriteAnimator::of(ctx, node)
             .expect("the node has an animator")
             .set_speed(2.0);
-        ctx.get_on::<Animator2D>(node).map(|animator| animator.speed())
+        ctx.get_on::<SpriteAnimator>(node).map(|animator| animator.speed())
     });
 
     assert_eq!(speed, Some(2.0));
@@ -30,12 +30,17 @@ fn of_finds_the_animator_and_writes_through_to_it() {
 fn of_is_none_on_a_node_without_an_animator() {
     let mut harness = ScriptHarness::new();
     let animated = harness.spawn();
-    harness.add_component(animated, Animator2D::new(loaded_handle(forward_animation(4, 0.1, 0))));
+    harness.add_component(
+        animated,
+        SpriteAnimator::new(loaded_handle(forward_animation(4, 0.1, 0))),
+    );
     let bare = harness.spawn();
     let dead = harness.spawn();
     harness.destroy(dead);
 
-    let found = harness.ctx(bare, |ctx| [bare, dead].map(|node| Animator2D::of(ctx, node).is_some()));
+    let found = harness.ctx(bare, |ctx| {
+        [bare, dead].map(|node| SpriteAnimator::of(ctx, node).is_some())
+    });
 
     assert_eq!(found, [false, false]);
 }
@@ -72,7 +77,7 @@ fn serve(harness: &mut ScriptHarness, clips: &[(AssetId, SpriteAnimationClip)]) 
 /// A node with an animator bound to a clip nobody serves.
 fn animated(harness: &mut ScriptHarness) -> acacia_ecs::Entity {
     let node = harness.spawn();
-    harness.add_component(node, Animator2D::new(loaded_handle(forward_animation(1, 1.0, 0))));
+    harness.add_component(node, SpriteAnimator::new(loaded_handle(forward_animation(1, 1.0, 0))));
     node
 }
 
@@ -80,7 +85,7 @@ fn animated(harness: &mut ScriptHarness) -> acacia_ecs::Entity {
 /// plays, the playback it shows and its speed.
 fn bound(harness: &mut ScriptHarness, node: acacia_ecs::Entity) -> (AssetId, bool, PlaybackHandle, f32) {
     harness.ctx(node, |ctx| {
-        let animator = ctx.get_on::<Animator2D>(node).expect("the node has an animator");
+        let animator = ctx.get_on::<SpriteAnimator>(node).expect("the node has an animator");
         (
             animator.animation().id(),
             animator.is_playing(),
@@ -98,9 +103,12 @@ fn play_binds_the_host_clip_and_the_frame_reads_back_through_the_host() {
     let node = animated(&mut harness);
 
     let read = harness.ctx(node, |ctx| {
-        Animator2D::play(ctx, node, AssetRef::new(id)).unwrap();
-        Animator2D::of(ctx, node).unwrap().seek(0.5);
-        (Animator2D::current_frame(ctx, node), Animator2D::progress(ctx, node))
+        SpriteAnimator::play(ctx, node, AssetRef::new(id)).unwrap();
+        SpriteAnimator::of(ctx, node).unwrap().seek(0.5);
+        (
+            SpriteAnimator::current_frame(ctx, node),
+            SpriteAnimator::progress(ctx, node),
+        )
     });
 
     assert_eq!(read, (Some(2), Some(0.5)));
@@ -117,8 +125,8 @@ fn reads_need_an_animator_and_a_clip_the_host_serves() {
     let read = harness.ctx(node, |ctx| {
         [node, bare].map(|entity| {
             (
-                Animator2D::current_frame(ctx, entity),
-                Animator2D::progress(ctx, entity),
+                SpriteAnimator::current_frame(ctx, entity),
+                SpriteAnimator::progress(ctx, entity),
             )
         })
     });
@@ -137,9 +145,9 @@ fn play_refuses_what_it_cannot_bind_and_leaves_the_animator_alone() {
 
     let errors = harness.ctx(node, |ctx| {
         [
-            Animator2D::play(ctx, bare, AssetRef::new(id)),
-            Animator2D::play(ctx, node, AssetRef::nil()),
-            Animator2D::play(ctx, node, AssetRef::new(AssetId::new())),
+            SpriteAnimator::play(ctx, bare, AssetRef::new(id)),
+            SpriteAnimator::play(ctx, node, AssetRef::nil()),
+            SpriteAnimator::play(ctx, node, AssetRef::new(AssetId::new())),
         ]
     });
 
@@ -169,10 +177,10 @@ fn play_owned_returns_the_handle_its_result_is_read_by() {
 
     let (playing, rejected, speed, results) = harness.ctx(node, |ctx| {
         let clip = AssetRef::new(id);
-        let playing = Animator2D::play_owned(ctx, node, clip, SpriteReplacement::Interrupt, 2.0, owner).unwrap();
-        let rejected = Animator2D::play_owned(ctx, node, clip, SpriteReplacement::Reject, 1.0, owner).unwrap();
-        let speed = Animator2D::play_owned(ctx, node, clip, SpriteReplacement::Interrupt, f32::NAN, owner);
-        let animator = ctx.get_on::<Animator2D>(node).unwrap();
+        let playing = SpriteAnimator::play_owned(ctx, node, clip, SpriteReplacement::Interrupt, 2.0, owner).unwrap();
+        let rejected = SpriteAnimator::play_owned(ctx, node, clip, SpriteReplacement::Reject, 1.0, owner).unwrap();
+        let speed = SpriteAnimator::play_owned(ctx, node, clip, SpriteReplacement::Interrupt, f32::NAN, owner);
+        let animator = ctx.get_on::<SpriteAnimator>(node).unwrap();
         let results = [playing, rejected].map(|handle| animator.query_playback(handle).result);
         (playing, rejected, speed, results)
     });

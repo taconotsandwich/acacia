@@ -559,7 +559,7 @@ public class EventTests : IDisposable
                 },
                 new FfiEngineEvent
                 {
-                    EventId = EngineEventId.Animator2DFinished,
+                    EventId = EngineEventId.SpriteAnimatorFinished,
                     Phase = (byte)EngineEventPhase.End,
                     PayloadOffset = anim2dOffset,
                     PayloadLen = anim2dLen,
@@ -598,7 +598,7 @@ public class EventTests : IDisposable
         Assert.Equal(Animation3D.TagEventType.Exit, tags[1].EventType);
         Assert.Empty(tags[1].Payload);
 
-        var anim2d = Read<Animation2D.Animator2DFinishedEvent>();
+        var anim2d = Read<Animation2D.SpriteAnimatorFinishedEvent>();
         Assert.Equal(1, anim2d.Count);
         Assert.Equal(clipId, anim2d[0].Clip);
 

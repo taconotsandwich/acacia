@@ -2,7 +2,7 @@
 //!
 //! A tile with a non-empty [`TileDef2D::animation`](crate::tileset::TileDef2D)
 //! draws its current frame's tile instead of itself. All animated tiles share
-//! one clock, `Time::total_secs`: the sum of the update deltas `Animator2D`
+//! one clock, `Time::total_secs`: the sum of the update deltas `SpriteAnimator`
 //! advances by, so tiles play, pause and step exactly when sprite animation
 //! does. A tile's frame is that clock modulo the sum of its frame durations.
 //!

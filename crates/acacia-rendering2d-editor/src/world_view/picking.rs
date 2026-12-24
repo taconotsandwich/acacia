@@ -71,7 +71,7 @@ fn place_sprite(
 }
 
 /// Resolve the effective, loaded sprite for picking, mirroring the render
-/// feature: an `Animator2D` frame override takes precedence over the renderer's
+/// feature: a `SpriteAnimator` frame override takes precedence over the renderer's
 /// authored sprite, and bare world handles fall back through the `AssetServer`'s
 /// canonical table / catalog. Returns `None` when the sprite is not loaded —
 /// invisible content must not pick, and the caller skips an unloaded atlas
@@ -86,7 +86,7 @@ fn resolve_pick_sprite(
     #[cfg(feature = "animation2d")]
     let handle = context
         .world
-        .get_component::<acacia_animation2d::Animator2D>(entity)
+        .get_component::<acacia_animation2d::SpriteAnimator>(entity)
         .and_then(|animator| acacia_animation2d::engine::animator_current_sprite(&animator))
         .unwrap_or_else(|| sprite_renderer.sprite().clone());
     #[cfg(not(feature = "animation2d"))]

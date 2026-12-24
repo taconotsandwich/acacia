@@ -67,7 +67,7 @@ fn write_world(project: &Path, imported: &Imported, sprite_clip: AssetId) -> (Uu
     .into_iter()
     .collect();
     let sprite_components: Table = [component(
-        "acacia.animation.Animator2D",
+        "acacia.animation.SpriteAnimator",
         &[
             ("Clip", Binary::String(sprite_clip.to_string())),
             ("Speed", Binary::Float(1.0)),

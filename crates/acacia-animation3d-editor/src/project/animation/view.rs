@@ -307,9 +307,9 @@ fn node_label(node: &Node) -> String {
     }
 }
 
-fn animator2d_clip_id(node: &Node) -> Option<&str> {
+fn sprite_animator_clip_id(node: &Node) -> Option<&str> {
     node.components
-        .get("Animator2D")
+        .get("SpriteAnimator")
         .and_then(acacia_binary::Value::as_table)
         .and_then(|component| component.get("Clip"))
         .and_then(acacia_binary::Value::as_str)
@@ -325,7 +325,7 @@ fn animation_node_error_view(
     AnimationPanelView {
         asset_id: clip_id.into(),
         asset_name: node_label(node),
-        context_label: "Animator2D".to_string(),
+        context_label: "SpriteAnimator".to_string(),
         status_label: status_label.into(),
         clip_kind: SPRITE_ANIMATION_CLIP_DATA_TYPE.to_string(),
         editable: false,
@@ -342,13 +342,13 @@ fn animation_node_error_view(
 
 fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Option<AnimationPanelView> {
     let node = state.selected_node()?;
-    let clip_id = animator2d_clip_id(node)?;
+    let clip_id = sprite_animator_clip_id(node)?;
     let node_label = node_label(node);
     let Some(asset) = state.assets().iter().find(|asset| asset.id == clip_id) else {
         return Some(animation_node_error_view(
             node,
             clip_id,
-            format!("Animator2D clip asset not found: {clip_id}"),
+            format!("SpriteAnimator clip asset not found: {clip_id}"),
         ));
     };
 
@@ -356,12 +356,12 @@ fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Opti
         return Some(animation_node_error_view(
             node,
             asset.id.clone(),
-            format!("Animator2D clip is not SpriteAnimationClip: {}", asset.path),
+            format!("SpriteAnimator clip is not SpriteAnimationClip: {}", asset.path),
         ));
     };
 
     let key_count = view.lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
-    view.context_label = format!("Animator2D: {node_label}");
+    view.context_label = format!("SpriteAnimator: {node_label}");
     view.status_label = format!("Node-bound sprite clip · {key_count} keys");
     view.editable = false;
     Some(view)
@@ -369,7 +369,7 @@ fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Opti
 
 /// Parse the active selection into an [`AnimationPanelView`]. Direct
 /// `SpriteAnimationClip`/`AnimationClip` asset selection opens the clip asset;
-/// selected world nodes with an explicit `Animator2D.Clip` binding open the
+/// selected world nodes with an explicit `SpriteAnimator.Clip` binding open the
 /// bound `SpriteAnimationClip` in node context.
 pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPanelView> {
     let project_dir = open_project_dir_from_state(state).ok()?;

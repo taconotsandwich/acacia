@@ -8,7 +8,7 @@ fn installing_twice_keeps_one_effective_sprite_override() {
     app.add_plugin(AnimationPlugin2D);
 
     let registry = app.world.resource::<EffectiveSpriteRegistry>();
-    assert!(registry.contains(ANIMATOR2D_OVERRIDE_ID));
+    assert!(registry.contains(SPRITE_ANIMATOR_OVERRIDE_ID));
     assert_eq!(registry.iter().count(), 1);
 }
 
@@ -32,7 +32,7 @@ fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
     ));
 
     let entity = app.world.spawn();
-    let mut animator = Animator2D::new(clip);
+    let mut animator = SpriteAnimator::new(clip);
     animator.seek(0.30);
     app.world.add_component(entity, animator);
     (entity, second)
@@ -45,11 +45,11 @@ fn override_resolves_the_animators_current_frame() {
     let (entity, second) = spawn_animator_on_second_frame(&mut app);
 
     assert_eq!(
-        animator_2d_effective_sprite(&app.world, entity).map(|handle| handle.id()),
+        sprite_animator_effective_sprite(&app.world, entity).map(|handle| handle.id()),
         Some(second)
     );
     let bare = app.world.spawn();
-    assert!(animator_2d_effective_sprite(&app.world, bare).is_none());
+    assert!(sprite_animator_effective_sprite(&app.world, bare).is_none());
 }
 
 #[test]
@@ -58,10 +58,10 @@ fn override_declines_for_a_disabled_or_inactive_animator() {
     app.add_plugin(AnimationPlugin2D);
     let (entity, _) = spawn_animator_on_second_frame(&mut app);
 
-    app.world.set_component_enabled::<Animator2D>(entity, false);
-    assert!(animator_2d_effective_sprite(&app.world, entity).is_none());
+    app.world.set_component_enabled::<SpriteAnimator>(entity, false);
+    assert!(sprite_animator_effective_sprite(&app.world, entity).is_none());
 
-    app.world.set_component_enabled::<Animator2D>(entity, true);
+    app.world.set_component_enabled::<SpriteAnimator>(entity, true);
     app.world.set_active(entity, false);
-    assert!(animator_2d_effective_sprite(&app.world, entity).is_none());
+    assert!(sprite_animator_effective_sprite(&app.world, entity).is_none());
 }

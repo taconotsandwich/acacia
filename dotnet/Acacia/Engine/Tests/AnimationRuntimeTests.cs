@@ -57,13 +57,13 @@ public class AnimationRuntimeTests
     public void ClockPropertiesRejectInvalidNamesBeforeNativeDispatch()
     {
         var entity = new Entity(1);
-        var animator2d = new Animator2D(entity);
+        var spriteAnimator = new SpriteAnimator(entity);
         var animator3d = new Animator3D(entity);
 
-        Assert.Throws<ArgumentNullException>(() => animator2d.Clock = null!);
-        Assert.Throws<ArgumentException>(() => animator2d.Clock = "");
-        Assert.Throws<ArgumentException>(() => animator2d.Clock = " game");
-        Assert.Throws<ArgumentException>(() => animator2d.Clock = new string('a', 65));
+        Assert.Throws<ArgumentNullException>(() => spriteAnimator.Clock = null!);
+        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = "");
+        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = " game");
+        Assert.Throws<ArgumentException>(() => spriteAnimator.Clock = new string('a', 65));
 
         Assert.Throws<ArgumentNullException>(() => animator3d.Clock = null!);
         Assert.Throws<ArgumentException>(() => animator3d.Clock = "");

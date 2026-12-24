@@ -23,7 +23,7 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 ## Key types
 
-- `AnimationClipAssets`: collects each `Animator2D`'s clip id, preloads
+- `AnimationClipAssets`: collects each `SpriteAnimator`'s clip id, preloads
   the `SpriteAnimationClip`s and reports how many are still loading.
 
 ## Invariants and decisions

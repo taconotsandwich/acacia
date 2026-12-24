@@ -21,15 +21,15 @@ public class PlaybackTaskTests
     private static bool NativeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "playback key tasks",
-            ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]
+            ["acacia_sprite_animator_play_owned", .. AnimationNativeWorld.Exports]
         );
 
     private static AssetRef<SpriteAnimationClipAsset> Clip(AnimationNativeWorld world, uint frames = 8) =>
         world.SpriteClip(frames, AnimationTaskBrain.FrameSeconds);
 
-    private static Animator2D Animator(Entity entity, AssetRef<SpriteAnimationClipAsset> clip)
+    private static SpriteAnimator Animator(Entity entity, AssetRef<SpriteAnimationClipAsset> clip)
     {
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         animator.Play(clip);
         return animator;
     }
@@ -118,7 +118,7 @@ public class PlaybackTaskTests
         using var world = new AnimationNativeWorld();
         Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
-        Animator2D animator = Animator(entity, clip);
+        SpriteAnimator animator = Animator(entity, clip);
         var brain = new AnimationTaskBrain(
             world,
             entity,
@@ -249,7 +249,7 @@ public class PlaybackTaskTests
         Entity owner = world.Spawn();
         Entity other = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
-        Animator2D otherAnimator = Animator(other, clip);
+        SpriteAnimator otherAnimator = Animator(other, clip);
         SpritePlayback running = otherAnimator.Play(clip, SpriteReplacement.Interrupt);
         var brain = new AnimationTaskBrain(world, owner, PlaySprite(clip, target: Other.Value));
         brain.Blackboard.BindAnimatorTarget(Other, other);

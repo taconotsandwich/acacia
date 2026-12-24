@@ -49,7 +49,7 @@ pub enum EventPayloadKind {
 
     // Animation & Timeline (`0x0600`)
     AnimationTag = 60,
-    Animator2DFinished = 61,
+    SpriteAnimatorFinished = 61,
     TimelineMarker = 62,
     TimelineFinished = 63,
 
@@ -210,7 +210,12 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         // 0x0600..=0x06FF: Animation & Timeline
         row(Id::ANIMATION_TAG, Start, S::List, Kind::AnimationTag),
         row(Id::ANIMATION_TAG, End, S::List, Kind::AnimationTag),
-        row(Id::ANIMATOR2D_FINISHED, End, S::Asset, Kind::Animator2DFinished),
+        row(
+            Id::SPRITE_ANIMATOR_FINISHED,
+            End,
+            S::Asset,
+            Kind::SpriteAnimatorFinished,
+        ),
         row(Id::TIMELINE_MARKER, End, S::List, Kind::TimelineMarker),
         row(Id::TIMELINE_FINISHED, End, S::Asset, Kind::TimelineFinished),
         // 0x0700..=0x07FF: Audio

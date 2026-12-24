@@ -129,7 +129,7 @@ impl SpriteGpuTable {
             }
         }
 
-        // 5. Effective-sprite contributors (e.g. Animator2D): inspect only
+        // 5. Effective-sprite contributors (e.g. SpriteAnimator): inspect only
         // archetypes that actually hold a contributor's component.
         snapshot_into(world, &mut self.contributors_scratch);
         self.ensure_contributor_hooks(world);

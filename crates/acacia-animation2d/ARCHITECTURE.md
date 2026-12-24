@@ -1,7 +1,7 @@
 # acacia-animation2d
 
 The 2D sprite animation domain: the `SpriteAnimationClip` asset and its
-loader, the `Animator2D` playback component and its tick, the plugin that
+loader, the `SpriteAnimator` playback component and its tick, the plugin that
 registers them, and the inspection readings of sprite playbacks.
 
 Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
@@ -10,7 +10,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 - Owns the clip, its stored form `StoredSpriteAnimationClip`, and the
   playback helpers that define frame traversal for every reader.
-- Owns `Animator2D` playback: direct and owned plays, results in the
+- Owns `SpriteAnimator` playback: direct and owned plays, results in the
   shared `acacia_core::playback` table, finish events. With
   `native-scripts`, the Rust script calls `of`, `play`, `play_owned`,
   `current_frame` and `progress` reach a node's animator through `ScriptCtx`.
@@ -25,9 +25,9 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
-| `animator` | `Animator2D` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
+| `animator` | `SpriteAnimator` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
-| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
+| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_sprite_animator_effective_sprite` under `SPRITE_ANIMATOR_OVERRIDE_ID`; `register_sprite_animator_descriptor` |
 | `skeleton` | `Skeleton2D`, `Skin2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`, `.acaciadata` codecs/loaders |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
 | `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers; `clip_handle`, the one lookup of the handle an animator plays a clip id through |
@@ -37,10 +37,10 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 - `SpriteAnimationClip`: sprite handles, cumulative `frame_offsets` (one
   per frame plus the traversal end), repeat count and direction.
-- `Animator2D`: the clip handle, playhead, speed, clock domain and the
+- `SpriteAnimator`: the clip handle, playhead, speed, clock domain and the
   `PlaybackTable` of owned plays. `current_sprite` is what gets drawn.
 - `ClipPlaybackCursor`: the mutable view over playback fields that both
-  `Animator2D` and `acacia-tilemap`'s tile animation advance.
+  `SpriteAnimator` and `acacia-tilemap`'s tile animation advance.
 - `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D` and
   `SkeletonClipper2D`: static 2D bone/slot/constraint rig, skin tables,
   `SlotTable` custom skins, rest/world bone evaluation, IK/transform/`Spline2D`
@@ -48,14 +48,14 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 ## Flow
 
-1. `AnimationPlugin2D` registers `Animator2D` and its finish event, the
-   `Animator2DTick` system in `Phase::Update`, the node descriptor, the
+1. `AnimationPlugin2D` registers `SpriteAnimator` and its finish event, the
+   `SpriteAnimatorTick` system in `Phase::Update`, the node descriptor, the
    loader and the effective-sprite contributor.
-2. `animator_2d_tick_system` advances each active animator by its clock's
-   delta; a finite clip that completes sends `Animator2DFinishedEvent` and
-   pushes `ANIMATOR2D_FINISHED` on the `EngineEventQueue`.
+2. `sprite_animator_tick_system` advances each active animator by its clock's
+   delta; a finite clip that completes sends `SpriteAnimatorFinishedEvent` and
+   pushes `SPRITE_ANIMATOR_FINISHED` on the `EngineEventQueue`.
 3. The 2D collect step asks the registry, which calls
-   `animator_2d_effective_sprite` and draws that frame in place of the
+   `sprite_animator_effective_sprite` and draws that frame in place of the
    renderer's authored sprite.
 
 ## Invariants and decisions
@@ -82,7 +82,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
    it with `acacia_script_host::engine::store_loader_handle`, and
    `current_frame` and `progress` borrow the clip through `AssetHandle::asset`.
    Host-side readers use `engine::animator_current_frame` and `animator_progress`.
-   `Animator2D` implements `CallAccess`: its reads read the animator and its
+   `SpriteAnimator` implements `CallAccess`: its reads read the animator and its
    writes write it, which `call_read` or `call_write` grants a script.
 7. The loader refuses mismatched frame and duration counts and any
    duration that is not finite and positive.
@@ -112,7 +112,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   `acacia-animation2d-import` and `acacia-tilemap`.
 - `authoring`: authoring support in `acacia-binary`, `acacia-node` and
   `acacia-render2d`; turned on by `acacia-build`.
-- `native-scripts`: `render` and the `Animator2D` script calls; the `script`
+- `native-scripts`: `render` and the `SpriteAnimator` script calls; the `script`
   feature of `acacia` turns it on.
 
 ## Testing

@@ -370,7 +370,7 @@ fn collect_applies_ysort_marker() {
 }
 
 /// Stand-in for a downstream package's animation component (the real one is
-/// `acacia-animation2d`'s `Animator2D`). Marks the entities whose effective
+/// `acacia-animation2d`'s `SpriteAnimator`). Marks the entities whose effective
 /// sprite the registered contributor resolves.
 #[derive(acacia_ecs::Component)]
 #[component(clone = never)]

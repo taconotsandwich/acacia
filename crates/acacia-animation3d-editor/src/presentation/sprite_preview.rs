@@ -1,4 +1,4 @@
-//! The sprite clip preview's player: a real `Animator2D` playing what the Animation
+//! The sprite clip preview's player: a real `SpriteAnimator` playing what the Animation
 //! panel shows, under an owned playback in a world of its own, so its timing, its
 //! handles and its results are the runtime's and not a copy of them.
 //!

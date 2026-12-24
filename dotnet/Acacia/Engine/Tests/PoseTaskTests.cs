@@ -200,7 +200,7 @@ public class PoseTaskTests
         Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         AssetRef<SpriteAnimationClipAsset> clip = world.SpriteClip(8, AnimationTaskBrain.FrameSeconds);
-        new Animator2D(entity).Play(clip);
+        new SpriteAnimator(entity).Play(clip);
 
         (BtNode Node, AnimationTaskFailureKind Kind)[] cases =
         [

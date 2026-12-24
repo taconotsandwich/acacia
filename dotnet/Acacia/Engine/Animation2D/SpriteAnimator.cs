@@ -13,19 +13,19 @@ namespace Acacia.Engine.Animation2D;
 /// time, so binding a clip with <see cref="Play(AssetRef{SpriteAnimationClipAsset})"/> is all a script needs to do
 /// to start animation. The authored renderer sprite is not mutated.
 /// </remarks>
-public sealed partial class Animator2D : Component2D
+public sealed partial class SpriteAnimator : Component2D
 {
-    internal Animator2D(Entity entity)
+    internal SpriteAnimator(Entity entity)
     {
         Entity = entity;
         Transform2D = Transform2D.For(entity);
     }
 
-    /// <summary>Return the entity's native Animator2D wrapper, throwing if absent.</summary>
-    public static Animator2D Of(Entity entity) =>
-        ComponentRegistry.TryGet<Animator2D>(entity, out var animator)
+    /// <summary>Return the entity's native SpriteAnimator wrapper, throwing if absent.</summary>
+    public static SpriteAnimator Of(Entity entity) =>
+        ComponentRegistry.TryGet<SpriteAnimator>(entity, out var animator)
             ? animator!
-            : throw new InvalidOperationException("Entity does not have an Animator2D component.");
+            : throw new InvalidOperationException("Entity does not have a SpriteAnimator component.");
 
     /// <summary>
     /// Bind a <see cref="SpriteAnimationClipAsset"/> and start playback from the
@@ -43,22 +43,22 @@ public sealed partial class Animator2D : Component2D
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
-        StatusCode status = NativeMethods.acacia_animator2d_play(Entity, (IntPtr)idBytes);
+        StatusCode status = NativeMethods.acacia_sprite_animator_play(Entity, (IntPtr)idBytes);
         ThrowIfFailed(status);
     }
 
     /// <summary>Pause playback. The playhead position is preserved.</summary>
-    public void Pause() => ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity));
+    public void Pause() => ThrowIfFailed(NativeMethods.acacia_sprite_animator_pause(Entity));
 
     /// <summary>Resume playback from the current playhead position.</summary>
-    public void Resume() => ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity));
+    public void Resume() => ThrowIfFailed(NativeMethods.acacia_sprite_animator_resume(Entity));
 
     /// <summary>Move the playhead to <paramref name="time"/> seconds.</summary>
     public void Seek(float time)
     {
         if (!float.IsFinite(time))
             throw new ArgumentOutOfRangeException(nameof(time), time, "Seek time must be finite.");
-        ThrowIfFailed(NativeMethods.acacia_animator2d_seek(Entity, time));
+        ThrowIfFailed(NativeMethods.acacia_sprite_animator_seek(Entity, time));
     }
 
     /// <summary>Whether playback advances: false once paused, stopped or finished.</summary>
@@ -67,7 +67,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte playing = 0;
-            ThrowIfFailed(NativeMethods.acacia_animator2d_is_playing(Entity, (IntPtr)(&playing)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_is_playing(Entity, (IntPtr)(&playing)));
             return ReadBoolByte(playing, nameof(IsPlaying));
         }
     }
@@ -78,7 +78,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             float time = 0f;
-            ThrowIfFailed(NativeMethods.acacia_animator2d_time(Entity, (IntPtr)(&time)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_time(Entity, (IntPtr)(&time)));
             return time;
         }
     }
@@ -92,11 +92,11 @@ public sealed partial class Animator2D : Component2D
         get
         {
             float progress = -1f;
-            ThrowIfFailed(NativeMethods.acacia_animator2d_progress(Entity, (IntPtr)(&progress)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_progress(Entity, (IntPtr)(&progress)));
             if (progress < 0f)
                 return null;
             if (progress > 1f)
-                throw new InvalidOperationException($"Animator2D progress returned invalid value {progress}.");
+                throw new InvalidOperationException($"SpriteAnimator progress returned invalid value {progress}.");
             return progress;
         }
     }
@@ -111,7 +111,7 @@ public sealed partial class Animator2D : Component2D
         {
             if (!float.IsFinite(value))
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Speed must be finite.");
-            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(Entity, value));
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_set_speed(Entity, value));
         }
     }
 
@@ -120,14 +120,14 @@ public sealed partial class Animator2D : Component2D
     {
         get =>
             ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity, ptr, cap, len),
+                (ptr, cap, len) => NativeMethods.acacia_sprite_animator_get_clock(Entity, ptr, cap, len),
                 ThrowIfFailed
             );
         set =>
             ClockNameCodec.WriteClockName(
                 value,
                 allowEmpty: false,
-                (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity, ptr, len),
+                (ptr, len) => NativeMethods.acacia_sprite_animator_set_clock(Entity, ptr, len),
                 ThrowIfFailed
             );
     }
@@ -140,7 +140,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte finished = 0;
-            StatusCode status = NativeMethods.acacia_animator2d_just_finished(Entity, (IntPtr)(&finished));
+            StatusCode status = NativeMethods.acacia_sprite_animator_just_finished(Entity, (IntPtr)(&finished));
             ThrowIfFailed(status);
             return ReadBoolByte(finished, nameof(JustFinished));
         }
@@ -155,10 +155,10 @@ public sealed partial class Animator2D : Component2D
         get
         {
             int frame = -1;
-            StatusCode status = NativeMethods.acacia_animator2d_current_frame(Entity, (IntPtr)(&frame));
+            StatusCode status = NativeMethods.acacia_sprite_animator_current_frame(Entity, (IntPtr)(&frame));
             ThrowIfFailed(status);
             if (frame < -1)
-                throw new InvalidOperationException($"Animator2D current frame returned invalid index {frame}.");
+                throw new InvalidOperationException($"SpriteAnimator current frame returned invalid index {frame}.");
             return frame;
         }
     }
@@ -173,7 +173,7 @@ public sealed partial class Animator2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Animator2D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native SpriteAnimator call failed", status));
     }
 
     /// <summary>
@@ -207,7 +207,7 @@ public sealed partial class Animator2D : Component2D
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
         FfiPlaybackHandle result;
         ThrowIfFailed(
-            NativeMethods.acacia_animator2d_play_owned(
+            NativeMethods.acacia_sprite_animator_play_owned(
                 Entity,
                 (IntPtr)idBytes,
                 speed,
@@ -233,7 +233,7 @@ public sealed partial class Animator2D : Component2D
         unsafe
         {
             FfiPlaybackStatus result;
-            ThrowIfFailed(NativeMethods.acacia_animator2d_query_playback(Entity, Ffi(handle), (nint)(&result)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_animator_query_playback(Entity, Ffi(handle), (nint)(&result)));
             var playbackResult = (PlaybackResult)result.Result;
             var contribution = (PlaybackContribution)result.Contribution;
             EnumGuards.ThrowIfUndefined(playbackResult, nameof(PlaybackStatus.Result));
@@ -250,7 +250,7 @@ public sealed partial class Animator2D : Component2D
     public void StopPlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_stop_playback(Entity, Ffi(handle)));
+        ThrowIfFailed(NativeMethods.acacia_sprite_animator_stop_playback(Entity, Ffi(handle)));
     }
 
     /// <summary>
@@ -260,7 +260,7 @@ public sealed partial class Animator2D : Component2D
     public void ReleasePlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback(Entity, Ffi(handle)));
+        ThrowIfFailed(NativeMethods.acacia_sprite_animator_release_playback(Entity, Ffi(handle)));
     }
 
     /// <summary>An owner has exited: stop what it still plays and reclaim its results.</summary>
@@ -268,7 +268,7 @@ public sealed partial class Animator2D : Component2D
     {
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", nameof(owner));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback_owner(Entity, owner.Value));
+        ThrowIfFailed(NativeMethods.acacia_sprite_animator_release_playback_owner(Entity, owner.Value));
     }
 
     private static FfiPlaybackHandle Ffi(PlaybackHandle handle) => new() { Id = handle._id };

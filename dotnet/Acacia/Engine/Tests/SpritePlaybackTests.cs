@@ -12,17 +12,17 @@ public class SpritePlaybackTests
 
     private static readonly PlaybackOwner Owner = new(7);
 
-    private static Animator2D Animator => new(new Entity(0x0000000100000001UL));
+    private static SpriteAnimator Animator => new(new Entity(0x0000000100000001UL));
 
     private static bool NativeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "sprite playback",
             [
-                "acacia_animator2d_play_owned",
-                "acacia_animator2d_seek",
-                "acacia_animator2d_is_playing",
-                "acacia_animator2d_time",
-                "acacia_animator2d_progress",
+                "acacia_sprite_animator_play_owned",
+                "acacia_sprite_animator_seek",
+                "acacia_sprite_animator_is_playing",
+                "acacia_sprite_animator_time",
+                "acacia_sprite_animator_progress",
                 .. AnimationNativeWorld.Exports,
             ]
         );
@@ -77,7 +77,7 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         animator.Play(clip);
 
         var first = animator.Play(clip, SpriteReplacement.Interrupt);
@@ -107,7 +107,7 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt, speed: 2f);
 
@@ -145,7 +145,7 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         animator.Play(clip);
         Assert.True(animator.IsPlaying);
 
@@ -170,7 +170,7 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt, owner: Owner);
 
@@ -191,7 +191,7 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
-        var animator = new Animator2D(entity);
+        var animator = new SpriteAnimator(entity);
         Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
 
         animator.Play(clip);
@@ -212,16 +212,16 @@ public class SpritePlaybackTests
         using var world = new AnimationNativeWorld();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
 
-        var gameAnimator = new Animator2D(world.Spawn());
+        var gameAnimator = new SpriteAnimator(world.Spawn());
         gameAnimator.Play(clip);
         Assert.Equal(Time.GameClock, gameAnimator.Clock);
 
-        var realAnimator = new Animator2D(world.Spawn());
+        var realAnimator = new SpriteAnimator(world.Spawn());
         realAnimator.Play(clip);
         realAnimator.Clock = Time.RealClock;
         Assert.Equal(Time.RealClock, realAnimator.Clock);
 
-        var customAnimator = new Animator2D(world.Spawn());
+        var customAnimator = new SpriteAnimator(world.Spawn());
         customAnimator.Play(clip);
         customAnimator.Clock = "cutscene";
         Assert.Equal("cutscene", customAnimator.Clock);

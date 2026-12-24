@@ -16,7 +16,7 @@ use acacia_core::ClockId;
 use acacia_core::playback::{PlaybackHandle, PlaybackTable};
 
 #[cfg(feature = "render")]
-use crate::animator::{Animator2D, SpritePlayOptions, SpriteReplacement};
+use crate::animator::{SpriteAnimator, SpritePlayOptions, SpriteReplacement};
 
 pub fn clip_new(
     frames: Vec<Handle<Sprite>>,
@@ -80,19 +80,19 @@ pub const fn sprite_replacement_from_raw(raw: u8) -> Option<SpriteReplacement> {
 }
 
 #[cfg(feature = "render")]
-pub fn animator_new(animation: Handle<SpriteAnimationClip>) -> Animator2D {
-    Animator2D::new(animation)
+pub fn animator_new(animation: Handle<SpriteAnimationClip>) -> SpriteAnimator {
+    SpriteAnimator::new(animation)
 }
 
 #[cfg(feature = "render")]
-pub fn animator_animation(animator: &Animator2D) -> &Handle<SpriteAnimationClip> {
+pub fn animator_animation(animator: &SpriteAnimator) -> &Handle<SpriteAnimationClip> {
     animator.animation()
 }
 
 /// The frame `animator` shows, read through its own loader handle: for the
 /// image that owns the asset server. `None` while the clip has not loaded.
 #[cfg(feature = "render")]
-pub fn animator_current_frame(animator: &Animator2D) -> Option<usize> {
+pub fn animator_current_frame(animator: &SpriteAnimator) -> Option<usize> {
     animator.resolved_frame()
 }
 
@@ -100,38 +100,38 @@ pub fn animator_current_frame(animator: &Animator2D) -> Option<usize> {
 /// handle: for the image that owns the asset server. `None` while the clip has
 /// not loaded or when it has no duration.
 #[cfg(feature = "render")]
-pub fn animator_progress(animator: &Animator2D) -> Option<f32> {
+pub fn animator_progress(animator: &SpriteAnimator) -> Option<f32> {
     animator.resolved_progress()
 }
 
 #[cfg(feature = "render")]
-pub fn animator_current_sprite(animator: &Animator2D) -> Option<Handle<Sprite>> {
+pub fn animator_current_sprite(animator: &SpriteAnimator) -> Option<Handle<Sprite>> {
     animator.current_sprite()
 }
 
 #[cfg(feature = "render")]
-pub fn animator_clock_id(animator: &Animator2D) -> ClockId {
+pub fn animator_clock_id(animator: &SpriteAnimator) -> ClockId {
     animator.clock_id()
 }
 
 #[cfg(feature = "render")]
-pub fn animator_set_clock_id(animator: &mut Animator2D, clock: ClockId) {
+pub fn animator_set_clock_id(animator: &mut SpriteAnimator, clock: ClockId) {
     animator.set_clock_id(clock);
 }
 
 #[cfg(feature = "render")]
-pub fn animator_play(animator: &mut Animator2D, animation: Handle<SpriteAnimationClip>) {
+pub fn animator_play(animator: &mut SpriteAnimator, animation: Handle<SpriteAnimationClip>) {
     animator.play_handle(animation);
 }
 
 #[cfg(feature = "render")]
-pub fn animator_issue_playback(animator: &Animator2D) -> PlaybackHandle {
+pub fn animator_issue_playback(animator: &SpriteAnimator) -> PlaybackHandle {
     animator.issue_playback()
 }
 
 #[cfg(feature = "render")]
 pub fn animator_play_owned(
-    animator: &mut Animator2D,
+    animator: &mut SpriteAnimator,
     animation: Handle<SpriteAnimationClip>,
     options: SpritePlayOptions,
 ) -> PlaybackHandle {
@@ -140,7 +140,7 @@ pub fn animator_play_owned(
 
 #[cfg(feature = "render")]
 pub fn animator_play_owned_as(
-    animator: &mut Animator2D,
+    animator: &mut SpriteAnimator,
     handle: PlaybackHandle,
     animation: Handle<SpriteAnimationClip>,
     options: SpritePlayOptions,
@@ -149,12 +149,12 @@ pub fn animator_play_owned_as(
 }
 
 #[cfg(feature = "render")]
-pub fn animator_playbacks(animator: &Animator2D) -> &PlaybackTable {
+pub fn animator_playbacks(animator: &SpriteAnimator) -> &PlaybackTable {
     animator.playbacks()
 }
 
 #[cfg(feature = "render")]
-pub fn animator_tick(animator: &mut Animator2D, dt: f32) {
+pub fn animator_tick(animator: &mut SpriteAnimator, dt: f32) {
     animator.tick(dt);
 }
 
@@ -168,7 +168,7 @@ pub fn check_speed(speed: f32) -> Result<f32, &'static str> {
 }
 
 #[cfg(feature = "render")]
-pub fn apply_speed(animator: &mut Animator2D, speed: f32) {
+pub fn apply_speed(animator: &mut SpriteAnimator, speed: f32) {
     animator.set_speed(speed);
 }
 
@@ -182,7 +182,7 @@ pub fn check_seek(time: f32) -> Result<f32, &'static str> {
 }
 
 #[cfg(feature = "render")]
-pub fn apply_seek(animator: &mut Animator2D, time: f32) {
+pub fn apply_seek(animator: &mut SpriteAnimator, time: f32) {
     animator.seek(time);
 }
 
@@ -192,17 +192,17 @@ pub fn check_clock(clock: &str) -> Result<ClockId, &'static str> {
 }
 
 #[cfg(feature = "render")]
-pub fn apply_clock(animator: &mut Animator2D, clock: ClockId) {
+pub fn apply_clock(animator: &mut SpriteAnimator, clock: ClockId) {
     animator.set_clock_id(clock);
 }
 
 #[cfg(feature = "render")]
-pub fn apply_pause(animator: &mut Animator2D) {
+pub fn apply_pause(animator: &mut SpriteAnimator) {
     animator.pause();
 }
 
 #[cfg(feature = "render")]
-pub fn apply_resume(animator: &mut Animator2D) {
+pub fn apply_resume(animator: &mut SpriteAnimator) {
     animator.resume();
 }
 

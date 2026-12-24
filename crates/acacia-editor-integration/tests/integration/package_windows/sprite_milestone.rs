@@ -1,5 +1,5 @@
 //! The first acceptance milestone: create a sprite clip, author a behavior graph that plays
-//! it, bind `Animator2D`, preview it, interrupt it, inspect its result, save, reopen, and undo
+//! it, bind `SpriteAnimator`, preview it, interrupt it, inspect its result, save, reopen, and undo
 //! and redo the edits.
 //!
 //! This file proves what needs no script build, through session commands and the routes the
@@ -7,7 +7,7 @@
 //! playback, interrupting it and reading how it ended, the machine, the history, the reopen,
 //! and the machine's own interruption on a bare VM running the bytes the import compiled.
 //! `play` proves the rest in the compiled child, where a brain runs the machine on a bound
-//! `Animator2D` and the inspectors answer.
+//! `SpriteAnimator` and the inspectors answer.
 //!
 //! The Animation panel's controls have their own UI tests in the editor's `animation_sprite`
 //! suite. The graph commands are tested at this same level in `behavior_graphs`.
@@ -49,7 +49,7 @@ const MANIFEST: &str = r#"{
     "id": "acacia.animation2d.play-sprite-clip",
     "fullName": "Acacia.Engine.Animation2D.PlaySpriteClipTask",
     "name": "PlaySpriteClipTask",
-    "category": "Animation", "tooltip": "Plays a sprite clip on an Animator2D.",
+    "category": "Animation", "tooltip": "Plays a sprite clip on a SpriteAnimator.",
     "fields": [
       {"name": "Clip", "kind": "assetRef",
        "assetType": "acacia.animation2d.spriteanimationclip", "required": true},
@@ -145,7 +145,7 @@ fn author_clip(session: &mut EditorSession, sprites: &[String]) -> String {
     clip
 }
 
-/// Preview the selected clip: a real Animator2D resolves the frame. It opens held on the
+/// Preview the selected clip: a real SpriteAnimator resolves the frame. It opens held on the
 /// selected frame, the one just added, and a restart plays from the first.
 fn preview_clip(session: &mut EditorSession, sprites: &[String]) {
     session.sync_animation_preview(true);

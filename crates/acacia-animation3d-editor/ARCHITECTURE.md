@@ -75,7 +75,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 6. Document edits change only what they change, so untouched values keep
    their comments, and a write first checks the saved revision against
    the file (`ExternalSourceChange`).
-7. The sprite preview plays a real `Animator2D` under an owned playback
+7. The sprite preview plays a real `SpriteAnimator` under an owned playback
    in a world of its own, so its timing and results are the runtime's.
 8. Commands name the selection or stamp they were made against; a stale
    one is discarded.

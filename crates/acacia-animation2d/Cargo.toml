@@ -26,7 +26,7 @@ render = [
     "dep:acacia-app",
     "dep:acacia-inspection",
 ]
-# `Animator2D::of` for Rust scripts, which finds a node's animator through the
+# `SpriteAnimator::of` for Rust scripts, which finds a node's animator through the
 # script context. The `script` feature of `acacia` turns it on.
 native-scripts = ["render", "dep:acacia-script-host"]
 

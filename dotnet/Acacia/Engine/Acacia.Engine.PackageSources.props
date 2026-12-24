@@ -475,12 +475,12 @@
     <Compile Include="Zones/Zones.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
-    <Compile Include="Animation2D/Animator2D.cs" />
-    <Compile Include="Animation2D/Animator2DFinishedEvent.cs" />
     <Compile Include="Animation2D/SpriteAnimationClipAsset.cs" />
+    <Compile Include="Animation2D/SpriteAnimator.cs" />
+    <Compile Include="Animation2D/SpriteAnimatorFinishedEvent.cs" />
     <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Animation2D/SpriteReplacement.cs" />
-    <Compile Include="Enablement/Animator2D.g.cs" />
+    <Compile Include="Enablement/SpriteAnimator.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation/PlaybackContribution.cs" />

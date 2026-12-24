@@ -41,7 +41,7 @@ fn scene(start: Handle<SpriteAnimationClip>) -> Scene {
     app.add_plugin(AnimationPlugin2D);
     install_sprite_animation_inspection(&mut app);
     let entity = app.world.spawn();
-    app.world.add_component(entity, Animator2D::new(start));
+    app.world.add_component(entity, SpriteAnimator::new(start));
     Scene { app, entity }
 }
 
@@ -56,8 +56,8 @@ impl Scene {
         }
     }
 
-    fn animator(&mut self) -> MutRef<'_, Animator2D> {
-        self.app.world.get_component_mut::<Animator2D>(self.entity).unwrap()
+    fn animator(&mut self) -> MutRef<'_, SpriteAnimator> {
+        self.app.world.get_component_mut::<SpriteAnimator>(self.entity).unwrap()
     }
 
     fn play(&mut self, clip: Handle<SpriteAnimationClip>, owner: u64) -> PlaybackHandle {
@@ -295,7 +295,7 @@ fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
     let clip = clip(1);
     let clip_id = clip.id();
     let entity = app.world.spawn();
-    app.world.add_component(entity, Animator2D::new(clip));
+    app.world.add_component(entity, SpriteAnimator::new(clip));
     app.run_frame(FrameExecution::UpdateOnly);
 
     let records = sprites.capture(&app.world, &[]).unwrap();

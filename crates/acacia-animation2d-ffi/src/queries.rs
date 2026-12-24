@@ -1,23 +1,23 @@
-use acacia_animation2d::{Animator2D, engine};
+use acacia_animation2d::{SpriteAnimator, engine};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::ffi::clock::write_clock_name;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use crate::{ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D};
+use crate::{MISSING_SPRITE_ANIMATOR, SPRITE_ANIMATOR_OVERLAY};
 
 /// Write `1` to `out` when a `LoopMode::Once` clip completed on the most
 /// recent tick, `0` otherwise. Returns [`StatusCode::ComponentNotFound`] when
 /// the entity has no player.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_just_finished(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_just_finished(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 out.write(u8::from(player.just_finished()));
                 StatusCode::Ok
@@ -32,13 +32,13 @@ pub extern "C" fn acacia_animator2d_just_finished(entity: FfiEntity, out: Out<'_
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_, i32>) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_current_frame(entity: FfiEntity, out: Out<'_, i32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 out.write(engine::animator_current_frame(&player).map_or(-1, |f| f as i32));
                 StatusCode::Ok
@@ -53,13 +53,13 @@ pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_
 /// entity has no player.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_is_playing(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_is_playing(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 out.write(u8::from(player.is_playing()));
                 StatusCode::Ok
@@ -73,13 +73,13 @@ pub extern "C" fn acacia_animator2d_is_playing(entity: FfiEntity, out: Out<'_, u
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_time(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_time(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 out.write(player.time());
                 StatusCode::Ok
@@ -94,13 +94,13 @@ pub extern "C" fn acacia_animator2d_time(entity: FfiEntity, out: Out<'_, f32>) -
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_progress(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+pub extern "C" fn acacia_sprite_animator_progress(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 out.write(engine::animator_progress(&player).unwrap_or(-1.0));
                 StatusCode::Ok
@@ -110,13 +110,13 @@ pub extern "C" fn acacia_animator2d_progress(entity: FfiEntity, out: Out<'_, f32
     })
 }
 
-/// Write the clock name driving this entity's `Animator2D` into `out_ptr`.
+/// Write the clock name driving this entity's `SpriteAnimator` into `out_ptr`.
 ///
 /// # Safety
 /// `out_ptr` must point to `out_cap` writable bytes when non-empty.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_get_clock(
+pub unsafe extern "C" fn acacia_sprite_animator_get_clock(
     entity: FfiEntity,
     out_ptr: *mut u8,
     out_cap: i32,
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_animator2d_get_clock(
             return report("out_len", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+        match read_component::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY, MISSING_SPRITE_ANIMATOR) {
             Ok(player) => {
                 // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
                 unsafe { write_clock_name(Some(engine::animator_clock_id(&player)), out_ptr, out_cap, out_len) }

@@ -140,7 +140,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // ParallaxLayer).
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(SpritePlugin);
-    // 2D sprite animation (Animator2D).
+    // 2D sprite animation (SpriteAnimator).
     #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(AnimationPlugin2D);
     // 2D physics (Rigidbody2D / Collider2D / CharacterController2D).
@@ -224,7 +224,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Transform3D" | "WorldTransform3D" => "acacia-rendering3d",
 
         "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
-        "Animator2D" => "acacia-animation2d",
+        "SpriteAnimator" => "acacia-animation2d",
 
         "Camera3D"
         | "MeshFilter"
@@ -308,7 +308,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// the asset registry's `type_name` (what the importers stamp:
 /// `acacia.render2d.sprite`, `acacia.animation2d.spriteanimationclip`,
 /// `acacia.tilemap.tileset`, `acacia.tilemap.tiledata`); the reference picker filters
-/// candidate assets against it so e.g. `Animator2D.Clip` lists only animation
+/// candidate assets against it so e.g. `SpriteAnimator.Clip` lists only animation
 /// clips, never audio or textures.
 ///
 /// INVARIANT: every entry must be `(component_name, field_name, asset_type)`
@@ -318,7 +318,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
 /// sprite assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
-    ("Animator2D", "Clip", "acacia.animation2d.spriteanimationclip"),
+    ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
     ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),
     ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),

@@ -1487,414 +1487,6 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Bind a SpriteAnimationClip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_play_native(Entity entity, IntPtr asset_id_ptr);
-
-    internal static StatusCode acacia_animator2d_play(Entity entity, IntPtr asset_id_ptr)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_play_native(entity, asset_id_ptr);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_play_native(entity, asset_id_ptr);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Pause playback on an entity's Animator2D. Playhead time is preserved.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_pause")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_pause_native(Entity entity);
-
-    internal static StatusCode acacia_animator2d_pause(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_pause_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_pause_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_pause", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Resume playback on an entity's Animator2D from the current playhead time.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_resume")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_resume_native(Entity entity);
-
-    internal static StatusCode acacia_animator2d_resume(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_resume_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_resume_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_resume", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Set playback speed on an entity's Animator2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_speed")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_speed_native(Entity entity, float speed);
-
-    internal static StatusCode acacia_animator2d_set_speed(Entity entity, float speed)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_set_speed_native(entity, speed);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_set_speed_native(entity, speed);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_speed", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write the clock domain name driving an entity's Animator2D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_clock")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
-
-    internal static StatusCode acacia_animator2d_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_get_clock_native(entity, out_ptr, out_cap, out_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_get_clock_native(entity, out_ptr, out_cap, out_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_get_clock", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Assign the clock domain name driving an entity's Animator2D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_clock")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
-
-    internal static StatusCode acacia_animator2d_set_clock(Entity entity, IntPtr name_ptr, int name_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_set_clock_native(entity, name_ptr, name_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_set_clock_native(entity, name_ptr, name_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_clock", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_just_finished")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_just_finished_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_just_finished(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_just_finished_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_just_finished_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_just_finished", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_current_frame")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_current_frame_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_current_frame(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_current_frame_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_current_frame_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_current_frame", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Move the playhead of an entity's Animator2D to time seconds. A time that is not finite is refused.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_seek")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_seek_native(Entity entity, float time);
-
-    internal static StatusCode acacia_animator2d_seek(Entity entity, float time)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_seek_native(entity, time);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_seek_native(entity, time);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_seek", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write 1 to out while an entity's Animator2D advances, 0 once it is paused, stopped or finished.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_is_playing")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_is_playing_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_is_playing(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_is_playing_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_is_playing_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_is_playing", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write the playhead time in seconds of an entity's Animator2D to out.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_time")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_time_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_time(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_time_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_time_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_time", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Write playback progress in [0, 1] to out, or -1 while the bound clip has not loaded or when it has no duration.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_progress")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_progress_native(Entity entity, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_progress(Entity entity, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_progress_native(entity, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_progress_native(entity, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_progress", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Play a SpriteAnimationClip on the entity's existing Animator2D. Writes a handle that is valid at once, for a deferred call too. Replacement 0 interrupts what is running, 1 refuses the request while anything runs.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_owned")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_play_owned_native(Entity entity, IntPtr asset_id_ptr, float speed, ulong owner, byte replacement, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_play_owned(Entity entity, IntPtr asset_id_ptr, float speed, ulong owner, byte replacement, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_play_owned_native(entity, asset_id_ptr, speed, owner, replacement, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_play_owned_native(entity, asset_id_ptr, speed, owner, replacement, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play_owned", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>End a playback: its result reads Cancelled and the animator holds the frame it reached.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_stop_playback")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_stop_playback_native(Entity entity, FfiPlaybackHandle handle);
-
-    internal static StatusCode acacia_animator2d_stop_playback(Entity entity, FfiPlaybackHandle handle)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_stop_playback_native(entity, handle);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_stop_playback_native(entity, handle);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_stop_playback", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Read a playback's result and remaining contribution. A target that is gone reads TargetLost.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_query_playback")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_query_playback_native(Entity entity, FfiPlaybackHandle handle, IntPtr @out);
-
-    internal static StatusCode acacia_animator2d_query_playback(Entity entity, FfiPlaybackHandle handle, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_query_playback_native(entity, handle, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_query_playback_native(entity, handle, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_query_playback", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Give up a handle and reclaim its result. A playback still running keeps playing.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_release_playback")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_release_playback_native(Entity entity, FfiPlaybackHandle handle);
-
-    internal static StatusCode acacia_animator2d_release_playback(Entity entity, FfiPlaybackHandle handle)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_release_playback_native(entity, handle);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_release_playback_native(entity, handle);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_release_playback", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>An owner has exited: stop what it still plays and reclaim its results.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_release_playback_owner")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_release_playback_owner_native(Entity entity, ulong owner);
-
-    internal static StatusCode acacia_animator2d_release_playback_owner(Entity entity, ulong owner)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator2d_release_playback_owner_native(entity, owner);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator2d_release_playback_owner_native(entity, owner);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_release_playback_owner", __ffiStart);
-        }
-    }
-
-#endif
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_quit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_application_quit_native(int exit_code);
@@ -41697,6 +41289,414 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Bind a SpriteAnimationClip (by asset id) to an entity's SpriteAnimator and start playback from time 0. Inserts the native SpriteAnimator component when absent.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_play")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_play_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_animator_play(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_play_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_play_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_play", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Pause playback on an entity's SpriteAnimator. Playhead time is preserved.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_pause")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_pause_native(Entity entity);
+
+    internal static StatusCode acacia_sprite_animator_pause(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_pause_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_pause_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_pause", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Resume playback on an entity's SpriteAnimator from the current playhead time.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_resume")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_resume_native(Entity entity);
+
+    internal static StatusCode acacia_sprite_animator_resume(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_resume_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_resume_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_resume", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Set playback speed on an entity's SpriteAnimator. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_set_speed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_set_speed_native(Entity entity, float speed);
+
+    internal static StatusCode acacia_sprite_animator_set_speed(Entity entity, float speed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_set_speed_native(entity, speed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_set_speed_native(entity, speed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_set_speed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the clock domain name driving an entity's SpriteAnimator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_sprite_animator_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Assign the clock domain name driving an entity's SpriteAnimator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_sprite_animator_set_clock(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_set_clock_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_set_clock_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_set_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_just_finished")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_just_finished_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_just_finished(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_just_finished_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_just_finished_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_just_finished", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_current_frame")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_current_frame_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_current_frame(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_current_frame_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_current_frame_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_current_frame", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Move the playhead of an entity's SpriteAnimator to time seconds. A time that is not finite is refused.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_seek")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_seek_native(Entity entity, float time);
+
+    internal static StatusCode acacia_sprite_animator_seek(Entity entity, float time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_seek_native(entity, time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_seek_native(entity, time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_seek", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write 1 to out while an entity's SpriteAnimator advances, 0 once it is paused, stopped or finished.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_is_playing")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_is_playing_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_is_playing(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_is_playing_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_is_playing_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_is_playing", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the playhead time in seconds of an entity's SpriteAnimator to out.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_time_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_time(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_time_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_time_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_time", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write playback progress in [0, 1] to out, or -1 while the bound clip has not loaded or when it has no duration.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_progress")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_progress_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_progress(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_progress_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_progress_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_progress", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Play a SpriteAnimationClip on the entity's existing SpriteAnimator. Writes a handle that is valid at once, for a deferred call too. Replacement 0 interrupts what is running, 1 refuses the request while anything runs.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_play_owned")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_play_owned_native(Entity entity, IntPtr asset_id_ptr, float speed, ulong owner, byte replacement, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_play_owned(Entity entity, IntPtr asset_id_ptr, float speed, ulong owner, byte replacement, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_play_owned_native(entity, asset_id_ptr, speed, owner, replacement, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_play_owned_native(entity, asset_id_ptr, speed, owner, replacement, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_play_owned", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>End a playback: its result reads Cancelled and the animator holds the frame it reached.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_stop_playback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_stop_playback_native(Entity entity, FfiPlaybackHandle handle);
+
+    internal static StatusCode acacia_sprite_animator_stop_playback(Entity entity, FfiPlaybackHandle handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_stop_playback_native(entity, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_stop_playback_native(entity, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_stop_playback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read a playback's result and remaining contribution. A target that is gone reads TargetLost.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_query_playback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_query_playback_native(Entity entity, FfiPlaybackHandle handle, IntPtr @out);
+
+    internal static StatusCode acacia_sprite_animator_query_playback(Entity entity, FfiPlaybackHandle handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_query_playback_native(entity, handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_query_playback_native(entity, handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_query_playback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Give up a handle and reclaim its result. A playback still running keeps playing.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_release_playback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_release_playback_native(Entity entity, FfiPlaybackHandle handle);
+
+    internal static StatusCode acacia_sprite_animator_release_playback(Entity entity, FfiPlaybackHandle handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_release_playback_native(entity, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_release_playback_native(entity, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_release_playback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>An owner has exited: stop what it still plays and reclaim its results.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_animator_release_playback_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_animator_release_playback_owner_native(Entity entity, ulong owner);
+
+    internal static StatusCode acacia_sprite_animator_release_playback_owner(Entity entity, ulong owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_animator_release_playback_owner_native(entity, owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_animator_release_playback_owner_native(entity, owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_sprite_animator_release_playback_owner", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_sprite")]
