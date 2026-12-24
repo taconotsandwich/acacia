@@ -30,6 +30,10 @@ pub const ASEPRITE_IMPORTER_ALGORITHM: &str = "aseprite-atex-imgio-binary-value-
 /// frames/slices before packing onto the atlas page.
 const MAX_RETAINED_SPRITE_RGBA_BYTES: usize = 256 * 1024 * 1024;
 
+/// Upper bound on total sprites emitted by one Aseprite import across all
+/// slices and frames.
+const MAX_ASEPRITE_EMITTED_SPRITES: usize = 4_096;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum AsepriteImportMode {
     #[default]
@@ -372,13 +376,21 @@ fn stream_sprites(
     let canvas_h = canvas.height();
 
     if use_slices {
+        let emitted_count = count_emitted_slice_sprites(file);
+        if emitted_count > MAX_ASEPRITE_EMITTED_SPRITES {
+            return Err(AssetRegistryError::Import(format!(
+                "Aseprite file '{}' emits {emitted_count} slice sprites, exceeding limit \
+                 {MAX_ASEPRITE_EMITTED_SPRITES}",
+                source_path.display()
+            )));
+        }
         let slice_bases: Vec<String> = file
             .slices
             .iter()
             .map(|slice| sanitize_slice_id_basis(&slice.name))
             .collect();
-        let mut seen_bases = HashSet::new();
-        let mut ordered: Vec<((usize, usize), AtlasPackSprite)> = Vec::new();
+        let mut seen_bases = HashSet::with_capacity(emitted_count);
+        let mut ordered: Vec<((usize, usize), AtlasPackSprite)> = Vec::with_capacity(emitted_count);
 
         for frame_idx in 0..frame_count {
             composite_frame_into(file, frame_idx, &visible_layers, &mut canvas).map_err(|error| {
@@ -423,6 +435,13 @@ fn stream_sprites(
         ordered.sort_by_key(|(order, _)| *order);
         Ok(ordered.into_iter().map(|(_, sprite)| sprite).collect())
     } else {
+        if frame_count > MAX_ASEPRITE_EMITTED_SPRITES {
+            return Err(AssetRegistryError::Import(format!(
+                "Aseprite file '{}' emits {frame_count} frame sprites, exceeding limit \
+                 {MAX_ASEPRITE_EMITTED_SPRITES}",
+                source_path.display()
+            )));
+        }
         let single_slice = (file.slices.len() == 1).then(|| &file.slices[0]);
         let mut out = Vec::with_capacity(frame_count);
         for frame_idx in 0..frame_count {
@@ -454,6 +473,20 @@ fn stream_sprites(
         }
         Ok(out)
     }
+}
+
+fn count_emitted_slice_sprites(file: &AsepriteFile) -> usize {
+    let frame_count = file.frames.len();
+    file.slices.iter().fold(0usize, |acc, slice| {
+        let active_frames = slice
+            .keys
+            .iter()
+            .map(|key| key.frame_number as usize)
+            .min()
+            .filter(|&first| first < frame_count)
+            .map_or(0, |first| frame_count - first);
+        acc.saturating_add(active_frames)
+    })
 }
 
 fn extract_region_from_canvas(

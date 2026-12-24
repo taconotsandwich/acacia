@@ -72,7 +72,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
    cels and embedded tilesets in the file (with bounded frame, layer,
    cel, tileset and slice counts), refuses truncated or oversized zlib
    streams, clips pixel and tilemap cels to the canvas before looping,
-   and reuses one working frame canvas that is dropped before packing.
+   caps total emitted sprites across slices and frames, and reuses one
+   working frame canvas that is dropped before packing.
 7. A sheet, an Aseprite file, and an atlas with `compression` `auto`
    take the import target's texture format; under BC7 a texture whose
    size is not block-aligned falls back to RGBA8.
@@ -92,10 +93,10 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 - `src/tests/`: Aseprite RGBA/indexed/tilemap/slice/blend decoding,
   out-of-canvas slice rejection, whole-file decode budget enforcement,
-  single-canvas empty-frame streaming, off-canvas tilemap clipping, path
-  rejection, unknown options, pixels per unit, packing without overlap,
-  the RGBA8 fallback, linear premultiplied pages, and sheet format
-  detection.
+  single-canvas empty-frame streaming, off-canvas tilemap clipping,
+  emitted slice-by-frame sprite count cap, path rejection, unknown
+  options, pixels per unit, packing without overlap, the RGBA8 fallback,
+  linear premultiplied pages, and sheet format detection.
 - Steps: `breadth.acacia-rendering2d-import`,
   `fast.sprite-atlas-option-rejection`.
 
