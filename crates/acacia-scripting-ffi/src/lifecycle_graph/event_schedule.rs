@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::Arc;
 
+use acacia_app::Time;
 use acacia_ecs::{PhaseExecutor, World};
+use acacia_script_time::time::TimeSnapshot;
 use acacia_scripting_core::ScriptTypeMap;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
@@ -15,6 +17,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl, ScriptStorageEpoch};
 
+use super::clock::{DispatchClock, engine_clock};
 use super::dispatch_scope::with_dispatch_scope;
 use super::event::{ManagedLifecycleEvent, ManagedLifecycleEventWave};
 use super::event_frame::{ManagedLifecycleEventFrame, ManagedLifecycleEventNode};
@@ -40,12 +43,16 @@ pub(super) fn run_lifecycle_event_graph(world: &mut World, waves: &[ManagedLifec
         return false;
     }
     let storage_epoch = claim_storage_epoch(world);
-    world.insert_resource(ManagedLifecycleEventFrame::new(callback, storage_epoch, entries));
+    let time = world.get_resource::<Time>().map(|time| TimeSnapshot::from_time(&time));
+    world.insert_resource(ManagedLifecycleEventFrame::new(callback, storage_epoch, entries, time));
 
     let mut executor = build_executor(desired);
     let result = catch_unwind(AssertUnwindSafe(|| {
         executor.initialize(world);
         executor.run(world);
+        // The controls the callbacks deferred run world-exclusive and read
+        // `Time` itself, so the waves' sets reach it first.
+        apply_clock_sets(world);
         with_dispatch_scope(world, flush_deferred_controls);
     }));
     world
@@ -177,6 +184,10 @@ fn run_fallback_event(world: &mut World, node: ManagedLifecycleEventNode) {
         control: node.control,
         entries: entries.expect("checked lifecycle event entries"),
     }];
+    // As in a phase: a world-exclusive callback reads and writes `Time` itself,
+    // so the sets of the declared callbacks before it apply first, and its own
+    // become the snapshot of the declared callbacks after it.
+    apply_clock_sets(world);
     let result = catch_unwind(AssertUnwindSafe(|| {
         with_dispatch_scope(world, |world| {
             dispatch_controls_unflushed(world, &controls);
@@ -186,7 +197,23 @@ fn run_fallback_event(world: &mut World, node: ManagedLifecycleEventNode) {
         world.resource::<ManagedLifecycleEventFrame>().cancel();
         resume_unwind(payload);
     }
+    if let Some((scale, paused)) = engine_clock(world)
+        && let Some(clock) = world.resource_mut::<ManagedLifecycleEventFrame>().clock_mut()
+    {
+        clock.set_clock(scale, paused);
+    }
     refresh_storage_epoch(world);
+}
+
+/// Applies the scale and pause the waves' declared callbacks set so far.
+fn apply_clock_sets(world: &mut World) {
+    let sets = world
+        .resource::<ManagedLifecycleEventFrame>()
+        .clock()
+        .map(DispatchClock::take_sets);
+    if let Some(sets) = sets {
+        sets.apply(world);
+    }
 }
 
 fn claim_storage_epoch(world: &mut World) -> u64 {

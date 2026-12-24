@@ -1,5 +1,9 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::Ordering;
 
+use acacia_app::Time;
+use acacia_script_time::time::TimeSnapshot;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_host::CallbackMask;
@@ -182,4 +186,140 @@ fn lifecycle_transition_flushes_callback_world_commands_before_returning() {
     assert!(dispatch_lifecycle_event_waves(&mut world, &waves));
 
     assert!(world.get_resource::<LifecycleCommandApplied>().is_some());
+}
+
+/// A `Time` at frame 7, 12.5 s in, after a 0.25 s frame, with the `"game"` clock at half speed.
+fn clock_at_half_speed() -> Time {
+    TimeSnapshot {
+        elapsed: 12.5,
+        delta_time: 0.25,
+        frame_count: 7,
+        scale: 0.5,
+        ..TimeSnapshot::default()
+    }
+    .to_time()
+}
+
+/// One wave that enables one script of each type in `type_ids`.
+fn enable_wave(type_ids: impl IntoIterator<Item = u64>) -> [ManagedLifecycleEventWave; 1] {
+    [ManagedLifecycleEventWave::new(
+        type_ids
+            .into_iter()
+            .map(|type_id| event(ScriptDispatchControl::Enable, type_id))
+            .collect(),
+    )]
+}
+
+fn call_of(calls: &[ObservedCall], type_id: u64) -> ObservedCall {
+    *calls
+        .iter()
+        .find(|call| call.script_type_id == type_id)
+        .unwrap_or_else(|| panic!("no callback of type {type_id} in {calls:?}"))
+}
+
+#[test]
+fn a_declared_enable_reads_the_clock_and_its_sets_reach_time_when_the_waves_end() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut world = test_world();
+    world.insert_resource(clock_at_half_speed());
+    register_type(&mut world, 1, 0, &[CallbackMask::CB_ON_ENABLE], true);
+    set_clock_in(1, 0.25, true);
+
+    assert!(dispatch_lifecycle_event_waves(&mut world, &enable_wave([1])));
+
+    let call = call_of(&calls(), 1);
+    assert!(!call.world_available, "the callback ran as a declared node");
+    assert_eq!(
+        call.clock,
+        ObservedClock {
+            elapsed: 12.5,
+            delta: 0.25,
+            frame: 7,
+            read: (0.5, false),
+            sets: Some((StatusCode::Ok, StatusCode::Ok)),
+            left: (0.25, true),
+        }
+    );
+    let time = world.resource::<Time>();
+    assert_eq!((time.time_scale(), time.paused()), (0.25, true));
+}
+
+#[test]
+fn a_world_exclusive_enable_reads_a_declared_set_before_it_and_a_declared_one_after_reads_its_own() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut world = test_world();
+    world.insert_resource(clock_at_half_speed());
+    register_type(&mut world, 1, -1, &[CallbackMask::CB_ON_ENABLE], true);
+    register_type(&mut world, 2, 0, &[CallbackMask::CB_ON_ENABLE], false);
+    register_type(&mut world, 3, 1, &[CallbackMask::CB_ON_ENABLE], true);
+    set_clock_in(1, 0.25, false);
+    set_clock_in(2, 0.0, true);
+
+    assert!(dispatch_lifecycle_event_waves(&mut world, &enable_wave(1..=3)));
+
+    let calls = calls();
+    assert_eq!(call_of(&calls, 1).clock.sets, Some((StatusCode::Ok, StatusCode::Ok)));
+    let exclusive = call_of(&calls, 2);
+    assert!(exclusive.world_available);
+    assert_eq!(
+        exclusive.clock.read,
+        (0.25, false),
+        "the declared set reached Time first"
+    );
+    assert_eq!(exclusive.clock.sets, Some((StatusCode::Ok, StatusCode::Ok)));
+    let after = call_of(&calls, 3);
+    assert!(!after.world_available);
+    assert_eq!(
+        after.clock.read,
+        (0.0, true),
+        "the exclusive set became the waves' snapshot"
+    );
+    let time = world.resource::<Time>();
+    assert_eq!((time.time_scale(), time.paused()), (0.0, true), "the later set wins");
+}
+
+#[test]
+fn a_declared_enable_in_a_world_with_no_time_reads_the_default_clock_and_cannot_set_it() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut world = test_world();
+    register_type(&mut world, 1, 0, &[CallbackMask::CB_ON_ENABLE], true);
+    set_clock_in(1, 0.25, true);
+
+    assert!(dispatch_lifecycle_event_waves(&mut world, &enable_wave([1])));
+
+    assert_eq!(
+        call_of(&calls(), 1).clock,
+        ObservedClock {
+            elapsed: 0.0,
+            delta: 0.0,
+            frame: 0,
+            read: (1.0, false),
+            sets: Some((StatusCode::InternalError, StatusCode::InternalError)),
+            left: (1.0, false),
+        }
+    );
+}
+
+#[test]
+fn waves_that_fail_leave_time_without_the_sets_of_their_declared_callbacks() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut world = test_world();
+    world.insert_resource(clock_at_half_speed());
+    register_type(&mut world, 1, -1, &[CallbackMask::CB_ON_ENABLE], true);
+    register_type(&mut world, 2, 1, &[CallbackMask::CB_ON_ENABLE], true);
+    set_clock_in(1, 0.25, true);
+    FAIL_TYPE.store(2, Ordering::Release);
+
+    let failed = catch_unwind(AssertUnwindSafe(|| {
+        dispatch_lifecycle_event_waves(&mut world, &enable_wave(1..=2))
+    }));
+
+    assert!(failed.is_err(), "the failed callback ends the waves");
+    assert_eq!(call_of(&calls(), 1).clock.sets, Some((StatusCode::Ok, StatusCode::Ok)));
+    let time = world.resource::<Time>();
+    assert_eq!((time.time_scale(), time.paused()), (0.5, false));
 }

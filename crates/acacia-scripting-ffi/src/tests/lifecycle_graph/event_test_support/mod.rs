@@ -3,6 +3,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_ecs::{LogicalAccessKey, Resource, World};
+use acacia_scripting_core::ffi::time::{
+    acacia_time_get_delta_time, acacia_time_get_elapsed, acacia_time_get_frame_count, acacia_time_get_paused,
+    acacia_time_get_scale, acacia_time_set_paused, acacia_time_set_scale,
+};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, ManagedDispatchState};
 use acacia_scripting_core::managed_lifecycle::{
@@ -13,7 +17,7 @@ use acacia_scripting_core::script_packet::{
     DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
     PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
-use acacia_scripting_core::{ScriptDispatcher, ScriptTypeMap, script_commands};
+use acacia_scripting_core::{FfiBool, ScriptDispatcher, ScriptTypeMap, StatusCode, script_commands};
 
 use super::{ManagedLifecycleEvent, dispatch_lifecycle_transition};
 
@@ -28,10 +32,26 @@ pub(super) static REENTER_ATTACHMENT: AtomicBool = AtomicBool::new(false);
 pub(super) static NESTED_DEFERRED: AtomicBool = AtomicBool::new(false);
 pub(super) static ADVANCE_FALLBACK_EPOCH: AtomicBool = AtomicBool::new(false);
 pub(super) static QUEUE_WORLD_COMMAND: AtomicBool = AtomicBool::new(false);
+/// The script type whose callback answers with a failed packet; zero for none.
+pub(super) static FAIL_TYPE: AtomicU64 = AtomicU64::new(0);
+/// The scale and pause each listed script type's callback sets.
+static CLOCK_SETS: Mutex<Vec<(u64, f32, bool)>> = Mutex::new(Vec::new());
 
 pub(super) struct LifecycleCommandApplied;
 
 impl Resource for LifecycleCommandApplied {}
+
+/// What one callback read from the script clock, the statuses of the scale and
+/// pause sets it made, if it made them, and the scale and pause it read after.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ObservedClock {
+    pub(super) elapsed: f64,
+    pub(super) delta: f32,
+    pub(super) frame: u64,
+    pub(super) read: (f32, bool),
+    pub(super) sets: Option<(StatusCode, StatusCode)>,
+    pub(super) left: (f32, bool),
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ObservedCall {
@@ -40,6 +60,7 @@ pub(super) struct ObservedCall {
     pub(super) attachment_identity: u64,
     pub(super) storage_epoch: u64,
     pub(super) world_available: bool,
+    pub(super) clock: ObservedClock,
     pub(super) started: usize,
     pub(super) finished: usize,
 }
@@ -64,6 +85,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
             let _ = world.resource_mut::<ScriptStorageEpoch>().advance();
         });
     }
+    let observed_types = observations.iter().map(|(_, id, _)| *id).collect::<Vec<_>>();
     let started = SEQUENCE.fetch_add(1, Ordering::AcqRel) + 1;
     let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
     MAX_ACTIVE.fetch_max(active, Ordering::AcqRel);
@@ -89,6 +111,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         });
     }
 
+    let clock = observe_clock(&observed_types);
     std::thread::sleep(Duration::from_millis(5));
     ACTIVE.fetch_sub(1, Ordering::AcqRel);
     let finished = SEQUENCE.fetch_add(1, Ordering::AcqRel) + 1;
@@ -104,11 +127,16 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                     attachment_identity: attachment,
                     storage_epoch: request_header.storage_epoch,
                     world_available,
+                    clock,
                     started,
                     finished,
                 }),
         );
 
+    let fail_type = FAIL_TYPE.load(Ordering::Acquire);
+    if fail_type != 0 && observed_types.contains(&fail_type) {
+        return u32::from(PacketStatus::InvalidPacket);
+    }
     packet.fill(0);
     PacketHeader {
         opcode: request_header.opcode,
@@ -127,6 +155,40 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     .encode(packet)
     .expect("test response header");
     u32::from(PacketStatus::Ok)
+}
+
+/// Has the callback of `type_id` set the script clock's scale and pause.
+pub(super) fn set_clock_in(type_id: u64, scale: f32, paused: bool) {
+    CLOCK_SETS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .push((type_id, scale, paused));
+}
+
+/// Reads the script clock as a callback of `type_ids` does, making the sets
+/// [`set_clock_in`] listed for one of them.
+fn observe_clock(type_ids: &[u64]) -> ObservedClock {
+    let read = (acacia_time_get_scale(), acacia_time_get_paused());
+    let set = CLOCK_SETS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .iter()
+        .find(|(setter, _, _)| type_ids.contains(setter))
+        .map(|&(_, scale, paused)| (scale, paused));
+    let sets = set.map(|(scale, paused)| {
+        (
+            acacia_time_set_scale(scale),
+            acacia_time_set_paused(if paused { FfiBool::TRUE } else { FfiBool::FALSE }),
+        )
+    });
+    ObservedClock {
+        elapsed: acacia_time_get_elapsed(),
+        delta: acacia_time_get_delta_time(),
+        frame: acacia_time_get_frame_count(),
+        read,
+        sets,
+        left: (acacia_time_get_scale(), acacia_time_get_paused()),
+    }
 }
 
 /// The bits [`holds`] reads for `type_ids` (each below 64).
@@ -217,6 +279,8 @@ pub(super) fn reset_capture() {
     NESTED_DEFERRED.store(false, Ordering::Release);
     ADVANCE_FALLBACK_EPOCH.store(false, Ordering::Release);
     QUEUE_WORLD_COMMAND.store(false, Ordering::Release);
+    FAIL_TYPE.store(0, Ordering::Release);
+    CLOCK_SETS.lock().unwrap_or_else(|error| error.into_inner()).clear();
 }
 
 pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbacks: &[u16], declared: bool) {

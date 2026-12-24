@@ -24,7 +24,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
-| `lifecycle_graph` | Builds the managed frame nodes into a `LifecycleGraphTarget` (the app schedule or the harness phases); runs one-shot enable, disable and attach event waves |
+| `lifecycle_graph` | Builds the managed frame nodes into a `LifecycleGraphTarget` (the app schedule or the harness phases); runs one-shot enable, disable and attach event waves; `src/lifecycle_graph/clock.rs` holds `DispatchClock` |
 | `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests; both build only under `test-fixtures` and in this crate's tests |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
 | `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
@@ -43,8 +43,8 @@ Package: `acacia-core`. Zone: runtime.
   mode, declared reads and writes) set by
   `acacia_script_set_lifecycle_descriptor`.
 - `ManagedLifecycleFrame`: what one phase's nodes share: the managed
-  callback, storage epoch, delta, time snapshot, entries per stage and type,
-  the started list, a cancelled flag and the clock sets of declared nodes.
+  callback, storage epoch, delta, entries per stage and type, the started list, a cancelled flag
+  and a `DispatchClock`: the `Time` snapshot declared nodes read, with the scale and pause they set.
 - `ScriptDispatchIndex`: the attached scripts in dispatch order, with
   per-phase entry lists and activity tracking; the lifecycle frame, the
   sequential runners and the activity transitions read it.
@@ -64,9 +64,9 @@ scripts, `acacia::managed::update::start-checkpoint`, Update nodes, and
 `acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
 prepare, nodes, finish. Declared-access nodes (`ManagedDeclaredSystem`) run
 on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
-defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies
-declared nodes' clock sets too; a `WorldExclusive` node applies them first and its
-own become the phase's snapshot. `script_application_signals` runs at `Phase::PostRender`.
+defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies declared nodes'
+clock sets first; a `WorldExclusive` node applies them first and its own become the snapshot. Event
+waves keep a `DispatchClock` the same way. `script_application_signals` runs at `Phase::PostRender`.
 A `ScriptHarness` reconciles the same graph into its own phase executors and runs one per test step, on a hand-set clock.
 
 ## Invariants and decisions
