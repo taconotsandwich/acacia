@@ -1,3 +1,4 @@
+mod composite;
 mod ssr;
 mod volumetric;
 
@@ -12,7 +13,7 @@ use acacia_core::ShaderBackend;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, TexelCopyTextureInfo, Texture,
 };
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuBufferId, GpuDevice, PipelineCache, SamplerCache, TexturePool,
@@ -21,9 +22,9 @@ use acacia_gpu::{
 use acacia_render::{CurrentPipelineWarmTarget, PassKind, PipelineWarmPass, engine::RhiRenderGraph};
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
-    Extent3d, ShaderStages, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
-    TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout,
+    BufferDescriptor, BufferUsages, Extent3d, Origin3d, ShaderStages, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 
@@ -112,6 +113,38 @@ pub(super) fn block_on<F: Future>(gpu: &GpuDevice, future: F) -> F::Output {
             }
         }
     }
+}
+
+/// Write `bytes`, rows of `width` pixels of `bytes_per_pixel` each, to the
+/// first mip of the 2D `texture`.
+pub(super) fn upload_texture_2d(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    width: u32,
+    height: u32,
+    bytes_per_pixel: u32,
+    bytes: &[u8],
+) {
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        bytes,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(width * bytes_per_pixel),
+            rows_per_image: Some(height),
+        },
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    )
+    .expect("upload GPU test texture");
 }
 
 pub(super) fn create_readback_buffer(gpu: &GpuDevice, label: &str, bytes: u64) -> Arc<Buffer> {
