@@ -105,6 +105,7 @@ default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-work
 default	-	-	acacia-editor-shaders	test|-p|acacia-editor-shaders|--features|acacia-rendering	-	600	none	none
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
 default	-	-	acacia-environment	test|-p|acacia-environment|--features|authoring,runtime-render	-	600	none	none
+default	-	-	acacia-fs	test|-p|acacia-fs|--features|watch	-	600	none	none
 default	-	-	acacia-gpu	-	-	1200	none	gpu-adapter
 default	-	-	acacia-graph-editor	test|-p|acacia-graph-editor|--features|host,shell	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-import	test|-p|acacia-import|--features|import-worker-fixtures	-	1200	import-worker	none

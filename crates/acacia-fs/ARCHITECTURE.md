@@ -92,7 +92,7 @@ quiet period. Paths joined by a rename or a shared file id count as one.
   `acacia_process_supervisor::write_executable`, a dev-dependency).
   `src/tests/watch/` drives `PendingEvents` through a synthetic channel
   and one native watcher; these compile only with `watch`.
-- Step: `breadth.acacia-fs`.
+- Step: `breadth.acacia-fs`, which runs with `watch` on.
 
 ## Entry points
 
