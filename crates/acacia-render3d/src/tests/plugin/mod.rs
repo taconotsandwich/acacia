@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::SettingsProvider;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
@@ -207,4 +207,76 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(!spot.casts_shadows());
     assert_eq!(spot.source_radius(), 0.25);
     assert_eq!(spot.shadow_resolution(), 128);
+}
+
+/// The aspect of `camera`, which has a perspective projection.
+fn aspect(app: &App, camera: Entity) -> f32 {
+    let camera = app.world.get_component::<Camera3D>(camera).unwrap();
+    let ProjectionType::Perspective { aspect } = camera.projection_type else {
+        panic!("a perspective camera");
+    };
+    aspect
+}
+
+/// Draw to a target of `width` by `height` from the next frame on.
+fn draw_to(app: &mut App, width: u32, height: u32) {
+    app.world.insert_resource(FrameTarget::imported(
+        acacia_render::frame_target::FrameTargetKind::Swapchain,
+        acacia_gpu::GpuTextureId::PLACEHOLDER,
+        width,
+        height,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    ));
+}
+
+fn aspect_app() -> App {
+    let mut app = App::new();
+    app.world.register_component::<Camera3D>("Camera3D");
+    app.add_system(Phase::PreRender, update_camera_aspect_system);
+    app
+}
+
+#[test]
+fn a_perspective_camera_takes_the_aspect_of_the_target_it_draws_to() {
+    let mut app = aspect_app();
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera3D::default());
+
+    draw_to(&mut app, 200, 100);
+    app.update();
+    assert_eq!(aspect(&app, camera), 2.0);
+
+    draw_to(&mut app, 100, 400);
+    app.update();
+    assert_eq!(aspect(&app, camera), 0.25);
+}
+
+#[test]
+fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
+    let mut app = aspect_app();
+    let sides = ProjectionType::Orthographic {
+        left: -1.0,
+        right: 1.0,
+        bottom: -1.0,
+        top: 1.0,
+    };
+    let orthographic = app.world.spawn();
+    app.world
+        .add_component(orthographic, Camera3D::default().with_projection_type(sides));
+    let textured = app.world.spawn();
+    app.world.add_component(
+        textured,
+        Camera3D {
+            projection_type: ProjectionType::Perspective { aspect: 1.5 },
+            target_texture: 7,
+            ..Default::default()
+        },
+    );
+
+    draw_to(&mut app, 200, 100);
+    app.update();
+
+    let camera = app.world.get_component::<Camera3D>(orthographic).unwrap();
+    assert_eq!(camera.projection_type, sides);
+    assert_eq!(aspect(&app, textured), 1.5);
 }
