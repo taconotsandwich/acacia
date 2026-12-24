@@ -136,7 +136,8 @@ pub(crate) fn record_moved_asset_journaled(
 /// Record that other code deleted the source of `asset_id`, which was at
 /// `path` and held `bytes`, as one undo step labelled `label`: the asset
 /// leaves the registry and `bytes` go to the editor trash, from where undo
-/// puts the file back. `bytes` must be the source the editor imported.
+/// puts the file back. `bytes` must be the source the editor imported, so
+/// an asset it never imported is refused.
 pub(crate) fn record_deleted_asset_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -166,7 +167,7 @@ pub(crate) fn record_deleted_asset_journaled(
         .manifest(service.target())
         .and_then(|manifest| manifest.record_for_output(id))
         .map(|record| record.action.primary().content_sha256());
-    if imported.is_some_and(|imported| *imported != hash_bytes(bytes)) {
+    if imported.is_none_or(|imported| *imported != hash_bytes(bytes)) {
         return Err(UnappliedAssetEdit::BytesNotImported(expected).into());
     }
     let removed = write
@@ -182,18 +183,15 @@ pub(crate) fn record_deleted_asset_journaled(
     }
     write_project_file_atomically(&trash_file, bytes)?;
 
-    let journaled = commit_project_asset_write(service, write).and_then(|store| {
-        let after_generation_sha256 = committed_generation(&store)?;
-        let assets = asset_entries_after_edit(service, state, &project_dir, &store);
-        Ok((after_generation_sha256, assets))
-    });
-    let (after_generation_sha256, assets) = match journaled {
-        Ok(journaled) => journaled,
+    let store = match commit_project_asset_write(service, write) {
+        Ok(store) => store,
         Err(error) => {
             let _ = std::fs::remove_file(&trash_file);
             return Err(error);
         }
     };
+    let after_generation_sha256 = committed_generation(&store)?;
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
     let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
     Ok(AssetFilesystemOperation {
         transaction_id,

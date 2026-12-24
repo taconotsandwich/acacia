@@ -60,6 +60,19 @@ fn labels(id: &str, previous: &[&str], new: &[&str]) -> serde_json::Value {
     })
 }
 
+/// Whether the project's import store holds the asset `id`.
+fn in_registry(project_dir: &Path, id: &str) -> bool {
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    store.registry().lookup(id.parse().unwrap()).is_some()
+}
+
+/// Where the editor trash keeps the source of the notes asset `id`.
+fn trashed_notes(project_dir: &Path, id: &str) -> std::path::PathBuf {
+    acacia_paths::project_cache_dir(project_dir)
+        .join("editor-trash")
+        .join(format!("{id}-todo.txt"))
+}
+
 /// Recording a rename the caller already made on disk brings the registry
 /// to it as one step: undo names the file as before, and redo as renamed.
 #[test]
@@ -252,6 +265,98 @@ fn record_delete_asset_refuses_bytes_the_editor_did_not_import() {
     );
     assert_eq!(asset_id(&host, NOTES), Some(id));
     assert!(!source.exists(), "a refused record writes no file");
+}
+
+/// An asset the editor registered and never imported has no imported
+/// source to hold the bytes against: its delete is refused with any bytes,
+/// and the asset stays registered.
+#[test]
+fn record_delete_asset_refuses_an_asset_the_editor_never_imported() {
+    let (_temp, project_dir, mut host) = open_project();
+    let source = write_source(&project_dir, "plant trees\n");
+    assert!(host.session.register_asset(NOTES).is_success());
+    let id = asset_id(&host, NOTES).expect("the source is an asset");
+    let snapshot = host.session.snapshot();
+    let row = snapshot.assets.iter().find(|asset| asset.id == id).unwrap();
+    assert_eq!(row.lifecycle_state, crate::state::AssetLifecycleState::Registered);
+    std::fs::remove_file(&source).unwrap();
+
+    refused(
+        &mut host,
+        delete(&id, Some(b"plant trees\n")),
+        VALIDATION,
+        "are not the source the editor imported",
+    );
+    assert!(in_registry(&project_dir, &id));
+    assert!(
+        !trashed_notes(&project_dir, &id).exists(),
+        "a refused record keeps no bytes"
+    );
+}
+
+/// A recorded delete the registry took is a step while another source can't
+/// be read, here a link that leaves the project: the editor trash holds the
+/// bytes, and undo puts the file back with them.
+#[cfg(unix)]
+#[test]
+fn record_delete_asset_is_a_step_while_another_asset_cannot_be_read() {
+    let (temp, project_dir, mut host, id) = project_with_notes();
+    let later = project_dir.join("assets/notes/later.txt");
+    std::fs::write(&later, "water trees\n").unwrap();
+    succeeds(&mut host, import_route("assets/notes/later.txt"));
+    let outside = temp.path().join("outside.txt");
+    std::fs::rename(&later, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, &later).unwrap();
+    let source = project_dir.join(NOTES);
+    std::fs::remove_file(&source).unwrap();
+
+    succeeds(&mut host, operation(RECORD, delete(&id, Some(b"plant trees\n"))));
+    assert_eq!(host.session.snapshot().undo_label, "Drop notes");
+    assert!(!in_registry(&project_dir, &id), "the registry took the delete");
+    assert_eq!(
+        std::fs::read(trashed_notes(&project_dir, &id)).unwrap(),
+        b"plant trees\n"
+    );
+
+    std::fs::remove_file(&later).unwrap();
+    std::fs::rename(&outside, &later).unwrap();
+    undo(&mut host);
+    assert_eq!(std::fs::read_to_string(&source).unwrap(), "plant trees\n");
+    assert_eq!(asset_id(&host, NOTES), Some(id));
+}
+
+/// A recorded delete the import store refuses to publish keeps the asset
+/// registered and leaves no bytes in the editor trash. A generation is named
+/// by what it holds, so the same delete finds the one its first record left,
+/// which is damaged here.
+#[test]
+fn record_delete_asset_keeps_no_bytes_when_the_registry_refuses_the_delete() {
+    let (_temp, project_dir, mut host, id) = project_with_notes();
+    let source = project_dir.join(NOTES);
+    std::fs::remove_file(&source).unwrap();
+    succeeds(&mut host, operation(RECORD, delete(&id, Some(b"plant trees\n"))));
+    let deleted = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let generation = deleted.generation_sha256().expect("the delete was published").clone();
+    undo(&mut host);
+    clear_history(&mut host);
+    let registry = deleted
+        .root()
+        .join("generations")
+        .join(generation.as_str())
+        .join("registry.toml");
+    assert!(registry.is_file(), "undo keeps the generation for redo");
+    std::fs::write(registry, "").unwrap();
+    std::fs::remove_file(&source).unwrap();
+
+    let response = host.dispatch(operation(RECORD, delete(&id, Some(b"plant trees\n"))));
+
+    assert!(response.error.is_some(), "the store refuses the damaged generation");
+    assert!(!host.session.snapshot().can_undo, "a refused record leaves no step");
+    assert!(in_registry(&project_dir, &id));
+    assert!(
+        !trashed_notes(&project_dir, &id).exists(),
+        "a refused record keeps no bytes"
+    );
 }
 
 /// Recording labels writes them to the project's import store as one step
