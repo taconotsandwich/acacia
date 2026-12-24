@@ -85,7 +85,8 @@ Package: `acacia-ui`. Zone: runtime.
 9. Scroll offsets are asked of `acacia-ui-mount`'s scroll module; this
    crate has no scroll policy of its own.
 10. The on-screen keyboard opens only while the player is on a controller
-    and the platform's own soft keyboard is not showing
+    (the input's active device kind, which follows the device pressed
+    last) and the platform's own soft keyboard is not showing
     (`native_touch_osk_active`): for a field, when the controller
     activates it; for the game, once for each text session that becomes
     the newest while no UI field on the primary window has focus, and it

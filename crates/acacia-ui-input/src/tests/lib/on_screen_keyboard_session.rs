@@ -42,8 +42,13 @@ impl InputProvider for PadProvider {
     fn stop_haptics(&mut self, _: InputDeviceId) {}
 }
 
-/// The page with `#play` focused, and input from a gamepad when `on_pad`,
-/// from nothing (keyboard and mouse) otherwise.
+const PAD: InputDeviceId = InputDeviceId(2);
+const KEYBOARD: InputDeviceId = InputDeviceId(3);
+
+/// The page with `#play` focused. When `on_pad`, a gamepad is connected and
+/// listed before a keyboard, as the gilrs provider registers first, so the
+/// player is on the gamepad until a key is pressed; otherwise nothing is
+/// connected and the player is on keyboard and mouse.
 fn page(on_pad: bool) -> (World, Entity, Queue) {
     let (mut world, base) = input_canvas(PAGE, 960, 540);
     world.insert_resource(UIOnScreenKeyboard::default());
@@ -51,17 +56,26 @@ fn page(on_pad: bool) -> (World, Entity, Queue) {
     let mut input = InputState::new();
     if on_pad {
         input.set_provider(Box::new(PadProvider {
-            devices: vec![InputDeviceDescription {
-                id: InputDeviceId(2),
-                layout: "Gamepad".into(),
-                name: "Gamepad".to_owned(),
-                platform_user: None,
-                controls: vec![
-                    ControlInfo::new("DpadRight", InputControlBindingKind::Button),
-                    ControlInfo::new("South", InputControlBindingKind::Button),
-                    ControlInfo::new("East", InputControlBindingKind::Button),
-                ],
-            }],
+            devices: vec![
+                InputDeviceDescription {
+                    id: PAD,
+                    layout: "Gamepad".into(),
+                    name: "Gamepad".to_owned(),
+                    platform_user: None,
+                    controls: vec![
+                        ControlInfo::new("DpadRight", InputControlBindingKind::Button),
+                        ControlInfo::new("South", InputControlBindingKind::Button),
+                        ControlInfo::new("East", InputControlBindingKind::Button),
+                    ],
+                },
+                InputDeviceDescription {
+                    id: KEYBOARD,
+                    layout: "Keyboard".into(),
+                    name: "Keyboard".to_owned(),
+                    platform_user: None,
+                    controls: vec![ControlInfo::new("KeyA", InputControlBindingKind::Button)],
+                },
+            ],
             queue: Arc::clone(&queue),
         }));
     }
@@ -78,15 +92,20 @@ fn focus(world: &mut World, base: Entity, selector: &str) {
     });
 }
 
-/// Route a frame in which the gamepad button `control` goes down or up.
-fn button(world: &mut World, queue: &Queue, control: &'static str, pressed: bool) {
+/// Route a frame in which `device`'s button `control` goes down or up.
+fn device_button(world: &mut World, queue: &Queue, device: InputDeviceId, control: &'static str, pressed: bool) {
     world.resource_mut::<WindowInputFrames>().begin_frame();
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: InputDeviceId(2),
+        device_id: device,
         control_path: control.into(),
         value: InputValue::Bool(pressed),
     });
     step_ui_input(world);
+}
+
+/// Route a frame in which the gamepad button `control` goes down or up.
+fn button(world: &mut World, queue: &Queue, control: &'static str, pressed: bool) {
+    device_button(world, queue, PAD, control, pressed);
 }
 
 /// Press and release a gamepad button, a frame each.
@@ -248,6 +267,25 @@ fn the_keyboard_stays_closed_off_a_controller() {
     begin(&mut world);
     step_ui_input(&mut world);
     assert!(!open(&world), "a physical keyboard types for the session");
+}
+
+#[test]
+fn a_keyboard_used_last_keeps_the_engine_keyboard_closed_beside_a_gamepad() {
+    let (mut world, _, queue) = page(true);
+    device_button(&mut world, &queue, KEYBOARD, "Keyboard/KeyA", true);
+    device_button(&mut world, &queue, KEYBOARD, "Keyboard/KeyA", false);
+    begin(&mut world);
+    step_ui_input(&mut world);
+    assert!(
+        !open(&world),
+        "the player types on the keyboard, though a gamepad is connected"
+    );
+
+    button(&mut world, &queue, "Gamepad/South", true);
+    assert!(
+        open(&world) && for_game(&world),
+        "picking up the gamepad opens it for the session"
+    );
 }
 
 #[test]

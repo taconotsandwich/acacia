@@ -376,7 +376,11 @@ impl InputState {
         }
     }
 
-    /// High-level device category driving UI input for the primary user.
+    /// High-level device category driving UI input for the primary user:
+    /// its active control scheme's; else that of the device it pressed last,
+    /// while the device is still its own; else, until it presses anything,
+    /// that of its paired devices, then of the connected ones in the
+    /// providers' order.
     pub fn active_device_kind(&self) -> InputDeviceKind {
         #[cfg(feature = "action-maps")]
         {

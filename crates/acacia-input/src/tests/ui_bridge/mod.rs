@@ -421,3 +421,120 @@ requires = ["Keyboard", "Mouse"]
         assert_eq!(input.active_device_kind(), kind, "{scheme}");
     }
 }
+
+const PAD: InputDeviceId = InputDeviceId(2);
+const KEYBOARD: InputDeviceId = InputDeviceId(5);
+
+type Queue = Arc<Mutex<Vec<QueuedInputEvent>>>;
+
+/// A provider that lists `devices` and hands each poll what `queue` holds.
+struct FedProvider {
+    devices: Vec<InputDeviceDescription>,
+    queue: Queue,
+}
+
+impl InputProvider for FedProvider {
+    fn poll(
+        &mut self,
+        events: &mut Vec<crate::RawInputEvent>,
+        _text_events: &mut Vec<crate::raw::TextInputEvent>,
+        controls: &mut crate::ControlPathInterner,
+    ) {
+        let mut queued = self.queue.lock().unwrap();
+        events.extend(queued.drain(..).map(|event| event.intern(controls)));
+    }
+    fn devices(&self) -> &[InputDeviceDescription] {
+        &self.devices
+    }
+    fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: InputDeviceId) {}
+}
+
+/// Input with no control scheme whose one provider lists `devices`, in
+/// that order, and has polled once.
+fn fed(devices: [(InputDeviceId, &'static str); 2]) -> (InputState, Queue) {
+    let queue = Queue::default();
+    let mut input = InputState::new();
+    input.set_provider(Box::new(FedProvider {
+        devices: devices
+            .into_iter()
+            .map(|(id, layout)| InputDeviceDescription {
+                id,
+                layout: layout.into(),
+                name: layout.to_owned(),
+                platform_user: None,
+                controls: Vec::new(),
+            })
+            .collect(),
+        queue: Arc::clone(&queue),
+    }));
+    input.poll_tick(1.0 / 60.0).unwrap();
+    (input, queue)
+}
+
+/// Poll a frame in which `device` sets `control` to `value`.
+fn feed(input: &mut InputState, queue: &Queue, device: InputDeviceId, control: &'static str, value: InputValue) {
+    queue.lock().unwrap().push(QueuedInputEvent {
+        device_id: device,
+        control_path: control.into(),
+        value,
+    });
+    input.poll_tick(1.0 / 60.0).unwrap();
+}
+
+#[test]
+fn without_a_scheme_the_device_kind_is_that_of_the_device_pressed_last() {
+    let (mut input, queue) = fed([(PAD, "Gamepad"), (KEYBOARD, "Keyboard")]);
+    assert_eq!(
+        input.active_device_kind(),
+        InputDeviceKind::Gamepad,
+        "before any press, the first device the providers list"
+    );
+
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(true));
+    assert_eq!(input.active_device_kind(), InputDeviceKind::KeyboardMouse);
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(false));
+    feed(&mut input, &queue, PAD, "Gamepad/LeftStickX", InputValue::Axis(0.3));
+    input.poll_tick(1.0 / 60.0).unwrap();
+    input
+        .reload_config(&crate::config::InputConfig::from_toml("[input]\nlog_capacity = 32\n").unwrap())
+        .unwrap();
+    assert_eq!(
+        input.active_device_kind(),
+        InputDeviceKind::KeyboardMouse,
+        "a release, a drifting stick, an idle frame and a config reload keep it"
+    );
+
+    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Bool(true));
+    assert_eq!(input.active_device_kind(), InputDeviceKind::Gamepad);
+}
+
+#[test]
+fn the_device_pressed_last_counts_while_it_is_the_users_own() {
+    let (mut input, queue) = fed([(KEYBOARD, "Keyboard"), (PAD, "Gamepad")]);
+    let primary = input.primary_user();
+    input.pair(primary, KEYBOARD).unwrap();
+    input.pair(primary, PAD).unwrap();
+    assert_eq!(
+        input.active_device_kind(),
+        InputDeviceKind::Gamepad,
+        "before any press, the paired device with the lowest id"
+    );
+
+    feed(&mut input, &queue, KEYBOARD, "Keyboard/KeyA", InputValue::Bool(true));
+    assert_eq!(
+        input.active_device_kind(),
+        InputDeviceKind::KeyboardMouse,
+        "a press on another of its devices"
+    );
+    feed(&mut input, &queue, PAD, "Gamepad/South", InputValue::Bool(true));
+    assert_eq!(input.active_device_kind(), InputDeviceKind::Gamepad);
+
+    let second = input.add_user().unwrap();
+    input.pair(second, PAD).unwrap();
+    assert_eq!(
+        input.active_device_kind(),
+        InputDeviceKind::KeyboardMouse,
+        "once another user holds the gamepad, the user's own keyboard"
+    );
+}

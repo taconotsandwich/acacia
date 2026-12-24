@@ -13,6 +13,14 @@ pub(super) fn detect_active_device_kind(input: &InputState, active_scheme: Optio
         }
     }
     let state = input.primary();
+    let user = input.users.primary();
+    if let Some(kind) = state
+        .last_pressed_device
+        .filter(|dev| input.users.eligible(user, *dev))
+        .and_then(|dev| device_kind_for_device(input, dev))
+    {
+        return kind;
+    }
     for dev in state.paired_devices() {
         if let Some(kind) = device_kind_for_device(input, dev) {
             return kind;
