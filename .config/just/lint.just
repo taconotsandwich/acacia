@@ -625,6 +625,7 @@ _lint-dotnet:
     dotnet csharpier check dotnet/
 
 [private]
+[env("MSBUILDDISABLENODEREUSE", "1")]
 _lint-dotnet-naming: (local-ready "dotnet")
     #!/bin/bash
     set -euo pipefail
