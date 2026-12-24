@@ -4117,6 +4117,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_primary_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_request_attention_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_request_close_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_lock_mode_by_id();
@@ -8368,6 +8370,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_primary_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_request_attention_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_close_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

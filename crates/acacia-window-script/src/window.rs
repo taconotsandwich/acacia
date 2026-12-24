@@ -306,6 +306,13 @@ impl Window {
         self.write(ctx, WindowCommand::RequestClose { id: self.id })
     }
 
+    /// Draw the user's eye to the window, as a flashing taskbar entry or a
+    /// bouncing dock icon does, until it gains focus. A platform without
+    /// such a signal ignores it.
+    pub fn request_attention(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::RequestAttention { id: self.id })
+    }
+
     fn read<T>(&self, ctx: &ScriptCtx<'_>, read: impl FnOnce(&WindowState) -> T) -> Option<T> {
         read_window_state(
             ctx.resource::<Windows>().as_deref(),

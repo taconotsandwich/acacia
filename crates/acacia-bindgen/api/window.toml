@@ -275,6 +275,14 @@ params = [
 doc = "Request that a runtime window closes."
 
 [[functions]]
+name = "acacia_window_request_attention_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Draw the user's eye to a runtime window until it gains focus, where the platform has a signal for it."
+
+[[functions]]
 name = "acacia_window_is_maximized_by_id"
 returns = "u8"
 params = [

@@ -146,6 +146,15 @@ fn writes_to_the_main_window_show_in_its_reads_and_queue_for_the_platform() {
 }
 
 #[test]
+fn asking_for_attention_queues_it_for_the_platform() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        Window::main().request_attention(ctx).unwrap();
+        assert_eq!(queued(ctx), [WindowCommand::RequestAttention { id: WindowId::PRIMARY }]);
+    });
+}
+
+#[test]
 fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {

@@ -50612,6 +50612,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Draw the user's eye to a runtime window until it gains focus, where the platform has a signal for it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_request_attention_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_request_attention_by_id_native(ulong window_id);
+
+    internal static StatusCode acacia_window_request_attention_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_request_attention_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_request_attention_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_request_attention_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is maximized, as the platform last reported it, 0 when it is not, or 255 when the window is unknown.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_maximized_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

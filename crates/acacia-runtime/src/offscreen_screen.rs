@@ -265,6 +265,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::SetTheme { .. } => "SetTheme",
             WindowCommand::RequestClose { .. } => "RequestClose",
+            WindowCommand::RequestAttention { .. } => "RequestAttention",
             WindowCommand::Focus { .. } => "Focus",
         };
         let Some(ignored) = world.get_resource_mut::<IgnoredWindowCommands>() else {

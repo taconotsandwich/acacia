@@ -239,6 +239,7 @@ pub(crate) fn apply_commands(world: &mut World) {
             | WindowCommand::SetPosition { .. }
             | WindowCommand::SetMaximized { .. }
             | WindowCommand::SetDocumentEdited { .. }
+            | WindowCommand::RequestAttention { .. }
             | WindowCommand::Focus { .. } => {}
         }
     }

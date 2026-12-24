@@ -17,7 +17,7 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
-| `properties` | Per-window getters and setters: size, minimum size, position, maximize, title, mode, scale, focus, present mode, theme, cursor, close |
+| `properties` | Per-window getters and setters: size, minimum size, position, maximize, title, mode, scale, focus, present mode, theme, cursor, attention, close |
 | `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
 
 ## Key types

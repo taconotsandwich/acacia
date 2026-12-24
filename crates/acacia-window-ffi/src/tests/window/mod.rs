@@ -242,6 +242,25 @@ fn window_geometry_reads_and_writes_through_the_engine() {
 }
 
 #[test]
+fn window_attention_queues_for_a_known_window_only() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_window_request_attention_by_id(PRIMARY_WINDOW_ID.0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_window_request_attention_by_id(999), StatusCode::InvalidHandle);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<WindowCommands>().queue,
+                [WindowCommand::RequestAttention { id: PRIMARY_WINDOW_ID }]
+            );
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn window_geometry_refuses_bad_values_and_unknown_windows() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {

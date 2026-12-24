@@ -11212,6 +11212,7 @@ acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	request_attention	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	request_close	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	resizable	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	resized_this_frame	self|fallible	script

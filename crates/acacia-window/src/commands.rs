@@ -106,6 +106,12 @@ pub enum WindowCommand {
     RequestClose {
         id: WindowId,
     },
+    /// Draw the user's eye to the window, as a flashing taskbar entry or a
+    /// bouncing dock icon does, until it gains focus. A platform without
+    /// such a signal ignores it.
+    RequestAttention {
+        id: WindowId,
+    },
     Focus {
         id: WindowId,
     },
@@ -139,6 +145,7 @@ impl WindowCommand {
             | Self::ReadClipboardText { id, .. }
             | Self::WriteClipboardText { id, .. }
             | Self::RequestClose { id }
+            | Self::RequestAttention { id }
             | Self::Focus { id }
             | Self::SetTheme { id, .. } => *id,
         }

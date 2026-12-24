@@ -267,6 +267,16 @@ pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCod
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_request_attention_by_id(window_id: u64) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_window_command(WindowCommand::RequestAttention {
+            id: WindowId(window_id),
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_theme_by_id(window_id: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
         with_window_state_by_id(window_id, |state| window_theme_to_u8(state.theme)).unwrap_or(FFI_ERROR_ENUM)

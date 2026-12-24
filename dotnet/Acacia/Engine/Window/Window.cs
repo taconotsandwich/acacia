@@ -344,6 +344,18 @@ public sealed class Window
         ThrowIfFailed(NativeMethods.acacia_window_request_close_by_id(Id.Value), "failed to request window close");
     }
 
+    /// <summary>
+    /// Draws the user's eye to the window, as a flashing taskbar entry or a bouncing dock icon does, until it gains
+    /// focus. A platform without such a signal ignores it.
+    /// </summary>
+    public void RequestAttention()
+    {
+        ThrowIfFailed(
+            NativeMethods.acacia_window_request_attention_by_id(Id.Value),
+            "failed to request attention for the window"
+        );
+    }
+
     private static unsafe IReadOnlyList<Window> ReadAll()
     {
         int required = NativeMethods.acacia_window_get_ids(IntPtr.Zero, 0);

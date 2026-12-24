@@ -289,6 +289,11 @@ impl AcaciaApp {
                         self.remove_native_window(id);
                     }
                 }
+                WindowCommand::RequestAttention { id } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.request_user_attention(Some(winit::window::UserAttentionType::Informational));
+                    }
+                }
                 WindowCommand::Focus { id } => {
                     if let Some(window) = self.windows.get(&id) {
                         if window.is_minimized().unwrap_or(false) {
