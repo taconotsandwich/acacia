@@ -165,6 +165,7 @@ fn writeback_marks_only_bodies_that_moved() {
 
     assert_eq!(changed_since::<Transform2D>(&app, cursor), [falling]);
     assert_eq!(changed_since::<WorldTransform2D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<PrevWorldTransform2D>(&app, cursor), [falling]);
 }
 
 #[test]

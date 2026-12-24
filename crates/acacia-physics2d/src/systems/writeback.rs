@@ -7,7 +7,7 @@
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, Transform2D, World, WorldTransform2D};
+use acacia_ecs::{Active, Commands, MutRef, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
@@ -50,7 +50,7 @@ pub fn physics_writeback_2d(
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Writeback);
-    for (entity, rb, mut transform, mut global_transform, mut maybe_prev, maybe_parent) in query.iter_mut() {
+    for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
         if rb.body_type() == BodyType::Static {
             continue;
         }
@@ -99,14 +99,7 @@ pub fn physics_writeback_2d(
             transform.set_local_position(local_pos);
             transform.set_local_rotation(local_rot);
         }
-        write_prev(
-            &mut commands,
-            entity,
-            maybe_prev.as_deref_mut(),
-            prev_pos,
-            prev_rot,
-            prev_scale,
-        );
+        write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
     }
 }
 
@@ -140,7 +133,7 @@ fn local_from_parent_global(parent: &WorldTransform2D, world_pos: Vec2, world_an
 fn write_prev(
     commands: &mut Commands,
     entity: Entity,
-    maybe_prev: Option<&mut PrevWorldTransform2D>,
+    maybe_prev: Option<MutRef<'_, PrevWorldTransform2D>>,
     prev_pos: Vec2,
     prev_rot: f32,
     prev_scale: Vec2,
@@ -150,8 +143,8 @@ fn write_prev(
         rotation: prev_rot,
         scale: prev_scale,
     };
-    if let Some(prev) = maybe_prev {
-        *prev = new_prev;
+    if let Some(mut prev) = maybe_prev {
+        prev.write_if_changed(new_prev);
     } else {
         commands.insert(entity, new_prev);
     }
