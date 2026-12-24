@@ -239,8 +239,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     drive_contacts(&mut world, &[(1, [10.0, 5.0], true)]);
     route_frame(&mut world);
-    // The 20px thumb's centre travels 10..90, so x = 82 is 90% of it.
-    drive_contacts(&mut world, &[(1, [82.0, 5.0], true)]);
+    // The 12px thumb's centre travels 6..94, so x = 85.2 is 90% of it.
+    drive_contacts(&mut world, &[(1, [85.2, 5.0], true)]);
     route_frame(&mut world);
 
     let kinds = frame_kinds(&world);

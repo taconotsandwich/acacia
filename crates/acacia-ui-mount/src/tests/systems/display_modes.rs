@@ -141,7 +141,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
         },
         1.0,
     );
-    assert_close(s_parts[0].style.background_color.g, 1.0, "slider accent green");
+    assert_close(s_parts[1].style.background_color.g, 1.0, "slider accent green");
 
     let p_parts = crate::systems::controls::control_part_boxes(
         view,
@@ -165,6 +165,69 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     let auto_geo = paint_parts(t_auto);
     assert_close(auto_geo.control_rects[0].color[0], 0.184, "auto accent red");
     assert_close(auto_geo.control_rects[0].color[2], 0.929, "auto accent blue");
+}
+
+/// A tall slider is a thin groove with a round thumb of the usual size, not a
+/// bar that fills its box.
+#[test]
+fn a_slider_keeps_its_groove_and_thumb_at_any_height() {
+    use acacia_ui_style::{Corners, LengthPercentage};
+
+    let html = r#"<!DOCTYPE html><html><head><style>
+        html, body { margin: 0; padding: 0; width: 300px; height: 100px; display: flex; }
+        input { width: 100px; }
+        #own { background-color: #101010; }
+        #image { background-image: linear-gradient(to right, #101010, #202020); }
+    </style></head><body>
+        <input id="s" type="range" min="0" max="100" value="50">
+        <input id="own" type="range" min="0" max="100" value="50">
+        <input id="image" type="range" min="0" max="100" value="50">
+    </body></html>"#;
+    let (world, entity) = input_canvas(html, 300, 100);
+    let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let parts = |id: &str, height: f32| {
+        let rect = acacia_core::Rect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height,
+        };
+        let slider = node_index(&world, entity, id);
+        crate::systems::controls::control_part_boxes(views.tree(&state), slider, &rect, &rect, 1.0)
+    };
+    let boxes = |id: &str, height: f32| {
+        let parts = parts(id, height);
+        parts
+            .iter()
+            .map(|part| [part.layout.x, part.layout.y, part.layout.width, part.layout.height])
+            .collect::<Vec<_>>()
+    };
+
+    for (height, groove) in [(2.0, 2.0), (4.0, 4.0), (5.0, 4.0), (16.0, 4.0), (22.0, 4.0), (44.0, 4.0)] {
+        let middle = 20.0 + height / 2.0;
+        let fill_and_thumb = [
+            [10.0, middle - groove / 2.0, 50.0, groove],
+            [54.0, middle - 6.0, 12.0, 12.0],
+        ];
+        let all = [&[[10.0, middle - groove / 2.0, 100.0, groove]][..], &fill_and_thumb].concat();
+        assert_eq!(boxes("#s", height), all, "{height}px");
+        // The background of an input as thin as a groove is its groove.
+        let own = if height <= 4.0 { &fill_and_thumb[..] } else { &all };
+        for id in ["#own", "#image"] {
+            assert_eq!(boxes(id, height), own, "{id} at {height}px");
+        }
+        let radii = parts("#s", height).into_iter().map(|part| part.style.border_radius);
+        assert_eq!(
+            radii.collect::<Vec<_>>(),
+            [
+                Corners::all(LengthPercentage::Px(groove / 2.0)),
+                Corners::all(LengthPercentage::Px(groove / 2.0)),
+                Corners::all(LengthPercentage::Percent(50.0)),
+            ],
+            "{height}px"
+        );
+    }
 }
 
 #[test]
@@ -201,17 +264,18 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
 
     let s = node_index(&world, entity, "#s");
     let slider = crate::systems::controls::control_part_boxes(view, s, &rect, &rect, 1.0);
-    assert_eq!(slider.len(), 2, "auto range paints fill and thumb");
-    assert_close(slider[0].layout.width, 50.0, "range fill width");
-    assert_close(slider[1].layout.width, 20.0, "range thumb width");
+    assert_eq!(slider.len(), 3, "auto range paints groove, fill and thumb");
+    assert_close(slider[0].layout.width, 100.0, "range groove width");
+    assert_close(slider[1].layout.width, 50.0, "range fill width");
+    assert_close(slider[2].layout.width, 12.0, "range thumb width");
 
     let none_rng = node_index(&world, entity, "#none-rng");
     assert!(crate::systems::controls::control_part_boxes(view, none_rng, &rect, &rect, 1.0).is_empty());
 
     let rtl_rng = node_index(&world, entity, "#rtl-rng");
     let rtl_parts = crate::systems::controls::control_part_boxes(view, rtl_rng, &rect, &rect, 1.0);
-    assert_eq!(rtl_parts.len(), 2);
-    assert!(rtl_parts[0].layout.x > 50.0, "rtl fill anchors on right edge");
+    assert_eq!(rtl_parts.len(), 3);
+    assert!(rtl_parts[1].layout.x > 50.0, "rtl fill anchors on right edge");
 
     let chk_rect = acacia_core::Rect {
         x: 0.0,

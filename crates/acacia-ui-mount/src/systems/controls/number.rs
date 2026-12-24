@@ -140,9 +140,9 @@ pub fn set_slider_value_from_pointer(
         let view = views.tree(state);
         let node = view.taffy_node(idx)?;
         let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
-        let track = super::parts::slider_track_rect(view, idx, &content);
-        let knob = super::parts::slider_thumb_size(view, idx, &content).map_or(0.0, |(width, _)| width);
-        let (start, length) = super::parts::slider_travel(view, idx, &track, knob);
+        let track = super::parts::slider_track_rect(&content);
+        let knob = super::parts::slider_thumb_side(view, idx).unwrap_or(0.0);
+        let (start, length) = super::parts::slider_travel(&track, knob);
         let mapped_x = if view.style(idx).direction == acacia_text::Direction::Rtl {
             2.0 * start + length - pointer_x
         } else {

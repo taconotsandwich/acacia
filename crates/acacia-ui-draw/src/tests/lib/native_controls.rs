@@ -109,10 +109,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
-fn auto_range_input_paints_fill_and_thumb_in_order() {
+fn auto_range_input_paints_groove_fill_and_thumb_in_order() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-#s { width: 112px; height: 22px; padding: 0 6px; box-sizing: border-box; }
+#s { width: 112px; height: 22px; margin: 0; padding: 0 6px; box-sizing: border-box; }
 </style></head><body><input id="s" type="range" min="0" max="100" value="50"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let s = node_index(&world, entity, "#s");
@@ -120,7 +120,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     let state = canvas(&world, entity);
     let parts = &state.geometry_cache.get(s).unwrap().control_parts;
-    assert_eq!(parts.len(), 2, "fill and thumb parts cached");
+    let boxes: Vec<_> = parts
+        .iter()
+        .map(|part| [part.layout.x, part.layout.y, part.layout.width, part.layout.height])
+        .collect();
+    assert_eq!(
+        boxes,
+        [[6.0, 9.0, 100.0, 4.0], [6.0, 9.0, 50.0, 4.0], [50.0, 5.0, 12.0, 12.0]],
+        "groove, fill and thumb parts cached"
+    );
 }
 
 #[test]

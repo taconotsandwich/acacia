@@ -3,8 +3,7 @@
 //! `<progress>` reports how far along work is using `value` and `max` only,
 //! matching the HTML element: `max` defaults to `1.0` when omitted or not a
 //! positive finite number, and the element is indeterminate whenever it has no
-//! valid finite `value`. `::slider-track` and `::slider-fill` style its parts
-//! through `parts::progress_parts`.
+//! valid finite `value`. `parts::progress_parts` lays out its fill.
 
 use acacia_core::Entity;
 use acacia_ui_controls::ProgressDisplay;

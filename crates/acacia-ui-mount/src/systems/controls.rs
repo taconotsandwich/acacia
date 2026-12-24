@@ -437,11 +437,9 @@ pub(crate) fn text_align_offset_x(align: TextAlign, layout_width: f32, line_widt
 }
 
 /// Append a control's state-dependent decoration to its cached node geometry:
-/// the accent fill a checked toggle or radio shows, the played fill and knob
-/// for a slider, the caret for a focused text input, the track a progress bar
-/// reports with, the marker of a `summary` and the checkmark of an option. A
-/// slider's and a progress bar's `::slider-track`, `::slider-fill` and
-/// `::slider-thumb` repaint those pieces.
+/// the accent fill a checked toggle or radio shows, the groove, fill and thumb
+/// of a slider, the caret for a focused text input, the track a progress bar
+/// reports with, the marker of a `summary` and the checkmark of an option.
 /// `opacity` multiplies the appended alpha so the decoration inherits the
 /// node's opacity exactly as the base geometry does.
 pub fn append_control_parts(

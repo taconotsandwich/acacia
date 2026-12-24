@@ -361,7 +361,7 @@ struct UIPartEntry {
 
 /// Resolved styles and interaction states for an element's pseudo-element
 /// parts that carry no layout node of their own (`::backdrop`, `::marker`,
-/// `::slider-thumb`, etc.).
+/// `::checkmark`, etc.).
 #[derive(Component, Clone, Debug, Default)]
 #[component(clone = skip)]
 pub struct UIPartStyles {

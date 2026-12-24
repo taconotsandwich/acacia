@@ -114,7 +114,7 @@ fn a_ranged_fields_slider_sets_its_value() {
     };
     let hp = row(&mut app, &thread, entity, "hp");
     let slider = rect(&app, entity, fields::element(&app, entity, &hp, "field-range"));
-    let half_knob = slider[3].max(6.0);
+    let half_knob = 6.0;
     let track = [slider[0] + half_knob, slider[2] - half_knob * 2.0];
     let middle = slider[1] + slider[3] / 2.0;
     click_at(&mut app, [track[0] + track[1] * 0.75, middle]);
@@ -158,7 +158,7 @@ fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
     let speed = row(&mut app, &thread, entity, "speed");
     assert_eq!(speed.value, "0.000");
     let slider = rect(&app, entity, fields::element(&app, entity, &speed, "field-range"));
-    let half_knob = slider[3].max(6.0);
+    let half_knob = 6.0;
     let track = [slider[0] + half_knob, slider[2] - half_knob * 2.0];
     let knob = {
         let element = fields::element(&app, entity, &speed, "field-range");
@@ -221,7 +221,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     assert!(name[0] + name[2] <= slider[0], "{name:?} {slider:?}");
     assert!(slider[0] + slider[2] <= value[0], "{slider:?} {value:?}");
     assert!(value[0] + value[2] <= up[0], "{value:?} {up:?}");
-    let half_knob = slider[3].max(6.0);
+    let half_knob = 6.0;
     let track = [slider[0] + half_knob, slider[2] - half_knob * 2.0];
     click_at(&mut app, [track[0] + track[1] * 0.75, slider[1] + slider[3] / 2.0]);
     let set = values(&thread);
