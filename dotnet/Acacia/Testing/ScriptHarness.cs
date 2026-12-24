@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 using Acacia.Shared;
 
 namespace Acacia.Testing;
@@ -173,11 +174,12 @@ public sealed class ScriptHarness : IDisposable
             _faults.Clear();
         }
         // A destroyed script's handle is freed by the engine and may since hold another
-        // object, so only a handle that still holds its own script is freed here.
+        // object, so only a handle that still holds its own script is released here. It is
+        // released as the play session's owner releases it, so no later play exit frees it again.
         for (int index = 0; index < handles.Length; index++)
         {
             if (ReferenceEquals(MarshalHelper.GetBehaviour(handles[index]), remaining[index].Script))
-                MarshalHelper.Free(handles[index]);
+                PlayModeRuntime.ReleaseOwnedGCHandle(handles[index]);
         }
     }
 

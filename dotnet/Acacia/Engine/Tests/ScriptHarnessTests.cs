@@ -1,10 +1,14 @@
 using System.IO.Hashing;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+// A harness binds its scripts as the play session's owned handles, which the play mode
+// tests count across the process, so it runs with no other test beside it.
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptHarnessTests
 {
     private const ushort StartBit = 1 << 1;
@@ -269,15 +273,22 @@ public sealed class ScriptHarnessTests
     }
 
     [Fact]
-    public void Dispose_Unbinds_The_World_And_Frees_The_Thread_For_Another_Harness()
+    public void Dispose_Releases_Its_Scripts_Unbinds_The_World_And_Frees_The_Thread_For_Another_Harness()
     {
         if (!HarnessIsAvailable())
             return;
+        int owned = PlayModeRuntime.ActiveGCHandleCount;
         var harness = new ScriptHarness();
+        RegisterLifecycleScript(declaredBits: 0);
+        var script = new ScriptHarnessLifecycleScript { Log = [] };
+        harness.Attach(harness.Spawn(), script);
+        Assert.Equal(owned + 1, PlayModeRuntime.ActiveGCHandleCount);
         Assert.Throws<InvalidOperationException>(() => new ScriptHarness());
 
         harness.Dispose();
         harness.Dispose();
+
+        Assert.Equal(owned, PlayModeRuntime.ActiveGCHandleCount);
 
         Assert.Throws<ObjectDisposedException>(harness.Update);
         Assert.Throws<ObjectDisposedException>(() => harness.Spawn());
