@@ -9,17 +9,15 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::Component;
 
-use super::TaskWorld;
+use super::{NATIVE_TASK_PREFIX, TaskWorld};
+#[cfg(feature = "graph-authoring")]
+use crate::authoring::{BehaviorTaskChoices, BehaviorTaskClaim};
 use crate::blackboard::Blackboard;
 use crate::typed_task::{
     AssetTypeLookup, BehaviorBindingProblem, BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError,
     TaskConfig, check_config, check_declaration,
 };
 use crate::{BehaviorOutcome, ExecutionId, ExitCause, LayerStatus};
-
-/// The identifier space engine tasks own. A typed task node whose task id
-/// starts with it is native; game task types cannot use it.
-pub(crate) const NATIVE_TASK_PREFIX: &str = "acacia.";
 
 /// A typed task the engine implements. Each activation gets a new instance
 /// from its type's factory, so instance fields are per-activation state, as
@@ -127,6 +125,8 @@ pub struct NativeTaskType {
     fields: Vec<BehaviorTaskField>,
     bind: Bind,
     writes: Vec<&'static str>,
+    #[cfg(feature = "graph-authoring")]
+    listing: NativeTaskListing,
 }
 
 impl NativeTaskType {
@@ -174,6 +174,8 @@ impl NativeTaskType {
             fields: fields.to_vec(),
             bind,
             writes: Vec::new(),
+            #[cfg(feature = "graph-authoring")]
+            listing: NativeTaskListing::default(),
         })
     }
 
@@ -206,6 +208,80 @@ impl NativeTaskType {
     ) -> Option<NativeTaskFactory> {
         check_config(&self.id, &self.fields, config, asset_type, problems)
             .then(|| (self.bind)(&BehaviorTaskConfigReader::new(config, &self.fields)))
+    }
+}
+
+/// What the editor's task catalog shows of a native task type beyond its
+/// fields: the palette name, category and tooltip, and for each field the
+/// enum type its choice keys use, where its choices come from and what it
+/// claims.
+#[cfg(feature = "graph-authoring")]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NativeTaskListing {
+    pub(crate) name: Option<String>,
+    pub(crate) category: Option<String>,
+    pub(crate) tooltip: Option<String>,
+    pub(crate) fields: BTreeMap<String, NativeFieldListing>,
+}
+
+/// What the editor's task catalog shows of one field of a native task type.
+#[cfg(feature = "graph-authoring")]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NativeFieldListing {
+    pub(crate) enum_type: Option<String>,
+    pub(crate) choices: Option<BehaviorTaskChoices>,
+    pub(crate) claim: Option<BehaviorTaskClaim>,
+}
+
+#[cfg(feature = "graph-authoring")]
+impl NativeTaskType {
+    /// The name the editor's palette shows the type by; its id without one.
+    pub fn with_name(mut self, name: &str) -> Self {
+        self.listing.name = Some(name.to_string());
+        self
+    }
+
+    /// The palette category the editor files the type under.
+    pub fn with_category(mut self, category: &str) -> Self {
+        self.listing.category = Some(category.to_string());
+        self
+    }
+
+    /// The help the editor shows for the type.
+    pub fn with_tooltip(mut self, tooltip: &str) -> Self {
+        self.listing.tooltip = Some(tooltip.to_string());
+        self
+    }
+
+    /// The enum type choice field `field` keys its members by in documents,
+    /// as `acacia.behavior.task_enum.<enum_type>.<Member>`.
+    pub fn with_enum_type(mut self, field: &str, enum_type: &str) -> Self {
+        self.field_listing(field).enum_type = Some(enum_type.to_string());
+        self
+    }
+
+    /// Where the editor reads the values it offers for `field` from.
+    pub fn with_choices(mut self, field: &str, choices: BehaviorTaskChoices) -> Self {
+        self.field_listing(field).choices = Some(choices);
+        self
+    }
+
+    /// What `field`'s value claims while a task of the type runs.
+    pub fn with_claim(mut self, field: &str, claim: BehaviorTaskClaim) -> Self {
+        self.field_listing(field).claim = Some(claim);
+        self
+    }
+
+    pub(crate) fn fields(&self) -> &[BehaviorTaskField] {
+        &self.fields
+    }
+
+    pub(crate) fn listing(&self) -> &NativeTaskListing {
+        &self.listing
+    }
+
+    fn field_listing(&mut self, field: &str) -> &mut NativeFieldListing {
+        self.listing.fields.entry(field.to_string()).or_default()
     }
 }
 

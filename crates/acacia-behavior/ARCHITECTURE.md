@@ -22,7 +22,7 @@ Package: `acacia-behavior`. Zone: runtime.
 |---|---|
 | `model` | The shared `#[repr(u8)]` enums: `LayerStatus`, `BehaviorClock`, `PausePolicy`, `ExitCause`, `RootCompletion`, `BtNodeKind`, `LeafKind`, policies |
 | `graph` | `BehaviorGraph` and its regions; `src/graph/binary.rs` reads `ACBG` bytes, `src/graph/compile.rs` validates names, references and cycles; `GraphSource` maps runtime ids to authored UUIDs |
-| `graph::authoring` | `BehaviorGraphSchema`, `BehaviorTaskCatalog` (read from `behavior_task_manifest.json`), `BehaviorGraphCompiler` (`lower`, then `encode`), `authored_revision`, `BEHAVIOR_GRAPH_ASSET_TYPE`; `src/graph/authoring/schema/claims.rs` checks what parallel tasks claim |
+| `graph::authoring` | `BehaviorGraphSchema`, `BehaviorTaskCatalog` (read from `behavior_task_manifest.json`; `with_native_tasks` lists `NativeTaskType`s beside it and leaves out, as a problem `check_tasks` reports, a project row under `acacia.`), `BehaviorGraphCompiler` (`lower`, then `encode`), `authored_revision`, `BEHAVIOR_GRAPH_ASSET_TYPE`; `src/graph/authoring/schema/claims.rs` checks what parallel tasks claim |
 | `fsm`, `bt` | `FsmRuntime` and `BtRegionRuntime`: one region each, as step machines that issue requests and resume on responses |
 | `vm` | `BehaviorVm`: the `RuntimeArena` of region runtimes, the `drive` loop, clock, feedback queue, lifecycle, history, `inspect` and `capture_snapshot` |
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
@@ -30,7 +30,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
 | `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
 | `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
-| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.` and the components its tasks write), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld`, and the `NativeTaskRuntime` of each `BehaviorInstance`. `src/script.rs` holds the opt-in script re-exports |
+| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld`, and the `NativeTaskRuntime` of each `BehaviorInstance`. `src/script.rs` holds the opt-in script re-exports |
 
 ## Key types
 

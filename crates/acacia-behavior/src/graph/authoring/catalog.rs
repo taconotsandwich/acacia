@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use super::BEHAVIOR_TASK_MANIFEST_SCHEMA;
 use super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
+use crate::engine::{NATIVE_TASK_PREFIX, NativeTaskType};
 
 pub const BEHAVIOR_TASK_MANIFEST_FILE: &str = "behavior_task_manifest.json";
 
@@ -140,6 +141,8 @@ pub struct BehaviorTaskCatalog {
     status: BehaviorTaskManifestStatus,
     tasks: Vec<TaskCatalogEntry>,
     leaves: Vec<LeafCatalogEntry>,
+    /// Why task types given to the catalog are not in it.
+    problems: Vec<String>,
 }
 
 impl BehaviorTaskCatalog {
@@ -149,6 +152,7 @@ impl BehaviorTaskCatalog {
             status: BehaviorTaskManifestStatus::Absent,
             tasks: Vec::new(),
             leaves: Vec::new(),
+            problems: Vec::new(),
         }
     }
 
@@ -165,6 +169,7 @@ impl BehaviorTaskCatalog {
                 status: BehaviorTaskManifestStatus::Loaded,
                 tasks,
                 leaves,
+                problems: Vec::new(),
             },
             Err(reason) => Self::broken(path, reason),
         }
@@ -175,7 +180,37 @@ impl BehaviorTaskCatalog {
             status: BehaviorTaskManifestStatus::Broken(path, reason),
             tasks: Vec::new(),
             leaves: Vec::new(),
+            problems: Vec::new(),
         }
+    }
+
+    /// The catalog with the engine's native task types listed beside the
+    /// project's. Ids under `acacia.` belong to engine tasks, so a project row
+    /// that takes one is left out as a problem, as is a native type the
+    /// catalog cannot list.
+    pub fn with_native_tasks(mut self, task_types: &[NativeTaskType]) -> Self {
+        let (refused, tasks): (Vec<_>, Vec<_>) = std::mem::take(&mut self.tasks)
+            .into_iter()
+            .partition(|task| task.id.starts_with(NATIVE_TASK_PREFIX));
+        self.tasks = tasks;
+        for task in refused {
+            self.problems.push(format!(
+                "the project's scripts declare task type '{}', but ids under '{NATIVE_TASK_PREFIX}' belong to \
+                 engine tasks",
+                task.id
+            ));
+        }
+        for task_type in task_types {
+            let listed = match self.task(task_type.id()) {
+                Some(_) => Err(format!("task type '{}' is declared twice", task_type.id())),
+                None => native_task(task_type).and_then(parse_task),
+            };
+            match listed {
+                Ok(task) => self.tasks.push(task),
+                Err(reason) => self.problems.push(reason),
+            }
+        }
+        self
     }
 
     pub fn status(&self) -> &BehaviorTaskManifestStatus {
@@ -192,6 +227,11 @@ impl BehaviorTaskCatalog {
 
     pub fn leaves(&self) -> &[LeafCatalogEntry] {
         &self.leaves
+    }
+
+    /// Why task types given to the catalog are not in it, one sentence each.
+    pub fn problems(&self) -> &[String] {
+        &self.problems
     }
 }
 
@@ -267,6 +307,46 @@ fn parse(text: &str) -> Result<(Vec<TaskCatalogEntry>, Vec<LeafCatalogEntry>), S
         })
         .collect();
     Ok((tasks, leaves))
+}
+
+/// A native task type in the manifest's terms, so the catalog lists it by the
+/// rules it reads the managed manifest with. Its id is also its search name.
+fn native_task(task_type: &NativeTaskType) -> Result<ManifestTask, String> {
+    let id = task_type.id();
+    let listing = task_type.listing();
+    let declared = task_type.fields();
+    if let Some(name) = listing
+        .fields
+        .keys()
+        .find(|name| declared.iter().all(|field| field.name() != name.as_str()))
+    {
+        return Err(format!("task type '{id}' describes the undeclared field '{name}'"));
+    }
+    let fields = declared
+        .iter()
+        .map(|field| {
+            let described = listing.fields.get(field.name());
+            ManifestField {
+                name: field.name().to_string(),
+                kind: field.manifest_kind().to_string(),
+                required: field.required(),
+                default: field.manifest_default(),
+                asset_type: field.asset_type().map(str::to_string),
+                enum_type: described.and_then(|field| field.enum_type.clone()),
+                values: field.members().to_vec(),
+                choices: described.and_then(|field| field.choices.clone()),
+                claim: described.and_then(|field| field.claim.clone()),
+            }
+        })
+        .collect();
+    Ok(ManifestTask {
+        id: id.to_string(),
+        full_name: id.to_string(),
+        name: listing.name.clone().unwrap_or_else(|| id.to_string()),
+        category: listing.category.clone(),
+        tooltip: listing.tooltip.clone(),
+        fields,
+    })
 }
 
 /// A task is a node kind and its fields are properties, so an id or a name no

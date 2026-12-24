@@ -11,6 +11,10 @@ pub use set::{NativeTaskBindError, NativeTaskBindings, NativeTaskSet};
 pub use task::{NativeTask, NativeTaskContext, NativeTaskType};
 pub use world::{TaskCommand, TaskWorld};
 
+/// The identifier space engine tasks own. A typed task node whose task id
+/// starts with it is native; game task types cannot use it.
+pub(crate) const NATIVE_TASK_PREFIX: &str = "acacia.";
+
 use crate::{BehaviorGraph, GraphError, GraphSource, LeafRequirement, Region, RegionId};
 
 /// Compile a [`BehaviorGraph`] from its runtime binary blob.

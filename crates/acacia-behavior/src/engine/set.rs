@@ -10,7 +10,8 @@ use acacia_core::engine::playback_owner_from_raw;
 use acacia_core::playback::PlaybackOwner;
 use acacia_ecs::Resource;
 
-use super::task::{NATIVE_TASK_PREFIX, NativeTaskFactory, NativeTaskType};
+use super::NATIVE_TASK_PREFIX;
+use super::task::{NativeTaskFactory, NativeTaskType};
 use crate::BehaviorGraph;
 use crate::typed_task::{BehaviorBindingProblem, BehaviorBindingProblemKind, BehaviorTaskTypeError, TaskConfig};
 

@@ -198,7 +198,7 @@ impl BehaviorTaskField {
         )
     }
 
-    pub(super) fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
@@ -251,6 +251,55 @@ impl BehaviorTaskField {
             }
             _ => {}
         }
+    }
+}
+
+/// A field in the terms of the task manifest, which the editor's catalog
+/// reads engine task types through as it reads the managed ones.
+#[cfg(feature = "graph-authoring")]
+impl BehaviorTaskField {
+    /// The kind, by the manifest's name for it.
+    pub(crate) fn manifest_kind(&self) -> &'static str {
+        match self.kind {
+            FieldKind::Bool => "bool",
+            FieldKind::Int => "int",
+            FieldKind::Float => "float",
+            FieldKind::String => "string",
+            FieldKind::Choice => "choice",
+            FieldKind::AssetRef => "assetRef",
+            FieldKind::Identifier => "identifier",
+        }
+    }
+
+    /// The value a new node starts with, as manifest JSON. A required field
+    /// has none: a node must set it.
+    pub(crate) fn manifest_default(&self) -> Option<serde_json::Value> {
+        if self.required {
+            return None;
+        }
+        Some(match self.default.as_ref()? {
+            ConfigValue::Bool(value) => (*value).into(),
+            ConfigValue::Int(value) => (*value).into(),
+            // The shortest decimal that reads back as the `f32`, so a default
+            // of 0.1 starts as 0.1 rather than its widened bits.
+            ConfigValue::Float(value) => value.to_string().parse::<f64>().ok()?.into(),
+            ConfigValue::String(text) | ConfigValue::Choice(text) => text.clone().into(),
+            ConfigValue::AssetRef(_) => return None,
+            ConfigValue::Identifier(value) => (*value).into(),
+        })
+    }
+
+    pub(crate) fn required(&self) -> bool {
+        self.required
+    }
+
+    pub(crate) fn members(&self) -> &[String] {
+        &self.members
+    }
+
+    /// The catalog type an asset field references; `None` for other kinds.
+    pub(crate) fn asset_type(&self) -> Option<&'static str> {
+        (self.kind == FieldKind::AssetRef).then_some(self.asset_type)
     }
 }
 
