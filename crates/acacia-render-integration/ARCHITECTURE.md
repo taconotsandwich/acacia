@@ -35,7 +35,8 @@ and shader scene integration suites.
   library corpus on macOS (`metal-toolchain`).
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
-  render-pass scene validation suites.
+  render-pass scene validation suites, among them which components an idle
+  frame of a still scene marks changed.
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion

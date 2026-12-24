@@ -1,8 +1,10 @@
 //! The scenes the render pass benchmarks time draw what their cases say they
 //! time. What the passes cost is the benchmarks' business.
 
-use acacia_app::App;
-use acacia_ecs::Entity;
+use std::collections::BTreeMap;
+
+use acacia_app::{App, FrameExecution};
+use acacia_ecs::{ChangeReader, Entity};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::ShadowState;
 use acacia_line::LineGpuResources;
@@ -434,4 +436,66 @@ fn the_sprite_scenes_draw_visible_sprites_in_the_painter_pass() {
         .filter(|pixel| pixel[..3] != [0, 0, 0])
         .count();
     assert!(drawn >= 64 * 64, "visible sprites must draw pixels onto the target");
+}
+
+/// Frames that load, build and upload what a scene shows, so that the next one
+/// has nothing left to do.
+const SETTLING_FRAMES: usize = 6;
+
+/// The components one more frame of the settled scene marks changed, by name,
+/// each with the number of its rows.
+fn changed_by_an_idle_frame(app: &mut App, gpu: &GpuDevice) -> BTreeMap<&'static str, usize> {
+    let frame = |app: &mut App| {
+        app.run_frame(FrameExecution::UpdateAndRender);
+        gpu.poll_wait().expect("the frame completes");
+    };
+    for _ in 0..SETTLING_FRAMES {
+        frame(app);
+    }
+    let settled = ChangeReader::from_cursor(app.world.change_cursor());
+    frame(app);
+    let read = app.world.change_read(&settled);
+    app.world
+        .component_registry()
+        .iter()
+        .filter_map(|component| {
+            let rows = app.world.iter_component_changes_by_id(component.type_id, read).count();
+            (rows > 0).then_some((component.name, rows))
+        })
+        .collect()
+}
+
+#[test]
+fn an_idle_frame_marks_only_these_components_changed() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut changed = Vec::new();
+    let mut check = |scene: &'static str, mut app: App| {
+        let components = changed_by_an_idle_frame(&mut app, &gpu);
+        if !components.is_empty() {
+            changed.push((scene, components));
+        }
+    };
+    check("shadows", scenes::shadow_scene(&gpu, false).0);
+    check("contact shadows", scenes::shadow_scene(&gpu, true).0);
+    check("rect lights", scenes::rect_light_scene(&gpu, true).0);
+    check("opaque", scenes::opaque_scene(&gpu, 9));
+    check("transparent", scenes::transparent_scene(&gpu, 9));
+    check("billboards", scenes::billboard_scene(&gpu, 9));
+    check("tilemap", scenes::tilemap_scene(&gpu, 8, 2, false));
+    check("lines", scenes::line_scene(&gpu, 3));
+    check("sprites", scenes::sprite_scene(&gpu, 64, 2));
+
+    let camera = || BTreeMap::from([("Camera3D", 1)]);
+    let expected = [
+        ("shadows", camera()),
+        ("contact shadows", camera()),
+        ("rect lights", camera()),
+        ("opaque", camera()),
+        ("transparent", camera()),
+        ("billboards", camera()),
+        ("lines", BTreeMap::from([("Camera3D", 1), ("LineRenderer", 3)])),
+    ];
+    assert_eq!(changed, expected);
 }
