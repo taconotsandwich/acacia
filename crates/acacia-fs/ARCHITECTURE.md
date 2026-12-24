@@ -61,9 +61,10 @@ quiet period. Paths joined by a rename or a shared file id count as one.
    event overlaps its paths, so events on the same paths leave in order.
    The upstream debouncer alone decides identities and event payloads.
 6. `EventWatcher::new` rejects a zero quiet period before any thread
-   starts, and builds the native watcher before the debouncer, whose
-   thread cannot be stopped if construction fails. Dropping it stops the
-   debouncer.
+   starts. It builds the native watcher first, with the channel its
+   observer reports to, and hands it to the debouncer. The debouncer's
+   thread sleeps while no event is pending. Dropping the watcher stops
+   the debouncer.
 
 ## Dependencies
 

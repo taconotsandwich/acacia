@@ -1,9 +1,6 @@
-use std::{
-    path::{Path, PathBuf},
-    sync::mpsc::Sender,
-};
+use std::{path::Path, sync::mpsc::Sender};
 
-use notify_debouncer_full::{FileIdCache, RecommendedCache, file_id::FileId};
+use notify_debouncer_full::{FileIdCache, RecommendedCache, WatchRoot, file_id::FileId};
 
 use super::{Message, notify::RecursiveMode};
 
@@ -35,11 +32,15 @@ impl FileIdCache for ObservedCache {
         self.inner.add_path(path, mode);
     }
 
+    fn add_single_path(&mut self, path: &Path) {
+        self.inner.add_single_path(path);
+    }
+
     fn remove_path(&mut self, path: &Path) {
         self.inner.remove_path(path);
     }
 
-    fn rescan(&mut self, roots: &[(PathBuf, RecursiveMode)]) {
+    fn rescan(&mut self, roots: &[WatchRoot]) {
         self.inner.rescan(roots);
     }
 }
