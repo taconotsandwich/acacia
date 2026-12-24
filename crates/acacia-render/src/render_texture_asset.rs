@@ -247,7 +247,9 @@ fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
     }
 }
 
-fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
+/// The handle bits of the registry render texture the render texture asset
+/// `id` draws into, created on first use and kept in `AssetTargets`.
+pub(crate) fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
     let asset = world.get_resource::<AssetServer>()?.load::<RenderTextureAsset>(id);
     let mut targets = world.remove_resource::<AssetTargets>().unwrap_or_default();
     let entry = targets.0.entry(id).or_insert(AssetTarget { asset, target: None });
