@@ -29,7 +29,7 @@ Package: `acacia-window`. Zone: runtime.
 | `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed` |
 | `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game |
 | `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
-| `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
+| `clipboard`, `src/clipboard/task.rs` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult`; `task`: the `acacia_core::Task` a script's exchange ends, begun by `check_clipboard_window` and `apply_read_clipboard_text` or `apply_write_clipboard_text`, and by `read_window_clipboard_text` and `write_window_clipboard_text`, which run them on a `World` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
@@ -40,7 +40,7 @@ Package: `acacia-window`. Zone: runtime.
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -88,9 +88,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    platform reports its release, unless the pointer left the window,
    which cancels it as `PointerCancel` does: its button edges are
    `canceled`, never releases.
-5. Clipboard requests stay pending on the asking window's frame until
-   answered; focus loss abandons them, and request ids are unique across
-   windows.
+5. Clipboard requests stay pending on the asking window's frame until answered; focus loss abandons
+   them, and request ids are unique across windows. A script's request ends its task wherever it ends:
+   with the answer, on focus loss, after `ANSWER_FRAMES` unanswered frames, or when its frame goes.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
    allocates an id above every existing one, never 0.
 7. `CursorIcon::Hidden` is a shape: only a change into or out of

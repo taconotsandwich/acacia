@@ -9,7 +9,13 @@
 //! request nobody is waiting for is discarded rather than delivered late into a
 //! window that has moved on.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
+
+use crate::WindowError;
+
+pub(crate) mod task;
+
+use task::WindowClipboardPromise;
 
 /// Identity of one clipboard exchange a window asked its backend for.
 #[repr(transparent)]
@@ -18,6 +24,7 @@ pub struct WindowClipboardRequestId(pub u64);
 
 /// What the platform answered for one clipboard exchange.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WindowClipboardOutcome {
     /// A read returned this text.
     Text(String),
@@ -52,7 +59,9 @@ impl WindowClipboardResult {
 /// arrived inside the current frame.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct WindowClipboardExchange {
-    pending: BTreeSet<WindowClipboardRequestId>,
+    /// Each outstanding request, with the promise of the task that waits on
+    /// its answer when a script asked for it.
+    pending: BTreeMap<WindowClipboardRequestId, Option<WindowClipboardPromise>>,
     results: Vec<WindowClipboardResult>,
 }
 
@@ -63,32 +72,42 @@ impl WindowClipboardExchange {
     }
 
     pub(crate) fn is_pending(&self, request: WindowClipboardRequestId) -> bool {
-        self.pending.contains(&request)
+        self.pending.contains_key(&request)
     }
 
-    /// Drop the previous frame's answers, keeping what is still outstanding.
+    /// Drop the previous frame's answers, keeping what is still outstanding
+    /// but the requests whose tasks have waited their frames out.
     pub(crate) fn begin_frame(&mut self) {
         self.results.clear();
+        self.pending
+            .retain(|_, promise| promise.as_mut().is_none_or(WindowClipboardPromise::wait_a_frame));
     }
 
-    pub(crate) fn expect(&mut self, request: WindowClipboardRequestId) {
-        self.pending.insert(request);
+    /// Wait for the answer to `request`, which settles `promise` when a
+    /// script's task waits on it.
+    pub(crate) fn expect(&mut self, request: WindowClipboardRequestId, promise: Option<WindowClipboardPromise>) {
+        self.pending.insert(request, promise);
     }
 
     /// Take one answer. An answer this window is not waiting for -- already
     /// answered, dropped on focus loss, or asked for by another window -- is
     /// discarded.
     pub(crate) fn ingest(&mut self, result: &WindowClipboardResult) {
-        if !self.pending.remove(&result.request) {
+        let Some(promise) = self.pending.remove(&result.request) else {
             return;
+        };
+        if let Some(promise) = promise {
+            promise.settle(Ok(result.outcome.clone()));
         }
         self.results.push(result.clone());
     }
 
-    /// Abandon everything still outstanding. A later answer finds no pending
-    /// request and is discarded with it.
+    /// Abandon everything still outstanding, telling each task that waits why.
+    /// A later answer finds no pending request and is discarded with it.
     pub(crate) fn lose_focus(&mut self) {
-        self.pending.clear();
+        for promise in std::mem::take(&mut self.pending).into_values().flatten() {
+            promise.settle(Err(WindowError::ClipboardFocusLost));
+        }
     }
 }
 

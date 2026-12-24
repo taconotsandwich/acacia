@@ -14,11 +14,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::Task;
 use acacia_ecs::Resource;
 
-use crate::clipboard::{WindowClipboardExchange, WindowClipboardRequestId, WindowClipboardResult};
+use crate::clipboard::task::WindowClipboardPromise;
+use crate::clipboard::{
+    WindowClipboardExchange, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult,
+};
 use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
-use crate::{PointerButton, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId};
+use crate::{PointerButton, WindowCommand, WindowCommands, WindowError, WindowEvent, WindowEventKind, WindowId};
 
 mod pointer;
 
@@ -358,9 +362,13 @@ impl WindowInputFrame {
     }
 
     /// Wait for the backend's answer to one clipboard exchange this window
-    /// asked for.
-    pub(crate) fn expect_clipboard(&mut self, request: WindowClipboardRequestId) {
-        self.clipboard.expect(request);
+    /// asked for, which settles `promise` when a script's task waits on it.
+    pub(crate) fn expect_clipboard(
+        &mut self,
+        request: WindowClipboardRequestId,
+        promise: Option<WindowClipboardPromise>,
+    ) {
+        self.clipboard.expect(request, promise);
     }
 
     fn pointer_mut(&mut self, id: PointerId, kind: PointerKind) -> &mut WindowPointer {
@@ -516,7 +524,7 @@ impl WindowInputFrames {
     /// frame until the backend answers it through
     /// [`WindowInputFrame::clipboard_results`]. Focus loss abandons it.
     pub fn read_clipboard_text(&mut self, window: WindowId, commands: &mut WindowCommands) -> WindowClipboardRequestId {
-        let request = self.begin_clipboard_request(window);
+        let request = self.begin_clipboard_request(window, None);
         commands
             .queue
             .push(WindowCommand::ReadClipboardText { id: window, request });
@@ -531,7 +539,7 @@ impl WindowInputFrames {
         commands: &mut WindowCommands,
         text: impl Into<String>,
     ) -> WindowClipboardRequestId {
-        let request = self.begin_clipboard_request(window);
+        let request = self.begin_clipboard_request(window, None);
         commands.queue.push(WindowCommand::WriteClipboardText {
             id: window,
             request,
@@ -540,16 +548,30 @@ impl WindowInputFrames {
         request
     }
 
+    /// Record a clipboard request as pending on `window`, with the task that
+    /// ends when the request does.
+    pub(crate) fn begin_clipboard_task(
+        &mut self,
+        window: WindowId,
+    ) -> (WindowClipboardRequestId, Task<WindowClipboardOutcome, WindowError>) {
+        let (promise, task) = WindowClipboardPromise::new(window);
+        (self.begin_clipboard_request(window, Some(promise)), task)
+    }
+
     /// Allocate the next request id and record it as pending on `window`. Ids
     /// are unique across windows, so an answer can never be taken by a window
     /// that did not ask for it.
-    fn begin_clipboard_request(&mut self, window: WindowId) -> WindowClipboardRequestId {
+    fn begin_clipboard_request(
+        &mut self,
+        window: WindowId,
+        promise: Option<WindowClipboardPromise>,
+    ) -> WindowClipboardRequestId {
         self.next_clipboard_request = self.next_clipboard_request.wrapping_add(1);
         let request = WindowClipboardRequestId(self.next_clipboard_request);
         self.frames
             .entry(window)
             .or_insert_with(|| WindowInputFrame::new(window))
-            .expect_clipboard(request);
+            .expect_clipboard(request, promise);
         request
     }
 

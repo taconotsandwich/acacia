@@ -28,11 +28,19 @@ pub enum WindowError {
     /// names the operation.
     #[error("{0}")]
     UnsupportedPointer(String),
+    /// The platform refused a clipboard exchange, or has no clipboard for the
+    /// window.
+    #[error("the clipboard is unavailable to the window")]
+    ClipboardUnavailable,
+    /// The window lost focus before the platform answered a clipboard
+    /// exchange.
+    #[error("the window lost focus before the clipboard answered")]
+    ClipboardFocusLost,
 }
 
 /// A write to a window that [`check_window_command`] accepted.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CheckedWindowCommand(WindowCommand);
+pub struct CheckedWindowCommand(pub(crate) WindowCommand);
 
 impl CheckedWindowCommand {
     /// The window the write is for.
