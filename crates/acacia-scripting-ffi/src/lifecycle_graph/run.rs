@@ -72,9 +72,11 @@ pub(crate) fn mark_started_checkpoint(world: &mut World) {
 }
 
 pub(crate) fn finish_lifecycle_phase(world: &mut World) {
+    // What the flush runs is world-exclusive and reads `Time` itself, so the
+    // sets of the phase's declared callbacks reach it first.
+    apply_clock_sets(world);
     with_dispatch_scope(world, flush_deferred_controls);
     crate::systems::sequential::flush_script_commands(world);
-    apply_clock_sets(world);
 }
 
 pub(crate) fn abort_lifecycle_dispatch(world: &mut World) {
@@ -86,8 +88,8 @@ pub(crate) fn abort_lifecycle_dispatch(world: &mut World) {
     }
 }
 
-/// Applies the scale and pause the phase's declared callbacks set, so the
-/// next frame runs at them.
+/// Applies the scale and pause the phase's declared callbacks set, so what
+/// the phase flushes and the next frame run at them.
 fn apply_clock_sets(world: &mut World) {
     let sets = world.resource::<ManagedLifecycleFrame>().clock().take_sets();
     sets.apply(world);

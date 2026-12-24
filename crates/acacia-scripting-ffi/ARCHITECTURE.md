@@ -65,7 +65,7 @@ scripts, `acacia::managed::update::start-checkpoint`, Update nodes, and
 prepare, nodes, finish. Declared-access nodes (`ManagedDeclaredSystem`) run
 on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
 defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies declared nodes'
-clock sets too; a `WorldExclusive` node applies them first and its own become the snapshot. Event
+clock sets first; a `WorldExclusive` node applies them first and its own become the snapshot. Event
 waves keep a `DispatchClock` the same way. `script_application_signals` runs at `Phase::PostRender`.
 A `ScriptHarness` reconciles the same graph into its own phase executors and runs one per test step, on a hand-set clock.
 

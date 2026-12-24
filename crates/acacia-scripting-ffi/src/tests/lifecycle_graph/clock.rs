@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::time::{
     acacia_time_get_fixed_elapsed, acacia_time_get_fixed_tick_count, acacia_time_get_paused, acacia_time_get_scale,
     acacia_time_set_paused, acacia_time_set_scale,
 };
-use acacia_scripting_core::{FfiBool, StatusCode};
+use acacia_scripting_core::{FfiBool, StatusCode, script_commands};
 
 #[derive(Clone)]
 struct Sample {
@@ -27,9 +27,25 @@ static SAMPLES: Mutex<Vec<Sample>> = Mutex::new(Vec::new());
 /// The scale and pause each listed script's Update dispatch sets.
 static CLOCK_SETS: Mutex<Vec<(u64, f32, bool)>> = Mutex::new(Vec::new());
 
+/// The scripts whose Update dispatch queues a command that reads `Time` when
+/// the phase flushes it.
+static FLUSH_READERS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+/// The scale and pause those commands read from `Time`.
+static FLUSH_READS: Mutex<Vec<(f32, bool)>> = Mutex::new(Vec::new());
+
 pub(super) fn reset() {
     SAMPLES.lock().unwrap_or_else(|error| error.into_inner()).clear();
     CLOCK_SETS.lock().unwrap_or_else(|error| error.into_inner()).clear();
+    FLUSH_READERS.lock().unwrap_or_else(|error| error.into_inner()).clear();
+    FLUSH_READS.lock().unwrap_or_else(|error| error.into_inner()).clear();
+}
+
+fn read_clock_at_flush(script: u64) {
+    FLUSH_READERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .push(script);
 }
 
 fn set_clock_in_update(script: u64, scale: f32, paused: bool) {
@@ -40,6 +56,20 @@ fn set_clock_in_update(script: u64, scale: f32, paused: bool) {
 }
 
 pub(super) fn capture(script: u64, phase: ScriptDispatchPhase) {
+    if phase == ScriptDispatchPhase::Update
+        && FLUSH_READERS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .contains(&script)
+    {
+        script_commands::push_world_command(|world| {
+            let time = world.resource::<Time>();
+            FLUSH_READS
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .push((time.time_scale(), time.paused()));
+        });
+    }
     let read = (acacia_time_get_scale(), acacia_time_get_paused());
     let set = CLOCK_SETS
         .lock()
@@ -170,6 +200,24 @@ fn a_declared_update_reads_the_set_of_a_world_exclusive_one_before_it_and_can_se
         (1.0, false),
         "setting the scale and pause the phase began with is a set too"
     );
+}
+
+#[test]
+fn the_commands_a_phase_flushes_read_the_clock_its_declared_callbacks_set() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut app = started_app(&[(1, false), (2, true)]);
+
+    read_clock_at_flush(1);
+    set_clock_in_update(2, 0.5, true);
+    app.update();
+
+    assert_eq!(
+        update_sample(&samples(), 2).sets,
+        Some((StatusCode::Ok, StatusCode::Ok))
+    );
+    let reads = FLUSH_READS.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    assert_eq!(reads, [(0.5, true)], "the sets reached Time before the flush");
 }
 
 #[test]
