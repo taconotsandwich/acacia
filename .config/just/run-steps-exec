@@ -139,7 +139,8 @@ cargo_blocked() {
 # diagnostic, so warnings that fill the tail leave its build going too;
 # VSTest's `Test run for` and the `Time Elapsed` line that ends dotnet build's
 # summary end it. Test output after `Running` or `Test run for`, whose lines
-# VSTest indents, is no build.
+# VSTest indents, is no build. cargo miri builds its sysroot behind one line,
+# `Preparing a sysroot for Miri`, that it ends with `done` once it is built.
 #
 # A player build, `acacia build` or the same build inside a test, keeps the
 # output of the cargo and dotnet it runs to itself. It names each of its stages
@@ -156,6 +157,7 @@ building() {
         /^  Determining projects to restore/ || /^  [^ ]+ -> (\/|[A-Za-z]:\\)/ ||
             /^[^ ].*: (warning|error) [A-Za-z]+[0-9]+: / { building = 1 }
         /^Test run for / || /^Time Elapsed / { building = 0 }
+        /^Preparing a sysroot for Miri / { building = !/ done$/ }
         match($0, /^\[build [0-9]+\/[0-9]+\] [a-z]+: /) {
             stage = substr($0, 1, RLENGTH)
             if (substr($0, RLENGTH + 1) !~ /^(completed in|failed after|canceled after) /) {
