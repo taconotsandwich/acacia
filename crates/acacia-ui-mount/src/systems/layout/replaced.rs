@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_ecs::World;
 use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
@@ -13,7 +14,7 @@ use acacia_ui_style::{
 
 use crate::components::UILayoutState;
 use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
-use crate::element_image::{UIElementImage, UIElementImages};
+use crate::element_image::UIElementImages;
 use crate::mounted::MountedUIInstance;
 
 const DEFAULT_CANVAS_WIDTH: f32 = 300.0;
@@ -279,17 +280,18 @@ fn element_image_size(
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
-    match element_images?.image(canvas, element)? {
-        UIElementImage::RenderTexture(bits) => {
+    match texture_ref_parts(element_images?.image(canvas, element)?.texture()?) {
+        TextureRefParts::Render(bits) => {
             let handle = Handle::from_bits(bits)?;
             let target = render_targets?.get(handle)?;
             Some([target.width as f32, target.height as f32])
         }
-        UIElementImage::Texture(bits) => {
+        TextureRefParts::Runtime(bits) => {
             let handle = Handle::from_bits(bits)?;
             let texture = textures?.get(handle)?;
             Some([texture.width as f32, texture.height as f32])
         }
+        TextureRefParts::Nil | TextureRefParts::Asset(_) | TextureRefParts::RenderAsset(_) => None,
     }
 }
 

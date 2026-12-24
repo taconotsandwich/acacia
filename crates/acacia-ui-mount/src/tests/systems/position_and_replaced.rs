@@ -275,7 +275,9 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
         &mut world,
         entity,
         elem_img_id,
-        Some(crate::element_image::UIElementImage::RenderTexture(rt_bits)),
+        crate::element_image::UIImage::from(acacia_core::engine::texture_ref_from_parts(
+            acacia_core::engine::TextureRefParts::Render(rt_bits),
+        )),
     )
     .unwrap();
 

@@ -5,10 +5,9 @@ use super::*;
 
 /// Show the render texture `texture` in the `element` of the canvas on
 /// `canvas_entity`, or with a `texture` of 0 stop showing the one it was
-/// handed. An element that is not a live element of the canvas, a texture that
-/// is not registered or not of the default format, and an element something
-/// else already shows an image in are refused with `InvalidArgument`, leaving
-/// the element as it was.
+/// handed. An element that is not a live element of the canvas, and an element
+/// something else already shows an image in, are refused with
+/// `InvalidArgument`, leaving the element as it was.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_element_render_texture_set(
@@ -28,9 +27,8 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
 
 /// Show the runtime texture `texture` in the `element` of the canvas on
 /// `canvas_entity`, or with a `texture` of 0 stop showing the one it was
-/// handed. An element that is not a live element of the canvas, a texture that
-/// is not registered, not Rgba8UnormSrgb or not yet applied to the GPU, and an
-/// element something else already shows an image in are refused with
+/// handed. An element that is not a live element of the canvas, and an element
+/// something else already shows an image in, are refused with
 /// `InvalidArgument`, leaving the element as it was.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -56,12 +54,12 @@ fn set_image(
     texture: Option<u64>,
 ) -> StatusCode {
     let canvas = acacia_core::Entity::from(canvas_entity);
-    let image = texture.map(|id| {
-        if is_render_texture {
-            acacia_ui_mount::UIElementImage::RenderTexture(id)
+    let image = texture.map_or(acacia_ui_mount::UIImage::nil(), |id| {
+        acacia_ui_mount::UIImage::from(acacia_core::engine::texture_ref_from_parts(if is_render_texture {
+            acacia_core::engine::TextureRefParts::Render(id)
         } else {
-            acacia_ui_mount::UIElementImage::Texture(id)
-        }
+            acacia_core::engine::TextureRefParts::Runtime(id)
+        }))
     });
     if let Some(status) = with_world_mut(|world| {
         if let Err(status) = require_canvas(world, canvas) {

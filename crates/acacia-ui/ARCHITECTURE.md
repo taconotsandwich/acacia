@@ -108,6 +108,8 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-mount` and `acacia-ui-paint`.
   Turned on by `acacia-build`, `acacia-runtime`'s `editor-host` and
   `acacia-editor-manifest`'s `editor-package-acacia-ui`.
+- `rendering2d`: turns on `rendering2d` in `acacia-ui-mount`, so a `UIImage`
+  may be a sprite. Turned on by the 2D rendering package.
 - `test-support`: turns on `test-support` in `acacia-ui-style` and
   `acacia-ui-mount`; turned on by `acacia-tween`'s
   `test-fixtures` and editor dev-dependencies.

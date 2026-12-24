@@ -13,6 +13,9 @@ authoring = [
     "acacia-node/authoring",
 ]
 test-support = ["dep:acacia-ui-compiler", "acacia-ui-compiler/authoring", "acacia-ui-style/test-support"]
+# A UI image may be a sprite. The 2D rendering package turns it on; the sprite
+# asset data needs no renderer.
+rendering2d = ["dep:acacia-render2d"]
 
 [dependencies]
 serde = { workspace = true }
@@ -26,7 +29,9 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-render = { path = "../acacia-render" }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"] }

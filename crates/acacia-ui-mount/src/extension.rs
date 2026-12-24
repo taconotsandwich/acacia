@@ -123,7 +123,7 @@ impl UIExtensionFrame<'_> {
     pub fn set_element_image(
         &mut self,
         element: UIExtensionElement,
-        image: Option<crate::element_image::UIElementImage>,
+        image: crate::element_image::UIImage,
     ) -> Result<(), crate::element_image::UIElementImageRefusal> {
         crate::element_image::set_element_image_with(
             self.world,

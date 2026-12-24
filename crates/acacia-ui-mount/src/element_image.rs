@@ -1,34 +1,48 @@
 //! Images a script hands an element at run time.
 //!
-//! A render texture a camera draws into, or a runtime texture a script filled,
-//! is shown where the element's image goes. The element presents it as a
-//! dynamic image source, the way a package element presents its frames: the
-//! document is not written, and the node draws whatever the source delivered
-//! last.
+//! A [`UIImage`] is shown where the element's image goes. A sprite or an
+//! imported texture asset is a catalog image: the element draws it by asset
+//! id, through the resolvers markup images go through. A runtime texture, a
+//! render texture, or the render texture a render texture asset draws into
+//! is presented as a dynamic image source, the way a package element presents
+//! its frames: the document is not written, and the node draws whatever the
+//! source delivered last.
 //!
-//! Paint never samples the texture itself. Once a frame, before paint, the
-//! texture is copied into a small exchange and paint samples the latest copy.
-//! A camera therefore draws into its target while paint samples the frame
-//! before, a canvas can show the very texture it is drawn into, and a script
-//! can change a runtime texture's pixels while it is shown.
+//! Paint never samples such a texture itself. Once a frame, before paint, the
+//! texture is resolved and copied into a small exchange, and paint samples the
+//! latest copy. A camera therefore draws into its target while paint samples
+//! the frame before, a canvas can show the very texture it is drawn into, and
+//! a script can change a runtime texture's pixels while it is shown.
+//!
+//! Handing an element an image refuses only an element that is not there and
+//! one whose image something else attached. A texture that is missing, not
+//! loaded or in a format paint cannot show draws nothing, and is reported once
+//! for that element and that image. Neither the image it replaced nor what it
+//! held before it stopped resolving stays on the element: the element's source
+//! is registered with paint only while its image has a copy, and paint drops
+//! the texture of a source that is not.
 
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::engine::{TextureRefParts, texture_ref_parts};
+use acacia_core::{AssetId, AssetRef, AssetState, Entity, TextureColorSpace, TextureRef};
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture as GpuTexture};
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureRegistry,
-    TextureConsumer, TextureExchangeDescriptor, TextureFormat as GpuTextureFormat, TextureProducer, TextureStore,
-    texture_exchange,
+    GpuDevice, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureRegistry, TextureConsumer,
+    TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
 };
+use acacia_image::Texture;
+use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::{TextureResolveError, resolve_sampled};
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_api::UICommandError;
 use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicSourceFormat,
-    UIDynamicSourceId, UIDynamicTextureFrame,
+    UIDynamicSourceId, UIDynamicTextureFrame, UIImageSource,
 };
 
+use crate::components::UILayoutState;
 use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// The format paint samples a copy in: the color format of a render texture
@@ -44,15 +58,91 @@ const EXCHANGE: TextureExchangeDescriptor = TextureExchangeDescriptor {
     slots: 3,
 };
 
-/// What an element can be handed to show.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UIElementImage {
-    /// A render texture, by the raw bits of its handle in the
-    /// [`RenderTextureRegistry`].
-    RenderTexture(u64),
-    /// A runtime texture, by the raw bits of its handle in the
-    /// [`RuntimeTextureRegistry`].
-    Texture(u64),
+/// What a UI element shows in place of its content: a whole texture or, with
+/// the 2D renderer built, a sprite's rect of its atlas. [`UIImage::nil`] shows
+/// nothing, and the element draws its content.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum UIImage {
+    /// A whole texture.
+    Texture(TextureRef),
+    /// A sprite asset's rect of its atlas.
+    #[cfg(feature = "rendering2d")]
+    Sprite(AssetRef<acacia_render2d::Sprite>),
+}
+
+impl UIImage {
+    /// The image that shows nothing.
+    pub const fn nil() -> Self {
+        Self::Texture(TextureRef::nil())
+    }
+
+    /// Whether this image shows nothing: a nil texture or a nil sprite.
+    pub fn is_nil(&self) -> bool {
+        match self {
+            Self::Texture(texture) => texture.is_nil(),
+            #[cfg(feature = "rendering2d")]
+            Self::Sprite(sprite) => sprite.is_nil(),
+        }
+    }
+
+    /// The whole texture this image shows, or `None` for a sprite.
+    pub(crate) fn texture(self) -> Option<TextureRef> {
+        match self {
+            Self::Texture(texture) => Some(texture),
+            #[cfg(feature = "rendering2d")]
+            Self::Sprite(_) => None,
+        }
+    }
+
+    /// The asset id a catalog image draws by, or `None` for a texture the
+    /// element copies.
+    fn catalog_id(self) -> Option<AssetId> {
+        match self {
+            Self::Texture(texture) => match texture_ref_parts(texture) {
+                TextureRefParts::Asset(id) => Some(id),
+                _ => None,
+            },
+            #[cfg(feature = "rendering2d")]
+            Self::Sprite(sprite) => Some(sprite.id()),
+        }
+    }
+}
+
+impl Default for UIImage {
+    fn default() -> Self {
+        Self::nil()
+    }
+}
+
+impl From<TextureRef> for UIImage {
+    fn from(texture: TextureRef) -> Self {
+        Self::Texture(texture)
+    }
+}
+
+impl From<AssetRef<Texture>> for UIImage {
+    fn from(texture: AssetRef<Texture>) -> Self {
+        Self::Texture(texture.into())
+    }
+}
+
+impl From<AssetRef<RenderTextureAsset>> for UIImage {
+    fn from(texture: AssetRef<RenderTextureAsset>) -> Self {
+        Self::Texture(texture.into())
+    }
+}
+
+/// A nil sprite gives [`UIImage::nil`].
+#[cfg(feature = "rendering2d")]
+impl From<AssetRef<acacia_render2d::Sprite>> for UIImage {
+    fn from(sprite: AssetRef<acacia_render2d::Sprite>) -> Self {
+        if sprite.is_nil() {
+            Self::nil()
+        } else {
+            Self::Sprite(sprite)
+        }
+    }
 }
 
 /// Why an element was not handed an image.
@@ -60,17 +150,6 @@ pub enum UIElementImage {
 pub enum UIElementImageRefusal {
     /// The canvas has no mount, or the handle names no element of it.
     Handle(UIHandleRefusal),
-    /// No render texture is registered under the handle.
-    UnknownRenderTexture,
-    /// No runtime texture is registered under the handle.
-    UnknownTexture,
-    /// The texture's format is one paint cannot show: only 8-bit sRGB with
-    /// one sample is, which a render texture in the default format and an
-    /// Rgba8UnormSrgb runtime texture are.
-    UnsupportedFormat,
-    /// The runtime texture has no GPU texture yet. Applying it once a GPU is
-    /// present makes one.
-    NotUploaded,
     /// The element already shows an image something else attached, such as
     /// the package that owns it.
     AlreadyAttached,
@@ -92,26 +171,72 @@ impl std::fmt::Display for UIElementImageRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Handle(refusal) => write!(f, "the handle names no live element: {refusal:?}"),
-            Self::UnknownRenderTexture => write!(f, "no render texture has this handle"),
-            Self::UnknownTexture => write!(f, "no texture has this handle"),
-            Self::UnsupportedFormat => write!(
-                f,
-                "only a render texture in the default format with one sample, or an Rgba8UnormSrgb \
-                 texture, can be shown"
-            ),
-            Self::NotUploaded => write!(f, "the texture has no GPU texture yet; apply it once a GPU is present"),
             Self::AlreadyAttached => write!(f, "this element already shows an attached image"),
+        }
+    }
+}
+
+/// How an element draws the image it was handed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drawn {
+    /// A catalog image, by asset id.
+    Catalog(AssetId),
+    /// A texture copied into an exchange once a frame.
+    Copied(UIDynamicSourceId),
+}
+
+impl Drawn {
+    /// The source the element's image slot holds while it draws this.
+    fn source(self) -> UIImageSource {
+        match self {
+            Self::Catalog(id) => UIImageSource::Id(id),
+            Self::Copied(source) => UIImageSource::Dynamic(source),
+        }
+    }
+
+    fn release(self, sources: &mut UIDynamicImageSources) {
+        if let Self::Copied(source) = self {
+            sources.unregister(source);
         }
     }
 }
 
 /// One element showing an image, and the exchange its copies go through.
 struct Shown {
-    source: UIDynamicSourceId,
-    image: UIElementImage,
+    image: UIImage,
+    drawn: Drawn,
+    /// Holds copies of this image alone. A new image starts another, so its
+    /// first copy never waits for a slot that paint still samples.
     exchange: Option<(TextureProducer, TextureConsumer)>,
-    /// The revision of the copy published last, or zero before the first.
+    /// The revision of the image's copy published last, or zero while it has
+    /// none and the element draws nothing.
     revision: u64,
+    /// Whether the image failing to resolve was reported already.
+    reported: bool,
+}
+
+impl Shown {
+    /// Let go of every copy of the image.
+    fn drop_copies(&mut self) {
+        self.exchange = None;
+        self.revision = 0;
+    }
+
+    /// Register `source` with paint while the image has a copy to draw.
+    fn offer(&self, source: UIDynamicSourceId, sources: &mut UIDynamicImageSources) {
+        if self.revision == 0 {
+            sources.unregister(source);
+        } else {
+            sources.register(source, UIDynamicSourceFormat::Texture);
+        }
+    }
+
+    /// Report why the image draws nothing, once for this element and image.
+    fn report(&mut self, reason: &dyn std::fmt::Display) {
+        if !std::mem::replace(&mut self.reported, true) {
+            tracing::warn!(%reason, image = ?self.image, "a UI element draws nothing for its image");
+        }
+    }
 }
 
 /// A canvas and one of its elements.
@@ -143,24 +268,46 @@ impl UIElementImages {
     }
 
     /// The image `element` of `canvas` was handed, while it still shows it.
-    pub fn image(&self, canvas: Entity, element: Entity) -> Option<UIElementImage> {
+    pub fn image(&self, canvas: Entity, element: Entity) -> Option<UIImage> {
         self.shown.get(&(canvas, element)).map(|shown| shown.image)
     }
 }
 
-/// Show `image` in `element` of `canvas`, or with `None` stop showing the one
-/// it was handed.
+/// The image a script handed `element` of `canvas`, while the element still
+/// draws it, or [`UIImage::nil`].
+pub fn element_image(world: &World, canvas: Entity, element: Entity) -> UIImage {
+    let shown = world.get_resource::<UIElementImages>().and_then(|images| {
+        images
+            .shown
+            .get(&(canvas, element))
+            .map(|shown| (shown.image, shown.drawn))
+    });
+    let Some((image, drawn)) = shown else {
+        return UIImage::nil();
+    };
+    let node = world
+        .get_resource::<UIDocumentStore>()
+        .and_then(|store| store.get(canvas)?.resolve(world, element).ok());
+    let draws = node.is_some_and(|node| {
+        world
+            .get::<UILayoutState>(node)
+            .is_some_and(|layout| layout.image_source == Some(drawn.source()))
+    });
+    if draws { image } else { UIImage::nil() }
+}
+
+/// Show `image` in `element` of `canvas`, or with [`UIImage::nil`] stop
+/// showing the one it was handed.
 ///
 /// The element draws the image where its image goes, scaled into its box the
 /// way any image is. Handing it another image replaces the one it shows;
 /// clearing an element that was handed nothing does nothing. An element whose
-/// image something else attached refuses, and so does a texture paint cannot
-/// show.
+/// image something else attached refuses.
 pub fn set_element_image(
     world: &mut World,
     canvas: Entity,
     element: Entity,
-    image: Option<UIElementImage>,
+    image: UIImage,
 ) -> Result<(), UIElementImageRefusal> {
     if !world.resources().contains::<UIDynamicImageSources>() {
         world.insert_resource(UIDynamicImageSources::new());
@@ -183,11 +330,8 @@ pub(crate) fn set_element_image_with(
     sources: &mut UIDynamicImageSources,
     canvas: Entity,
     element: Entity,
-    image: Option<UIElementImage>,
+    image: UIImage,
 ) -> Result<(), UIElementImageRefusal> {
-    if let Some(image) = image {
-        check(world, image)?;
-    }
     if !world.resources().contains::<UIElementImages>() {
         world.insert_resource(UIElementImages::new());
     }
@@ -204,172 +348,120 @@ fn set_element_image_inner(
     sources: &mut UIDynamicImageSources,
     canvas: Entity,
     element: Entity,
-    image: Option<UIElementImage>,
+    image: UIImage,
 ) -> Result<(), UIElementImageRefusal> {
     let key = (canvas, element);
+    let clearing = image.is_nil();
     let Some(instance) = store.get_mut(canvas) else {
-        if image.is_none() {
-            clear_unmounted_image(images.shown.remove(&key), sources);
+        if clearing {
+            release_departed(images.shown.remove(&key), sources);
             return Ok(());
         }
         return Err(UIHandleRefusal::ForeignInstance.into());
     };
     let node = match instance.resolve(world, element) {
         Ok(node) => node,
-        Err(_) if image.is_none() => {
-            clear_unmounted_image(images.shown.remove(&key), sources);
+        Err(_) if clearing => {
+            release_departed(images.shown.remove(&key), sources);
             return Ok(());
         }
         Err(error) => return Err(error.into()),
     };
-    let current = world
-        .get::<crate::components::UILayoutState>(node)
-        .and_then(|l| l.image_source.clone());
+    let current = world.get::<UILayoutState>(node).and_then(|l| l.image_source.clone());
     let ours = images
         .shown
         .get(&key)
-        .map(|shown| shown.source)
-        .filter(|source| current == Some(acacia_ui_paint::UIImageSource::Dynamic(*source)));
+        .map(|shown| shown.drawn)
+        .filter(|drawn| current == Some(drawn.source()));
     if ours.is_none()
         && let Some(stale) = images.shown.remove(&key)
     {
-        sources.unregister(stale.source);
+        stale.drawn.release(sources);
     }
-    match (ours, image) {
-        (Some(_), Some(image)) => {
-            if let Some(shown) = images.shown.get_mut(&key) {
-                shown.image = image;
-            }
-        }
-        (Some(source), None) => {
-            instance.set_dynamic_image_slot(world, node, None);
-            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+    if clearing {
+        if let Some(drawn) = ours {
+            instance.set_image_source_slot(world, node, None);
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
                 layout.image_placement = None;
             }
-            sources.unregister(source);
+            drawn.release(sources);
             images.shown.remove(&key);
         }
-        (None, Some(image)) => {
-            if current.is_some() {
-                return Err(UIElementImageRefusal::AlreadyAttached);
-            }
+        return Ok(());
+    }
+    if ours.is_none() && current.is_some() {
+        return Err(UIElementImageRefusal::AlreadyAttached);
+    }
+    let drawn = match (image.catalog_id(), ours) {
+        (Some(id), _) => Drawn::Catalog(id),
+        (None, Some(copied @ Drawn::Copied(_))) => copied,
+        (None, _) => {
             let source = UIDynamicSourceId::new(instance.target_window, element);
-            instance.set_dynamic_image_slot(world, node, Some(source));
             sources.register(source, UIDynamicSourceFormat::Texture);
-            images.shown.insert(
-                key,
-                Shown {
-                    source,
-                    image,
-                    exchange: None,
-                    revision: 0,
-                },
-            );
+            Drawn::Copied(source)
         }
-        (None, None) => {}
+    };
+    instance.set_image_source_slot(world, node, Some(drawn.source()));
+    let shown = images.shown.entry(key).or_insert(Shown {
+        image,
+        drawn,
+        exchange: None,
+        revision: 0,
+        reported: false,
+    });
+    if shown.drawn != drawn {
+        shown.drawn.release(sources);
+        shown.drawn = drawn;
+    }
+    if shown.image != image {
+        shown.image = image;
+        shown.drop_copies();
+        shown.reported = false;
     }
     Ok(())
 }
 
 /// Release a cleared entry's dynamic image source after its canvas or element
 /// already departed the live document store.
-fn clear_unmounted_image(shown: Option<Shown>, sources: &mut UIDynamicImageSources) {
+fn release_departed(shown: Option<Shown>, sources: &mut UIDynamicImageSources) {
     if let Some(stale) = shown {
-        sources.unregister(stale.source);
+        stale.drawn.release(sources);
     }
 }
 
-/// Refuse `image` unless it names a live texture paint can show.
-fn check(world: &World, image: UIElementImage) -> Result<(), UIElementImageRefusal> {
-    match image {
-        UIElementImage::RenderTexture(bits) => {
-            let targets = world.get_resource::<RenderTextureRegistry>();
-            let target = targets
-                .as_deref()
-                .and_then(|targets| {
-                    targets.get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
-                })
-                .ok_or(UIElementImageRefusal::UnknownRenderTexture)?;
-            if acacia_gpu::engine::texture_format_to_rhi(target.format) != IMAGE_FORMAT
-                || acacia_gpu::engine::RenderTextureState::of(target).sample_count != 1
-            {
-                return Err(UIElementImageRefusal::UnsupportedFormat);
-            }
-        }
-        UIElementImage::Texture(bits) => {
-            let textures = world.get_resource::<RuntimeTextureRegistry>();
-            let texture = textures
-                .as_deref()
-                .and_then(|textures| {
-                    textures.get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
-                })
-                .ok_or(UIElementImageRefusal::UnknownTexture)?;
-            if texture.format != GpuTextureFormat::Rgba8UnormSrgb {
-                return Err(UIElementImageRefusal::UnsupportedFormat);
-            }
-            if acacia_gpu::engine::RuntimeTextureState::of(texture)
-                .gpu_texture
-                .is_none()
-            {
-                return Err(UIElementImageRefusal::NotUploaded);
-            }
-        }
+/// Whether the runtime or render texture `image` names is still registered.
+/// Every other image is live: an asset may load later.
+fn is_live(image: UIImage, targets: Option<&RenderTextureRegistry>, textures: Option<&RuntimeTextureRegistry>) -> bool {
+    let Some(texture) = image.texture() else {
+        return true;
+    };
+    match texture_ref_parts(texture) {
+        TextureRefParts::Runtime(bits) => textures.is_some_and(|textures| {
+            textures
+                .get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                .is_some()
+        }),
+        TextureRefParts::Render(bits) => targets.is_some_and(|targets| {
+            targets
+                .get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                .is_some()
+        }),
+        _ => true,
     }
-    Ok(())
 }
 
-/// The registries an element's image lives in, either of them missing when
-/// nothing registered one.
-struct Registries<'a> {
-    targets: Option<&'a RenderTextureRegistry>,
-    textures: Option<&'a RuntimeTextureRegistry>,
-}
-
-impl Registries<'_> {
-    /// Whether the texture `image` names is still registered.
-    fn holds(&self, image: UIElementImage) -> bool {
-        match image {
-            UIElementImage::RenderTexture(bits) => self.targets.is_some_and(|targets| {
-                targets
-                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
-                    .is_some()
-            }),
-            UIElementImage::Texture(bits) => self.textures.is_some_and(|textures| {
-                textures
-                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
-                    .is_some()
-            }),
-        }
-    }
-
-    /// The GPU texture holding `image`'s pixels, once there is one: a render
-    /// texture no camera has drawn into yet has none.
-    fn gpu_texture(&self, image: UIElementImage) -> Option<GpuTextureId> {
-        match image {
-            UIElementImage::RenderTexture(bits) => {
-                acacia_gpu::engine::RenderTextureState::of(
-                    self.targets?
-                        .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?,
-                )
-                .color_texture
-            }
-            UIElementImage::Texture(bits) => {
-                acacia_gpu::engine::RuntimeTextureState::of(
-                    self.textures?
-                        .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?,
-                )
-                .gpu_texture
-            }
-        }
-    }
+/// The texture an element copies `image` from, or `None` for a catalog image.
+fn copied_texture(image: UIImage) -> Option<TextureRef> {
+    image.texture().filter(|_| image.catalog_id().is_none())
 }
 
 /// Before paint: let go of the elements that are gone and the images that
-/// are, then copy what every remaining element shows.
+/// are, then copy what every remaining element copies.
 ///
-/// An element is gone once its canvas unmounts or reloads, and its image once
-/// its texture is destroyed; that element goes back to drawing what its
-/// document says. Something else replacing the element's image takes it over.
+/// An element is gone once its canvas unmounts or reloads, and a runtime or
+/// render texture once it is destroyed; that element goes back to drawing what
+/// its document says. Something else replacing the element's image takes it
+/// over.
 pub fn ui_element_image_system(world: &mut World) {
     let Some(mut images) = world.remove_resource::<UIElementImages>() else {
         return;
@@ -392,75 +484,99 @@ pub fn ui_element_image_system(world: &mut World) {
         let resources = world.resources();
         let targets = resources.borrow::<RenderTextureRegistry>();
         let textures = resources.borrow::<RuntimeTextureRegistry>();
-        let registries = Registries {
-            targets: targets.as_deref(),
-            textures: textures.as_deref(),
-        };
         images.shown.retain(|&(canvas, element), shown| {
             let resolved = store
                 .get(canvas)
-                .and_then(|instance| instance.resolve(world, element).ok().map(|node| (instance, node)));
-            let keep = resolved.is_some_and(|(instance, node)| {
-                if instance.dynamic_image_at(world, node) != Some(shown.source) {
+                .and_then(|instance| instance.resolve(world, element).ok());
+            let keep = resolved.is_some_and(|node| {
+                let draws = world
+                    .get::<UILayoutState>(node)
+                    .is_some_and(|layout| layout.image_source == Some(shown.drawn.source()));
+                if !draws {
                     return false;
                 }
-                if registries.holds(shown.image) {
+                if is_live(shown.image, targets.as_deref(), textures.as_deref()) {
                     return true;
                 }
                 to_clear.push((canvas, node));
                 false
             });
             if !keep {
-                sources.unregister(shown.source);
+                shown.drawn.release(&mut sources);
             }
             keep
         });
     }
     for (canvas, node) in to_clear {
         if let Some(instance) = store.get_mut(canvas) {
-            instance.set_dynamic_image_slot(world, node, None);
-            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+            instance.set_image_source_slot(world, node, None);
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
                 layout.image_placement = None;
             }
         }
     }
-    {
-        let resources = world.resources();
-        let targets = resources.borrow::<RenderTextureRegistry>();
-        let textures = resources.borrow::<RuntimeTextureRegistry>();
-        let registries = Registries {
-            targets: targets.as_deref(),
-            textures: textures.as_deref(),
-        };
-        if let (Some(gpu), Some(gpu_textures)) = (resources.borrow::<GpuDevice>(), resources.borrow::<TextureStore>()) {
-            let UIElementImages { shown, revision } = &mut images;
-            for shown in shown.values_mut() {
-                let Some(texture) = registries
-                    .gpu_texture(shown.image)
-                    .and_then(|handle| gpu_textures.texture(handle).ok())
-                else {
-                    continue;
-                };
-                let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
-                match copy(&gpu, producer, texture) {
-                    Ok(true) => {
-                        *revision += 1;
-                        shown.revision = *revision;
-                    }
-                    Ok(false) => {}
-                    Err(error) => tracing::error!(%error, "copying a UI element's image failed"),
-                }
-            }
-        }
-    }
+    copy_images(world, &mut images, &mut sources);
     world.insert_resource(sources);
     world.insert_resource(store);
     world.insert_resource(images);
 }
 
+/// Copy the image of every element that copies one, once a GPU is present, and
+/// offer paint the elements that have a copy to draw.
+fn copy_images(world: &mut World, images: &mut UIElementImages, sources: &mut UIDynamicImageSources) {
+    if !world.resources().contains::<GpuDevice>() || !world.resources().contains::<TextureStore>() {
+        return;
+    }
+    let UIElementImages { shown, revision } = images;
+    for shown in shown.values_mut() {
+        let (Drawn::Copied(source), Some(texture)) = (shown.drawn, copied_texture(shown.image)) else {
+            continue;
+        };
+        match copy_image(world, shown, texture) {
+            Ok(true) => {
+                *revision += 1;
+                shown.revision = *revision;
+            }
+            Ok(false) => {}
+            Err(undrawable) => {
+                shown.drop_copies();
+                if let Some(reason) = undrawable {
+                    shown.report(&reason);
+                }
+            }
+        }
+        shown.offer(source, sources);
+    }
+}
+
+/// Copy `texture`, the image of `shown`, into its exchange, reporting whether
+/// there is a new copy. An image that cannot be drawn is an error, with the
+/// reason to report unless it is only loading.
+fn copy_image(world: &mut World, shown: &mut Shown, texture: TextureRef) -> Result<bool, Option<String>> {
+    let texture = resolve_sampled(world, texture, TextureColorSpace::Srgb).map_err(|error| match error {
+        TextureResolveError::AssetNotLoaded {
+            state: AssetState::NotLoaded | AssetState::Loading,
+            ..
+        } => None,
+        error => Some(error.to_string()),
+    })?;
+    let (gpu, textures) = (world.resource::<GpuDevice>(), world.resource::<TextureStore>());
+    let texture = textures.texture(texture).map_err(|error| Some(error.to_string()))?;
+    if texture.format() != IMAGE_FORMAT || texture.sample_count() != 1 {
+        return Err(Some(
+            "only an Rgba8UnormSrgb texture with one sample can be shown".to_owned(),
+        ));
+    }
+    let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
+    Ok(copy(&gpu, producer, texture).unwrap_or_else(|error| {
+        tracing::error!(%error, "copying a UI element's image failed");
+        false
+    }))
+}
+
 /// Copy `texture` into a spare slot of `producer` and publish it, reporting
 /// whether there was a slot to copy into.
-fn copy(gpu: &GpuDevice, producer: &mut TextureProducer, texture: &Texture) -> Result<bool, acacia_gpu::GpuError> {
+fn copy(gpu: &GpuDevice, producer: &mut TextureProducer, texture: &GpuTexture) -> Result<bool, acacia_gpu::GpuError> {
     let (width, height) = (texture.width(), texture.height());
     let Some(slot) = producer.acquire(width, height)? else {
         return Ok(false);
@@ -482,7 +598,7 @@ fn copy(gpu: &GpuDevice, producer: &mut TextureProducer, texture: &Texture) -> R
     Ok(true)
 }
 
-fn whole(texture: &Texture) -> TexelCopyTextureInfo<'_> {
+fn whole(texture: &GpuTexture) -> TexelCopyTextureInfo<'_> {
     TexelCopyTextureInfo {
         texture,
         mip_level: 0,
@@ -498,7 +614,7 @@ pub fn ui_element_image_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         return;
     };
     for shown in images.shown.values() {
-        let Some((_, consumer)) = &shown.exchange else {
+        let (Drawn::Copied(source), Some((_, consumer))) = (shown.drawn, &shown.exchange) else {
             continue;
         };
         let Some(frame) = consumer.latest() else {
@@ -513,7 +629,7 @@ pub fn ui_element_image_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
                 consumer,
             }),
         };
-        if let Err(error) = sink.submit(shown.source, offered) {
+        if let Err(error) = sink.submit(source, offered) {
             tracing::error!(%error, "paint refused a UI element's image");
         }
     }

@@ -77,11 +77,10 @@ Package: `acacia-ui`. Zone: runtime.
    `WindowAccessibilityNodeId` on `UIDocumentStore`, retired with its
    generation. An `inert` subtree leaves the tree, as does all outside an
    open modal popup; a canvas something modal covers publishes nothing.
-10. Paint never samples an element's render texture directly: it is copied
-    once a frame before paint and paint reads the copy.
-11. A non-empty `title` creates one internal `popover="hint"` under the
-    root, anchored to its owner with fixed UA styling, excluded from
-    selector child counts and raising no `toggle`.
+10. Paint never samples a runtime or render texture a `UIImage` hands an element: it is copied once a frame
+    before paint. A sprite or texture asset draws by asset id, through the resolvers markup images use.
+11. A non-empty `title` creates one internal `popover="hint"` under the root, anchored to its owner
+    with fixed UA styling, excluded from selector child counts and raising no `toggle`.
 12. Parts resolve into `UIPartStyles` without layout nodes, moving no boxes.
     `<details>` orders its first direct `<summary>` (or a synthesized one
     hidden from selectors) first via `VisualOrder`, enforces `name`
@@ -129,7 +128,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-render`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `thiserror`, `time`, `tracing`, `uuid`, `unicode-bidi`.
+- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-image`, `acacia-render` (`resolve_sampled`), `acacia-render2d` (optional, `asset-data`), `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `thiserror`, `time`, `tracing`, `uuid`, `unicode-bidi`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-editor-host`, `acacia-script-host`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`.
 
@@ -137,6 +136,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `authoring`: `authoring` in `acacia-api-desc`, `acacia-binary`, `acacia-node`.
 - `test-support`: `test_support`, `acacia-ui-compiler` and `acacia-ui-style/test-support`; for UI/editor dev-dependencies.
+- `rendering2d`: `UIImage::Sprite` through `acacia-render2d`'s asset data; the 2D rendering package turns it on.
 
 ## Testing
 
@@ -147,4 +147,4 @@ Package: `acacia-ui`. Zone: runtime.
 ## Entry points
 
 - Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with `register_canvas_components` and `register_ui_element_components`); `snapshot::{capture,restore}`.
-- `script`: opt-in script surface re-exporting `Document`, `Element`, `CheckVisibilityOptions`, `DomTokenList`, `CssStyleDeclaration`, `UIDrawItem` and canvas types.
+- `script`: opt-in script surface re-exporting `Document`, `Element`, `CheckVisibilityOptions`, `DomTokenList`, `CssStyleDeclaration`, `UIDrawItem`, `UIImage` and canvas types.

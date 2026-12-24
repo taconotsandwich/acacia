@@ -17,14 +17,15 @@ fn show(canvas: acacia_core::Entity, element: acacia_core::Entity, texture: u64)
     acacia_ui_element_render_texture_set(FfiEntity::from(canvas), FfiEntity::from(element), texture)
 }
 
-fn shown(
-    world: &World,
-    canvas: acacia_core::Entity,
-    element: acacia_core::Entity,
-) -> Option<acacia_ui_mount::UIElementImage> {
+fn shown(world: &World, canvas: acacia_core::Entity, element: acacia_core::Entity) -> Option<acacia_ui_mount::UIImage> {
     world
         .get_resource::<acacia_ui_mount::UIElementImages>()
         .and_then(|images| images.image(canvas, element))
+}
+
+/// The image of the texture `parts` names.
+fn texture_image(parts: acacia_core::engine::TextureRefParts) -> acacia_ui_mount::UIImage {
+    acacia_ui_mount::UIImage::from(acacia_core::engine::texture_ref_from_parts(parts))
 }
 
 #[test]
@@ -36,7 +37,7 @@ fn element_render_texture_set_shows_a_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UIElementImage::RenderTexture(texture))
+                Some(texture_image(acacia_core::engine::TextureRefParts::Render(texture)))
             );
         });
 
@@ -53,12 +54,11 @@ fn element_render_texture_set_refuses_what_it_cannot_show() {
         let (canvas, element) = scope.with_mut(mount_test_document);
         let stale = acacia_core::Entity::new(element.index(), element.generation() + 1);
         let plain = scope.with_mut(|world| world.spawn());
-        for (target, element, bits, why) in [
-            (canvas, element, texture ^ (1 << 40), "a texture nothing registered"),
-            (canvas, stale, texture, "an element of an earlier mount"),
-        ] {
-            assert_eq!(show(target, element, bits), StatusCode::InvalidArgument, "{why}");
-        }
+        assert_eq!(
+            show(canvas, stale, texture),
+            StatusCode::InvalidArgument,
+            "an element of an earlier mount"
+        );
         assert_eq!(
             show(plain, element, texture),
             StatusCode::ComponentNotFound,
@@ -114,7 +114,7 @@ fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UIElementImage::Texture(texture))
+                Some(texture_image(acacia_core::engine::TextureRefParts::Runtime(texture)))
             );
         });
 
@@ -125,25 +125,17 @@ fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
 }
 
 #[test]
-fn element_texture_set_refuses_what_it_cannot_show() {
-    use acacia_gpu::TextureFormat::{Rgba8Unorm, Rgba8UnormSrgb};
+fn element_texture_set_refuses_only_an_element_it_cannot_show_in() {
     use acacia_scripting_core::error_buffer::peek_last_error;
 
     let mut world = runtime_texture_world();
-    let texture = runtime_texture(&mut world, Rgba8UnormSrgb, true);
-    let linear = runtime_texture(&mut world, Rgba8Unorm, true);
-    let pending = runtime_texture(&mut world, Rgba8UnormSrgb, false);
+    let texture = runtime_texture(&mut world, acacia_gpu::TextureFormat::Rgba8UnormSrgb, true);
     enter_world(&mut world, |scope| {
         let (canvas, element) = scope.with_mut(mount_test_document);
-        for (bits, why) in [
-            (texture ^ (1 << 40), "no texture has this handle"),
-            (linear, "or an Rgba8UnormSrgb texture, can be shown"),
-            (pending, "the texture has no GPU texture yet"),
-        ] {
-            assert_eq!(show_texture(canvas, element, bits), StatusCode::InvalidArgument);
-            let message = peek_last_error();
-            assert!(message.contains(why), "{message}");
-        }
+        let stale = acacia_core::Entity::new(element.index(), element.generation() + 1);
+        assert_eq!(show_texture(canvas, stale, texture), StatusCode::InvalidArgument);
+        let message = peek_last_error();
+        assert!(message.contains("the handle names no live element"), "{message}");
         let plain = scope.with_mut(|world| world.spawn());
         assert_eq!(
             show_texture(plain, element, texture),
@@ -202,7 +194,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UIElementImage::Texture(texture))
+                Some(texture_image(acacia_core::engine::TextureRefParts::Runtime(texture)))
             );
         });
     })

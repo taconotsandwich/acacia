@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem};
@@ -24,7 +25,7 @@ use acacia_ui_mount::presentation::{
     set_presentation_text_selection, set_presentation_tree_expanded, set_presentation_value_as_number,
     try_presentation_focus, try_presentation_replace_selection, try_presentation_set_scroll_offset,
 };
-use acacia_ui_mount::{MountedUIInstance, UIDocumentStore, UIElementImage, UIElementImageRefusal, set_element_image};
+use acacia_ui_mount::{MountedUIInstance, UIDocumentStore, UIElementImageRefusal, UIImage, set_element_image};
 
 pub(super) fn wire_to_entity(bits: u64) -> Entity {
     if bits == 0 {
@@ -72,6 +73,11 @@ pub fn apply_editor_dom_ops(world: &mut World, ops: &[EditorDomOp]) {
 fn operation_name(op: &EditorDomOp) -> String {
     let wire = serde_json::to_value(op).unwrap_or_default();
     wire["op"].as_str().unwrap_or_default().to_owned()
+}
+
+/// The image of the texture `parts` names, or nil.
+fn texture_image(parts: Option<TextureRefParts>) -> UIImage {
+    parts.map_or(UIImage::nil(), |parts| UIImage::from(texture_ref_from_parts(parts)))
 }
 
 /// Why the document did not take a replayed write.
@@ -249,13 +255,19 @@ fn apply_one(world: &mut World, canvas: Entity, element: Entity, op: &EditorDomO
                 replace_presentation_draw_list(w, s, element, items)
             })
         }
-        EditorDomOp::SetRenderTexture { texture, .. } => {
-            set_element_image(world, canvas, element, texture.map(UIElementImage::RenderTexture))
-                .map_err(ReplayError::ElementImage)
-        }
-        EditorDomOp::SetTexture { texture, .. } => {
-            set_element_image(world, canvas, element, texture.map(UIElementImage::Texture))
-                .map_err(ReplayError::ElementImage)
-        }
+        EditorDomOp::SetRenderTexture { texture, .. } => set_element_image(
+            world,
+            canvas,
+            element,
+            texture_image(texture.map(TextureRefParts::Render)),
+        )
+        .map_err(ReplayError::ElementImage),
+        EditorDomOp::SetTexture { texture, .. } => set_element_image(
+            world,
+            canvas,
+            element,
+            texture_image(texture.map(TextureRefParts::Runtime)),
+        )
+        .map_err(ReplayError::ElementImage),
     }
 }

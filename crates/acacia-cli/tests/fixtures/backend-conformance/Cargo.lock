@@ -1579,6 +1579,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-gpu",
+ "acacia-image",
  "acacia-loader",
  "acacia-node",
  "acacia-render",
