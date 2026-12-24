@@ -60,6 +60,9 @@ impl AcaciaApp {
             return;
         }
 
+        // The monitors are listed before the window opens, so what the app
+        // asked of them while it was set up finds them.
+        self.refresh_monitors(event_loop);
         let config = self.player_config();
         let (title, theme) = self
             .app
@@ -569,6 +572,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        self.poll_monitors(_event_loop);
         #[cfg(all(target_os = "linux", feature = "wayland"))]
         if let Some(labels) = &mut self.key_labels {
             labels.about_to_wait(&self.input_queue);

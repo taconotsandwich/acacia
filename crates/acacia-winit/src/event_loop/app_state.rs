@@ -89,6 +89,7 @@ impl AcaciaApp {
             #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
             key_labels: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
+            monitors: super::monitors::ListedMonitors::default(),
         }
     }
 
@@ -123,6 +124,7 @@ impl AcaciaApp {
             web_frame_gate: Rc::new(Cell::new(false)),
             web_last_frame_start: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
+            monitors: super::monitors::ListedMonitors::default(),
         }
     }
 

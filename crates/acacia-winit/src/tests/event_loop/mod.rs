@@ -33,6 +33,7 @@ use super::{
 
 mod frame_timing;
 mod monitor;
+mod monitors;
 mod pointer_conventions;
 mod wheel_and_leave;
 
