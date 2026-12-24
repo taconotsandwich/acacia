@@ -133,6 +133,25 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsPath()
+    {
+        var bridge = new RecordingBridge();
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET] = "assets/node-assets/Crate.acacia";
+
+        using (EditorApi.InstallBridge(bridge))
+        {
+            Assert.Equal("assets/node-assets/Crate.acacia", NodeAssets.CreateNodeAsset(default, "Crate"));
+        }
+
+        var create = Assert.Single(
+            bridge.Calls,
+            call => call.Api == "Acacia.Editor.Session.NodeAssets.CreateNodeAsset"
+        );
+        Assert.Equal(default(NodeRef), create.Arguments["node"]);
+        Assert.Equal("Crate", create.Arguments["name"]);
+    }
+
+    [Fact]
     public void EditorAssets_ReimportForcesAnImportOfTheAssetsPath()
     {
         var host = new RecordingHost();
