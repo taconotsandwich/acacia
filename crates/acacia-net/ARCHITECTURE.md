@@ -80,10 +80,10 @@ Package: `acacia-networking`. Zone: runtime.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.
-4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox,
-   `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages per direction, the
-   `MAX_REPLICATION_BRIDGE_BATCHES` family; a payload by `MAX_APPLICATION_PAYLOAD_BYTES`. When a
-   raw inbox is full, the peer that holds most loses its oldest record or, if lossless, its link.
+4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox, `ENGINE_EVENT_QUEUE_CAPACITY`
+   events, 64 MiB of simulated-link messages per direction, the `MAX_REPLICATION_BRIDGE_BATCHES` family; a payload by
+   `MAX_APPLICATION_PAYLOAD_BYTES`. When a raw inbox is full, the peer that holds most loses its oldest record or, if
+   lossless, its link. Of the raw inboxes' 64 MiB, 24 KiB are a peer's own; past them it takes no more than it leaves.
 5. Message type ids hash names (xxh64), never `TypeId`: C# and peers built apart agree.
 6. Each `NetInbox<T>` has one consumer.
 7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;

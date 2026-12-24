@@ -98,6 +98,37 @@ pub(super) const RAW_INBOX_QUEUE_CAPACITY_PER_PEER: usize = 64;
 #[cfg(feature = "replication")]
 pub(super) const RAW_INBOX_BYTE_CAPACITY_PER_PEER: usize = RAW_INBOX_BYTE_CAPACITY;
 
+/// Bytes of the raw inboxes that are a peer's own in the budget they all
+/// share: what other peers hold never counts against them, so that budget
+/// refuses them only at the global capacity. An inbox's own record and byte
+/// limits still apply to them.
+#[cfg(feature = "replication")]
+pub(super) const RAW_INBOX_GUARANTEED_BYTES_PER_PEER: usize = 24 * 1024;
+
+/// Peers whose guaranteed bytes the global capacity sets aside: every
+/// connection the QUIC and WebSocket listeners accept at once.
+#[cfg(feature = "replication")]
+pub(super) const RAW_INBOX_GUARANTEED_PEERS: usize = 1024 + 128;
+
+/// What the global capacity leaves for the bytes peers hold past their
+/// guaranteed ones.
+#[cfg(feature = "replication")]
+pub(super) const RAW_INBOX_BURST_BYTE_CAPACITY: usize =
+    RAW_INBOX_GLOBAL_BYTE_CAPACITY - RAW_INBOX_GUARANTEED_PEERS * RAW_INBOX_GUARANTEED_BYTES_PER_PEER;
+
+// A peer takes no more of the burst pool than it leaves free, so a maximum
+// payload fits only while the pool is twice what the payload takes of it.
+#[cfg(feature = "replication")]
+const _: () = assert!(
+    2 * (RAW_INBOX_BYTE_CAPACITY_PER_PEER - RAW_INBOX_GUARANTEED_BYTES_PER_PEER) <= RAW_INBOX_BURST_BYTE_CAPACITY
+);
+
+#[cfg(all(feature = "replication", feature = "quic", feature = "websocket"))]
+const _: () = assert!(
+    crate::core::transport::quic::MAX_ACCEPTED_CONNECTIONS + crate::core::transport::websocket::MAX_PEERS
+        <= RAW_INBOX_GUARANTEED_PEERS
+);
+
 #[cfg(feature = "tap")]
 pub(super) const TAP_QUEUE_CAPACITY: usize = 1_024;
 
