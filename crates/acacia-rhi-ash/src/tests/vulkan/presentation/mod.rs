@@ -254,21 +254,45 @@ fn live_other_threads_use_the_device_while_a_presented_frame_finishes() {
         return;
     };
     let (surface, _) = configured_surface(&device, window);
-    let frame = acquire(&device, surface);
-    let render = clear(&device, &frame, Color::BLACK);
+    let earlier_waits = device.fence_waits.load(std::sync::atomic::Ordering::SeqCst);
+
+    let frame_0 = acquire(&device, surface);
+    let render_0 = clear(&device, &frame_0, Color::BLACK);
     device
-        .submit_with_present(submission(vec![render]), &[frame.token])
+        .submit_with_present(submission(vec![render_0]), &[frame_0.token])
         .unwrap();
-    // As if the GPU were still running the frame's final submission.
     let (held, fence) = submit_unsignaled(&device);
     device
         .surface_frames
-        .submitted(frame.token, FrameSubmissionState::Ready(held));
+        .submitted(frame_0.token, FrameSubmissionState::Ready(held));
+    device.present_surface_frame(frame_0).unwrap();
+    assert_eq!(
+        device.fence_waits.load(std::sync::atomic::Ordering::SeqCst),
+        earlier_waits,
+        "presenting frame 0 must not wait on its own submission"
+    );
 
+    let frame_1 = acquire(&device, surface);
+    let render_1 = clear(&device, &frame_1, Color::BLACK);
+    device
+        .submit_with_present(submission(vec![render_1]), &[frame_1.token])
+        .unwrap();
+    device.present_surface_frame(frame_1).unwrap();
+    assert_eq!(
+        device.fence_waits.load(std::sync::atomic::Ordering::SeqCst),
+        earlier_waits,
+        "presenting frame 1 must not wait while only two frames are in flight"
+    );
+
+    let frame_2 = acquire(&device, surface);
+    let render_2 = clear(&device, &frame_2, Color::BLACK);
+    device
+        .submit_with_present(submission(vec![render_2]), &[frame_2.token])
+        .unwrap();
     let (finished, presented) = finishes_during_wait(
         &device,
         fence,
-        || device.present_surface_frame(frame),
+        || device.present_surface_frame(frame_2),
         || {
             let buffer = device
                 .create_buffer(&BufferDescriptor {
@@ -282,7 +306,91 @@ fn live_other_threads_use_the_device_while_a_presented_frame_finishes() {
         },
     );
 
-    assert!(finished, "a resource waited for another thread's present");
+    assert!(finished, "a resource waited for another thread's two-back present wait");
     presented.unwrap();
+    device.destroy(ObjectHandle::Surface(surface)).unwrap();
+}
+
+#[test]
+fn live_configure_surface_resizes_without_waiting_and_retires_old_swapchain() {
+    let Some(window) = XWindow::open() else {
+        return;
+    };
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let (surface, mut configuration) = configured_surface(&device, window);
+    let frame = acquire(&device, surface);
+    let render = clear(&device, &frame, Color::BLACK);
+    device
+        .submit_with_present(submission(vec![render]), &[frame.token])
+        .unwrap();
+    let (held, fence) = submit_unsignaled(&device);
+    device
+        .surface_frames
+        .submitted(frame.token, FrameSubmissionState::Ready(held));
+    device.present_surface_frame(frame).unwrap();
+
+    let (old_last_submission, slot_last_submission) = {
+        let surfaces = crate::vulkan::device::lock(&device.surfaces);
+        let configured = surfaces.get(surface).unwrap().configuration.as_ref().unwrap();
+        (
+            configured.last_submission,
+            configured.acquire_semaphores[0].last_submission,
+        )
+    };
+    assert_eq!(old_last_submission, Some(held));
+    assert_eq!(slot_last_submission, Some(held));
+
+    let waits_before = device.fence_waits.load(std::sync::atomic::Ordering::SeqCst);
+    configuration.width = 96;
+    configuration.height = 64;
+    device.configure_surface(surface, &configuration).unwrap();
+    assert_eq!(
+        device.fence_waits.load(std::sync::atomic::Ordering::SeqCst),
+        waits_before,
+        "resizing must not wait on fences"
+    );
+    assert_eq!(
+        crate::vulkan::device::lock(&device.surfaces)
+            .get(surface)
+            .unwrap()
+            .retired_swapchains
+            .len(),
+        1,
+        "in-flight old swapchain must remain alive until a later submission finishes"
+    );
+
+    // SAFETY: fence was registered by submit_unsignaled and no other thread uses the queue.
+    unsafe { device.owner.raw().queue_submit(device.owner.queue(), &[], fence) }.unwrap();
+    device.poll(acacia_rhi::PollMode::WaitFor(held)).unwrap();
+    let next = acquire(&device, surface);
+    assert_eq!(
+        crate::vulkan::device::lock(&device.surfaces)
+            .get(surface)
+            .unwrap()
+            .retired_swapchains
+            .len(),
+        1,
+        "retired swapchain must wait for a strictly later submission"
+    );
+    device.present_surface_frame(next).unwrap();
+    let later = device
+        .submit(OrderedSubmission {
+            label: None,
+            packets: Vec::new(),
+        })
+        .unwrap();
+    device.poll(acacia_rhi::PollMode::WaitFor(later)).unwrap();
+    let final_frame = acquire(&device, surface);
+    assert!(
+        crate::vulkan::device::lock(&device.surfaces)
+            .get(surface)
+            .unwrap()
+            .retired_swapchains
+            .is_empty(),
+        "retired swapchain must drop once a later submission completes"
+    );
+    device.present_surface_frame(final_frame).unwrap();
     device.destroy(ObjectHandle::Surface(surface)).unwrap();
 }

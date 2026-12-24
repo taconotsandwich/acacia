@@ -19,6 +19,7 @@ fn finalize_surface_frame_checks_surface_and_texture_identity() {
         surface,
         texture,
         image_index: 0,
+        acquire_slot: 0,
         swapchain: vk::SwapchainKHR::from_raw(1),
         synchronization: SurfaceFrameSynchronization {
             image_available: vk::Semaphore::null(),

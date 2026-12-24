@@ -131,7 +131,7 @@ impl VulkanDevice {
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
         self.pending_video_syncs.take_committed(&video_syncs);
-        surfaces.commit(&self.surface_frames, id);
+        surfaces.commit(&self.surface_frames, &self.surfaces, id);
         mark_buffers_used(self, &plan, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
@@ -158,6 +158,12 @@ impl VulkanDevice {
             lock(&self.owner.pipeline_cache).save(self.owner.raw());
         }
         Ok(progress)
+    }
+
+    pub(super) fn reap_completed_submissions(&self) -> RhiResult<Option<SubmissionId>> {
+        let mut submissions = lock(&self.submissions);
+        reap_completed(self, &mut submissions)?;
+        Ok(submissions.latest_completed)
     }
 
     /// Blocks until submission `target` has run, or returns at once when it is no longer in

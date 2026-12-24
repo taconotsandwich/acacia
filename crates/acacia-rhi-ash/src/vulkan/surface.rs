@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
 
 use acacia_rhi::{
     DescriptorValidationError, Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId,
@@ -11,11 +14,12 @@ use super::{
     device::{VulkanDevice, lock},
     error::{resource_error, surface_error},
     resources::NativeTexture,
+    submission::submission_completed,
     surface_config::{SurfaceDetails, configuration_plan, validate_configuration},
     surface_mappings::{acquired_image, translate_capabilities},
     surface_types::{
-        ConfiguredSurface, FrameSubmissionState, FrameSynchronization, NativeSurface, NativeSurfaceFrame,
-        SurfaceFrameSynchronization,
+        AcquireSemaphore, ConfiguredSurface, FrameSubmissionState, MAX_FRAMES_IN_FLIGHT, NativeSurface,
+        NativeSurfaceFrame, SurfaceFrameSynchronization, record_configured_submission,
     },
 };
 
@@ -28,6 +32,8 @@ impl VulkanDevice {
             label: descriptor.label,
             _target: platform.target,
             configuration: None,
+            in_flight_presents: VecDeque::with_capacity(MAX_FRAMES_IN_FLIGHT + 1),
+            retired_swapchains: Vec::new(),
             owner: Arc::clone(&self.owner),
         };
         let loader = self.surface_loader();
@@ -87,19 +93,28 @@ impl VulkanDevice {
             )
         };
         let details = self.surface_details(value)?;
-        if old_swapchain != vk::SwapchainKHR::null() {
-            self.wait_for_surface_cleanup()?;
-        }
+        let latest_completed = self.reap_completed_submissions()?;
         let configured =
             self.create_configured_surface(value, old_swapchain, label.as_deref(), configuration, &details)?;
-        let old = {
+        let mut old_images = Vec::new();
+        let mut drop_now = None;
+        {
             let mut surfaces = lock(&self.surfaces);
-            surfaces.get_mut(handle)?.configuration.replace(configured)
-        };
-        if let Some(old) = old {
-            self.retire_surface_images(&old.image_handles)?;
-            drop(old);
+            let surface = surfaces.get_mut(handle)?;
+            prune_retired_swapchains(&mut surface.retired_swapchains, latest_completed);
+            if let Some(mut old) = surface.configuration.replace(configured) {
+                old_images = std::mem::take(&mut old.image_handles);
+                if let Some(last_sub) = old.last_submission
+                    && !latest_completed.is_some_and(|completed| completed > last_sub)
+                {
+                    surface.retired_swapchains.push((last_sub, old));
+                } else {
+                    drop_now = Some(old);
+                }
+            }
         }
+        self.retire_surface_images(&old_images)?;
+        drop(drop_now);
         Ok(())
     }
 
@@ -111,9 +126,11 @@ impl VulkanDevice {
                 reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
-        let (swapchain, synchronization) = {
+        let latest_completed = self.reap_completed_submissions()?;
+        let (swapchain, acquire_slot, acquire_semaphore) = {
             let mut surfaces = lock(&self.surfaces);
             let surface = surfaces.get_mut(handle)?;
+            prune_retired_swapchains(&mut surface.retired_swapchains, latest_completed);
             let configured = surface.configuration.as_mut().ok_or(RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: DescriptorValidationError::SurfaceNotConfigured,
@@ -121,17 +138,20 @@ impl VulkanDevice {
             if configured.needs_reconfigure {
                 return Err(RhiError::Surface(SurfaceIssue::Outdated));
             }
-            let index = configured.next_synchronization;
-            configured.next_synchronization = (index + 1) % configured.synchronizations.len();
-            (configured.value, configured.synchronizations[index])
+            let index = configured.next_acquire;
+            configured.next_acquire = (index + 1) % configured.acquire_semaphores.len();
+            (configured.value, index, configured.acquire_semaphores[index])
         };
-        // Finishing the previous frame waits for its latest submission, so this slot's
-        // acquire semaphore has already been consumed before it is reused.
+        if let Some(last_sub) = acquire_semaphore.last_submission
+            && !submission_completed(Some(last_sub), latest_completed)
+        {
+            self.wait_for_submission(last_sub)?;
+        }
         let loader = self.swapchain_loader();
-        // SAFETY: the swapchain and semaphore are live and owned by this device, timeout is
-        // infinite, and Vulkan writes only the acquired image index.
+        // SAFETY: the swapchain and semaphore are live and owned by this device, the semaphore's
+        // prior queue wait has completed, timeout is infinite, and Vulkan writes only the image index.
         let (image_index, suboptimal) = acquired_image(unsafe {
-            loader.acquire_next_image(swapchain, u64::MAX, synchronization.image_available, vk::Fence::null())
+            loader.acquire_next_image(swapchain, u64::MAX, acquire_semaphore.semaphore, vk::Fence::null())
         })?;
         let (texture, extent, format, required_final_layout, rendering_finished) = {
             let surfaces = lock(&self.surfaces);
@@ -160,11 +180,11 @@ impl VulkanDevice {
                 configured.extent,
                 configured.format,
                 required,
-                configured.synchronizations[image].rendering_finished,
+                configured.present_semaphores[image],
             )
         };
         let frame_sync = SurfaceFrameSynchronization {
-            image_available: synchronization.image_available,
+            image_available: acquire_semaphore.semaphore,
             // Presentation waits are not covered by the rendering submission fence. Tie this
             // semaphore to the acquired image, whose reacquisition guarantees its prior wait
             // has completed before the semaphore is signaled again.
@@ -176,6 +196,7 @@ impl VulkanDevice {
             surface: handle,
             texture,
             image_index,
+            acquire_slot,
             swapchain,
             synchronization: frame_sync,
             submission: FrameSubmissionState::Acquired,
@@ -196,14 +217,18 @@ impl VulkanDevice {
         })
     }
 
-    /// Presents or discards `frame` once its final submission has run. The wait holds no lock,
-    /// so other threads keep using the device while the GPU finishes the frame. The frame stays
-    /// acquired until it retires, which keeps its surface from being configured, acquired or
-    /// destroyed meanwhile, and no submission can use it after its final one.
+    /// Presents or discards `frame` and retires its token immediately, then waits with no lock
+    /// held on the presentation two frames back so CPU and GPU work overlap up to
+    /// `MAX_FRAMES_IN_FLIGHT`.
     pub(super) fn finish_surface_frame(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
-        let finished = self.serialized(|| self.finalize_surface_frame_impl(&frame))?;
-        self.wait_for_submission(finished)?;
-        self.serialized(|| self.retire_surface_frame_impl(frame, present))
+        let (wait_target, result) = self.serialized(|| {
+            let finished = self.finalize_surface_frame_impl(&frame)?;
+            self.retire_surface_frame_impl(frame, finished, present)
+        })?;
+        if let Some(target) = wait_target {
+            self.wait_for_submission(target)?;
+        }
+        result
     }
 
     /// Checks `frame` and ends it with a final submission, returning that submission.
@@ -254,9 +279,14 @@ impl VulkanDevice {
             .expect("a finalized frame has a submitted completion fence"))
     }
 
-    /// Retires `frame`, whose final submission has run, and presents it or leaves its surface to
-    /// be configured again.
-    fn retire_surface_frame_impl(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
+    /// Retires `frame`, queues presentation when `present` is true, and returns the oldest
+    /// in-flight presentation submission when more than `MAX_FRAMES_IN_FLIGHT` are queued.
+    fn retire_surface_frame_impl(
+        &self,
+        frame: SurfaceFrame,
+        finished: SubmissionId,
+        present: bool,
+    ) -> RhiResult<(Option<SubmissionId>, RhiResult<()>)> {
         let native = self.surface_frames.remove(frame.token)?;
         let texture = lock(&self.textures).get_cloned(frame.texture)?;
         let retired_views = lock(&self.texture_views).remove_where(|view| view.texture == frame.texture);
@@ -265,10 +295,12 @@ impl VulkanDevice {
         self.barrier_state.remove_texture(frame.texture);
         *lock(&texture.surface_frame) = None;
         let replacement = lock(&self.textures).insert(texture);
-        {
+        let latest_completed = self.reap_completed_submissions()?;
+        let wait_target = {
             let mut surfaces = lock(&self.surfaces);
-            let configured = surfaces
-                .get_mut(frame.surface)?
+            let surface = surfaces.get_mut(frame.surface)?;
+            prune_retired_swapchains(&mut surface.retired_swapchains, latest_completed);
+            let configured = surface
                 .configuration
                 .as_mut()
                 .ok_or(RhiError::Surface(SurfaceIssue::Outdated))?;
@@ -278,14 +310,18 @@ impl VulkanDevice {
                 .image_handles
                 .get_mut(image)
                 .expect("the acquired image remains part of the serialized swapchain") = replacement;
+            record_configured_submission(configured, native.acquire_slot, finished);
             if !present {
                 // Core Vulkan cannot return an acquired image without presenting it. Retiring the
                 // token is safe, but the swapchain must be recreated before another acquisition.
                 configured.needs_reconfigure = true;
             }
-        }
+            surface.in_flight_presents.push_back(finished);
+            (surface.in_flight_presents.len() > MAX_FRAMES_IN_FLIGHT)
+                .then(|| surface.in_flight_presents.pop_front().expect("queue is non-empty"))
+        };
         if !present {
-            return Ok(());
+            return Ok((wait_target, Ok(())));
         }
 
         let wait_semaphores = [native.synchronization.rendering_finished];
@@ -298,7 +334,7 @@ impl VulkanDevice {
         let loader = self.swapchain_loader();
         // SAFETY: the queue, swapchain, image index, and semaphore all belong to this device. The
         // submission path is responsible for signaling the waited semaphore before presentation.
-        match unsafe { loader.queue_present(self.owner.queue(), &present_info) } {
+        let present_result = match unsafe { loader.queue_present(self.owner.queue(), &present_info) } {
             Ok(_suboptimal) => Ok(()),
             Err(error) => {
                 if error == vk::Result::ERROR_OUT_OF_DATE_KHR
@@ -309,7 +345,8 @@ impl VulkanDevice {
                 }
                 Err(surface_error("failed to present a Vulkan surface frame", error))
             }
-        }
+        };
+        Ok((wait_target, present_result))
     }
 
     pub(super) fn destroy_surface_impl(&self, handle: SurfaceHandle) -> RhiResult<()> {
@@ -384,9 +421,28 @@ impl VulkanDevice {
                 message: "Vulkan returned a swapchain with no images".into(),
             });
         }
-        let synchronizations = match self.create_frame_synchronizations(images.len()) {
-            Ok(synchronizations) => synchronizations,
+        let acquire_count = images.len().max(MAX_FRAMES_IN_FLIGHT + 1);
+        let acquire_semaphores: Vec<AcquireSemaphore> = match self.create_semaphores(acquire_count) {
+            Ok(semaphores) => semaphores
+                .into_iter()
+                .map(|semaphore| AcquireSemaphore {
+                    semaphore,
+                    last_submission: None,
+                })
+                .collect(),
             Err(error) => {
+                // SAFETY: no operation references the newly created swapchain.
+                unsafe { loader.destroy_swapchain(value, None) };
+                return Err(error);
+            }
+        };
+        let present_semaphores = match self.create_semaphores(images.len()) {
+            Ok(semaphores) => semaphores,
+            Err(error) => {
+                for acquire in &acquire_semaphores {
+                    // SAFETY: these semaphores were created above and never referenced by any work.
+                    unsafe { self.owner.raw().destroy_semaphore(acquire.semaphore, None) };
+                }
                 // SAFETY: no operation references the newly created swapchain.
                 unsafe { loader.destroy_swapchain(value, None) };
                 return Err(error);
@@ -432,60 +488,32 @@ impl VulkanDevice {
             extent: plan.extent,
             format: configuration.format,
             image_handles,
-            synchronizations,
-            next_synchronization: 0,
+            acquire_semaphores,
+            next_acquire: 0,
+            present_semaphores,
+            last_submission: None,
             needs_reconfigure: false,
             owner: Arc::clone(&self.owner),
         })
     }
 
-    fn create_frame_synchronizations(&self, count: usize) -> RhiResult<Vec<FrameSynchronization>> {
-        let mut synchronizations = Vec::with_capacity(count);
+    fn create_semaphores(&self, count: usize) -> RhiResult<Vec<vk::Semaphore>> {
+        let mut semaphores = Vec::with_capacity(count);
+        let semaphore_info = vk::SemaphoreCreateInfo::default();
         for _ in 0..count {
-            match self.create_frame_synchronization() {
-                Ok(synchronization) => synchronizations.push(synchronization),
+            // SAFETY: the create info is fully initialized and no custom allocator is retained.
+            match unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) } {
+                Ok(semaphore) => semaphores.push(semaphore),
                 Err(error) => {
-                    self.destroy_frame_synchronizations(&synchronizations);
-                    return Err(error);
+                    for semaphore in semaphores {
+                        // SAFETY: rollback runs before any semaphore can be referenced by work.
+                        unsafe { self.owner.raw().destroy_semaphore(semaphore, None) };
+                    }
+                    return Err(resource_error("failed to create a surface semaphore", error));
                 }
             }
         }
-        Ok(synchronizations)
-    }
-
-    fn create_frame_synchronization(&self) -> RhiResult<FrameSynchronization> {
-        let semaphore_info = vk::SemaphoreCreateInfo::default();
-        // SAFETY: the create info is fully initialized and no custom allocator is retained.
-        let image_available = unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) }
-            .map_err(|error| resource_error("failed to create a surface semaphore", error))?;
-        // SAFETY: the create info is fully initialized and no custom allocator is retained.
-        let rendering_finished = match unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) } {
-            Ok(semaphore) => semaphore,
-            Err(error) => {
-                // SAFETY: image_available was created above and is not referenced by any work.
-                unsafe { self.owner.raw().destroy_semaphore(image_available, None) };
-                return Err(resource_error("failed to create a surface semaphore", error));
-            }
-        };
-        Ok(FrameSynchronization {
-            image_available,
-            rendering_finished,
-        })
-    }
-
-    fn destroy_frame_synchronizations(&self, synchronizations: &[FrameSynchronization]) {
-        for synchronization in synchronizations {
-            // SAFETY: these handles were created by this device and creation rollback occurs
-            // before any of them can be referenced by an acquire or submission.
-            unsafe {
-                self.owner
-                    .raw()
-                    .destroy_semaphore(synchronization.image_available, None);
-                self.owner
-                    .raw()
-                    .destroy_semaphore(synchronization.rendering_finished, None);
-            }
-        }
+        Ok(semaphores)
     }
 
     fn retire_surface_images(&self, handles: &[TextureHandle]) -> RhiResult<()> {
@@ -543,6 +571,14 @@ impl VulkanDevice {
     fn swapchain_loader(&self) -> ash::khr::swapchain::Device {
         ash::khr::swapchain::Device::new(self.owner.instance().raw(), self.owner.raw())
     }
+}
+
+/// Retains retired swapchains until a later submission on the single queue has completed.
+pub(super) fn prune_retired_swapchains(
+    retired: &mut Vec<(SubmissionId, ConfiguredSurface)>,
+    latest_completed: Option<SubmissionId>,
+) {
+    retired.retain(|(last_submission, _)| !latest_completed.is_some_and(|completed| completed > *last_submission));
 }
 
 #[cfg(test)]
