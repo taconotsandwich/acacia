@@ -118,13 +118,14 @@ impl MaterialTarget {
         Ok((check, material))
     }
 
-    /// A set bound to another layout belongs to the material the renderer
-    /// drew before.
-    fn require_bound(&self, overrides: &MaterialOverrides) -> Result<(), TweenOutcome> {
-        match MaterialOverridesState::of(overrides).binding_signature() {
-            Some(bound) if bound != self.signature => Err(TweenOutcome::BindingInvalidated),
-            _ => Ok(()),
+    /// Refuse a set that holds an entry of another layout: it belongs to a
+    /// material the renderer drew before.
+    fn require_current(&self, overrides: &MaterialOverrides) -> Result<(), TweenOutcome> {
+        let mut entries = MaterialOverridesState::of(overrides).entries().iter();
+        if entries.any(|entry| entry.signature().is_some_and(|checked| checked != self.signature)) {
+            return Err(TweenOutcome::BindingInvalidated);
         }
+        Ok(())
     }
 
     fn value(&self, words: [u32; 4]) -> Result<Value, TweenOutcome> {
@@ -142,7 +143,7 @@ impl MaterialTarget {
         let overrides = world
             .get_component::<MaterialOverrides>(self.entity)
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.require_bound(&overrides)?;
+        self.require_current(&overrides)?;
         let words = match engine::override_value(&overrides, check, self.key, self.kind) {
             Ok(Some(MaterialOverrideValue::Uniform { words, .. })) => words,
             Ok(None) => world
@@ -162,7 +163,7 @@ impl MaterialTarget {
         let overrides = world
             .get_component_mut::<MaterialOverrides>(self.entity)
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.require_bound(overrides)?;
+        self.require_current(overrides)?;
         if self.restore_override == Some(false) {
             engine::apply_clear(overrides, self.key);
             return Ok(());

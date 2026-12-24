@@ -1,9 +1,11 @@
-use acacia_core::AssetId;
 use acacia_core::engine::{TextureRefParts, asset_id_as_bytes, texture_ref_from_parts};
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ffi_abi::out_value;
 use acacia_render3d::MaterialPropertyKey;
-use acacia_render3d::engine::{MAX_MATERIAL_OVERRIDES, MaterialOverridesState, material_property_key_bits};
-use acacia_render3d::pbr_material_keys;
+use acacia_render3d::engine::{
+    MAX_MATERIAL_OVERRIDES, MaterialOverridesState, bind_material_overrides, material_property_key_bits,
+};
+use acacia_render3d::{lit_material_keys, pbr_material_keys};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
@@ -352,6 +354,53 @@ fn a_write_is_checked_against_the_material_assigned_in_the_same_dispatch() {
         assert_eq!(set(entity, key("base_color"), COLOR, &tint), StatusCode::Ok);
     });
     assert_eq!(landed, [uniform(MaterialPropertyKind::Color, &[0.1, 0.2, 0.3, 0.4])]);
+}
+
+/// The keys `entity` holds.
+fn held_keys(world: &World, entity: Entity) -> Vec<MaterialPropertyKey> {
+    let overrides = world.get_component::<MaterialOverrides>(entity).unwrap();
+    MaterialOverridesState::of(&overrides)
+        .entries()
+        .iter()
+        .map(|entry| entry.key())
+        .collect()
+}
+
+#[test]
+fn a_write_for_an_unloaded_material_assigned_in_the_same_dispatch_waits_for_it() {
+    for emptied in [false, true] {
+        let mut world = world();
+        let entity = scene::spawn(&mut world, scene::project());
+        dispatch(entity, &mut world, |entity| {
+            assert_eq!(set_float(entity, "roughness", 0.5), StatusCode::Ok);
+        });
+        bind_material_overrides(&mut world);
+
+        let unloaded = MaterialId(AssetId::new());
+        dispatch(entity, &mut world, |entity| {
+            if emptied {
+                assert_eq!(
+                    acacia_material_overrides_clear(entity, key("roughness")),
+                    StatusCode::Ok
+                );
+            }
+            let data = mesh_data(unloaded);
+            assert_eq!(acacia_mesh_renderer_set(entity, Some(&data)), StatusCode::Ok);
+            assert_eq!(set_float(entity, "shininess", 8.0), StatusCode::Ok);
+            assert_eq!(set_float(entity, "missing", 1.0), StatusCode::Ok);
+            assert_eq!(float(entity, "shininess"), Ok(Some(8.0)));
+        });
+        bind_material_overrides(&mut world);
+        world
+            .resource_mut::<MaterialBindingLayouts>()
+            .publish_builtin(unloaded, MaterialPipelineKind::Lit, |_, _| [0; 4]);
+        bind_material_overrides(&mut world);
+        assert_eq!(
+            held_keys(&world, entity),
+            [lit_material_keys::SHININESS],
+            "emptied: {emptied}"
+        );
+    }
 }
 
 #[test]

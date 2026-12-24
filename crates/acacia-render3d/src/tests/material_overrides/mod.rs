@@ -323,7 +323,8 @@ fn a_set_holds_at_most_the_cap_but_replaces_a_key_it_holds() {
     );
 }
 
-/// A set bound to `signature` with `count` float entries.
+/// A set of `count` float entries, judged under a layout of the domain
+/// `signature`.
 fn bound(signature: u64, count: usize) -> MaterialOverrides {
     let mut world = World::new();
     install(&mut world);
@@ -360,24 +361,46 @@ fn install(world: &mut World) {
 }
 
 #[test]
-fn a_write_checked_against_another_layout_clears_the_stale_set_first() {
+fn a_write_removes_the_entries_checked_against_another_layout() {
     let mut target = bound(7, MAX_MATERIAL_OVERRIDES);
-    let bound_to = MaterialOverridesState::of(&target).binding_signature().unwrap();
-    let material = MaterialId(AssetId::new());
-    let other = checked(Some(0), material);
-    assert_ne!(other.signature(), Some(bound_to));
+    let judged = MaterialOverridesState::of(&target).entries()[0].signature();
+    let other = checked(Some(0), MaterialId(AssetId::new()));
+    assert!(judged.is_some() && judged != other.signature());
     set(&mut target, other, "glow", 2.0);
-    let state = MaterialOverridesState::of(&target);
-    assert_eq!(state.binding_signature(), None);
-    assert_eq!(state.entries().len(), 1);
-    assert_eq!(state.entries()[0].key(), key("glow"));
+    let entries = MaterialOverridesState::of(&target).entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(
+        (entries[0].key(), entries[0].signature()),
+        (key("glow"), other.signature())
+    );
+}
 
-    let mut same = bound(7, 2);
-    let signature = MaterialOverridesState::of(&same).binding_signature();
-    set(&mut same, pending(), "p9", 1.0);
-    let state = MaterialOverridesState::of(&same);
-    assert_eq!(state.binding_signature(), signature);
-    assert_eq!(state.entries().len(), 3);
+#[test]
+fn a_held_write_removes_nothing_and_outlives_a_write_of_a_known_layout() {
+    let mut target = bound(7, 2);
+    let judged = MaterialOverridesState::of(&target).entries()[0].signature();
+    set(&mut target, pending(), "p9", 1.0);
+    let state = MaterialOverridesState::of(&target);
+    assert_eq!(
+        state
+            .entries()
+            .iter()
+            .map(|entry| entry.signature())
+            .collect::<Vec<_>>(),
+        [judged, judged, None]
+    );
+    assert!(state.drawn_entries(judged.unwrap()).is_empty());
+
+    let other = checked(Some(0), MaterialId(AssetId::new()));
+    set(&mut target, other, "glow", 2.0);
+    let entries = MaterialOverridesState::of(&target).entries();
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| (entry.key(), entry.signature()))
+            .collect::<Vec<_>>(),
+        [(key("p9"), None), (key("glow"), other.signature())]
+    );
 }
 
 #[test]
@@ -386,7 +409,6 @@ fn clearing_removes_one_key_or_all_and_keeps_the_capacity() {
     apply_clear(&mut target, key("p1"));
     apply_clear(&mut target, key("never_set"));
     let state = MaterialOverridesState::of(&target);
-    assert!(state.binding_signature().is_some());
     assert_eq!(
         state.entries().iter().map(|entry| entry.key()).collect::<Vec<_>>(),
         [key("p0"), key("p2")]
@@ -395,9 +417,7 @@ fn clearing_removes_one_key_or_all_and_keeps_the_capacity() {
     reserve_entries(&mut target, 40);
     assert_eq!(MaterialOverridesState::of(&target).entries().len(), 2);
     apply_clear_all(&mut target);
-    let state = MaterialOverridesState::of(&target);
-    assert_eq!(state.binding_signature(), None);
-    assert!(state.entries().is_empty());
+    assert!(MaterialOverridesState::of(&target).entries().is_empty());
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! `bind_material_overrides`: held writes are judged once the material's
-//! layout is published, a set whose material changed is cleared, and a set
-//! left with no renderer goes.
+//! layout is published, whatever the set held before, the entries of a
+//! material the renderer drew before go, and a set left with no renderer
+//! goes.
 
 use acacia_core::{AssetId, Entity, MaterialPipelineKind};
 use acacia_ecs::World;
@@ -30,6 +31,12 @@ fn state(world: &mut World, entity: Entity) -> MaterialOverridesState {
     MaterialOverridesState::of(&world.read_component::<MaterialOverrides>(entity).unwrap().clone()).clone()
 }
 
+/// The layout signature each entry of `entity` was checked against.
+fn signatures(world: &mut World, entity: Entity) -> Vec<Option<u64>> {
+    let state = state(world, entity);
+    state.entries().iter().map(|entry| entry.signature()).collect()
+}
+
 fn indexed(world: &World) -> Vec<Entity> {
     world.resource::<MaterialOverrideIndex>().entities().to_vec()
 }
@@ -50,9 +57,7 @@ fn every_renderer_carries_a_set_from_the_start() {
     let decal = world.spawn();
     world.insert(decal, Decal::default());
     for entity in [mesh, billboard, decal] {
-        let state = state(&mut world, entity);
-        assert!(state.entries().is_empty());
-        assert_eq!(state.binding_signature(), None);
+        assert!(state(&mut world, entity).entries().is_empty());
     }
     install_material_overrides(&mut world);
     assert!(world.get_resource::<MaterialBindingLayouts>().is_some());
@@ -74,14 +79,13 @@ fn writes_wait_for_the_layout_and_are_judged_when_it_is_published() {
     );
 
     bind_material_overrides(&mut world);
-    let held = state(&mut world, entity);
-    assert_eq!((held.binding_signature(), held.entries().len()), (None, 3));
+    assert_eq!(signatures(&mut world, entity), [None; 3]);
     assert_eq!(indexed(&world), [entity]);
 
     publish(&mut world, material);
     bind_material_overrides(&mut world);
     let judged = state(&mut world, entity);
-    assert_eq!(judged.binding_signature(), Some(project_layout().signature()));
+    assert_eq!(signatures(&mut world, entity), [Some(project_layout().signature())]);
     assert_eq!(
         judged.entries().iter().map(|entry| entry.key()).collect::<Vec<_>>(),
         [key("glow")]
@@ -105,14 +109,12 @@ fn a_set_whose_only_writes_are_dropped_leaves_the_index() {
         words(&[1.0; 4]),
     );
     bind_material_overrides(&mut world);
-    let state = state(&mut world, entity);
-    assert!(state.entries().is_empty());
-    assert_eq!(state.binding_signature(), Some(project_layout().signature()));
+    assert!(state(&mut world, entity).entries().is_empty());
     assert!(indexed(&world).is_empty());
 }
 
 #[test]
-fn changing_the_material_clears_a_set_bound_to_another_layout() {
+fn changing_the_material_clears_the_entries_of_another_layout() {
     let mut world = world();
     let first = MaterialId(AssetId::new());
     let same_shader = MaterialId(AssetId::new());
@@ -139,14 +141,127 @@ fn changing_the_material_clears_a_set_bound_to_another_layout() {
         .unwrap()
         .set_material(builtin);
     bind_material_overrides(&mut world);
-    let cleared = state(&mut world, entity);
-    assert!(cleared.entries().is_empty());
-    assert_eq!(cleared.binding_signature(), None);
+    assert!(state(&mut world, entity).entries().is_empty());
+    assert!(indexed(&world).is_empty());
+}
+
+/// A renderer of a loaded project material with `glow` bound to its layout.
+fn spawn_bound(world: &mut World) -> Entity {
+    let material = MaterialId(AssetId::new());
+    let entity = spawn_mesh(world, material);
+    publish(world, material);
+    write(world, entity, "glow", MaterialPropertyKind::Float, words(&[0.5]));
+    bind_material_overrides(world);
+    entity
+}
+
+/// Point `entity` at a material that has not loaded.
+fn draw_unloaded(world: &mut World, entity: Entity) -> MaterialId {
+    let material = MaterialId(AssetId::new());
+    world
+        .get_component_mut::<MeshRenderer>(entity)
+        .unwrap()
+        .set_material(material);
+    material
+}
+
+/// Load `material` as a built-in lit material, bind, and return the keys
+/// `entity` then draws, which are all it holds.
+fn drawn_as_lit(world: &mut World, entity: Entity, material: MaterialId) -> Vec<MaterialPropertyKey> {
+    let layouts = world.resource_mut::<MaterialBindingLayouts>();
+    layouts.publish_builtin(material, MaterialPipelineKind::Lit, |_, _| [0; 4]);
+    let signature = layouts.builtin_layout(MaterialPipelineKind::Lit).signature();
+    bind_material_overrides(world);
+    let state = state(world, entity);
+    let drawn = state.drawn_entries(signature);
+    assert_eq!(drawn, state.entries());
+    drawn.iter().map(|entry| entry.key()).collect()
+}
+
+#[test]
+fn a_write_held_in_an_emptied_set_outlives_the_layout_the_set_was_bound_to() {
+    let mut world = world();
+    let entity = spawn_bound(&mut world);
+    apply_clear(
+        world.get_component_mut::<MaterialOverrides>(entity).unwrap(),
+        key("glow"),
+    );
+    let material = draw_unloaded(&mut world, entity);
+    write(
+        &mut world,
+        entity,
+        "shininess",
+        MaterialPropertyKind::Float,
+        words(&[8.0]),
+    );
+    bind_material_overrides(&mut world);
+    assert_eq!(
+        drawn_as_lit(&mut world, entity, material),
+        [lit_material_keys::SHININESS]
+    );
+    assert_eq!(indexed(&world), [entity]);
+}
+
+#[test]
+fn entries_of_another_layout_go_and_held_writes_stay() {
+    let mut world = world();
+    let entity = spawn_bound(&mut world);
+    let material = draw_unloaded(&mut world, entity);
+    write(
+        &mut world,
+        entity,
+        "shininess",
+        MaterialPropertyKind::Float,
+        words(&[8.0]),
+    );
+    bind_material_overrides(&mut world);
+    assert_eq!(state(&mut world, entity).entries().len(), 2);
+    assert_eq!(
+        drawn_as_lit(&mut world, entity, material),
+        [lit_material_keys::SHININESS]
+    );
+}
+
+#[test]
+fn a_held_write_is_judged_under_the_layout_the_set_is_bound_to() {
+    let mut world = world();
+    let entity = spawn_bound(&mut world);
+    let same_shader = draw_unloaded(&mut world, entity);
+    write(&mut world, entity, "tint", MaterialPropertyKind::Vec4, words(&[1.0; 4]));
+    write(
+        &mut world,
+        entity,
+        "missing",
+        MaterialPropertyKind::Float,
+        words(&[1.0]),
+    );
+    publish(&mut world, same_shader);
+    let signature = project_layout().signature();
+    assert!(state(&mut world, entity).drawn_entries(signature).is_empty());
+
+    bind_material_overrides(&mut world);
+    let kept = state(&mut world, entity);
+    assert_eq!(
+        kept.entries().iter().map(|entry| entry.key()).collect::<Vec<_>>(),
+        [key("glow")]
+    );
+    assert_eq!(kept.drawn_entries(signature), kept.entries());
+}
+
+#[test]
+fn a_held_write_over_a_bound_entry_is_judged_in_its_place() {
+    let mut world = world();
+    let entity = spawn_bound(&mut world);
+    let same_shader = draw_unloaded(&mut world, entity);
+    write(&mut world, entity, "glow", MaterialPropertyKind::Vec4, words(&[1.0; 4]));
+    publish(&mut world, same_shader);
+    bind_material_overrides(&mut world);
+    assert!(state(&mut world, entity).entries().is_empty());
     assert!(indexed(&world).is_empty());
 }
 
 #[test]
-fn an_unloaded_material_keeps_a_bound_set_as_it_is() {
+fn an_unloaded_material_keeps_a_judged_set_as_it_is() {
     let mut world = world();
     let material = MaterialId(AssetId::new());
     let entity = spawn_mesh(&mut world, material);
@@ -155,9 +270,7 @@ fn an_unloaded_material_keeps_a_bound_set_as_it_is() {
     bind_material_overrides(&mut world);
     world.resource_mut::<MaterialBindingLayouts>().retain(|_| false);
     bind_material_overrides(&mut world);
-    let kept = state(&mut world, entity);
-    assert_eq!(kept.entries().len(), 1);
-    assert_eq!(kept.binding_signature(), Some(project_layout().signature()));
+    assert_eq!(signatures(&mut world, entity), [Some(project_layout().signature())]);
 }
 
 #[test]
@@ -190,8 +303,7 @@ fn a_node_with_two_renderers_keeps_its_held_writes() {
         words(&[0.5]),
     );
     bind_material_overrides(&mut world);
-    let held = state(&mut world, entity);
-    assert_eq!((held.binding_signature(), held.entries().len()), (None, 1));
+    assert_eq!(signatures(&mut world, entity), [None]);
 
     assert!(world.remove_component::<Decal>(entity));
     bind_material_overrides(&mut world);

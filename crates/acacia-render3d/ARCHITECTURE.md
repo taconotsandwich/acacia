@@ -107,9 +107,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    surface-frame kernel rebuilds normals for position-only meshes and position
    streams, and tangents past authored ones like `acacia-mesh`.
 5. Each `MeshRenderer`, `BillboardRenderer` and `Decal` requires an unsaved
-   `MaterialOverrides`; a write is checked against its material's layout or
-   held until it is known. Only the bind sets `binding_signature`, judging
-   held writes and clearing a set of another layout; draws use bound sets.
+   `MaterialOverrides`. Each entry names the layout it was checked against,
+   or none while held for an unloaded material; the bind judges held entries
+   and removes those of another layout. Draws use no unchecked entry.
 6. `dependency_contract` keeps the crate out of `acacia-zone`,
    `acacia-zone-editor`, `acacia-editor`, `acacia-editor-host` and
    `acacia-editor-app`. `shader-authoring` stays off on game-linked edges

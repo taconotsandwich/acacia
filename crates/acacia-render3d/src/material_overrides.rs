@@ -5,7 +5,7 @@
 //! [`MaterialOverrides`]. A write is checked against the binding layout of
 //! the renderer's material when that layout is known, and held until the
 //! material loads when it is not; `bind_material_overrides` judges the held
-//! writes and drops a set whose material changed.
+//! writes and drops the values set for a material of another layout.
 
 use acacia_core::MaterialPipelineKind;
 use acacia_ecs::Component;

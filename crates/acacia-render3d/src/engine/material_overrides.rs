@@ -17,13 +17,10 @@ use crate::material_overrides::{MaterialOverrideError, MaterialOverrides, Materi
 /// The most entries one override set holds.
 pub const MAX_MATERIAL_OVERRIDES: usize = 64;
 
-/// The engine side of [`MaterialOverrides`]: the layout its entries were
-/// checked against and the entries themselves.
+/// The engine side of [`MaterialOverrides`]: its entries, each with the
+/// layout it was checked against.
 #[derive(Clone, Debug, Default)]
 pub struct MaterialOverridesState {
-    /// The signature of the layout the entries were checked against; `None`
-    /// until the renderer's material has a known layout.
-    binding_signature: Option<u64>,
     /// Few entries, searched linearly.
     entries: Vec<MaterialOverrideEntry>,
 }
@@ -35,12 +32,6 @@ impl MaterialOverridesState {
 
     pub fn of_mut(overrides: &mut MaterialOverrides) -> &mut Self {
         &mut overrides.state
-    }
-
-    /// The signature of the layout the entries were checked against, or
-    /// `None` while they wait for the material's layout.
-    pub fn binding_signature(&self) -> Option<u64> {
-        self.binding_signature
     }
 
     /// The entries, in the order they were first set.
@@ -57,9 +48,9 @@ impl MaterialOverridesState {
     }
 
     /// The entries drawn for a material whose layout has `signature`: all of
-    /// them when the set is bound to it, none otherwise.
+    /// them once each was checked against it, none while one was not.
     pub fn drawn_entries(&self, signature: u64) -> &[MaterialOverrideEntry] {
-        if self.binding_signature == Some(signature) {
+        if self.entries.iter().all(|entry| entry.signature == Some(signature)) {
             &self.entries
         } else {
             &[]
@@ -72,6 +63,7 @@ impl MaterialOverridesState {
 pub struct MaterialOverrideEntry {
     key: MaterialPropertyKey,
     value: MaterialOverrideValue,
+    signature: Option<u64>,
 }
 
 impl MaterialOverrideEntry {
@@ -81,6 +73,18 @@ impl MaterialOverrideEntry {
 
     pub fn value(&self) -> MaterialOverrideValue {
         self.value
+    }
+
+    /// The signature of the layout the entry was checked against, or `None`
+    /// while it is held for a material that has not loaded.
+    pub fn signature(&self) -> Option<u64> {
+        self.signature
+    }
+
+    /// Whether the entry was checked against another layout than the one with
+    /// `signature`, so it belongs to a material the renderer drew before.
+    fn is_stale(&self, signature: Option<u64>) -> bool {
+        matches!((self.signature, signature), (Some(checked), Some(seen)) if checked != seen)
     }
 }
 
@@ -236,10 +240,9 @@ fn check_write(
     key: MaterialPropertyKey,
     value: MaterialOverrideValue,
 ) -> Result<MaterialOverrideWrite, MaterialOverrideError> {
-    let state = &current.state;
-    let stale = is_stale(state, property.signature);
-    let present = state.entries.iter().any(|entry| entry.key == key);
-    if !stale && !present && state.entries.len() >= MAX_MATERIAL_OVERRIDES {
+    let entries = current.state.entries.iter();
+    let mut kept = entries.filter(|entry| !entry.is_stale(property.signature));
+    if kept.clone().count() >= MAX_MATERIAL_OVERRIDES && !kept.any(|entry| entry.key == key) {
         return Err(MaterialOverrideError::TooManyOverrides);
     }
     Ok(MaterialOverrideWrite {
@@ -249,26 +252,16 @@ fn check_write(
     })
 }
 
-/// Whether a set bound to one layout saw a write checked against another:
-/// the renderer's material changed.
-fn is_stale(state: &MaterialOverridesState, signature: Option<u64>) -> bool {
-    matches!((state.binding_signature, signature), (Some(bound), Some(seen)) if bound != seen)
-}
-
-/// Replace the entry for the write's key or add one. A set the write found
-/// stale is cleared and unbound first.
+/// Replace the entry for the write's key or add one. Entries checked against
+/// another layout than the write saw go first.
 pub fn apply_set(target: &mut MaterialOverrides, write: MaterialOverrideWrite) {
-    let state = &mut target.state;
-    if is_stale(state, write.signature) {
-        state.entries.clear();
-        state.binding_signature = None;
-    }
-    match state.entries.iter_mut().find(|entry| entry.key == write.key) {
-        Some(entry) => entry.value = write.value,
-        None => state.entries.push(MaterialOverrideEntry {
-            key: write.key,
-            value: write.value,
-        }),
+    let MaterialOverrideWrite { key, value, signature } = write;
+    let entries = &mut target.state.entries;
+    entries.retain(|entry| !entry.is_stale(signature));
+    let written = MaterialOverrideEntry { key, value, signature };
+    match entries.iter_mut().find(|entry| entry.key == key) {
+        Some(entry) => *entry = written,
+        None => entries.push(written),
     }
 }
 
@@ -277,10 +270,9 @@ pub fn apply_clear(target: &mut MaterialOverrides, key: MaterialPropertyKey) {
     target.state.entries.retain(|entry| entry.key != key);
 }
 
-/// Remove every entry and unbind the set, keeping its capacity.
+/// Remove every entry, keeping the set's capacity.
 pub fn apply_clear_all(target: &mut MaterialOverrides) {
     target.state.entries.clear();
-    target.state.binding_signature = None;
 }
 
 /// Make room for `additional` more entries, so the writes that follow
@@ -298,12 +290,10 @@ pub fn override_value(
     key: MaterialPropertyKey,
     kind: MaterialPropertyKind,
 ) -> Result<Option<MaterialOverrideValue>, MaterialOverrideError> {
-    if is_stale(&current.state, property.signature) {
-        return Ok(None);
-    }
-    match current.state.value(key) {
-        Some(value) if value.kind() != kind => Err(MaterialOverrideError::PropertyKindMismatch { key }),
-        value => Ok(value),
+    let mut entries = current.state.entries.iter();
+    match entries.find(|entry| entry.key == key && !entry.is_stale(property.signature)) {
+        Some(entry) if entry.value.kind() != kind => Err(MaterialOverrideError::PropertyKindMismatch { key }),
+        entry => Ok(entry.map(|entry| entry.value)),
     }
 }
 
@@ -518,18 +508,11 @@ pub fn world_renderer_material(world: &World, entity: Entity) -> Result<Material
     renderer_material(mesh.as_deref(), billboard.as_deref(), decal.as_deref())
 }
 
-/// What the bind does to one set.
-enum Bind {
-    Keep,
-    Clear,
-    Judge(u64),
-}
-
 /// PreRender system, after the material stores sync and before draw lists
-/// are collected: judge the writes held for a material that has now
-/// loaded, clear a set whose material changed, and drop the set of an
-/// entity left with no renderer. It visits the entities whose set changed
-/// or whose renderer went, and those whose set is not empty.
+/// are collected: once a renderer's material has loaded, judge the writes
+/// held for it and remove the entries checked against another layout; drop
+/// the set of an entity left with no renderer. It visits the entities whose
+/// set changed or whose renderer went, and those whose set is not empty.
 pub fn bind_material_overrides(world: &mut World) {
     let Some(mut index) = world.remove_resource::<MaterialOverrideIndex>() else {
         return;
@@ -583,40 +566,27 @@ fn bind_entity(world: &mut World, layouts: Option<&MaterialBindingLayouts>, enti
     if state.entries.is_empty() {
         return false;
     }
-    let layout = material.and_then(|material| layouts?.layout(material));
-    let bind = match (layout, state.binding_signature) {
-        (None, _) => Bind::Keep,
-        (Some(layout), None) => Bind::Judge(layout.signature()),
-        (Some(layout), Some(bound)) if bound == layout.signature() => Bind::Keep,
-        (Some(_), Some(_)) => Bind::Clear,
+    let Some(layout) = material.and_then(|material| layouts?.layout(material)) else {
+        return true;
     };
-    match bind {
-        Bind::Keep => true,
-        Bind::Clear => {
-            if let Some(overrides) = world.get_component_mut::<MaterialOverrides>(entity) {
-                apply_clear_all(overrides);
-            }
-            false
-        }
-        Bind::Judge(signature) => {
-            let Some(layout) = layout else {
-                return true;
-            };
-            let Some(overrides) = world.get_component_mut::<MaterialOverrides>(entity) else {
-                return false;
-            };
-            let state = &mut overrides.state;
-            state
-                .entries
-                .retain(|entry| match check_layout_kind(layout, entry.key, entry.value.kind()) {
-                    Ok(()) => true,
-                    Err(error) => {
-                        tracing::warn!(?entity, %error, "dropped a material override its material does not take");
-                        false
-                    }
-                });
-            state.binding_signature = Some(signature);
-            !state.entries.is_empty()
-        }
+    let signature = Some(layout.signature());
+    if state.entries.iter().all(|entry| entry.signature == signature) {
+        return true;
     }
+    let Some(overrides) = world.get_component_mut::<MaterialOverrides>(entity) else {
+        return false;
+    };
+    let entries = &mut overrides.state.entries;
+    entries.retain_mut(|entry| {
+        if entry.signature.is_some() {
+            return entry.signature == signature;
+        }
+        entry.signature = signature;
+        check_layout_kind(layout, entry.key, entry.value.kind())
+            .inspect_err(|error| {
+                tracing::warn!(?entity, %error, "dropped a material override its material does not take");
+            })
+            .is_ok()
+    });
+    !entries.is_empty()
 }
