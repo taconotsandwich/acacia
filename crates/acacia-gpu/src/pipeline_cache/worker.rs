@@ -24,7 +24,7 @@ fn queue() -> &'static mpsc::Sender<Job> {
     })
 }
 
-pub(super) struct Compilation<T> {
+pub(crate) struct Compilation<T> {
     result: Mutex<Option<Result<T, String>>>,
     finished: Condvar,
 }

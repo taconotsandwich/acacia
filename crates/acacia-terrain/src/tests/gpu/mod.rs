@@ -334,10 +334,12 @@ fn a_debug_pipeline_still_compiling_is_asked_for_again() {
         TerrainRenderResources::new(&gpu, &terrain_shader_library(), &RenderTargetSettings::default()).unwrap();
     let format = TextureFormat::Rgba8Unorm;
 
+    let compiler = acacia_gpu_test_support::CompilerBlock::new();
     let pending = {
         let _rendering = PipelineCache::rendering();
         resources.debug_pipeline_for(&background, format)
     };
     assert!(pending.is_none(), "the pipeline compiles in the background");
+    compiler.release();
     assert!(resources.debug_pipeline_for(&gpu, format).is_some());
 }

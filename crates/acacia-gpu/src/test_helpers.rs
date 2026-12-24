@@ -1,6 +1,10 @@
 use std::ffi::OsStr;
 use std::sync::{Mutex, Once, OnceLock};
 
+#[cfg(not(target_arch = "wasm32"))]
+mod compiler_block;
+#[cfg(not(target_arch = "wasm32"))]
+pub use compiler_block::CompilerBlock;
 mod exit_teardown;
 pub use exit_teardown::{register_exit_teardown, track_gpu_test_thread};
 
