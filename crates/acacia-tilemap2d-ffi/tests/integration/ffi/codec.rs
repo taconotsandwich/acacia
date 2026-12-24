@@ -21,17 +21,25 @@ fn data_bounds(data: u64) -> (i32, i32, i32, i32) {
     (x.get(), y.get(), width.get(), height.get())
 }
 
-fn get_data_tile(data: u64, x: i32, y: i32) -> (StatusCode, i32, u8) {
+fn get_data_tile(data: u64, x: i32, y: i32) -> (StatusCode, i32, u8, u8) {
     let mut tile = Slot::new(i32::MIN);
     let mut flips = Slot::new(u8::MAX);
-    let status = acacia_tilemap2d_tile_data_get_tile(data, x, y, tile.out(), flips.out());
-    (status, tile.get(), flips.get())
+    let mut tint = Slot::new(u8::MAX);
+    let status = acacia_tilemap2d_tile_data_get_tile(data, x, y, tile.out(), flips.out(), tint.out());
+    (status, tile.get(), flips.get(), tint.get())
 }
 
-/// The cell value at `(x, y)`: its tile id and flip bits.
-fn data_cell(data: u64, x: i32, y: i32) -> (i32, u8) {
-    let (status, tile, flips) = get_data_tile(data, x, y);
+/// The cell value at `(x, y)`: its tile id, flip bits and tint.
+fn tinted_data_cell(data: u64, x: i32, y: i32) -> (i32, u8, u8) {
+    let (status, tile, flips, tint) = get_data_tile(data, x, y);
     assert_eq!(status, StatusCode::Ok);
+    (tile, flips, tint)
+}
+
+/// The cell value at `(x, y)`, of an untinted cell: its tile id and flip bits.
+fn data_cell(data: u64, x: i32, y: i32) -> (i32, u8) {
+    let (tile, flips, tint) = tinted_data_cell(data, x, y);
+    assert_eq!(tint, 0, "cell ({x}, {y}) holds tile {tile} tinted");
     (tile, flips)
 }
 
@@ -79,8 +87,14 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
     assert_ne!(data, 0);
     assert_eq!(data_bounds(data), (0, 0, 0, 0));
 
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 2, -1, 7, 0), StatusCode::Ok);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, -1, 1, 0, 0), StatusCode::Ok);
+    assert_eq!(
+        acacia_tilemap2d_tile_data_set_tile(data, 2, -1, 7, 0, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_tilemap2d_tile_data_set_tile(data, -1, 1, 0, 0, 0),
+        StatusCode::Ok
+    );
     assert_eq!(data_bounds(data), (-1, -1, 4, 3));
 
     let bytes = encode(data);
@@ -120,7 +134,7 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
     .unwrap();
     let data = decode(&tile_data_2d_to_bytes(&original).unwrap());
     assert_ne!(data, 0);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 4, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 4, 0, 0), StatusCode::Ok);
     assert_eq!(data_cell(data, 0, 0), (3, 5));
 
     let round = tile_data_2d_from_bytes(&encode(data)).unwrap();
@@ -136,10 +150,10 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
 #[test]
 fn ffi_tile_data_writes_each_flip_and_encodes_it() {
     let data = acacia_tilemap2d_tile_data_new();
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 1), StatusCode::Ok);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 2, 2), StatusCode::Ok);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 2, 0, 3, 4), StatusCode::Ok);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 3, 0, 4, 7), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 1, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 2, 2, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 2, 0, 3, 4, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 3, 0, 4, 7, 0), StatusCode::Ok);
     assert_eq!(data_cell(data, 0, 0), (1, 1));
     assert_eq!(data_cell(data, 1, 0), (2, 2));
     assert_eq!(data_cell(data, 2, 0), (3, 4));
@@ -160,12 +174,12 @@ fn ffi_tile_data_writes_each_flip_and_encodes_it() {
     // Bits past the three flips, and flips on a clear, are refused and
     // leave the cell as it was.
     assert_eq!(
-        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0x10),
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0x10, 0),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "flips 0x10 set bits past the three flips");
     assert_eq!(
-        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -1, 4),
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -1, 4, 0),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "an empty cell has no flips");
@@ -175,24 +189,61 @@ fn ffi_tile_data_writes_each_flip_and_encodes_it() {
 }
 
 #[test]
+fn ffi_tile_data_writes_each_tint_and_encodes_it() {
+    let data = acacia_tilemap2d_tile_data_new();
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0, 1), StatusCode::Ok);
+    assert_eq!(
+        acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 2, 5, 255),
+        StatusCode::Ok
+    );
+    assert_eq!(tinted_data_cell(data, 0, 0), (1, 0, 1));
+    assert_eq!(tinted_data_cell(data, 1, 0), (2, 5, 255));
+    assert_eq!(tinted_data_cell(data, 2, 0), (-1, 0, 0));
+
+    let round = tile_data_2d_from_bytes(&encode(data)).unwrap();
+    assert_eq!(
+        round.tiles(),
+        [
+            TileCell2D::new(1).with_tint(1),
+            TileCell2D::transformed(2, true, false, true).with_tint(255),
+        ]
+    );
+
+    // A tint on a clear is refused and leaves the cell as it was.
+    assert_eq!(
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -1, 0, 3),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "an empty cell has no tint");
+    assert_eq!(tinted_data_cell(data, 0, 0), (1, 0, 1));
+    assert_eq!(
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -1, 0, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(tinted_data_cell(data, 0, 0), (-1, 0, 0));
+
+    acacia_tilemap2d_tile_data_dispose(data);
+}
+
+#[test]
 fn ffi_tile_data_refuses_bad_bytes_handles_and_arguments() {
     assert_eq!(decode(&[0, 1, 2, 3]), 0);
     assert!(!peek_last_error().is_empty());
 
-    let (status, _, _) = get_data_tile(0, 0, 0);
+    let (status, _, _, _) = get_data_tile(0, 0, 0);
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "null tile data handle");
 
     let data = acacia_tilemap2d_tile_data_new();
     assert_eq!(
-        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -2, 0),
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, -2, 0, 0),
         StatusCode::InvalidArgument
     );
     let status = acacia_tilemap2d_tile_data_resize_bounds(data, 0, 0, -1, 1);
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0, 0), StatusCode::Ok);
     assert_eq!(
-        acacia_tilemap2d_tile_data_set_tile(data, i32::MAX, 0, 1, 0),
+        acacia_tilemap2d_tile_data_set_tile(data, i32::MAX, 0, 1, 0, 0),
         StatusCode::InvalidArgument
     );
     assert_eq!(data_bounds(data), (0, 0, 1, 1));
@@ -212,14 +263,14 @@ fn ffi_tile_data_refuses_bad_bytes_handles_and_arguments() {
 #[test]
 fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
     let data = acacia_tilemap2d_tile_data_new();
-    acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 3, 0);
+    acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 3, 0, 0);
     acacia_tilemap2d_tile_data_dispose(data);
 
-    let (status, _, _) = get_data_tile(data, 0, 0);
+    let (status, _, _, _) = get_data_tile(data, 0, 0);
     assert_eq!(status, StatusCode::InvalidHandle);
     assert_eq!(peek_last_error(), format!("tile data handle {data} is not live"));
     assert_eq!(
-        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0),
+        acacia_tilemap2d_tile_data_set_tile(data, 0, 0, 1, 0, 0),
         StatusCode::InvalidHandle
     );
     // SAFETY: a zero-length buffer is never written.
@@ -233,7 +284,7 @@ fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
     let forged = live ^ (1 << 32);
     assert_eq!(get_data_tile(forged, 0, 0).0, StatusCode::InvalidHandle);
     acacia_tilemap2d_tile_data_dispose(forged);
-    assert_eq!(acacia_tilemap2d_tile_data_set_tile(live, 0, 0, 5, 0), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_tile_data_set_tile(live, 0, 0, 5, 0, 0), StatusCode::Ok);
     assert_eq!(data_tile(live, 0, 0), 5);
     acacia_tilemap2d_tile_data_dispose(live);
 }
@@ -268,12 +319,16 @@ fn ffi_tile_data_names_the_bad_argument() {
     assert_eq!(peek_last_error(), "out_len: null pointer");
     let mut tile = Slot::new(0i32);
     let mut flips = Slot::new(0u8);
-    let status = acacia_tilemap2d_tile_data_get_tile(data, 0, 0, Out::null(), flips.out());
+    let mut tint = Slot::new(0u8);
+    let status = acacia_tilemap2d_tile_data_get_tile(data, 0, 0, Out::null(), flips.out(), tint.out());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_tile: null pointer");
-    let status = acacia_tilemap2d_tile_data_get_tile(data, 0, 0, tile.out(), Out::null());
+    let status = acacia_tilemap2d_tile_data_get_tile(data, 0, 0, tile.out(), Out::null(), tint.out());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_flips: null pointer");
+    let status = acacia_tilemap2d_tile_data_get_tile(data, 0, 0, tile.out(), flips.out(), Out::null());
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "out_tint: null pointer");
 
     acacia_tilemap2d_tile_data_dispose(data);
 }

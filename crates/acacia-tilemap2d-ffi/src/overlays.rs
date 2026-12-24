@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
-use acacia_core::Entity;
-use acacia_scripting_core::script_commands::{overlay_read_value, overlay_update_value};
+use acacia_core::{Color, Entity};
+use acacia_scripting_core::script_commands::{
+    overlay_get_value, overlay_read_value, overlay_record_value, overlay_update_value,
+};
 use acacia_tilemap::TileCell2D;
 
 type TilemapTileWrites = HashMap<(i32, i32), TileCell2D>;
@@ -20,4 +22,26 @@ pub fn overlay_get_tilemap_tile(entity: Entity, x: i32, y: i32) -> Option<TileCe
         tiles.get(&(x, y)).copied()
     })
     .flatten()
+}
+
+/// Record a script's pending write of the layer color.
+pub fn overlay_record_tilemap_color(entity: Entity, color: Color) {
+    overlay_record_value(entity, "acacia.tilemap.color", color);
+}
+
+/// The script's pending layer color, or `None` when it wrote none.
+pub fn overlay_get_tilemap_color(entity: Entity) -> Option<Color> {
+    overlay_get_value(entity, "acacia.tilemap.color")
+}
+
+/// Record a script's pending write of the tint palette.
+pub fn overlay_record_tilemap_tint_palette(entity: Entity, palette: Vec<Color>) {
+    overlay_record_value(entity, "acacia.tilemap.tint_palette", palette);
+}
+
+/// `read` of the script's pending tint palette, or `None` when it wrote none.
+pub fn overlay_read_tilemap_tint_palette<R>(entity: Entity, read: impl FnOnce(&[Color]) -> R) -> Option<R> {
+    overlay_read_value(entity, "acacia.tilemap.tint_palette", |palette: &Vec<Color>| {
+        read(palette)
+    })
 }

@@ -3,12 +3,13 @@ using System.Numerics;
 namespace Acacia.Engine.Tilemap2D;
 
 /// <summary>The value of one <see cref="Tilemap2D"/> or <see cref="TileData2D"/>
-/// cell: a tileset tile id drawn with any of three flips, or empty.</summary>
+/// cell: a tileset tile id drawn with any of three flips and a tint, or
+/// empty.</summary>
 /// <remarks>
 /// The flips are the ones Tiled stores, applied in its order:
 /// <see cref="TransformPoint"/> flips diagonally first, then horizontally,
-/// then vertically. An empty cell has no flips, so every empty cell, the
-/// default value among them, equals <see cref="Empty"/>.
+/// then vertically. An empty cell has no flips and no tint, so every empty
+/// cell, the default value among them, equals <see cref="Empty"/>.
 /// </remarks>
 public readonly record struct TileCell2D
 {
@@ -19,6 +20,7 @@ public readonly record struct TileCell2D
     // An occupied flag beside the id, so the default value is the empty cell.
     private readonly bool _occupied;
     private readonly int _tileId;
+    private readonly byte _tint;
 
     /// <summary>A cell holding <paramref name="tileId"/> with no flips, or
     /// the empty cell for <c>-1</c>.</summary>
@@ -70,6 +72,16 @@ public readonly record struct TileCell2D
     /// <summary>Whether the cell holds no tile.</summary>
     public bool IsEmpty => !_occupied;
 
+    /// <summary>The index of the <see cref="Tilemap2D.TintPalette"/> color
+    /// the tile draws with. Index 0 is white, the untinted tile.</summary>
+    /// <remarks>An empty cell holds no tile to tint: it reads 0, and a tint
+    /// set on it leaves it <see cref="Empty"/>.</remarks>
+    public byte Tint
+    {
+        get => _tint;
+        init => _tint = _occupied ? value : (byte)0;
+    }
+
     /// <summary>Where a point of the source tile lands once the cell's flips
     /// apply, in tile coordinates normalized to <c>[0, 1]</c>.</summary>
     public Vector2 TransformPoint(Vector2 point)
@@ -93,8 +105,9 @@ public readonly record struct TileCell2D
             | (FlipDiagonal ? FlipDiagonalBit : 0)
         );
 
-    /// <summary>The cell a native call returned as a tile id and flip bits.</summary>
-    internal static TileCell2D FromNative(int tileId, byte flips) =>
+    /// <summary>The cell a native call returned as a tile id, flip bits and
+    /// tint.</summary>
+    internal static TileCell2D FromNative(int tileId, byte flips, byte tint) =>
         tileId < 0
             ? Empty
             : new(
@@ -102,5 +115,8 @@ public readonly record struct TileCell2D
                 (flips & FlipHorizontalBit) != 0,
                 (flips & FlipVerticalBit) != 0,
                 (flips & FlipDiagonalBit) != 0
-            );
+            )
+            {
+                Tint = tint,
+            };
 }

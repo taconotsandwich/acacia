@@ -111,19 +111,21 @@ public sealed class TileData2D : IDisposable
         ThrowIfDisposed();
         int tile;
         byte flips;
+        byte tint;
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_tile_data_get_tile(
                 _handle,
                 cell.X,
                 cell.Y,
                 (IntPtr)(&tile),
-                (IntPtr)(&flips)
+                (IntPtr)(&flips),
+                (IntPtr)(&tint)
             )
         );
-        return TileCell2D.FromNative(tile, flips);
+        return TileCell2D.FromNative(tile, flips, tint);
     }
 
-    /// <summary>Writes the tile, flips included, at the cell;
+    /// <summary>Writes the tile, flips and tint included, at the cell;
     /// <see cref="TileCell2D.Empty"/> clears it.</summary>
     /// <remarks>
     /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
@@ -133,7 +135,14 @@ public sealed class TileData2D : IDisposable
     {
         ThrowIfDisposed();
         ThrowIfFailed(
-            NativeMethods.acacia_tilemap2d_tile_data_set_tile(_handle, cell.X, cell.Y, tile.TileId, tile.Flips)
+            NativeMethods.acacia_tilemap2d_tile_data_set_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                tile.TileId,
+                tile.Flips,
+                tile.Tint
+            )
         );
     }
 
