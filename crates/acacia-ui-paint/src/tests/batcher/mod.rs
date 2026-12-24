@@ -53,7 +53,7 @@ fn text_only_single_batch() {
 fn images_split_batches_by_key() {
     let mut list = PaintList::new();
     list.images.push(UIImageInstance {
-        source: UIImageSource::Asset("ui/a.png".to_string()),
+        source: UIImageSource::Key("ui/a.png".to_string()),
         instance: UITextInstance {
             position: [0.0, 0.0],
             size: [8.0, 8.0],
@@ -65,7 +65,7 @@ fn images_split_batches_by_key() {
         sampler: UIImageSampler::default(),
     });
     list.images.push(UIImageInstance {
-        source: UIImageSource::Asset("ui/b.png".to_string()),
+        source: UIImageSource::Key("ui/b.png".to_string()),
         instance: UITextInstance {
             position: [8.0, 0.0],
             size: [8.0, 8.0],
@@ -105,7 +105,7 @@ fn images_split_batches_by_sampler() {
         (16.0, UIImageSampler::Pixelated),
     ] {
         list.images.push(UIImageInstance {
-            source: UIImageSource::Asset("ui/a.png".to_string()),
+            source: UIImageSource::Key("ui/a.png".to_string()),
             instance: UITextInstance {
                 position: [x, 0.0],
                 size: [8.0, 8.0],

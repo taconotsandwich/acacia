@@ -196,7 +196,8 @@ fn resolve_replaced_size(
     let node = view.layout_component(idx)?;
     let size = if let Some(source) = node.image_source.as_ref() {
         match source {
-            UIImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
+            UIImageSource::Key(key) => metrics.resolve_asset_size(asset_server, key),
+            UIImageSource::Id(id) => metrics.resolve_id_size(asset_server, *id),
             UIImageSource::Dynamic(_) => metrics
                 .source_size(source)
                 .or_else(|| element_image_size(canvas, idx, element_images, render_targets, textures)),

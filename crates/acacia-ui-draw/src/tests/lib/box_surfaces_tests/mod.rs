@@ -159,7 +159,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let mut metrics = acacia_ui_paint::UIImageMetrics::default();
     let mut resolved = std::collections::HashMap::new();
     resolved.insert(
-        UIImageSource::Asset("strip.png".to_owned()),
+        UIImageSource::Key("strip.png".to_owned()),
         acacia_ui_paint::ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],

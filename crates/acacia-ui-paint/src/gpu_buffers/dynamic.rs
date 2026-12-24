@@ -201,7 +201,7 @@ impl UIGpuBuffers {
     /// gradients are not addressed by the registry and are left alone.
     pub fn retain_dynamic_sources(&mut self, sources: &UIDynamicImageSources) {
         self.sources.retain(|source, _| match source {
-            UIImageSource::Asset(_) => true,
+            UIImageSource::Key(_) | UIImageSource::Id(_) => true,
             UIImageSource::Dynamic(id) => sources.contains(*id),
         });
     }
@@ -211,8 +211,7 @@ impl UIGpuBuffers {
     /// untouched, so each source's next frame allocates again and uploads.
     /// Catalog images keep their texture and are rebound instead.
     pub fn clear_dynamic_sources(&mut self) {
-        self.sources
-            .retain(|source, _| matches!(source, UIImageSource::Asset(_)));
+        self.sources.retain(|source, _| source.is_catalog());
     }
 }
 

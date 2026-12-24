@@ -248,7 +248,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
         size_px,
     };
     metrics.replace_resolved(&std::collections::HashMap::from([(
-        UIImageSource::Asset("pic.png".into()),
+        UIImageSource::Key("pic.png".into()),
         resolved([160.0, 80.0]),
     )]));
     world.insert_resource(metrics);
@@ -363,7 +363,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     world.insert_resource(acacia_text::GlyphAtlas::new());
     let mut metrics = UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([(
-        UIImageSource::Asset("poster.png".into()),
+        UIImageSource::Key("poster.png".into()),
         ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],

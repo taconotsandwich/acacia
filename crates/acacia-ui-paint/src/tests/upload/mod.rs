@@ -37,7 +37,7 @@ fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UIBatc
         instance_start,
         instance_count,
         clip: ClipId::ROOT,
-        image_source: Some(UIImageSource::Asset(source.to_string())),
+        image_source: Some(UIImageSource::Key(source.to_string())),
         image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
@@ -65,7 +65,7 @@ fn sprite_image_uvs_rewrite_matching_image_batches() {
 
     let mut sprite_uvs = HashMap::new();
     sprite_uvs.insert(
-        UIImageSource::Asset("hero".to_string()),
+        UIImageSource::Key("hero".to_string()),
         ResolvedUIImage {
             uv_min: [0.25, 0.5],
             uv_max: [0.5, 0.75],
@@ -134,7 +134,7 @@ fn ui_image_sources_reuses_seen_scratch() {
             instance_start: 0,
             instance_count: 1,
             clip: ClipId::ROOT,
-            image_source: Some(UIImageSource::Asset("not-image".to_string())),
+            image_source: Some(UIImageSource::Key("not-image".to_string())),
             image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
@@ -142,8 +142,8 @@ fn ui_image_sources_reuses_seen_scratch() {
         image_batch("background", 3, 1),
     ];
     let expected = vec![
-        UIImageSource::Asset("hero".to_string()),
-        UIImageSource::Asset("background".to_string()),
+        UIImageSource::Key("hero".to_string()),
+        UIImageSource::Key("background".to_string()),
     ];
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
@@ -202,14 +202,14 @@ fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
     draw_list.layers.set_chain(
         layer,
         vec![crate::UIEffect::Mask {
-            source: crate::UIMaskSource::Image(UIImageSource::Asset("cutout".to_string())),
+            source: crate::UIMaskSource::Image(UIImageSource::Key("cutout".to_string())),
             mode: crate::UIMaskMode::Alpha,
         }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     ui_image_sources_into(&draw_list, &mut sources, &mut seen);
-    assert_eq!(sources, vec![UIImageSource::Asset("cutout".to_string())]);
+    assert_eq!(sources, vec![UIImageSource::Key("cutout".to_string())]);
 }
 
 /// One key is one image however it is used. A mask that names what a batch
@@ -223,14 +223,14 @@ fn an_image_used_as_both_a_mask_and_a_picture_is_collected_once() {
     draw_list.layers.set_chain(
         layer,
         vec![crate::UIEffect::Mask {
-            source: crate::UIMaskSource::Image(UIImageSource::Asset("hero".to_string())),
+            source: crate::UIMaskSource::Image(UIImageSource::Key("hero".to_string())),
             mode: crate::UIMaskMode::Luminance,
         }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     ui_image_sources_into(&draw_list, &mut sources, &mut seen);
-    assert_eq!(sources, vec![UIImageSource::Asset("hero".to_string())]);
+    assert_eq!(sources, vec![UIImageSource::Key("hero".to_string())]);
 }
 
 #[test]

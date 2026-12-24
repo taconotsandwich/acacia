@@ -121,7 +121,7 @@ fn the_poster_shows_until_the_picture_does() {
     );
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Key("project://ui/loading.png".to_owned()))
     );
 
     update_until(&mut world, |world| {
@@ -157,7 +157,7 @@ fn a_failed_source_shows_the_error_still() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("project://ui/broken.png".to_owned()))
+        Some(UIImageSource::Key("project://ui/broken.png".to_owned()))
     );
 }
 
@@ -180,7 +180,7 @@ fn a_failure_with_no_still_of_its_own_falls_back_to_the_poster() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Key("project://ui/loading.png".to_owned()))
     );
 }
 
@@ -223,7 +223,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Key("project://ui/loading.png".to_owned()))
     );
 
     set_video_value(&mut world, entity, "poster-when-stopped", "false");
@@ -248,7 +248,7 @@ fn an_element_with_no_source_shows_its_poster() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Key("project://ui/loading.png".to_owned()))
     );
 }
 
@@ -261,7 +261,7 @@ fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("say \"hi\".png".to_owned())),
+        Some(UIImageSource::Key("say \"hi\".png".to_owned())),
         "the catalog key stays literal"
     );
 }

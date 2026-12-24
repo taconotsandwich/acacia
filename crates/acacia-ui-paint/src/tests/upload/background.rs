@@ -25,7 +25,7 @@ fn resolve_background_for_test(
     draw_list.batches = vec![image_batch("image", 0, 1)];
     let mut resolved = HashMap::new();
     resolved.insert(
-        UIImageSource::Asset("image".to_string()),
+        UIImageSource::Key("image".to_string()),
         ResolvedUIImage {
             uv_min: [0.2, 0.3],
             uv_max: [0.7, 0.9],

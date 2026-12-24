@@ -67,7 +67,7 @@ fn image_corner_sdf_clips_img_and_background_image_corners() {
     assert_pixel(&bg_pixels, [9, 9], [0, 0, 0, 255], 1);
 
     let mut list = UIDrawList::new();
-    let source = UIImageSource::Asset("white.png".to_owned());
+    let source = UIImageSource::Key("white.png".to_owned());
     list.image_instances.push(acacia_ui_paint::UIImageDrawInstance {
         instance: UITextInstance {
             position: [8.0, 8.0],

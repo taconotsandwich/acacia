@@ -208,7 +208,7 @@ fn refusals_leave_the_element_as_it_was() {
     assert_eq!(harness.sources(), 0);
 
     // An image something else attached stays.
-    let attached = UIImageSource::Asset("catalog.png".to_owned());
+    let attached = UIImageSource::Key("catalog.png".to_owned());
     let node = harness.node;
     UIDocumentStore::with_instance_mut(&mut harness.world, harness.canvas, |world, instance| {
         instance.set_image_source_slot(world, node, Some(attached.clone()));

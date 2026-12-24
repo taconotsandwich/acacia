@@ -62,7 +62,7 @@ pub(super) fn emit_background_layers(
                 geo.background_layers.push(BackgroundLayerGeometry {
                     clip: clip_kind,
                     kind: BackgroundLayerKind::Image(UIImageInstance {
-                        source: UIImageSource::Asset(key.clone()),
+                        source: UIImageSource::Key(key.clone()),
                         instance: image_quad(&origin.rect, opacity),
                         placement: UIImagePlacement::Background(ui_background_image_layout_at(style, layer)),
                         sampler,

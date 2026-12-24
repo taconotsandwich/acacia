@@ -126,7 +126,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     let content_box = content_paint_box(style, layout, cb_width);
     let replaced_source = match replaced {
         ReplacedImage::Package(source, _) => Some(source.clone()),
-        ReplacedImage::Asset(key) if !key.is_empty() => Some(UIImageSource::Asset(key.to_owned())),
+        ReplacedImage::Asset(key) if !key.is_empty() => Some(UIImageSource::Key(key.to_owned())),
         ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
     if let (true, Some(source)) = (

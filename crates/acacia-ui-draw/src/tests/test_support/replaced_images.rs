@@ -9,7 +9,7 @@ pub fn an_img_paints_the_image_its_src_names() {
     assert_eq!(painted.len(), 1, "one image, from the src: {painted:?}");
     assert_eq!(
         painted[0].0,
-        acacia_ui_paint::UIImageSource::Asset("photos/hero.png".to_string())
+        acacia_ui_paint::UIImageSource::Key("photos/hero.png".to_string())
     );
 }
 

@@ -427,8 +427,8 @@ fn shared_asset_and_texture_store_sources_reuse_one_engine_texture() {
     let buffers = world.resource_mut::<UIGpuBuffers>();
     let image = acacia_image::engine::texture_new(2, 2, acacia_image::ImageFormat::Rgba8, vec![255; 16], Vec::new());
     let asset_id = acacia_core::AssetId::new();
-    let first = UIImageSource::Asset("sprite/a".to_string());
-    let second = UIImageSource::Asset("sprite/b".to_string());
+    let first = UIImageSource::Key("sprite/a".to_string());
+    let second = UIImageSource::Key("sprite/b".to_string());
     assert!(
         buffers
             .ensure_asset_image_source_texture(&gpu, bindings, &first, asset_id, &image)
@@ -456,7 +456,7 @@ fn shared_asset_and_texture_store_sources_reuse_one_engine_texture() {
         "shared_ui_store_tex",
     )
     .expect("texture uploads into TextureStore");
-    let external = UIImageSource::Asset("atlas/shared".to_string());
+    let external = UIImageSource::Key("atlas/shared".to_string());
     assert!(
         buffers
             .bind_gpu_texture(&gpu, bindings, &external, &store, stored)

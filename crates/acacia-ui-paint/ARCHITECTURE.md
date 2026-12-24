@@ -19,8 +19,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Computes world-space canvas transforms and raster pixel metrics against
   `acacia-render` views, and registers UI features onto renderer assembly
   order.
-- Takes per-frame images from package-owned dynamic sources and
-  catalog keys resolved by package `UIImageResolver`s.
+- Takes per-frame images from package-owned dynamic sources, and catalog
+  images by key or asset id through package `UIImageResolver`s.
 
 ## Layout
 
@@ -58,7 +58,7 @@ Package: `acacia-ui`. Zone: runtime.
   pass is built.
 - `UIGpuBuffers`, `UIPipelines`: device residency and pipelines.
 - `UIDynamicImageSources`, `UIDynamicFramePumps`, `UIImageResolvers`:
-  package pixels in, and packages that turn a catalog key into UVs.
+  package pixels in, and packages that turn a catalog image into UVs.
 
 ## Flow
 

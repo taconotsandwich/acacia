@@ -40,7 +40,7 @@ fn a_masked_subtree_becomes_a_layer_that_names_the_mask() {
     );
 
     let (source, mode) = only_mask(&draw_list);
-    assert_eq!(source, UIMaskSource::Image(UIImageSource::Asset("cutout.png".to_string())));
+    assert_eq!(source, UIMaskSource::Image(UIImageSource::Key("cutout.png".to_string())));
     assert_eq!(
         mode,
         UIMaskMode::Alpha,
@@ -94,7 +94,7 @@ fn a_masked_box_the_compositor_is_also_carrying_is_isolated_once() {
     assert_eq!(draw_list.layers.len(), 2, "the root and the masked box");
     assert_eq!(
         only_mask(&draw_list).0,
-        UIMaskSource::Image(UIImageSource::Asset("cutout.png".to_string())),
+        UIMaskSource::Image(UIImageSource::Key("cutout.png".to_string())),
     );
 }
 

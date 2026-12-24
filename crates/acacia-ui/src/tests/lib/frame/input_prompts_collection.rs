@@ -122,7 +122,7 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
     let mut metrics = UIImageMetrics::default();
     metrics.replace_resolved(&HashMap::from([
         (
-            UIImageSource::Asset(xbox_glyph.to_string()),
+            UIImageSource::Key(xbox_glyph.to_string()),
             ResolvedUIImage {
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
@@ -130,7 +130,7 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
             },
         ),
         (
-            UIImageSource::Asset(ps_glyph.to_string()),
+            UIImageSource::Key(ps_glyph.to_string()),
             ResolvedUIImage {
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
