@@ -274,7 +274,7 @@ impl EditorSession {
         }) {
             return Err("package changes are unavailable while asset imports are queued or running".to_string());
         }
-        if self.workspace.state.snapshot().dirty_state.asset_registry {
+        if self.workspace.state.has_unsaved_asset_changes() {
             return Err("package changes require the asset registry to have no unsaved edits".to_string());
         }
         Ok(())

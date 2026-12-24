@@ -66,7 +66,7 @@ impl ViewportInput {
                         return apply_gesture(session, outcome);
                     }
                 }
-                let start = selected_transform(&session.snapshot());
+                let start = selected_transform(session.editor_state());
                 let grabbed = start
                     .as_ref()
                     .is_some_and(|(_, transform)| render.begin_gizmo_drag(bx as f64, by as f64, *transform));
@@ -230,8 +230,7 @@ fn commit_light_edit(session: &mut EditorSession, start: &LightEdit, end: LightE
 /// stays active while it stays selected; otherwise the last node of the new
 /// selection is. Nothing when the selection would stay as it is.
 fn select_box(session: &mut EditorSession, hits: &[String], mode: BoxSelectMode) -> Option<EditorCommandResult> {
-    let snapshot = session.snapshot();
-    let current = snapshot.selected_node_ids;
+    let current = session.selected_node_ids();
     let next: Vec<String> = match mode {
         BoxSelectMode::Replace => hits.to_vec(),
         BoxSelectMode::Add => current
@@ -241,8 +240,8 @@ fn select_box(session: &mut EditorSession, hits: &[String], mode: BoxSelectMode)
             .collect(),
         BoxSelectMode::Remove => current.iter().filter(|node| !hits.contains(node)).cloned().collect(),
     };
-    let current_active = snapshot.selected_node_id;
-    let active = Some(current_active.clone())
+    let current_active = session.editor_state().selected_node_id();
+    let active = Some(current_active.to_owned())
         .filter(|active| next.contains(active))
         .or_else(|| next.last().cloned());
     let unchanged = next.len() == current.len()

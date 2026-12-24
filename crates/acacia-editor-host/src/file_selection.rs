@@ -23,11 +23,7 @@ impl FileSelection {
     }
 
     pub fn move_asset(session: &EditorSession) -> Option<Self> {
-        let snapshot = session.snapshot();
-        let asset = snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == snapshot.selected_asset_id)?;
+        let asset = session.editor_state().selected_asset()?;
         Self::new(
             session,
             asset.name.clone(),
@@ -69,8 +65,7 @@ impl FileSelection {
             Target::Import => services.start_asset_import(&[argument], false).result,
             Target::Move { id, source } => services.command(|session| {
                 if !session
-                    .snapshot()
-                    .assets
+                    .assets()
                     .iter()
                     .any(|asset| asset.id == id && asset.path == source)
                 {
@@ -90,8 +85,8 @@ impl FileSelection {
 
 fn world_roots(session: &EditorSession) -> Vec<String> {
     session
-        .snapshot()
-        .nodes
+        .editor_state()
+        .expanded_nodes()
         .iter()
         .filter(|node| node.parent_id.is_none())
         .map(|node| node.id.clone())
@@ -133,12 +128,7 @@ pub fn selected_asset_paths(session: &EditorSession) -> Option<(String, PathBuf)
         return None;
     }
     let project_root = Path::new(session.project_path());
-    let snapshot = session.snapshot();
-    let relative = snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == snapshot.selected_asset_id)
-        .map(|asset| asset.path.clone())?;
+    let relative = session.editor_state().selected_asset()?.path.clone();
     if relative.is_empty() {
         return None;
     }

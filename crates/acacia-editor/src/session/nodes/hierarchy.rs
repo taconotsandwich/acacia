@@ -1,6 +1,6 @@
 use crate::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
-    state::{DropPosition, NewNodeParent, NodeDimension, ReparentPlacement},
+    state::{DropPosition, EditorState, EditorStateError, NewNodeParent, NodeDimension, ReparentPlacement},
 };
 
 impl EditorSession {
@@ -234,7 +234,7 @@ impl EditorSession {
     }
 
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         if id.is_empty() {
             return self.duplicate_nodes(&[]).0;
         }
@@ -273,7 +273,7 @@ impl EditorSession {
     }
 
     pub fn delete_selected_node(&mut self) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         if id.is_empty() {
             return self.delete_nodes(&[]);
         }
@@ -291,12 +291,11 @@ impl EditorSession {
                 vec![EditorRefreshHint::Console],
             );
         }
-        let before_nodes = self.snapshot().nodes;
-        match self.workspace.state.delete_node_keeping_children(id) {
-            Ok(()) if self.snapshot().nodes == before_nodes => {
+        match self.edit_nodes(|state| state.delete_node_keeping_children(id)) {
+            Ok(false) => {
                 EditorCommandResult::no_op("No nodes deleted.", "world nodes", vec![EditorRefreshHint::Console])
             }
-            Ok(()) => EditorCommandResult::succeeded(
+            Ok(true) => EditorCommandResult::succeeded(
                 format!("Deleted node {id} and kept its children."),
                 "world nodes",
                 vec![
@@ -326,27 +325,20 @@ impl EditorSession {
         if self.play_session_state().is_active() {
             return self.delete_play_nodes(ids);
         }
-        let before_nodes = self.snapshot().nodes;
-        match self.workspace.state.delete_nodes(ids) {
-            Ok(()) => {
-                if self.snapshot().nodes == before_nodes {
-                    return EditorCommandResult::no_op(
-                        "No nodes deleted.",
-                        "world nodes",
-                        vec![EditorRefreshHint::Console],
-                    );
-                }
-                EditorCommandResult::succeeded(
-                    "Deleted selected nodes.",
-                    "world nodes",
-                    vec![
-                        EditorRefreshHint::World,
-                        EditorRefreshHint::Inspector,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::History,
-                    ],
-                )
+        match self.edit_nodes(|state| state.delete_nodes(ids)) {
+            Ok(false) => {
+                EditorCommandResult::no_op("No nodes deleted.", "world nodes", vec![EditorRefreshHint::Console])
             }
+            Ok(true) => EditorCommandResult::succeeded(
+                "Deleted selected nodes.",
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
             Err(err) => {
                 let message = format!("Delete failed: {err}");
                 self.workspace.state.report_error(&message, "world nodes");
@@ -360,38 +352,44 @@ impl EditorSession {
         }
     }
 
+    /// Run `edit` on the authored world and say whether it left any node
+    /// different.
+    fn edit_nodes(
+        &mut self,
+        edit: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
+    ) -> Result<bool, EditorStateError> {
+        let before = self.workspace.state.shared_nodes();
+        edit(&mut self.workspace.state)?;
+        Ok(self.workspace.state.shared_nodes() != before)
+    }
+
     /// Move a node before/inside/after a target in one undoable command. Used by
     /// the hierarchy panel's drag-and-drop reorder. Rejected moves (cycles or
     /// forbidden parent/child dimension edges) come back as a `Failed` result
     /// whose hints still refresh the console.
     pub fn move_node(&mut self, source_id: &str, target_id: &str, position: DropPosition) -> EditorCommandResult {
-        let before_nodes = self.snapshot().nodes;
-        match self.workspace.state.move_node(source_id, target_id, position) {
-            Ok(()) => {
-                if self.snapshot().nodes == before_nodes {
-                    return EditorCommandResult::no_op(
-                        format!("Node {source_id} already in that position."),
-                        "world nodes",
-                        vec![EditorRefreshHint::Console],
-                    );
-                }
-                EditorCommandResult::succeeded(
-                    format!("Moved node {source_id}."),
-                    "world nodes",
-                    vec![
-                        EditorRefreshHint::World,
-                        EditorRefreshHint::Inspector,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::History,
-                    ],
-                )
-            }
+        match self.edit_nodes(|state| state.move_node(source_id, target_id, position)) {
+            Ok(false) => EditorCommandResult::no_op(
+                format!("Node {source_id} already in that position."),
+                "world nodes",
+                vec![EditorRefreshHint::Console],
+            ),
+            Ok(true) => EditorCommandResult::succeeded(
+                format!("Moved node {source_id}."),
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
             Err(err) => {
                 let message = match err {
-                    crate::state::EditorStateError::InvalidRootCount(_) => {
+                    EditorStateError::InvalidRootCount(_) => {
                         "Move blocked: the world must keep at least one root node.".to_string()
                     }
-                    crate::state::EditorStateError::CyclicHierarchy(_) => {
+                    EditorStateError::CyclicHierarchy(_) => {
                         "Move blocked: a node cannot be moved into its own descendant.".to_string()
                     }
                     other => format!("Move failed: {other}"),
@@ -408,7 +406,7 @@ impl EditorSession {
     }
 
     pub fn rename_selected_node(&mut self, name: &str) -> EditorCommandResult {
-        let id = self.snapshot().selected_node_id;
+        let id = self.workspace.state.selected_node_id().to_owned();
         self.rename_node(&id, name)
     }
 
@@ -457,31 +455,22 @@ impl EditorSession {
         new_parent_id: Option<&str>,
         placement: ReparentPlacement,
     ) -> EditorCommandResult {
-        let before_nodes = self.snapshot().nodes;
-        match self
-            .workspace
-            .state
-            .reparent_node_placed(child_id, new_parent_id, placement)
-        {
-            Ok(()) => {
-                if self.snapshot().nodes == before_nodes {
-                    return EditorCommandResult::no_op(
-                        format!("Node {child_id} already has that parent."),
-                        "world nodes",
-                        vec![EditorRefreshHint::Console],
-                    );
-                }
-                EditorCommandResult::succeeded(
-                    format!("Reparented node {child_id}."),
-                    "world nodes",
-                    vec![
-                        EditorRefreshHint::World,
-                        EditorRefreshHint::Inspector,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::History,
-                    ],
-                )
-            }
+        match self.edit_nodes(|state| state.reparent_node_placed(child_id, new_parent_id, placement)) {
+            Ok(false) => EditorCommandResult::no_op(
+                format!("Node {child_id} already has that parent."),
+                "world nodes",
+                vec![EditorRefreshHint::Console],
+            ),
+            Ok(true) => EditorCommandResult::succeeded(
+                format!("Reparented node {child_id}."),
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
             Err(err) => {
                 let message = format!("Reparent failed: {err}");
                 self.workspace.state.report_error(&message, "world nodes");
@@ -496,27 +485,22 @@ impl EditorSession {
     }
 
     pub fn reorder_node(&mut self, node_id: &str, sibling_index: i32) -> EditorCommandResult {
-        let before_nodes = self.snapshot().nodes;
-        match self.workspace.state.reorder_node(node_id, sibling_index) {
-            Ok(()) => {
-                if self.snapshot().nodes == before_nodes {
-                    return EditorCommandResult::no_op(
-                        format!("Node {node_id} already has that sibling index."),
-                        "world nodes",
-                        vec![EditorRefreshHint::Console],
-                    );
-                }
-                EditorCommandResult::succeeded(
-                    format!("Reordered node {node_id}."),
-                    "world nodes",
-                    vec![
-                        EditorRefreshHint::World,
-                        EditorRefreshHint::Inspector,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::History,
-                    ],
-                )
-            }
+        match self.edit_nodes(|state| state.reorder_node(node_id, sibling_index)) {
+            Ok(false) => EditorCommandResult::no_op(
+                format!("Node {node_id} already has that sibling index."),
+                "world nodes",
+                vec![EditorRefreshHint::Console],
+            ),
+            Ok(true) => EditorCommandResult::succeeded(
+                format!("Reordered node {node_id}."),
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
             Err(err) => {
                 let message = format!("Reorder failed: {err}");
                 self.workspace.state.report_error(&message, "world nodes");

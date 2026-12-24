@@ -26,8 +26,10 @@ use super::report::{
 /// zone profiles when no live Play session is attached.
 pub fn evaluate_session_state(state: &EditorState, request: &ZoneDebugQueryRequest) -> ZoneQueryDebugReport {
     let project_dir = (!state.project_path().is_empty()).then(|| Path::new(state.project_path()));
-    let snapshot = state.snapshot();
-    evaluate_nodes_and_project(&snapshot.nodes, &snapshot.component_descriptors, project_dir, request)
+    let descriptors = state
+        .component_manifest()
+        .map_or(&[][..], |manifest| manifest.components.as_slice());
+    evaluate_nodes_and_project(state.expanded_nodes(), descriptors, project_dir, request)
 }
 
 /// Evaluates a zone query against an [`EditorPanelSnapshot`] when Play is inactive.

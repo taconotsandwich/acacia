@@ -19,11 +19,10 @@ pub enum AssetCreation<'a> {
 
 impl EditorSession {
     pub fn create_and_select_asset_folder(&mut self) -> EditorCommandResult {
-        let snapshot = self.snapshot();
-        let parent = &snapshot.asset_browser_folder;
-        let name = unique_folder_name(&snapshot.assets, parent, "NewFolder");
-        let folder = join_asset_folder(parent, &name);
-        let mut result = self.create_asset_folder(parent, &name);
+        let parent = self.workspace.state.asset_browser_folder().to_owned();
+        let name = unique_folder_name(self.assets(), &parent, "NewFolder");
+        let folder = join_asset_folder(&parent, &name);
+        let mut result = self.create_asset_folder(&parent, &name);
         if result.status != EditorCommandStatus::Failed {
             result.extend_refresh(self.set_asset_browser_folder(&folder).refresh_hints);
         }
@@ -31,15 +30,16 @@ impl EditorSession {
     }
 
     pub fn create_and_select_asset(&mut self, request: AssetCreation<'_>) -> EditorCommandResult {
-        let snapshot = self.snapshot();
-        let node_name = node_asset_stem(&snapshot.selected_node_name);
+        let state = &self.workspace.state;
+        let selected_node = state.selected_node_id().to_owned();
+        let node_name = node_asset_stem(state.selected_node().map_or("", |node| node.name.as_str()));
         let template_name;
         let (folder, base) = match request {
             AssetCreation::Data(type_name) => ("data", type_name),
             AssetCreation::Script => ("scripts", "NewScript"),
             AssetCreation::Material => ("materials", "Material"),
             AssetCreation::SelectedNode => {
-                if snapshot.selected_node_id.is_empty() {
+                if selected_node.is_empty() {
                     return EditorCommandResult::no_op("Select a node to save as an asset.", "assets", Vec::new());
                 }
                 ("node-assets", node_name.as_str())
@@ -74,7 +74,7 @@ impl EditorSession {
         } else {
             folder
         };
-        let name = unique_asset_stem(&snapshot.assets, name_folder, base);
+        let name = unique_asset_stem(self.assets(), name_folder, base);
         let (result, asset_id) = match request {
             AssetCreation::Tween => {
                 let Some(kind) = crate::package::new_asset("tween") else {
@@ -95,7 +95,7 @@ impl EditorSession {
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::SelectedNode => {
-                let (result, path) = self.create_node_asset(&snapshot.selected_node_id, &name);
+                let (result, path) = self.create_node_asset(&selected_node, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Template { kind, template } => {

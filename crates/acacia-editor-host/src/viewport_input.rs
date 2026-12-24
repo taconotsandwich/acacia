@@ -358,25 +358,17 @@ impl ViewportInput {
     }
 }
 
-/// The selected node's local transform (for seeding a gizmo drag), read from the
-/// session snapshot. `None` when nothing is selected.
-pub fn selected_transform(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Option<(String, NodePose3D)> {
-    let id = snapshot.selected_node_id.clone();
-    if id.is_empty() {
-        return None;
-    }
-    snapshot.nodes.iter().find(|node| node.id == id).and_then(|node| {
-        node.transform_3d_shape().map(|(position, rotation, scale)| {
-            (
-                id,
-                NodePose3D::new(
-                    Vec3::from_array(position),
-                    Quat::from_array(rotation),
-                    Vec3::from_array(scale),
-                ),
-            )
-        })
-    })
+/// The selected node's id and local 3D transform, for seeding a gizmo drag.
+/// `None` when nothing is selected or the node has no 3D transform.
+pub fn selected_transform(state: &acacia_editor::state::EditorState) -> Option<(String, NodePose3D)> {
+    let node = state.selected_node()?;
+    let (position, rotation, scale) = node.transform_3d_shape()?;
+    let pose = NodePose3D::new(
+        Vec3::from_array(position),
+        Quat::from_array(rotation),
+        Vec3::from_array(scale),
+    );
+    Some((node.id.clone(), pose))
 }
 
 #[cfg(test)]

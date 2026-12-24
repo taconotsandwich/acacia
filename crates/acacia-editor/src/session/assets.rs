@@ -7,7 +7,7 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 
 impl EditorSession {
     pub fn delete_selected_asset(&mut self) -> EditorCommandResult {
-        let asset_id = self.snapshot().selected_asset_id;
+        let asset_id = self.workspace.state.selected_asset_id().to_owned();
         self.delete_asset(&asset_id)
     }
 
@@ -179,20 +179,10 @@ impl EditorSession {
     }
 
     pub fn open_selected_asset(&mut self) -> EditorCommandResult {
-        let snapshot = self.snapshot();
-        if let Some(asset) = snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == snapshot.selected_asset_id)
-        {
-            self.workspace
-                .state
-                .report_info(format!("Selected asset path: {}", asset.path), "assets");
-            return EditorCommandResult::succeeded(
-                format!("Selected asset path: {}", asset.path),
-                "assets",
-                vec![EditorRefreshHint::Console],
-            );
+        if let Some(asset) = self.workspace.state.selected_asset() {
+            let message = format!("Selected asset path: {}", asset.path);
+            self.workspace.state.report_info(&message, "assets");
+            return EditorCommandResult::succeeded(message, "assets", vec![EditorRefreshHint::Console]);
         }
         EditorCommandResult::no_op("No asset selected.", "assets", vec![EditorRefreshHint::Console])
     }

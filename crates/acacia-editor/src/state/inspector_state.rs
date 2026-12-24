@@ -22,7 +22,7 @@ impl EditorState {
     pub fn snapshot(&self) -> EditorPanelSnapshot {
         let dirty_state = EditorDirtyState {
             world: self.has_unsaved_world_changes(),
-            asset_registry: self.assets != self.saved_assets,
+            asset_registry: self.has_unsaved_asset_changes(),
             project_settings: self.project_settings_dirty,
             scripts: self.scripts_dirty,
         };

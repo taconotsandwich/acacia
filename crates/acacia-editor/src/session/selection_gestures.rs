@@ -3,9 +3,9 @@ use crate::presentation::selection::{active_after_selection, compute_selection, 
 
 impl EditorSession {
     pub fn select_node_for_context(&mut self, id: &str) -> EditorCommandResult {
-        let selected = self.snapshot().selected_node_ids;
+        let selected = self.selected_node_ids();
         if selected.iter().any(|node| node == id) {
-            self.select_active_first(selected, id)
+            self.select_active_first(selected.to_vec(), id)
         } else {
             self.select_node(id)
         }
@@ -44,8 +44,8 @@ impl EditorSession {
                 None => self.select_nodes(&[]),
             };
         }
-        let base = self.snapshot().selected_node_ids;
-        let next = viewport_selection_toggle(picked, &base, true);
+        let base = self.selected_node_ids();
+        let next = viewport_selection_toggle(picked, base, true);
         if next == base {
             return EditorCommandResult::no_op("Selection unchanged.", "editor", vec![]);
         }
@@ -60,12 +60,12 @@ impl EditorSession {
     }
 
     pub fn mark_reparent_source(&mut self) -> EditorCommandResult {
-        self.presentation.reparent_marked_node = self.snapshot().selected_node_id;
+        self.presentation.reparent_marked_node = self.workspace.state.selected_node_id().to_owned();
         EditorCommandResult::succeeded("Reparent source updated.", "editor", vec![EditorRefreshHint::World])
     }
 
     pub fn move_marked_node_into_selected(&mut self) -> EditorCommandResult {
-        let target = self.snapshot().selected_node_id;
+        let target = self.workspace.state.selected_node_id().to_owned();
         if self.presentation.reparent_marked_node.is_empty() || target.is_empty() {
             return EditorCommandResult::no_op("Select a reparent source and destination.", "editor", vec![]);
         }

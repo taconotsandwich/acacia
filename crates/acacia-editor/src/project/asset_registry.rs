@@ -87,7 +87,7 @@ pub fn refresh_project_assets_with_options(
             imported.len()
         }
     };
-    let asset_count = state.snapshot().assets.len();
+    let asset_count = state.assets().len();
 
     match options.mode {
         ProjectAssetRefreshMode::ScanOnly => {
