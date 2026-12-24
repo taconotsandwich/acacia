@@ -143,9 +143,8 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("assets/node-assets/Crate.acacia", NodeAssets.CreateNodeAsset(default, "Crate"));
         }
 
-        var create = Assert.Single(
-            bridge.Calls,
-            call => call.Api == "Acacia.Editor.Session.NodeAssets.CreateNodeAsset"
+        var create = Assert.Single(bridge.Calls, call =>
+            call.Api == "Acacia.Editor.Session.NodeAssets.CreateNodeAsset"
         );
         Assert.Equal(default(NodeRef), create.Arguments["node"]);
         Assert.Equal("Crate", create.Arguments["name"]);
