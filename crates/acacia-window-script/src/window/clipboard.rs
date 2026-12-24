@@ -17,8 +17,8 @@ impl Window {
     ///
     /// The task ends with the text, which is empty when the clipboard holds
     /// no text. It ends with [`WindowError::ClipboardUnavailable`] when the
-    /// platform refuses or has no clipboard for the window, with
-    /// [`WindowError::ClipboardFocusLost`] when the window loses focus
+    /// platform refuses, has no clipboard for the window or never answers,
+    /// with [`WindowError::ClipboardFocusLost`] when the window loses focus
     /// before the answer, and with [`WindowError::UnknownWindow`] when the
     /// window closes before it.
     ///

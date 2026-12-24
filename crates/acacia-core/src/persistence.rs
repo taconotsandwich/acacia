@@ -470,8 +470,9 @@ impl PersistenceTypeSchema {
     }
 }
 
-/// Pollable handle to an asynchronous save operation, the Rust twin of C#'s
-/// `ValueTask<T>` returned by `SaveSystem.*Async`.
+/// A [`Task`] that fails with a [`PersistenceError`]: what every asynchronous
+/// save and options call returns, the Rust twin of the awaitable C#'s
+/// `SaveSystem.*Async` returns.
 pub type SaveTask<T> = Task<T, PersistenceError>;
 
 #[cfg(test)]
