@@ -12,29 +12,23 @@ use crate::{
 
 pub use acacia_core::Resource;
 
-/// Type-erased clone function for a resource entry.
-type CloneFn = fn(&(dyn Any + Send + Sync)) -> Box<dyn Any + Send + Sync>;
-
-/// A single resource slot: the value plus an optional clone function.
-pub(crate) struct ResourceEntry {
-    value: Box<dyn Any + Send + Sync>,
-    clone_fn: Option<CloneFn>,
-}
+/// A resource of any type.
+type ErasedResource = Box<dyn Any + Send + Sync>;
 
 /// One resource of a [`Resources`], and when it was last written.
 pub(crate) struct ResourceSlot {
     key: TypeId,
-    cell: BorrowCell<ResourceEntry>,
+    cell: BorrowCell<ErasedResource>,
     /// The cursor of the insertion or of the latest write after it. Beside the
     /// cell, so that asking for it takes no borrow of the value.
     changed: AtomicU64,
 }
 
 impl ResourceSlot {
-    fn new(key: TypeId, name: &'static str, entry: ResourceEntry, inserted: ChangeCursor) -> Self {
+    fn new<R: Resource>(resource: R, inserted: ChangeCursor) -> Self {
         Self {
-            key,
-            cell: BorrowCell::new_named(entry, name),
+            key: TypeId::of::<R>(),
+            cell: BorrowCell::new_named(Box::new(resource), core::any::type_name::<R>()),
             changed: AtomicU64::new(inserted.value()),
         }
     }
@@ -43,7 +37,6 @@ impl ResourceSlot {
     pub(crate) fn value_mut<R: Resource>(&mut self) -> &mut R {
         self.cell
             .get_mut()
-            .value
             .downcast_mut::<R>()
             .expect("resource entry has its registered type")
     }
@@ -123,34 +116,11 @@ impl Resources {
         Some(&self.entries[position])
     }
 
-    fn insert_entry<R: Resource>(&mut self, entry: ResourceEntry) {
-        let inserted = self.clock.next_exclusive();
-        self.put(ResourceSlot::new(
-            TypeId::of::<R>(),
-            core::any::type_name::<R>(),
-            entry,
-            inserted,
-        ));
-    }
-
-    /// Insert a resource without a clone function. The resource will be
-    /// skipped during `World::snapshot()`.
+    /// Insert a resource, in place of the one of its type if there is one.
+    /// Either way it counts as changed.
     pub fn insert<R: Resource>(&mut self, resource: R) {
-        self.insert_entry::<R>(ResourceEntry {
-            value: Box::new(resource),
-            clone_fn: None,
-        });
-    }
-
-    /// Insert a resource with a type-erased clone function so that
-    /// `World::snapshot()` can deep-clone it.
-    pub fn insert_cloneable<R: Resource + Clone>(&mut self, resource: R) {
-        self.insert_entry::<R>(ResourceEntry {
-            value: Box::new(resource),
-            clone_fn: Some(|any: &(dyn Any + Send + Sync)| -> Box<dyn Any + Send + Sync> {
-                Box::new(any.downcast_ref::<R>().unwrap().clone())
-            }),
-        });
+        let inserted = self.clock.next_exclusive();
+        self.put(ResourceSlot::new(resource, inserted));
     }
 
     /// The resource, marked changed on its first write.
@@ -165,7 +135,7 @@ impl Resources {
             }
         };
         let slot = &mut self.entries[position];
-        let value = slot.cell.get_mut().value.downcast_mut::<R>()?;
+        let value = slot.cell.get_mut().downcast_mut::<R>()?;
         let mark = ResourceMark {
             changed: &slot.changed,
             clock: &self.clock,
@@ -182,9 +152,8 @@ impl Resources {
     /// than that, last written.
     pub(crate) fn borrow_with_change<R: Resource>(&self) -> Option<(Borrow<'_, R>, ChangeCursor)> {
         let slot = self.slot(&TypeId::of::<R>())?;
-        let value = Borrow::map(slot.cell.borrow(), |entry| {
-            entry
-                .value
+        let value = Borrow::map(slot.cell.borrow(), |resource| {
+            resource
                 .downcast_ref::<R>()
                 .expect("resource type id resolved to a different type")
         });
@@ -197,7 +166,7 @@ impl Resources {
     /// The resource is marked changed on its first write.
     pub fn borrow_mut<R: Resource>(&self) -> Option<ResMut<'_, R>> {
         let slot = self.slot(&TypeId::of::<R>())?;
-        let value = BorrowMut::try_map(slot.cell.borrow_mut(), |entry| entry.value.downcast_mut::<R>()).ok()?;
+        let value = BorrowMut::try_map(slot.cell.borrow_mut(), |resource| resource.downcast_mut::<R>()).ok()?;
         let mark = ResourceMark {
             changed: &slot.changed,
             clock: &self.clock,
@@ -207,7 +176,7 @@ impl Resources {
 
     pub fn remove<R: Resource>(&mut self) -> Option<R> {
         self.take(&TypeId::of::<R>())
-            .and_then(|slot| slot.cell.into_inner().value.downcast::<R>().ok())
+            .and_then(|slot| slot.cell.into_inner().downcast::<R>().ok())
             .map(|boxed| *boxed)
     }
 
@@ -228,26 +197,6 @@ impl Resources {
 
     pub fn contains<R: Resource>(&self) -> bool {
         self.positions.contains_key(&TypeId::of::<R>())
-    }
-
-    /// Produce a new `Resources` containing deep clones of every entry that
-    /// has a clone function. Entries without a clone function are silently
-    /// skipped -- this is intentional for non-cloneable resources such as GPU
-    /// handles and script hosts.
-    pub fn clone_cloneable(&self) -> Self {
-        let mut cloned = Self::from_cursor(self.clock.current());
-        for slot in &self.entries {
-            let entry = slot.cell.borrow();
-            if let Some(clone_fn) = entry.clone_fn {
-                let entry = ResourceEntry {
-                    value: clone_fn(&*entry.value),
-                    clone_fn: entry.clone_fn,
-                };
-                let changed = ChangeCursor::from_raw(slot.changed.load(Ordering::Acquire));
-                cloned.put(ResourceSlot::new(slot.key, slot.cell.name(), entry, changed));
-            }
-        }
-        cloned
     }
 }
 

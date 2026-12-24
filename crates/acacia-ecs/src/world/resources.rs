@@ -12,13 +12,6 @@ impl World {
         self.resources.insert(resource);
     }
 
-    /// Insert a cloneable resource. The resource will be deep-cloned when
-    /// `snapshot()` is called. Use this for lightweight value-type resources
-    /// that should survive undo/redo snapshots.
-    pub fn insert_resource_cloneable<R: Resource + Clone>(&mut self, resource: R) {
-        self.resources.insert_cloneable(resource);
-    }
-
     /// Get a shared reference to a resource. Panics if not present.
     pub fn resource<R: Resource>(&self) -> Borrow<'_, R> {
         self.resources

@@ -113,6 +113,24 @@ fn an_optional_resource_is_changed_when_it_comes_and_when_it_comes_back() {
     assert_eq!(seen(&world), [false, true, false, true]);
 }
 
+/// A snapshot has no resources and goes on from the clock of its world, so
+/// what is put into it is new to a system that has run in the world.
+#[test]
+fn a_resource_put_into_a_snapshot_is_changed_for_a_system_that_ran_before() {
+    let mut world = world();
+    let mut reader = system(&mut world, look);
+    reader.run(&mut world);
+    reader.run(&mut world);
+    assert_eq!(seen(&world), [true, false]);
+
+    let mut snapshot = world.snapshot();
+    snapshot.insert_resource(Score(1));
+    snapshot.insert_resource(Seen::default());
+    reader.run(&mut snapshot);
+    reader.run(&mut snapshot);
+    assert_eq!(seen(&snapshot), [true, false]);
+}
+
 #[test]
 fn an_optional_exclusive_resource_tells_of_changes_too() {
     let mut world = world();
