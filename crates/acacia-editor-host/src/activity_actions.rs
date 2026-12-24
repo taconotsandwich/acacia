@@ -105,17 +105,24 @@ impl EditorServices {
         }
     }
 
-    pub fn prepare_trace_export(&self) -> TraceExport {
+    /// The trace of the profiler's target, or none when the target has none to
+    /// give, for the reason the Console then shows.
+    pub fn prepare_trace_export(&self) -> Option<TraceExport> {
         let target = self.session().borrow().profiler_target();
-        let json = match target {
-            acacia_profiler::ProfilerTarget::EditorViewport => self.render().trace_snapshot(),
-            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => self
-                .session()
-                .borrow_mut()
-                .inspect_profiler_chrome_trace(target, 0, u64::MAX)
-                .unwrap_or_else(|_| "[]".to_owned()),
-        };
-        TraceExport(json)
+        if target == acacia_profiler::ProfilerTarget::EditorViewport {
+            return Some(TraceExport(self.render().trace_snapshot()));
+        }
+        let mut session = self.session().borrow_mut();
+        match session.inspect_profiler_chrome_trace(target, 0, u64::MAX) {
+            Ok(trace) => Some(TraceExport(trace)),
+            Err(error) => {
+                session.push_console_entry(ConsoleEntry::error(
+                    format!("Failed to export the profile: {error}"),
+                    "profiler",
+                ));
+                None
+            }
+        }
     }
 
     pub fn export_trace(&self, trace: TraceExport, path: &Path) {

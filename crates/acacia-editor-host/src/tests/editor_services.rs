@@ -106,7 +106,7 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     assert!(profiler.follow_live && !services.render().profiling_enabled());
     let directory = tempfile::tempdir().unwrap();
     services.export_trace(
-        services.prepare_trace_export(),
+        services.prepare_trace_export().unwrap(),
         &directory.path().join("missing/profile.json"),
     );
     assert!(
@@ -118,7 +118,10 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
             .iter()
             .any(|entry| entry.message.contains("Failed to write trace"))
     );
-    services.export_trace(services.prepare_trace_export(), &directory.path().join("profile.json"));
+    services.export_trace(
+        services.prepare_trace_export().unwrap(),
+        &directory.path().join("profile.json"),
+    );
     let json = std::fs::read_to_string(directory.path().join("profile.json")).unwrap();
     serde_json::from_str::<serde_json::Value>(&json).unwrap();
     services.shutdown();
