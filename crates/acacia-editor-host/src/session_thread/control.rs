@@ -61,9 +61,7 @@ impl SessionHandle {
 
     fn post_control(&self, request: QueuedRequest) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (reply, _) = mpsc::channel();
-        self.commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.inbox
             .send(SessionMessage::Run(
                 Box::new(move |state| {
                     request.execute(|line| {

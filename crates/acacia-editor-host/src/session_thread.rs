@@ -125,6 +125,23 @@ enum SessionMessage {
     Stop,
 }
 
+/// The one channel into the session thread, which every handle shares.
+#[derive(Debug)]
+struct Inbox {
+    messages: Mutex<Sender<SessionMessage>>,
+}
+
+impl Inbox {
+    /// Queue `message` for the session thread. It comes back once the thread
+    /// is gone.
+    fn send(&self, message: SessionMessage) -> Result<(), mpsc::SendError<SessionMessage>> {
+        self.messages
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(message)
+    }
+}
+
 /// A cloneable, thread-safe way to reach one editor session.
 ///
 /// Cheap to clone: a snapshot handle (`Arc`), a stateless [`EditorHost`], a
@@ -134,7 +151,7 @@ pub struct SessionHandle {
     queries: SnapshotQueryRouter,
     /// Where a session with services shows its invocations to any thread.
     board: Option<Arc<crate::agentic::Board>>,
-    commands: Arc<Mutex<Sender<SessionMessage>>>,
+    inbox: Arc<Inbox>,
     feed: Arc<SessionFeed>,
     #[cfg(feature = "test-support")]
     command_observers: Arc<Mutex<Vec<Sender<acacia_editor::session::EditorCommandResult>>>>,
@@ -254,11 +271,7 @@ impl SessionHandle {
     /// work every `interval` from now on, and wake `waker` whenever that, or
     /// anything a caller sent, changed what the frontend shows.
     pub fn run_frames(&self, interval: Duration, waker: Waker) {
-        let _ = self
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Frames(interval, waker));
+        let _ = self.inbox.send(SessionMessage::Frames(interval, waker));
     }
 
     /// What the session thread made since the frontend last took a frame,
@@ -322,11 +335,7 @@ impl SessionHandle {
         F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
     {
         let (reply, replies) = mpsc::channel();
-        self.commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Run(Box::new(job), reply))
-            .ok()?;
+        self.inbox.send(SessionMessage::Run(Box::new(job), reply)).ok()?;
         Some(replies)
     }
 
@@ -338,11 +347,7 @@ impl SessionHandle {
     }
 
     fn stop(&self) {
-        let _ = self
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Stop);
+        let _ = self.inbox.send(SessionMessage::Stop);
     }
 }
 
@@ -407,7 +412,9 @@ impl SessionThread {
             handle: SessionHandle {
                 queries: SnapshotQueryRouter::new(snapshots),
                 board,
-                commands: Arc::new(Mutex::new(commands)),
+                inbox: Arc::new(Inbox {
+                    messages: Mutex::new(commands),
+                }),
                 feed,
                 #[cfg(feature = "test-support")]
                 command_observers: Default::default(),

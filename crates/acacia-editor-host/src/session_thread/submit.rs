@@ -49,19 +49,15 @@ impl SessionHandle {
         self.feed.queue();
         #[cfg(feature = "test-support")]
         let observers = Arc::clone(&self.command_observers);
-        let queued = self
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Submit(Box::new(move |state| {
-                let result = job(state);
-                #[cfg(feature = "test-support")]
-                observers
-                    .lock()
-                    .unwrap()
-                    .retain(|observer| observer.send(result.clone()).is_ok());
-                feed.submit(result);
-            })));
+        let queued = self.inbox.send(SessionMessage::Submit(Box::new(move |state| {
+            let result = job(state);
+            #[cfg(feature = "test-support")]
+            observers
+                .lock()
+                .unwrap()
+                .retain(|observer| observer.send(result.clone()).is_ok());
+            feed.submit(result);
+        })));
         if queued.is_err() {
             self.feed.submit(EditorCommandResult::failed(
                 SESSION_THREAD_CLOSED,
