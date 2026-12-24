@@ -16,7 +16,10 @@ mod media;
     any(target_os = "linux", target_os = "windows")
 ))]
 pub(crate) use media::install_video_backends_once;
-pub(crate) use media::{install_video_backends, start_audio_output};
+// Only the native plugin pipeline installs video backends.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use media::install_video_backends;
+pub(crate) use media::start_audio_output;
 #[path = "base/render_support.rs"]
 mod render_support;
 

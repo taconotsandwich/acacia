@@ -43,8 +43,8 @@ boot does, and reads `world.startup` and a client's `player_output`; `add_platfo
 before the GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
 (`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
 scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
-pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device) or
-VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
+pass. Once per process the native `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device)
+or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web build installs none.
 
 ## Invariants and decisions
 
