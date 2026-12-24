@@ -10,7 +10,9 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns `Texture` (asset type `acacia.image.texture`): extent,
   `ImageFormat`, base mip data and further `ImageMip` levels. GPU upload
-  belongs to the render crates.
+  belongs to the render crates. It implements the core
+  `engine::TextureAssetType` seal as the `Asset` kind, so an
+  `AssetRef<Texture>` converts to a `TextureRef`.
 - Owns `ImageFormat` (`Rgba8`, `Bc7`, `Astc4x4`, `Etc2`), its numeric ids
   and the block math that turns a mip extent into a byte count.
 - Owns the ATEX reader (`ATEX_MAGIC`, `ATEX_VERSION`), which

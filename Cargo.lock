@@ -40,6 +40,7 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-http-server",
+ "acacia-image",
  "acacia-input",
  "acacia-light2d",
  "acacia-light3d",

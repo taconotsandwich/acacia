@@ -50,6 +50,7 @@ pub mod shader_registry;
 pub mod sort_key;
 pub mod sort_layers;
 pub mod target_settings;
+mod texture_resolve;
 pub mod texture_upload;
 pub mod timestamp_frame;
 pub mod view_history;
@@ -135,6 +136,7 @@ pub use script_feature::{
 pub use settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;
+pub use texture_resolve::{TextureResolveError, resolve_sampled};
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{
     CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget, end_view_history_frame,

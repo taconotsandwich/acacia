@@ -3,8 +3,8 @@
 //! Covers three rules:
 //! - Closure (`rust.script-closure`, in `closure`): every type mentioned by a
 //!   script item must itself be a script item or come from `std`, `core`,
-//!   `alloc`, `glam`, or `uuid`, with seal supertraits in `<crate>::engine`
-//!   as the sole exception.
+//!   `alloc`, `glam`, or `uuid`, with a seal trait in `<crate>::engine`,
+//!   as a supertrait or as a bound, as the sole exception.
 //! - World type privacy (`rust.script-world-pub-fields`): every `Component` or
 //!   `Resource` exported by `pub mod script` has zero `pub` fields.
 //! - Hidden items (`rust.script-doc-hidden`, in `doc_hidden`): no

@@ -2447,6 +2447,15 @@ internal unsafe struct FfiTextRenderer
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiTextureRef
+{
+    public byte Kind;
+    public fixed byte Pad[7];
+    public ulong Handle;
+    public fixed byte AssetId[16];
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiClockState
 {
     public double ElapsedSecs;

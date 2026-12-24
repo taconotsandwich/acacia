@@ -232,6 +232,7 @@ typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point_style acacia_ffi_shape_point_style;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
+typedef struct acacia_texture_ref acacia_texture_ref;
 typedef struct acacia_clock_state acacia_clock_state;
 typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
 typedef struct acacia_tween_id_ffi acacia_tween_id_ffi;
@@ -1915,6 +1916,13 @@ struct acacia_physics_query2_d_ffi {
     uint8_t reserved0;
     uint8_t reserved1;
     uint64_t ignore_entity;
+};
+
+struct acacia_texture_ref {
+    uint8_t kind;
+    uint8_t _pad[7];
+    uint64_t handle;
+    uint8_t asset_id[16];
 };
 
 struct acacia_tween_start_ffi {

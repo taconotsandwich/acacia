@@ -70,6 +70,8 @@
     <Compile Include="BitmaskAttribute.cs" />
     <Compile Include="Rendering/CameraRef.cs" />
     <Compile Include="Rendering/CameraViewport.cs" />
+    <Compile Include="Rendering/TextureKind.cs" />
+    <Compile Include="Rendering/TextureRef.cs" />
     <Compile Include="Component.cs" />
     <Compile Include="Component2D.cs" />
     <Compile Include="Component3D.cs" />
@@ -1764,6 +1766,7 @@
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
+    <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Rendering/Renderer2D.cs" />

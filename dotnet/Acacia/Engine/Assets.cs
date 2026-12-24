@@ -53,6 +53,7 @@ public static partial class Assets
             new TextureAsset(id, handle)
         );
         RegisterAssetServerAsset<FontAsset>("acacia.text.font", static (id, handle) => new FontAsset(id, handle));
+        RegisterCatalogType<RenderTextureAsset>("RenderTextureAsset");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterAssetServerAsset<Lighting3D.LightmapDataAsset>("acacia.light3d.lightmapdata", static (id, handle) =>

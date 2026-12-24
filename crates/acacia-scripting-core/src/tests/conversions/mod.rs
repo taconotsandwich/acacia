@@ -73,3 +73,81 @@ fn gc_handle_round_trip() {
     let back: GCHandle = ffi.into();
     assert_eq!(h, back);
 }
+
+fn ffi_texture(kind: u8, handle: u64, asset_id: [u8; 16]) -> FfiTextureRef {
+    FfiTextureRef {
+        kind,
+        _pad: [0; 7],
+        handle,
+        asset_id,
+    }
+}
+
+#[test]
+fn every_texture_ref_form_round_trips_through_its_ffi_bytes() {
+    let id = AssetId::from_stable_name("tests/scripting-core/texture-ref");
+    for parts in [
+        TextureRefParts::Nil,
+        TextureRefParts::Asset(id),
+        TextureRefParts::RenderAsset(id),
+        TextureRefParts::Runtime(0x0000_0003_0000_0001),
+        TextureRefParts::Render(0x0000_0004_0000_0002),
+    ] {
+        let texture = texture_ref_from_parts(parts);
+        let ffi = FfiTextureRef::from(texture);
+        assert_eq!(texture_ref("texture", Some(&ffi)), Ok(texture), "{parts:?}");
+    }
+}
+
+#[test]
+fn texture_ref_bytes_carry_the_csharp_kind_values() {
+    let id = AssetId::from_stable_name("tests/scripting-core/texture-ref-bytes");
+    let cases = [
+        (TextureRefParts::Nil, ffi_texture(0, 0, [0; 16])),
+        (TextureRefParts::Asset(id), ffi_texture(1, 0, *asset_id_as_bytes(&id))),
+        (
+            TextureRefParts::RenderAsset(id),
+            ffi_texture(2, 0, *asset_id_as_bytes(&id)),
+        ),
+        (TextureRefParts::Runtime(9 << 32), ffi_texture(3, 9 << 32, [0; 16])),
+        (TextureRefParts::Render(9 << 32), ffi_texture(4, 9 << 32, [0; 16])),
+    ];
+    for (parts, ffi) in cases {
+        assert_eq!(FfiTextureRef::from(texture_ref_from_parts(parts)), ffi, "{parts:?}");
+    }
+    assert_eq!(core::mem::size_of::<FfiTextureRef>(), 32);
+}
+
+#[test]
+fn texture_ref_bytes_a_script_never_makes_are_refused() {
+    let id = *asset_id_as_bytes(&AssetId::from_stable_name("tests/scripting-core/texture-ref-refused"));
+    let refused = [
+        (ffi_texture(5, 0, [0; 16]), "5 is not a texture kind"),
+        (ffi_texture(255, 1, id), "255 is not a texture kind"),
+        (ffi_texture(1, 7, id), "a texture asset carries no handle"),
+        (ffi_texture(2, 7, id), "a texture asset carries no handle"),
+        (ffi_texture(1, 0, [0; 16]), "a texture asset needs a non-nil id"),
+        (ffi_texture(2, 0, [0; 16]), "a texture asset needs a non-nil id"),
+        (
+            ffi_texture(3, 0, [0; 16]),
+            "a runtime or render texture needs a non-zero handle",
+        ),
+        (
+            ffi_texture(4, 0, [0; 16]),
+            "a runtime or render texture needs a non-zero handle",
+        ),
+        (ffi_texture(3, 7, id), "a runtime or render texture carries no asset id"),
+        (ffi_texture(4, 7, id), "a runtime or render texture carries no asset id"),
+        (ffi_texture(0, 7, [0; 16]), "an empty texture carries no handle or id"),
+        (ffi_texture(0, 0, id), "an empty texture carries no handle or id"),
+    ];
+    for (ffi, reason) in refused {
+        assert_eq!(
+            texture_ref("texture", Some(&ffi)),
+            Err(StatusCode::InvalidArgument),
+            "{ffi:?}"
+        );
+        assert_eq!(crate::error_buffer::peek_last_error(), format!("texture: {reason}"));
+    }
+    assert_eq!(texture_ref("texture", None), Err(StatusCode::InvalidArgument));
+}

@@ -394,4 +394,15 @@ fn image_loader_decodes_every_registered_source_extension() {
     }
 }
 
+#[test]
+fn a_texture_asset_reference_names_an_imported_texture() {
+    let id = AssetId::from_stable_name("tests/acacia-image/texture-ref");
+    let texture = acacia_core::TextureRef::from(acacia_core::AssetRef::<Texture>::new(id));
+    assert_eq!(texture.kind(), Some(acacia_core::TextureKind::Asset));
+    assert_eq!(
+        acacia_core::engine::texture_ref_parts(texture),
+        acacia_core::engine::TextureRefParts::Asset(id)
+    );
+}
+
 include!("integration.rs");

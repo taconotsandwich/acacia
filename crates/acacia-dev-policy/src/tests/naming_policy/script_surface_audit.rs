@@ -273,6 +273,54 @@ fn closure_check_flags_non_script_types_across_all_positions() {
 }
 
 #[test]
+fn closure_check_allows_a_same_crate_seal_only_where_it_is_a_bound() {
+    let exports = BTreeSet::from(["Handle".to_owned(), "Reference".to_owned()]);
+    let api = concat!(
+        "pub struct acacia_demo::script::Handle\n",
+        "pub struct acacia_demo::script::Reference\n",
+        "impl acacia_demo::script::Reference\n",
+        "pub fn acacia_demo::Reference::bounded<T: acacia_demo::engine::SealGeneric>(T)\n",
+        "pub fn acacia_demo::Reference::bounded_where<T>(T) where T: acacia_demo::engine::SealWhere\n",
+        "pub fn acacia_demo::Reference::bound_argument",
+        "<T: core::convert::Into<acacia_demo::engine::SealArgument>>(T)\n",
+        "pub fn acacia_demo::Reference::parameter(&self, acacia_demo::engine::SealParameter)\n",
+        "pub fn acacia_demo::Reference::bounded_type(&self) ",
+        "where acacia_demo::engine::SealBoundedType: core::marker::Send\n",
+        "pub fn acacia_demo::Reference::foreign<T: acacia_other::engine::ForeignSeal>(T)\n",
+        "impl<T: acacia_demo::engine::SealImpl> core::convert::From<core::option::Option<T>> ",
+        "for acacia_demo::script::Reference\n",
+        "pub fn acacia_demo::script::Reference::from(core::option::Option<T>) -> Self\n",
+        "impl<T> core::convert::From<alloc::vec::Vec<T>> for acacia_demo::script::Reference ",
+        "where T: acacia_demo::engine::SealImplWhere\n",
+        "impl<T: acacia_demo::internal::HiddenImplBound> core::convert::From<T> for acacia_demo::script::Handle\n",
+        "impl<T: acacia_other::engine::ForeignImplSeal> core::convert::From<alloc::boxed::Box<T>> ",
+        "for acacia_demo::script::Handle\n",
+    );
+
+    let violations = check_closure(&[CrateScriptApi {
+        package: "acacia-demo",
+        exported_names: &exports,
+        foreign_sources: &BTreeMap::new(),
+        public_api_text: api,
+    }]);
+    assert!(violations.iter().all(|v| v.rule == RULE_CLOSURE));
+    let flagged: BTreeSet<&str> = violations.iter().filter_map(|v| v.message.split('`').nth(1)).collect();
+    assert_eq!(
+        flagged,
+        BTreeSet::from([
+            "acacia_demo::engine::SealArgument",
+            "acacia_demo::engine::SealParameter",
+            "acacia_demo::engine::SealBoundedType",
+            "acacia_other::engine::ForeignSeal",
+            "acacia_demo::internal::HiddenImplBound",
+            "acacia_other::engine::ForeignImplSeal",
+        ]),
+        "got: {violations:?}"
+    );
+    assert_eq!(violations.len(), 6, "got: {violations:?}");
+}
+
+#[test]
 fn world_pub_fields_flags_components_and_resources_and_allows_value_types() {
     let core_exports = BTreeSet::new();
     let core_api = r#"
