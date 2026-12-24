@@ -39,13 +39,8 @@ fn position(session: &EditorSession, id: &str) -> [f32; 3] {
         .position
 }
 
-fn is_instance(session: &mut EditorSession, id: &str) -> bool {
-    session
-        .snapshot()
-        .nodes
-        .iter()
-        .find(|node| node.id == id)
-        .is_some_and(|node| node.instance.is_some())
+fn is_instance(session: &EditorSession, id: &str) -> bool {
+    session.editor_state().instance_info(id).is_some()
 }
 
 /// Creating a node asset is one undo step: undo takes its file to the
@@ -119,20 +114,20 @@ fn unpack_node_instance_is_one_undo_step() {
     let moved = session.set_node_transform_field(&part, "position", "5, 6, 7");
     assert!(moved.is_success(), "{moved:?}");
     let moved = position(&session, &part);
-    assert!(is_instance(&mut session, &instance));
+    assert!(is_instance(&session, &instance));
 
     let unpacked = session.unpack_node_instance(&instance);
     assert!(unpacked.is_success(), "{unpacked:?}");
-    assert!(!is_instance(&mut session, &instance));
+    assert!(!is_instance(&session, &instance));
     assert_eq!(position(&session, &part), moved);
 
     let undone = session.undo();
     assert!(undone.is_success(), "{undone:?}");
-    assert!(is_instance(&mut session, &instance));
+    assert!(is_instance(&session, &instance));
     assert_eq!(position(&session, &part), moved);
 
     let redone = session.redo();
     assert!(redone.is_success(), "{redone:?}");
-    assert!(!is_instance(&mut session, &instance));
+    assert!(!is_instance(&session, &instance));
     assert_eq!(position(&session, &part), moved);
 }
