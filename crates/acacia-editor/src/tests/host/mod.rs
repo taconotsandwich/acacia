@@ -108,6 +108,8 @@ mod settings_fields;
 mod snapshots_console;
 #[path = "transforms.rs"]
 mod transforms;
+#[path = "undo_asset_records.rs"]
+mod undo_asset_records;
 #[path = "undo_node_records.rs"]
 mod undo_node_records;
 #[path = "undo_operations.rs"]

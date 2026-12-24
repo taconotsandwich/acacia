@@ -24,6 +24,8 @@ use super::{
 
 #[path = "asset_registry/csharp_rename.rs"]
 mod csharp_rename;
+#[path = "asset_registry/records.rs"]
+pub(super) mod records;
 
 use csharp_rename::{is_csharp_source_move, prepare_script_class_rename, report_script_rename_outcome};
 

@@ -113,6 +113,23 @@ public sealed class EditorUndoTests
         );
     }
 
+    [Fact]
+    public void RecordSendsTheBytesADeletedAssetHeld()
+    {
+        var transport = new SnapshotTransport("null");
+        var asset = Acacia.Engine.AssetId.New();
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorUndo.Record(
+                new DeleteAssetOperation("Drop notes", asset, "assets/notes/todo.txt", new byte[] { 1, 2, 3 })
+            );
+            EditorUndo.Record(new DeleteAssetOperation("Drop notes", asset, "assets/notes/todo.txt"));
+        }
+
+        Assert.Equal("AQID", transport.Recorded[0].GetProperty("previousBytes").GetString());
+        Assert.Equal(JsonValueKind.Null, transport.Recorded[1].GetProperty("previousBytes").ValueKind);
+    }
+
     /// <summary>A host that answers a capture with one payload and keeps what Record sends.</summary>
     private sealed class SnapshotTransport(string payloadJson) : IEditorHostTransport
     {

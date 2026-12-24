@@ -391,7 +391,12 @@ internal static partial class NativeEditorHostWire
                 ("previousFolder", edit.PreviousFolder),
                 ("newFolder", edit.NewFolder),
             ],
-            DeleteAssetOperation edit => [("asset", edit.Asset), ("path", edit.Path)],
+            DeleteAssetOperation edit =>
+            [
+                ("asset", edit.Asset),
+                ("path", edit.Path),
+                ("previousBytes", edit.PreviousBytes is { } bytes ? Convert.ToBase64String(bytes.Span) : null),
+            ],
             CreateFolderOperation edit => [("parent", edit.Parent), ("name", edit.Name)],
             DeleteFolderOperation edit => [("path", edit.Path)],
             SetAssetLabelsOperation edit =>

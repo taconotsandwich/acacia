@@ -9,6 +9,7 @@ use crate::host::{
     values::command_response,
 };
 
+mod asset_records;
 mod operations;
 mod world_records;
 

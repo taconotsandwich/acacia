@@ -14,6 +14,7 @@ use crate::{
     session::{CustomOperation, EditorSession},
 };
 
+use super::asset_records::record_asset_edit;
 use super::world_records::record_world_edit;
 
 struct Operation<'a> {
@@ -181,18 +182,25 @@ pub(super) fn required_string(
     object_string_field(fields, name).ok_or_else(|| invalid(format!("Editor operation '{kind}' requires '{name}'.")))
 }
 
+/// The source path an `ImportAsset` operation names, and whether it
+/// imports from scratch.
+pub(super) fn import_arguments(
+    fields: &BTreeMap<String, EditorHostValue>,
+    kind: &str,
+) -> Result<(String, bool), EditorHostResponse> {
+    let path = required_string(fields, kind, "sourcePath")?;
+    let force = fields
+        .get("options")
+        .and_then(object_field)
+        .and_then(|options| options.get("force"))
+        .and_then(EditorHostValue::as_bool)
+        .unwrap_or(false);
+    Ok((path, force))
+}
+
 fn edit(fields: &BTreeMap<String, EditorHostValue>, kind: &str) -> Result<Edit, EditorHostResponse> {
     match kind {
-        "ImportAsset" => {
-            let path = required_string(fields, kind, "sourcePath")?;
-            let force = fields
-                .get("options")
-                .and_then(object_field)
-                .and_then(|options| options.get("force"))
-                .and_then(EditorHostValue::as_bool)
-                .unwrap_or(false);
-            Ok(Edit::Import { path, force })
-        }
+        "ImportAsset" => import_arguments(fields, kind).map(|(path, force)| Edit::Import { path, force }),
         "ReimportAsset" => required_string(fields, kind, "asset").map(|asset| Edit::Reimport { asset }),
         "Custom" => custom_operation(fields).map(Edit::Custom),
         _ => edit_request(fields, kind, false).map(Edit::Route),
@@ -208,15 +216,12 @@ pub(super) fn execute(session: &mut EditorSession, request: &EditorHostRequest) 
         Ok(edit) => edit,
         Err(response) => return response,
     };
-    let scope = session.begin_operation_scope(&label);
-    let mut response = match edit {
+    let mut response = session.in_operation_scope(&label, |session| match edit {
         Edit::Route(request) => dispatch_edit(session, request),
         Edit::Import { path, force } => command_response(session.import_assets(&[path], force).0, None),
         Edit::Reimport { asset } => command_response(session.reimport_asset(&asset), None),
         Edit::Custom(operation) => command_response(session.execute_custom_operation(&label, operation), None),
-    };
-    let ended = session.end_operation_scope(scope);
-    debug_assert!(ended.is_success());
+    });
     if response.is_success() {
         response.value = None;
         if !response.refresh_hints.iter().any(|hint| hint == "History") {
@@ -251,24 +256,9 @@ pub(super) fn record(session: &mut EditorSession, request: &EditorHostRequest) -
         | "SetTransform2D" | "SetTransform3D" | "SetProperty" | "AttachComponent" | "RemoveComponent" => {
             return record_world_edit(session, fields, &kind, &label);
         }
-        _ => {
-            return invalid(format!(
-                "Record cannot rebuild the undo of editor operation '{kind}' from its data: {}.",
-                missing_inverse(&kind)
-            ));
-        }
+        _ => return record_asset_edit(session, fields, &kind, &label),
     };
     command_response(recorded, None)
-}
-
-/// What the data of an operation of `kind` lacks to rebuild its undo.
-fn missing_inverse(kind: &str) -> &'static str {
-    match kind {
-        "ImportAsset" | "ReimportAsset" | "RenameAsset" | "MoveAsset" | "DeleteAsset" | "SetAssetLabels" => {
-            "it does not hold the import generation the edit left"
-        }
-        _ => "the kind is unknown",
-    }
 }
 
 pub(super) fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {

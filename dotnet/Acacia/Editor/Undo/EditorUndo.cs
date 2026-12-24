@@ -30,9 +30,18 @@ public static class EditorUndo
     public static void EndOperationScope(OperationScope scope) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
 
+    /// <summary>Apply <paramref name="operation"/> as one undo step under its label.</summary>
     public static void Execute(EditorOperation operation) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_EXECUTE, EditorApi.Arg("operation", operation));
 
+    /// <summary>
+    /// Record an edit the caller already applied as one undo step under the label of
+    /// <paramref name="operation"/>, without applying it again. A world operation is refused unless its
+    /// redo, run from the state its previous values put back, gives the world as it is. An asset operation
+    /// is refused unless the project's files hold the edit and the asset registry does not: Record brings
+    /// the registry to the files, imports the source an import or reimport names, and writes the labels
+    /// of a label operation.
+    /// </summary>
     public static void Record(EditorOperation operation) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_RECORD, EditorApi.Arg("operation", operation));
 

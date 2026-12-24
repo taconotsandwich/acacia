@@ -20,14 +20,22 @@ route_group! {
         kind: Command,
         scope: Session,
         agent: true,
-        description: "Record an already-applied world edit with its supplied undo and redo data.",
+        description: "Record an edit the caller already applied as one undo step, without applying it again.",
         arguments: [
-            ("operation", "object EditorOperation", true, "Operation with complete previous and new values."),
+            ("operation", "object EditorOperation", true, "Operation with what its kind needs to undo it."),
         ],
         result: "command result",
         requirements: [],
         refresh: [crate::routes::RefreshTarget::History],
-        notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
+        notes: [
+            "A world kind carries its previous and new values, CreateNode the node it made, and DeleteNode, \
+             ReparentNode and RemoveComponent the previousSnapshot WorldNodes.Capture gave before the edit. Its \
+             redo runs on detached state and must give the current world.",
+            "An asset kind is refused unless the project's files hold the edit and the registry does not. \
+             RenameAsset and MoveAsset bring the registry to the file, DeleteAsset keeps its previousBytes for \
+             undo, ImportAsset and ReimportAsset import the source, and SetAssetLabels writes the labels.",
+            "Joins an open operation scope.",
+        ],
     }
     EDITOR_SESSION_UNDO_CLEAR => UndoEditorUndoClear {
         api: "Acacia.Editor.Session.Undo.Clear",

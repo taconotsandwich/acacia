@@ -25,6 +25,16 @@ impl EditorSession {
         }
     }
 
+    /// Run `edit` in an undo operation scope labelled `label`, so the edits
+    /// it journals are one undo step under that label.
+    pub(crate) fn in_operation_scope<T>(&mut self, label: &str, edit: impl FnOnce(&mut EditorSession) -> T) -> T {
+        let scope = self.begin_operation_scope(label);
+        let outcome = edit(self);
+        let ended = self.end_operation_scope(scope);
+        debug_assert!(ended.is_success());
+        outcome
+    }
+
     /// How many undo operation scopes are open.
     pub fn operation_scope_depth(&self) -> usize {
         self.workspace.state.operation_scope_depth()

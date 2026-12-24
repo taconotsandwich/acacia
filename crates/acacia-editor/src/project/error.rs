@@ -60,6 +60,9 @@ pub enum EditorProjectError {
     #[error("asset path already exists: {0}")]
     AssetPathExists(String),
 
+    #[error("the edit is not applied: {0}")]
+    AssetEditNotApplied(#[from] super::UnappliedAssetEdit),
+
     #[error("invalid script name '{0}'")]
     InvalidScriptName(String),
 

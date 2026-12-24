@@ -150,7 +150,7 @@ impl EditorSession {
     }
 
     /// Journal an asset source edit for undo/redo, or report why it failed.
-    fn commit_asset_operation(
+    pub(super) fn commit_asset_operation(
         &mut self,
         edit: Result<project::AssetFilesystemOperation, project::EditorProjectError>,
         refresh_hints: &[EditorRefreshHint],

@@ -199,6 +199,11 @@ pub(crate) use settings_tables::table_editors;
 #[cfg(test)]
 use std::process::Command;
 
+pub use asset_registry::records::UnappliedAssetEdit;
+pub(crate) use asset_registry::records::{
+    RecordedAssetPlace, record_deleted_asset_journaled, record_moved_asset_journaled, require_asset_labels,
+    require_stale_asset, require_unregistered_source,
+};
 pub use asset_registry::{
     ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome, delete_project_asset_journaled,
     get_project_asset_by_path, move_project_asset_journaled, refresh_project_assets,
