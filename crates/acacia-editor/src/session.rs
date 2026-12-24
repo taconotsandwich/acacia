@@ -19,6 +19,7 @@ mod asset_imports;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
+pub use asset_editing::HeldAssetImports;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
     ComponentEditorHook, ComponentEditorHookError, ComponentEditorHooks, ComponentEditorOutcome,

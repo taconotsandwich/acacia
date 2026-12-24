@@ -329,8 +329,8 @@ impl ImportWatcher {
                             ImportBatchCompletion::Published {
                                 outcomes,
                                 generation_sha256,
+                                base_generation_sha256,
                                 compiled_diagnostics,
-                                ..
                             },
                             Some(dependency_index),
                         ) => {
@@ -365,7 +365,16 @@ impl ImportWatcher {
                             let mut diagnostics_changed = false;
                             let apply = {
                                 let session = &mut *session;
-                                let apply = session.apply_background_import(&outcomes, &generation_sha256);
+                                // An import someone asked for is one undo step.
+                                let apply = match flight.requested.as_deref() {
+                                    Some(sources) => session.apply_requested_import(
+                                        sources,
+                                        &outcomes,
+                                        &generation_sha256,
+                                        base_generation_sha256.as_ref(),
+                                    ),
+                                    None => session.apply_background_import(&outcomes, &generation_sha256),
+                                };
                                 if apply.is_success() {
                                     session.clear_import_diagnostics_for_sources(&flight.batch);
                                     diagnostics_changed =

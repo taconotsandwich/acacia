@@ -1,6 +1,8 @@
 //! Asset editing batches. Between StartAssetEditing and the
 //! StopAssetEditing that ends the outermost batch, imports wait; that stop
-//! runs them as one import, which is one undo step.
+//! runs them as one import, which is one undo step. A host that imports in
+//! the background ends the batch with `end_asset_editing` and runs them
+//! there.
 
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
@@ -8,8 +10,15 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 #[derive(Debug, Default)]
 pub(super) struct AssetEditing {
     depth: usize,
-    paths: Vec<String>,
-    force: bool,
+    held: HeldAssetImports,
+}
+
+/// The imports asset editing batches held: one import of `paths`, from
+/// scratch when `force` holds.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HeldAssetImports {
+    pub paths: Vec<String>,
+    pub force: bool,
 }
 
 impl EditorSession {
@@ -31,22 +40,31 @@ impl EditorSession {
     /// End the innermost asset editing batch. Ending the outermost runs the
     /// imports the batches held as one import, one undo step.
     pub fn stop_asset_editing(&mut self) -> EditorCommandResult {
+        match self.end_asset_editing() {
+            Ok(held) => self.import_assets(&held.paths, held.force).0,
+            Err(answer) => answer,
+        }
+    }
+
+    /// End the innermost asset editing batch and answer the imports the
+    /// batches held when it ends the outermost, for the caller to run as one
+    /// import. When none is left to run, answers the stop's result: refused
+    /// when no batch is open, else that no imports ran.
+    pub fn end_asset_editing(&mut self) -> Result<HeldAssetImports, EditorCommandResult> {
         let editing = &mut self.asset_editing;
         let Some(depth) = editing.depth.checked_sub(1) else {
-            return EditorCommandResult::failed(
+            return Err(EditorCommandResult::failed(
                 "StopAssetEditing has no StartAssetEditing to end.",
                 "assets",
                 EditorCommandErrorKind::Validation,
                 vec![EditorRefreshHint::Console],
-            );
+            ));
         };
         editing.depth = depth;
-        if depth > 0 || editing.paths.is_empty() {
-            return EditorCommandResult::no_op("No imports ran.", "assets", Vec::new());
+        if depth > 0 || editing.held.paths.is_empty() {
+            return Err(EditorCommandResult::no_op("No imports ran.", "assets", Vec::new()));
         }
-        let paths = std::mem::take(&mut editing.paths);
-        let force = std::mem::take(&mut editing.force);
-        self.import_assets(&paths, force).0
+        Ok(std::mem::take(&mut editing.held))
     }
 
     /// Hold an import of `paths` in the open asset editing batch; `false`
@@ -57,11 +75,11 @@ impl EditorSession {
             return false;
         }
         for path in paths {
-            if !editing.paths.contains(path) {
-                editing.paths.push(path.clone());
+            if !editing.held.paths.contains(path) {
+                editing.held.paths.push(path.clone());
             }
         }
-        editing.force |= force;
+        editing.held.force |= force;
         true
     }
 }

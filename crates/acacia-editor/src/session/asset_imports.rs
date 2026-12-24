@@ -233,6 +233,61 @@ impl EditorSession {
         }
     }
 
+    /// Fold a completed background import of `sources` someone asked for,
+    /// which published `generation_sha256` on `base_generation_sha256`, into
+    /// editor state as one undo step, as [`Self::import_assets`] records it.
+    /// When the step could not replay, because the project's imports moved
+    /// on while it ran, it applies as [`Self::apply_background_import`] does
+    /// and the console says it left no undo step.
+    pub fn apply_requested_import(
+        &mut self,
+        sources: &[String],
+        outcomes: &[acacia_import::ImportOutcome],
+        generation_sha256: &acacia_asset::Sha256Digest,
+        base_generation_sha256: Option<&acacia_asset::Sha256Digest>,
+    ) -> EditorCommandResult {
+        let replays_from = self.workspace.asset_replays_from();
+        let journaled = self.project_import_service().and_then(|service| {
+            project::journal_background_import(
+                &service,
+                &mut self.workspace.state,
+                sources,
+                outcomes,
+                generation_sha256,
+                base_generation_sha256,
+                replays_from.as_ref(),
+            )
+        });
+        let operation = match journaled {
+            Ok(Some(operation)) => operation,
+            Ok(None) => {
+                self.workspace.state.report_warn(
+                    "The import left no undo step: the project's imports changed while it ran.",
+                    "assets",
+                );
+                return self.apply_background_import(outcomes, generation_sha256);
+            }
+            Err(error) => return self.report_project_error("Background import apply failed", "assets", error),
+        };
+        self.workspace.record_asset_operation(operation);
+        let replaced: Vec<_> = outcomes.iter().map(|outcome| outcome.asset_id).collect();
+        self.previews_imports_replaced(&replaced);
+        let message = match sources {
+            [source] => format!("Imported asset {source}."),
+            many => format!("Imported {} assets.", many.len()),
+        };
+        self.workspace.state.report_info(message.clone(), "assets");
+        EditorCommandResult::succeeded(
+            message,
+            "assets",
+            vec![
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
     /// Fold a completed background auto-import into editor state on the UI
     /// thread. The shell's worker has already run the import(s) and published a
     /// project-import generation off-thread; this reloads one immutable store

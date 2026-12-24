@@ -52,6 +52,17 @@ impl EditorServices {
         }
     }
 
+    /// `StopAssetEditing`: end the innermost asset editing batch. Ending the
+    /// outermost imports what the batches held as one import, one undo step,
+    /// through [`Self::start_asset_import`]: on the worker, answering at once.
+    pub(crate) fn stop_asset_editing(&self) -> EditorCommandResult {
+        let ended = self.session.borrow_mut().end_asset_editing();
+        match ended {
+            Ok(held) => self.start_asset_import(&held.paths, held.force).result,
+            Err(answer) => answer,
+        }
+    }
+
     /// Import again from scratch every asset whose output is out of date with
     /// its source.
     pub fn start_stale_asset_import(&self) -> AssetImportStart {
