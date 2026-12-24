@@ -72,6 +72,9 @@ the latest current-source run against a named baseline and, with
    fails.
    Every `valgrind` process the runner starts has `DEBUGINFOD_URLS`
    removed, so a measurement never reaches a debuginfod server.
+   A managed workload under Valgrind gets a fixed `DOTNET_GCRegionRange`:
+   the .NET collector otherwise reserves address space by the machine's
+   memory, more than Valgrind can hand out on a large machine.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
    of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`

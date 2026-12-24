@@ -252,6 +252,42 @@ cases=["native.case"]
 }
 
 #[test]
+fn only_managed_callgrind_fixes_the_heap_range_of_the_collector() {
+    let registry = crate::test_support::registry(
+        r#"
+sets=["fixture"]
+[[targets]]
+id="managed"
+sets=["fixture"]
+runner="dotnet-callgrind"
+project="Fixture.csproj"
+filter="*Fixture*"
+cases=["managed.case"]
+[[targets]]
+id="native"
+sets=["fixture"]
+runner="cargo-instructions"
+package="fixture"
+bench="fixture"
+cases=["native.case"]
+"#,
+    )
+    .unwrap();
+    let heap_range = |id: &str| {
+        callgrind(&registry.targets[id], Path::new("raw"), Path::new("program"))
+            .get_envs()
+            .find(|(name, _)| *name == "DOTNET_GCRegionRange")
+            .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+    };
+    let managed = heap_range("managed").expect("managed callgrind fixes the collector's heap range");
+    let digits = managed
+        .strip_prefix("0x")
+        .expect("the runtime reads the range as hexadecimal");
+    assert_eq!(u64::from_str_radix(digits, 16).unwrap(), 32 << 30);
+    assert_eq!(heap_range("native"), None);
+}
+
+#[test]
 fn callgrind_never_inherits_debuginfod_urls() {
     let registry = crate::test_support::registry(
         r#"

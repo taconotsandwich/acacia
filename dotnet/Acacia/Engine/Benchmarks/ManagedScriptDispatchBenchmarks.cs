@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using Acacia.Engine.UI;
 using BenchmarkDotNet.Attributes;
 
@@ -17,6 +18,9 @@ public class ManagedScriptDispatchBenchmarks
     {
         BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
         ulong sampleSeed = sample.WorkloadSeed("sample-core");
+        // No engine library is loaded here to open and close the overlay each dispatch runs in.
+        ScriptDispatchPacket.OverlayBeginForTests = static () => { };
+        ScriptDispatchPacket.OverlayEndForTests = static () => { };
         ScriptOwnerCache.EvictAll();
         _small = DispatchFixture.Create(1_024, sampleSeed);
         _large = DispatchFixture.Create(8_192, sampleSeed);
@@ -34,6 +38,8 @@ public class ManagedScriptDispatchBenchmarks
         _ui.Dispose();
         MarshalHelper.Free(_listener);
         ScriptOwnerCache.EvictAll();
+        ScriptDispatchPacket.OverlayBeginForTests = null;
+        ScriptDispatchPacket.OverlayEndForTests = null;
     }
 
     [Benchmark(Description = "scripting-cs.dispatch-update.1024")]
@@ -155,14 +161,25 @@ public class ManagedScriptDispatchBenchmarks
         internal unsafe uint Dispatch()
         {
             _request.CopyTo(_packet, 0);
+            uint status;
             fixed (byte* packet = _packet)
-                return ScriptBridge.InvokeDispatchPacket((nint)packet, checked((uint)_packet.Length));
+                status = ScriptBridge.InvokeDispatchPacket((nint)packet, checked((uint)_packet.Length));
+            if (status != (uint)ScriptPacketStatus.Ok)
+                throw new InvalidOperationException(
+                    $"The dispatch answered {(ScriptPacketStatus)status}: {AnsweredDetail()}"
+                );
+            return status;
+        }
+
+        private string AnsweredDetail()
+        {
+            int length = checked((int)ScriptPacketWire.ReadHeader(_packet).PayloadLength);
+            return Encoding.UTF8.GetString(_packet.AsSpan(ScriptPacketWire.HeaderSize, length));
         }
 
         internal uint DispatchUI()
         {
-            if (Dispatch() != (uint)ScriptPacketStatus.Ok)
-                throw new InvalidOperationException("UI dispatch failed.");
+            _ = Dispatch();
             return BinaryPrimitives.ReadUInt32LittleEndian(_packet.AsSpan(ScriptPacketWire.HeaderSize));
         }
 
