@@ -177,10 +177,7 @@ impl AcaciaApp {
         self.refresh_content_readiness();
         self.request_changed_windows();
         let mut work = self.app.world.resource::<FrameDemand>().take_work();
-        // What a camera draws has no mark that says an event, or work that fell
-        // due, changed it.
-        let reported = self.event_reported.take() || work.timed;
-        work.render |= reported && acacia_render::draws_scene(&self.app.world);
+        work.render |= surface_work::redraws_scene(work, self.event_reported.take(), &self.app.world);
         surface_work::select_work(work, &mut self.surface_work)
     }
 

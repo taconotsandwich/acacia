@@ -160,6 +160,13 @@ pub(super) fn request_windows(
     }
 }
 
+/// Whether the cameras of `world` draw again for `work`: once an event was
+/// `reported`, or once a deadline fell due. What a camera draws has no mark
+/// that says either changed it.
+pub(super) fn redraws_scene(work: acacia_app::FrameWork, reported: bool, world: &acacia_ecs::World) -> bool {
+    (reported || work.timed) && acacia_render::draws_scene(world)
+}
+
 pub(super) fn select_work(
     mut work: acacia_app::FrameWork,
     windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
