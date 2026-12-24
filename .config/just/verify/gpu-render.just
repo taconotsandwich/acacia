@@ -34,6 +34,15 @@ gpu-render-phase-gate:
 gpu-render-timestamps:
     cargo test --locked -p acacia-render --lib --features profiler-gpu,parallel -j2 gpu_profiler::native_tests:: --
 
+# resolve_sampled uploading an imported texture and filling a runtime texture
+[private, group("gpu")]
+[metadata("id=gpu.render-texture-resolve", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render-texture-resolve:
+    cargo test -p acacia-render --lib texture_resolve::tests:: --locked --
+
 # Passes sampling the depth a multisampled pass drew
 [private, group("gpu")]
 [metadata("id=gpu.msaa-depth", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
