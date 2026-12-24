@@ -1,7 +1,9 @@
 use super::*;
 use acacia_ffi_abi::{Out, out_value};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands;
 
 fn get_volume(entity: FfiEntity) -> FfiProbeVolume {
     let mut volume = FfiProbeVolume {
@@ -23,6 +25,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     let mut world = acacia_ecs::World::new();
     world.register_component::<ProbeVolume>("ProbeVolume");
     let entity = world.spawn();
+    world.add_component(entity, ProbeVolume::default());
     let authored = ProbeVolume::default()
         .with_mode(ProbeVolumeMode::Baked)
         .with_size(glam::Vec3::new(8.0, 3.0, 6.0))
@@ -33,7 +36,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_probe_volume_set(entity.into(), Some(&data)), StatusCode::Ok);
         data = get_volume(entity.into());
-        assert_eq!(decode(data), Some(authored.clone()));
+        assert_eq!(decode(data), Ok(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
                 acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 81),
@@ -88,6 +91,35 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
         });
         scope.with_mut(|world| {
             assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority(), 9);
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn probe_volume_set_without_the_component_fails_and_adds_nothing() {
+    crate::register();
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<ProbeVolume>("ProbeVolume");
+    let entity = world.spawn();
+    let data = encode(&ProbeVolume::default());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_probe_volume_set(entity.into(), Some(&data)),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(peek_last_error(), "entity has no ProbeVolume");
+        script_commands::enter_deferred();
+        script_commands::begin_script_overlay();
+        assert_eq!(
+            acacia_probe_volume_set(entity.into(), Some(&data)),
+            StatusCode::ComponentNotFound
+        );
+        script_commands::end_script_overlay();
+        script_commands::exit_deferred();
+        scope.with_mut(|world| {
+            assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
+            assert!(world.get_component::<ProbeVolume>(entity).is_none());
         });
     })
     .expect("no world is bound");

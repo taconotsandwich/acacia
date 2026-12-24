@@ -2,51 +2,50 @@ use crate::ffi_types::FfiReflectionProbe;
 use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
-use acacia_ffi_abi::{In, Out, copy_exact, query_out_slice, required};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
+use acacia_light3d::engine::{self, Light3DWriteError};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_overlaid_or_component, with_alive_entity, with_alive_entity_mut, write_overlaid_or_enqueue,
-};
+use acacia_scripting_core::ffi::access::with_alive_entity_mut;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const KEY: &str = "acacia.render3d.ReflectionProbe";
+const MISSING: &str = "entity has no ReflectionProbe";
 
-fn decode(data: FfiReflectionProbe) -> Option<ReflectionProbe> {
+fn decode(data: FfiReflectionProbe) -> Result<ReflectionProbe, Light3DWriteError> {
     let mode = match data.mode {
         FfiReflectionProbeMode::BAKED => ReflectionProbeMode::Baked,
         FfiReflectionProbeMode::REALTIME => ReflectionProbeMode::Realtime,
-        _ => return None,
+        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
     };
     let update = match data.update {
         FfiReflectionProbeUpdate::ON_LOAD => ReflectionProbeUpdate::OnLoad,
         FfiReflectionProbeUpdate::EVERY_FRAME => ReflectionProbeUpdate::EveryFrame,
         FfiReflectionProbeUpdate::ON_DEMAND => ReflectionProbeUpdate::OnDemand,
-        _ => return None,
+        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
     };
     let influence = match data.influence {
         FfiReflectionProbeInfluence::BOX => ReflectionProbeInfluence::Box,
         FfiReflectionProbeInfluence::SPHERE => ReflectionProbeInfluence::Sphere,
-        _ => return None,
+        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
     };
     if data.time_sliced > 1 || data.box_projection > 1 {
-        return None;
+        return Err(Light3DWriteError::InvalidReflectionProbe);
     }
-    acacia_light3d::engine::check_reflection_probe(
-        mode,
-        update,
-        data.time_sliced != 0,
-        influence,
-        glam::Vec3::new(data.center_x, data.center_y, data.center_z),
-        glam::Vec3::new(data.size_x, data.size_y, data.size_z),
-        data.radius,
-        data.blend_distance,
-        data.box_projection != 0,
-        data.importance,
-        data.culling_mask,
-    )
-    .ok()
+    Ok(ReflectionProbe::default()
+        .with_mode(mode)
+        .with_update(update)
+        .with_time_sliced(data.time_sliced != 0)
+        .with_influence(influence)
+        .with_center(glam::Vec3::new(data.center_x, data.center_y, data.center_z))
+        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))
+        .with_radius(data.radius)
+        .with_blend_distance(data.blend_distance)
+        .with_box_projection(data.box_projection != 0)
+        .with_importance(data.importance)
+        .with_culling_mask(data.culling_mask))
 }
 
 fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
@@ -81,21 +80,26 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
     }
 }
 
+/// Read the entity's [`ReflectionProbe`] into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, FfiReflectionProbe>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_overlaid_or_component::<ReflectionProbe, _, FfiReflectionProbe>(
-            entity,
-            KEY,
-            "entity has no ReflectionProbe",
-            out,
-            |probe| probe,
-            encode,
-        )
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        match read_component::<ReflectionProbe>(entity.into(), KEY, MISSING) {
+            Ok(probe) => {
+                out.write(encode(&probe));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
+/// Replace the entity's [`ReflectionProbe`] with `data`. A missing probe
+/// fails with `ComponentNotFound` and nothing is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, FfiReflectionProbe>) -> StatusCode {
@@ -104,26 +108,19 @@ pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, Ff
             Ok(data) => *data,
             Err(err) => return report("data", err),
         };
-        let Some(probe) = decode(value) else {
-            set_last_error("invalid reflection probe mode, influence or dimensions");
-            return StatusCode::InvalidArgument;
+        let probe = match decode(value) {
+            Ok(probe) => probe,
+            Err(err) => {
+                set_last_error(&err.to_string());
+                return StatusCode::InvalidArgument;
+            }
         };
-        let queued_probe = probe.clone();
-        write_overlaid_or_enqueue(
-            entity,
+        write_component(
+            entity.into(),
             KEY,
-            value,
-            move |entity| {
-                script_commands::push_world_command(move |world| {
-                    if world.is_alive(entity) {
-                        world.add_component(entity, queued_probe);
-                    }
-                });
-            },
-            move |world, entity| {
-                world.add_component(entity, probe);
-                StatusCode::Ok
-            },
+            MISSING,
+            |current| engine::check_replace_reflection_probe(current, probe),
+            engine::apply_replace_reflection_probe,
         )
     })
 }
@@ -135,31 +132,23 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
     acacia_ffi_abi::guard(|| {
         let entity = entity.into();
         if script_commands::is_deferred() {
-            return with_alive_entity(entity, |world, entity| {
-                let pending: Option<FfiReflectionProbe> = script_commands::overlay_get_value(entity, KEY);
-                let mode = pending.map(|probe| probe.mode).or_else(|| {
-                    world
-                        .get_component::<ReflectionProbe>(entity)
-                        .map(|probe| encode(&probe).mode)
-                });
-                let Some(mode) = mode else {
-                    return Err(StatusCode::ComponentNotFound);
-                };
-                if mode != FfiReflectionProbeMode::REALTIME {
-                    return Err(StatusCode::InvalidArgument);
-                }
-                script_commands::push_world_command(move |world| {
-                    acacia_light3d::engine::request_reflection_probe_capture(world, entity);
-                });
-                Ok(StatusCode::Ok)
-            })
-            .unwrap_or_else(|status| status);
+            let probe = match read_component::<ReflectionProbe>(entity, KEY, MISSING) {
+                Ok(probe) => probe,
+                Err(status) => return status,
+            };
+            if probe.mode() != ReflectionProbeMode::Realtime {
+                return StatusCode::InvalidArgument;
+            }
+            script_commands::push_world_command(move |world| {
+                engine::request_reflection_probe_capture(world, entity);
+            });
+            return StatusCode::Ok;
         }
         with_alive_entity_mut(entity, |world, entity| {
             if world.get_component::<ReflectionProbe>(entity).is_none() {
                 return Err(StatusCode::ComponentNotFound);
             }
-            if acacia_light3d::engine::request_reflection_probe_capture(world, entity) {
+            if engine::request_reflection_probe_capture(world, entity) {
                 Ok(StatusCode::Ok)
             } else {
                 Err(StatusCode::InvalidArgument)

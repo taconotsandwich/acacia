@@ -1,149 +1,87 @@
 use acacia_ecs::world::World;
 
+use super::component::{encode_directional, encode_disc, encode_point, encode_rect, encode_spot};
 use super::*;
 mod area;
 mod atmosphere;
 mod buffers;
-use crate::ffi_types::FfiLight;
-use crate::ffi_types::FfiLightType;
+mod kinds;
+use crate::ffi_types::{FfiDirectionalLight3D, FfiPointLight3D, FfiSpotLight3D};
 use acacia_ffi_abi::Out;
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
+    crate::register();
+    exit_deferred();
+    end_script_overlay();
     let mut world = World::new();
-    world.register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
-    world.register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-    world.register_component::<acacia_light3d::SpotLight>("SpotLight");
+    world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    world.register_component::<PointLight3D>("PointLight3D");
+    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<RectLight>("RectLight");
+    world.register_component::<DiscLight>("DiscLight");
     world
 }
 
-fn blank_light() -> FfiLight {
-    FfiLight {
-        light_type: FfiLightType::DIRECTIONAL,
-        color_r: 0.0,
-        color_g: 0.0,
-        color_b: 0.0,
-        intensity: 0.0,
-        range: 0.0,
-        inner_angle: 0.0,
-        outer_angle: 0.0,
-        casts_shadows: 0,
-        contact_shadows: 0,
-        angular_diameter: 0.0,
-        source_radius: 0.0,
-        shadow_resolution: 0,
-        size_x: 0.0,
-        size_y: 0.0,
-        radius: 0.0,
-        luminance: 0.0,
-        atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
-    }
+/// Read one light record through `get`, which must succeed.
+fn read<T: Copy>(get: for<'a> extern "C" fn(FfiEntity, Out<'a, T>) -> StatusCode, entity: FfiEntity, mut out: T) -> T {
+    assert_eq!(get(entity, Out::from(&mut out)), StatusCode::Ok);
+    out
 }
 
-fn get_light(entity: FfiEntity) -> FfiLight {
-    let mut light = blank_light();
-    assert_eq!(acacia_light3d_get(entity, Out::from(&mut light)), StatusCode::Ok);
-    light
+fn directional(entity: FfiEntity) -> FfiDirectionalLight3D {
+    read(
+        acacia_directional_light3d_get,
+        entity,
+        encode_directional(&DirectionalLight3D::default()),
+    )
+}
+
+fn point(entity: FfiEntity) -> FfiPointLight3D {
+    read(acacia_point_light3d_get, entity, encode_point(&PointLight3D::default()))
+}
+
+fn spot(entity: FfiEntity) -> FfiSpotLight3D {
+    read(acacia_spot_light3d_get, entity, encode_spot(&SpotLight::default()))
 }
 
 #[test]
-fn directional_light_round_trip() {
-    crate::register();
+fn punctual_lights_round_trip_through_their_own_exports() {
     let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
+    let entity = world.spawn();
+    world.add_component(entity, DirectionalLight3D::default());
+    world.add_component(entity, PointLight3D::default());
+    world.add_component(entity, SpotLight::default());
+    enter_world(&mut world, |scope| {
+        let directional_data = FfiDirectionalLight3D {
             color_r: 1.0,
             color_g: 0.9,
             color_b: 0.8,
             intensity: 2.5,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
+            angular_diameter: 1.5,
+            shadow_resolution: 512,
             casts_shadows: 0,
             contact_shadows: 1,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 512,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
+            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::PRIMARY,
         };
-
-        let status = acacia_light3d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light(entity);
-        assert_eq!(out.light_type, FfiLightType::DIRECTIONAL);
-        assert_eq!(out.color_r, 1.0);
-        assert_eq!(out.color_g, 0.9);
-        assert_eq!(out.color_b, 0.8);
-        assert_eq!(out.intensity, 2.5);
-        assert_eq!(out.casts_shadows, light.casts_shadows);
-        assert_eq!(out.contact_shadows, light.contact_shadows);
-        assert_eq!(out.angular_diameter, light.angular_diameter);
-        assert_eq!(out.shadow_resolution, light.shadow_resolution);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn point_light_round_trip() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight {
-            light_type: FfiLightType::POINT,
+        let point_data = FfiPointLight3D {
             color_r: 1.0,
             color_g: 0.5,
             color_b: 0.0,
             intensity: 800.0,
             range: 25.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 0,
-            contact_shadows: 1,
-            angular_diameter: 0.53,
             source_radius: 0.15,
             shadow_resolution: 256,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
+            casts_shadows: 0,
+            contact_shadows: 1,
         };
-
-        let status = acacia_light3d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light(entity);
-        assert_eq!(out.light_type, FfiLightType::POINT);
-        assert_eq!(out.range, 25.0);
-        assert_eq!(out.casts_shadows, light.casts_shadows);
-        assert_eq!(out.contact_shadows, light.contact_shadows);
-        assert_eq!(out.source_radius, light.source_radius);
-        assert_eq!(out.shadow_resolution, light.shadow_resolution);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn spot_light_round_trip() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight {
-            light_type: FfiLightType::SPOT,
+        let spot_data = FfiSpotLight3D {
             color_r: 0.8,
             color_g: 0.8,
             color_b: 1.0,
@@ -151,262 +89,245 @@ fn spot_light_round_trip() {
             range: 15.0,
             inner_angle: 0.2,
             outer_angle: 0.5,
-            casts_shadows: 0,
-            contact_shadows: 1,
-            angular_diameter: 0.53,
             source_radius: 0.25,
-            shadow_resolution: 512,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
-        };
-
-        let status = acacia_light3d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light(entity);
-        assert_eq!(out.light_type, FfiLightType::SPOT);
-        assert_eq!(out.inner_angle, 0.2);
-        assert_eq!(out.outer_angle, 0.5);
-        assert_eq!(out.range, 15.0);
-        assert_eq!(out.casts_shadows, light.casts_shadows);
-        assert_eq!(out.contact_shadows, light.contact_shadows);
-        assert_eq!(out.source_radius, light.source_radius);
-        assert_eq!(out.shadow_resolution, light.shadow_resolution);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light_set_rejects_invalid_ffi_values() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let mut light = FfiLight {
-            light_type: FfiLightType::POINT,
-            color_r: 1.0,
-            color_g: 0.5,
-            color_b: 0.0,
-            intensity: 800.0,
-            range: 25.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
+            shadow_resolution: 128,
             casts_shadows: 1,
             contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
-
-        light.light_type = FfiLightType(255);
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.light_type = FfiLightType::POINT;
-        light.color_r = f32::NAN;
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.color_r = 1.0;
-        light.intensity = -1.0;
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.intensity = 800.0;
-        light.range = 0.0;
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.light_type = FfiLightType::SPOT;
-        light.range = 25.0;
-        light.inner_angle = 0.8;
-        light.outer_angle = 0.5;
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.inner_angle = 0.2;
-        light.outer_angle = std::f32::consts::PI + 0.1;
-        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.outer_angle = 0.5;
-        for invalid in [
-            FfiLight {
-                casts_shadows: 2,
-                ..light
-            },
-            FfiLight {
-                contact_shadows: 2,
-                ..light
-            },
-            FfiLight {
-                source_radius: -0.1,
-                ..light
-            },
-            FfiLight {
-                source_radius: f32::NAN,
-                ..light
-            },
-            FfiLight {
-                shadow_resolution: 0,
-                ..light
-            },
-            FfiLight {
-                light_type: FfiLightType::DIRECTIONAL,
-                angular_diameter: 181.0,
-                ..light
-            },
-            FfiLight {
-                light_type: FfiLightType::DIRECTIONAL,
-                angular_diameter: f32::NAN,
-                ..light
-            },
-        ] {
-            assert_eq!(acacia_light3d_set(entity, Some(&invalid)), StatusCode::InvalidArgument);
-        }
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light_get_no_component() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_light3d_get(entity, Out::from(&mut blank_light()));
-        assert_eq!(status, StatusCode::ComponentNotFound);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light_get_null_ptr() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_light3d_get(entity, Out::null());
-        assert_eq!(status, StatusCode::InvalidArgument);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light_get_dead_entity() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
-
-        let status = acacia_light3d_get(entity, Out::from(&mut blank_light()));
-        assert_eq!(status, StatusCode::EntityDead);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light_get_no_world() {
-    crate::register();
-    let status = acacia_light3d_get(FfiEntity(1), Out::from(&mut blank_light()));
-    assert_eq!(status, StatusCode::InternalError);
-}
-
-// --- Deferred read-through overlay (read-your-writes) ---
-
-use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
-
-fn reset_dispatch_state() {
-    crate::register();
-    exit_deferred();
-    end_script_overlay();
-    let _ = acacia_scripting_ffi::domain_commands::take_domain_commands();
-}
-
-/// Read-your-writes: in deferred mode, `acacia_light3d_set` then
-/// `acacia_light3d_get` returns the freshly written value within the same
-/// overlay scope, while the live world stays untouched.
-#[test]
-fn deferred_light_read_your_writes() {
-    crate::register();
-    reset_dispatch_state();
-    let mut world = setup_world();
-    enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
-        let e = acacia_core::Entity::from(entity);
+        assert_eq!(
+            acacia_directional_light3d_set(entity.into(), Some(&directional_data)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_point_light3d_set(entity.into(), Some(&point_data)),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_spot_light3d_set(entity.into(), Some(&spot_data)), StatusCode::Ok);
+        assert_eq!(directional(entity.into()), directional_data);
+        assert_eq!(point(entity.into()), point_data);
+        assert_eq!(spot(entity.into()), spot_data);
         scope.with_mut(|world| {
-            write_light(
-                world,
-                e,
-                &FfiLight {
-                    light_type: FfiLightType::POINT,
-                    color_r: 0.0,
-                    color_g: 0.0,
-                    color_b: 0.0,
-                    intensity: 1.0,
-                    range: 5.0,
-                    inner_angle: 0.0,
-                    outer_angle: 0.0,
-                    casts_shadows: 1,
-                    contact_shadows: 0,
-                    angular_diameter: 0.53,
-                    source_radius: 0.0,
-                    shadow_resolution: 1024,
-                    size_x: 0.0,
-                    size_y: 0.0,
-                    radius: 0.0,
-                    luminance: 0.0,
-                    atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
+            let live = world.get_component::<DirectionalLight3D>(entity).unwrap();
+            assert_eq!(live.atmosphere_light(), acacia_light3d::AtmosphereLight::Primary);
+            assert_eq!(live.angular_diameter(), 1.5);
+            assert!(!live.casts_shadows());
+            assert!(live.contact_shadows());
+            let live = world.get_component::<PointLight3D>(entity).unwrap();
+            assert_eq!(live.range(), 25.0);
+            assert_eq!(live.source_radius(), 0.15);
+            let live = world.get_component::<SpotLight>(entity).unwrap();
+            assert_eq!(live.inner_angle(), 0.2);
+            assert_eq!(live.outer_angle(), 0.5);
+            assert_eq!(live.shadow_resolution(), 128);
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    world.add_component(entity, DirectionalLight3D::default());
+    world.add_component(entity, PointLight3D::default());
+    world.add_component(entity, SpotLight::default());
+    enter_world(&mut world, |scope| {
+        let directional_data = encode_directional(&DirectionalLight3D::default());
+        for (invalid, message) in [
+            (
+                FfiDirectionalLight3D {
+                    casts_shadows: 2,
+                    ..directional_data
                 },
+                "light shadow flags must be 0 or 1",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    angular_diameter: 181.0,
+                    ..directional_data
+                },
+                "light angular diameter must not exceed 180 degrees",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    angular_diameter: f32::NAN,
+                    ..directional_data
+                },
+                "light angular diameter must be finite and non-negative",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    color_r: f32::NAN,
+                    ..directional_data
+                },
+                "light color red must be finite and in 0..=1",
+            ),
+        ] {
+            assert_eq!(
+                acacia_directional_light3d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
+        let point_data = encode_point(&PointLight3D::default());
+        for (invalid, message) in [
+            (
+                FfiPointLight3D {
+                    contact_shadows: 2,
+                    ..point_data
+                },
+                "light shadow flags must be 0 or 1",
+            ),
+            (
+                FfiPointLight3D {
+                    intensity: -1.0,
+                    ..point_data
+                },
+                "light intensity must be finite and non-negative",
+            ),
+            (
+                FfiPointLight3D {
+                    range: 0.0,
+                    ..point_data
+                },
+                "light range must be finite and positive",
+            ),
+            (
+                FfiPointLight3D {
+                    source_radius: -0.1,
+                    ..point_data
+                },
+                "light source radius must be finite and non-negative",
+            ),
+            (
+                FfiPointLight3D {
+                    shadow_resolution: 0,
+                    ..point_data
+                },
+                "light shadow resolution must be greater than zero",
+            ),
+        ] {
+            assert_eq!(
+                acacia_point_light3d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
+        let spot_data = encode_spot(&SpotLight::default());
+        for (invalid, message) in [
+            (
+                FfiSpotLight3D {
+                    inner_angle: 0.8,
+                    outer_angle: 0.5,
+                    ..spot_data
+                },
+                "spot light inner angle must not exceed outer angle",
+            ),
+            (
+                FfiSpotLight3D {
+                    outer_angle: std::f32::consts::PI + 0.1,
+                    ..spot_data
+                },
+                "spot light outer angle must be finite and between 0 and PI radians",
+            ),
+            (
+                FfiSpotLight3D {
+                    source_radius: f32::NAN,
+                    ..spot_data
+                },
+                "light source radius must be finite and non-negative",
+            ),
+        ] {
+            assert_eq!(
+                acacia_spot_light3d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
+        assert_eq!(
+            acacia_spot_light3d_set(entity.into(), None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "data: null pointer");
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.get_component::<DirectionalLight3D>(entity).as_deref(),
+                Some(&DirectionalLight3D::default())
+            );
+            assert_eq!(
+                world.get_component::<PointLight3D>(entity).as_deref(),
+                Some(&PointLight3D::default())
+            );
+            assert_eq!(
+                world.get_component::<SpotLight>(entity).as_deref(),
+                Some(&SpotLight::default())
             );
         });
+    })
+    .expect("no world is bound");
+}
 
-        enter_deferred();
-        begin_script_overlay();
+#[test]
+fn light_get_reports_a_missing_kind_a_null_out_a_dead_entity_and_no_world() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    let dead = world.spawn();
+    world.despawn(dead);
+    let mut out = encode_spot(&SpotLight::default());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_spot_light3d_get(entity.into(), Out::from(&mut out)),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(peek_last_error(), "entity has no SpotLight component");
+        assert_eq!(
+            acacia_spot_light3d_get(entity.into(), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(
+            acacia_spot_light3d_get(dead.into(), Out::from(&mut out)),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        acacia_spot_light3d_get(FfiEntity(1), Out::from(&mut out)),
+        StatusCode::InternalError
+    );
+}
 
-        let written = FfiLight {
-            light_type: FfiLightType::POINT,
-            color_r: 1.0,
-            color_g: 0.5,
-            color_b: 0.25,
+/// In a deferred callback a set is read back by the same callback and
+/// reaches the live component only at the flush.
+#[test]
+fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    world.add_component(entity, PointLight3D::default().with_intensity(1.0));
+    enter_world(&mut world, |scope| {
+        let written = FfiPointLight3D {
             intensity: 9.0,
             range: 20.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 0,
-            contact_shadows: 1,
-            angular_diameter: 0.53,
             source_radius: 0.3,
-            shadow_resolution: 128,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
+            ..encode_point(&PointLight3D::default())
         };
-        let status = acacia_light3d_set(entity, Some(&written));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light(entity);
-        assert_eq!(out.intensity, 9.0, "getter must read its own deferred write");
-        assert_eq!(out.range, 20.0);
-        assert_eq!(out.casts_shadows, written.casts_shadows);
-        assert_eq!(out.contact_shadows, written.contact_shadows);
-        assert_eq!(out.source_radius, written.source_radius);
-        assert_eq!(out.shadow_resolution, written.shadow_resolution);
-
-        // Live component is untouched (write was only deferred + overlaid).
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(acacia_point_light3d_set(entity.into(), Some(&written)), StatusCode::Ok);
+        assert_eq!(point(entity.into()), written, "getter must read its own deferred write");
         scope.with_mut(|world| {
-            let live = world.get_component::<acacia_light3d::PointLight3D>(e).unwrap();
+            let live = world.get_component::<PointLight3D>(entity).unwrap();
             assert_eq!(live.intensity(), 1.0, "live world must not be mutated");
         });
-
         end_script_overlay();
         exit_deferred();
-        let _ = acacia_scripting_ffi::domain_commands::take_domain_commands();
+        scope.with_mut(|world| {
+            assert_eq!(flush_core_commands(world), StatusCode::Ok);
+            let live = world.get_component::<PointLight3D>(entity).unwrap();
+            assert_eq!(live.intensity(), 9.0);
+            assert_eq!(live.range(), 20.0);
+            assert_eq!(live.source_radius(), 0.3);
+        });
     })
     .expect("no world is bound");
 }

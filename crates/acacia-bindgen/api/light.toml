@@ -9,23 +9,51 @@ public = true
 variants = ["None", "Primary", "Secondary"]
 
 [[types]]
-name = "LightType"
-namespace = "Acacia.Engine.Lighting3D"
-kind = "enum"
-repr = "u8"
-generate_ffi = true
-rust_module = "rendering3d"
-public = true
-variants = ["Directional", "Point", "Spot", "Rect", "Disc"]
-
-[[types]]
-name = "Light"
+name = "DirectionalLight3D"
 kind = "struct"
 generate_ffi = true
 rust_module = "rendering3d"
-csharp_name = "FfiLight"
+csharp_name = "FfiDirectionalLight3D"
+package = "acacia-rendering3d"
 fields = [
-    { name = "light_type", type = "LightType" },
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
+    { name = "angular_diameter", type = "f32" },
+    { name = "shadow_resolution", type = "u32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+    { name = "atmosphere_light", type = "AtmosphereLight" },
+]
+
+[[types]]
+name = "PointLight3D"
+kind = "struct"
+generate_ffi = true
+rust_module = "rendering3d"
+csharp_name = "FfiPointLight3D"
+package = "acacia-rendering3d"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
+    { name = "range", type = "f32" },
+    { name = "source_radius", type = "f32" },
+    { name = "shadow_resolution", type = "u32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+]
+
+[[types]]
+name = "SpotLight3D"
+kind = "struct"
+generate_ffi = true
+rust_module = "rendering3d"
+csharp_name = "FfiSpotLight3D"
+package = "acacia-rendering3d"
+fields = [
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
@@ -33,32 +61,185 @@ fields = [
     { name = "range", type = "f32" },
     { name = "inner_angle", type = "f32" },
     { name = "outer_angle", type = "f32" },
-    { name = "casts_shadows", type = "u8" },
-    { name = "contact_shadows", type = "u8" },
-    { name = "angular_diameter", type = "f32" },
     { name = "source_radius", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+]
+
+[[types]]
+name = "RectLight"
+kind = "struct"
+generate_ffi = true
+rust_module = "rendering3d"
+csharp_name = "FfiRectLight"
+package = "acacia-rendering3d"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
     { name = "size_x", type = "f32" },
     { name = "size_y", type = "f32" },
+    { name = "shadow_resolution", type = "u32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
+]
+
+[[types]]
+name = "DiscLight"
+kind = "struct"
+generate_ffi = true
+rust_module = "rendering3d"
+csharp_name = "FfiDiscLight"
+package = "acacia-rendering3d"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
-    { name = "luminance", type = "f32" },
-    { name = "atmosphere_light", type = "AtmosphereLight" },
+    { name = "shadow_resolution", type = "u32" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "contact_shadows", type = "u8" },
 ]
 
 [[functions]]
-name = "acacia_light3d_get"
+name = "acacia_directional_light3d_get"
+package = "acacia-rendering3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut Light" },
+    { name = "out", type = "*mut DirectionalLight3D" },
 ]
-doc = "Read the Light component from an entity."
+doc = "Read the DirectionalLight3D component from an entity."
 
 [[functions]]
-name = "acacia_light3d_set"
+name = "acacia_directional_light3d_set"
+package = "acacia-rendering3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Light" },
+    { name = "data", type = "*const DirectionalLight3D" },
 ]
-doc = "Write the Light component on an entity."
+doc = "Replace the DirectionalLight3D component an entity already has."
+
+[[functions]]
+name = "acacia_point_light3d_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut PointLight3D" },
+]
+doc = "Read the PointLight3D component from an entity."
+
+[[functions]]
+name = "acacia_point_light3d_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const PointLight3D" },
+]
+doc = "Replace the PointLight3D component an entity already has."
+
+[[functions]]
+name = "acacia_spot_light3d_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut SpotLight3D" },
+]
+doc = "Read the SpotLight component from an entity."
+
+[[functions]]
+name = "acacia_spot_light3d_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const SpotLight3D" },
+]
+doc = "Replace the SpotLight component an entity already has."
+
+[[functions]]
+name = "acacia_rect_light_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut RectLight" },
+]
+doc = "Read the RectLight component from an entity."
+
+[[functions]]
+name = "acacia_rect_light_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const RectLight" },
+]
+doc = "Replace the RectLight component an entity already has."
+
+[[functions]]
+name = "acacia_rect_light_get_luminance"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the luminance a RectLight derives from its power and size."
+
+[[functions]]
+name = "acacia_rect_light_get_range"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the range a RectLight derives from its power and size."
+
+[[functions]]
+name = "acacia_disc_light_get"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut DiscLight" },
+]
+doc = "Read the DiscLight component from an entity."
+
+[[functions]]
+name = "acacia_disc_light_set"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const DiscLight" },
+]
+doc = "Replace the DiscLight component an entity already has."
+
+[[functions]]
+name = "acacia_disc_light_get_luminance"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the luminance a DiscLight derives from its power and radius."
+
+[[functions]]
+name = "acacia_disc_light_get_range"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the range a DiscLight derives from its power and radius."

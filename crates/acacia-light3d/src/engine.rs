@@ -4,15 +4,15 @@
 use acacia_binary::BinaryError;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 use crate::area::{DiscLight, RectLight};
 use crate::bake_profile::LightingBakeProfile;
-use crate::components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight};
+use crate::components::{DirectionalLight3D, PointLight3D, SpotLight};
 use crate::lightmap_data::LightmapData;
-use crate::probe_volume::{ProbeVolume, ProbeVolumeMode};
+use crate::probe_volume::ProbeVolume;
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
-use crate::reflection::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
+use crate::reflection::ReflectionProbe;
 use crate::reflection_data::ReflectionProbeData;
 
 /// The `type` an `.acaciadata` file names to hold a [`LightingBakeProfile`].
@@ -87,8 +87,6 @@ pub fn request_reflection_probe_capture(world: &mut World, entity: Entity) -> bo
 /// Validation failure for a 3D light, reflection probe, or probe volume write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Light3DWriteError {
-    #[error("invalid LightType")]
-    InvalidLightType,
     #[error("{0} must be finite and in 0..=1")]
     ColorChannelOutOfRange(&'static str),
     #[error("{0} must be finite and non-negative")]
@@ -111,16 +109,6 @@ pub enum Light3DWriteError {
     InvalidReflectionProbe,
     #[error("invalid probe volume mode, size, spacing or blend distance")]
     InvalidProbeVolume,
-}
-
-/// Validated 3D light payload ready to apply to an entity.
-#[derive(Debug, Clone, PartialEq)]
-pub enum ValidatedLight3D {
-    Directional(DirectionalLight3D),
-    Point(PointLight3D),
-    Spot(SpotLight),
-    Rect(RectLight),
-    Disc(DiscLight),
 }
 
 fn check_unit(value: f32, field: &'static str) -> Result<f32, Light3DWriteError> {
@@ -165,225 +153,128 @@ fn check_shadow_resolution(shadow_resolution: u32) -> Result<u32, Light3DWriteEr
     Ok(shadow_resolution)
 }
 
-/// Validate a [`DirectionalLight3D`] payload.
-pub fn check_directional_light_3d(
-    atmosphere_light: AtmosphereLight,
-    color: Vec3,
-    intensity: f32,
-    casts_shadows: bool,
-    contact_shadows: bool,
-    angular_diameter: f32,
-    shadow_resolution: u32,
-) -> Result<ValidatedLight3D, Light3DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "light intensity")?;
-    let shadow_resolution = check_shadow_resolution(shadow_resolution)?;
-    let angular_diameter = check_non_negative(angular_diameter, "light angular diameter")?;
-    if angular_diameter > 180.0 {
+/// Check a replacement [`DirectionalLight3D`] for an existing component.
+pub fn check_replace_directional_light_3d(
+    _current: &DirectionalLight3D,
+    next: DirectionalLight3D,
+) -> Result<DirectionalLight3D, Light3DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "light intensity")?;
+    check_shadow_resolution(next.shadow_resolution)?;
+    if check_non_negative(next.angular_diameter, "light angular diameter")? > 180.0 {
         return Err(Light3DWriteError::AngularDiameterTooLarge);
     }
-    Ok(ValidatedLight3D::Directional(DirectionalLight3D {
-        atmosphere_light,
-        color,
-        intensity,
-        casts_shadows,
-        contact_shadows,
-        angular_diameter,
-        shadow_resolution,
-    }))
+    Ok(next)
 }
 
-/// Validate a [`PointLight3D`] payload.
-pub fn check_point_light_3d(
-    color: Vec3,
-    intensity: f32,
-    range: f32,
-    casts_shadows: bool,
-    contact_shadows: bool,
-    source_radius: f32,
-    shadow_resolution: u32,
-) -> Result<ValidatedLight3D, Light3DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "light intensity")?;
-    let shadow_resolution = check_shadow_resolution(shadow_resolution)?;
-    let source_radius = check_non_negative(source_radius, "light source radius")?;
-    let range = check_positive(range, "light range")?;
-    Ok(ValidatedLight3D::Point(PointLight3D {
-        color,
-        intensity,
-        range,
-        casts_shadows,
-        contact_shadows,
-        source_radius,
-        shadow_resolution,
-    }))
+/// Replace `target` with a validated [`DirectionalLight3D`].
+pub fn apply_replace_directional_light_3d(target: &mut DirectionalLight3D, validated: DirectionalLight3D) {
+    *target = validated;
 }
 
-/// Validate a [`SpotLight`] payload.
-#[allow(clippy::too_many_arguments)]
-pub fn check_spot_light(
-    color: Vec3,
-    intensity: f32,
-    range: f32,
-    inner_angle: f32,
-    outer_angle: f32,
-    casts_shadows: bool,
-    contact_shadows: bool,
-    source_radius: f32,
-    shadow_resolution: u32,
-) -> Result<ValidatedLight3D, Light3DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "light intensity")?;
-    let shadow_resolution = check_shadow_resolution(shadow_resolution)?;
-    let source_radius = check_non_negative(source_radius, "light source radius")?;
-    let range = check_positive(range, "light range")?;
-    let inner_angle = check_spot_angle(inner_angle, "spot light inner angle")?;
-    let outer_angle = check_spot_angle(outer_angle, "spot light outer angle")?;
+/// Check a replacement [`PointLight3D`] for an existing component.
+pub fn check_replace_point_light_3d(
+    _current: &PointLight3D,
+    next: PointLight3D,
+) -> Result<PointLight3D, Light3DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "light intensity")?;
+    check_shadow_resolution(next.shadow_resolution)?;
+    check_non_negative(next.source_radius, "light source radius")?;
+    check_positive(next.range, "light range")?;
+    Ok(next)
+}
+
+/// Replace `target` with a validated [`PointLight3D`].
+pub fn apply_replace_point_light_3d(target: &mut PointLight3D, validated: PointLight3D) {
+    *target = validated;
+}
+
+/// Check a replacement [`SpotLight`] for an existing component.
+pub fn check_replace_spot_light(_current: &SpotLight, next: SpotLight) -> Result<SpotLight, Light3DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "light intensity")?;
+    check_shadow_resolution(next.shadow_resolution)?;
+    check_non_negative(next.source_radius, "light source radius")?;
+    check_positive(next.range, "light range")?;
+    let inner_angle = check_spot_angle(next.inner_angle, "spot light inner angle")?;
+    let outer_angle = check_spot_angle(next.outer_angle, "spot light outer angle")?;
     if inner_angle > outer_angle {
         return Err(Light3DWriteError::InnerAngleExceedsOuter);
     }
-    Ok(ValidatedLight3D::Spot(SpotLight {
-        color,
-        intensity,
-        range,
-        inner_angle,
-        outer_angle,
-        casts_shadows,
-        contact_shadows,
-        source_radius,
-        shadow_resolution,
-    }))
+    Ok(next)
 }
 
-/// Validate a [`RectLight`] payload.
-pub fn check_rect_light(
-    color: Vec3,
-    intensity: f32,
-    size: Vec2,
-    casts_shadows: bool,
-    contact_shadows: bool,
-    source_radius: f32,
-    shadow_resolution: u32,
-) -> Result<ValidatedLight3D, Light3DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "light intensity")?;
-    let shadow_resolution = check_shadow_resolution(shadow_resolution)?;
-    check_non_negative(source_radius, "light source radius")?;
-    let size_x = check_positive(size.x, "rect light width")?;
-    let size_y = check_positive(size.y, "rect light height")?;
-    Ok(ValidatedLight3D::Rect(RectLight {
-        color,
-        intensity,
-        size: Vec2::new(size_x, size_y),
-        casts_shadows,
-        contact_shadows,
-        shadow_resolution,
-    }))
+/// Replace `target` with a validated [`SpotLight`].
+pub fn apply_replace_spot_light(target: &mut SpotLight, validated: SpotLight) {
+    *target = validated;
 }
 
-/// Validate a [`DiscLight`] payload.
-pub fn check_disc_light(
-    color: Vec3,
-    intensity: f32,
-    radius: f32,
-    casts_shadows: bool,
-    contact_shadows: bool,
-    source_radius: f32,
-    shadow_resolution: u32,
-) -> Result<ValidatedLight3D, Light3DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "light intensity")?;
-    let shadow_resolution = check_shadow_resolution(shadow_resolution)?;
-    check_non_negative(source_radius, "light source radius")?;
-    let radius = check_positive(radius, "disc light radius")?;
-    Ok(ValidatedLight3D::Disc(DiscLight {
-        color,
-        intensity,
-        radius,
-        casts_shadows,
-        contact_shadows,
-        shadow_resolution,
-    }))
+/// Check a replacement [`RectLight`] for an existing component.
+pub fn check_replace_rect_light(_current: &RectLight, next: RectLight) -> Result<RectLight, Light3DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "light intensity")?;
+    check_shadow_resolution(next.shadow_resolution)?;
+    check_positive(next.size.x, "rect light width")?;
+    check_positive(next.size.y, "rect light height")?;
+    Ok(next)
 }
 
-/// Apply a validated 3D light component to `entity`.
-pub fn apply_light_3d(world: &mut World, entity: Entity, light: ValidatedLight3D) {
-    match light {
-        ValidatedLight3D::Directional(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight3D::Point(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight3D::Spot(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight3D::Rect(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight3D::Disc(component) => {
-            world.add_component(entity, component);
-        }
-    }
+/// Replace `target` with a validated [`RectLight`].
+pub fn apply_replace_rect_light(target: &mut RectLight, validated: RectLight) {
+    *target = validated;
 }
 
-/// Validate a [`ReflectionProbe`] payload.
-#[allow(clippy::too_many_arguments)]
-pub fn check_reflection_probe(
-    mode: ReflectionProbeMode,
-    update: ReflectionProbeUpdate,
-    time_sliced: bool,
-    influence: ReflectionProbeInfluence,
-    center: Vec3,
-    size: Vec3,
-    radius: f32,
-    blend_distance: f32,
-    box_projection: bool,
-    importance: i32,
-    culling_mask: u32,
+/// Check a replacement [`DiscLight`] for an existing component.
+pub fn check_replace_disc_light(_current: &DiscLight, next: DiscLight) -> Result<DiscLight, Light3DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "light intensity")?;
+    check_shadow_resolution(next.shadow_resolution)?;
+    check_positive(next.radius, "disc light radius")?;
+    Ok(next)
+}
+
+/// Replace `target` with a validated [`DiscLight`].
+pub fn apply_replace_disc_light(target: &mut DiscLight, validated: DiscLight) {
+    *target = validated;
+}
+
+/// Check a replacement [`ReflectionProbe`] for an existing component.
+pub fn check_replace_reflection_probe(
+    _current: &ReflectionProbe,
+    next: ReflectionProbe,
 ) -> Result<ReflectionProbe, Light3DWriteError> {
-    if !center.is_finite()
-        || !size.is_finite()
-        || size.min_element() <= 0.0
-        || !radius.is_finite()
-        || radius <= 0.0
-        || !blend_distance.is_finite()
-        || blend_distance < 0.0
+    if !next.center.is_finite()
+        || !next.size.is_finite()
+        || next.size.min_element() <= 0.0
+        || !next.radius.is_finite()
+        || next.radius <= 0.0
+        || !next.blend_distance.is_finite()
+        || next.blend_distance < 0.0
     {
         return Err(Light3DWriteError::InvalidReflectionProbe);
     }
-    Ok(ReflectionProbe {
-        mode,
-        update,
-        time_sliced,
-        influence,
-        center,
-        size,
-        radius,
-        blend_distance,
-        box_projection,
-        importance,
-        culling_mask,
-    })
+    Ok(next)
 }
 
-/// Validate a [`ProbeVolume`] payload.
-pub fn check_probe_volume(
-    mode: ProbeVolumeMode,
-    size: Vec3,
-    spacing: f32,
-    blend_distance: f32,
-    priority: i32,
-) -> Result<ProbeVolume, Light3DWriteError> {
-    let volume = ProbeVolume {
-        mode,
-        size,
-        spacing,
-        blend_distance,
-        priority,
-    };
-    if !volume.is_valid() {
+/// Replace `target` with a validated [`ReflectionProbe`].
+pub fn apply_replace_reflection_probe(target: &mut ReflectionProbe, validated: ReflectionProbe) {
+    *target = validated;
+}
+
+/// Check a replacement [`ProbeVolume`] for an existing component.
+pub fn check_replace_probe_volume(_current: &ProbeVolume, next: ProbeVolume) -> Result<ProbeVolume, Light3DWriteError> {
+    if !next.is_valid() {
         return Err(Light3DWriteError::InvalidProbeVolume);
     }
-    Ok(volume)
+    Ok(next)
 }
+
+/// Replace `target` with a validated [`ProbeVolume`].
+pub fn apply_replace_probe_volume(target: &mut ProbeVolume, validated: ProbeVolume) {
+    *target = validated;
+}
+
+#[cfg(test)]
+#[path = "tests/engine.rs"]
+mod tests;

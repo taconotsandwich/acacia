@@ -1935,9 +1935,40 @@ internal struct FfiJoint2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiLight
+internal struct FfiDirectionalLight3D
 {
-    public LightType LightType;
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+    public float AngularDiameter;
+    public uint ShadowResolution;
+    public byte CastsShadows;
+    public byte ContactShadows;
+    public AtmosphereLight AtmosphereLight;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPointLight3D
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+    public float Range;
+    public float SourceRadius;
+    public uint ShadowResolution;
+    public byte CastsShadows;
+    public byte ContactShadows;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSpotLight3D
+{
     public float ColorR;
     public float ColorG;
     public float ColorB;
@@ -1945,16 +1976,41 @@ internal struct FfiLight
     public float Range;
     public float InnerAngle;
     public float OuterAngle;
-    public byte CastsShadows;
-    public byte ContactShadows;
-    public float AngularDiameter;
     public float SourceRadius;
     public uint ShadowResolution;
+    public byte CastsShadows;
+    public byte ContactShadows;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRectLight
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
     public float SizeX;
     public float SizeY;
+    public uint ShadowResolution;
+    public byte CastsShadows;
+    public byte ContactShadows;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiDiscLight
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
     public float Radius;
-    public float Luminance;
-    public AtmosphereLight AtmosphereLight;
+    public uint ShadowResolution;
+    public byte CastsShadows;
+    public byte ContactShadows;
 }
 
 #endif

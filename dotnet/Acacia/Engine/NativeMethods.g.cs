@@ -27571,49 +27571,337 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the Light component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light3d_get")]
+    /// <summary>Read the DirectionalLight3D component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_directional_light3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_light3d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_directional_light3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_light3d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_directional_light3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_light3d_get_native(entity, @out);
+            return acacia_directional_light3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_light3d_get_native(entity, @out);
+            return acacia_directional_light3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light3d_get", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_directional_light3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Write the Light component on an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light3d_set")]
+    /// <summary>Replace the DirectionalLight3D component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_directional_light3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_light3d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_directional_light3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_light3d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_directional_light3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_light3d_set_native(entity, data);
+            return acacia_directional_light3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_light3d_set_native(entity, data);
+            return acacia_directional_light3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light3d_set", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_directional_light3d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the PointLight3D component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_point_light3d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_point_light3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_point_light3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_point_light3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_point_light3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_point_light3d_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Replace the PointLight3D component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_point_light3d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_point_light3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_point_light3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_point_light3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_point_light3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_point_light3d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the SpotLight component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light3d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spot_light3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_spot_light3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spot_light3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spot_light3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_spot_light3d_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Replace the SpotLight component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light3d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spot_light3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_spot_light3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spot_light3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spot_light3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_spot_light3d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the RectLight component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rect_light_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_rect_light_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rect_light_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rect_light_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rect_light_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_rect_light_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Replace the RectLight component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rect_light_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_rect_light_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_rect_light_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rect_light_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rect_light_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_rect_light_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the luminance a RectLight derives from its power and size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rect_light_get_luminance")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_rect_light_get_luminance_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rect_light_get_luminance(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rect_light_get_luminance_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rect_light_get_luminance_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_rect_light_get_luminance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the range a RectLight derives from its power and size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rect_light_get_range")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_rect_light_get_range_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rect_light_get_range(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rect_light_get_range_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rect_light_get_range_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_rect_light_get_range", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the DiscLight component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_disc_light_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_disc_light_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_disc_light_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_disc_light_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_disc_light_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_disc_light_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Replace the DiscLight component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_disc_light_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_disc_light_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_disc_light_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_disc_light_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_disc_light_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_disc_light_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the luminance a DiscLight derives from its power and radius.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_disc_light_get_luminance")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_disc_light_get_luminance_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_disc_light_get_luminance(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_disc_light_get_luminance_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_disc_light_get_luminance_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_disc_light_get_luminance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the range a DiscLight derives from its power and radius.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_disc_light_get_range")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_disc_light_get_range_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_disc_light_get_range(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_disc_light_get_range_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_disc_light_get_range_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_disc_light_get_range", __ffiStart);
         }
     }
 

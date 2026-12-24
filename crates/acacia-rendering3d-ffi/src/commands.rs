@@ -1,5 +1,4 @@
 use crate::camera::FfiCamera3D;
-use crate::ffi_types::FfiLight;
 use crate::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer};
 use acacia_core::Entity;
 
@@ -18,7 +17,6 @@ pub enum Render3dCommand {
     AddCameraOverlay { entity: Entity, overlay: Entity },
     RemoveCameraOverlay { entity: Entity, overlay: Entity },
     ClearCameraOverlayStack { entity: Entity },
-    SetLight { entity: Entity, data: FfiLight },
     SetMeshRenderer { entity: Entity, data: FfiMeshRenderer },
     SetMeshFilter { entity: Entity, data: FfiMeshFilter },
     SetBillboardRenderer { entity: Entity, data: FfiBillboardRenderer },

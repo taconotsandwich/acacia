@@ -151,8 +151,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "ExposureMode"
         | "ExposureMetering"
         | "FfiCamera3D"
-        | "LightType"
-        | "FfiLight"
         | "FfiMeshFilter"
         | "FfiMeshRenderer"
         | "GlobalIllumination"
