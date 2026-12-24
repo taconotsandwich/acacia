@@ -13,6 +13,7 @@ use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode
 
 mod commands;
 mod render_only;
+mod window_demand;
 
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {

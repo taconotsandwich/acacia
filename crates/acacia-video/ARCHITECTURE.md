@@ -54,10 +54,10 @@ Package: `acacia-video`. Zone: runtime.
 3. `StreamState::for_clip` reserves a `DecodeLease`, then
    `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
    a worker thread behind bounded channels.
-4. `video_ui_bind_pump` (in `UIDynamicFramePumps`) hands changed planar or
-   GPU NV12 frames to acacia-ui-paint, which converts them in
-   `shaders/ui/ui_image.wgsl` (`PLANAR_YUV` / `NV12_YUV`). `flush_video_events`
-   copies events into `Events<VideoEvent>` and the `EngineEventQueue`.
+4. `video_ui_bind_pump` (in `UIDynamicFramePumps`) hands changed planar or GPU
+   NV12 frames to acacia-ui-paint (`shaders/ui/ui_image.wgsl`); the update asks
+   `FrameDemand` for the windows that show them. `flush_video_events` copies
+   events into `Events<VideoEvent>` and the `EngineEventQueue`.
 
 Choosing a decoder: `default_registry` is built once per process from
 the backends passed to `install_backends`, in that order, then

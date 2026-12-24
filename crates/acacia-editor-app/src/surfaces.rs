@@ -1,4 +1,6 @@
-use acacia_app::App;
+use std::collections::BTreeSet;
+
+use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
@@ -12,7 +14,7 @@ use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFramePumps, UIDynamicFrameSink, UIDynamicImageSources,
     UIDynamicSourceFormat, UIDynamicSourceId,
 };
-use acacia_window::Windows;
+use acacia_window::{WindowId, Windows};
 
 struct ImageFrame {
     kind: SurfaceKind,
@@ -71,6 +73,9 @@ struct SurfaceFrames {
     /// samples where it draws them.
     textures: Vec<TextureFrame>,
     active: Vec<(SurfaceKind, UIDynamicSourceId)>,
+    /// The surfaces given a new picture since their windows were last asked
+    /// for. The UI is told nothing of new pixels in a picture it shows.
+    renewed: Vec<SurfaceKind>,
 }
 impl Resource for SurfaceFrames {}
 
@@ -207,6 +212,11 @@ fn tick(world: &mut World) {
             sources.register(id, *format);
         }
     }
+    let windows = world.resource_mut::<SurfaceFrames>().take_renewed_windows();
+    let demand = world.resource::<FrameDemand>();
+    for window in windows {
+        demand.request_window_render(window.0);
+    }
 }
 
 fn attach(
@@ -236,6 +246,14 @@ fn attach(
 }
 
 impl SurfaceFrames {
+    /// The windows that show a surface given a new picture since this was
+    /// last asked.
+    fn take_renewed_windows(&mut self) -> BTreeSet<WindowId> {
+        let renewed = std::mem::take(&mut self.renewed);
+        let shows_new = self.active.iter().filter(|(kind, _)| renewed.contains(kind));
+        shows_new.map(|(_, source)| source.window).collect()
+    }
+
     fn receive(&mut self, kind: SurfaceKind, overlay: Option<SurfaceKind>, surface: Option<PublishedSurface>) {
         let Some(surface) = surface else { return };
         let Some(frames) = self.sources.frames(kind) else {
@@ -253,6 +271,7 @@ impl SurfaceFrames {
         frames: acacia_gpu::TextureConsumer,
     ) {
         self.revision += 1;
+        self.renewed.push(kind);
         let (width, height) = (surface.width, surface.height);
         self.replace(kind, width, height, None);
         self.textures.push(TextureFrame {
@@ -304,6 +323,7 @@ impl SurfaceFrames {
     /// Show an image as it is, with nothing drawn over it.
     fn still(&mut self, kind: SurfaceKind, overlay: SurfaceKind, image: &image::RgbaImage) {
         self.revision += 1;
+        self.renewed.push(kind);
         let (width, height) = image.dimensions();
         self.replace(kind, width, height, Some(image.as_raw().clone()));
         self.replace(overlay, width, height, None);
@@ -351,6 +371,7 @@ fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         images,
         textures,
         active,
+        renewed: _,
     } = &mut *frames;
     for (kind, source) in active.iter() {
         if let Some(published) = textures.iter_mut().find(|texture| texture.kind == *kind) {

@@ -73,7 +73,7 @@ Package: `acacia-editor`. Zone: tooling.
 1. The session lives on the session thread; the app holds a `SessionHandle` and stops the thread
    in a shutdown hook.
 2. The editor draws only when something changed: the session thread wakes it through the
-   `FrameDemand` waker.
+   `FrameDemand` waker, and `surfaces` asks for the windows that show a new picture.
 3. Viewports render on the device the window presents with, so the UI
    samples their frames without leaving the GPU. An editor that links no
    World View, or opens a project without `acacia-rendering`, registers

@@ -78,7 +78,7 @@ use geometry::{
 use nine_slice::build_nine_slice;
 use outline::push_outline;
 use selection::push_selection_highlight;
-pub use system::ui_paint_system;
+pub use system::{changed_windows, ui_paint_system};
 
 #[cfg(test)]
 #[path = "tests/lib/border_geometry_tests/mod.rs"]

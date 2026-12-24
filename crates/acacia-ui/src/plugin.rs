@@ -1,5 +1,5 @@
-use acacia_app::{App, Plugin};
-use acacia_ecs::Phase;
+use acacia_app::{App, FrameDemand, FrameRenderMode, Plugin};
+use acacia_ecs::{Phase, World};
 use acacia_loader::AssetServer;
 use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_paint::{
@@ -288,6 +288,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // canvas still moving asks for the frame that moves it further.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_motion_frame_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_event_dispatch_system);
+    // Nothing after this changes what a canvas shows, so the windows this
+    // update changed are asked for here and the others are not drawn again.
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_window_demand_system);
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, TWEEN_LATE_ADVANCE_SET);
     app.schedule
@@ -346,6 +349,20 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     install_authored_feature_constructors(&mut app.world);
 
     insert_ui_features(&mut app.world, overlay_target);
+}
+
+/// Ask an on-demand host for the windows whose canvases this update changed.
+fn ui_window_demand_system(world: &mut World) {
+    let Some(demand) = world.get_resource::<FrameDemand>().map(|demand| demand.clone()) else {
+        return;
+    };
+    // A host that draws every frame draws every window of it.
+    if demand.render_mode() == FrameRenderMode::Continuous {
+        return;
+    }
+    for window in acacia_ui_draw::changed_windows(world) {
+        demand.request_window_render(window.0);
+    }
 }
 
 #[cfg(test)]

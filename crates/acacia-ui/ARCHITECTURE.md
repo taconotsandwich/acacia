@@ -50,7 +50,8 @@ Package: `acacia-ui`. Zone: runtime.
 3. `LateUpdate`: style, layout (`UIPromptSync` refreshes prompts on
    materialized virtual rows), shaping, popup placement, context claims and
    cursor sync, then semantics, the accessibility publish and motion
-   requests.
+   requests. Last, a host that draws on demand is asked for the windows
+   whose canvases differ from what the last paint drew.
 4. `PreRender`: surface layout, element images and `ui_paint_system`.
 5. Per render output: `ui_gpu_upload_system` through
    `RenderOutputPreparers`, against that output's physical grid.

@@ -19,12 +19,33 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// Every pass a paint follows, then the paint.
 fn frame(world: &mut World) {
+    update(world);
+    paint(world);
+}
+
+/// Every pass a paint follows.
+fn update(world: &mut World) {
     ui_frame_context_system(world);
     ui_style_resolution_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);
     ui_semantics_system(world);
+}
+
+/// The paint. The primary window is named as changed before it exactly when
+/// it draws otherwise than the last one.
+fn paint(world: &mut World) {
+    let named = !changed_windows(world).is_empty();
+    let before = drawn(world);
     ui_paint_system(world);
+    assert_eq!(named, drawn(world) != before);
+}
+
+/// What a paint leaves behind: where its batches are, how many, and the entry
+/// of each canvas.
+fn drawn(world: &World) -> (usize, usize, Vec<UICanvasDrawEntry>) {
+    let entries = world.resource::<UIOverlayDrawList>().entries.clone();
+    (batches_at(world), world.resource::<UIDrawList>().batches.len(), entries)
 }
 
 /// [`frame`] for a world whose canvases are `UICanvas` components.
@@ -254,7 +275,7 @@ fn a_derived_text_shaped_a_frame_after_its_mark_is_drawn_by_that_frame() {
     // without shaping it and the next one both shapes and draws it.
     derive(&mut world, "xyz");
     ui_semantics_system(&mut world);
-    ui_paint_system(&mut world);
+    paint(&mut world);
     frame(&mut world);
 
     assert_eq!(glyphs(&world), 3);
@@ -364,7 +385,7 @@ fn a_mark_on_an_element_is_painted_whichever_way_it_was_made() {
     settle_with(&mut world, frame);
     let built = batches_at(&world);
     flag(&mut world, DirtyFlags::SEMANTICS_DIRTY);
-    ui_paint_system(&mut world);
+    paint(&mut world);
     assert_ne!(batches_at(&world), built);
 }
 
@@ -391,4 +412,93 @@ fn a_frame_that_changes_nothing_leaves_a_mounted_canvas_where_it_was_drawn() {
 
     assert_eq!(batches_at(&world), built);
     assert_eq!(layers(&world), drawn_in);
+}
+
+/// [`paint_world`] with a second window beside the primary one.
+fn two_window_world() -> World {
+    let mut world = paint_world();
+    let mut windows = acacia_window::Windows::from_primary(world.resource::<WindowState>().clone());
+    windows.insert(WindowState {
+        id: SECOND_WINDOW,
+        ..world.resource::<WindowState>().clone()
+    });
+    world.insert_resource(windows);
+    world
+}
+
+/// A canvas of [`BOX_DOC`] on each window of [`two_window_world`], the primary
+/// window's first.
+fn canvas_on_each_window() -> (World, [Entity; 2]) {
+    let mut world = two_window_world();
+    let canvases = [PRIMARY_WINDOW_ID, SECOND_WINDOW].map(|window| {
+        let canvas = world.spawn();
+        world.add_component(canvas, overlay(BOX_DOC).with_target_window(window));
+        canvas
+    });
+    settle_with(&mut world, synced_frame);
+    (world, canvases)
+}
+
+/// The windows the passes before a paint leave changed, and the paint.
+fn windows_of_the_next_frame(world: &mut World) -> Vec<acacia_window::WindowId> {
+    ui_canvas_sync_system(world);
+    update(world);
+    let changed = changed_windows(world).into_iter().collect();
+    ui_paint_system(world);
+    assert!(changed_windows(world).is_empty(), "the paint drew them all");
+    changed
+}
+
+#[test]
+fn a_change_on_one_window_names_that_window_alone() {
+    let (mut world, canvases) = canvas_on_each_window();
+    assert_eq!(windows_of_the_next_frame(&mut world), []);
+
+    for (canvas, window) in canvases.into_iter().zip([PRIMARY_WINDOW_ID, SECOND_WINDOW]) {
+        let node = node_index(&world, canvas, "#box");
+        carry(&mut world, node, Some(0.5));
+        assert_eq!(windows_of_the_next_frame(&mut world), [window]);
+    }
+}
+
+#[test]
+fn a_canvas_that_changes_windows_names_the_one_it_left_and_the_one_it_is_on() {
+    let (mut world, [_, moved]) = canvas_on_each_window();
+
+    world
+        .get_component_mut::<UICanvas>(moved)
+        .expect("the canvas is a component")
+        .set_target_window(PRIMARY_WINDOW_ID);
+    assert_eq!(
+        windows_of_the_next_frame(&mut world),
+        [PRIMARY_WINDOW_ID, SECOND_WINDOW]
+    );
+
+    world.despawn(moved);
+    assert_eq!(windows_of_the_next_frame(&mut world), [PRIMARY_WINDOW_ID]);
+}
+
+#[test]
+fn a_canvas_drawn_inside_another_names_the_window_of_its_host() {
+    let mut world = two_window_world();
+    let host = world.spawn();
+    world.add_component(host, overlay(HOST_DOC).with_target_window(SECOND_WINDOW));
+    synced_frame(&mut world);
+    let child = mount_child(&mut world, host);
+    settle_with(&mut world, synced_frame);
+
+    let root = world.resource::<UIDocumentStore>().get(child).unwrap().root();
+    world
+        .get_component_mut::<UILayoutState>(root)
+        .expect("the element is laid out")
+        .dirty
+        .insert(DirtyFlags::PAINT_DIRTY);
+
+    assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
+}
+
+#[test]
+fn a_world_with_no_canvas_names_no_window() {
+    assert!(changed_windows(&World::new()).is_empty());
+    assert!(changed_windows(&paint_world()).is_empty());
 }

@@ -1,12 +1,15 @@
+use std::collections::BTreeSet;
+
 use super::*;
 use acacia_ecs::{ComponentView, Resource};
-use acacia_ui_mount::UIComputedStyle;
 use acacia_ui_mount::canvas::{RenderMode, UICanvasMount};
 use acacia_ui_mount::components::UILayoutState;
 use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::presentation::{UIPlacementMark, presentation_placement_mark};
 use acacia_ui_mount::systems::UIFrameContext;
 use acacia_ui_mount::systems::mount::MountPlacement;
+use acacia_ui_mount::{UIComputedStyle, UIElementImages};
+use acacia_window::WindowId;
 
 // ---------------------------------------------------------------------------
 // Paint: depth-first traversal with borders and overflow clipping
@@ -15,9 +18,7 @@ use acacia_ui_mount::systems::mount::MountPlacement;
 pub fn ui_paint_system(world: &mut World) {
     // Editor-only selection highlight. Read (and copy out) before any mutable
     // world borrow below; absent for shipped games, so this is a no-op for them.
-    let selection_highlight = world
-        .get_resource::<UIDebugHighlight>()
-        .and_then(|highlight| highlight.rect.map(|rect| (rect, highlight.color, highlight.thickness)));
+    let selection_highlight = selection_highlight(world);
     // The image masks `hit-test-alpha` reads are asked for here and built by
     // the upload, so they outlive a frame.
     if !world.resources().contains::<acacia_ui_paint::UIImageCoverage>() {
@@ -102,13 +103,14 @@ pub fn ui_paint_system(world: &mut World) {
     // same batches, so they stay where they are. Each canvas's entry is still
     // written from the canvas, whose own settings mark no element.
     let drawn_from = DrawnFrom::read(world, &store, selection_highlight);
-    let batches_kept = draw_list
-        .as_deref()
-        .is_none_or(|list| list.batches.len() == painted.batches);
-    if batches_kept && painted.drawn_from.as_ref() == Some(&drawn_from) && painted.settled(world) {
+    if painted.is_held_by(draw_list.as_deref())
+        && painted.drawn_from.as_ref() == Some(&drawn_from)
+        && painted.settled(world)
+    {
         let windows = store.iter().filter(|(_, state)| state.mount.is_none());
-        for ((&entity, state), &span) in windows.zip(&painted.spans) {
-            entries.push(state.render_mode, canvas_entry(entity, state, &frame_context, span));
+        for ((&entity, state), canvas) in windows.zip(&mut painted.canvases) {
+            canvas.entry = canvas_entry(entity, state, &frame_context, canvas.span);
+            entries.push(state.render_mode, canvas.entry.clone());
         }
         entries.sort();
         return;
@@ -126,11 +128,10 @@ pub fn ui_paint_system(world: &mut World) {
     // was measured against. Canvases on different windows are measured against
     // different surfaces, so none of them can share one.
     let mut next_view_index = 0u32;
-    let mut painted_roots = Vec::with_capacity(windows.len());
-    let mut spans = Vec::with_capacity(windows.len());
+    let mut canvases = Vec::with_capacity(windows.len());
 
     for (entity, state) in windows {
-        painted_roots.push(state.root());
+        let mut roots = vec![state.root()];
         overlay_builder.begin_canvas(acacia_ui_paint::UIDrawEntryId {
             entity,
             view_index: next_view_index,
@@ -141,14 +142,7 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.push_layer(0.0, Vec::new());
         }
 
-        super::mount::paint_canvas(
-            &views,
-            entity,
-            state,
-            &mut mounts,
-            &mut overlay_builder,
-            &mut painted_roots,
-        );
+        super::mount::paint_canvas(&views, entity, state, &mut mounts, &mut overlay_builder, &mut roots);
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform
@@ -173,8 +167,14 @@ pub fn ui_paint_system(world: &mut World) {
             batch_count: overlay_builder.batch_len() - batch_start,
         };
         next_view_index = next_view_index.saturating_add(span.view_count);
-        entries.push(state.render_mode, canvas_entry(entity, state, &frame_context, span));
-        spans.push(span);
+        let entry = canvas_entry(entity, state, &frame_context, span);
+        entries.push(state.render_mode, entry.clone());
+        canvases.push(PaintedCanvas {
+            entry,
+            span,
+            roots,
+            carried: Vec::new(),
+        });
     }
     drop(mounts);
     drop(views);
@@ -188,24 +188,84 @@ pub fn ui_paint_system(world: &mut World) {
 
     // The elements show what this paint drew: none of them waits for a paint,
     // and the opacities read here are the ones it drew with.
-    let mut carried = Vec::new();
     {
         let mut layouts = world.component_view_mut::<UILayoutState>();
         let styles = world.component_view::<UIComputedStyle>();
-        all_painted(world, &painted_roots, |node| {
-            if let Some(mut layout) = layouts.get_mut(node)
-                && layout.dirty.contains(DirtyFlags::PAINT_DIRTY)
-            {
-                layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
-            }
-            carried.extend(carried_opacity(&styles, node));
-            true
-        });
+        for PaintedCanvas { roots, carried, .. } in &mut canvases {
+            all_painted(world, roots, |node| {
+                if let Some(mut layout) = layouts.get_mut(node)
+                    && layout.dirty.contains(DirtyFlags::PAINT_DIRTY)
+                {
+                    layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
+                }
+                carried.extend(carried_opacity(&styles, node));
+                true
+            });
+        }
     }
     painted.drawn_from = Some(drawn_from);
-    painted.spans = spans;
-    painted.roots = painted_roots;
-    painted.carried = carried;
+    painted.canvases = canvases;
+}
+
+/// The windows on which the next paint would draw something other than the
+/// last one drew, asked once an update has settled every canvas.
+///
+/// The pixels behind an image are not looked at: whoever writes them says so.
+/// An element shown a texture is the exception, which nothing is told about,
+/// so a window that shows one is always among them.
+pub fn changed_windows(world: &World) -> BTreeSet<WindowId> {
+    let mut changed = BTreeSet::new();
+    let painted = world.get_resource::<Painted>();
+    let drawn = painted.as_deref().and_then(|painted| painted.drawn_from.as_ref());
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
+        changed.extend(drawn.iter().flat_map(|drawn| drawn.windows()));
+        return changed;
+    };
+    let now = DrawnFrom::read(world, &store, selection_highlight(world));
+    let list = world.get_resource::<UIDrawList>();
+    let Some((painted, drawn)) = painted
+        .as_deref()
+        .filter(|painted| painted.is_held_by(list.as_deref()))
+        .zip(drawn)
+    else {
+        changed.extend(now.windows());
+        return changed;
+    };
+    if now.highlight != drawn.highlight {
+        changed.extend(now.windows().chain(drawn.windows()));
+    }
+    // A canvas that differs shows on the window it is on now, and leaves the
+    // one it was drawn on.
+    let left = |of: &DrawnFrom, than: &DrawnFrom| -> Vec<WindowId> {
+        let differs = of.canvases.iter().filter(|canvas| !than.canvases.contains(canvas));
+        differs.map(|canvas| canvas.window).collect()
+    };
+    changed.extend(left(&now, drawn));
+    changed.extend(left(drawn, &now));
+    let frame_context = ui_frame_context(world);
+    let layouts = world.component_view::<UILayoutState>();
+    let styles = world.component_view::<UIComputedStyle>();
+    for canvas in &painted.canvases {
+        let entity = canvas.entry.entity;
+        let same_entry = store
+            .get(entity)
+            .is_some_and(|state| canvas_entry(entity, state, &frame_context, canvas.span) == canvas.entry);
+        if !same_entry || !canvas.settled(world, &layouts, &styles) {
+            changed.insert(canvas.entry.target_window);
+        }
+    }
+    if let Some(images) = world.get_resource::<UIElementImages>() {
+        let shown_by = images.canvases().filter_map(|canvas| store.get(canvas));
+        changed.extend(shown_by.map(|state| state.target_window));
+    }
+    changed
+}
+
+/// The outline the editor asks for, absent in a shipped game.
+fn selection_highlight(world: &World) -> Option<([f32; 4], Color, f32)> {
+    world
+        .get_resource::<UIDebugHighlight>()
+        .and_then(|highlight| highlight.rect.map(|rect| (rect, highlight.color, highlight.thickness)))
 }
 
 /// The views a window canvas owns and the batches it drew, in the frame's
@@ -298,29 +358,55 @@ impl EntryLists<'_> {
 struct Painted {
     /// `None` until a paint has drawn.
     drawn_from: Option<DrawnFrom>,
-    /// The span of each window canvas, in the order the store holds them.
-    spans: Vec<Span>,
-    /// The root of every canvas it walked.
+    /// The window canvases, in the order the store holds them.
+    canvases: Vec<PaintedCanvas>,
+    /// How many batches it left in the draw list.
+    batches: usize,
+}
+
+/// One window canvas as the last paint drew it.
+struct PaintedCanvas {
+    entry: UICanvasDrawEntry,
+    span: Span,
+    /// Its root, and the root of every canvas drawn as part of it.
     roots: Vec<Entity>,
     /// The opacity the compositor carried for each element that had one, in
     /// the order [`all_painted`] visits them.
     carried: Vec<(Entity, u32)>,
-    /// How many batches it left in the draw list.
-    batches: usize,
 }
 
 impl Resource for Painted {}
 
 impl Painted {
+    /// Whether `list` still holds the batches the paint left there: another
+    /// list put in its place holds none of them.
+    fn is_held_by(&self, list: Option<&UIDrawList>) -> bool {
+        list.is_none_or(|list| list.batches.len() == self.batches)
+    }
+
+    /// Whether every canvas is [settled](PaintedCanvas::settled).
+    fn settled(&self, world: &World) -> bool {
+        let layouts = world.component_view::<UILayoutState>();
+        let styles = world.component_view::<UIComputedStyle>();
+        self.canvases
+            .iter()
+            .all(|canvas| canvas.settled(world, &layouts, &styles))
+    }
+}
+
+impl PaintedCanvas {
     /// Whether every element the paint walked is as it drew it: none waits
     /// for a paint, none was marked since its canvas's semantic tree was
     /// derived, and the compositor carries the opacities it drew with.
     ///
     /// A mark made before the tree was derived moved the canvas's revision,
     /// which [`DrawnFrom`] holds.
-    fn settled(&self, world: &World) -> bool {
-        let layouts = world.component_view::<UILayoutState>();
-        let styles = world.component_view::<UIComputedStyle>();
+    fn settled(
+        &self,
+        world: &World,
+        layouts: &ComponentView<'_, UILayoutState>,
+        styles: &ComponentView<'_, UIComputedStyle>,
+    ) -> bool {
         let mut carried = self.carried.iter();
         let unmarked = all_painted(world, &self.roots, |node| {
             let marked = layouts.get(node).is_some_and(|layout| {
@@ -328,7 +414,7 @@ impl Painted {
                     .dirty
                     .intersects(DirtyFlags::PAINT_DIRTY | DirtyFlags::SEMANTICS_DIRTY)
             });
-            !marked && carried_opacity(&styles, node).is_none_or(|now| carried.next() == Some(&now))
+            !marked && carried_opacity(styles, node).is_none_or(|now| carried.next() == Some(&now))
         });
         unmarked && carried.next().is_none()
     }
@@ -369,6 +455,8 @@ struct DrawnFrom {
 #[derive(PartialEq)]
 struct CanvasDrawnFrom {
     canvas: Entity,
+    /// The window it is drawn on.
+    window: WindowId,
     /// Moves when an element of the canvas was marked before its semantic
     /// tree was derived, a box of it came out different, the canvas sits
     /// elsewhere on its window or it mounts another document.
@@ -386,6 +474,7 @@ impl DrawnFrom {
             .iter()
             .map(|(&canvas, state)| CanvasDrawnFrom {
                 canvas,
+                window: state.target_window,
                 mark: presentation_placement_mark(world, state),
                 surface: state.render_mode != RenderMode::ScreenSpaceOverlay,
                 mount: state.mount.map(|mount| (mount.target, mount.placement)),
@@ -393,5 +482,9 @@ impl DrawnFrom {
             })
             .collect();
         Self { highlight, canvases }
+    }
+
+    fn windows(&self) -> impl Iterator<Item = WindowId> + '_ {
+        self.canvases.iter().map(|canvas| canvas.window)
     }
 }

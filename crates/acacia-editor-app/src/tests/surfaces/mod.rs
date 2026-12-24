@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use acacia_editor_host::viewport_contract::AuthoringOverlay;
 use acacia_editor_ui::surfaces::SurfaceKind;
+use acacia_ui_paint::UIDynamicSourceId;
 
 use super::{SurfaceFrames, straight_alpha};
 
@@ -116,4 +117,28 @@ fn an_overlay_that_draws_nothing_removes_the_shown_one() {
     receive(&mut frames, None);
 
     assert!(shown(&frames, SurfaceKind::WorldOverlay).is_none());
+}
+
+#[test]
+fn a_new_picture_asks_for_the_window_that_shows_its_surface_once() {
+    let window = |id| acacia_window::WindowId(id);
+    let element = acacia_core::Entity::PLACEHOLDER;
+    let mut frames = SurfaceFrames {
+        active: vec![
+            (SurfaceKind::World, UIDynamicSourceId::new(window(0), element)),
+            (SurfaceKind::AssetPreview, UIDynamicSourceId::new(window(2), element)),
+        ],
+        ..SurfaceFrames::default()
+    };
+    let picture = image::RgbaImage::new(1, 1);
+    let mut asked_for = |kind| {
+        frames.still(kind, SurfaceKind::AssetOverlay, &picture);
+        let windows: Vec<_> = frames.take_renewed_windows().into_iter().collect();
+        assert!(frames.take_renewed_windows().is_empty());
+        windows
+    };
+
+    assert_eq!(asked_for(SurfaceKind::AssetPreview), [window(2)]);
+    assert_eq!(asked_for(SurfaceKind::World), [window(0)]);
+    assert_eq!(asked_for(SurfaceKind::GameView), [], "no window shows it");
 }
