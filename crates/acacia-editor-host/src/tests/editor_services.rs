@@ -4,11 +4,17 @@ use crate::test_support::world_view::TestWorldView;
 use acacia_editor::test_play_backend::Backend;
 
 fn services() -> EditorServices {
+    services_of(acacia_editor::test_play_backend::session(Backend::default()))
+}
+
+fn services_of(session: EditorSession) -> EditorServices {
     let (_, logs) = acacia_console::LogCollector::channel();
+    services_with(session, logs)
+}
+
+fn services_with(session: EditorSession, logs: acacia_console::LogCollectorReceiver) -> EditorServices {
     EditorServices::new(EditorServiceInputs {
-        session: Rc::new(RefCell::new(acacia_editor::test_play_backend::session(
-            Backend::default(),
-        ))),
+        session: Rc::new(RefCell::new(session)),
         managed_editor: Rc::default(),
         dock: DockState::new(),
         world_views: Some(crate::world_view::WorldViews {
@@ -451,3 +457,5 @@ fn read_play_input_registers_pumps_forwarded_to_the_session() {
 
 #[path = "editor_services/headless_instanced.rs"]
 mod headless_instanced;
+#[path = "editor_services/query_routes.rs"]
+mod query_routes;
