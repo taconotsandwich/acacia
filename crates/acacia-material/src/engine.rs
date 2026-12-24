@@ -19,7 +19,7 @@ use crate::material::{
     MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, StylizedTextureSources,
     UnlitTextureSources,
 };
-use crate::pbr::{PbrMaterial, PbrMaterialUniforms, ShadingModel};
+use crate::pbr::{PbrMaterial, PbrMaterialUniforms};
 use crate::stylized::{StylizedMaterial, StylizedMaterialUniforms};
 use crate::unlit::{UnlitMaterial, UnlitMaterialUniforms};
 
@@ -61,16 +61,6 @@ pub trait MaterialEngine: Send + Sync + 'static {
         _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> Option<MaterialUniforms> {
         None
-    }
-}
-
-/// Convert a wire integer into a [`ShadingModel`].
-pub const fn shading_model_from_u32(value: u32) -> Option<ShadingModel> {
-    match value {
-        0 => Some(ShadingModel::Standard),
-        1 => Some(ShadingModel::Hair),
-        2 => Some(ShadingModel::Eye),
-        _ => None,
     }
 }
 

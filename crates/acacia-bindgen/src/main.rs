@@ -255,7 +255,6 @@ fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
             "pbr_parameters.rs",
             acacia_bindgen::emit_material::rust_parameters(model),
         ),
-        ("pbr_slots.rs", acacia_bindgen::emit_material::rust_slots(model)),
         (
             "builtin_material_fields.rs",
             acacia_bindgen::emit_material::rust_builtin_fields(model),
@@ -280,7 +279,6 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
         emit_csharp::emit_csharp_native_methods(model),
         emit_csharp::emit_csharp_managed_component_kinds(model),
         acacia_bindgen::emit_ui_properties::emit_csharp_property_surfaces(),
-        acacia_bindgen::emit_material::csharp(model),
         acacia_bindgen::emit_material::csharp_keys(model),
     ];
     for (path, content) in project_files.into_iter().flatten() {

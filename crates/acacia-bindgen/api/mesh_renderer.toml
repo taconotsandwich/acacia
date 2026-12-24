@@ -90,18 +90,6 @@ params = [
 doc = "Write the MeshRenderer component on an entity."
 
 [[functions]]
-name = "acacia_mesh_renderer_set_color"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "r", type = "f32" },
-    { name = "g", type = "f32" },
-    { name = "b", type = "f32" },
-    { name = "a", type = "f32" },
-]
-doc = "Set the base color of the entity's unlit material."
-
-[[functions]]
 name = "acacia_skinned_mesh_renderer_set_skin_matrices"
 returns = "StatusCode"
 params = [

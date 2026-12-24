@@ -1,22 +1,22 @@
 # acacia-rendering3d-ffi
 
 The C ABI that C# scripts use for 3D rendering: `extern "C"` exports over
-the cameras, lights, materials, meshes, renderers and material overrides
-of the 3D crates.
+the cameras, lights, meshes, renderers and material overrides of the 3D
+crates.
 
 Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports camera, light, probe, material, mesh, renderer, material
-  override, decal, line and trail access. A replaced 3D renderer's shadows apply through the
+- Exports camera, light, probe, mesh, renderer, material override, decal,
+  line and trail access. A replaced 3D renderer's shadows apply through the
   Camera3D settings hook `acacia-material` registers, not here.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `camera`, `light`, `material`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
+| `camera`, `light`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `material_overrides` | The exports over a renderer's `MaterialOverrides`; `src/material_overrides/project.rs` reads the drawn values behind a generated project material class |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
 | `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |

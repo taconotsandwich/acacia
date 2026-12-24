@@ -17,20 +17,6 @@ namespace Acacia.Engine.Tests;
 public class RenderingApiValidationTests
 {
     [Fact]
-    public void StylizedMaterial_ExposesTypedEffectMaskTextures()
-    {
-        Type textureReference = typeof(AssetRef<TextureAsset>);
-        Assert.Equal(
-            textureReference,
-            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.RimMaskTextureAsset))!.PropertyType
-        );
-        Assert.Equal(
-            textureReference,
-            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.OutlineMaskTextureAsset))!.PropertyType
-        );
-    }
-
-    [Fact]
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, (TextureFormat)255));
@@ -74,32 +60,6 @@ public class RenderingApiValidationTests
         var texture = RuntimeTexture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetFilterMode((TextureFilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetWrapMode((TextureWrapMode)255));
-    }
-
-    [Fact]
-    public void Material_RejectsInvalidAlphaModeBeforeNativeCall()
-    {
-        var material = new UnlitMaterial(1, 1);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => material.AlphaMode = (AlphaMode)255);
-    }
-
-    [Fact]
-    public void Material_ToAssetRef_WrapsTheMaterialIdAndIsAssignableToRendererSlots()
-    {
-        // A runtime-created material's id lives in the MaterialStore, not the asset
-        // registry, but ToAssetRef still yields a non-empty reference assignable to a
-        // renderer's AssetRef<MaterialAsset> material slot.
-        var material = new UnlitMaterial(1, 1);
-
-        AssetRef<MaterialAsset> reference = material.ToAssetRef();
-        Assert.False(reference.IsEmpty);
-        Assert.Equal(Material.LoHiToGuid(material.IdLo, material.IdHi), reference.Id.Value);
-
-        // The renderer material slot is the same AssetRef<MaterialAsset> type, so the
-        // runtime material's reference type-checks into it.
-        AssetRef<MaterialAsset> slot = reference;
-        Assert.Equal(reference, slot);
     }
 
     [Fact]

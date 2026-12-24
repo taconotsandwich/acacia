@@ -147,4 +147,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `UnlitPlugin`, `LitPlugin`, `PbrPlugin` (`acacia-runtime`); opt-in `AdvancedRenderingPlugin`.
 - `warm_scene`, `init_gpu_pipeline_resources` and `SHADER_VARIANT_SETS` (`-shader-aot`); `register_authored_feature_constructors` (`acacia-build`, `acacia-runtime`).
-- `script`: opt-in script surface re-exporting `Material`, built-in material kinds, PBR lobes and shading enums.
+- `script`: opt-in script surface re-exporting `ContactShadowOverride` and `DiffusionProfile`.

@@ -1886,14 +1886,7 @@
     <Compile Include="Rendering3D/MaterialAsset.cs" />
     <Compile Include="Rendering3D/MeshAsset.cs" />
     <Compile Include="Rendering/LightmapUVImportSettings.cs" />
-    <Compile Include="Rendering3D/AlphaMode.cs" />
-    <Compile Include="Rendering3D/LitMaterial.cs" />
-    <Compile Include="Rendering3D/Material.cs" />
-    <Compile Include="Rendering3D/PbrMaterial.cs" />
-    <Compile Include="Rendering3D/PbrMaterial.g.cs" />
-    <Compile Include="Rendering3D/PbrParameters.g.cs" />
-    <Compile Include="Rendering3D/StylizedMaterial.cs" />
-    <Compile Include="Rendering3D/UnlitMaterial.cs" />
+    <Compile Include="Rendering3D/FilterMode.cs" />
     <Compile Include="Rendering3D/MaterialOverrides.cs" />
     <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
     <Compile Include="Rendering3D/Mesh.cs" />

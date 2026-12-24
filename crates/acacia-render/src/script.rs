@@ -21,7 +21,7 @@ pub use crate::SortLayerSettings;
 pub use crate::TextRenderer;
 pub use crate::camera::ExposureMode;
 pub use crate::driver::{AcaciaRenderPipeline, AcaciaRenderPipelineFrame};
-pub use crate::material::{MaterialPassTag, TextureSampler};
+pub use crate::material::MaterialPassTag;
 pub use crate::render_graph::{
     BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, ComputePassBuilder, DrawMeshDesc, GraphBufferDesc,
     GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,

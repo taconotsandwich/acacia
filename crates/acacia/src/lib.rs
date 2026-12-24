@@ -325,16 +325,10 @@ pub use acacia_render2d::script as rendering2d;
 pub mod rendering3d {
     pub use acacia_core::script::{FilterMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
-    pub use acacia_material::script::{
-        AlphaMode, Anisotropy, Clearcoat, ContactShadowOverride, DiffusionProfile, Eye, Hair, LitMaterial, Material,
-        PbrMaterial, ShadingModel, ShadingPath, Sheen, Specular, StylizedMaterial, Subsurface, Transmission,
-        UnlitMaterial,
-    };
+    pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;
     pub use acacia_post::script::TemporalAntiAliasingQuality;
-    pub use acacia_render::script::{
-        CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath, TextureSampler,
-    };
+    pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath};
     pub use acacia_render3d::script::{
         BillboardRenderer, Camera3D, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, MaterialId, MaterialOverrideError, MaterialOverrides,
