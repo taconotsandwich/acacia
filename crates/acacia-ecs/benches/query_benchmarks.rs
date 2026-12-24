@@ -35,7 +35,7 @@ fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, 
         b.iter(|| {
             let access = WorldAccess::from_world(&mut world);
             let mut query = <Query<'_, &mut Position, IncludeInactive> as SystemParam>::get_param(&mut state, access);
-            for (_, position) in query.iter_mut() {
+            for (_, mut position) in query.iter_mut() {
                 position.x += 1.0;
             }
         });
@@ -64,7 +64,7 @@ fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, 
                 let access = WorldAccess::from_world(&mut world);
                 let mut query =
                     <Query<'_, &mut Position, IncludeInactive> as SystemParam>::get_param(&mut state, access);
-                query.par_each_mut(|(_, position)| {
+                query.par_each_mut(|(_, mut position)| {
                     position.x += 1.0;
                 });
             });
@@ -121,7 +121,7 @@ fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, 
             let access = WorldAccess::from_world(&mut world);
             let mut query =
                 <Query<'_, (&Position, &mut Velocity), IncludeInactive> as SystemParam>::get_param(&mut state, access);
-            for (_, (position, velocity)) in query.iter_mut() {
+            for (_, (position, mut velocity)) in query.iter_mut() {
                 velocity.x += position.x;
             }
         });

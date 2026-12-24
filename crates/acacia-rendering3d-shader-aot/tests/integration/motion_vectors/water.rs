@@ -199,7 +199,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         // RH view right = forward cross up: -Y cross -Z = +X.
         // Keep this analytic fixture's world X movement increasing pixel X.
         app.world
-            .query_each_mut::<(&Camera3D, &mut WorldTransform3D), acacia_ecs::Active, ()>(|(_, pose)| {
+            .query_each_mut::<(&Camera3D, &mut WorldTransform3D), acacia_ecs::Active, ()>(|(_, mut pose)| {
                 *pose = acacia_ecs::engine::world_transform_3d(
                     pose.position(),
                     Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),

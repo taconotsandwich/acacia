@@ -31,7 +31,7 @@ pub fn sync_skinned_mesh_renderers(
     server: Res<AssetServer>,
     controllers: Option<Res<AnimationControllerOutputCache>>,
 ) {
-    for (entity, skin_ref, skinning, renderer) in query.iter_mut() {
+    for (entity, mut skin_ref, skinning, mut renderer) in query.iter_mut() {
         let matrices = controllers
             .as_deref()
             .and_then(|cache| cache.controllers.get(&entity))
@@ -115,7 +115,7 @@ pub fn sync_morph_targets_to_render(
     let cache = &mut *sync_cache;
     cache.seen.clear();
     cache.static_seen.clear();
-    for (entity, morph_ref, weights, scripted, mesh_filter, skinned_renderer) in query.iter_mut() {
+    for (entity, mut morph_ref, weights, scripted, mut mesh_filter, skinned_renderer) in query.iter_mut() {
         let weights = controllers
             .as_deref()
             .and_then(|cache| cache.controllers.get(&entity))
@@ -125,7 +125,7 @@ pub fn sync_morph_targets_to_render(
         let scripted_weights = scripted.map_or(&[][..], |scripted| scripted.weights.as_slice());
         let morph_id = morph_ref.morphs.id();
         if morph_id == AssetId::NIL || (weights.is_empty() && scripted_weights.is_empty()) {
-            if let Some(renderer) = skinned_renderer {
+            if let Some(mut renderer) = skinned_renderer {
                 renderer.clear_morphs();
             }
             cache.entries.remove(&entity);
@@ -145,7 +145,7 @@ pub fn sync_morph_targets_to_render(
             }
         }
         let Some(morphs) = morph_ref.morphs.get() else {
-            if let Some(renderer) = skinned_renderer {
+            if let Some(mut renderer) = skinned_renderer {
                 renderer.clear_morphs();
             }
             cache.entries.remove(&entity);
@@ -187,14 +187,14 @@ pub fn sync_morph_targets_to_render(
             .get_mut(&entity)
             .expect("morph sync state was just cached");
 
-        if let Some(renderer) = skinned_renderer {
-            if !unchanged || state.output_revision != acacia_render3d::engine::skinned_mesh_morph_revision(renderer) {
+        if let Some(mut renderer) = skinned_renderer {
+            if !unchanged || state.output_revision != acacia_render3d::engine::skinned_mesh_morph_revision(&renderer) {
                 acacia_render3d::engine::skinned_mesh_set_morphs(
-                    renderer,
+                    &mut renderer,
                     Arc::clone(&state.targets),
                     state.active.clone(),
                 );
-                state.output_revision = acacia_render3d::engine::skinned_mesh_morph_revision(renderer);
+                state.output_revision = acacia_render3d::engine::skinned_mesh_morph_revision(&renderer);
             }
             continue;
         }

@@ -2,7 +2,6 @@ use alloc::vec::Vec;
 
 use acacia_core::Entity;
 
-use super::Mut;
 use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeReader};
 use crate::component::Health;
 use crate::query::filter::Changed;
@@ -36,7 +35,7 @@ fn reading_leaves_rows_unchanged() {
     let mut reader = ChangeReader::from_cursor(world.change_cursor());
 
     let mut total = 0;
-    world.query_each_mut::<Mut<Health>, Active, ()>(|health| total += health.hp);
+    world.query_each_mut::<&mut Health, Active, ()>(|health| total += health.hp);
 
     assert_eq!(total, 6);
     assert!(changed_health(&world, &mut reader).is_empty());
@@ -48,7 +47,7 @@ fn first_write_marks_only_the_written_rows() {
     let entities = spawn_health(&mut world, 4);
     let mut reader = ChangeReader::from_cursor(world.change_cursor());
 
-    world.query_each_mut::<Mut<Health>, Active, ()>(|mut health| {
+    world.query_each_mut::<&mut Health, Active, ()>(|mut health| {
         if health.hp % 2 == 1 {
             health.hp += 10;
             health.hp += 10;
@@ -62,8 +61,59 @@ fn first_write_marks_only_the_written_rows() {
 }
 
 #[test]
+fn an_optional_term_marks_only_the_written_rows() {
+    let mut world = World::new();
+    let entities = spawn_health(&mut world, 3);
+    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world.query_each_mut::<Option<&mut Health>, Active, ()>(|health| {
+        if let Some(mut health) = health
+            && health.hp == 1
+        {
+            health.hp = 11;
+        }
+    });
+
+    assert_eq!(changed_health(&world, &mut reader), [entities[1]]);
+}
+
+#[test]
+fn write_if_changed_marks_only_a_row_whose_value_differs() {
+    let mut world = World::new();
+    let entities = spawn_health(&mut world, 3);
+    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+
+    let mut stored = Vec::new();
+    world.query_each_mut::<&mut Health, Active, ()>(|mut health| {
+        stored.push(health.write_if_changed(Health { hp: 1 }));
+    });
+
+    assert_eq!(stored, [true, false, true]);
+    assert_eq!(changed_health(&world, &mut reader), [entities[0], entities[2]]);
+    let hp = |entity: &Entity| world.get_component::<Health>(*entity).map(|health| health.hp);
+    assert_eq!(entities.iter().map(hp).collect::<Vec<_>>(), [Some(1); 3]);
+}
+
+#[test]
+fn mark_changed_marks_a_row_it_does_not_write() {
+    let mut world = World::new();
+    let entities = spawn_health(&mut world, 3);
+    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world.query_each_mut::<&mut Health, Active, ()>(|mut health| {
+        if health.hp == 2 {
+            health.mark_changed();
+        }
+    });
+
+    assert_eq!(changed_health(&world, &mut reader), [entities[2]]);
+    let hp = |entity| world.get_component::<Health>(entity).map(|health| health.hp);
+    assert_eq!(hp(entities[2]), Some(2));
+}
+
+#[test]
 fn parallel_writes_mark_only_the_written_rows() {
-    fn raise_odd(mut query: Query<Mut<Health>, Active>) {
+    fn raise_odd(mut query: Query<&mut Health, Active>) {
         query.par_each_mut(|mut health| {
             if health.hp % 2 == 1 {
                 health.hp += 10;

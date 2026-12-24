@@ -10,6 +10,6 @@ pub use access::{Access, LogicalAccessKey};
 pub use fetch::{ReadOnlyWorldQuery, WorldQuery};
 pub use filter::{Added, Changed, Deactivated, With, Without};
 pub use iter::{QueryIter, QueryIterMut, QueryOne};
-pub use mark_on_write::{Mut, MutRef};
+pub use mark_on_write::MutRef;
 pub use policy::{Active, Activity, ActivityPolicy, IncludeInactive, QueryPolicy};
 pub use state::QueryState;

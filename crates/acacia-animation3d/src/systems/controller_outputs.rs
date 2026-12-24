@@ -193,7 +193,7 @@ pub(crate) fn apply_transform_animation_targets(
     mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>, Active>,
     cache: Res<AnimationControllerOutputCache>,
 ) {
-    for (entity, target, local) in transforms.iter_mut() {
+    for (entity, target, mut local) in transforms.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
             continue;
         };
@@ -212,7 +212,7 @@ pub(crate) fn apply_transform_animation_targets(
         }
     }
 
-    for (entity, weights, morph_ref) in morph_consumers.iter_mut() {
+    for (entity, mut weights, morph_ref) in morph_consumers.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
             if has_unready_animation_controller_boundary(entity, &cache) {
                 weights.weights.clear();
@@ -231,7 +231,7 @@ pub(crate) fn apply_transform_animation_targets(
         }
     }
 
-    for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
+    for (entity, mut data, _skin_ref) in skinning_consumers.iter_mut() {
         let Some((controller_entity, controller)) = nearest_animation_controller_entry(entity, &cache) else {
             if has_unready_animation_controller_boundary(entity, &cache) {
                 data.matrices.clear();

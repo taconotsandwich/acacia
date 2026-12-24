@@ -40,7 +40,7 @@ pub fn joint_break_check_3d(
     }
     let inv_dt = 1.0 / dt;
 
-    for (entity, joint) in query.iter_mut() {
+    for (entity, mut joint) in query.iter_mut() {
         if joint.broken() {
             continue;
         }

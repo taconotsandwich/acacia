@@ -32,7 +32,7 @@ struct ControlPlan {
 pub fn animation_prepare_ragdolls(world: &mut World) {
     // Ownership is granted afresh by a valid fixed-step plan. Removing a
     // mapping/backend or disabling a controller must not leave a stale lease.
-    world.query_each_mut::<&mut RagdollControl, IncludeInactive, ()>(|(_, control)| {
+    world.query_each_mut::<&mut RagdollControl, IncludeInactive, ()>(|(_, mut control)| {
         control.release_root_motion();
     });
     world.resource_mut::<AnimationPhysicsCache>().controlled_ready.clear();

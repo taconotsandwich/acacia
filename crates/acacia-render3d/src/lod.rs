@@ -1,6 +1,6 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Active, Commands, Component, Mut, WorldTransform3D};
+use acacia_ecs::{Active, Commands, Component, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::{LodLevel, Mesh};
 
@@ -192,7 +192,7 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
 /// pick a level. The pass is idempotent: entities whose `lod_meshes` are
 /// already populated, whose base mesh has not loaded yet, or whose base mesh
 /// has no LOD references are only read, so they do not count as changed.
-pub fn lod_bridge_system(mut mesh_filters: Query<'_, Mut<MeshFilter>, Active>) {
+pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
     for mut filter in mesh_filters.iter_mut() {
         // Idempotent: never overwrite handles that are already wired.
         if !filter.lod_meshes.is_empty() {

@@ -68,7 +68,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         let mut renderer = SurfaceRenderer::new(gpu, &shaders, samples);
                         renderer.render_pixels(&scene, false, |app| {
                             app.world
-                                .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(mut camera,)| {
                                     camera.set_zone_layers(layers);
                                     camera.set_clear_mode(CameraClearMode::Sky);
                                 });
@@ -117,7 +117,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                             } else {
                                 app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
-                                    |(atmosphere,)| atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }),
+                                    |(mut atmosphere,)| atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }),
                                 );
                             }
                             app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));

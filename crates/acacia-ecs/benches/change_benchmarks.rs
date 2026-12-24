@@ -32,7 +32,7 @@ fn bench_change_reader_count(c: &mut Criterion<acacia_benchmark_support::Instruc
             let readers = vec![ChangeReader::from_cursor(world.change_cursor()); reader_count];
             b.iter(|| {
                 std::hint::black_box(&readers);
-                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, position)| {
+                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, mut position)| {
                     position.x += 1.0;
                 });
             });
@@ -54,7 +54,7 @@ fn bench_change_mutable_rows(c: &mut Criterion<acacia_benchmark_support::Instruc
         |b, &rows| {
             let mut world = world_with_positions(rows, sample_bias);
             b.iter(|| {
-                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, position)| {
+                world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, mut position)| {
                     position.x += 1.0;
                 });
             });

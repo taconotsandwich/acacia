@@ -1,6 +1,6 @@
 use acacia_core::{AssetState, Entity, Frustum};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Mut, RenderLayers, World, WorldTransform3D};
+use acacia_ecs::{Active, RenderLayers, World, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::Mesh;
 use acacia_render::CullingParams;
@@ -20,7 +20,7 @@ use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 /// changed.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, Mut<MeshFilter>, Active>,
+    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
 ) {
     let Some(server) = server else {
         return;

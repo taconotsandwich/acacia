@@ -1,25 +1,43 @@
-use core::marker::PhantomData;
 use core::ops::{Deref, DerefMut};
 
-use super::access::Access;
-use super::fetch::{RequiredComponents, RowMark, WorldQuery, WriteFetch, WriteGuard};
-use super::policy::ActivityPolicy;
-use crate::archetype::ArchetypeTable;
-use crate::change_detection::ChangeCursor;
-use crate::component::Component;
+use super::fetch::RowMark;
 
-/// Exclusive access to `T` that marks a row changed on its first write.
-///
-/// `&mut T` marks every row it fetches. A system that visits rows it may
-/// leave as they are takes `Mut<T>` instead, so the rows it only reads stay
-/// unchanged for change filters and transform propagation.
-pub struct Mut<T>(PhantomData<fn() -> T>);
-
-/// One row's `T` from a [`Mut`] term. Reading leaves the row unchanged; the
-/// first write through it marks the row changed.
+/// Exclusive access to one row's `T` that marks the row changed on its first
+/// write. Reading through it leaves the row unchanged for change filters and
+/// transform propagation.
 pub struct MutRef<'q, T> {
     value: &'q mut T,
     mark: Option<RowMark<'q>>,
+}
+
+impl<'q, T> MutRef<'q, T> {
+    pub(crate) fn new(value: &'q mut T, mark: RowMark<'q>) -> Self {
+        Self {
+            value,
+            mark: Some(mark),
+        }
+    }
+
+    /// Mark the row changed without writing to it, for a change that no write
+    /// to `T` itself shows.
+    pub fn mark_changed(&mut self) {
+        if let Some(mark) = self.mark.take() {
+            mark.mark();
+        }
+    }
+
+    /// Store `value` when it differs from the row's, and say whether it did.
+    /// An equal value leaves the row unchanged.
+    pub fn write_if_changed(&mut self, value: T) -> bool
+    where
+        T: PartialEq,
+    {
+        if *self.value == value {
+            return false;
+        }
+        **self = value;
+        true
+    }
 }
 
 impl<T> Deref for MutRef<'_, T> {
@@ -32,48 +50,8 @@ impl<T> Deref for MutRef<'_, T> {
 
 impl<T> DerefMut for MutRef<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
-        if let Some(mark) = self.mark.take() {
-            mark.mark();
-        }
+        self.mark_changed();
         self.value
-    }
-}
-
-impl<T: Component> WorldQuery for Mut<T> {
-    type Guard<'w> = WriteGuard<'w, T>;
-    type Fetch<'q> = WriteFetch<'q, T>;
-    type Item<'q> = MutRef<'q, T>;
-
-    fn update_access(access: &mut Access) {
-        <&mut T as WorldQuery>::update_access(access);
-    }
-
-    fn matches_archetype(table: &ArchetypeTable) -> bool {
-        <&mut T as WorldQuery>::matches_archetype(table)
-    }
-
-    fn required_components(out: &mut RequiredComponents) {
-        <&mut T as WorldQuery>::required_components(out);
-    }
-
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicy) -> Self::Guard<'_> {
-        <&mut T as WorldQuery>::init_guard(table, write_cursor, policy)
-    }
-
-    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
-        <&mut T as WorldQuery>::fetch_mut(guard)
-    }
-
-    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
-        <&mut T as WorldQuery>::split_fetch(fetch, left_len)
-    }
-
-    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
-        let (value, mark) = fetch.take(row);
-        MutRef {
-            value,
-            mark: Some(mark),
-        }
     }
 }
 

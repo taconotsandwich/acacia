@@ -80,7 +80,7 @@ fn start_sources(
     let state = AudioState::of_mut(&mut audio);
     starts.seen.clear();
     #[cfg(feature = "dimension-3d")]
-    for (entity, source, transform) in sources_3d.iter_mut() {
+    for (entity, mut source, transform) in sources_3d.iter_mut() {
         update_source(
             state,
             server.as_deref(),
@@ -94,7 +94,7 @@ fn start_sources(
         );
     }
     #[cfg(feature = "dimension-2d")]
-    for (entity, source, transform) in sources_2d.iter_mut() {
+    for (entity, mut source, transform) in sources_2d.iter_mut() {
         update_source(
             state,
             server.as_deref(),

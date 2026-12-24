@@ -33,8 +33,9 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
     link_chain(&mut world, &entities);
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.propagate_transforms_2d();
-    world.query_each_mut::<&mut Transform2D, IncludeInactive, ()>(|(_, local)| {
-        local.set_local_position(local.local_position() + Vec2::X);
+    world.query_each_mut::<&mut Transform2D, IncludeInactive, ()>(|(_, mut local)| {
+        let moved = local.local_position() + Vec2::X;
+        local.set_local_position(moved);
     });
     Fixture2D {
         world,
@@ -58,8 +59,9 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     link_chain(&mut world, &entities);
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.propagate_transforms_3d();
-    world.query_each_mut::<&mut Transform3D, IncludeInactive, ()>(|(_, local)| {
-        local.set_local_position(local.local_position() + Vec3::X);
+    world.query_each_mut::<&mut Transform3D, IncludeInactive, ()>(|(_, mut local)| {
+        let moved = local.local_position() + Vec3::X;
+        local.set_local_position(moved);
     });
     Fixture3D {
         world,

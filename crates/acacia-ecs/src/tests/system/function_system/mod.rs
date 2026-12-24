@@ -160,7 +160,7 @@ fn added_filter_declares_component_read_access() {
 #[test]
 fn mutable_query_can_use_added_filter_on_same_component() {
     fn mutate_added(mut query: Query<&mut Health, Active, Added<Health>>) {
-        for health in query.iter_mut() {
+        for mut health in query.iter_mut() {
             health.hp += 1;
         }
     }

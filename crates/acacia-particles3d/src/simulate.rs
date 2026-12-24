@@ -91,7 +91,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events
         )
     });
     let mesh_source = mesh_source.as_deref();
-    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
+    for (activity, (entity, mut emitter, transform)) in emitters.iter_mut() {
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(emitter.clock()))

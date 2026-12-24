@@ -7,7 +7,7 @@
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, Mut, Transform2D, World, WorldTransform2D};
+use acacia_ecs::{Active, Commands, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
@@ -34,8 +34,8 @@ type WritebackQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody2D,
-        Mut<Transform2D>,
-        Mut<WorldTransform2D>,
+        &'static mut Transform2D,
+        &'static mut WorldTransform2D,
         Option<&'static mut PrevWorldTransform2D>,
         Option<&'static Parent>,
     ),
@@ -50,7 +50,7 @@ pub fn physics_writeback_2d(
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Writeback);
-    for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
+    for (entity, rb, mut transform, mut global_transform, mut maybe_prev, maybe_parent) in query.iter_mut() {
         if rb.body_type() == BodyType::Static {
             continue;
         }
@@ -99,7 +99,14 @@ pub fn physics_writeback_2d(
             transform.set_local_position(local_pos);
             transform.set_local_rotation(local_rot);
         }
-        write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
+        write_prev(
+            &mut commands,
+            entity,
+            maybe_prev.as_deref_mut(),
+            prev_pos,
+            prev_rot,
+            prev_scale,
+        );
     }
 }
 

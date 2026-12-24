@@ -31,7 +31,7 @@ impl Resource for Log {}
 fn later_phase_sees_earlier_phase_changes() {
     let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health, Active>) {
-        for h in query.iter_mut() {
+        for mut h in query.iter_mut() {
             h.hp = 999;
         }
     }
@@ -68,7 +68,7 @@ fn later_phase_sees_earlier_phase_changes() {
 fn one_reader_does_not_advance_another() {
     let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health, Active>) {
-        for h in query.iter_mut() {
+        for mut h in query.iter_mut() {
             h.hp = 42;
         }
     }
@@ -121,7 +121,7 @@ fn one_reader_does_not_advance_another() {
 fn changed_filter_cursor_advances_after_system_runs() {
     let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health, Active>) {
-        for h in query.iter_mut() {
+        for mut h in query.iter_mut() {
             h.hp += 1;
         }
     }
@@ -210,7 +210,7 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
     let _test_context = crate::test_context();
     fn mutate_once(mut query: Query<&mut Health, Active>, counter: ResMut<Counter>) {
         if counter.value == 0 {
-            for h in query.iter_mut() {
+            for mut h in query.iter_mut() {
                 h.hp = 42;
             }
         }
@@ -253,7 +253,7 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
 fn changed_across_multiple_archetypes() {
     let _test_context = crate::test_context();
     fn mutate_in_early(mut query: Query<&mut Health, Active>) {
-        for h in query.iter_mut() {
+        for mut h in query.iter_mut() {
             h.hp += 10;
         }
     }
@@ -301,7 +301,7 @@ fn changed_across_multiple_archetypes() {
 fn three_phase_change_propagation() {
     let _test_context = crate::test_context();
     fn mutate_in_early(mut query: Query<&mut Health, Active>) {
-        for h in query.iter_mut() {
+        for mut h in query.iter_mut() {
             h.hp = 1;
         }
     }

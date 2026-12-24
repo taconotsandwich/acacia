@@ -87,7 +87,7 @@ fn query_option_mut_modifies() {
     world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     world.query_each_mut::<(&Position, Option<&mut Health>), Active, ()>(|(_pos, health)| {
-        if let Some(h) = health {
+        if let Some(mut h) = health {
             h.hp = 42;
         }
     });

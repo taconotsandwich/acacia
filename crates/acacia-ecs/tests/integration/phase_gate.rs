@@ -150,7 +150,7 @@ fn thousand_entity_velocity_update() {
     use acacia_ecs::system::param::Query;
 
     fn velocity_system(mut query: Query<(&mut Position, &Velocity), Active>) {
-        for (pos, vel) in query.iter_mut() {
+        for (mut pos, vel) in query.iter_mut() {
             pos.x += vel.x;
             pos.y += vel.y;
             pos.z += vel.z;
@@ -341,7 +341,7 @@ fn par_each_read_visits_all_entities() {
 fn par_each_mut_modifies_all_entities() {
     let _test_context = crate::test_context();
     fn double_health(mut query: Query<&mut Health, Active>) {
-        query.par_each_mut(|h| {
+        query.par_each_mut(|mut h| {
             h.hp *= 2;
         });
     }
