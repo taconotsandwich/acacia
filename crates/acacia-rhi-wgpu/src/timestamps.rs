@@ -1,6 +1,6 @@
 use std::{collections::hash_map::Entry, sync::Arc};
 
-use acacia_rhi::{DescriptorValidationError, PollMode, RhiError, RhiResult, TimestampReadback, TimestampResults};
+use acacia_rhi::{DescriptorValidationError, RhiError, RhiResult, TimestampReadback, TimestampResults};
 use parking_lot::Mutex;
 
 use crate::device::{NativeQuerySet, WgpuDevice};
@@ -47,7 +47,7 @@ impl WgpuDevice {
             }
         }
         // Drive map callbacks without waiting, including on repeated calls before completion.
-        if let Err(error) = self.poll_impl(PollMode::Poll) {
+        if let Err(error) = self.poll_nonblocking_locked() {
             self.timestamp_readbacks.lock().remove(&request.query_set.value());
             return Err(error);
         }

@@ -183,6 +183,8 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) active_readbacks: Mutex<HashSet<u64>>,
     pub(crate) timestamp_readbacks: Mutex<HashMap<u64, crate::timestamps::PendingTimestampReadback>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) map_poller: crate::lifecycle::MapPoller,
 }
 
 impl WgpuDevice {
@@ -239,6 +241,8 @@ impl WgpuDevice {
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
             timestamp_readbacks: Mutex::new(HashMap::new()),
+            #[cfg(not(target_arch = "wasm32"))]
+            map_poller: crate::lifecycle::MapPoller::new(),
         };
         #[cfg(target_arch = "wasm32")]
         let data = send_wrapper::SendWrapper::new(data);
@@ -323,7 +327,7 @@ impl RhiDevice for WgpuDevice {
         self.serialized(|| self.submit_impl(submission))
     }
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
-        self.serialized(|| self.poll_impl(mode))
+        self.poll_impl(mode)
     }
     fn map_buffer<'a>(&'a self, request: BufferReadback, visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
         self.serialized(move || self.map_buffer_impl(request, visit))
