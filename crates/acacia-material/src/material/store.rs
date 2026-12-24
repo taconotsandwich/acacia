@@ -94,6 +94,11 @@ impl MaterialStore {
     pub fn report_unhydratable(&mut self, id: MaterialId) -> bool {
         self.reported_unhydratable.insert(id)
     }
+
+    /// Whether [`Self::report_unhydratable`] already recorded `id`.
+    pub(crate) fn reported_unhydratable(&self, id: MaterialId) -> bool {
+        self.reported_unhydratable.contains(&id)
+    }
 }
 
 impl Default for MaterialStore {

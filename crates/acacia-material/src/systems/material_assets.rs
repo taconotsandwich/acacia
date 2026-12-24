@@ -16,16 +16,19 @@ use acacia_render::material::{MaterialInstance, MaterialShader};
 
 /// Loads the material assets that renderers, inactive ones too, and static
 /// batches reference into the material stores before draw collection.
+///
+/// Each store is borrowed mutably only where its contents change, so a frame
+/// with nothing new to store leaves both untouched.
 pub fn sync_referenced_material_assets(
     meshes: Query<'_, &MeshRenderer, IncludeInactive>,
     billboards: Query<'_, &BillboardRenderer, IncludeInactive>,
     decals: Query<'_, &Decal, IncludeInactive>,
     server: Option<Res<'_, AssetServer>>,
     static_batches: Option<Res<'_, acacia_render3d::StaticInstanceBatches>>,
-    mut material_store: Option<ResMut<'_, MaterialStore>>,
+    material_store: Option<ResMut<'_, MaterialStore>>,
     mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
 ) {
-    let (Some(server), Some(material_store)) = (server, material_store.as_deref_mut()) else {
+    let (Some(server), Some(mut material_store)) = (server, material_store) else {
         return;
     };
 
@@ -53,8 +56,13 @@ pub fn sync_referenced_material_assets(
         let material_id = material.0;
         if is_authored_material_asset(&server, material_id) {
             live_authored.insert(material);
-            if let Some(authored_store) = authored_store.as_deref_mut() {
-                sync_authored_material(&server, material, material_id, authored_store);
+            if let Some(authored_store) = authored_store.as_mut()
+                && let Some(asset) = loaded_authored_material(&server, material_id)
+                && !authored_store
+                    .get(material)
+                    .is_some_and(|current| current.matches_sources(&asset))
+            {
+                authored_store.insert(material, asset);
             }
             continue;
         }
@@ -117,7 +125,7 @@ pub fn sync_referenced_material_assets(
             // can never reach the store and the draw list will skip the entity
             // on every frame from here on. Say which material and which name,
             // once, rather than leaving the renderer silently empty.
-            if material_store.report_unhydratable(material) {
+            if !material_store.reported_unhydratable(material) && material_store.report_unhydratable(material) {
                 match server.type_name_for_id(material_id) {
                     Some(type_name) => tracing::warn!(
                         "material {material_id} is catalogued as `{type_name}`, which no material \
@@ -129,7 +137,9 @@ pub fn sync_referenced_material_assets(
             continue;
         }
     }
-    if let Some(authored_store) = authored_store.as_deref_mut() {
+    if let Some(authored_store) = authored_store.as_mut()
+        && authored_store.iter().any(|(id, _)| !live_authored.contains(&id))
+    {
         authored_store.retain(|id| live_authored.contains(&id));
     }
 }
@@ -232,32 +242,23 @@ fn is_authored_material_asset(server: &AssetServer, id: AssetId) -> bool {
     server.type_name_for_id(id).as_deref() == Some(<MaterialInstance as Asset>::TYPE_NAME)
 }
 
-fn sync_authored_material(
-    server: &AssetServer,
-    material_id: MaterialId,
-    asset_id: AssetId,
-    store: &mut AuthoredMaterialStore,
-) {
+/// The project material `asset_id` with its shader and textures; `None`, and
+/// the missing part requested, until the material and its shader are loaded.
+fn loaded_authored_material(server: &AssetServer, asset_id: AssetId) -> Option<AuthoredMaterialAsset> {
     let instance_handle = server
         .get_handle::<MaterialInstance>(asset_id)
         .unwrap_or_else(|| server.load::<MaterialInstance>(asset_id));
-    let Some(instance) = instance_handle.get() else {
-        return;
-    };
+    let instance = instance_handle.get()?;
     let shader_id = instance.shader.id();
     let shader_handle = server
         .get_handle::<MaterialShader>(shader_id)
         .unwrap_or_else(|| server.load::<MaterialShader>(shader_id));
-    let Some(shader) = shader_handle.get() else {
-        return;
-    };
+    let shader = shader_handle.get()?;
     let shader_asset_id = shader.shader.id();
     let shader_asset_handle = server
         .get_handle::<Shader>(shader_asset_id)
         .unwrap_or_else(|| server.load::<Shader>(shader_asset_id));
-    let Some(shader_asset) = shader_asset_handle.get() else {
-        return;
-    };
+    let shader_asset = shader_asset_handle.get()?;
     let textures = instance
         .textures
         .iter()
@@ -270,10 +271,7 @@ fn sync_authored_material(
             })
         })
         .collect();
-    store.insert(
-        material_id,
-        AuthoredMaterialAsset::new(instance, shader, shader_asset, textures),
-    );
+    Some(AuthoredMaterialAsset::new(instance, shader, shader_asset, textures))
 }
 
 #[cfg(test)]
