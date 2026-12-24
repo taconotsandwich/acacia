@@ -1,4 +1,4 @@
-use acacia_script_rs::script::editor::overlay;
+use acacia_editor_rs::overlay;
 
 #[overlay(id = " ")]
 struct Blank;

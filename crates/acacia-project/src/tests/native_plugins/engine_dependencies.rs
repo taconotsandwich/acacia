@@ -331,7 +331,7 @@ fn importer_and_editor_plugins_name_only_acacia_too() {
         (
             ", importers = false, editor = true",
             "acacia-editor-rs",
-            "the public part of it is in `acacia::editor` (feature `editor`)",
+            "nothing of it is public, so no part of `acacia` replaces it",
         ),
         (
             ", importers = false, editor = true",
@@ -526,7 +526,5 @@ fn every_facade_module_is_read_from_the_facade_source() {
     assert!(modules.iter().any(|module| module.crate_name == "acacia-asset"
         && module.name == "editor::assets"
         && module.needs == [["editor-assets"]]));
-    assert!(modules.iter().any(|module| module.crate_name == "acacia-editor-rs"
-        && module.name == "editor::authoring"
-        && module.needs == [["editor"]]));
+    assert!(modules.iter().all(|module| module.crate_name != "acacia-editor-rs"));
 }

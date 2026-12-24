@@ -10,7 +10,7 @@ use acacia::plugin::{export_plugin, PluginHost, PLUGIN_OK};
 
 /// `ACACIA_EDITOR_SERVICE` from `acacia_plugin.h`. The editor service is a C
 /// table a plugin binds from the header, as a C or C++ plugin does; the Rust
-/// facade offers the typed `acacia::editor` API instead.
+/// facade has no editor API, as the editor's typed API is C#.
 const EDITOR_SERVICE: &CStr = c"acacia.editor";
 const EDITOR_SERVICE_VERSION: u32 = 0;
 

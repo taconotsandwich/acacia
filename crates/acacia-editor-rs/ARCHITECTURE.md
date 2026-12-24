@@ -1,18 +1,21 @@
 # acacia-editor-rs
 
-The Rust editor extension SDK: the traits, attribute macros and session
-an editor extension is written against, and the in-process session the
-editor runs the package editors linked into it with.
+The engine's internal Rust editor SDK: the traits, attribute macros and
+session the engine package editors and the editor's own UI are written
+against, and the in-process session the editor runs them with. Projects
+extend the editor in C# alone, so nothing here is a public API and it
+changes with the editor.
 
-Package: none. Zone: runtime.
+Package: none. Zone: tooling.
 
 ## Responsibilities
 
 - Gives extension authors editor windows, overlays, settings pages,
   component editors, field drawers, viewport tools, gizmos, handles,
   curve editors, asset postprocessors, preview providers, build
-  processors and routes, each declared through an attribute from
-  `acacia_script_rs::script::editor` and registered in a linkme slice.
+  processors and routes, each declared through an attribute the crate
+  root re-exports from `acacia-script-rs-derive` and registered in a
+  linkme slice.
 - Runs those extensions in an `EditorPluginSession`: lifecycle hooks,
   events, commands, previews, processors, tools and route calls, with host
   requests going back through a callback.
@@ -25,7 +28,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root | Re-exports and the `__private` items the macros expand to |
+| crate root | Re-exports, the editor attributes among them, and the `__private` items the macros expand to |
 | `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
@@ -35,7 +38,6 @@ Package: none. Zone: runtime.
 | `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas`, `graphs` | Embedded package assets; graph schemas, live adapters, preview providers, and `GraphEditor`/`GraphSessionHandle` session API behind `graph` |
 | `src/engine.rs` | Engine-only helpers (`editor_event_data`, `new_editor_event`, `replace_element_draw_list`) and sealed inspector value traits (`InspectorValueSeal`, `InspectorWriteValueSeal`) |
-| `src/script.rs` | Explicit opt-in script API re-exports closed over script and std/glam types |
 
 ## Key types
 
@@ -78,16 +80,17 @@ Package: none. Zone: runtime.
 - `acacia-asset` (`RuntimeRole` of a build profile), `acacia-editor-protocol`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
-  `schemars`, `thiserror`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`
-  and `acacia-graph`.
-- Dependents: `acacia` (feature `editor`), `acacia-editor-host`, `acacia-editor-app`,
+  `schemars`, `thiserror`; optional `acacia-script-rs`, `acacia-script-rs-derive`, `acacia-script-host`,
+  `acacia-tree` and `acacia-graph`.
+- Dependents: `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-ui`, the package editor crates and
-  `acacia-package-editor-fixture`.
+  `acacia-package-editor-fixture`. The `acacia` facade does not name it.
 
 ## Features
 
 - `plugin` (default): the extension SDK, through
-  `acacia-script-rs/plugin` and `acacia-script-host/plugin`.
+  `acacia-script-rs/plugin`, `acacia-script-rs-derive` and
+  `acacia-script-host/plugin`.
 - `graph`: graph schemas, live adapters, node preview providers,
   and the `GraphEditor` / `GraphSessionHandle` session API.
 
@@ -102,7 +105,7 @@ Package: none. Zone: runtime.
 
 ## Entry points
 
-- The attribute macros re-exported from `acacia_script_rs::script::editor`, such
-  as `editor_window`, `editor_tool` and `component_editor`.
-- `script`: opt-in script surface re-exporting editor extension traits, GUI, handle, protocol, error and sealed inspector value types; the facade's `editor` feature composes it into `acacia::editor` and its submodules, one per `Acacia.Editor` namespace.
+- The attribute macros at the crate root, such as `editor_window`,
+  `editor_tool`, `component_editor`, `menu_item` and the code and
+  play-mode hooks.
 - `engine`: cross-crate engine plumbing not re-exported by the facade.

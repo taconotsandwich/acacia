@@ -3,9 +3,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use acacia_script_rs::script::{editor::on_code_initializing, editor::on_code_loaded, editor::on_exiting_edit_mode};
-
-use crate::{EditorContext, EditorEventKind, EditorPluginSession};
+use crate::{
+    EditorContext, EditorEventKind, EditorPluginSession, on_code_initializing, on_code_loaded, on_exiting_edit_mode,
+};
 
 static CALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static TEST_GATE: Mutex<()> = Mutex::new(());
@@ -257,6 +257,16 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
     assert!(EditorContext::current().is_err());
     assert!(outer.invoke("test", serde_json::Value::Null).is_err());
 }
+
+#[test]
+fn misused_hooks_gizmos_overlays_and_settings_pages_fail_to_compile() {
+    let cases = trybuild::TestCases::new();
+    cases.compile_fail("tests/fixtures/editor_draw_gizmo_arguments.rs");
+    cases.compile_fail("tests/fixtures/editor_hook_signature.rs");
+    cases.compile_fail("tests/fixtures/editor_overlay_declaration.rs");
+    cases.compile_fail("tests/fixtures/editor_settings_page_declaration.rs");
+}
+
 mod action_reads;
 mod commands;
 mod curve;

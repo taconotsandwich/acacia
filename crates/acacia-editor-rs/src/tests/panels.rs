@@ -44,7 +44,7 @@ impl SettingsPage for RetainedPage {
 }
 thread_local! { static KEPT: RefCell<Option<EditorGui<RetainedPage>>> = const { RefCell::new(None) }; }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Retired Page GUI")]
+#[crate::menu_item("Tests/Retired Page GUI")]
 fn retired_page_gui() {
     KEPT.with(|kept| assert!(kept.borrow().as_ref().unwrap().request_repaint().is_err()));
 }
@@ -132,7 +132,7 @@ impl EditorOverlay for OrderedOverlay {
         Ok(())
     }
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Register Panels")]
+#[crate::menu_item("Tests/Register Panels")]
 fn register_panels() {
     for id in ["c", "b", "a"] {
         EditorOverlayRegistry::register(
@@ -241,7 +241,7 @@ fn shutdown_destroys_viewport_panels_before_deactivating_the_settings_page() {
     KEPT.with(|kept| kept.borrow_mut().take());
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Verify Overlay Registry")]
+#[crate::menu_item("Tests/Verify Overlay Registry")]
 fn verify_overlay_registry() {
     let list = EditorOverlayRegistry::get_registered_overlays().unwrap();
     log(json!([

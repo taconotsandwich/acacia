@@ -1,5 +1,5 @@
 use crate::{EditorSessionError, plugins::PluginScope};
-pub use acacia_script_rs::script::editor::{RouteSchema, route};
+pub use acacia_script_rs_derive::{RouteSchema, route};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteDescriptor, RouteRequest};
 pub use acacia_scripting_tools::{RouteError, RouteKind, RouteScope};
 use serde_json::Value;

@@ -103,7 +103,6 @@ pub const DEFAULT_SEED_CRATES: &[&str] = &[
     "acacia-ui-style",
     "acacia-ui-input",
     "acacia-video",
-    "acacia-editor-rs",
     "acacia-test",
 ];
 

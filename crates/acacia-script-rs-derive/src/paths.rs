@@ -2,7 +2,7 @@
 //! the editor API and the plugin ABI through.
 
 use proc_macro2::TokenStream;
-use quote::ToTokens;
+use quote::{ToTokens, quote};
 
 /// `acacia_script_rs::__private` as the crate being expanded names it. A
 /// crate that depends on the `acacia` facade (a game) reaches it as
@@ -18,16 +18,16 @@ impl ToTokens for ScriptApi {
     }
 }
 
-/// `acacia_editor_rs::__private` as the crate being expanded names it. A
-/// crate that depends on the `acacia` facade (an editor plugin) reaches it as
-/// `<facade>::__private::editor`; any other crate names `acacia-editor-rs` itself.
+/// `acacia_editor_rs::__private`, by that name in every crate: the editor
+/// attributes are for the engine's own editor crates, which name
+/// `acacia-editor-rs` themselves, and the facade carries no editor API.
 pub(crate) struct EditorApi;
 
 pub(crate) const EDITOR_API: EditorApi = EditorApi;
 
 impl ToTokens for EditorApi {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(acacia_macro_paths::private_root("editor", "acacia_editor_rs"));
+        tokens.extend(quote!(::acacia_editor_rs::__private));
     }
 }
 

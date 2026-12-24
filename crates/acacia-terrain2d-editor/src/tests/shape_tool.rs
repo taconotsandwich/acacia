@@ -1,8 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_editor_rs::{EditorContextError, EditorPluginSession, json};
-use acacia_script_rs::script::editor::menu_item;
+use acacia_editor_rs::{EditorContextError, EditorPluginSession, json, menu_item};
 
 use super::*;
 

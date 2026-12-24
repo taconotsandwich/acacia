@@ -1,8 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_script_rs::script::{editor::menu_item, editor::shortcut};
-
-use crate::{EditorContext, EditorPluginSession, LinkedEditorSession, LinkedEditors, json};
+use crate::{EditorContext, EditorPluginSession, LinkedEditorSession, LinkedEditors, json, menu_item, shortcut};
 
 #[test]
 fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {

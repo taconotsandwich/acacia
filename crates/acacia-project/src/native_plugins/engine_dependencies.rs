@@ -3,8 +3,8 @@
 //! A game reaches the engine through `acacia`, the facade, and nothing else:
 //! every other engine crate is internal and can change or disappear in any
 //! engine update. That holds for every plugin kind: an importer plugin finds
-//! its API in `acacia::editor::assets` and an editor plugin in
-//! `acacia::editor`, both beside the plugin ABI in `acacia::plugin`. The
+//! its API in `acacia::editor::assets`, beside the plugin ABI in
+//! `acacia::plugin`, and an editor plugin finds the plugin ABI there. The
 //! check reads the plugin's `Cargo.toml` and that of every path crate it
 //! reaches, without running Cargo, so it fails before any build starts.
 

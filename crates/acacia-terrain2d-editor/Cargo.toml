@@ -5,6 +5,10 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+# The editor attributes expand to acacia-script-rs paths in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [features]
 default = ["plugin"]
 # The shape tool facade and the point overlay, which run in the editor's
