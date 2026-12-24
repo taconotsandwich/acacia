@@ -167,6 +167,18 @@ pub enum TextRendering {
     GeometricPrecision,
 }
 
+/// CSS `-webkit-font-smoothing`: whether text glyphs rasterize with standard
+/// antialiasing (`auto`, `antialiased`, `subpixel-antialiased`) or crisp 1-bit
+/// pixel coverage (`none`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FontSmoothing {
+    #[default]
+    Auto,
+    Antialiased,
+    SubpixelAntialiased,
+    None,
+}
+
 /// CSS `text-decoration-skip-ink`: whether underlines and overlines avoid glyph descenders.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextDecorationSkipInk {

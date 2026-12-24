@@ -14,12 +14,14 @@ use acacia_text::RangeClass;
 use acacia_text::{GlyphQuad, ShapedGlyph, ShapedLine};
 
 /// Where a line's glyphs are drawn from: the pen origin its glyph positions
-/// are relative to, and the baseline the instances are snapped by.
+/// are relative to, the baseline the instances are snapped by, and the text
+/// atlas sampler the shape's raster mode requires.
 #[derive(Clone, Copy)]
 pub(super) struct LineOrigin {
     pub(super) x: f32,
     pub(super) y: f32,
     pub(super) baseline: f32,
+    pub(super) sampler: UIImageSampler,
 }
 
 /// The colour a shape's glyphs are drawn in: the text's own, and the colour of
@@ -109,6 +111,9 @@ fn push_quad(geo: &mut NodeGeometry, origin: LineOrigin, glyph: &ShapedGlyph, qu
     geo.text_baselines.insert(index, origin.baseline);
     if quad.sdf_px_range > 0.0 {
         geo.text_sdf_ranges.insert(index, quad.sdf_px_range);
+    }
+    if origin.sampler != UIImageSampler::Smooth {
+        geo.text_samplers.insert(index, origin.sampler);
     }
     geo.text.push(UITextInstance {
         position: [origin.x + glyph.x + quad.offset[0], origin.y + glyph.y + quad.offset[1]],

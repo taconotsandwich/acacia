@@ -251,7 +251,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                     .unwrap_or_default(),
                 width,
             );
-            shaped.sdf = true;
+            shaped.raster_mode = acacia_text::GlyphRasterMode::Sdf;
             let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
             let world_size = [
                 layout_size[0] / renderer.pixels_per_unit,
@@ -293,7 +293,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                 if glyph.width <= 0.0 || glyph.height <= 0.0 {
                     continue;
                 }
-                let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, true);
+                let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, acacia_text::GlyphRasterMode::Sdf);
                 list.glyph_keys.push(glyph_key);
                 list.instances.push(WorldTextGpuInstance {
                     position: [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]],

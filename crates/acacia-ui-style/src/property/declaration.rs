@@ -338,6 +338,8 @@ pub enum CssProperty {
     TextShadow(TextShadow),
     /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
     TextRendering(TextRendering),
+    /// `-webkit-font-smoothing`: antialiased vs 1-bit pixel glyph coverage hint.
+    FontSmoothing(super::FontSmoothing),
 
     /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
     UnicodeBidi(UnicodeBidi),

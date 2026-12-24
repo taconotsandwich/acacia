@@ -16,15 +16,15 @@ use crate::property::{
     AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BorderCollapse, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow,
     BoxSizing, CaptionSide, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor,
-    Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, GeneratedContent, GridAutoFlow,
-    GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode,
-    NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides, StrokeLinecap,
-    StrokeLinejoin, SvgPaint, TableLayout, TextAlignSpec, TextDecorationSkipInk, TextOverflow, TextRendering,
-    TextShadow, TextSpacing, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, VerticalAlign,
-    Visibility, ZIndex,
+    Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontSmoothing, GeneratedContent,
+    GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip,
+    MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior,
+    ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides,
+    StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout, TextAlignSpec, TextDecorationSkipInk, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect,
+    VerticalAlign, Visibility, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -210,6 +210,8 @@ pub struct ComputedStyle {
     /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
     /// or geometric precision (SDF). Inherited alongside font properties.
     pub text_rendering: TextRendering,
+    /// CSS `-webkit-font-smoothing`: antialiased vs 1-bit pixel glyph coverage.
+    pub font_smoothing: FontSmoothing,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -563,6 +565,7 @@ impl Default for ComputedStyle {
             text_fill_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
             text_rendering: TextRendering::Auto,
+            font_smoothing: FontSmoothing::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

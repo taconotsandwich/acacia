@@ -29,7 +29,8 @@ fn regular_masks_match_the_upstream_rasterizer_at_sizes_slants_and_subpixel_offs
                         flags,
                     );
                     let expected = upstream.get_image_uncached(fonts.inner_mut(), key).unwrap();
-                    let actual = render_glyph(fonts.inner_mut(), &mut context, key, 0.0, false, None).unwrap();
+                    let actual =
+                        render_glyph(fonts.inner_mut(), &mut context, key, 0.0, GlyphRasterMode::Smooth, None).unwrap();
                     assert_eq!(
                         (actual.left, actual.top, actual.width, actual.height),
                         (

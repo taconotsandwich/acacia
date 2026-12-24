@@ -175,7 +175,7 @@ pub struct UIGpuBuffers {
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
     pub atlas_size: (u32, u32),
 
-    pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
+    pub text_atlas_bgs: Option<[acacia_gpu::api::BindGroup; 2]>,
 
     /// Every image the UI samples, under the one identity a batch names it by:
     /// a catalog key, or the dynamic source a mounted element owns. Several

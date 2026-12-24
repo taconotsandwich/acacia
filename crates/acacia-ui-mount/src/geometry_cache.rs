@@ -135,6 +135,7 @@ pub struct NodeGeometry {
     pub text_effects: Vec<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
     pub text_sdf_ranges: HashMap<usize, f32>,
+    pub text_samplers: HashMap<usize, UIImageSampler>,
     pub rect_baselines: HashMap<usize, f32>,
     pub control_rect_baselines: HashMap<usize, f32>,
     pub over_text_rect_baselines: HashMap<usize, f32>,
@@ -161,6 +162,12 @@ impl NodeGeometry {
                 .rect_borders
                 .drain()
                 .map(|(index, border)| (index + rect_offset, border)),
+        );
+        self.text_samplers.extend(
+            other
+                .text_samplers
+                .drain()
+                .map(|(index, sampler)| (index + first_text, sampler)),
         );
         for (target, source, offset) in [
             (&mut self.text_baselines, &other.text_baselines, self.text.len()),
@@ -337,6 +344,7 @@ impl NodeGeometry {
             rect_borders,
             text_baselines: self.text_baselines.clone(),
             text_sdf_ranges: self.text_sdf_ranges.clone(),
+            text_samplers: self.text_samplers.clone(),
             rect_baselines: self.rect_baselines.clone(),
             control_rect_baselines: self.control_rect_baselines.clone(),
             over_text_rect_baselines: self.over_text_rect_baselines.clone(),

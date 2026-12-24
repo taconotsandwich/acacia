@@ -9,7 +9,7 @@ impl UIGpuBuffers {
             atlas_texture: None,
             atlas_view: None,
             atlas_size: (0, 0),
-            text_atlas_bg: None,
+            text_atlas_bgs: None,
             sources: HashMap::new(),
             asset_textures: HashMap::new(),
             bound_text_layout: None,
@@ -150,6 +150,10 @@ impl UIGpuBuffers {
         Ok(true)
     }
 
+    pub fn text_atlas_bind_group(&self, sampler: UIImageSampler) -> Option<&acacia_gpu::api::BindGroup> {
+        self.text_atlas_bgs.as_ref().map(|bgs| &bgs[sampler.index()])
+    }
+
     pub fn rebuild_text_atlas_bind_group(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
@@ -159,20 +163,12 @@ impl UIGpuBuffers {
             return Ok(());
         };
 
-        self.text_atlas_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_text_atlas_bg"),
-            layout: &pipeline_res.text_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
-                },
-            ],
-        })?);
+        self.text_atlas_bgs = Some(super::images::image_source_bind_groups(
+            gpu,
+            pipeline_res,
+            atlas_view,
+            "ui_text_atlas_bg",
+        )?);
         Ok(())
     }
 }

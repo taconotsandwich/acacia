@@ -363,3 +363,24 @@ fn a_turned_box_keeps_its_fractional_edges() {
     assert_eq!(scratch.resolved_rect_instances[0].position, [10.4, 5.3]);
     assert_eq!(scratch.resolved_rect_instances[0].size, [20.3, 7.7]);
 }
+
+#[test]
+fn pixelated_text_snaps_horizontal_device_columns_while_smooth_text_keeps_subpixel_x() {
+    let (smooth_list, mut smooth_scratch) = label(2.0, None);
+    resolve_text_instances_into(&World::new(), &smooth_list, &mut smooth_scratch);
+    assert_eq!(
+        smooth_scratch.resolved_text_instances[0].position[0], smooth_list.text_instances[0].position[0],
+        "smooth text keeps subpixel horizontal placement"
+    );
+
+    let (mut pixel_list, mut pixel_scratch) = label(2.0, None);
+    pixel_list.batches[0].image_sampler = UIImageSampler::Pixelated;
+    resolve_text_instances_into(&World::new(), &pixel_list, &mut pixel_scratch);
+    let resolved_x = pixel_scratch.resolved_text_instances[0].position[0];
+    let grid = pixel_scratch.pixel_grids[0];
+    let physical_x = resolved_x * grid.scale[0] + grid.offset[0];
+    assert!(
+        (physical_x - physical_x.round()).abs() < 0.0001,
+        "pixelated text x must land on a whole physical column, got {physical_x}"
+    );
+}

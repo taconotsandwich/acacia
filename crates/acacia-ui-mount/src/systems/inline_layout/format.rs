@@ -660,7 +660,7 @@ impl Formatter<'_, '_> {
                 width: 0.0,
                 height: 0.0,
                 stroke_width: 0.0,
-                sdf: false,
+                raster_mode: acacia_text::GlyphRasterMode::Smooth,
                 ranges: Vec::new(),
             };
         }

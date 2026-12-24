@@ -16,12 +16,12 @@ use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
     ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Display, FillMode, FlexDirection, FlexWrap,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, NavTarget,
-    OutlineStyle, Overflow, OverflowAnchor, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
-    PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, SvgPaint, TextAlignSpec,
-    TextDecorationSkipInk, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction, UserSelect, Visibility,
-    ZIndex,
+    FontSmoothing, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
+    NavTarget, OutlineStyle, Overflow, OverflowAnchor, Overscroll, PlayState, PlaybackDirection, PointerEvents,
+    Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, SvgPaint,
+    TextAlignSpec, TextDecorationSkipInk, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction,
+    UserSelect, Visibility, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -187,6 +187,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
         CssProperty::TextRendering(value) => fmt_text_rendering(*value).to_string(),
+        CssProperty::FontSmoothing(value) => fmt_font_smoothing(*value).to_string(),
         _ => return None,
     };
     Some(out)
@@ -493,6 +494,15 @@ fn fmt_text_rendering(rendering: TextRendering) -> &'static str {
         TextRendering::OptimizeSpeed => "optimizeSpeed",
         TextRendering::OptimizeLegibility => "optimizeLegibility",
         TextRendering::GeometricPrecision => "geometricPrecision",
+    }
+}
+
+fn fmt_font_smoothing(smoothing: FontSmoothing) -> &'static str {
+    match smoothing {
+        FontSmoothing::Auto => "auto",
+        FontSmoothing::Antialiased => "antialiased",
+        FontSmoothing::SubpixelAntialiased => "subpixel-antialiased",
+        FontSmoothing::None => "none",
     }
 }
 

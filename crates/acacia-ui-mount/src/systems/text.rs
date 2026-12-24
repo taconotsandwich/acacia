@@ -1,9 +1,9 @@
 use acacia_core::{Asset, AssetState, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, CatalogEntry};
-use acacia_text::{Font, FontSystem, GlyphAtlas, ShapedText, populate_glyph_atlas, refresh_glyph_uvs};
+use acacia_text::{Font, FontSystem, GlyphAtlas, GlyphRasterMode, ShapedText, populate_glyph_atlas, refresh_glyph_uvs};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::TextRendering;
+use acacia_ui_style::{FontSmoothing, TextRendering};
 
 use crate::canvas_state::{FontFaceLoad, FontFaceLoadKey, UIFontAssets};
 use crate::components::UITextState;
@@ -222,11 +222,20 @@ fn mark_text_nodes_dirty(world: &mut World, state: &mut MountedUIInstance, flags
     }
 }
 
-pub fn use_sdf_text(render_mode: crate::canvas::RenderMode, text_rendering: TextRendering) -> bool {
+pub fn resolve_glyph_raster_mode(
+    render_mode: crate::canvas::RenderMode,
+    text_rendering: TextRendering,
+    font_smoothing: FontSmoothing,
+) -> GlyphRasterMode {
+    if font_smoothing == FontSmoothing::None {
+        return GlyphRasterMode::Pixel;
+    }
     match text_rendering {
-        TextRendering::GeometricPrecision => true,
-        TextRendering::Auto => render_mode == crate::canvas::RenderMode::WorldSpace,
-        TextRendering::OptimizeSpeed | TextRendering::OptimizeLegibility => false,
+        TextRendering::GeometricPrecision => GlyphRasterMode::Sdf,
+        TextRendering::Auto if render_mode == crate::canvas::RenderMode::WorldSpace => GlyphRasterMode::Sdf,
+        TextRendering::Auto | TextRendering::OptimizeSpeed | TextRendering::OptimizeLegibility => {
+            GlyphRasterMode::Smooth
+        }
     }
 }
 
@@ -256,7 +265,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     }
                     mark_text_nodes_dirty(world, state, DirtyFlags::PAINT_DIRTY);
                 }
-                let candidates: Vec<(Entity, f32, bool)> = {
+                let candidates: Vec<(Entity, f32, GlyphRasterMode)> = {
                     let views = UIWorldViews::new(world);
                     let view = views.tree(state);
                     nodes
@@ -273,23 +282,21 @@ pub fn ui_text_shaping_system(world: &mut World) {
                             Some((
                                 idx,
                                 style.text_stroke_width,
-                                use_sdf_text(render_mode, style.text_rendering),
+                                resolve_glyph_raster_mode(render_mode, style.text_rendering, style.font_smoothing),
                             ))
                         })
                         .collect()
                 };
                 {
                     let mut text_states = world.component_view_mut::<UITextState>();
-                    for (idx, stroke_width, use_sdf) in candidates {
+                    for (idx, stroke_width, raster_mode) in candidates {
                         let Some(mut text_state) = text_states.get_mut(idx) else {
                             continue;
                         };
                         let placed = text_state.measure_key.is_some() && text_state.atlas_key == text_state.measure_key;
-                        if text_state
-                            .shaped
-                            .as_ref()
-                            .is_none_or(|shaped| placed && shaped.stroke_width == stroke_width && shaped.sdf == use_sdf)
-                        {
+                        if text_state.shaped.as_ref().is_none_or(|shaped| {
+                            placed && shaped.stroke_width == stroke_width && shaped.raster_mode == raster_mode
+                        }) {
                             continue;
                         }
                         let text_state = &mut *text_state;
@@ -297,26 +304,30 @@ pub fn ui_text_shaping_system(world: &mut World) {
                             continue;
                         };
                         shaped.stroke_width = stroke_width;
-                        shaped.sdf = use_sdf;
+                        shaped.raster_mode = raster_mode;
                         populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
                         text_state.atlas_key.clone_from(&text_state.measure_key);
                     }
                 }
                 for (_slot, derived) in state.generated.iter_mut() {
                     let stroke_width = derived.computed_style.text_stroke_width;
-                    let use_sdf = use_sdf_text(render_mode, derived.computed_style.text_rendering);
+                    let raster_mode = resolve_glyph_raster_mode(
+                        render_mode,
+                        derived.computed_style.text_rendering,
+                        derived.computed_style.font_smoothing,
+                    );
                     let Some(shaped) = derived.shaped.as_mut() else {
                         continue;
                     };
                     if derived.shape_key.is_none()
                         || (derived.atlas_key == derived.shape_key
                             && shaped.stroke_width == stroke_width
-                            && shaped.sdf == use_sdf)
+                            && shaped.raster_mode == raster_mode)
                     {
                         continue;
                     }
                     shaped.stroke_width = stroke_width;
-                    shaped.sdf = use_sdf;
+                    shaped.raster_mode = raster_mode;
                     populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
                     derived.atlas_key.clone_from(&derived.shape_key);
                 }

@@ -681,7 +681,7 @@ fn empty_shape() -> ShapedText {
         width: 0.0,
         height: 0.0,
         stroke_width: 0.0,
-        sdf: false,
+        raster_mode: crate::atlas::GlyphRasterMode::Smooth,
         ranges: Vec::new(),
     }
 }
@@ -853,7 +853,7 @@ fn collect_shape(
         width: total_width,
         height: total_height,
         stroke_width: 0.0,
-        sdf: false,
+        raster_mode: crate::atlas::GlyphRasterMode::Smooth,
         ranges: Vec::new(),
     }
 }

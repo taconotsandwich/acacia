@@ -79,6 +79,17 @@ macro_rules! rows_text_paint {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+        367, "-webkit-font-smoothing", FontSmoothing -> font_smoothing,
+            grammar keywords!(CssProperty::FontSmoothing {
+                "auto" => FontSmoothing::Auto,
+                "antialiased" => FontSmoothing::Antialiased,
+                "subpixel-antialiased" => FontSmoothing::SubpixelAntialiased,
+                "none" => FontSmoothing::None,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }
