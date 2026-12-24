@@ -34,6 +34,7 @@ use super::{
 mod frame_timing;
 mod monitor;
 mod pointer_conventions;
+mod system_preferences;
 mod wheel_and_leave;
 
 #[test]
