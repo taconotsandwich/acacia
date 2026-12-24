@@ -119,3 +119,28 @@ fn shutdown_does_not_repeat_a_quit_already_delivered_by_the_frame_schedule() {
         [("quit", 11), ("disable", 111), ("destroy", 1111)]
     );
 }
+
+#[cfg(feature = "acacia-input")]
+#[test]
+fn shutdown_ends_the_input_the_rust_scripts_claimed_and_keeps_a_csharp_sessions() {
+    use acacia_input::engine::InputState;
+
+    let _guard = fixture_lock();
+    let mut app = fixture_app();
+    app.add_plugins(MinimalPlugins);
+    wire_native_rust_scripts(&mut app).unwrap();
+    let mut state = InputState::new();
+    let managed = state
+        .begin_text_session(1, acacia_input::TextInputOptions::default())
+        .unwrap();
+    let mut input = state.into_input();
+    let session = input
+        .begin_text_input(acacia_input::TextInputOptions::default())
+        .unwrap();
+    app.world.insert_resource(input);
+    app.shutdown().unwrap();
+
+    let input = app.world.resource::<acacia_input::Input>();
+    assert!(!session.is_active(&input), "the Rust scripts' session ended");
+    assert!(InputState::of(&input).text_session_is_open(managed));
+}

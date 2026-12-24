@@ -374,7 +374,7 @@ fn play_exit_clears_user_state_without_reusing_handles() {
     let slot = input.binding_slot(primary, fire, "", 0, crate::InputCompositePart::None).unwrap();
     input.override_binding(&slot, "Gamepad/East").unwrap();
     let rebind = input.start_rebind(&slot, Default::default()).unwrap();
-    let reader = input.allocate_fixed_reader(primary, map).unwrap();
+    let reader = input.allocate_fixed_reader(primary, map, None).unwrap();
     let context = input.primary_mut().context_stack.push(crate::InputContextDescriptor {
         name: "Menu".into(), map: "Menu".into(), priority: 5, blocking: crate::InputBlocking::All,
     }).unwrap();
@@ -390,7 +390,7 @@ fn play_exit_clears_user_state_without_reusing_handles() {
     assert!(input.prepare_fixed_frame(reader, 0).is_err());
     assert!(input.add_user().unwrap().index() > joined.index());
     assert_ne!(input.start_rebind(&slot, Default::default()).unwrap(), rebind);
-    assert_ne!(input.allocate_fixed_reader(primary, map).unwrap(), reader);
+    assert_ne!(input.allocate_fixed_reader(primary, map, None).unwrap(), reader);
     let fresh = input.primary_mut().context_stack.push(context.descriptor).unwrap();
     assert_ne!(fresh.id, context.id);
 }

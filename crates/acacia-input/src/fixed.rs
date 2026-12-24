@@ -1,5 +1,11 @@
+use std::marker::PhantomData;
+
+use acacia_app::Time;
+
+use crate::controls::InputMapFrame;
 use crate::engine::InputState;
 use crate::hash::HashMap;
+use crate::script_session::RUST_SCRIPT_SESSION;
 use crate::{Input, InputUser, MapId};
 
 mod history;
@@ -21,6 +27,9 @@ pub enum FixedFrameError {
 struct FrameReader {
     user: InputUser,
     map: MapId,
+    /// The script session whose end releases the reader; `None` for one its
+    /// owner releases itself.
+    session: Option<u64>,
     cursor: history::FrameCursor,
 }
 
@@ -34,6 +43,11 @@ impl FixedReaders {
     pub(crate) fn clear(&mut self) {
         self.readers.clear();
     }
+
+    /// Release every reader the script session `session` allocated.
+    pub(crate) fn release_session(&mut self, session: u64) {
+        self.readers.retain(|_, reader| reader.session != Some(session));
+    }
 }
 
 pub struct PreparedFixedFrame {
@@ -44,7 +58,15 @@ pub struct PreparedFixedFrame {
 }
 
 impl InputState {
-    pub fn allocate_fixed_reader(&mut self, user: InputUser, map: MapId) -> Result<u64, FixedFrameError> {
+    /// Allocate a reader of `user`'s frames of `map`, starting at the latest
+    /// frame. The end of the script session `session` releases it; a reader
+    /// with no session lives until [`Self::release_fixed_reader`].
+    pub fn allocate_fixed_reader(
+        &mut self,
+        user: InputUser,
+        map: MapId,
+        session: Option<u64>,
+    ) -> Result<u64, FixedFrameError> {
         self.user(user).map_err(|_| FixedFrameError::InvalidUser)?;
         if !self.action_maps.maps.values().any(|candidate| candidate.map_id == map) {
             return Err(FixedFrameError::InvalidMap);
@@ -60,6 +82,7 @@ impl InputState {
             FrameReader {
                 user,
                 map,
+                session,
                 cursor: history::FrameCursor { last_frame: self.frame },
             },
         );
@@ -123,6 +146,52 @@ impl InputState {
         }
         reader.cursor = prepared.cursor;
         Ok(())
+    }
+}
+
+/// A Rust script's subscription to one user's frames of map `M` at each
+/// fixed step, from [`Input::subscribe_fixed_step`]: the twin of a generated
+/// map's C# `FixedStep` event. It lives until it is unsubscribed or the Rust
+/// scripts' session ends.
+pub struct InputFixedStepReader<M> {
+    reader: u64,
+    frame: PhantomData<fn() -> M>,
+}
+
+impl<M: InputMapFrame> InputFixedStepReader<M> {
+    /// The user's frame since this reader's previous read, read once per
+    /// fixed step from `FixedUpdate`: a press reaches it once, delta controls
+    /// are summed and other values taken at the latest frame. The frame's
+    /// tick is `time`'s fixed tick count.
+    pub fn read(&self, input: &mut Input, time: &Time) -> Result<M, FixedFrameError> {
+        let prepared = input
+            .state
+            .prepare_fixed_frame(self.reader, time.fixed_tick_count() as u32)?;
+        let frame = M::from_sample(&prepared.frame);
+        input.state.commit_fixed_frame(prepared)?;
+        Ok(frame)
+    }
+}
+
+impl Input {
+    /// Subscribes to `user`'s frames of map `M` at each fixed step, from the
+    /// latest frame on.
+    pub fn subscribe_fixed_step<M: InputMapFrame>(
+        &mut self,
+        user: InputUser,
+    ) -> Result<InputFixedStepReader<M>, FixedFrameError> {
+        let reader = self
+            .state
+            .allocate_fixed_reader(user, M::MAP, Some(RUST_SCRIPT_SESSION))?;
+        Ok(InputFixedStepReader {
+            reader,
+            frame: PhantomData,
+        })
+    }
+
+    /// Ends the subscription `reader`; false when it had already ended.
+    pub fn unsubscribe_fixed_step<M>(&mut self, reader: InputFixedStepReader<M>) -> bool {
+        self.state.release_fixed_reader(reader.reader)
     }
 }
 
@@ -252,3 +321,7 @@ pub fn prepare_world_frame(world: &acacia_ecs::World, reader: u64) -> Result<Pre
     let input = world.get_resource::<Input>().ok_or(FixedFrameError::InvalidReader)?;
     InputState::of(&input).prepare_fixed_frame(reader, tick)
 }
+
+#[cfg(test)]
+#[path = "tests/fixed/reader.rs"]
+mod tests;

@@ -135,14 +135,7 @@ pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode 
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((session), StatusCode::Unsupported, {
             crate::write_input(|input| {
-                let users = input.users().collect::<Vec<_>>();
-                for user in users {
-                    input
-                        .user_mut(user)
-                        .expect("listed user is valid")
-                        .context_stack
-                        .pop_session(session);
-                }
+                input.pop_session_contexts(session);
                 StatusCode::Ok
             })
             .unwrap_or_else(|status| {

@@ -1,6 +1,6 @@
 fn u8_reader(input: &mut InputState, map: crate::MapId) -> u64 {
     input
-        .allocate_fixed_reader(input.primary_user(), map)
+        .allocate_fixed_reader(input.primary_user(), map, None)
         .unwrap()
 }
 

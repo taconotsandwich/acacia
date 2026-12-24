@@ -25,9 +25,21 @@ pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeS
     );
     app.add_shutdown_hook("native-scripts", move |world| {
         dispatch_signals(world, &registry, true);
-        detach_native_scripts(world, &registry)?;
+        let detached = detach_native_scripts(world, &registry);
+        end_rust_input_session(world);
+        detached?;
         Ok(())
     });
+}
+
+/// End the Rust scripts' input session once they are detached, as a C#
+/// session ends with its scripts: the contexts they pushed and the text
+/// sessions they began go with them.
+fn end_rust_input_session(_world: &mut World) {
+    #[cfg(feature = "acacia-input")]
+    if let Some(input) = _world.get_resource_mut::<acacia_input::Input>() {
+        acacia_input::engine::InputState::of_mut(input).end_script_session(acacia_input::engine::RUST_SCRIPT_SESSION);
+    }
 }
 
 fn dispatch_signals(world: &mut World, registry: &NativeScriptRegistry, shutting_down: bool) {

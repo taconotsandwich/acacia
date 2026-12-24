@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use crate::fixed::{FixedFrameSample, InputButtonState};
-use crate::{ActionId, InputUser, InputValue, MapId};
+use crate::{ActionId, InputUser, InputValue, InputValueKind, MapId};
 
 /// One map of an input asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -29,17 +29,111 @@ impl InputActionMap {
     }
 }
 
+/// The value type an input asset declares for an action, and the type `T`
+/// a handle reads it as.
+pub struct InputValueType<T> {
+    /// The kind, numbered as `InputValueKind::ffi_kind` numbers it.
+    kind: u8,
+    name: &'static str,
+    value: PhantomData<fn() -> T>,
+}
+
+impl<T> InputValueType<T> {
+    pub(crate) const fn from_generated(kind: u8, name: &'static str) -> Self {
+        Self {
+            kind,
+            name,
+            value: PhantomData,
+        }
+    }
+
+    /// The kind of value the action carries; a custom kind names its type.
+    pub fn kind(self) -> InputValueKind {
+        match self.kind {
+            0 => InputValueKind::None,
+            1 => InputValueKind::Button,
+            2 => InputValueKind::Axis,
+            3 => InputValueKind::Vector2,
+            4 => InputValueKind::Vector3,
+            5 => InputValueKind::Quaternion,
+            6 => InputValueKind::Pose,
+            _ => InputValueKind::Custom(self.name.to_owned()),
+        }
+    }
+
+    /// The value type's name: `Value` for an untyped action, the built-in
+    /// kind's name, or the custom type's name.
+    pub const fn name(self) -> &'static str {
+        self.name
+    }
+
+    /// The id of a custom value type, the hash of its name; 0 for a built-in
+    /// kind.
+    pub fn type_id(self) -> u64 {
+        self.kind().type_id()
+    }
+
+    /// The same value type, read as an untyped value.
+    const fn untyped(self) -> InputValueType<InputValue> {
+        InputValueType {
+            kind: self.kind,
+            name: self.name,
+            value: PhantomData,
+        }
+    }
+}
+
+impl<T: InputActionValue> InputValueType<T> {
+    /// `value` as `T`, when it is exactly of that kind.
+    pub fn read(self, value: &InputValue) -> Option<T> {
+        T::try_from_value(value)
+    }
+}
+
+impl<T> Clone for InputValueType<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for InputValueType<T> {}
+
+impl<T> PartialEq for InputValueType<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.name == other.name
+    }
+}
+
+impl<T> Eq for InputValueType<T> {}
+
+impl<T> std::hash::Hash for InputValueType<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.kind.hash(state);
+        self.name.hash(state);
+    }
+}
+
+impl<T> std::fmt::Debug for InputValueType<T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("InputValueType")
+            .field("kind", &self.kind())
+            .field("name", &self.name)
+            .finish()
+    }
+}
+
 /// One action of an input asset for one user, typed by the value it reads.
 /// A generated handle names the primary user.
 pub struct InputAction<T> {
     user: InputUser,
     id: ActionId,
     path: &'static str,
-    value: PhantomData<fn() -> T>,
+    value_type: InputValueType<T>,
 }
 
 impl<T> InputAction<T> {
-    pub(crate) const fn from_generated(id: u64, path: &'static str) -> Self {
+    pub(crate) const fn from_generated(id: u64, path: &'static str, value_type: InputValueType<T>) -> Self {
         let user = match InputUser::from_index(0) {
             Some(user) => user,
             None => unreachable!(),
@@ -48,7 +142,7 @@ impl<T> InputAction<T> {
             user,
             id: ActionId(id),
             path,
-            value: PhantomData,
+            value_type,
         }
     }
 
@@ -71,6 +165,21 @@ impl<T> InputAction<T> {
     /// `"Gameplay/Jump"`: the map and action names, for logs and display.
     pub const fn path(self) -> &'static str {
         self.path
+    }
+
+    /// The value type the input asset declares for the action.
+    pub const fn value_type(self) -> InputValueType<T> {
+        self.value_type
+    }
+
+    /// The same action for the same user, reading its untyped value.
+    pub const fn untyped(self) -> InputAction<InputValue> {
+        InputAction {
+            user: self.user,
+            id: self.id,
+            path: self.path,
+            value_type: self.value_type.untyped(),
+        }
     }
 }
 
@@ -104,6 +213,7 @@ impl<T> std::fmt::Debug for InputAction<T> {
             .field("user", &self.user)
             .field("id", &self.id)
             .field("path", &self.path)
+            .field("value_type", &self.value_type)
             .finish()
     }
 }

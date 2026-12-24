@@ -1,6 +1,7 @@
 use super::*;
-use crate::InputUser;
+use crate::controls::InputValueType;
 use crate::engine::InputState;
+use crate::{InputUser, InputValueKind};
 
 fn gameplay() -> (InputState, crate::ActionId) {
     let config = crate::config::InputConfig::from_asset_toml(
@@ -27,6 +28,10 @@ path = "Keyboard/Space"
     (input, jump)
 }
 
+fn jump_handle<T>(id: u64) -> InputAction<T> {
+    InputAction::from_generated(id, "Gameplay/Jump", InputValueType::from_generated(1, "Button"))
+}
+
 fn frame(state: InputState, keys: &[&str]) -> Input {
     let mut state = state;
     state.drive_keyboard_held(keys);
@@ -37,7 +42,7 @@ fn frame(state: InputState, keys: &[&str]) -> Input {
 #[test]
 fn a_typed_action_reads_its_users_value_phase_and_history() {
     let (state, id) = gameplay();
-    let jump = InputAction::<bool>::from_generated(id.0, "Gameplay/Jump");
+    let jump = jump_handle::<bool>(id.0);
     let input = frame(state, &["Space"]);
     assert!(jump.is_valid(&input));
     assert!(jump.is_actuated(&input));
@@ -73,11 +78,11 @@ fn a_typed_action_reads_its_users_value_phase_and_history() {
 fn a_handle_of_another_kind_reads_its_default() {
     let (state, id) = gameplay();
     let input = frame(state, &["Space"]);
-    let jump = InputAction::<f32>::from_generated(id.0, "Gameplay/Jump");
+    let jump = jump_handle::<f32>(id.0);
     assert_eq!(jump.read(&input), None);
     assert_eq!(jump.value(&input), 0.0);
     assert_eq!(jump.read_value_or_default(&input, 2.0), 2.0);
-    let untyped = InputAction::<InputValue>::from_generated(id.0, "Gameplay/Jump");
+    let untyped = jump_handle::<InputValue>(id.0);
     assert_eq!(untyped.read(&input), Some(InputValue::Bool(true)));
 }
 
@@ -85,7 +90,7 @@ fn a_handle_of_another_kind_reads_its_default() {
 fn a_handle_for_a_missing_user_reads_nothing() {
     let (state, id) = gameplay();
     let input = frame(state, &["Space"]);
-    let primary = InputAction::<bool>::from_generated(id.0, "Gameplay/Jump");
+    let primary = jump_handle::<bool>(id.0);
     assert!(primary.user().is_primary());
     let jump = primary.with_user(InputUser::from_index(5).unwrap());
     assert_ne!(jump, primary);
@@ -100,5 +105,47 @@ fn a_handle_for_a_missing_user_reads_nothing() {
     assert!(!jump.was_performed_within(&input, Duration::from_secs(1)));
     let mut history = vec![InputIntent::default(); 2];
     assert_eq!(jump.read_history(&input, &mut history, Duration::from_secs(1)), 0);
-    assert!(!InputAction::<bool>::from_generated(0, "").is_valid(&input));
+    assert!(!InputAction::<bool>::from_generated(0, "", InputValueType::from_generated(0, "Value")).is_valid(&input));
+}
+
+#[test]
+fn a_handle_names_its_value_type_and_its_untyped_twin() {
+    let (state, id) = gameplay();
+    let input = frame(state, &["Space"]);
+    let jump = jump_handle::<bool>(id.0);
+    assert_eq!(jump.value_type().kind(), InputValueKind::Button);
+    assert_eq!(jump.value_type().name(), "Button");
+    assert_eq!(jump.value_type().type_id(), 0);
+    assert_eq!(jump.value_type().read(&InputValue::Bool(true)), Some(true));
+    assert_eq!(jump.value_type().read(&InputValue::Axis(1.0)), None);
+
+    let second = jump.with_user(InputUser::from_index(1).unwrap());
+    let untyped = second.untyped();
+    assert_eq!(untyped.id(), id);
+    assert_eq!(untyped.path(), "Gameplay/Jump");
+    assert_eq!(untyped.user(), second.user());
+    assert_eq!(untyped.value_type().kind(), InputValueKind::Button);
+    assert_eq!(jump.untyped().read(&input), Some(InputValue::Bool(true)));
+
+    let custom = InputValueType::<InputValue>::from_generated(255, "CardSwipe");
+    assert_eq!(custom.kind(), InputValueKind::Custom("CardSwipe".into()));
+    assert_eq!(custom.type_id(), crate::custom_value_type_id("CardSwipe"));
+    assert_ne!(custom, InputValueType::from_generated(255, "Other"));
+}
+
+#[test]
+fn every_built_in_kind_reads_back_from_its_number() {
+    let kinds = [
+        InputValueKind::None,
+        InputValueKind::Button,
+        InputValueKind::Axis,
+        InputValueKind::Vector2,
+        InputValueKind::Vector3,
+        InputValueKind::Quaternion,
+        InputValueKind::Pose,
+    ];
+    for kind in kinds {
+        let value_type = InputValueType::<InputValue>::from_generated(kind.ffi_kind(), "Name");
+        assert_eq!(value_type.kind(), kind);
+    }
 }

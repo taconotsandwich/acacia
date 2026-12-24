@@ -9,9 +9,24 @@ use crate::device::InputDevice;
 use crate::intent_log::InputIntent;
 use crate::mapping::ControlScheme;
 use crate::provider::PlatformUserId;
-use crate::{BindingError, Input, InputActionMap, InputBindingSlot, InputUser};
+use crate::script_session::RUST_SCRIPT_SESSION;
+use crate::{BindingError, Input, InputActionMap, InputBindingSlot, InputUser, InputUserError};
 
 impl Input {
+    /// Whether the user exists: a removed user, or one never added, is not
+    /// valid.
+    pub fn user_is_valid(&self, user: InputUser) -> bool {
+        self.state.user(user).is_ok()
+    }
+
+    /// Opens the binding panel of the providers whose devices the user
+    /// holds, and returns whether one opened. The panel's callback runs
+    /// before this returns, while the script holds `Input`.
+    pub fn open_binding_panel(&mut self, user: InputUser) -> Result<bool, InputUserError> {
+        let panel = self.state.binding_panel(user)?;
+        Ok(panel.is_some_and(crate::provider::InputBindingPanel::open))
+    }
+
     /// The platform account of the first device the user holds that has one.
     pub fn user_platform_user(&self, user: InputUser) -> Option<PlatformUserId> {
         self.state.user_platform_user(user)
@@ -36,7 +51,8 @@ impl Input {
     }
 
     /// Pushes a context that makes `map` active for the user, above the
-    /// contexts of lower `priority`.
+    /// contexts of lower `priority`, until it is popped or the Rust scripts'
+    /// session ends.
     pub fn push_context(
         &mut self,
         user: InputUser,
@@ -45,12 +61,15 @@ impl Input {
         blocking: InputBlocking,
     ) -> Result<InputContext, InputContextError> {
         let state = self.state.user_mut(user).map_err(|_| InputContextError::UnknownUser)?;
-        state.context_stack.push(InputContextDescriptor {
-            name: map.name().to_owned(),
-            priority,
-            map: map.name().to_owned(),
-            blocking,
-        })
+        state.context_stack.push_for_session(
+            InputContextDescriptor {
+                name: map.name().to_owned(),
+                priority,
+                map: map.name().to_owned(),
+                blocking,
+            },
+            RUST_SCRIPT_SESSION,
+        )
     }
 
     /// Pops the user's context `context`; false when it is no longer on the

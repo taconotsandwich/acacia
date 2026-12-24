@@ -1,6 +1,6 @@
 use crate::config::InputConfig;
 use crate::fixed::{FixedActionSample, FixedFrameSample};
-use crate::{ControlPathInterner, InputButtonState, InputMapFrame, InputValue};
+use crate::{ControlPathInterner, InputButtonState, InputMapFrame, InputValue, InputValueKind};
 
 #[crate::script::controls("PlayerControls.acaciadata", layouts = ["TestPad.acaciadata"])]
 struct PlayerControls;
@@ -31,6 +31,17 @@ fn controls_macro_ids_match_the_runtime_ids() {
 
     assert_eq!(player_controls::Debug::MAP.id(), runtime.maps["Debug"].map_id);
     assert_eq!(PlayerControls::DEBUG.raw.id(), action("Debug", "Raw"));
+}
+
+#[test]
+fn controls_macro_handles_name_their_declared_value_types() {
+    let gameplay = PlayerControls::GAMEPLAY;
+    assert_eq!(gameplay.r#move.value_type().kind(), InputValueKind::Vector2);
+    assert_eq!(gameplay.jump.value_type().name(), "Button");
+    assert_eq!(gameplay.throttle.value_type().kind(), InputValueKind::Axis);
+    assert_eq!(PlayerControls::DEBUG.raw.value_type().kind(), InputValueKind::None);
+    assert_eq!(PlayerControls::DEBUG.raw.value_type().name(), "Value");
+    assert_eq!(gameplay.jump.untyped().id(), gameplay.jump.id());
 }
 
 #[test]

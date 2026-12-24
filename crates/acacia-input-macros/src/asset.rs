@@ -27,6 +27,9 @@ pub(crate) struct Action {
     pub(crate) name: String,
     pub(crate) id: u64,
     pub(crate) value: ValueKind,
+    /// The declared value type: its kind as `InputValueKind::ffi_kind`
+    /// numbers it, and its name as C# names it.
+    pub(crate) value_type: (u8, String),
 }
 
 pub(crate) struct Map {
@@ -116,6 +119,7 @@ pub(crate) fn read_maps(source: &str, layouts: &Layouts) -> Result<Vec<Map>, Str
                 name: action_name.clone(),
                 id: id(&action_key)?,
                 value: value_kind(action, &label)?,
+                value_type: value_type(action, &label)?,
             });
         }
         read.push(Map {
@@ -175,6 +179,29 @@ fn value_kind(action: &toml::Table, label: &str) -> Result<ValueKind, String> {
         Some("Vector2") => ValueKind::Vector2,
         Some(_) => ValueKind::Other,
     })
+}
+
+/// The action's declared value type: its `value` when set, else its
+/// `type`'s. An untyped action's is `Value`, as C# names it.
+fn value_type(action: &toml::Table, label: &str) -> Result<(u8, String), String> {
+    let declared = match text(action, "value", label)? {
+        Some(value) => value,
+        None => match text(action, "type", label)? {
+            Some("PassThrough") | None => "InputValue",
+            Some(kind) => kind,
+        },
+    };
+    let kind = match declared {
+        "None" | "InputValue" => return Ok((0, "Value".to_owned())),
+        "Button" => 1,
+        "Axis" => 2,
+        "Vector2" => 3,
+        "Vector3" => 4,
+        "Quaternion" => 5,
+        "Pose" => 6,
+        _ => 255,
+    };
+    Ok((kind, declared.to_owned()))
 }
 
 /// Every binding path and composite part names a declared control.

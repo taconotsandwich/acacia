@@ -13,6 +13,7 @@ use acacia_core::Rect;
 
 use crate::Input;
 use crate::engine::InputState;
+use crate::script_session::RUST_SCRIPT_SESSION;
 
 /// How a text session claims text input.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,7 +45,8 @@ pub enum TextInputError {
 }
 
 /// A script's claim on text input, from [`Input::begin_text_input`]. It holds
-/// until [`Self::end`] or the end of play.
+/// until [`Self::end`], the end of the Rust scripts' session or the end of
+/// play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TextInputSession {
     handle: u64,
@@ -54,7 +56,7 @@ pub struct TextInputSession {
 #[derive(Debug)]
 struct OpenSession {
     handle: u64,
-    /// The C# script session that began it; zero for a Rust script.
+    /// The script session that began it.
     owner: u64,
     candidate_area: Option<Rect>,
     #[cfg(feature = "action-maps")]
@@ -82,8 +84,8 @@ fn finite(area: Option<Rect>) -> Result<Option<Rect>, TextInputError> {
 }
 
 impl InputState {
-    /// Open a text session for `owner`, the C# script session that begins it
-    /// or zero, and return its handle.
+    /// Open a text session for `owner`, the script session that begins it,
+    /// and return its handle.
     pub fn begin_text_session(&mut self, owner: u64, options: TextInputOptions) -> Result<u64, TextInputError> {
         let candidate_area = finite(options.candidate_area)?;
         self.text_sessions.next += 1;
@@ -161,7 +163,7 @@ impl Input {
     /// Open a text session: the game takes text until it ends. While a UI
     /// field has focus, the field's caret places the candidates.
     pub fn begin_text_input(&mut self, options: TextInputOptions) -> Result<TextInputSession, TextInputError> {
-        let handle = self.state.begin_text_session(0, options)?;
+        let handle = self.state.begin_text_session(RUST_SCRIPT_SESSION, options)?;
         Ok(TextInputSession { handle })
     }
 }
