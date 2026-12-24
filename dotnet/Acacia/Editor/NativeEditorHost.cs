@@ -10,13 +10,18 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedEditorWindowHost _editorWindows = new();
     private readonly ManagedEditorOverlayHost _editorOverlays = new();
     private readonly NativeEditorHostEntityMap _entities = new();
-    private readonly EditorSessionContext _context = new();
+    private readonly EditorSessionContext _context;
     private readonly bool _presentWindows;
 
-    public NativeEditorHost(IEditorHostTransport transport, bool presentWindows = true)
+    public NativeEditorHost(
+        IEditorHostTransport transport,
+        bool presentWindows = true,
+        EditorSessionContext? context = null
+    )
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _presentWindows = presentWindows;
+        _context = context ?? new EditorSessionContext();
         _events = new ManagedEditorEventHost(_editorWindows.OnEditorEvent);
     }
 

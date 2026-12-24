@@ -18,8 +18,6 @@ impl EditorServices {
         // A reload of the editor code held back by a build or a run goes
         // ahead at the first tick after it.
         let reload = self.pending_extension_reload.borrow().is_some();
-        // C# editor code queues work for its next tick without telling the
-        // host.
-        windows || preview || reload || self.uses_managed_extensions()
+        windows || preview || reload
     }
 }

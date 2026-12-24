@@ -155,7 +155,7 @@ fn asking_for_a_tick_before_frames_run_ticks_nothing() {
 }
 
 /// A live session of an editor with no project open, on this thread.
-fn live_state(temp: &tempfile::TempDir) -> SessionState {
+pub(super) fn live_state(temp: &tempfile::TempDir) -> SessionState {
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);
     SessionState::live(
@@ -177,14 +177,14 @@ fn live_state(temp: &tempfile::TempDir) -> SessionState {
 
 /// Where the session publishes. Handing the handle out publishes once, so
 /// a test takes it before it counts publishes.
-fn published_by(state: &SessionState) -> SnapshotHandle {
+pub(super) fn published_by(state: &SessionState) -> SnapshotHandle {
     state.services().unwrap().session().borrow().snapshot_handle()
 }
 
 /// Tick `state` at the frame interval from `now` on, each tick handed the
 /// snapshot last published, until a tick leaves nothing under way. Answers
 /// that tick and its time.
-fn tick_to_rest(state: &mut SessionState, snapshots: &SnapshotHandle, mut now: Instant) -> (Tick, Instant) {
+pub(super) fn tick_to_rest(state: &mut SessionState, snapshots: &SnapshotHandle, mut now: Instant) -> (Tick, Instant) {
     for _ in 0..64 {
         let tick = state.tick_at(&snapshots.read().snapshot, now).unwrap();
         if tick.due.is_none_or(|due| due > now) {

@@ -345,12 +345,16 @@ impl SessionState {
             }
         }
         // What is under way and tells nobody when it moves has the session
-        // tick on: a tick that changed something, a game in Play, a surface
-        // that rendered or was asked for frames since, the profiler following
+        // tick on: a tick that changed something, C# editor code that ran
+        // (the windows it changed are refreshed after the tick and shown by
+        // the next) or has an update handler, a game in Play, a surface that
+        // rendered or was asked for frames since, the profiler following
         // another process, the check of the builds Play waits for, and what
         // the services hold. Background work says for itself when it is next
         // due. Everything else reaches the thread as a message or a wake.
         let under_way = changed
+            || editor_code.ran
+            || editor_code.updates_subscribed
             || services.session().borrow().play_session_state().is_active()
             || render.surfaces.renderer_advanced
             || services.render().frames_asked_since_drive()

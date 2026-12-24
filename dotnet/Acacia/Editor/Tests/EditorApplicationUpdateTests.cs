@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -99,6 +100,68 @@ public sealed class EditorApplicationUpdateTests
         Assert.True(context.Tick().UpdatesSubscribed);
         context.Close();
         Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
+    }
+
+    private static readonly List<ulong> Woken = new();
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Wake(ulong session)
+    {
+        lock (Woken)
+            Woken.Add(session);
+    }
+
+    [Fact]
+    public unsafe void A_context_wakes_its_host_for_each_item_queued_for_the_next_tick_and_for_nothing_else()
+    {
+        const ulong Session = 7101;
+        var context = new EditorSessionContext(&Wake, Session);
+        void Update() { }
+        int Wakes()
+        {
+            lock (Woken)
+                return Woken.Count(session => session == Session);
+        }
+
+        context.Post(_ => { }, null);
+        Assert.Equal(1, Wakes());
+        context.Delay(() => { });
+        Assert.Equal(2, Wakes());
+        context.AddUpdate(Update);
+        Assert.Equal(3, Wakes());
+
+        // Work that runs at once, or that no tick runs, asks for no tick.
+        context.Send(_ => { }, null);
+        context.RemoveUpdate(Update);
+        context.Track(Task.CompletedTask, "a callback");
+        context.Tick();
+        Assert.Equal(3, Wakes());
+
+        // What an await resumes on another thread is posted from there.
+        var elsewhere = new Thread(() => context.Post(_ => { }, null));
+        elsewhere.Start();
+        elsewhere.Join();
+        Assert.Equal(4, Wakes());
+
+        context.Close();
+        context.Post(_ => { }, null);
+        context.Delay(() => { });
+        context.AddUpdate(Update);
+        Assert.Equal(4, Wakes());
+    }
+
+    [Fact]
+    public void A_context_no_host_bound_a_wake_for_queues_work_all_the_same()
+    {
+        var context = new EditorSessionContext();
+        var ran = 0;
+
+        context.Post(_ => ran++, null);
+        context.Delay(() => ran++);
+        context.AddUpdate(() => ran++);
+
+        Assert.Equal(new EditorSessionContext.SessionTick(3, true, false), context.Tick());
+        Assert.Equal(3, ran);
     }
 
     [Fact]

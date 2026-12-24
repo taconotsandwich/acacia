@@ -66,10 +66,13 @@ impl SessionState {
         }
     }
 
-    /// Have what reaches a live editor from other threads, with nothing
-    /// under way to wait for, wake the session thread through `waker`.
+    /// Have what reaches a live editor with nothing under way to wait for
+    /// wake the session thread through `waker`: what background work hears
+    /// from other threads, and the work C# editor code this thread loads
+    /// queues for its next tick.
     pub(super) fn set_waker(&self, waker: std::task::Waker) {
         if let Some(services) = self.services() {
+            crate::managed_editor::live_host::set_session_waker(waker.clone());
             services.background().set_waker(waker);
         }
     }

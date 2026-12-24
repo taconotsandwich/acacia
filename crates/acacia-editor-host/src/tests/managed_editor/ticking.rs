@@ -78,3 +78,45 @@ fn a_tick_says_whether_an_update_handler_is_subscribed_and_work_is_still_due() {
         "the unloaded code has no handler"
     );
 }
+
+/// Counts the times it was woken.
+#[derive(Default)]
+struct Wakes(std::sync::atomic::AtomicUsize);
+
+impl std::task::Wake for Wakes {
+    fn wake(self: std::sync::Arc<Self>) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl Wakes {
+    fn count(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[test]
+fn code_that_queues_work_for_a_tick_wakes_the_thread_that_loaded_it() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let wakes = std::sync::Arc::new(Wakes::default());
+    live_host::set_session_waker(std::task::Waker::from(wakes.clone()));
+    let fixture = tempfile::tempdir().unwrap();
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), TICKING_SOURCE);
+    CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    let loaded = wakes.count();
+
+    execute_command("menu:Fixture/Subscribe").unwrap();
+    assert_eq!(wakes.count(), loaded + 1, "an added update handler asks for a tick");
+    execute_command("menu:Fixture/Unsubscribe").unwrap();
+    assert_eq!(wakes.count(), loaded + 1, "a removed one leaves nothing to run");
+
+    execute_command("menu:Fixture/Flood").unwrap();
+    assert_eq!(wakes.count(), loaded + 101, "each of the 100 posted items asks");
+    tick_session().unwrap();
+    tick_session().unwrap();
+    assert_eq!(wakes.count(), loaded + 101, "a tick that runs them queues nothing");
+
+    shutdown_startup_session().unwrap();
+}
