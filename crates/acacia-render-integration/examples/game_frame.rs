@@ -190,12 +190,12 @@ fn player(case: &Case, gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) -> App {
 
     let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
         .with_debug_readback()
-        .create(gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
     app.add_resource(target);
 
-    let profiler = &mut app.world.resource_mut::<ProfilerConfigRes>().0;
-    profiler.enabled = true;
-    profiler.detail_level = ProfilerDetailLevel::Detailed;
+    let mut profiler = app.world.resource_mut::<ProfilerConfigRes>();
+    profiler.0.enabled = true;
+    profiler.0.detail_level = ProfilerDetailLevel::Detailed;
     app
 }
 

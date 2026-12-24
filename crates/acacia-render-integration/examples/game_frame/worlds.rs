@@ -163,7 +163,7 @@ fn sprite(app: &mut App, gpu: &GpuDevice, look: u32) -> Sprite {
         height: SPRITE,
         depth_or_array_layers: 1,
     };
-    let textures = app.world.resource_mut::<TextureStore>();
+    let mut textures = app.world.resource_mut::<TextureStore>();
     let texture = textures.create(
         gpu,
         &TextureDescriptor::new(
