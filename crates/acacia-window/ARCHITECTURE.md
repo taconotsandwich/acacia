@@ -36,11 +36,12 @@ Package: `acacia-window`. Zone: runtime.
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
 | `coordinates` | `WindowState::point_to`, a point from one window into another |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
+| `monitors` | `Monitors`: the `MonitorInfo` list a backend reports through `report_monitors`, each with the `VideoMode`s it can switch to; `MonitorsChangedEvent`, sent with the engine event `MONITORS_CHANGED` when the list changes |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `report_monitors`, `validate_window_descriptor_pointer` and the `player` functions; `script`: the opt-in script API, re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode` |
 
 ## Key types
 
@@ -116,7 +117,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
   `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
   `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
-  `raw-window-handle`, `thiserror`; optional `acacia-input` and `rfd`.
+  `acacia-events`, `raw-window-handle`, `thiserror`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,
@@ -147,4 +148,3 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
 - `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`) and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, and `WindowTheme`.

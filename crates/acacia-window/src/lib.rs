@@ -15,6 +15,7 @@ mod cursor;
 mod file_dialog;
 mod input;
 mod menu;
+mod monitors;
 mod native;
 mod player;
 mod preparation;
@@ -53,6 +54,7 @@ pub use menu::{
     WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
     WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
 };
+pub use monitors::{MonitorInfo, Monitors, MonitorsChangedEvent, VideoMode};
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowComposition, WindowTextEvent};

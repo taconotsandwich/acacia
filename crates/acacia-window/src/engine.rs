@@ -2,6 +2,7 @@
 
 use crate::WindowDescriptor;
 use crate::cursor::{PointerCapabilities, UnsupportedPointerOperation};
+pub use crate::monitors::report_monitors;
 pub use crate::player::{apply_player_settings, player_window_descriptor, record_primary_pointer, reset_player_cursor};
 pub use crate::writes::{
     CheckedWindowCommand, CheckedWindowDescriptor, apply_create_window_queue, apply_create_window_state,
