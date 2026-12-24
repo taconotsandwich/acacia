@@ -7,6 +7,8 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
 
 pub mod domain_commands;
 pub mod ffi;
+#[cfg(any(test, feature = "test-fixtures"))]
+mod harness;
 mod lifecycle_graph;
 pub mod node_persistence;
 pub mod package_hooks;

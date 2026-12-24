@@ -287,6 +287,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         &["acacia_test_world_assemble_renderers"],
         #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
         &["acacia_test_world_load_zone_profile"],
+        #[cfg(feature = "test-fixtures")]
+        SCRIPT_HARNESS_EXPORTS,
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]
@@ -345,6 +347,39 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         unexported.is_empty(),
         "the program image must export every retained managed import: {unexported:?}"
     );
+}
+
+/// The script harness exports, which C# script tests drive and a player
+/// never calls.
+#[cfg(all(feature = "scripting", target_os = "linux"))]
+const SCRIPT_HARNESS_EXPORTS: &[&str] = &[
+    "acacia_script_harness_install",
+    "acacia_script_harness_uninstall",
+    "acacia_script_harness_set_delta_time",
+    "acacia_script_harness_set_unscaled_delta_time",
+    "acacia_script_harness_set_fixed_delta_time",
+    "acacia_script_harness_update",
+    "acacia_script_harness_fixed_update",
+    "acacia_script_harness_late_update",
+    "acacia_script_harness_application_signal",
+    "acacia_script_harness_destroy",
+];
+
+/// A build without `test-fixtures`, as every player is, retains the managed
+/// imports and exports none of the script harness.
+#[cfg(all(feature = "scripting", not(feature = "test-fixtures"), target_os = "linux"))]
+#[test]
+fn a_build_without_test_fixtures_exports_no_script_harness_symbol() {
+    crate::retain_managed_pinvoke_exports();
+    let exported = SCRIPT_HARNESS_EXPORTS
+        .iter()
+        .filter(|symbol| main_program_exports(symbol))
+        .collect::<Vec<_>>();
+    assert!(
+        exported.is_empty(),
+        "a build without test-fixtures must not export the script harness: {exported:?}"
+    );
+    assert!(main_program_exports("acacia_script_exchange"));
 }
 
 #[cfg(all(feature = "scripting", target_os = "linux"))]

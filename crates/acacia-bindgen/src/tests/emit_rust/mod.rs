@@ -447,6 +447,23 @@ fn terrain_editor_exports_require_the_authoring_feature() {
 }
 
 #[test]
+fn script_harness_exports_require_the_test_fixtures_feature() {
+    let model = ApiModel::load_str(
+        "[[types]]\nname = \"StatusCode\"\nkind = \"primitive\"\n\n\
+         [[functions]]\nname = \"acacia_script_harness_update\"\nreturns = \"StatusCode\"\n\n\
+         [[functions]]\nname = \"acacia_script_exchange\"\nreturns = \"StatusCode\"\n",
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output.contains("#[cfg(feature = \"test-fixtures\")]\n        fn acacia_script_harness_update();"));
+    assert!(output.contains(
+        "#[cfg(feature = \"test-fixtures\")]\n    black_box(acacia_script_harness_update as *const () as usize);"
+    ));
+    assert!(output.contains("    unsafe extern \"C\" {\n        fn acacia_script_exchange();"));
+}
+
+#[test]
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
         "acacia_material_get_color",

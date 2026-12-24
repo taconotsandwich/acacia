@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_app::App;
-use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey};
+use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey, World};
 use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
     NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
@@ -18,6 +18,7 @@ use super::run::{
     run_fallback_stage,
 };
 use super::system::ManagedDeclaredSystem;
+use super::target::LifecycleGraphTarget;
 
 const ORDER_PREFIX: &str = "acacia::managed::";
 const PREPARE_UPDATE: &str = "acacia::managed::update::prepare";
@@ -52,31 +53,52 @@ struct DesiredNode {
 }
 
 pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
-    let desired = desired_nodes(&app.world);
-    let type_revision = app
-        .world
+    reconcile_lifecycle_graph(&mut app.world, &mut app.schedule);
+}
+
+/// Whether the scripts or their descriptors changed since the graph was last
+/// reconciled into a target.
+#[cfg(any(test, feature = "test-fixtures"))]
+pub(crate) fn lifecycle_graph_is_stale(world: &World) -> bool {
+    let state = world.get_resource::<ManagedLifecycleGraphState>();
+    state.is_none_or(|state| {
+        state.type_revision != type_revision(world) || state.descriptor_revision != descriptor_revision(world)
+    })
+}
+
+fn type_revision(world: &World) -> u64 {
+    world
         .get_resource::<ScriptTypeMap>()
-        .map_or(0, |types| types.dispatch_revision());
-    let descriptor_revision = app
-        .world
+        .map_or(0, |types| types.dispatch_revision())
+}
+
+fn descriptor_revision(world: &World) -> u64 {
+    world
         .get_resource::<ManagedLifecycleRegistry>()
-        .map_or(0, |registry| registry.revision());
-    let mut state = app
-        .world
+        .map_or(0, |registry| registry.revision())
+}
+
+/// Install the graph of the scripts `world` has registered into `target`,
+/// replacing the nodes and ordering the last reconcile installed there.
+pub(crate) fn reconcile_lifecycle_graph(world: &mut World, target: &mut impl LifecycleGraphTarget) {
+    let desired = desired_nodes(world);
+    let type_revision = type_revision(world);
+    let descriptor_revision = descriptor_revision(world);
+    let mut state = world
         .remove_resource::<ManagedLifecycleGraphState>()
         .unwrap_or_default();
 
     for (phase, key) in state.installed.drain(..) {
-        app.schedule.remove_node(phase, key);
+        target.remove(phase, key);
     }
     for phase in [Phase::Update, Phase::FixedUpdate, Phase::LateUpdate] {
-        app.schedule.clear_set_ordering_with_prefix(phase, ORDER_PREFIX);
+        target.clear_order_with_prefix(phase, ORDER_PREFIX);
     }
 
-    install_base_nodes(app, &mut state);
-    let groups = install_type_nodes(app, &mut state, desired);
-    configure_update_order(app, &groups);
-    app.schedule.configure_set_order(
+    install_base_nodes(target, &mut state);
+    let groups = install_type_nodes(target, &mut state, desired);
+    configure_update_order(target, &groups);
+    target.order(
         Phase::FixedUpdate,
         acacia_script_time::time::SCRIPT_FIXED_TIME_SET,
         PREPARE_FIXED,
@@ -89,18 +111,18 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
             (acacia_script_time::time::SCRIPT_FIXED_TIME_SET, INPUT_FIXED),
             (INPUT_FIXED, PREPARE_FIXED),
         ] {
-            app.schedule.configure_set_order(Phase::FixedUpdate, before, after);
+            target.order(Phase::FixedUpdate, before, after);
         }
     }
     configure_tick_order(
-        app,
+        target,
         Phase::FixedUpdate,
         PREPARE_FIXED,
         FINISH_FIXED,
         groups.get(&ManagedLifecycleStage::FixedUpdate),
     );
     configure_tick_order(
-        app,
+        target,
         Phase::LateUpdate,
         PREPARE_LATE,
         FINISH_LATE,
@@ -109,13 +131,10 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     // Validation sees the components that a managed late update wrote, and the emission sends the
     // script fields that it wrote, both in the same frame.
     for consumer in [NET_VALIDATE, NET_REPLICATION_EMIT] {
-        app.schedule
-            .configure_set_order(Phase::LateUpdate, FINISH_LATE, consumer);
+        target.order(Phase::LateUpdate, FINISH_LATE, consumer);
     }
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "AnimEvaluate");
-    app.schedule
-        .configure_set_order(Phase::LateUpdate, FINISH_LATE, "AnimEvaluate");
+    target.order(Phase::FixedUpdate, FINISH_FIXED, "AnimEvaluate");
+    target.order(Phase::LateUpdate, FINISH_LATE, "AnimEvaluate");
     // Managed scripts finish before native Rust scripts run, in every phase and
     // over both native arms (the world-exclusive stage runner and the group of
     // declared-access parallel nodes). Without these the cross-language order is
@@ -146,16 +165,16 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
             NATIVE_SCRIPTS_DECLARED_LATE_SET,
         ),
     ] {
-        app.schedule.configure_set_order(phase, finish, exclusive_set);
-        app.schedule.configure_set_order(phase, finish, declared_set);
+        target.order(phase, finish, exclusive_set);
+        target.order(phase, finish, declared_set);
     }
 
     state.type_revision = type_revision;
     state.descriptor_revision = descriptor_revision;
-    app.world.insert_resource(state);
+    world.insert_resource(state);
 }
 
-fn desired_nodes(world: &acacia_ecs::World) -> Vec<DesiredNode> {
+fn desired_nodes(world: &World) -> Vec<DesiredNode> {
     let Some(types) = world.get_resource::<ScriptTypeMap>() else {
         return Vec::new();
     };
@@ -191,14 +210,9 @@ fn desired_nodes(world: &acacia_ecs::World) -> Vec<DesiredNode> {
     desired
 }
 
-fn install_base_nodes(app: &mut App, state: &mut ManagedLifecycleGraphState) {
+fn install_base_nodes(target: &mut impl LifecycleGraphTarget, state: &mut ManagedLifecycleGraphState) {
     let base = [
-        (
-            Phase::Update,
-            1,
-            PREPARE_UPDATE,
-            prepare_update as fn(&mut acacia_ecs::World),
-        ),
+        (Phase::Update, 1, PREPARE_UPDATE, prepare_update as fn(&mut World)),
         (Phase::Update, 2, START_CHECKPOINT, mark_started_checkpoint),
         (Phase::Update, 3, FINISH_UPDATE, finish_lifecycle_phase),
         (Phase::FixedUpdate, 4, PREPARE_FIXED, prepare_fixed_update),
@@ -208,12 +222,12 @@ fn install_base_nodes(app: &mut App, state: &mut ManagedLifecycleGraphState) {
     ];
     for (phase, value, label, system) in base {
         let key = ScheduleNodeKey::new(BASE_NODE_NAMESPACE, value);
-        app.schedule.upsert_exclusive_system(phase, key, label, system);
+        target.upsert_exclusive(phase, key, label, system);
         state.installed.push((phase, key));
     }
     if crate::systems::sequential::has_fixed_step_hooks() {
         let key = ScheduleNodeKey::new(BASE_NODE_NAMESPACE, 8);
-        app.schedule.upsert_exclusive_system(
+        target.upsert_exclusive(
             Phase::FixedUpdate,
             key,
             INPUT_FIXED,
@@ -224,7 +238,7 @@ fn install_base_nodes(app: &mut App, state: &mut ManagedLifecycleGraphState) {
 }
 
 fn install_type_nodes(
-    app: &mut App,
+    target: &mut impl LifecycleGraphTarget,
     state: &mut ManagedLifecycleGraphState,
     desired: Vec<DesiredNode>,
 ) -> BTreeMap<ManagedLifecycleStage, Vec<String>> {
@@ -238,7 +252,7 @@ fn install_type_nodes(
         let key = ScheduleNodeKey::new(TYPE_NODE_NAMESPACE ^ node.stage.code(), node.script_type_id.value());
         match node.descriptor.access_mode() {
             ManagedLifecycleAccessMode::Declared => {
-                app.schedule.upsert_boxed_system(
+                target.upsert_boxed(
                     node.stage.phase(),
                     key,
                     &label,
@@ -253,10 +267,9 @@ fn install_type_nodes(
             ManagedLifecycleAccessMode::WorldExclusive => {
                 let stage = node.stage;
                 let type_id = node.script_type_id;
-                app.schedule
-                    .upsert_exclusive_system(node.stage.phase(), key, &label, move |world| {
-                        run_fallback_stage(world, stage, type_id)
-                    });
+                target.upsert_exclusive(node.stage.phase(), key, &label, move |world| {
+                    run_fallback_stage(world, stage, type_id)
+                });
             }
         }
         state.installed.push((node.stage.phase(), key));
@@ -264,7 +277,10 @@ fn install_type_nodes(
     groups
 }
 
-fn configure_update_order(app: &mut App, groups: &BTreeMap<ManagedLifecycleStage, Vec<String>>) {
+fn configure_update_order(
+    target: &mut impl LifecycleGraphTarget,
+    groups: &BTreeMap<ManagedLifecycleStage, Vec<String>>,
+) {
     let starts = groups
         .get(&ManagedLifecycleStage::Start)
         .map(Vec::as_slice)
@@ -273,13 +289,19 @@ fn configure_update_order(app: &mut App, groups: &BTreeMap<ManagedLifecycleStage
         .get(&ManagedLifecycleStage::Update)
         .map(Vec::as_slice)
         .unwrap_or_default();
-    configure_chain(app, Phase::Update, PREPARE_UPDATE, starts, START_CHECKPOINT);
-    configure_chain(app, Phase::Update, START_CHECKPOINT, updates, FINISH_UPDATE);
+    configure_chain(target, Phase::Update, PREPARE_UPDATE, starts, START_CHECKPOINT);
+    configure_chain(target, Phase::Update, START_CHECKPOINT, updates, FINISH_UPDATE);
 }
 
-fn configure_tick_order(app: &mut App, phase: Phase, prepare: &str, finish: &str, groups: Option<&Vec<String>>) {
+fn configure_tick_order(
+    target: &mut impl LifecycleGraphTarget,
+    phase: Phase,
+    prepare: &str,
+    finish: &str,
+    groups: Option<&Vec<String>>,
+) {
     configure_chain(
-        app,
+        target,
         phase,
         prepare,
         groups.map(Vec::as_slice).unwrap_or_default(),
@@ -287,13 +309,13 @@ fn configure_tick_order(app: &mut App, phase: Phase, prepare: &str, finish: &str
     );
 }
 
-fn configure_chain(app: &mut App, phase: Phase, start: &str, groups: &[String], end: &str) {
+fn configure_chain(target: &mut impl LifecycleGraphTarget, phase: Phase, start: &str, groups: &[String], end: &str) {
     let mut previous = start;
     for group in groups {
-        app.schedule.configure_set_order(phase, previous, group);
+        target.order(phase, previous, group);
         previous = group;
     }
-    app.schedule.configure_set_order(phase, previous, end);
+    target.order(phase, previous, end);
 }
 
 fn order_label(stage: ManagedLifecycleStage, execution_order: i32) -> String {

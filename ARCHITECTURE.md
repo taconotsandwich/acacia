@@ -224,11 +224,11 @@ that Rust components, C# scripts, node files, the editor and bindgen share;
 |---|---|
 | `Acacia.Engine` | The engine API scripts use (`AcaciaScript`, components, assets); loads its exports from `acacia_runtime` |
 | `Acacia.Editor` | The managed editor API: component editors, windows, tools, importers; loads `acacia_editor` (`acacia-editor-cdylib`) |
-| `Shared` | Source files compiled into `Acacia.SourceGenerator` and `Acacia.Weaver`; no project of its own |
+| `Shared` | Source files compiled into `Acacia.SourceGenerator` and `Acacia.Weaver`, and its lifecycle callback contract into `Acacia.Testing`; no project of its own |
 | `Acacia.SourceGenerator` | Roslyn generator emitting script registration, factories, serializers and field metadata |
 | `Acacia.Weaver` | IL weaver that makes the native ECS blob a compiled assembly's field store |
 | `Acacia.PackageContract` | Checks C# references across package selections (`just packages managed`) |
-| `Acacia.Testing` | Test framework for project tests (`[AcaciaTest]`) |
+| `Acacia.Testing` | Test framework for project tests (`[AcaciaTest]`), and `ScriptHarness`, a world that steps C# scripts under `dotnet test` |
 
 `acacia-script-cs` hosts C#: CoreCLR through hostfxr, with hot reload, or
 NativeAOT. Android and iOS always use NativeAOT, desktop dev builds

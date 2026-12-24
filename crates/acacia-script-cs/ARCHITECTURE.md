@@ -111,6 +111,8 @@ pointers with `re_resolve_callbacks`, and restores the state.
   `-ffi` CoreCLR runtime tests.
 - `authoring` and `profiler` forward to `acacia-scripting-ffi`. Dimension
   features forward to `acacia-scripting-ffi`.
+- `test-fixtures`: forwards to `acacia-scripting-ffi`, which then builds the
+  script harness and its exports; `acacia-runtime`'s `test-fixtures` turns it on.
 
 ## Testing
 

@@ -40613,6 +40613,246 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_BROWSER
+    /// <summary>Build a script harness world that sends its callbacks to the managed dispatch entry, bind it on this thread and return its handle, or zero.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_install")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_script_harness_install_native(IntPtr dispatch_packet);
+
+    internal static ulong acacia_script_harness_install(IntPtr dispatch_packet)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_install_native(dispatch_packet);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_install_native(dispatch_packet);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_install", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Unbind and free a script harness world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_uninstall")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_uninstall_native(ulong handle);
+
+    internal static StatusCode acacia_script_harness_uninstall(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_uninstall_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_uninstall_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_uninstall", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Set the frame delta later script harness updates advance by.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_set_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_set_delta_time_native(ulong handle, float delta_time);
+
+    internal static StatusCode acacia_script_harness_set_delta_time(ulong handle, float delta_time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_set_delta_time_native(handle, delta_time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_set_delta_time_native(handle, delta_time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_set_delta_time", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Set the unscaled frame delta later script harness updates advance by.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_set_unscaled_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_set_unscaled_delta_time_native(ulong handle, float unscaled_delta_time);
+
+    internal static StatusCode acacia_script_harness_set_unscaled_delta_time(ulong handle, float unscaled_delta_time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_set_unscaled_delta_time_native(handle, unscaled_delta_time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_set_unscaled_delta_time_native(handle, unscaled_delta_time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_set_unscaled_delta_time", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Set the positive fixed timestep later script harness fixed updates advance by.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_set_fixed_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_set_fixed_delta_time_native(ulong handle, float fixed_delta_time);
+
+    internal static StatusCode acacia_script_harness_set_fixed_delta_time(ulong handle, float fixed_delta_time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_set_fixed_delta_time_native(handle, fixed_delta_time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_set_fixed_delta_time_native(handle, fixed_delta_time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_set_fixed_delta_time", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Advance the script harness frame clock and run the enable transitions, Start and Update.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_update_native(ulong handle);
+
+    internal static StatusCode acacia_script_harness_update(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_update_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_update_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_update", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Advance the script harness fixed clock and run FixedUpdate on started scripts.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_fixed_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_fixed_update_native(ulong handle);
+
+    internal static StatusCode acacia_script_harness_fixed_update(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_fixed_update_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_fixed_update_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_fixed_update", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Run LateUpdate on the started scripts of a script harness.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_late_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_late_update_native(ulong handle);
+
+    internal static StatusCode acacia_script_harness_late_update(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_late_update_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_late_update_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_late_update", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Run the application callback a callback mask bit names on the started scripts of a script harness.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_application_signal")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_application_signal_native(ulong handle, ushort callback_bit);
+
+    internal static StatusCode acacia_script_harness_application_signal(ulong handle, ushort callback_bit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_application_signal_native(handle, callback_bit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_application_signal_native(handle, callback_bit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_application_signal", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_BROWSER
+    /// <summary>Destroy a node of a script harness and its descendants, running OnDisable and OnDestroy on their scripts.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_destroy_native(ulong handle, Entity node);
+
+    internal static StatusCode acacia_script_harness_destroy(ulong handle, Entity node)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_destroy_native(handle, node);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_destroy_native(handle, node);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_destroy", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Check that 2D spline points are finite, carry known tangent modes and are few enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

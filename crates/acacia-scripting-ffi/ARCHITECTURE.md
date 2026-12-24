@@ -10,7 +10,7 @@ Package: `acacia-core`. Zone: runtime.
 - Schedules managed Start, Update, FixedUpdate and LateUpdate callbacks as
   frame graph nodes, one per script type and stage, plus enable and
   disable transitions and application signals.
-- Exports the core C ABI: script registration, attach, fields and packet exchange; nodes, node assets, assets, data
+- Exports the core C ABI: script registration, attach, fields, packet exchange and the script harness; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
   decode), splines (stateless over managed points, plus a node's spline component copied out; `ffi::spline` lends
   domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, debug logging and profiler
@@ -24,7 +24,8 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
-| `lifecycle_graph` | Builds the managed frame nodes; runs one-shot enable, disable and attach event waves |
+| `lifecycle_graph` | Builds the managed frame nodes into a `LifecycleGraphTarget` (the app schedule or the harness phases); runs one-shot enable, disable and attach event waves |
+| `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests; both build only under `test-fixtures` and in this crate's tests |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
 | `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
 | `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
@@ -66,6 +67,7 @@ on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
 defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies
 declared nodes' clock sets too; a `WorldExclusive` node applies them first and its
 own become the phase's snapshot. `script_application_signals` runs at `Phase::PostRender`.
+A `ScriptHarness` reconciles the same graph into its own phase executors and runs one per test step, on a hand-set clock.
 
 ## Invariants and decisions
 
@@ -107,6 +109,7 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 15. No launch value export puts a value, which can be a secret, in an error.
 16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
 17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
+18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game; no player carries it.
 
 ## Dependencies
 
@@ -120,18 +123,16 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 ## Features
 
 - `profiler` (default): links `acacia-profiler`; off, its exports no-op.
-- `authoring`: `authoring` in `acacia-zone`, whose registries then keep
-  the profile blocks of types nobody registered.
+- `authoring`: `authoring` in `acacia-zone`, whose registries keep the profile blocks of unregistered types.
 - `dimension-2d`, `dimension-3d`: the zone exports, the spline component
   reads, spawn placement and 2D or 3D component probes.
-- `test-support`: the `test_support` module.
+- `test-support`: the `test_support` module. `test-fixtures`: the `harness` module and its exports.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a
-  zone query buffer test can refuse a capacity; `tests/integration/main.rs` runs
-  `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the
-  sequential runners.
+- `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a zone
+  query buffer test can refuse a capacity; `tests/integration/main.rs` runs
+  `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the runners.
 - Curve and spline exports compare against `acacia-curve`. Asset tests register the sole global
   `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs

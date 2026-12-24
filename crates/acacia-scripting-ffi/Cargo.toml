@@ -10,6 +10,9 @@ default = ["profiler"]
 authoring = ["acacia-zone/authoring"]
 profiler = ["dep:acacia-profiler"]
 test-support = []
+# The script harness and its `acacia_script_harness_*` exports, which the C#
+# script tests drive. Off in shipped builds.
+test-fixtures = []
 dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",

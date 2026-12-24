@@ -52,6 +52,7 @@ project-tests = []
 test-fixtures = [
     "acacia-loader/authoring",
     "acacia-script-cs?/authoring",
+    "acacia-script-cs?/test-fixtures",
     "acacia-tween-ffi?/test-fixtures",
     "acacia-ui-ffi?/test-fixtures",
     "acacia-audio-ffi?/test-fixtures",

@@ -145,8 +145,11 @@ public static partial class ScriptBridge
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(
-                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}"
+            ContainCallbackFault(
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}",
+                operation,
+                gcHandle,
+                ex
             );
         }
         finally
@@ -167,8 +170,11 @@ public static partial class ScriptBridge
             catch (Exception ex)
             {
                 callbackSucceeded = false;
-                Console.Error.WriteLine(
-                    $"[Acacia] Script callback '{operation}' field flush threw and was contained: {ex}"
+                ContainCallbackFault(
+                    $"[Acacia] Script callback '{operation}' field flush threw and was contained: {ex}",
+                    operation,
+                    gcHandle,
+                    ex
                 );
             }
             try
@@ -184,8 +190,11 @@ public static partial class ScriptBridge
                 callbackSucceeded = false;
                 EntityFrameCache.Discard();
                 TransformFrameCache.Discard();
-                Console.Error.WriteLine(
-                    $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}"
+                ContainCallbackFault(
+                    $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}",
+                    operation,
+                    gcHandle,
+                    ex
                 );
             }
             if (callbackSucceeded && !fatal)
@@ -194,6 +203,19 @@ public static partial class ScriptBridge
                 DiscardFrameCallbacks();
         }
         return fatal;
+    }
+
+    /// <summary>
+    /// Raised for each script callback exception the guards contain, on the thread that
+    /// ran the callback, with the callback's operation and GC handle. The guards run
+    /// inside native crossings, so a handler must not throw.
+    /// </summary>
+    internal static event Action<string, ulong, Exception>? CallbackFaultContained;
+
+    private static void ContainCallbackFault(string log, string operation, ulong gcHandle, Exception error)
+    {
+        Console.Error.WriteLine(log);
+        CallbackFaultContained?.Invoke(operation, gcHandle, error);
     }
 
     internal static Exception? GuardForDispatchPacket(string operation, ulong gcHandle, Action body) =>
@@ -230,8 +252,11 @@ public static partial class ScriptBridge
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(
-                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {error}"
+            ContainCallbackFault(
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {error}",
+                operation,
+                gcHandle,
+                error
             );
         }
         finally
@@ -252,8 +277,11 @@ public static partial class ScriptBridge
                 }
                 else
                 {
-                    Console.Error.WriteLine(
-                        $"[Acacia] Script callback '{operation}' field flush threw and was contained: {error}"
+                    ContainCallbackFault(
+                        $"[Acacia] Script callback '{operation}' field flush threw and was contained: {error}",
+                        operation,
+                        gcHandle,
+                        error
                     );
                 }
             }
@@ -276,8 +304,11 @@ public static partial class ScriptBridge
                 }
                 else
                 {
-                    Console.Error.WriteLine(
-                        $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}"
+                    ContainCallbackFault(
+                        $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}",
+                        operation,
+                        gcHandle,
+                        error
                     );
                 }
             }
