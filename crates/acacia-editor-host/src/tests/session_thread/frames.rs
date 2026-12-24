@@ -394,6 +394,52 @@ fn a_log_line_reaches_an_idle_frontend_at_once() {
 }
 
 #[test]
+fn a_log_line_a_tick_drained_is_told_as_a_console_event() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, logs) = live_session(&temp);
+    let handle = thread.handle();
+    watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    let revision = handle.revision();
+
+    logs.send(acacia_console::LogEntry {
+        id: 1,
+        timestamp_ms: 0.0,
+        frame_number: 0,
+        level: acacia_console::LogLevel::Warning,
+        category: "frames".into(),
+        message: "told to the board".into(),
+        source: acacia_console::LogSource::Engine,
+        stack_trace: None,
+        context_entity: None,
+    });
+
+    assert!(wait_for_revision_after(&handle, revision));
+    // Messages are served in order: once this answers, the tick that drained
+    // the line has delivered its events.
+    handle.with_session(|_| ());
+    let page = handle
+        .board
+        .as_ref()
+        .expect("a live session has a board")
+        .jobs
+        .events()
+        .observe(acacia_editor_protocol::agentic::ObserveArguments {
+            topic: Some("console.changed".into()),
+            limit: Some(16),
+            ..Default::default()
+        })
+        .unwrap();
+    let told = page["events"].as_array().unwrap().iter().any(|event| {
+        event["data"]["entries"]
+            .as_array()
+            .is_some_and(|entries| entries.iter().any(|entry| entry["message"] == "told to the board"))
+    });
+    assert!(told, "the console event of the drained line is missing: {page}");
+    thread.stop().unwrap();
+}
+
+#[test]
 fn a_dock_change_on_the_session_thread_wakes_the_frontend_before_the_reply() {
     let temp = tempfile::tempdir().unwrap();
     let (thread, _logs) = live_session(&temp);
