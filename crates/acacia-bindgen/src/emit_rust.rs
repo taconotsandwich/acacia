@@ -291,7 +291,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_tilemap2d") {
         return Some("acacia-tilemap");
     }
-    if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster") {
+    if name.starts_with("acacia_shadow_caster") {
         return Some("acacia-lighting2d");
     }
     if name.starts_with("acacia_terrain3d") {
@@ -367,7 +367,6 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_camera3d")
-        || name.starts_with("acacia_light3d_")
         || name.starts_with("acacia_line_renderer")
         || name.starts_with("acacia_trail_renderer")
         || name.starts_with("acacia_billboard_renderer")

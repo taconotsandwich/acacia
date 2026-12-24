@@ -1,36 +1,101 @@
 package = "acacia-lighting2d"
 
 [[types]]
-name = "Light2D"
+name = "PointLight2D"
 kind = "struct"
-skip_csharp = true
+generate_ffi = true
+rust_module = "light2d"
+csharp_name = "FfiPointLight2D"
 fields = [
-    { name = "light_type", type = "i32" },
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "falloff", type = "f32" },
+]
+
+[[types]]
+name = "DirectionalLight2D"
+kind = "struct"
+generate_ffi = true
+rust_module = "light2d"
+csharp_name = "FfiDirectionalLight2D"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
     { name = "direction_x", type = "f32" },
     { name = "direction_y", type = "f32" },
 ]
 
-[[functions]]
-name = "acacia_light2d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_data", type = "*mut Light2D" },
+[[types]]
+name = "AmbientLight"
+kind = "struct"
+generate_ffi = true
+rust_module = "light2d"
+csharp_name = "FfiAmbientLight"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
 ]
 
 [[functions]]
-name = "acacia_light2d_set"
+name = "acacia_point_light2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Light2D" },
+    { name = "out", type = "*mut PointLight2D" },
 ]
+doc = "Read the PointLight2D component from an entity."
+
+[[functions]]
+name = "acacia_point_light2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const PointLight2D" },
+]
+doc = "Replace the PointLight2D component an entity already has."
+
+[[functions]]
+name = "acacia_directional_light2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut DirectionalLight2D" },
+]
+doc = "Read the DirectionalLight2D component from an entity."
+
+[[functions]]
+name = "acacia_directional_light2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const DirectionalLight2D" },
+]
+doc = "Replace the DirectionalLight2D component an entity already has."
+
+[[functions]]
+name = "acacia_ambient_light_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut AmbientLight" },
+]
+doc = "Read the AmbientLight component from an entity."
+
+[[functions]]
+name = "acacia_ambient_light_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const AmbientLight" },
+]
+doc = "Replace the AmbientLight component an entity already has."
 
 [[functions]]
 name = "acacia_shadow_caster_get"

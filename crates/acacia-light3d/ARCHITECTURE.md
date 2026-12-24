@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
-| `engine` | Validation, decode, capture request, and `check_*` / `apply_*` write helpers for `acacia-rendering3d-ffi` and engine consumers |
+| `engine` | Validation, decode, capture request, and the `check_replace_*` / `apply_replace_*` writes of each light, the reflection probe and the probe volume (`Light3DWriteError`) for `acacia-rendering3d-ffi` and engine consumers |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `reflection`, `reflection_data` | `ReflectionProbe` and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |
@@ -82,6 +82,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    packages of the baked `ShaderLibrary`; WGSL sources compile in only
    with `shader-authoring`, from the copies `build.rs` minifies out of
    `shaders/`.
+8. A script write replaces a component the entity already has:
+   `check_replace_*` checks the whole new value and `apply_replace_*`
+   assigns it. Nothing in `engine` adds a component; adding one is
+   authoring.
 
 ## Dependencies
 
@@ -108,7 +112,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules: unit conversions, area light ranges,
-  shadow projections against a reference cube-UV mapping, atlas packing,
+  the replacement checks of each light and probe, shadow projections against a reference cube-UV mapping, atlas packing,
   baked asset round trips and plugin registration. None needs a device.
 - `tests/integration` (requires `shader-authoring`) composes and
   validates every declared variant with `validate_variant_set`.

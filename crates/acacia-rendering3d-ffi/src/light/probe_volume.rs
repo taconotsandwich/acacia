@@ -1,27 +1,26 @@
 use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
-use acacia_ffi_abi::{In, Out, copy_exact, query_out_slice, required};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
+use acacia_light3d::engine::{self, Light3DWriteError};
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
-use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const KEY: &str = "acacia.render3d.ProbeVolume";
+const MISSING: &str = "entity has no ProbeVolume";
 
-fn decode(data: FfiProbeVolume) -> Option<ProbeVolume> {
+fn decode(data: FfiProbeVolume) -> Result<ProbeVolume, Light3DWriteError> {
     let mode = match data.mode {
         FfiProbeVolumeMode::BAKED => ProbeVolumeMode::Baked,
-        _ => return None,
+        _ => return Err(Light3DWriteError::InvalidProbeVolume),
     };
-    acacia_light3d::engine::check_probe_volume(
-        mode,
-        glam::Vec3::new(data.size_x, data.size_y, data.size_z),
-        data.spacing,
-        data.blend_distance,
-        data.priority,
-    )
-    .ok()
+    Ok(ProbeVolume::default()
+        .with_mode(mode)
+        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))
+        .with_spacing(data.spacing)
+        .with_blend_distance(data.blend_distance)
+        .with_priority(data.priority))
 }
 
 fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
@@ -39,21 +38,26 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
     }
 }
 
+/// Read the entity's [`ProbeVolume`] into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiProbeVolume>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_overlaid_or_component::<ProbeVolume, _, FfiProbeVolume>(
-            entity,
-            KEY,
-            "entity has no ProbeVolume",
-            out,
-            |volume| volume,
-            encode,
-        )
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        match read_component::<ProbeVolume>(entity.into(), KEY, MISSING) {
+            Ok(volume) => {
+                out.write(encode(&volume));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
+/// Replace the entity's [`ProbeVolume`] with `data`. A missing volume fails
+/// with `ComponentNotFound` and nothing is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiProbeVolume>) -> StatusCode {
@@ -62,26 +66,19 @@ pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiPro
             Ok(data) => *data,
             Err(err) => return report("data", err),
         };
-        let Some(volume) = decode(value) else {
-            set_last_error("invalid probe volume mode, size, spacing or blend distance");
-            return StatusCode::InvalidArgument;
+        let volume = match decode(value) {
+            Ok(volume) => volume,
+            Err(err) => {
+                set_last_error(&err.to_string());
+                return StatusCode::InvalidArgument;
+            }
         };
-        let queued_volume = volume.clone();
-        write_overlaid_or_enqueue(
-            entity,
+        write_component(
+            entity.into(),
             KEY,
-            value,
-            move |entity| {
-                script_commands::push_world_command(move |world| {
-                    if world.is_alive(entity) {
-                        world.add_component(entity, queued_volume);
-                    }
-                });
-            },
-            move |world, entity| {
-                world.add_component(entity, volume);
-                StatusCode::Ok
-            },
+            MISSING,
+            |current| engine::check_replace_probe_volume(current, volume),
+            engine::apply_replace_probe_volume,
         )
     })
 }

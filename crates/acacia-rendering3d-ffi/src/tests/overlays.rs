@@ -2,8 +2,6 @@ use crate::overlays::*;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
-use crate::ffi_types::FfiLight;
-
 #[test]
 fn overlay_camera_record_get_round_trips() {
     begin_script_overlay();
@@ -16,71 +14,6 @@ fn overlay_camera_record_get_round_trips() {
     overlay_record_camera(entity, cam);
 
     assert_eq!(overlay_get_camera(entity), Some(cam));
-    end_script_overlay();
-}
-
-fn sample_light(intensity: f32) -> FfiLight {
-    FfiLight {
-        light_type: crate::ffi_types::FfiLightType::POINT,
-        color_r: 0.5,
-        color_g: 0.6,
-        color_b: 0.7,
-        intensity,
-        range: 10.0,
-        inner_angle: 0.1,
-        outer_angle: 0.2,
-        casts_shadows: 1,
-        contact_shadows: 0,
-        angular_diameter: 0.53,
-        source_radius: 0.0,
-        shadow_resolution: 1024,
-        size_x: 0.0,
-        size_y: 0.0,
-        radius: 0.0,
-        luminance: 0.0,
-        atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
-    }
-}
-
-#[test]
-fn overlay_light_record_get_round_trips() {
-    begin_script_overlay();
-    let entity = Entity::new(30, 1);
-    assert!(overlay_get_light(entity).is_none());
-    let light = sample_light(2.0);
-    overlay_record_light(entity, light);
-
-    assert_eq!(overlay_get_light(entity), Some(light));
-    end_script_overlay();
-}
-
-#[test]
-fn overlay_light_begin_end_clears_and_isolates() {
-    let a = Entity::new(31, 1);
-    let b = Entity::new(32, 1);
-
-    begin_script_overlay();
-    overlay_record_light(a, sample_light(1.0));
-    assert!(overlay_get_light(a).is_some());
-    assert!(
-        overlay_get_light(b).is_none(),
-        "writing light for A must not create a pending entry for B"
-    );
-    end_script_overlay();
-
-    assert!(
-        overlay_get_light(a).is_none(),
-        "end_script_overlay must clear pending light writes"
-    );
-
-    // A fresh begin must also start empty even without an intervening end.
-    begin_script_overlay();
-    overlay_record_light(a, sample_light(2.0));
-    begin_script_overlay();
-    assert!(
-        overlay_get_light(a).is_none(),
-        "begin_script_overlay must clear any prior pending light writes"
-    );
     end_script_overlay();
 }
 

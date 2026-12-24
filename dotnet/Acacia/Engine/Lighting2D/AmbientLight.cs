@@ -21,16 +21,16 @@ public sealed partial class AmbientLight : Component2D
         Transform2D = Transform2D.For(entity);
     }
 
-    private unsafe FfiLight2D ReadData()
+    private unsafe FfiAmbientLight ReadData()
     {
-        FfiLight2D data;
-        ThrowIfFailed(NativeMethods.acacia_light2d_get(Entity, (nint)(&data)));
+        FfiAmbientLight data;
+        ThrowIfFailed(NativeMethods.acacia_ambient_light_get(Entity, (nint)(&data)));
         return data;
     }
 
-    private unsafe void WriteData(FfiLight2D data)
+    private unsafe void WriteData(FfiAmbientLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light2d_set(Entity, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_ambient_light_set(Entity, (nint)(&data)));
     }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
@@ -48,7 +48,7 @@ public sealed partial class AmbientLight : Component2D
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             unsafe
             {
-                FfiLight2D data = ReadData();
+                FfiAmbientLight data = ReadData();
                 data.ColorR = value;
                 WriteData(data);
             }
@@ -70,7 +70,7 @@ public sealed partial class AmbientLight : Component2D
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             unsafe
             {
-                FfiLight2D data = ReadData();
+                FfiAmbientLight data = ReadData();
                 data.ColorG = value;
                 WriteData(data);
             }
@@ -92,7 +92,7 @@ public sealed partial class AmbientLight : Component2D
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             unsafe
             {
-                FfiLight2D data = ReadData();
+                FfiAmbientLight data = ReadData();
                 data.ColorB = value;
                 WriteData(data);
             }
@@ -114,7 +114,7 @@ public sealed partial class AmbientLight : Component2D
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
-                FfiLight2D data = ReadData();
+                FfiAmbientLight data = ReadData();
                 data.Intensity = value;
                 WriteData(data);
             }

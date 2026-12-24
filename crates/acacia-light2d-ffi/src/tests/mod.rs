@@ -1,19 +1,26 @@
-use crate::types::FfiLight2D;
-use crate::types::FfiLightType2D;
+use crate::component::{encode_ambient, encode_directional, encode_point};
+use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
 use super::*;
 
 mod buffers;
+mod kinds;
 
 fn setup_world() -> World {
     crate::register();
+    exit_deferred();
+    end_script_overlay();
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
@@ -22,250 +29,248 @@ fn setup_world() -> World {
     world
 }
 
-fn blank_light2d() -> FfiLight2D {
-    FfiLight2D {
-        light_type: FfiLightType2D::POINT,
-        color_r: 0.0,
-        color_g: 0.0,
-        color_b: 0.0,
-        intensity: 0.0,
-        radius: 0.0,
-        falloff: 0.0,
-        direction_x: 0.0,
-        direction_y: 0.0,
-    }
+/// Read one light record through `get`, which must succeed.
+fn read<T: Copy>(get: for<'a> extern "C" fn(FfiEntity, Out<'a, T>) -> StatusCode, entity: FfiEntity, mut out: T) -> T {
+    assert_eq!(get(entity, Out::from(&mut out)), StatusCode::Ok);
+    out
 }
 
-fn get_light2d(entity: FfiEntity) -> FfiLight2D {
-    let mut light = blank_light2d();
-    assert_eq!(acacia_light2d_get(entity, Out::from(&mut light)), StatusCode::Ok);
-    light
+fn point(entity: FfiEntity) -> FfiPointLight2D {
+    read(acacia_point_light2d_get, entity, encode_point(&PointLight2D::default()))
 }
 
-// --- PointLight2D ---
+fn directional(entity: FfiEntity) -> FfiDirectionalLight2D {
+    read(
+        acacia_directional_light2d_get,
+        entity,
+        encode_directional(&DirectionalLight2D::default()),
+    )
+}
+
+fn ambient(entity: FfiEntity) -> FfiAmbientLight {
+    read(
+        acacia_ambient_light_get,
+        entity,
+        encode_ambient(&AmbientLight::default()),
+    )
+}
 
 #[test]
-fn point_light2d_round_trip() {
+fn lights_round_trip_through_their_own_exports() {
     let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight2D {
-            light_type: FfiLightType2D::POINT,
+    let entity = world.spawn();
+    world.add_component(entity, PointLight2D::default());
+    world.add_component(entity, DirectionalLight2D::default());
+    world.add_component(entity, AmbientLight::default());
+    enter_world(&mut world, |scope| {
+        let point_data = FfiPointLight2D {
             color_r: 1.0,
             color_g: 0.5,
             color_b: 0.0,
             intensity: 4.0,
             radius: 10.0,
             falloff: 2.0,
-            direction_x: 0.0,
-            direction_y: 0.0,
         };
-        let status = acacia_light2d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light2d(entity);
-        assert_eq!(out.light_type, FfiLightType2D::POINT);
-        assert_eq!(out.color_r, 1.0);
-        assert_eq!(out.intensity, 4.0);
-        assert_eq!(out.radius, 10.0);
-        assert_eq!(out.falloff, 2.0);
-    })
-    .expect("no world is bound");
-}
-
-// --- DirectionalLight2D ---
-
-#[test]
-fn directional_light2d_round_trip() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight2D {
-            light_type: FfiLightType2D::DIRECTIONAL,
+        let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
             color_g: 0.9,
             color_b: 1.0,
             intensity: 2.0,
-            radius: 0.0,
-            falloff: 0.0,
             direction_x: 0.0,
             direction_y: -1.0,
         };
-        let status = acacia_light2d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light2d(entity);
-        assert_eq!(out.light_type, FfiLightType2D::DIRECTIONAL);
-        assert_eq!(out.direction_x, 0.0);
-        assert_eq!(out.direction_y, -1.0);
-        assert_eq!(out.intensity, 2.0);
-    })
-    .expect("no world is bound");
-}
-
-// --- AmbientLight ---
-
-#[test]
-fn ambient_light2d_round_trip() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let light = FfiLight2D {
-            light_type: FfiLightType2D::AMBIENT,
+        let ambient_data = FfiAmbientLight {
             color_r: 0.1,
             color_g: 0.1,
             color_b: 0.15,
             intensity: 0.3,
-            radius: 0.0,
-            falloff: 0.0,
-            direction_x: 0.0,
-            direction_y: 0.0,
         };
-        let status = acacia_light2d_set(entity, Some(&light));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = get_light2d(entity);
-        assert_eq!(out.light_type, FfiLightType2D::AMBIENT);
-        assert_eq!(out.color_b, 0.15);
-        assert_eq!(out.intensity, 0.3);
+        assert_eq!(
+            acacia_point_light2d_set(entity.into(), Some(&point_data)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_directional_light2d_set(entity.into(), Some(&directional_data)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_ambient_light_set(entity.into(), Some(&ambient_data)),
+            StatusCode::Ok
+        );
+        assert_eq!(point(entity.into()), point_data);
+        assert_eq!(directional(entity.into()), directional_data);
+        assert_eq!(ambient(entity.into()), ambient_data);
+        scope.with_mut(|world| {
+            assert_eq!(world.get_component::<PointLight2D>(entity).unwrap().falloff(), 2.0);
+            assert_eq!(
+                world.get_component::<DirectionalLight2D>(entity).unwrap().direction(),
+                Vec2::new(0.0, -1.0)
+            );
+            assert_eq!(world.get_component::<AmbientLight>(entity).unwrap().intensity(), 0.3);
+        });
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn light2d_set_rejects_invalid_ffi_values() {
+fn light_sets_reject_invalid_values_and_keep_the_component() {
     let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let mut light = FfiLight2D {
-            light_type: FfiLightType2D::POINT,
-            color_r: 1.0,
-            color_g: 0.5,
-            color_b: 0.0,
-            intensity: 4.0,
-            radius: 10.0,
-            falloff: 2.0,
-            direction_x: 0.0,
-            direction_y: 0.0,
-        };
-
-        light.light_type = FfiLightType2D(255);
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.light_type = FfiLightType2D::POINT;
-        light.color_g = 2.0;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.color_g = 0.5;
-        light.intensity = -1.0;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.intensity = 4.0;
-        light.radius = 0.0;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.radius = 10.0;
-        light.falloff = f32::NAN;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.light_type = FfiLightType2D::DIRECTIONAL;
-        light.falloff = 2.0;
-        light.direction_x = 0.0;
-        light.direction_y = 0.0;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-
-        light.direction_y = f32::INFINITY;
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn deferred_light2d_write_flushes_through_package_registry() {
-    let _ = acacia_scripting_ffi::domain_commands::take_domain_commands();
-    acacia_scripting_core::script_commands::end_script_overlay();
-    acacia_scripting_core::script_commands::exit_deferred();
-
-    let mut world = setup_world();
+    let entity = world.spawn();
+    world.add_component(entity, PointLight2D::default());
+    world.add_component(entity, DirectionalLight2D::default());
+    world.add_component(entity, AmbientLight::default());
     enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
-        let entity_id = acacia_core::Entity::from(entity);
-        let light = FfiLight2D {
-            light_type: FfiLightType2D::POINT,
+        let point_data = encode_point(&PointLight2D::default());
+        for (invalid, message) in [
+            (
+                FfiPointLight2D {
+                    color_g: 2.0,
+                    ..point_data
+                },
+                "2D light color green must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    intensity: -1.0,
+                    ..point_data
+                },
+                "2D light intensity must be finite and non-negative",
+            ),
+            (
+                FfiPointLight2D {
+                    radius: 0.0,
+                    ..point_data
+                },
+                "2D point light radius must be finite and positive",
+            ),
+            (
+                FfiPointLight2D {
+                    falloff: f32::NAN,
+                    ..point_data
+                },
+                "2D point light falloff must be finite and positive",
+            ),
+        ] {
+            assert_eq!(
+                acacia_point_light2d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
+        let directional_data = encode_directional(&DirectionalLight2D::default());
+        for (invalid, message) in [
+            (
+                FfiDirectionalLight2D {
+                    direction_x: 0.0,
+                    direction_y: 0.0,
+                    ..directional_data
+                },
+                "2D directional light direction must not be zero",
+            ),
+            (
+                FfiDirectionalLight2D {
+                    direction_y: f32::INFINITY,
+                    ..directional_data
+                },
+                "2D directional light direction must be finite",
+            ),
+        ] {
+            assert_eq!(
+                acacia_directional_light2d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
+        let ambient_data = FfiAmbientLight {
+            color_b: -0.5,
+            ..encode_ambient(&AmbientLight::default())
+        };
+        assert_eq!(
+            acacia_ambient_light_set(entity.into(), Some(&ambient_data)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "2D light color blue must be finite and in 0..=1");
+        assert_eq!(
+            acacia_ambient_light_set(entity.into(), None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "data: null pointer");
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.get_component::<PointLight2D>(entity).as_deref(),
+                Some(&PointLight2D::default())
+            );
+            assert_eq!(
+                world.get_component::<DirectionalLight2D>(entity).as_deref(),
+                Some(&DirectionalLight2D::default())
+            );
+            assert_eq!(
+                world.get_component::<AmbientLight>(entity).as_deref(),
+                Some(&AmbientLight::default())
+            );
+        });
+    })
+    .expect("no world is bound");
+}
+
+/// In a deferred callback a set is read back by the same callback and
+/// reaches the live component only at the flush.
+#[test]
+fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    world.add_component(entity, PointLight2D::default().with_intensity(1.0));
+    enter_world(&mut world, |scope| {
+        let written = FfiPointLight2D {
             color_r: 0.25,
             color_g: 0.5,
             color_b: 0.75,
             intensity: 3.0,
             radius: 4.0,
             falloff: 2.0,
-            direction_x: 0.0,
-            direction_y: 0.0,
         };
-
-        acacia_scripting_core::script_commands::enter_deferred();
-        acacia_scripting_core::script_commands::begin_script_overlay();
-        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::Ok);
-        acacia_scripting_core::script_commands::end_script_overlay();
-        acacia_scripting_core::script_commands::exit_deferred();
-
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(acacia_point_light2d_set(entity.into(), Some(&written)), StatusCode::Ok);
+        assert_eq!(point(entity.into()), written, "getter must read its own deferred write");
         scope.with_mut(|world| {
-            assert!(world.get_component::<PointLight2D>(entity_id).is_none());
-            acacia_scripting_ffi::domain_commands::flush_domain_commands(world);
-            let applied = world
-                .get_component::<PointLight2D>(entity_id)
-                .expect("deferred package command must write the light");
-            assert_eq!(applied.intensity(), light.intensity);
-            assert_eq!(applied.radius(), light.radius);
+            assert_eq!(world.get_component::<PointLight2D>(entity).unwrap().intensity(), 1.0);
+        });
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(|world| {
+            assert_eq!(flush_core_commands(world), StatusCode::Ok);
+            let applied = world.get_component::<PointLight2D>(entity).unwrap();
+            assert_eq!(applied.intensity(), written.intensity);
+            assert_eq!(applied.radius(), written.radius);
         });
     })
     .expect("no world is bound");
 }
 
-// --- Error paths ---
-
 #[test]
-fn light2d_get_null_ptr() {
+fn light_get_reports_a_missing_kind_a_dead_entity_and_no_world() {
     let mut world = setup_world();
+    let entity = world.spawn();
+    let dead = world.spawn();
+    world.despawn(dead);
+    let mut out = encode_ambient(&AmbientLight::default());
     enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_light2d_get(entity, Out::null());
-        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_ambient_light_get(entity.into(), Out::from(&mut out)),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(peek_last_error(), "entity has no AmbientLight component");
+        assert_eq!(
+            acacia_ambient_light_get(dead.into(), Out::from(&mut out)),
+            StatusCode::EntityDead
+        );
     })
     .expect("no world is bound");
-}
-
-#[test]
-fn light2d_get_dead_entity() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
-
-        let status = acacia_light2d_get(entity, Out::from(&mut blank_light2d()));
-        assert_eq!(status, StatusCode::EntityDead);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light2d_get_no_component() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_light2d_get(entity, Out::from(&mut blank_light2d()));
-        assert_eq!(status, StatusCode::ComponentNotFound);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn light2d_get_no_world() {
-    crate::register();
-    let status = acacia_light2d_get(FfiEntity(1), Out::from(&mut blank_light2d()));
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(
+        acacia_ambient_light_get(FfiEntity(1), Out::from(&mut out)),
+        StatusCode::InternalError
+    );
 }
 
 // --- ShadowCaster ---

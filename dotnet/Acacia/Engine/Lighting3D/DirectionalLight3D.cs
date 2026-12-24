@@ -13,16 +13,16 @@ public sealed partial class DirectionalLight3D : Component3D
         Transform3D = Transform3D.For(entity);
     }
 
-    private unsafe FfiLight ReadData()
+    private unsafe FfiDirectionalLight3D ReadData()
     {
-        FfiLight data;
-        ThrowIfFailed(NativeMethods.acacia_light3d_get(Entity, (nint)(&data)));
+        FfiDirectionalLight3D data;
+        ThrowIfFailed(NativeMethods.acacia_directional_light3d_get(Entity, (nint)(&data)));
         return data;
     }
 
-    private unsafe void WriteData(FfiLight data)
+    private unsafe void WriteData(FfiDirectionalLight3D data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light3d_set(Entity, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_directional_light3d_set(Entity, (nint)(&data)));
     }
 
     public Color Color
@@ -31,7 +31,7 @@ public sealed partial class DirectionalLight3D : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 return new Color(data.ColorR, data.ColorG, data.ColorB);
             }
         }
@@ -43,7 +43,7 @@ public sealed partial class DirectionalLight3D : Component3D
             );
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.ColorR = value.R;
                 data.ColorG = value.G;
                 data.ColorB = value.B;
@@ -67,7 +67,7 @@ public sealed partial class DirectionalLight3D : Component3D
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.Intensity = value;
                 WriteData(data);
             }
@@ -87,7 +87,7 @@ public sealed partial class DirectionalLight3D : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.CastsShadows = value ? (byte)1 : (byte)0;
                 WriteData(data);
             }
@@ -107,7 +107,7 @@ public sealed partial class DirectionalLight3D : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.ContactShadows = value ? (byte)1 : (byte)0;
                 WriteData(data);
             }
@@ -129,7 +129,7 @@ public sealed partial class DirectionalLight3D : Component3D
                 throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.ShadowResolution = value;
                 WriteData(data);
             }
@@ -164,7 +164,7 @@ public sealed partial class DirectionalLight3D : Component3D
                 throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiDirectionalLight3D data = ReadData();
                 data.AngularDiameter = value;
                 WriteData(data);
             }

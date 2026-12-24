@@ -26,9 +26,9 @@ fn shadow_caster2d_set_null_with_length_names_the_buffer() {
 }
 
 #[test]
-fn light2d_get_null_out_names_the_slot() {
+fn ambient_light_get_null_out_names_the_slot() {
     crate::register();
-    let status = acacia_light2d_get(FfiEntity(1), Out::null());
+    let status = acacia_ambient_light_get(FfiEntity(1), Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out: null pointer");
 }

@@ -13,16 +13,16 @@ public sealed partial class RectLight : Component3D
         Transform3D = Transform3D.For(entity);
     }
 
-    private unsafe FfiLight ReadData()
+    private unsafe FfiRectLight ReadData()
     {
-        FfiLight data;
-        ThrowIfFailed(NativeMethods.acacia_light3d_get(Entity, (nint)(&data)));
+        FfiRectLight data;
+        ThrowIfFailed(NativeMethods.acacia_rect_light_get(Entity, (nint)(&data)));
         return data;
     }
 
-    private unsafe void WriteData(FfiLight data)
+    private unsafe void WriteData(FfiRectLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light3d_set(Entity, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_rect_light_set(Entity, (nint)(&data)));
     }
 
     public Color Color
@@ -31,7 +31,7 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 return new Color(data.ColorR, data.ColorG, data.ColorB);
             }
         }
@@ -43,7 +43,7 @@ public sealed partial class RectLight : Component3D
             );
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.ColorR = value.R;
                 data.ColorG = value.G;
                 data.ColorB = value.B;
@@ -67,7 +67,7 @@ public sealed partial class RectLight : Component3D
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.Intensity = value;
                 WriteData(data);
             }
@@ -80,7 +80,7 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 return new(data.SizeX, data.SizeY);
             }
         }
@@ -89,7 +89,7 @@ public sealed partial class RectLight : Component3D
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.SizeX = value.X;
                 data.SizeY = value.Y;
                 WriteData(data);
@@ -110,7 +110,7 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.CastsShadows = value ? (byte)1 : (byte)0;
                 WriteData(data);
             }
@@ -130,7 +130,7 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.ContactShadows = value ? (byte)1 : (byte)0;
                 WriteData(data);
             }
@@ -152,7 +152,7 @@ public sealed partial class RectLight : Component3D
                 throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
-                FfiLight data = ReadData();
+                FfiRectLight data = ReadData();
                 data.ShadowResolution = value;
                 WriteData(data);
             }
@@ -165,7 +165,9 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                return ReadData().Range;
+                float range;
+                ThrowIfFailed(NativeMethods.acacia_rect_light_get_range(Entity, (nint)(&range)));
+                return range;
             }
         }
     }
@@ -176,7 +178,9 @@ public sealed partial class RectLight : Component3D
         {
             unsafe
             {
-                return ReadData().Luminance;
+                float luminance;
+                ThrowIfFailed(NativeMethods.acacia_rect_light_get_luminance(Entity, (nint)(&luminance)));
+                return luminance;
             }
         }
     }

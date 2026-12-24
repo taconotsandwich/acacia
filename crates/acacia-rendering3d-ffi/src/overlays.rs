@@ -1,4 +1,3 @@
-use crate::ffi_types::FfiLight;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 
@@ -81,14 +80,6 @@ pub fn overlay_record_camera(entity: Entity, value: PendingCamera3D) {
 
 pub fn overlay_get_camera(entity: Entity) -> Option<PendingCamera3D> {
     overlay_get_value(entity, "acacia.camera3d")
-}
-
-pub fn overlay_record_light(entity: Entity, value: FfiLight) {
-    overlay_record_value(entity, "acacia.light3d", value);
-}
-
-pub fn overlay_get_light(entity: Entity) -> Option<FfiLight> {
-    overlay_get_value(entity, "acacia.light3d")
 }
 
 pub fn overlay_record_decal(entity: Entity, value: PendingDecal) {

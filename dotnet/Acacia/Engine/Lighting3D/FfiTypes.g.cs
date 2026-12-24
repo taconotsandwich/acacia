@@ -11,17 +11,6 @@ public enum AtmosphereLight : byte
     Secondary = 2,
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-public enum LightType : byte
-{
-    Directional = 0,
-    Point = 1,
-    Spot = 2,
-    Rect = 3,
-    Disc = 4,
-}
-
-#endif
 public enum ProbeVolumeMode : byte
 {
     Baked = 0,

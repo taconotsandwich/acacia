@@ -15,7 +15,8 @@ public class AreaLightApiTests
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
                 "acacia_entity_create",
-                "acacia_light3d_get",
+                "acacia_rect_light_get_range",
+                "acacia_disc_light_get_range",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -37,8 +38,8 @@ public class AreaLightApiTests
             {
                 _ = disc.Range;
             });
-            Assert.Contains("entity has no Light component", rectError.Message);
-            Assert.Contains("entity has no Light component", discError.Message);
+            Assert.Contains("entity has no RectLight component", rectError.Message);
+            Assert.Contains("entity has no DiscLight component", discError.Message);
         }
         finally
         {

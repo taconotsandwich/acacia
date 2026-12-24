@@ -29,14 +29,21 @@ Package: `acacia-rendering3d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`; the material tween fixtures join it only with
    `test-fixtures`.
-2. A setter called during script dispatch defers: camera, light and
-   renderer writes as a `Render3dCommand` (`push_domain_command`), probe,
-   line and trail writes through `push_world_command`. Camera, reflection
+2. A setter called during script dispatch defers: camera and renderer
+   writes as a `Render3dCommand` (`push_domain_command`), light, probe,
+   line and trail writes through `push_world_command`. Camera, light,
    probe and line point getters read the overlay first.
 3. Script-built meshes are validated here as well as in C#: in-range
    triangles, and each optional channel one value per position or none.
    Skin influences arrive as two arrays, a count per vertex and the
    influences, and go through `SkinInfluences::new` before any write.
+4. Each light kind, the reflection probe and the probe volume has its own
+   get and set pair and record, with no kind tag. A set goes through
+   `checked_write::write_component` with the kind's `check_replace_*` and
+   `apply_replace_*` from `acacia_light3d::engine`, under the kind's own
+   overlay key: on an entity without the component it fails with
+   `ComponentNotFound` and adds nothing. Rect and disc luminance and range
+   are derived, so they have read-only getters and no record field.
 
 ## Dependencies
 

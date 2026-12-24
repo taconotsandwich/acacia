@@ -106,21 +106,36 @@ impl FfiAtmosphereLight {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiLightType(pub u8);
-
-impl FfiLightType {
-    pub const DIRECTIONAL: Self = Self(0);
-    pub const POINT: Self = Self(1);
-    pub const SPOT: Self = Self(2);
-    pub const RECT: Self = Self(3);
-    pub const DISC: Self = Self(4);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiDirectionalLight3D {
+    pub color_r: f32,
+    pub color_g: f32,
+    pub color_b: f32,
+    pub intensity: f32,
+    pub angular_diameter: f32,
+    pub shadow_resolution: u32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+    pub atmosphere_light: FfiAtmosphereLight,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiLight {
-    pub light_type: FfiLightType,
+pub struct FfiPointLight3D {
+    pub color_r: f32,
+    pub color_g: f32,
+    pub color_b: f32,
+    pub intensity: f32,
+    pub range: f32,
+    pub source_radius: f32,
+    pub shadow_resolution: u32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiSpotLight3D {
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -128,16 +143,37 @@ pub struct FfiLight {
     pub range: f32,
     pub inner_angle: f32,
     pub outer_angle: f32,
-    pub casts_shadows: u8,
-    pub contact_shadows: u8,
-    pub angular_diameter: f32,
     pub source_radius: f32,
     pub shadow_resolution: u32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRectLight {
+    pub color_r: f32,
+    pub color_g: f32,
+    pub color_b: f32,
+    pub intensity: f32,
     pub size_x: f32,
     pub size_y: f32,
+    pub shadow_resolution: u32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiDiscLight {
+    pub color_r: f32,
+    pub color_g: f32,
+    pub color_b: f32,
+    pub intensity: f32,
     pub radius: f32,
-    pub luminance: f32,
-    pub atmosphere_light: FfiAtmosphereLight,
+    pub shadow_resolution: u32,
+    pub casts_shadows: u8,
+    pub contact_shadows: u8,
 }
 
 #[repr(C)]

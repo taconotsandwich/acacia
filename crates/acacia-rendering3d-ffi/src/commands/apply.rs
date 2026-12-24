@@ -37,11 +37,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
                 ensure_camera_overlay_stack(world).clear(entity);
             }
         }
-        Render3dCommand::SetLight { entity, data } => {
-            if world.is_alive(entity) && crate::light::validate_light(&data).is_ok() {
-                crate::light::write_light(world, entity, &data);
-            }
-        }
         Render3dCommand::SetMeshRenderer { entity, data } => {
             if world.is_alive(entity) {
                 crate::mesh_renderer::write_mesh_renderer(world, entity, &data);
