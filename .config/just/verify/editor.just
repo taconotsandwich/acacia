@@ -36,6 +36,15 @@ editor-managed-declarations:
 editor-cli-session: import-fixture-worker editor-play-child-fixture
     cargo test -p acacia-editor-cli --features import-worker-fixtures --lib --locked
 
+# A file written during Play reaching the running game, whose Play child needs the UI package
+[private, group("editor")]
+[metadata("id=editor.host-play-imports", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest", "profile=full")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[metadata("fixtures=import-worker,play-child")]
+editor-host-play-imports: import-fixture-worker editor-play-child-fixture
+    cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --test integration --locked
+
 # Native and managed declaration rebuild completion
 [private, group("editor")]
 [metadata("id=editor.declaration-reload", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
