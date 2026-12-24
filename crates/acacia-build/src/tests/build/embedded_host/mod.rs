@@ -406,10 +406,7 @@ fn windows_host_exports_only_for_managed_scripting() {
             String::from_utf8_lossy(&output.stderr)
         );
         let stdout = String::from_utf8(output.stdout).unwrap();
-        let mut expected = vec![
-            "cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS",
-            "cargo:rerun-if-env-changed=LD_LIBRARY_PATH",
-        ];
+        let mut expected = vec!["cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS"];
         if managed {
             expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
         }
@@ -456,7 +453,6 @@ fn linux_tool_host_adds_bundle_native_rpath_and_runtime_host_omits_it() {
         );
         let output = std::process::Command::new(&binary)
             .env("CARGO_CFG_TARGET_OS", "linux")
-            .env_remove("LD_LIBRARY_PATH")
             .output()
             .unwrap();
         assert!(
@@ -467,42 +463,12 @@ fn linux_tool_host_adds_bundle_native_rpath_and_runtime_host_omits_it() {
         let stdout = String::from_utf8(output.stdout).unwrap();
         let mut expected = vec![
             "cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS",
-            "cargo:rerun-if-env-changed=LD_LIBRARY_PATH",
             "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic",
         ];
         if expects_rpath {
             expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-rpath,$ORIGIN/../lib");
         }
         assert_eq!(stdout.lines().collect::<Vec<_>>(), expected, "{kind:?}");
-        if expects_rpath {
-            let prefix = directory.path().join("native");
-            std::fs::create_dir_all(prefix.join("lib")).unwrap();
-            std::fs::create_dir_all(prefix.join("share/licenses")).unwrap();
-            let system = directory.path().join("system/lib");
-            std::fs::create_dir_all(&system).unwrap();
-            let path = std::env::join_paths([prefix.join("lib"), system]).unwrap();
-            let with_native = std::process::Command::new(&binary)
-                .env("CARGO_CFG_TARGET_OS", "linux")
-                .env("LD_LIBRARY_PATH", &path)
-                .output()
-                .unwrap();
-            assert!(with_native.status.success());
-            let lines: Vec<_> = String::from_utf8(with_native.stdout)
-                .unwrap()
-                .lines()
-                .map(str::to_owned)
-                .collect();
-            assert_eq!(
-                lines,
-                vec![
-                    "cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS".to_owned(),
-                    "cargo:rerun-if-env-changed=LD_LIBRARY_PATH".to_owned(),
-                    "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic".to_owned(),
-                    format!("cargo:rustc-link-search=native={}", prefix.join("lib").display()),
-                    "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-rpath,$ORIGIN/../lib".to_owned(),
-                ]
-            );
-        }
     }
 }
 

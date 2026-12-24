@@ -16,21 +16,7 @@
 // GNU-ld flag for every cross compile from a Linux host.
 fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
-    println!("cargo:rerun-if-env-changed=LD_LIBRARY_PATH");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        // Place pinned native prefixes (which carry share/licenses) ahead of any
-        // sysroot search directory that earlier dependencies emit.
-        if let Some(paths) = std::env::var_os("LD_LIBRARY_PATH") {
-            for dir in std::env::split_paths(&paths) {
-                if dir.is_absolute()
-                    && dir
-                        .parent()
-                        .is_some_and(|prefix| prefix.join("share/licenses").is_dir())
-                {
-                    println!("cargo:rustc-link-search=native={}", dir.display());
-                }
-            }
-        }
         println!("cargo:rustc-link-arg-bin=acacia=-Wl,--export-dynamic-symbol=acacia_*");
         println!("cargo:rustc-link-arg-bin=acacia=-Wl,-rpath,$ORIGIN/../lib");
     }
