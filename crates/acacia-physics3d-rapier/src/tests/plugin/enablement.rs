@@ -80,6 +80,61 @@ fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
     assert!(has_joint(&app, joint));
 }
 
+fn spawn_fixed_joint(app: &mut App, body_a: Entity, body_b: Entity) -> Entity {
+    let joint = app.world.spawn();
+    app.world.add_component(
+        joint,
+        Joint3D::default()
+            .with_body_a(body_a)
+            .with_body_b(body_b)
+            .with_kind(JointKind3D::Fixed),
+    );
+    joint
+}
+
+fn joint_count(app: &App) -> usize {
+    app.world.resource::<PhysicsWorld3D>().joint_count()
+}
+
+#[test]
+fn a_despawned_joint_leaves_the_simulation_and_the_one_beside_it_stays() {
+    let mut app = ticking_app();
+    let body_a = spawn_body(&mut app, Vec3::ZERO);
+    let body_b = spawn_body(&mut app, Vec3::new(2.0, 0.0, 0.0));
+    let body_c = spawn_body(&mut app, Vec3::new(4.0, 0.0, 0.0));
+    let despawned = spawn_fixed_joint(&mut app, body_a, body_b);
+    let kept = spawn_fixed_joint(&mut app, body_b, body_c);
+    app.update();
+    app.update();
+    assert_eq!(joint_count(&app), 2);
+
+    app.world.despawn(despawned);
+    app.update();
+
+    assert!(!has_joint(&app, despawned));
+    assert!(has_joint(&app, kept));
+    assert_eq!(joint_count(&app), 1);
+    assert!(has_body(&app, body_a), "the joint's bodies keep simulating");
+    assert!(has_body(&app, body_b));
+}
+
+#[test]
+fn an_entity_that_loses_its_joint_component_leaves_the_simulation() {
+    let mut app = ticking_app();
+    let body_a = spawn_body(&mut app, Vec3::ZERO);
+    let body_b = spawn_body(&mut app, Vec3::new(2.0, 0.0, 0.0));
+    let joint = spawn_fixed_joint(&mut app, body_a, body_b);
+    app.update();
+    app.update();
+    assert_eq!(joint_count(&app), 1);
+
+    app.world.remove_component::<Joint3D>(joint);
+    app.update();
+
+    assert!(!has_joint(&app, joint));
+    assert_eq!(joint_count(&app), 0);
+}
+
 #[test]
 fn a_disabled_character_controller_reports_no_motion_or_contact() {
     let mut app = ticking_app();

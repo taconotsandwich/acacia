@@ -21,7 +21,7 @@ Package: `acacia-physics`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `backend_core` | `define_rapier_core_impl!`: `RapierCore`, `combine_rule`, `body_type_to_rapier`, `interaction_groups`, insert, lookup, remove, `cleanup_dead_live`, `cleanup_dead_with_alive`, `step_pipeline`, `collect_events` |
+| `backend_core` | `define_rapier_core_impl!`: `RapierCore`, `combine_rule`, `body_type_to_rapier`, `interaction_groups`, insert, lookup, remove, `cleanup_dead_live`, `step_pipeline`, `collect_events` |
 | `backend_queries` | `define_rapier_queries_impl!`: `query_membership_predicate`, `build_query_filter`, `query_pipeline`, `depenetrate_bvh` |
 | `dim2`, `dim3` | Each expands both macros over its Rapier crate and holds the glam conversions (`vec2_to_rapier`, `pose_from_pos_angle`, `quat_to_rapier`, `isometry_to_rapier`, ...) |
 | `common` | Entity packing (`entity_to_u64`, `pair_key`, `ordered_pair`), `max_toward`, `configure_joint_limits_and_motor` |
@@ -40,9 +40,10 @@ Package: `acacia-physics`. Zone: runtime.
 
 1. A backend's sync inserts bodies, colliders and joints through
    `RapierCore`, which records the entity for each handle.
-2. `cleanup_dead_live` removes every tracked entity absent from the
+2. `cleanup_dead_live`, the one sweep of both dimensions, removes every
+   body, collider and joint whose entity is absent from the
    `PhysicsLiveEntities` the dimension crate collected, reporting an Exit
-   for each active pair that involved it.
+   for each active pair that involved a removed body.
 3. `step_pipeline` records the linear velocity of every awake, non-fixed
    body, then steps Rapier with the given gravity.
 4. `collect_events` walks the narrow phase's contact and intersection
@@ -94,7 +95,8 @@ Package: `acacia-physics`. Zone: runtime.
 
 - `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
   `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
-  depenetration, a removed body's joints) only with `2d` and `3d`.
+  depenetration, a removed body's joints, a dead joint's sweep) only
+  with `2d` and `3d`.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.
 

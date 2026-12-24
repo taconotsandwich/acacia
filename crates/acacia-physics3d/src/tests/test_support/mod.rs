@@ -13,8 +13,8 @@ use glam::{Quat, Vec3};
 
 use crate::backend::PhysicsBackend3D;
 use crate::{
-    Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsHit3D, PhysicsOverlap3D,
-    PhysicsQueryFilter3D, PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsHit3D, PhysicsLiveEntities,
+    PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
 };
 
 /// A scene query the backend was asked, with its arguments.
@@ -118,6 +118,40 @@ impl Queries {
     }
 }
 
+/// The live bodies and joints one cleanup handed a [`TestBackend`], sorted.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Cleanup {
+    pub(crate) bodies: Vec<Entity>,
+    pub(crate) joints: Vec<Entity>,
+}
+
+/// The cleanups a [`TestBackend`] ran, shared with the test that handed the
+/// backend to a world.
+#[derive(Clone, Default)]
+pub(crate) struct Cleanups(Arc<Mutex<Vec<Cleanup>>>);
+
+impl Cleanups {
+    /// The cleanups since the last call, oldest first.
+    pub(crate) fn take(&self) -> Vec<Cleanup> {
+        std::mem::take(&mut *self.0.lock().expect("no cleanup panics while it records"))
+    }
+
+    fn record(&self, live: &PhysicsLiveEntities) {
+        let sorted = |entities: &hashbrown::HashSet<Entity>| {
+            let mut entities: Vec<Entity> = entities.iter().copied().collect();
+            entities.sort_unstable();
+            entities
+        };
+        self.0
+            .lock()
+            .expect("no cleanup panics while it records")
+            .push(Cleanup {
+                bodies: sorted(&live.bodies),
+                joints: sorted(&live.joints),
+            });
+    }
+}
+
 /// What a built body holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Body {
@@ -137,6 +171,7 @@ pub(crate) struct TestBackend {
     /// The bodies the test built, by entity.
     pub(crate) bodies: HashMap<Entity, Body>,
     queries: Queries,
+    cleanups: Cleanups,
 }
 
 impl TestBackend {
@@ -144,6 +179,14 @@ impl TestBackend {
     pub(crate) fn recording(queries: &Queries) -> Self {
         Self {
             queries: queries.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// A backend with no bodies that records its cleanups into `cleanups`.
+    pub(crate) fn recording_cleanups(cleanups: &Cleanups) -> Self {
+        Self {
+            cleanups: cleanups.clone(),
             ..Self::default()
         }
     }
@@ -167,7 +210,9 @@ impl PhysicsBackend3D for TestBackend {
         self.bodies.remove(&entity);
     }
     fn remove_collider(&mut self, _: Entity) {}
-    fn cleanup_dead(&mut self, _: &mut dyn Iterator<Item = Entity>) {}
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
+        self.cleanups.record(live);
+    }
     fn has_body(&self, entity: Entity) -> bool {
         self.bodies.contains_key(&entity)
     }

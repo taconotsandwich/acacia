@@ -48,10 +48,10 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 ## Flow
 
-1. `physics_cleanup_3d` keeps active rigidbodies and the static bodies of
-   bare colliders, removes the rest, and takes out disabled colliders
-   while their body stays. What is kept for an unbuilt body stays as long
-   as the entity has its `Rigidbody3D`, active or not.
+1. `physics_cleanup_3d` hands the backend the active rigidbodies, bare colliders and joints as
+   `PhysicsLiveEntities`: the bodies and joints of every other entity go, a despawned one's among
+   them, and disabled colliders go while their body stays. What is kept for an unbuilt body stays as
+   long as the entity has its `Rigidbody3D`, active or not.
 2. `physics_sync_3d` rebuilds colliders that changed,
    creates or updates bodies, attaches each child collider to the nearest
    ancestor body found with `resolve_owning_body_by`, and makes a static
@@ -134,9 +134,9 @@ Package: `acacia-physics3d`. Zone: runtime.
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors, queries, settings, debug, world, character,
-  step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run in a
-  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries it is asked,
-  and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency.
+  cleanup, step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run in a
+  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries and cleanups
+  it is asked, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency.
   Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,

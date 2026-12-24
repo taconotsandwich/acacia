@@ -79,7 +79,6 @@ macro_rules! define_rapier_core_impl {
             step_start_velocities: HashMap<RigidBodyHandle, $vec_ty>,
             event_collision_pairs_scratch: HashSet<[u64; 2]>,
             event_trigger_pairs_scratch: HashSet<[u64; 2]>,
-            cleanup_live_entities: HashSet<Entity>,
             cleanup_tracked_entities: Vec<Entity>,
         }
 
@@ -113,7 +112,6 @@ macro_rules! define_rapier_core_impl {
                     step_start_velocities: HashMap::new(),
                     event_collision_pairs_scratch: HashSet::new(),
                     event_trigger_pairs_scratch: HashSet::new(),
-                    cleanup_live_entities: HashSet::new(),
                     cleanup_tracked_entities: Vec::new(),
                 }
             }
@@ -275,16 +273,14 @@ macro_rules! define_rapier_core_impl {
             }
 
             pub fn scratch_buffers_empty(&self) -> bool {
-                self.cleanup_live_entities.is_empty()
-                    && self.cleanup_tracked_entities.is_empty()
+                self.cleanup_tracked_entities.is_empty()
                     && self.event_collision_pairs_scratch.is_empty()
                     && self.event_trigger_pairs_scratch.is_empty()
             }
 
             #[doc(hidden)]
-            pub fn scratch_capacities(&self) -> (usize, usize, usize, usize) {
+            pub fn scratch_capacities(&self) -> (usize, usize, usize) {
                 (
-                    self.cleanup_live_entities.capacity(),
                     self.cleanup_tracked_entities.capacity(),
                     self.event_collision_pairs_scratch.capacity(),
                     self.event_trigger_pairs_scratch.capacity(),
@@ -375,6 +371,11 @@ macro_rules! define_rapier_core_impl {
                 }
             }
 
+            /// Remove the bodies and colliders of entities missing from
+            /// `live.bodies` and the joints of entities missing from
+            /// `live.joints`. An entity that was despawned, or lost its joint
+            /// component, has no row to report it by, so this sweep is what
+            /// takes its joint out.
             pub fn cleanup_dead_live(
                 &mut self,
                 live: &PhysicsLiveEntities,
@@ -405,37 +406,6 @@ macro_rules! define_rapier_core_impl {
                         self.remove_joint(e);
                     }
                 }
-            }
-
-            pub fn cleanup_dead_with_alive(
-                &mut self,
-                alive_entities: impl IntoIterator<Item = Entity>,
-                mut on_collision_exit: impl FnMut(Entity, Entity),
-                mut on_trigger_exit: impl FnMut(Entity, Entity),
-            ) {
-                let mut live = core::mem::take(&mut self.cleanup_live_entities);
-                let mut tracked = core::mem::take(&mut self.cleanup_tracked_entities);
-                live.clear();
-                live.extend(alive_entities);
-
-                tracked.clear();
-                tracked.extend(self.entity_to_body.keys().copied());
-                while let Some(entity) = tracked.pop() {
-                    if !live.contains(&entity) {
-                        self.remove_body(entity, false, &mut on_collision_exit, &mut on_trigger_exit);
-                    }
-                }
-
-                tracked.extend(self.entity_to_collider.keys().copied());
-                while let Some(entity) = tracked.pop() {
-                    if !live.contains(&entity) {
-                        self.remove_collider(entity);
-                    }
-                }
-
-                live.clear();
-                self.cleanup_live_entities = live;
-                self.cleanup_tracked_entities = tracked;
             }
 
             pub fn step_pipeline(&mut self, gravity: Vector) {

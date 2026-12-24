@@ -109,12 +109,12 @@ mod dim2_tests {
             live.bodies.insert(e);
         }
         core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
-        let (_, tracked_cap, _, _) = core.scratch_capacities();
+        let (tracked_cap, _, _) = core.scratch_capacities();
         assert!(tracked_cap >= 32);
         assert!(core.scratch_buffers_empty());
         for _ in 0..3 {
             core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
-            assert_eq!(core.scratch_capacities().1, tracked_cap);
+            assert_eq!(core.scratch_capacities().0, tracked_cap);
             assert!(core.scratch_buffers_empty());
         }
 
@@ -150,7 +150,7 @@ mod dim2_tests {
             |a, b, p, _, _, _, _| DummyCol(a, b, p),
             |a, b, p| (a, b, p),
         );
-        let (_, _, col_cap, trig_cap) = core.scratch_capacities();
+        let (_, col_cap, trig_cap) = core.scratch_capacities();
         assert!(col_cap >= core.active_collisions.len());
         assert!(trig_cap >= core.active_triggers.len());
         assert!(core.scratch_buffers_empty());
@@ -165,8 +165,8 @@ mod dim2_tests {
             |a, b, p, _, _, _, _| DummyCol(a, b, p),
             |a, b, p| (a, b, p),
         );
-        assert_eq!(core.scratch_capacities().2, col_cap);
-        assert_eq!(core.scratch_capacities().3, trig_cap);
+        assert_eq!(core.scratch_capacities().1, col_cap);
+        assert_eq!(core.scratch_capacities().2, trig_cap);
         assert!(core.scratch_buffers_empty());
     }
 
@@ -216,6 +216,7 @@ mod dim2_tests {
 #[cfg(feature = "3d")]
 mod dim3_tests {
     use acacia_core::{Entity, PhysicsEventPhase};
+    use acacia_physics_core::PhysicsLiveEntities;
     use glam::Vec3;
     use rapier3d::prelude::{ColliderBuilder, FixedJoint, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
@@ -233,6 +234,27 @@ mod dim3_tests {
 
         assert_eq!(core.lookup_joint(joint), None);
         assert_eq!(core.joint_count(), 0);
+    }
+
+    #[test]
+    fn cleanup_takes_out_the_joint_of_an_entity_that_is_no_longer_live() {
+        let mut core = RapierCore::new();
+        let (body_a, body_b) = (Entity::new(1, 1), Entity::new(2, 1));
+        let (dead, kept) = (Entity::new(3, 1), Entity::new(4, 1));
+        let ha = core.insert_body(body_a, RigidBodyBuilder::dynamic().build());
+        let hb = core.insert_body(body_b, RigidBodyBuilder::fixed().build());
+        core.insert_joint(dead, ha, hb, FixedJoint::new().data);
+        core.insert_joint(kept, ha, hb, FixedJoint::new().data);
+
+        let mut live = PhysicsLiveEntities::default();
+        live.bodies.extend([body_a, body_b]);
+        live.joints.insert(kept);
+        core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
+
+        assert_eq!(core.lookup_joint(dead), None);
+        assert!(core.lookup_joint(kept).is_some());
+        assert_eq!(core.joint_count(), 1);
+        assert_eq!(core.body_count(), 2, "a live body keeps its place");
     }
 
     #[test]
@@ -324,7 +346,9 @@ mod dim3_tests {
         assert!(!cols.is_empty());
 
         let mut exits = Vec::new();
-        core.cleanup_dead_with_alive([ea], |a, b| exits.push((a, b)), |_, _| {});
+        let mut live = PhysicsLiveEntities::default();
+        live.bodies.insert(ea);
+        core.cleanup_dead_live(&live, |a, b| exits.push((a, b)), |_, _| {});
         assert!(core.has_body(ea));
         assert!(!core.has_body(eb));
         assert_eq!(exits.len(), 1);
@@ -332,30 +356,28 @@ mod dim3_tests {
     }
 
     #[test]
-    fn cleanup_dead_with_alive_and_collect_events_reuse_scratch_3d() {
+    fn cleanup_dead_live_and_collect_events_reuse_scratch_3d() {
         let mut core = RapierCore::new();
-        let mut alive = Vec::new();
+        let mut live = PhysicsLiveEntities::default();
         for index in 0..32 {
             let e = Entity::new(index, 1);
             core.insert_body(e, RigidBodyBuilder::dynamic().gravity_scale(0.0).build());
-            alive.push(e);
+            live.bodies.insert(e);
         }
-        core.cleanup_dead_with_alive(alive.iter().copied(), |_, _| {}, |_, _| {});
-        core.cleanup_dead_with_alive(alive.iter().copied(), |_, _| {}, |_, _| {});
-        let (live_cap, tracked_cap, _, _) = core.scratch_capacities();
-        assert!(live_cap >= 32);
-        assert!(tracked_cap > 0);
+        core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
+        core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
+        let (tracked_cap, _, _) = core.scratch_capacities();
+        assert!(tracked_cap >= 32);
         assert!(core.scratch_buffers_empty());
 
-        core.cleanup_dead_with_alive(alive.iter().copied(), |_, _| {}, |_, _| {});
-        assert_eq!(core.scratch_capacities().0, live_cap);
-        assert_eq!(core.scratch_capacities().1, tracked_cap);
+        core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
+        assert_eq!(core.scratch_capacities().0, tracked_cap);
         assert!(core.scratch_buffers_empty());
 
-        core.cleanup_dead_with_alive(alive.iter().copied().take(16), |_, _| {}, |_, _| {});
+        live.bodies.retain(|entity| entity.index() < 16);
+        core.cleanup_dead_live(&live, |_, _| {}, |_, _| {});
         assert_eq!(core.body_count(), 16);
-        assert_eq!(core.scratch_capacities().0, live_cap);
-        assert_eq!(core.scratch_capacities().1, tracked_cap);
+        assert_eq!(core.scratch_capacities().0, tracked_cap);
         assert!(core.scratch_buffers_empty());
 
         let (ea, eb) = (Entity::new(200, 1), Entity::new(201, 1));
@@ -396,7 +418,7 @@ mod dim3_tests {
             |a, b, p, _, _, _, _| (a, b, p),
             |a, b, p| (a, b, p),
         );
-        let (_, _, col_cap, trig_cap) = core.scratch_capacities();
+        let (_, col_cap, trig_cap) = core.scratch_capacities();
         assert!(col_cap >= core.active_collisions.len());
         assert!(trig_cap >= core.active_triggers.len());
         assert!(core.scratch_buffers_empty());
@@ -411,8 +433,8 @@ mod dim3_tests {
             |a, b, p, _, _, _, _| (a, b, p),
             |a, b, p| (a, b, p),
         );
-        assert_eq!(core.scratch_capacities().2, col_cap);
-        assert_eq!(core.scratch_capacities().3, trig_cap);
+        assert_eq!(core.scratch_capacities().1, col_cap);
+        assert_eq!(core.scratch_capacities().2, trig_cap);
         assert!(core.scratch_buffers_empty());
     }
 }
