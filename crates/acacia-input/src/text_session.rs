@@ -3,7 +3,8 @@
 //! Each open session asks for text until it ends. While any is open the game
 //! takes text, the window composes at the newest session's candidate area
 //! for the kind of text it asks for, an Enter or Escape outside a composition
-//! reads as the player submitting or cancelling, and while any that blocks
+//! reads as the player submitting or cancelling unless the UI's on-screen
+//! keyboard is open for the sessions and takes it, and while any that blocks
 //! gameplay keys is open the keyboard drives no action. The sessions of both
 //! script languages live here, so a C# session and a Rust one claim text the
 //! same way; whoever holds the world claims the window from
@@ -78,6 +79,9 @@ struct OpenSession {
 pub(crate) struct TextSessions {
     next: u64,
     open: Vec<OpenSession>,
+    /// The UI's on-screen keyboard is open for the sessions, as the UI last
+    /// claimed: Enter and Escape are its own.
+    pub(crate) osk_open: bool,
 }
 
 fn finite(area: Option<Rect>) -> Result<Option<Rect>, TextInputError> {
@@ -164,11 +168,12 @@ impl InputState {
 
     /// Take this frame's Enter as the player submitting the text and its
     /// Escape as the player cancelling it, unless the input method composed
-    /// this frame and took the key to commit or drop its composition. A
-    /// phone keyboard's return key arrives as Enter.
+    /// this frame and took the key to commit or drop its composition, or the
+    /// UI's on-screen keyboard is open and takes it to press its focused key
+    /// or to close. A phone keyboard's return key arrives as Enter.
     pub(crate) fn read_text_keys(&mut self) {
         let keyboard = &self.raw_state.keyboard;
-        if keyboard.composed_this_frame() {
+        if keyboard.composed_this_frame() || self.text_sessions.osk_open {
             return;
         }
         let down = |key: Key| {

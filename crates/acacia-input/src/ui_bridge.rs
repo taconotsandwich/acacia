@@ -57,6 +57,10 @@ pub struct UIWindowContextClaim {
     pub claimed_keys: Vec<String>,
     pub owns_pointer: bool,
     pub cursor_request: Option<CursorRequest>,
+    /// The UI's on-screen keyboard is open on the window for the game's text
+    /// sessions. It takes Enter and Escape, and reports the player's submit or
+    /// cancel to the sessions itself.
+    pub osk_types_for_game: bool,
 }
 
 /// Snapshot of keyboard arbitration computed from `Input`'s active
@@ -173,6 +177,7 @@ impl InputState {
         for claim in claims {
             self.known_cursor_windows.insert(claim.window);
         }
+        self.text_sessions.osk_open = claims.iter().any(|claim| claim.osk_types_for_game);
         #[cfg(feature = "action-maps")]
         {
             use crate::context::{ContextPolicy, InputBlocking, InputContextDescriptor, SystemContextRole};

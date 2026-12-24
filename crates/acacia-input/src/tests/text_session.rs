@@ -194,6 +194,35 @@ fn enter_submits_and_escape_cancels_outside_a_composition() {
 }
 
 #[test]
+fn the_on_screen_keyboard_takes_enter_and_escape_while_the_ui_claims_it_open() {
+    use crate::ui_bridge::UIWindowContextClaim;
+
+    let mut input = Input::new();
+    let session = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let ends = |input: &Input| (session.submitted_this_frame(input), session.cancelled_this_frame(input));
+    let claims = |osk_types_for_game| {
+        [1, 2].map(|window| UIWindowContextClaim {
+            window,
+            osk_types_for_game: osk_types_for_game && window == 2,
+            ..Default::default()
+        })
+    };
+    input.state.apply_ui_context_claims(&claims(true));
+    for key in ["Enter", "NumpadEnter", "Escape"] {
+        hold(&mut input, &[key]);
+        assert_eq!(ends(&input), (false, false), "{key} is the on-screen keyboard's");
+    }
+    input.state.raw_state.keyboard.submit();
+    assert_eq!(ends(&input), (true, false), "which submits for the player itself");
+
+    input.state.apply_ui_context_claims(&claims(false));
+    hold(&mut input, &["Enter"]);
+    assert_eq!(ends(&input), (true, false), "once it closes, Enter is the player's");
+    hold(&mut input, &["Escape"]);
+    assert_eq!(ends(&input), (false, true), "and so is Escape");
+}
+
+#[test]
 fn a_polled_enter_submits_in_its_frame() {
     let mut input = Input::new();
     let session = input.begin_text_input(TextInputOptions::default()).unwrap();

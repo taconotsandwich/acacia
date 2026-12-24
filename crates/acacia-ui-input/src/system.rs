@@ -221,6 +221,7 @@ pub(crate) fn build_window_claims(world: &World, order: &[(WindowId, Vec<Entity>
                 claimed_keys,
                 owns_pointer,
                 cursor_request,
+                osk_types_for_game: osk_res.as_deref().is_some_and(|osk| osk.types_for_game(*window)),
             }
         })
         .collect()

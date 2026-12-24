@@ -95,8 +95,9 @@ Package: `acacia-ui`. Zone: runtime.
     game's sessions read the draft as the keyboard composition, take it as
     committed text and read a submit on Done, and read a cancel on Cancel,
     through `InputState`'s raw keyboard, so Rust and C# sessions read it
-    alike. Its layouts are constructed directly as `NodeAsset`s in
-    `src/osk_layout.rs` without linking `acacia-ui-compiler`.
+    alike. The UI claims it open for the game (`osk_types_for_game`), so
+    the poll leaves it the Enter and Escape it takes. Its layouts are built
+    as `NodeAsset`s in `src/osk_layout.rs`, without `acacia-ui-compiler`.
 11. A native select picker is one `WindowMenus` context request, anchored
     at the select's bottom-left in logical window units, with one item
     per eligible option keyed by its selection key. Its answer is taken
