@@ -4,6 +4,7 @@
 use crate::systems::hit_test::canvas_pointer_position;
 
 mod anchor_insets;
+mod atlas_clear;
 mod bind_style;
 mod bindings_ecs;
 mod document_change;

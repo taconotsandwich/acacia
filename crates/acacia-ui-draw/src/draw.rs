@@ -32,7 +32,8 @@ use acacia_ui_mount::systems::text::use_sdf_text;
 ///
 /// Placing glyphs can grow the atlas and move glyphs placed before, so the
 /// placement is read back only once every list has placed its own; a list whose
-/// glyphs moved is painted again.
+/// glyphs moved places them again, since an atlas emptied at the last frame end
+/// holds none of them, and is painted again.
 pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
     let faces = fonts.face_count();
     let canvases: Vec<(Entity, f32, f32, acacia_ui_mount::canvas::RenderMode)> = world
@@ -133,6 +134,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
             if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
                 if let Some(shapes) = layout.draw_list.as_deref_mut().and_then(|list| list.shapes.as_mut()) {
                     for shaped in shapes.text.iter_mut().flatten() {
+                        populate_glyph_atlas(shaped, fonts, atlas, shapes.scale);
                         refresh_glyph_uvs(shaped, atlas, shapes.scale);
                     }
                     shapes.revision = revision;

@@ -35,10 +35,10 @@ pub fn ui_paint_system(world: &mut World) {
                     world
                         .resource_scope::<acacia_text::FontSystem, _>(|world, fonts| {
                             super::draw::shape_draw_lists(world, fonts, atlas);
+                            acacia_ui_mount::systems::text::refresh_document_glyph_uvs(world, fonts, atlas);
                         })
                         .expect("FontSystem presence checked");
                 }
-                acacia_ui_mount::systems::text::refresh_document_glyph_uvs(world, atlas);
             })
             .expect("GlyphAtlas presence checked");
     }

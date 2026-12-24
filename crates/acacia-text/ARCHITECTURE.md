@@ -66,7 +66,7 @@ Package: `acacia-rendering`. Zone: runtime.
    ellipsis when `LineOverflow` asks for one.
 3. To paint, each glyph yields `raster_keys` at the window's scale;
    `GlyphAtlas::get_or_insert` rasterizes and packs the bitmap once per
-   key. `acacia-ui-paint` uploads the atlas when `is_dirty` reports it. A full atlas turns a glyph away until `glyph_atlas_frame_end_system` empties it at the frame end.
+   key. `acacia-ui-paint` uploads the atlas when `is_dirty` reports it. A full atlas turns a glyph away until `glyph_atlas_frame_end_system` empties it at the frame end; every consumer then places its glyphs again on the `placement_revision` change.
 4. A text field hit-tests the `ShapedText` for a caret, and feeds keys,
    committed text, composition and clipboard operations to
    `TextFieldState::apply`.
@@ -119,7 +119,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `acacia-core`, `acacia-ecs` (`Resource`), `acacia-loader` (`FontLoader`); external
   `cosmic-text`, `swash`, `unicode-bidi`, `unicode-segmentation`, `unicode-linebreak`,
   `hashbrown`, `serde`.
-- Dependents: `acacia-render` (inserts `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`),
+- Dependents: `acacia-render` (inserts `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`; it or `acacia-ui`, whichever inserts the atlas, registers `glyph_atlas_frame_end_system`),
   `acacia-rendering-import` (validates fonts with `engine::font_from_bytes`), `acacia-ui-style`, `acacia-ui-core`,
   `acacia-ui-layout`, `acacia-ui`, `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input`,
   `acacia-ui-editor`; tests of `acacia-ui-shader-aot`.

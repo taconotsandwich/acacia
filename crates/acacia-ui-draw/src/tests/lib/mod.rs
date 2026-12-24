@@ -39,6 +39,7 @@ include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("text_scale.rs");
 include!("text_atlas_growth.rs");
+mod text_atlas_clear;
 include!("text_decoration.rs");
 mod text_ranges;
 mod text_selection;
