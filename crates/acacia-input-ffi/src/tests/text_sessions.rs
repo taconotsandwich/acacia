@@ -159,7 +159,7 @@ fn the_window_claim_asks_for_the_newest_sessions_purpose() {
     let begin = |kind: FfiTextInputPurpose| acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0, kind);
     enter_world(&mut world, |scope| {
         assert_eq!(begin(FfiTextInputPurpose(8)), 0, "8 names no purpose");
-        assert_eq!(scope.with_mut(purpose), Some(TextInputPurpose::Text));
+        assert_eq!(scope.with_mut(purpose), None, "a refused session claims no window");
         for (kind, asked) in [
             (FfiTextInputPurpose::TEXT, TextInputPurpose::Text),
             (FfiTextInputPurpose::NUMBER, TextInputPurpose::Number),
