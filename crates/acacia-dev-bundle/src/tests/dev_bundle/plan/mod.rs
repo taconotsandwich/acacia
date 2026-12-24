@@ -206,6 +206,34 @@ fn headless_selections_without_script_rs_omit_scripting_rs() {
 }
 
 #[test]
+fn the_test_runtime_takes_the_runtime_features_of_the_selection() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let plan = prepare_bundle_plan(
+        &root,
+        output.path(),
+        "test-runtime-features",
+        "acacia-script-cs,acacia-ui",
+    )
+    .unwrap();
+    for feature in ["scripting", "acacia-ui"] {
+        assert!(
+            plan.runtime_features.iter().any(|planned| planned == feature),
+            "{feature} in {:?}",
+            plan.runtime_features
+        );
+    }
+    assert!(
+        !plan
+            .runtime_features
+            .iter()
+            .any(|planned| planned == "acacia-rendering3d"),
+        "{:?}",
+        plan.runtime_features
+    );
+}
+
+#[test]
 fn wide_selections_produce_no_duplicate_import_features_or_cargo_args() {
     use std::collections::BTreeSet;
 

@@ -23,7 +23,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
 | `lifecycle_graph` | Builds the managed frame nodes into a `LifecycleGraphTarget` (the app schedule or the harness phases); runs one-shot enable, disable and attach event waves; `src/lifecycle_graph/clock.rs` holds `DispatchClock` |
-| `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests; both build only under `test-fixtures` and in this crate's tests |
+| `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests: the runtime builds its app and binds it through `install_script_harness`, and `acacia_script_harness_insert_resource` loads a settings table into it as a game loads its settings file; both build only under `test-fixtures` and in this crate's tests; `add_script_harness_component`, behind the runtime's `acacia_script_harness_add_component`, adds a component at its defaults through `acacia_node::add_default_component`, as the editor does, and also needs `authoring` |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
 | `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
 | `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
@@ -122,7 +122,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 ## Features
 
 - `profiler` (default): links `acacia-profiler`; off, its exports no-op.
-- `authoring`: `authoring` in `acacia-zone`, whose registries keep the profile blocks of unregistered types.
+- `authoring`: `authoring` in `acacia-zone`, whose registries keep the profile blocks of unregistered types; with `test-fixtures`, the harness's component adding.
 - `dimension-2d`, `dimension-3d`: the zone exports, spawn placement and
   2D or 3D component probes.
 - `test-support`: the `test_support` module. `test-fixtures`: the `harness` module and its exports.
@@ -134,7 +134,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
   `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the runners.
 - Curve exports compare against `acacia-curve`. Asset tests register the sole global
   `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
-- Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs
+- Steps: `breadth.acacia-scripting-ffi`, `breadth.acacia-scripting-ffi.harness-authoring` (the
+  harness tests with `authoring`), `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),
   `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`, `net.node-commands-native`,
   `net.node-commands-managed`, `net.script-rpc-ffi`, `net.script-packet-ffi`, `net.node-asset-ffi`,

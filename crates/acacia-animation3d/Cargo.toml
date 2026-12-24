@@ -84,7 +84,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 # asset seam reaches this test binary's own asset table; the self edge turns
 # `native-scripts` on for test builds.
 acacia-animation3d = { path = ".", features = ["native-scripts"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring", "assets"] }
 # The declared-access tests declare their scripts with `#[script]`.
 acacia-script-rs = { path = "../acacia-script-rs" }
 proptest = { workspace = true }

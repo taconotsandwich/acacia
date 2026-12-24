@@ -1,10 +1,16 @@
 using System.IO.Hashing;
 using System.Text;
+using Acacia.Editor.Testing;
+using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Zones;
 using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+// A harness binds its scripts as the play session's owned handles, which the play mode
+// tests count across the process, so it runs with no other test beside it.
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptHarnessTests
 {
     private const ushort AwakeBit = 1 << 0;
@@ -31,6 +37,7 @@ public sealed class ScriptHarnessTests
             "acacia_script_harness_late_update",
             "acacia_script_harness_application_signal",
             "acacia_script_harness_destroy",
+            "acacia_script_harness_insert_resource",
             "acacia_script_register_type",
             "acacia_script_set_lifecycle_descriptor",
             "acacia_script_attach",
@@ -306,15 +313,22 @@ public sealed class ScriptHarnessTests
     }
 
     [Fact]
-    public void Dispose_Unbinds_The_World_And_Frees_The_Thread_For_Another_Harness()
+    public void Dispose_Releases_Its_Scripts_Unbinds_The_World_And_Frees_The_Thread_For_Another_Harness()
     {
         if (!HarnessIsAvailable())
             return;
+        int owned = PlayModeRuntime.ActiveGCHandleCount;
         var harness = new ScriptHarness();
+        RegisterLifecycleScript(declaredBits: 0);
+        var script = new ScriptHarnessLifecycleScript { Log = [] };
+        harness.Attach(harness.Spawn(), script);
+        Assert.Equal(owned + 1, PlayModeRuntime.ActiveGCHandleCount);
         Assert.Throws<InvalidOperationException>(() => new ScriptHarness());
 
         harness.Dispose();
         harness.Dispose();
+
+        Assert.Equal(owned, PlayModeRuntime.ActiveGCHandleCount);
 
         Assert.Throws<ObjectDisposedException>(harness.Update);
         Assert.Throws<ObjectDisposedException>(() => harness.Spawn());
@@ -323,6 +337,128 @@ public sealed class ScriptHarnessTests
         using var next = new ScriptHarness();
         Assert.True(next.Spawn().IsAlive);
     }
+
+    [Fact]
+    public void The_Registration_A_Game_Generates_Reaches_The_Harness_World_Until_It_Is_Disposed()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        string name = typeof(ScriptHarnessLifecycleScript).FullName!;
+        ulong typeId = XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(name));
+        using (new ScriptHarness())
+        {
+            Assert.True(ScriptRuntime.HasNativeRegistrationHost);
+            try
+            {
+                ScriptRuntime.BeginScriptRegistration();
+                ScriptRuntime.RegisterScript(typeId, LayoutFingerprint, name, EveryLifecycleCallback);
+            }
+            finally
+            {
+                ZoneDeclarations.Abort();
+                ScriptRuntime.ResetFieldMapLoadState();
+            }
+        }
+        Assert.False(ScriptRuntime.ScriptHarnessInstalled);
+    }
+
+    [Fact]
+    public void The_Constructor_Resolves_The_Engine_To_The_Test_Runtime_The_Runtime_Configuration_Names()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        const string setting = "Acacia.Testing.TestRuntimeLibrary";
+        string? runtime = NativeFfiFixture.SelectedPath;
+        Assert.NotNull(runtime);
+        using (new ScriptHarness())
+            Assert.False(NativeLibraryResolver.TryGetPluginPath("acacia_ffi", out _));
+
+        AppContext.SetData(setting, runtime);
+        try
+        {
+            using var harness = new ScriptHarness();
+            Assert.True(NativeLibraryResolver.TryGetPluginPath("acacia_ffi", out string? registered));
+            Assert.Equal(runtime, registered);
+        }
+        finally
+        {
+            AppContext.SetData(setting, null);
+            NativeLibraryResolver.UnregisterPluginLibrary("acacia_ffi");
+        }
+    }
+
+    [Fact]
+    public void InsertResource_Replaces_The_Settings_Its_Key_Names_As_A_Settings_File_Would()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = harness.Spawn();
+        Assert.Throws<InvalidOperationException>(() => node.AddTag("Enemy.Boss"));
+
+        harness.InsertResource(
+            "tags",
+            new Dictionary<string, object> { ["tags"] = new object[] { "Enemy", "Enemy.Boss" } }
+        );
+
+        node.AddTag("Enemy.Boss");
+        Assert.True(node.HasTagOrDescendant("Enemy"));
+    }
+
+    [Fact]
+    public void InsertResource_Refuses_A_Key_No_Package_Registers_And_Fields_Its_Settings_Refuse()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+
+        var unknown = Assert.Throws<InvalidOperationException>(() =>
+            harness.InsertResource("no-such-settings", new Dictionary<string, object>())
+        );
+        Assert.Contains("no-such-settings", unknown.Message);
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            harness.InsertResource("tags", new Dictionary<string, object> { ["tags"] = 3L })
+        );
+        Assert.Contains("InsertResource", refused.Message);
+        harness.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => harness.InsertResource("tags", new Dictionary<string, object>()));
+    }
+
+    [Fact]
+    public void AddComponent_Adds_An_Engine_Component_At_Its_Defaults_As_The_Editor_Does()
+    {
+        if (!AuthoringIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+        Assert.Null(node.Get<Zone2D>());
+
+        Zone2D zone = harness.AddComponent<Zone2D>(node);
+
+        Assert.Equal((0, 1f), (zone.Priority, zone.Weight));
+        Assert.NotNull(node.Get<Zone2D>());
+    }
+
+    [Fact]
+    public void AddComponent_Refuses_A_Script_A_Dead_Node_And_A_Disposed_Harness()
+    {
+        if (!AuthoringIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+
+        var script = Assert.Throws<ArgumentException>(() => harness.AddComponent<ScriptHarnessLifecycleScript>(node));
+        Assert.Contains("Attach", script.Message);
+        harness.Destroy(node);
+        var dead = Assert.Throws<InvalidOperationException>(() => harness.AddComponent<Zone2D>(node));
+        Assert.Contains(nameof(StatusCode.EntityDead), dead.Message);
+        harness.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => harness.AddComponent<Zone2D>(node));
+    }
+
+    private static bool AuthoringIsAvailable() =>
+        HarnessIsAvailable()
+        && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");
 
     private static void RegisterLifecycleScript(ushort declaredBits) =>
         Register<ScriptHarnessLifecycleScript>(EveryLifecycleCallback, declaredBits);

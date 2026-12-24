@@ -86,6 +86,18 @@ fn resolve_component(
             .find_map(|probe| probe(world, entity, kind))
     })
 }
+
+/// The engine component type managed component `kind` names, whether or not
+/// `entity` has one.
+#[cfg(all(any(test, feature = "test-fixtures"), feature = "authoring"))]
+pub(crate) fn managed_component_type(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    kind: u32,
+) -> Option<acacia_core::ComponentTypeId> {
+    resolve_component(world, entity, kind).map(|(type_id, _)| type_id)
+}
+
 pub fn managed_component_exists(world: &acacia_ecs::World, entity: acacia_core::Entity, kind: u32) -> Option<bool> {
     resolve_component(world, entity, kind).map(|(_, exists)| exists)
 }

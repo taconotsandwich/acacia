@@ -38,6 +38,9 @@ pub(super) struct BundleBuildPlan {
     pub(super) cli_features: Vec<String>,
     pub(super) play_child_features: Vec<String>,
     pub(super) import_features: Vec<String>,
+    /// The `acacia-runtime` features of the selection, which the test
+    /// runtime the bundle ships beside `Acacia.Testing` builds with.
+    pub(super) runtime_features: Vec<String>,
     pub(super) artifacts: Vec<BundleArtifact>,
     pub(super) selector_source: BuildSelectorSource,
     pub(super) canonical_selector: String,
@@ -75,6 +78,7 @@ pub(super) fn prepare_bundle_plan(
         cli_features: cli_cargo_features_for_packages(&plan.packages),
         play_child_features: play_child_cargo_features_for_packages(&plan.packages),
         import_features: cargo_features_for_packages(CargoFeatureContext::Import, &plan.packages),
+        runtime_features: cargo_features_for_packages(CargoFeatureContext::Runtime, &plan.packages),
         artifacts: bundle_artifacts_for_packages(&plan.packages),
         selector_source: selection.source,
         canonical_selector: selection.canonical_selector,

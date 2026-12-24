@@ -366,6 +366,7 @@
     <Compile Include="ScriptMethodMatch.cs" />
     <Compile Include="ScriptMethodTable.cs" />
     <Compile Include="ScriptLifecycleAccessMode.cs" />
+    <Compile Include="RuntimeBootstrap.cs" />
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
     <Compile Include="ScriptContinuationScope.cs" />

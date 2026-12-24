@@ -132,7 +132,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 # The script twin tests run a script context in a `ScriptHarness`; the self
 # edge turns `native-scripts` on for test builds.
 acacia-terrain = { path = ".", features = ["native-scripts"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

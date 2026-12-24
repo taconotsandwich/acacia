@@ -1,4 +1,6 @@
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Serialization;
 using Acacia.Shared;
 
 namespace Acacia.Testing;
@@ -21,29 +23,58 @@ namespace Acacia.Testing;
 /// callbacks threw inside.
 /// </para>
 /// <para>
+/// The constructor registers the game's scripts with the world through the registration
+/// the source generator wrote into the game, so a test attaches them with no registration
+/// of its own. That registration reads the field map the build stages beside the game
+/// assembly.
+/// </para>
+/// <para>
 /// The harness binds its world to the thread that made it: use it from that thread, and
 /// dispose it before making another there.
 /// </para>
 /// <para>
 /// Only an engine library built for tests carries the harness. A player's library has none,
-/// and the constructor throws <see cref="EntryPointNotFoundException"/> there.
+/// and the constructor throws <see cref="EntryPointNotFoundException"/> there. An install
+/// ships one, and a test assembly the Acacia SDK builds names it in its runtime
+/// configuration as <c>Acacia.Testing.TestRuntimeLibrary</c>; the constructor then resolves
+/// the engine's exports to it.
 /// </para>
 /// </remarks>
 public sealed class ScriptHarness : IDisposable
 {
+    private const string TestRuntimeLibrarySetting = "Acacia.Testing.TestRuntimeLibrary";
+
     private readonly object _gate = new();
     private readonly Dictionary<ulong, AttachedScript> _scripts = new();
     private readonly List<Exception> _faults = new();
     private ulong _handle;
 
-    /// <summary>A world wired as a player wires its own, holding no node yet.</summary>
+    /// <summary>
+    /// A world built as a game's world is, with every package the engine library enables
+    /// installed and no node yet, and the scripts and data types of the game this process
+    /// loaded registered as the engine registers them when it loads the game.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The game's registration failed.</exception>
     public unsafe ScriptHarness()
     {
+        if (AppContext.GetData(TestRuntimeLibrarySetting) is string { Length: > 0 } testRuntime)
+            NativeLibraryResolver.RegisterPluginLibrary("acacia_ffi", testRuntime);
         delegate* unmanaged<nint, uint, uint> dispatch = &ScriptBridge.DispatchPacket;
         _handle = NativeMethods.acacia_script_harness_install((nint)dispatch);
         if (_handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("The script harness world did not install."));
+        ScriptRuntime.ScriptHarnessInstalled = true;
         ScriptBridge.CallbackFaultContained += OnCallbackFault;
+        try
+        {
+            foreach (var game in RuntimeBootstrap.LoadedGames())
+                RuntimeBootstrap.Run(game);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>A new node with no transform.</summary>
@@ -51,6 +82,37 @@ public sealed class ScriptHarness : IDisposable
     {
         ThrowIfDisposed();
         return World.CreateNode(NodeDimension.General);
+    }
+
+    /// <summary>
+    /// Replace the settings resource whose settings key is <paramref name="name"/>, such as
+    /// <c>tags</c>, with one read from <paramref name="fields"/>, as a game reads that settings
+    /// file. The resources a test inserts are the settings the world's packages register.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// No package registers <paramref name="name"/>, or its settings refuse <paramref name="fields"/>.
+    /// </exception>
+    public unsafe void InsertResource(string name, IReadOnlyDictionary<string, object> fields)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(fields);
+        ulong handle = Handle;
+        byte[] key = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        byte[] table = BinaryValueWriter.EncodeTable(fields);
+        fixed (byte* keyPtr = key)
+        fixed (byte* tablePtr = table)
+        {
+            Finish(
+                NativeMethods.acacia_script_harness_insert_resource(
+                    handle,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    (IntPtr)tablePtr,
+                    table.Length
+                ),
+                nameof(InsertResource)
+            );
+        }
     }
 
     /// <summary>
@@ -162,6 +224,7 @@ public sealed class ScriptHarness : IDisposable
                 NativeErrors.Describe("The script harness world did not uninstall", status)
             );
         _handle = 0;
+        ScriptRuntime.ScriptHarnessInstalled = false;
         ScriptBridge.CallbackFaultContained -= OnCallbackFault;
         AttachedScript[] remaining;
         ulong[] handles;
@@ -173,15 +236,16 @@ public sealed class ScriptHarness : IDisposable
             _faults.Clear();
         }
         // A destroyed script's handle is freed by the engine and may since hold another
-        // object, so only a handle that still holds its own script is freed here.
+        // object, so only a handle that still holds its own script is released here. It is
+        // released as the play session's owner releases it, so no later play exit frees it again.
         for (int index = 0; index < handles.Length; index++)
         {
             if (ReferenceEquals(MarshalHelper.GetBehaviour(handles[index]), remaining[index].Script))
-                MarshalHelper.Free(handles[index]);
+                PlayModeRuntime.ReleaseOwnedGCHandle(handles[index]);
         }
     }
 
-    private ulong Handle
+    internal ulong Handle
     {
         get
         {
@@ -218,7 +282,7 @@ public sealed class ScriptHarness : IDisposable
     }
 
     /// <summary>Throw when the native call failed or a script callback threw during it.</summary>
-    private void Finish(StatusCode status, string operation)
+    internal void Finish(StatusCode status, string operation)
     {
         Exception[] faults;
         lock (_gate)

@@ -56,7 +56,9 @@ use platform::HostPlatform;
 pub use platform::{HostPlatformError, host_target_platform};
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
-use stage::{AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
+use stage::{
+    AcaciaBundleStage, CliBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle,
+};
 pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 
 /// What a staging pass produced, so the optional packaging pass knows whether to
@@ -221,7 +223,9 @@ fn build_bundle_with_options(
     build_bundle_bins(&root, &output, options.release, &plan, &engine_identity)?;
     acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
-    let cargo_output = InstallLayout::Flat(cargo_target_dir(&root, &output).join(profile));
+    let cargo_profile_dir = cargo_target_dir(&root, &output).join(profile);
+    let test_runtime = cargo_profile_dir.join(acacia_paths::install::test_runtime_library_name());
+    let cargo_output = InstallLayout::Flat(cargo_profile_dir);
     let cli_bin = cargo_output.tool(Tool::Cli);
     let import_worker_bin = cargo_output.tool(Tool::ImportWorker);
     remove_alternate_macos_stage(&output, &app_dir, target, headed)?;
@@ -270,6 +274,7 @@ fn build_bundle_with_options(
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
             managed,
+            test_runtime: &test_runtime,
             manifest_path: &plan.manifest_path,
             artifacts: &plan.artifacts,
         };
@@ -311,13 +316,16 @@ fn build_bundle_with_options(
     } else {
         let bundle_dir = target_bundle_dir(&output, target);
         stage_cli_bundle(
-            &root,
             &bundle_dir,
-            &cli_bin,
-            &import_worker_bin,
-            managed,
-            &plan.artifacts,
-            &engine_identity,
+            CliBundleStage {
+                identity: &engine_identity,
+                root: &root,
+                cli_bin: &cli_bin,
+                import_worker_bin: &import_worker_bin,
+                managed,
+                test_runtime: &test_runtime,
+                artifacts: &plan.artifacts,
+            },
         )?;
         if signs_headless_tools(target) {
             // Same stable-identity signing for the headless macOS CLI bundle so

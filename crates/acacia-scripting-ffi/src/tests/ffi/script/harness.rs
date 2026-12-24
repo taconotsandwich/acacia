@@ -1,7 +1,11 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_app::Time;
+use acacia_app::{App, MinimalPlugins, TagSettings, Time};
+use acacia_binary::binary_value::encode_table;
+use acacia_binary::{Table, Value};
+use acacia_ecs::TagRegistry;
+use acacia_node::NodePlugin;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{entity, read_world, write_world};
 use acacia_scripting_core::ffi::world_ptr;
@@ -126,6 +130,15 @@ fn record_controls(view: &PacketView<'_>) -> WireResult<bool> {
     Ok(true)
 }
 
+/// The world these tests step: nodes and the scripting plugin, no package.
+fn harness_app() -> App {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(NodePlugin);
+    app.add_plugin(crate::ScriptingPlugin);
+    app
+}
+
 /// Holds the shared capture for one test and installs a harness for it,
 /// uninstalling the harness when the test ends if the test has not.
 struct Harness {
@@ -140,7 +153,7 @@ impl Harness {
         FAIL_PHASES.store(false, Ordering::Release);
         // SAFETY: `record_dispatch` is a plain function, callable for the whole test and never
         // unwinding: every failure it meets becomes a packet status.
-        let handle = unsafe { acacia_script_harness_install(Some(record_dispatch)) };
+        let handle = unsafe { install_script_harness(harness_app(), Some(record_dispatch)) };
         assert_ne!(handle, 0, "{}", peek_last_error());
         Self { handle, _lock: lock }
     }
@@ -271,10 +284,13 @@ fn install_refuses_a_missing_dispatcher_and_a_second_harness() {
     let harness = Harness::install();
 
     // SAFETY: a null dispatch entry is refused before anything calls it.
-    assert_eq!(unsafe { acacia_script_harness_install(None) }, 0);
+    assert_eq!(unsafe { install_script_harness(harness_app(), None) }, 0);
     assert!(peek_last_error().contains("managed dispatch entry"));
-    // SAFETY: as in `Harness::install`.
-    assert_eq!(unsafe { acacia_script_harness_install(Some(record_dispatch)) }, 0);
+    assert_eq!(
+        // SAFETY: as in `Harness::install`.
+        unsafe { install_script_harness(harness_app(), Some(record_dispatch)) },
+        0
+    );
     assert!(peek_last_error().contains("already installed"));
     assert_eq!(
         acacia_script_harness_uninstall(harness.handle + 1),
@@ -298,7 +314,7 @@ fn uninstall_unbinds_the_world_and_frees_the_handle() {
         StatusCode::InvalidHandle
     );
     // SAFETY: as in `Harness::install`.
-    let again = unsafe { acacia_script_harness_install(Some(record_dispatch)) };
+    let again = unsafe { install_script_harness(harness_app(), Some(record_dispatch)) };
     assert_ne!(again, 0, "{}", peek_last_error());
     assert_eq!(acacia_script_harness_uninstall(again), StatusCode::Ok);
 }
@@ -597,4 +613,142 @@ fn a_failed_pass_returns_an_error_naming_the_failure() {
     assert_eq!(status, StatusCode::InternalError);
     assert!(peek_last_error().contains("FFI panic"), "{}", peek_last_error());
     assert_eq!(acacia_script_harness_uninstall(harness.handle), StatusCode::Ok);
+}
+
+/// `fields` as the binary value table the managed harness sends.
+fn table_bytes(fields: &[(&str, Value)]) -> Vec<u8> {
+    let table: Table = fields
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), value.clone()))
+        .collect();
+    encode_table(&table).expect("a test table encodes")
+}
+
+fn insert_resource(handle: u64, name: &str, table: &[u8]) -> StatusCode {
+    // SAFETY: both pointers come from live slices of the lengths passed beside them.
+    unsafe {
+        acacia_script_harness_insert_resource(
+            handle,
+            name.as_ptr(),
+            name.len() as i32,
+            table.as_ptr(),
+            table.len() as i32,
+        )
+    }
+}
+
+fn tag_names() -> Vec<String> {
+    read_world(|world| world.resource::<TagSettings>().tags().to_vec()).expect("the harness world is bound")
+}
+
+#[test]
+fn insert_resource_replaces_the_settings_its_key_names() {
+    let harness = Harness::install();
+    let tags = Value::Array(vec![Value::String("Enemy".into()), Value::String("Enemy.Boss".into())]);
+
+    let status = insert_resource(harness.handle, "tags", &table_bytes(&[("tags", tags)]));
+
+    assert_eq!(status, StatusCode::Ok, "{}", peek_last_error());
+    assert_eq!(tag_names(), ["Enemy", "Enemy.Boss"]);
+    let boss = read_world(|world| world.resource::<TagRegistry>().resolve("Enemy.Boss").is_ok());
+    assert_eq!(
+        boss,
+        Some(true),
+        "the settings apply as a game applies its settings file"
+    );
+}
+
+#[test]
+fn insert_resource_refuses_an_unknown_key_bad_fields_and_a_stale_handle() {
+    let harness = Harness::install();
+    let before = tag_names();
+    let names = |tag: &str| table_bytes(&[("tags", Value::Array(vec![Value::String(tag.into())]))]);
+
+    assert_eq!(
+        insert_resource(harness.handle, "no-such-settings", &names("Enemy")),
+        StatusCode::InvalidArgument
+    );
+    assert!(peek_last_error().contains("no-such-settings"), "{}", peek_last_error());
+    assert_eq!(
+        insert_resource(harness.handle, "tags", &[0xFF, 0x00]),
+        StatusCode::InvalidArgument
+    );
+    assert!(peek_last_error().contains("do not decode"), "{}", peek_last_error());
+    let not_a_list = table_bytes(&[("tags", Value::Integer(3))]);
+    assert_eq!(
+        insert_resource(harness.handle, "tags", &not_a_list),
+        StatusCode::InvalidArgument
+    );
+    assert!(peek_last_error().contains("tags"), "{}", peek_last_error());
+    assert_eq!(
+        insert_resource(harness.handle + 1, "tags", &names("Enemy")),
+        StatusCode::InvalidHandle
+    );
+    assert_eq!(tag_names(), before, "a refused insert leaves the settings as they were");
+}
+
+#[cfg(feature = "authoring")]
+#[test]
+fn add_component_refuses_an_unknown_kind_an_unregistered_one_a_dead_node_and_a_stale_handle() {
+    let harness = Harness::install();
+    let node = acacia_node_create_with_dimension(0);
+    assert_ne!(node.0, 0, "{}", peek_last_error());
+
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, u32::MAX),
+        StatusCode::InvalidArgument
+    );
+    assert!(
+        peek_last_error().contains("is not one this library knows"),
+        "{}",
+        peek_last_error()
+    );
+    // Zones register their node components when a world installs them, and
+    // this harness world installs none.
+    #[cfg(feature = "dimension-2d")]
+    {
+        const ZONE_2D: u32 = 72;
+        assert_eq!(
+            add_script_harness_component(harness.handle, node, ZONE_2D),
+            StatusCode::InvalidArgument
+        );
+        assert!(
+            peek_last_error().contains("has no node registration"),
+            "{}",
+            peek_last_error()
+        );
+    }
+    assert_eq!(
+        add_script_harness_component(harness.handle + 1, node, u32::MAX),
+        StatusCode::InvalidHandle
+    );
+    assert_eq!(acacia_script_harness_destroy(harness.handle, node), StatusCode::Ok);
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, u32::MAX),
+        StatusCode::EntityDead
+    );
+}
+
+#[cfg(all(feature = "authoring", feature = "dimension-2d"))]
+#[test]
+fn add_component_adds_the_component_a_kind_names_at_its_defaults() {
+    const ZONE_2D: u32 = 72;
+    let harness = Harness::install();
+    write_world(acacia_zone::engine::install_zones).expect("the harness world is bound");
+    let node = acacia_node_create_with_dimension(1);
+    assert_ne!(node.0, 0, "{}", peek_last_error());
+
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, ZONE_2D),
+        StatusCode::Ok,
+        "{}",
+        peek_last_error()
+    );
+    let defaults = read_world(|world| {
+        world
+            .get_component::<acacia_zone::Zone2D>(entity(node))
+            .map(|zone| (zone.priority(), zone.weight(), zone.layers()))
+    })
+    .expect("the harness world is bound");
+    assert_eq!(defaults, Some((0, 1.0, 1)));
 }

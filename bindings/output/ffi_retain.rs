@@ -3312,12 +3312,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_fixed_arena_slot_lookup();
         fn acacia_script_fixed_fields_publish();
         fn acacia_script_get_enabled();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures", feature = "authoring"))]
+        fn acacia_script_harness_add_component();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_application_signal();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_destroy();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_fixed_update();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
+        fn acacia_script_harness_insert_resource();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_install();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
@@ -7642,12 +7646,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_fixed_arena_slot_lookup as *const () as usize);
     black_box(acacia_script_fixed_fields_publish as *const () as usize);
     black_box(acacia_script_get_enabled as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures", feature = "authoring"))]
+    black_box(acacia_script_harness_add_component as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_application_signal as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_destroy as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_fixed_update as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
+    black_box(acacia_script_harness_insert_resource as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_install as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]

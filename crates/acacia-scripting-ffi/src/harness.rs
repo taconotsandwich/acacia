@@ -1,9 +1,11 @@
 //! A world for unit tests of C# scripts.
 //!
-//! [`ScriptHarness`] is an app with nodes that [`ScriptingPlugin`] wires as
-//! it wires a player's, with the test process's managed dispatch entry as its
-//! dispatcher. A test attaches scripts through `acacia_script_attach` and
-//! drives their callbacks one pass at a time. A frame pass runs the engine's
+//! [`ScriptHarness`] steps an app its host built with
+//! [`ScriptingPlugin`](crate::ScriptingPlugin) wired into it, with the test
+//! process's managed dispatch entry as its dispatcher. The runtime builds it
+//! as a game's world, every enabled package installed. A test attaches
+//! scripts through `acacia_script_attach` and drives their callbacks one pass
+//! at a time. A frame pass runs the engine's
 //! managed lifecycle graph for its phase, reconciled into the harness's own
 //! phase executors: a declared callback runs as its schedule node with direct
 //! world access blocked, and every other callback on the world-exclusive
@@ -18,16 +20,14 @@
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_app::engine::TimeState;
-use acacia_app::{App, MinimalPlugins, Time};
+use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::system::function_system::System;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, ExecutionPlacement, Phase, PhaseExecutor, ScheduleNodeKey, World};
-use acacia_node::NodePlugin;
 use acacia_scripting_core::dispatch::{ManagedScriptDispatchPacketFn, ScriptDispatcher};
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
-use crate::ScriptingPlugin;
 use crate::lifecycle_graph::{
     LifecycleGraphTarget, abort_lifecycle_dispatch, lifecycle_graph_is_stale, reconcile_lifecycle_graph,
 };
@@ -40,14 +40,11 @@ pub(crate) struct ScriptHarness {
 }
 
 impl ScriptHarness {
-    /// A world with nodes, wired by [`ScriptingPlugin`], whose managed
-    /// callbacks go to `dispatch_packet`, with every delta time at
+    /// The harness over `app`, which has the minimal plugins and
+    /// [`ScriptingPlugin`](crate::ScriptingPlugin), whose managed callbacks go
+    /// to `dispatch_packet`, with every delta time at
     /// [`DEFAULT_FIXED_DELTA_SECS`].
-    pub(crate) fn new(dispatch_packet: ManagedScriptDispatchPacketFn) -> Self {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugin(NodePlugin);
-        app.add_plugin(ScriptingPlugin);
+    pub(crate) fn new(mut app: App, dispatch_packet: ManagedScriptDispatchPacketFn) -> Self {
         app.world.resource_mut::<ScriptDispatcher>().dispatch_packet = Some(dispatch_packet);
         let state = TimeState::of_mut(app.world.resource_mut::<Time>());
         state.set_delta_secs(DEFAULT_FIXED_DELTA_SECS);

@@ -163,6 +163,10 @@
                        Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)testing-assembly.txt')">
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedTestingAssembly" />
     </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)test-runtime.txt"
+                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)test-runtime.txt')">
+      <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedTestRuntimeLibrary" />
+    </ReadLinesFromFile>
     <ReadLinesFromFile File="$(_AcaciaSdkStateDir)package-defines.txt"
                        Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)package-defines.txt')">
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedPackageDefines" />
@@ -180,6 +184,7 @@
       <AcaciaEngineAssembly Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')">$(_AcaciaPreparedEngineAssembly)</AcaciaEngineAssembly>
       <AcaciaEditorAssembly Condition="'$(AcaciaEditorAssembly)' == ''">$(_AcaciaPreparedEditorAssembly)</AcaciaEditorAssembly>
       <AcaciaTestingAssembly Condition="'$(AcaciaTestingAssembly)' == ''">$(_AcaciaPreparedTestingAssembly)</AcaciaTestingAssembly>
+      <AcaciaTestRuntimeLibrary Condition="'$(AcaciaTestRuntimeLibrary)' == ''">$(_AcaciaPreparedTestRuntimeLibrary)</AcaciaTestRuntimeLibrary>
       <AcaciaEnginePackageDefines Condition="'$(AcaciaEnginePackageDefines)' == ''">$(_AcaciaPreparedPackageDefines)</AcaciaEnginePackageDefines>
       <AcaciaEntryProject Condition="'$(AcaciaEntryProject)' == ''">$(_AcaciaPreparedEntryProject)</AcaciaEntryProject>
     </PropertyGroup>
@@ -221,6 +226,11 @@
         <HintPath>$(AcaciaEditorAssembly)</HintPath>
         <Private>$(_AcaciaEditorReferencePrivate)</Private>
       </Reference>
+      <!-- The engine library built for tests, which Acacia.Testing loads for
+           the engine's exports in place of a player's. -->
+      <RuntimeHostConfigurationOption Include="Acacia.Testing.TestRuntimeLibrary"
+                                      Value="$(AcaciaTestRuntimeLibrary)"
+                                      Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestRuntimeLibrary)' != '' And Exists('$(AcaciaTestRuntimeLibrary)')" />
       <Reference Remove="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')" />
       <Reference Include="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')">
         <HintPath>$(AcaciaTestingAssembly)</HintPath>
@@ -309,9 +319,9 @@
     <Touch Files="@(IntermediateAssembly->'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
   </Target>
 
-  <Target Name="AcaciaWriteMetadataAssemblyList"
-          Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
-          AfterTargets="Build">
+  <!-- The assemblies the weaver reads the game's script metadata from: the entry
+       assembly, the game libraries it references, imported libraries and the engine. -->
+  <Target Name="AcaciaCollectMetadataAssemblies">
     <ItemGroup>
       <_AcaciaMetadataAssembly Include="$(TargetPath)" />
       <_AcaciaMetadataAssembly Include="@(ReferencePath)"
@@ -321,9 +331,35 @@
       <_AcaciaMetadataAssembly Include="@(_AcaciaImportMetadata)"
           Condition="'@(_AcaciaImportMetadata)' != ''" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="AcaciaWriteMetadataAssemblyList"
+          Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
+          AfterTargets="Build"
+          DependsOnTargets="AcaciaCollectMetadataAssemblies">
     <WriteLinesToFile File="$(AcaciaMetadataAssemblyList)"
                       Lines="@(_AcaciaMetadataAssembly->'%(FullPath)')"
                       Overwrite="true" />
+  </Target>
+
+  <!-- A test build of the entry assembly that `acacia` does not drive stages the
+       runtime script metadata, field_map.bin and behavior_manifest.json, beside the
+       assembly, where the game's registration reads it when a ScriptHarness starts
+       under `dotnet test`. An `acacia` build extracts the metadata itself. -->
+  <Target Name="AcaciaStageTestScriptMetadata"
+          Condition="'$(AcaciaTestEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' == '' And '$(DesignTimeBuild)' != 'true' And '$(AcaciaWeaverPath)' != '' And Exists('$(AcaciaWeaverPath)')"
+          AfterTargets="Build"
+          DependsOnTargets="AcaciaResolveDotNetHost;AcaciaCollectMetadataAssemblies"
+          Inputs="@(_AcaciaMetadataAssembly);$(AcaciaWeaverPath)"
+          Outputs="$(OutDir)field_map.bin;$(OutDir)behavior_manifest.json">
+    <PropertyGroup>
+      <_AcaciaTestMetadataDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'acacia-test-metadata'))</_AcaciaTestMetadataDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(_AcaciaTestMetadataDir)" />
+    <Exec Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;$(AcaciaWeaverPath)&quot; --metadata @(_AcaciaMetadataAssembly->'--assembly &quot;%(FullPath)&quot;', ' ') --rust-output-dir &quot;$(_AcaciaTestMetadataDir)&quot; --binary-output-dir &quot;$(_AcaciaTestMetadataDir)&quot;"
+          WorkingDirectory="$(_AcaciaTestMetadataDir)" />
+    <Copy SourceFiles="$(_AcaciaTestMetadataDir)field_map.bin;$(_AcaciaTestMetadataDir)behavior_manifest.json"
+          DestinationFolder="$(OutDir)" />
   </Target>
 
   <!-- Record native libraries and Apple frameworks resolved by ILC on iOS

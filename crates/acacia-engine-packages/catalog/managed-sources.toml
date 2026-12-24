@@ -383,6 +383,7 @@ files = [
   "ScriptMethodMatch.cs",
   "ScriptMethodTable.cs",
   "ScriptLifecycleAccessMode.cs",
+  "RuntimeBootstrap.cs",
   "ScriptRuntime.cs",
   "ScriptThread.cs",
   "ScriptContinuationScope.cs",
@@ -2405,7 +2406,7 @@ files = [
 
 [[projects]]
 project = "dotnet/Acacia/Editor/Acacia.Editor.csproj"
-excluded_directories = ["Tests", "bin", "obj"]
+excluded_directories = ["Testing", "Tests", "bin", "obj"]
 
 [[projects.groups]]
 requirements = []

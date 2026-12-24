@@ -10,7 +10,9 @@ Package: none. Zone: runtime.
 - Names the library `acacia_runtime` and declares its crate types, so a
   wasm32 build produces `acacia_runtime.wasm` and a host build the
   library the managed tests load.
-- Adds the Android C++ support link group to the final link.
+- Adds the Android C++ support link group to the final link, and on
+  Linux the run path that finds an install's shared libraries from its
+  managed directory, where an install ships the library's test build.
 - Holds no logic and no `unsafe` code (`forbid(unsafe_code)`).
 
 ## Layout
@@ -18,7 +20,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `RETAIN_RUNTIME_EXPORTS` referencing `acacia_runtime::retain_cdylib_exports` |
-| `build.rs` | Android-only link arguments |
+| `build.rs` | Android link arguments and the Linux run path |
 
 ## Key types
 
@@ -51,6 +53,8 @@ None.
   `isolation.runtime-wasm-scaffold-build`, whose `-tripwire` steps check
   that `acacia_runtime.wasm` exports `acacia_runtime_run_web`.
 - `.config/just/managed-native-ffi` stages it for managed test steps.
+- `acacia-dev-bundle` builds it with `acacia-runtime/test-fixtures` and the
+  bundle's runtime features, and ships it as `Bundle::test_runtime_library`.
 
 ## Entry points
 
