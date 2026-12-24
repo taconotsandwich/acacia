@@ -81,6 +81,9 @@ conclusive samples.
 5. Quiet qualifies relative limits only: available targets always run
    and absolute bounds always apply. Inconclusive commands exit 3.
 6. Retention follows published references, not age or run count.
+   The recorded environment leaves out how many programs a build or check
+   starts at once, which changes no built program and no count: a run
+   started by `just check` compares with a baseline recorded by hand.
 7. Instruction runners always build with the Callgrind shim of
    `acacia-benchmark-support`; without it every instruction measurement
    fails.

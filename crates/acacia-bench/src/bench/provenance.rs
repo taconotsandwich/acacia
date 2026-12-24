@@ -199,8 +199,10 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
             .join("\n");
         fields.insert("cpu".into(), identity);
     }
+    // How many programs a build or a check starts at once stays out: it changes
+    // neither a built program nor what one counts, and a timed comparison runs
+    // its reference beside the candidate at the same setting.
     for variable in [
-        "CARGO_BUILD_JOBS",
         "CARGO_ENCODED_RUSTFLAGS",
         "CARGO_PROFILE_RELEASE_LTO",
         "CARGO_PROFILE_RELEASE_CODEGEN_UNITS",
@@ -208,10 +210,6 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
         "CARGO_PROFILE_BENCH_CODEGEN_UNITS",
         "CARGO_BUILD_TARGET",
         "RUSTFLAGS",
-        "RUST_TEST_THREADS",
-        "ACACIA_CHECK_RATIO",
-        "NEXTEST_TEST_THREADS",
-        "ACACIA_CHECK_JOBS",
         "ACACIA_GPU_TEST_ADAPTER",
     ] {
         fields.insert(variable.into(), std::env::var(variable).unwrap_or_default());
