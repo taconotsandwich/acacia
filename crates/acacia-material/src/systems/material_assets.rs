@@ -4,8 +4,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
-use acacia_render3d::MaterialId;
-use acacia_render3d::components::MeshRenderer;
+use acacia_render3d::{BillboardRenderer, Decal, MaterialId, MeshRenderer};
 use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
@@ -15,9 +14,12 @@ use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 use acacia_render::material::{MaterialInstance, MaterialShader};
 
-/// Loads referenced material assets into `MaterialStore` before draw collection.
+/// Loads the material assets that renderers, inactive ones too, and static
+/// batches reference into the material stores before draw collection.
 pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer, IncludeInactive>,
+    meshes: Query<'_, &MeshRenderer, IncludeInactive>,
+    billboards: Query<'_, &BillboardRenderer, IncludeInactive>,
+    decals: Query<'_, &Decal, IncludeInactive>,
     server: Option<Res<'_, AssetServer>>,
     static_batches: Option<Res<'_, acacia_render3d::StaticInstanceBatches>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
@@ -31,9 +33,17 @@ pub fn sync_referenced_material_assets(
     let static_materials = static_batches
         .iter()
         .flat_map(|batches| batches.batches().map(|batch| batch.material));
-    for material in renderers
+    // A decal draws a plain surface where its material is none of the built-in
+    // kinds, so nothing else is loaded for it, or reported as missing.
+    let decal_materials = decals
+        .iter()
+        .map(|(_, decal)| MaterialId(decal.material()))
+        .filter(|material| is_builtin_material_asset(&server, material.0));
+    for material in meshes
         .iter()
         .map(|(_, renderer)| renderer.material())
+        .chain(billboards.iter().map(|(_, renderer)| renderer.material()))
+        .chain(decal_materials)
         .chain(static_materials)
     {
         if material.0 == acacia_core::AssetId::NIL {
@@ -212,6 +222,10 @@ fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
 
 fn is_unlit_material_asset(server: &AssetServer, id: AssetId) -> bool {
     server.type_name_for_id(id).as_deref() == Some(<UnlitMaterial as Asset>::TYPE_NAME)
+}
+
+fn is_builtin_material_asset(server: &AssetServer, id: AssetId) -> bool {
+    is_stylized_material_asset(server, id) || is_pbr_material_asset(server, id) || is_unlit_material_asset(server, id)
 }
 
 fn is_authored_material_asset(server: &AssetServer, id: AssetId) -> bool {

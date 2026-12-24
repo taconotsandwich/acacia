@@ -5,12 +5,12 @@ use acacia_asset::{
     ImporterImplementation, ImporterSettings, hash_bytes,
 };
 use acacia_core::{MaterialPipelineKind, PackCompression};
-use acacia_ecs::{Active, IntoSystem, System, World};
+use acacia_ecs::{Active, Component, IntoSystem, System, World};
 use acacia_loader::{Catalog, CatalogEntry, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
     MaterialCore, ModelDocument, ModelImportSettings, ModelMaterial, PassthroughEncoder, emit_model,
 };
-use acacia_render3d::MaterialId;
+use acacia_render3d::{BillboardRenderer, Decal, MaterialId};
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
 use tracing::subscriber::{DefaultGuard, set_default};
@@ -156,10 +156,19 @@ fn emitted_material(pipeline: MaterialPipelineKind) -> (AssetId, String, Vec<u8>
     (material.asset_id, material.type_name.clone(), bytes)
 }
 
-/// A world holding one renderer that references `material_id`, and a
-/// server that serves `body` for it under the catalog type name
-/// `type_name`, with every material loader registered.
+/// A world holding one mesh renderer that references `material_id`, and the
+/// server of [`served_world`].
 fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> World {
+    let mut world = served_world(material_id, type_name, body);
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    let entity = world.spawn();
+    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
+    world
+}
+
+/// A world holding a server that serves `body` for `material_id` under the
+/// catalog type name `type_name`, with every material loader registered.
+fn served_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> World {
     let catalog = SingleEntryCatalog {
         entries: vec![CatalogEntry {
             asset_id: material_id,
@@ -190,9 +199,6 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
     server.add_provider(provider);
 
     let mut world = World::new();
-    world.register_component::<MeshRenderer>("MeshRenderer");
-    let entity = world.spawn();
-    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
     world.insert_resource(server);
     world.insert_resource(MaterialStore::new());
     world
@@ -204,13 +210,17 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
 /// Returns whether `MaterialStore` ever received the material.
 fn imported_material_reaches_store(pipeline: MaterialPipelineKind) -> bool {
     let (material_id, type_name, body) = emitted_material(pipeline);
-    let mut world = material_world(material_id, type_name, body);
+    reaches_store(&mut material_world(material_id, type_name, body), material_id)
+}
 
+/// Run the hydration system until `MaterialStore` holds `material_id`;
+/// whether it did before the deadline.
+fn reaches_store(world: &mut World, material_id: AssetId) -> bool {
     let mut system = sync_referenced_material_assets.into_system();
-    system.initialize(&mut world);
+    system.initialize(world);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
-        system.run(&mut world);
+        system.run(world);
         if world.resource::<MaterialStore>().contains(MaterialId(material_id)) {
             return true;
         }
@@ -234,6 +244,82 @@ fn imported_unlit_material_hydrates_into_the_store() {
 #[test]
 fn imported_stylized_material_hydrates_into_the_store() {
     assert!(imported_material_reaches_store(MaterialPipelineKind::Stylized));
+}
+
+fn billboard(material_id: AssetId) -> BillboardRenderer {
+    BillboardRenderer::default().with_material(MaterialId(material_id))
+}
+
+fn decal(material_id: AssetId) -> Decal {
+    Decal::default().with_material(material_id)
+}
+
+/// Whether `renderer`, the only one in its world, loads the PBR material it
+/// names, both active and inactive.
+fn loads_its_material<R: Component>(name: &'static str, renderer: fn(AssetId) -> R) {
+    for active in [true, false] {
+        let (material_id, type_name, body) = emitted_material(MaterialPipelineKind::Pbr);
+        let mut world = served_world(material_id, type_name, body);
+        world.register_component::<R>(name);
+        let entity = world.spawn();
+        world.add_component(entity, renderer(material_id));
+        world.set_active(entity, active);
+        assert!(reaches_store(&mut world, material_id), "{name}, active: {active}");
+    }
+}
+
+#[test]
+fn a_billboard_loads_its_material_without_a_mesh_renderer() {
+    loads_its_material("BillboardRenderer", billboard);
+}
+
+#[test]
+fn a_decal_loads_its_material_without_a_mesh_renderer() {
+    loads_its_material("Decal", decal);
+}
+
+/// Whether a run over `renderer` alone asks the server for the project
+/// material it names.
+fn requests_project_material<R: Component>(name: &'static str, renderer: fn(AssetId) -> R) -> bool {
+    let material_id = AssetId::new();
+    let type_name = <MaterialInstance as Asset>::TYPE_NAME.to_string();
+    let mut world = served_world(material_id, type_name, Vec::new());
+    world.insert_resource(AuthoredMaterialStore::new());
+    world.register_component::<R>(name);
+    let entity = world.spawn();
+    world.add_component(entity, renderer(material_id));
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+    system.run(&mut world);
+    let server = world.resource::<AssetServer>();
+    server.get_handle::<MaterialInstance>(material_id).is_some()
+}
+
+#[test]
+fn a_billboard_requests_its_project_material_and_a_decal_which_draws_none_does_not() {
+    assert!(requests_project_material("BillboardRenderer", billboard));
+    assert!(!requests_project_material("Decal", decal));
+}
+
+/// A decal draws a plain surface where it has no material, so the default
+/// one, which names no catalogued material, is nothing to report.
+#[test]
+fn a_decal_without_a_material_is_not_reported() {
+    let mut world = World::new();
+    world.register_component::<Decal>("Decal");
+    let entity = world.spawn();
+    world.add_component(entity, Decal::default());
+    world.insert_resource(AssetServer::new());
+    world.insert_resource(MaterialStore::new());
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+
+    let (capture, guard) = install_warn_capture();
+    system.run(&mut world);
+    drop(guard);
+
+    let warnings = capture.events.lock().unwrap().clone();
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 /// A material catalogued under a name no loader claims is skipped for as
