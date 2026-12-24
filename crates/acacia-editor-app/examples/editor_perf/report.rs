@@ -8,9 +8,16 @@ use std::path::Path;
 use acacia_gpu::GpuDevice;
 use serde::{Deserialize, Serialize};
 
-use crate::measure::{Phases, SETTLE, Stats};
+use crate::measure::{FrameTotal, Phases, SETTLE, Stats, SystemStats};
 use crate::rig::Rig;
 use crate::scenarios::{self, Measured, Scenario};
+
+/// The costliest systems per scenario printed in [`Report::table`].
+///
+/// Each system's `share` column is `mean_us / frame_us.mean`. Systems with
+/// declared access can overlap on worker threads, so shares are not a partition
+/// of the frame and can sum past 100%.
+pub const TOP_SYSTEMS: usize = 15;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Report {
@@ -37,6 +44,10 @@ pub struct ScenarioReport {
     pub frame_us: Stats,
     /// The mean CPU time of each part of a frame.
     pub phase_mean_us: Phases,
+    /// Every system's CPU time over the scenario's frames, sorted by mean.
+    pub systems: Vec<SystemStats>,
+    /// Each measured frame's index and CPU time.
+    pub frame_totals: Vec<FrameTotal>,
     /// The UI work the scenario's frames did, summed over them.
     pub counters: BTreeMap<String, u64>,
 }
@@ -45,11 +56,22 @@ impl ScenarioReport {
     /// What `measured`, a run of `scenario`, comes to.
     pub fn of(scenario: Scenario, measured: Measured) -> Self {
         let totals: Vec<f64> = measured.frames.iter().map(|frame| frame.total_us).collect();
+        let frame_totals = measured
+            .frames
+            .iter()
+            .enumerate()
+            .map(|(index, frame)| FrameTotal {
+                index,
+                total_us: frame.total_us,
+            })
+            .collect();
         Self {
             name: scenario.name().to_owned(),
             frames: measured.frames.len(),
             frame_us: Stats::of(&totals, SETTLE),
             phase_mean_us: Phases::mean(&measured.frames),
+            systems: SystemStats::of(&measured.frames),
+            frame_totals,
             counters: measured.counters,
         }
     }
@@ -174,7 +196,85 @@ impl Report {
         for (label, cells) in &rows {
             line(&mut out, label, cells);
         }
+        self.write_systems(&mut out);
         out
+    }
+
+    fn write_systems(&self, out: &mut String) {
+        struct SystemRow<'a> {
+            name: &'a str,
+            phase: &'a str,
+            mean: String,
+            worst: String,
+            share: String,
+        }
+        if self.scenarios.iter().all(|scenario| scenario.systems.is_empty()) {
+            return;
+        }
+        let ms = |us: f64| format!("{:.2}", us / 1_000.0);
+        let share = |mean_us: f64, frame_mean_us: f64| {
+            let pct = if frame_mean_us > 0.0 {
+                mean_us / frame_mean_us * 100.0
+            } else {
+                0.0
+            };
+            format!("{pct:.1}%")
+        };
+        let shown: Vec<(&ScenarioReport, Vec<SystemRow<'_>>)> = self
+            .scenarios
+            .iter()
+            .filter(|scenario| !scenario.systems.is_empty())
+            .map(|scenario| {
+                let rows = scenario
+                    .systems
+                    .iter()
+                    .take(TOP_SYSTEMS)
+                    .map(|system| SystemRow {
+                        name: &system.name,
+                        phase: &system.phase,
+                        mean: ms(system.mean_us),
+                        worst: ms(system.worst_us),
+                        share: share(system.mean_us, scenario.frame_us.mean),
+                    })
+                    .collect();
+                (scenario, rows)
+            })
+            .collect();
+        let max_width = |header: &str, pick: fn(&SystemRow<'_>) -> usize| {
+            shown
+                .iter()
+                .flat_map(|(_, rows)| rows.iter().map(pick))
+                .max()
+                .unwrap_or(0)
+                .max(header.len())
+        };
+        let name_width = max_width("system", |row| row.name.len());
+        let phase_width = max_width("phase", |row| row.phase.len());
+        let mean_width = max_width("mean ms", |row| row.mean.len());
+        let worst_width = max_width("worst ms", |row| row.worst.len());
+        let share_width = max_width("share", |row| row.share.len());
+        for (scenario, rows) in shown {
+            let _ = writeln!(
+                out,
+                "\n{} (mean {} ms, top {} of {} systems)",
+                scenario.name,
+                ms(scenario.frame_us.mean),
+                rows.len(),
+                scenario.systems.len(),
+            );
+            let _ = writeln!(
+                out,
+                "{:<name_width$}  {:<phase_width$}  {:>mean_width$}  {:>worst_width$}  {:>share_width$}",
+                "system", "phase", "mean ms", "worst ms", "share",
+            );
+            for row in rows {
+                let _ = writeln!(
+                    out,
+                    "{:<name_width$}  {:<phase_width$}  {:>mean_width$}  {:>worst_width$}  {:>share_width$}",
+                    row.name, row.phase, row.mean, row.worst, row.share,
+                );
+            }
+        }
     }
 }
 

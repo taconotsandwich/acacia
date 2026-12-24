@@ -1,6 +1,8 @@
-//! What one frame cost, by the part of the editor's frame it was spent in,
-//! from the engine's schedule profiler, and the statistics a report gives a
-//! scenario's frames.
+//! What one frame cost, by the part of the editor's frame and the systems it
+//! was spent in, from the engine's schedule profiler, and the statistics a
+//! report gives a scenario's frames.
+
+use std::collections::BTreeMap;
 
 use acacia_ecs::FrameTimingData;
 use serde::{Deserialize, Serialize};
@@ -50,19 +52,34 @@ impl Phases {
     }
 }
 
+/// The last segment of a `std::any::type_name` system path, keeping the
+/// enclosing segment when the item itself is `{{closure}}`.
+fn short_name(name: &str) -> &str {
+    if let Some(prefix) = name.strip_suffix("::{{closure}}").filter(|prefix| !prefix.is_empty()) {
+        let start = prefix.rfind("::").map_or(0, |index| index + 2);
+        &name[start..]
+    } else {
+        name.rsplit("::").next().unwrap_or(name)
+    }
+}
+
 /// One measured frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Frame {
     pub total_us: f64,
     pub phases: Phases,
+    /// Microseconds spent in each `(short_name, phase)` system in this frame.
+    pub systems: BTreeMap<(String, String), f64>,
 }
 
 impl Frame {
     pub fn from_timings(timings: &FrameTimingData) -> Self {
         let [_, _, _, _, pre_render, render, post_render] = timings.phase_us;
         let (mut style, mut layout, mut pre_render_layout) = (0.0, 0.0, 0.0);
+        let mut systems: BTreeMap<(String, String), f64> = BTreeMap::new();
         for entry in &timings.system_timings {
-            let name = entry.name.rsplit("::").next().unwrap_or(&entry.name);
+            let name = short_name(&entry.name);
+            *systems.entry((name.to_owned(), entry.phase.clone())).or_default() += entry.duration_us;
             let part = if STYLE.contains(&name) {
                 &mut style
             } else if LAYOUT.contains(&name) {
@@ -87,7 +104,60 @@ impl Frame {
                 paint,
                 present,
             },
+            systems,
         }
+    }
+}
+
+/// One measured frame's index in a scenario and CPU time, in microseconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FrameTotal {
+    pub index: usize,
+    pub total_us: f64,
+}
+
+/// One system's CPU time over a scenario's measured frames, in microseconds,
+/// keyed by its short name and schedule phase.
+///
+/// Systems with declared access can run in parallel on worker threads, so
+/// system durations can overlap within a single frame.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SystemStats {
+    pub name: String,
+    pub phase: String,
+    pub mean_us: f64,
+    pub worst_us: f64,
+}
+
+impl SystemStats {
+    pub fn of(frames: &[Frame]) -> Vec<Self> {
+        let count = frames.len().max(1) as f64;
+        let mut totals: BTreeMap<(String, String), (f64, f64)> = BTreeMap::new();
+        for frame in frames {
+            for ((name, phase), &duration_us) in &frame.systems {
+                let (sum, worst) = totals.entry((name.clone(), phase.clone())).or_insert((0.0, 0.0));
+                *sum += duration_us;
+                *worst = worst.max(duration_us);
+            }
+        }
+        let mut systems: Vec<Self> = totals
+            .into_iter()
+            .map(|((name, phase), (sum, worst_us))| Self {
+                name,
+                phase,
+                mean_us: sum / count,
+                worst_us,
+            })
+            .collect();
+        systems.sort_by(|left, right| {
+            right
+                .mean_us
+                .total_cmp(&left.mean_us)
+                .then_with(|| right.worst_us.total_cmp(&left.worst_us))
+                .then_with(|| left.name.cmp(&right.name))
+                .then_with(|| left.phase.cmp(&right.phase))
+        });
+        systems
     }
 }
 
