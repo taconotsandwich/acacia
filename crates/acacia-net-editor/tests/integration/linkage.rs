@@ -33,3 +33,15 @@ fn both_editors_register_the_crate_and_the_game_does_not() {
         assert_eq!(editor_crate_links_source(context).contains(call), linked, "{context:?}");
     }
 }
+
+#[test]
+fn only_the_editor_with_windows_turns_the_window_on() {
+    let networking = package_spec(PACKAGE).unwrap();
+    for (entries, with_window) in [
+        (networking.editor_app_feature_entries, true),
+        (networking.editor_cli_feature_entries, false),
+    ] {
+        assert!(entries.contains(&"acacia-net-editor/host"), "{entries:?}");
+        assert_eq!(entries.contains(&"acacia-net-editor/shell"), with_window, "{entries:?}");
+    }
+}

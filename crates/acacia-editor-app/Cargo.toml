@@ -484,6 +484,7 @@ editor-package-acacia-networking = [
     "acacia-import/acacia-networking",
     "acacia-editor-shaders/acacia-networking",
     "acacia-net-editor/host",
+    "acacia-net-editor/shell",
     "dep:acacia-net-editor",
 ]
 editor-package-acacia-persistence = [

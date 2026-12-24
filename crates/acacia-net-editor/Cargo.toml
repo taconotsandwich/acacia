@@ -5,6 +5,11 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+# The editor macros expand to `::acacia_script_rs::__private` paths that
+# cargo-machete cannot see.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [features]
 default = []
 host = [
@@ -12,15 +17,38 @@ host = [
     "dep:acacia-editor",
     "dep:acacia-project",
 ]
+shell = [
+    "host",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-rs",
+    "dep:acacia-net",
+    "dep:acacia-script-rs",
+    "dep:base64",
+    "dep:serde",
+    "dep:serde_json",
+]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-asset = { path = "../acacia-asset", default-features = false, optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+base64 = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-inspection = { path = "../acacia-inspection" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 tempfile.workspace = true
 
 [[test]]

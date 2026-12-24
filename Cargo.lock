@@ -3942,11 +3942,22 @@ dependencies = [
 name = "acacia-net-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-editor",
+ "acacia-editor-build",
  "acacia-editor-protocol",
+ "acacia-editor-rs",
  "acacia-engine-packages",
+ "acacia-inspection",
+ "acacia-net",
  "acacia-project",
+ "acacia-script-rs",
+ "acacia-ui-core",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 

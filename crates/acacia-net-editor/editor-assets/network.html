@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.net-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  gap: 8px;
+  overflow-y: auto;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.net-note {
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.net-note:empty {
+  display: none;
+}
+.net-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+  flex-shrink: 0;
+}
+.net-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 20px;
+  padding: 2px 8px;
+  border-width: 0;
+  border-radius: var(--r-xs);
+  background-color: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
+  text-align: left;
+  flex-shrink: 0;
+}
+.net-game:hover {
+  background-color: var(--bg-hover);
+}
+.net-game.chosen {
+  background-color: var(--bg-selected);
+  font-weight: 600;
+}
+.net-head {
+  color: var(--text-3);
+}
+.net-row label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.net-mark {
+  width: 8px;
+  color: var(--danger);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.net-counter.trouble {
+  color: var(--danger);
+}
+.net-wide {
+  flex: 2;
+  min-width: 0;
+}
+.net-narrow {
+  flex: 1;
+  min-width: 0;
+}
+.net-number {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.net-fields {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+.net-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  font-size: var(--fs-caption);
+}
+.net-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.net-refusal {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  white-space: pre-wrap;
+}
+.net-refusal.refused {
+  color: var(--danger);
+}
+.net-common {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.net-common-numbers {
+  color: var(--text-2);
+}
+.net-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.net-toggle input {
+  width: 14px;
+  height: 14px;
+}
+</style>
+</head>
+<body>
+  <template name="network-game-row">
+    <button id="network-game" class="net-row net-game" acacia-item-key="$key" acacia-bind-class="$item.class" command="--network-game" acacia-focusable="false">
+      <label class="net-mark" acacia-bind-text="$item.mark"></label>
+      <label class="net-wide" acacia-bind-text="$item.name"></label>
+      <label class="net-narrow" acacia-bind-text="$item.role"></label>
+      <label class="net-wide" acacia-bind-text="$item.state"></label>
+      <label class="net-number" acacia-bind-text="$item.peers"></label>
+      <label class="net-number" acacia-bind-text="$item.received"></label>
+      <label class="net-number" acacia-bind-text="$item.sent"></label>
+      <label class="net-wide" acacia-bind-text="$item.link"></label>
+    </button>
+  </template>
+  <template name="network-connection-row">
+    <div class="net-row" acacia-item-key="$key">
+      <label class="net-narrow" acacia-bind-text="$item.id"></label>
+      <label class="net-wide" acacia-bind-text="$item.address"></label>
+      <label class="net-narrow" acacia-bind-text="$item.transport"></label>
+    </div>
+  </template>
+  <template name="network-counter-row">
+    <div class="net-row net-counter" acacia-item-key="$key" acacia-bind-class="$item.class">
+      <label class="net-mark" acacia-bind-text="$item.mark"></label>
+      <label class="net-wide" acacia-bind-text="$item.name"></label>
+      <label class="net-number" acacia-bind-text="$item.value"></label>
+    </div>
+  </template>
+  <template name="network-common-link-item">
+    <button id="network-common-link" class="btn btn-sm" acacia-item-key="$key" command="--network-common-link" acacia-focusable="false">
+      <label acacia-bind-text="$item.name"></label>
+      <label class="net-common-numbers" acacia-bind-text="$item.numbers"></label>
+    </button>
+  </template>
+  <template name="network-answer-row">
+    <div class="net-row" acacia-item-key="$key">
+      <label class="net-narrow" acacia-bind-text="$item.game"></label>
+      <label class="net-wide net-refusal" acacia-bind-class="$item.class" acacia-bind-text="$item.text"></label>
+    </div>
+  </template>
+  <div id="network" class="net-root">
+    <label id="network-note" class="net-note" acacia-bind-text="network_note"></label>
+    <div class="net-list" acacia-bind-hidden="network_games_hidden">
+      <div class="net-row net-head">
+        <label class="net-mark"></label>
+        <label class="net-wide">Game</label>
+        <label class="net-narrow">Role</label>
+        <label class="net-wide">State</label>
+        <label class="net-number">Peers</label>
+        <label class="net-number">Received</label>
+        <label class="net-number">Sent</label>
+        <label class="net-wide">Simulated link</label>
+      </div>
+      <div id="network-games" acacia-items="network-games" acacia-item-template="network-game-row"></div>
+    </div>
+    <div class="subpanel m-0" acacia-bind-hidden="network_link_hidden">
+      <div class="subpanel-header"><span class="subpanel-title">Simulate a link</span></div>
+      <div class="subpanel-body stack stack-sm">
+        <div id="network-common-links" class="net-common" acacia-items="network-common-links" acacia-item-template="network-common-link-item"></div>
+        <div class="net-fields">
+          <div class="net-field">
+            <label>Latency (ms)</label>
+            <div class="field field-sm"><input id="network-latency" placeholder="unchanged" acacia-bind-value="network_latency"></div>
+            <label class="net-refusal" acacia-bind-class="network_latency_class" acacia-bind-text="network_latency_note"></label>
+          </div>
+          <div class="net-field">
+            <label>Jitter (ms)</label>
+            <div class="field field-sm"><input id="network-jitter" placeholder="unchanged" acacia-bind-value="network_jitter"></div>
+            <label class="net-refusal" acacia-bind-class="network_jitter_class" acacia-bind-text="network_jitter_note"></label>
+          </div>
+          <div class="net-field">
+            <label>Loss (%)</label>
+            <div class="field field-sm"><input id="network-loss" placeholder="unchanged" acacia-bind-value="network_loss"></div>
+            <label class="net-refusal" acacia-bind-class="network_loss_class" acacia-bind-text="network_loss_note"></label>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button id="network-apply" class="btn btn-sm btn-primary" command="--network-apply" acacia-focusable="false">
+            <label acacia-bind-text="network_target"></label>
+          </button>
+          <div class="net-toggle"><input id="network-all-games" type="checkbox" acacia-bind-checked="network_all_games" command="--network-all-games" acacia-focusable="false"><label>All games</label></div>
+        </div>
+        <div id="network-answers" acacia-items="network-answers" acacia-item-template="network-answer-row"></div>
+        <label class="net-hint">A game delays what it sends and what it receives, so a round trip takes twice its latency longer.</label>
+        <label class="net-hint">This lasts until the session of the game starts again. The launch keys net.sim.latency, net.sim.jitter and net.sim.loss keep it.</label>
+      </div>
+    </div>
+    <div class="subpanel m-0" acacia-bind-hidden="network_details_hidden">
+      <div class="subpanel-header"><span class="subpanel-title" acacia-bind-text="network_details_game"></span></div>
+      <div class="subpanel-body stack stack-sm">
+        <label class="net-hint" acacia-bind-hidden="!network_connections_hidden">No connections.</label>
+        <div id="network-connections" class="net-list" acacia-bind-hidden="network_connections_hidden" acacia-items="network-connections" acacia-item-template="network-connection-row"></div>
+        <label class="net-hint" acacia-bind-hidden="!network_counters_hidden">Every counter is zero.</label>
+        <div id="network-counters" class="net-list" acacia-bind-hidden="network_counters_hidden" acacia-items="network-counters" acacia-item-template="network-counter-row"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
