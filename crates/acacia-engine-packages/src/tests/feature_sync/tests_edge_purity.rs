@@ -413,3 +413,51 @@ fn edge_purity_holds_a_weak_forward_until_its_edge_switches_on() {
         ]
     );
 }
+
+#[test]
+fn edge_purity_leaves_authoring_a_crate_turns_on_for_its_own_tests() {
+    // A package's tests add components through the script harness, which only
+    // `authoring` compiles: on a dev-dependency that never reaches a game, and
+    // on a normal edge of the same crate it does.
+    let runtime = (
+        "acacia-runtime",
+        "[dependencies]\nacacia-physics2d = { path = \"../acacia-physics2d\" }\n",
+    );
+    let tests_only = purity(
+        &["acacia-runtime"],
+        &[
+            runtime,
+            (
+                "acacia-physics2d",
+                r#"
+[dev-dependencies]
+acacia-script-host = { path = "../acacia-script-host", features = ["authoring"] }
+"#,
+            ),
+            ("acacia-script-host", AUTHORING),
+        ],
+    );
+    assert!(tests_only.is_empty(), "{tests_only:?}");
+
+    let linked = purity(
+        &["acacia-runtime"],
+        &[
+            runtime,
+            (
+                "acacia-physics2d",
+                r#"
+[dependencies]
+acacia-script-host = { path = "../acacia-script-host", features = ["authoring"] }
+"#,
+            ),
+            ("acacia-script-host", AUTHORING),
+        ],
+    );
+    assert_eq!(
+        linked,
+        [concat!(
+            "game-linkable crate acacia-physics2d enables tooling feature authoring ",
+            "on first-party dependency acacia-script-host"
+        )]
+    );
+}

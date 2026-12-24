@@ -145,13 +145,16 @@ impl ScriptHarness {
         self.world.spawn()
     }
 
-    /// Add `component` to `node`, registering its type under its name. A
-    /// declared script names it in `read` or `write` only when it is first
-    /// added before the first frame pass after that script's attach.
+    /// Add `component` to `node`, registering its type under its name, as the
+    /// editor adds a component it authors. A declared script names it in
+    /// `read` or `write` only when it is first added before the first frame
+    /// pass after that script's attach. Only the editor-only `authoring`
+    /// feature compiles it.
     ///
     /// # Panics
     ///
     /// When `C` is a script: [`attach`](Self::attach) one instead.
+    #[cfg(feature = "authoring")]
     pub fn add_component<C: Component>(&mut self, node: Entity, component: C) {
         let name = C::name();
         assert!(

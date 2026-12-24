@@ -32,7 +32,7 @@ acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true
 [dev-dependencies]
 # The `plugin` test binary drives its scripts through `ScriptHarness`; this
 # edge turns it on for test builds alone.
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest" }

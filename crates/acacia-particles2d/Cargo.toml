@@ -40,7 +40,7 @@ serde = { workspace = true }
 # The lookup tests run a script context in a `ScriptHarness`; the self edge
 # turns `native-scripts` on for test builds.
 acacia-particles2d = { path = ".", features = ["native-scripts"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
