@@ -69,10 +69,11 @@ the target, bakes it with `bake_atex_texture` and writes the primary
    `analyze`'s source inputs, bounds `.fnt` and page sizes, counts,
    glyph scan area and header-probed page RGBA bytes (streaming one
    page at a time), emits multi-subtable format 0 `kern` tables rather
-   than dropping pairs above 10,920, fails on any metric, coordinate,
-   advance, kerning or contour delta that overflows TrueType 16-bit font
-   units, and validates the compiled SFNT bytes with
-   `acacia_text::engine::font_from_bytes`. A glyph with `chnl` 1, 2, 4
+   than dropping pairs above 10,920, rejects conflicting repeated
+   kerning records for the same pair naming the pair, fails on any
+   metric, coordinate, advance, kerning or contour delta that overflows
+   TrueType 16-bit font units, and validates the compiled SFNT bytes
+   with `acacia_text::engine::font_from_bytes`. A glyph with `chnl` 1, 2, 4
    or 8 samples blue, green, red or alpha; any other `chnl` (such as 15)
    takes alpha when below 255 and otherwise the brightest RGB channel,
    so opaque black is empty background.
