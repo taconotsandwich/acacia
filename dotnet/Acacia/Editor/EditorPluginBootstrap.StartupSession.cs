@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Assets;
@@ -44,10 +45,12 @@ internal static partial class EditorPluginBootstrap
         private ManagedAssetPostprocessors _assetPostprocessors = ManagedAssetPostprocessors.Empty;
         private ManagedGraphExtensionHost _graphs = ManagedGraphExtensionHost.Empty;
         private Assembly[] _assemblies = Array.Empty<Assembly>();
+        private readonly TimeSpan _cancelGrace;
         private bool _started;
 
         private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
+            _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
             _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             _projectIdentity = paths.State?.ProjectIdentity
@@ -254,16 +257,19 @@ internal static partial class EditorPluginBootstrap
         }
 
         /// <summary>
-        /// Run the unload side of a reload: <c>[OnCodeDeinitializing]</c>,
+        /// Run the unload side of a reload: cancel
+        /// <see cref="EditorApplication.Stopping"/> and give the work the code
+        /// started its grace period to end, then <c>[OnCodeDeinitializing]</c>,
         /// disable the tools, close windows and component sections, capture
         /// window fields, destroy overlays and deactivate settings pages, then
-        /// <c>[OnCodeUnloading]</c>, and unload the assemblies.
+        /// <c>[OnCodeUnloading]</c>, cut off the work still pending, reporting
+        /// it to <paramref name="warn"/>, and unload the assemblies.
         /// Returns the captured windows for the next session.
         /// </summary>
-        public IReadOnlyList<EditorWindowState> Stop() => Retire(capture: true);
+        public IReadOnlyList<EditorWindowState> Stop(Action<string> warn) => Retire(capture: true, warn);
 
         /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
-        public void Dispose() => Retire(capture: _stateStore is not null);
+        public void Dispose() => Retire(capture: _stateStore is not null, EditorReports.Warn);
 
         private IReadOnlyList<EditorWindowState> ReadWindowState()
         {
@@ -280,28 +286,18 @@ internal static partial class EditorPluginBootstrap
             }
         }
 
-        private IReadOnlyList<EditorWindowState> Retire(bool capture)
+        private IReadOnlyList<EditorWindowState> Retire(bool capture, Action<string> warn)
         {
             if (_bridge is null)
             {
                 return Array.Empty<EditorWindowState>();
             }
 
-            // A cooperative cancellation can take several ticks. Keep the
-            // session and its load context intact until its work has settled.
-            var stopped = false;
-            Invoke(() => stopped = _host.Context.TryStop());
-            if (!stopped)
-            {
-                // The windows stay open, but their state is saved all the
-                // same: a shutdown that is refused does not come back to it.
-                if (_started && capture && _stateStore is not null)
-                    Invoke(() => WriteWindowState(CaptureOpenWindows()));
-                throw new InvalidOperationException(
-                    "Editor code still has work pending; retry retirement after it settles"
-                );
-            }
-
+            // A cooperative cancellation can take several ticks, so the
+            // session runs what resumes for the grace period, but no longer:
+            // work that ignores the cancellation cannot keep the code loaded.
+            Invoke(() => _host.Context.Stop(_cancelGrace));
+            IReadOnlyList<string> cutOff = Array.Empty<string>();
             var captured = Array.Empty<EditorWindowState>();
             try
             {
@@ -352,7 +348,7 @@ internal static partial class EditorPluginBootstrap
                 // Before the unload: no handler may run once the code is
                 // going, and none may keep the load context alive.
                 _host.Events.Close();
-                _host.Context.Close();
+                cutOff = _host.Context.Close();
                 _bridge?.Retire();
                 _bridge = null;
                 _hooks = Array.Empty<EditorHookEntry>();
@@ -375,10 +371,20 @@ internal static partial class EditorPluginBootstrap
                     UnloadedContext = new WeakReference(_loadContext);
                     _loadContext = null;
                 }
+
+                if (cutOff.Count > 0)
+                    warn(CutOffMessage(cutOff));
             }
 
             return captured;
         }
+
+        private string CutOffMessage(IReadOnlyList<string> callbacks) =>
+            "Editor code still had work pending when it unloaded, so that work was cut off: "
+            + string.Join(", ", callbacks)
+            + $". The work had {_cancelGrace.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s to end once "
+            + "EditorApplication.Stopping was cancelled; what it awaits never resumes and its finally blocks do "
+            + "not run.";
 
         /// <summary>
         /// Run the <c>[OnExitingEditMode]</c>, <c>[OnExitingPlayMode]</c> or <c>[OnEnteringEditMode]</c> hooks.
@@ -560,15 +566,15 @@ internal static partial class EditorPluginBootstrap
                     continue;
                 }
 
+                var name = $"hook [On{hook}] {entry.TypeName}.{entry.MethodName}";
+                using var callback = EditorSessionContext.Running(name);
                 try
                 {
                     entry.Run();
                 }
                 catch (Exception error)
                 {
-                    EditorReports.Error(
-                        $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}"
-                    );
+                    EditorReports.Error($"Acacia editor {name} failed: {error}");
                 }
             }
         }
@@ -624,14 +630,6 @@ internal static partial class EditorPluginBootstrap
 
             return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload);
         }
-
-        // The state of each open window, in id order, leaving it open.
-        private EditorWindowState[] CaptureOpenWindows() =>
-            _host
-                .Windows.GetOpenWindowContents()
-                .OrderBy(open => open.Key, StringComparer.Ordinal)
-                .Select(open => Capture(open.Key, open.Value.DeclarationId, _host.Windows.OpenWindow(open.Key)!))
-                .ToArray();
 
         private void WriteWindowState(EditorWindowState[] states)
         {

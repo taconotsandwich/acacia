@@ -113,7 +113,8 @@ internal sealed partial class ManagedEditorWindowHost
             return false;
         }
 
-        open.Gui.Dispatch(uiEvent, Owner(id, open));
+        using (EditorSessionContext.Running(open.Callback))
+            open.Gui.Dispatch(uiEvent, Owner(id, open));
         return true;
     }
 
@@ -131,6 +132,7 @@ internal sealed partial class ManagedEditorWindowHost
                 continue;
             WireUIEvent[]? canvasEvents = null;
             events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
+            using var callback = EditorSessionContext.Running(open.Callback);
             open.Session.PresentAndDispatch(canvas, canvasEvents, Owner(id, open), () =>
                 _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );
@@ -241,6 +243,7 @@ internal sealed partial class ManagedEditorWindowHost
         {
             if (!enabled.Contains(window))
                 continue;
+            using var callback = EditorSessionContext.Running(CallbackName(window));
             try
             {
                 window.OnDisable();
@@ -362,6 +365,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var window = open.Window;
         open.Enabled = true;
+        using var callback = EditorSessionContext.Running(open.Callback);
         try
         {
             window.OnEnable();
@@ -489,14 +493,14 @@ internal sealed partial class ManagedEditorWindowHost
         if (_focusedWindow == id)
         {
             _focusedWindow = null;
-            RunCallback(id, open.Window, window => window.OnLostFocus());
+            RunCallback(id, open, window => window.OnLostFocus());
         }
         if (open.Visible)
-            RunCallback(id, open.Window, window => window.BecameInvisible());
+            RunCallback(id, open, window => window.BecameInvisible());
         if (open.Enabled)
-            RunCallback(id, open.Window, window => window.OnDisable());
+            RunCallback(id, open, window => window.OnDisable());
         if (userClose)
-            RunCallback(id, open.Window, window => window.Closed());
+            RunCallback(id, open, window => window.Closed());
     }
 
     private static EditorWindow CreateWindow(ManagedWindowRegistration registration)
@@ -531,6 +535,7 @@ internal sealed partial class ManagedEditorWindowHost
         public double? NextUpdate { get; set; }
         public bool Visible { get; set; }
         public string DeclarationId { get; } = declarationId;
+        public string Callback { get; } = CallbackName(window);
         public EditorSurfaceSession Session { get; } = new(new EditorGui(window.Repaint));
         public ulong Instance => Session.Instance;
         public EditorWindow Window { get; } = window;
@@ -690,7 +695,7 @@ internal sealed partial class ManagedEditorWindowHost
             if (now < open.NextUpdate.Value)
                 continue;
             updated = true;
-            RunCallback(id, open.Window, window => window.Update());
+            RunCallback(id, open, window => window.Update());
             open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
         }
         return updated;
@@ -717,6 +722,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!_openWindows.TryGetValue(id, out var open))
             throw new ArgumentException($"Editor window '{id}' is not open.");
+        using var callback = EditorSessionContext.Running(open.Callback);
         open.Window.AssetOpened(assetId, path);
     }
 
@@ -734,7 +740,7 @@ internal sealed partial class ManagedEditorWindowHost
         foreach (var (id, open) in _openWindows.ToArray())
         {
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(open, current))
-                RunCallback(id, open.Window, callback);
+                RunCallback(id, open, callback);
         }
     }
 
@@ -755,7 +761,7 @@ internal sealed partial class ManagedEditorWindowHost
             if (_openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
                 RunCallback(
                     id,
-                    open.Window,
+                    open,
                     isVisible ? window => window.BecameVisible() : window => window.BecameInvisible()
                 );
         }
@@ -772,19 +778,23 @@ internal sealed partial class ManagedEditorWindowHost
         var lost = _focusedWindow;
         _focusedWindow = null;
         if (lost is not null && _openWindows.TryGetValue(lost, out var old))
-            RunCallback(lost, old.Window, window => window.OnLostFocus());
+            RunCallback(lost, old, window => window.OnLostFocus());
         if (current is not null && _openWindows.TryGetValue(current, out var next) && next.Visible)
         {
             _focusedWindow = current;
-            RunCallback(current, next.Window, window => window.OnFocus());
+            RunCallback(current, next, window => window.OnFocus());
         }
     }
 
-    private static void RunCallback(string id, EditorWindow window, Action<EditorWindow> callback)
+    // The name the window's callbacks go by when work they started is cut off.
+    private static string CallbackName(EditorWindow window) => $"window '{window.GetType().FullName}'";
+
+    private static void RunCallback(string id, OpenWindowState open, Action<EditorWindow> callback)
     {
+        using var name = EditorSessionContext.Running(open.Callback);
         try
         {
-            callback(window);
+            callback(open.Window);
         }
         catch (Exception error)
         {

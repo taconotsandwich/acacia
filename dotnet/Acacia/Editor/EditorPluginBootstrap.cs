@@ -169,9 +169,9 @@ internal static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = _startupSession;
-                // Stop can refuse while routes are cancelling; the
-                // running session stays until it succeeds.
-                _stoppedWindows = previous?.Stop();
+                // Stop waits out the grace period for work still ending,
+                // then cuts off and reports what is left.
+                _stoppedWindows = previous?.Stop(EditorReports.Warn);
                 _startupSession = null;
                 _stoppedSession = previous;
             }
@@ -394,31 +394,47 @@ internal static partial class EditorPluginBootstrap
         return session.Declarations;
     }
 
+    /// <summary>
+    /// A started session without the native host. Its work gets
+    /// <paramref name="cancelGrace"/>, none when omitted, to end once its code
+    /// begins to unload.
+    /// </summary>
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
         EditorWindowStateLocation? state = null,
-        IReadOnlyList<string>? enginePackages = null
+        IReadOnlyList<string>? enginePackages = null,
+        TimeSpan cancelGrace = default
     )
     {
         var session = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, enginePackages ?? Array.Empty<string>(), state)
+            new EditorPluginPaths(
+                pluginPaths,
+                projectPath,
+                enginePackages ?? Array.Empty<string>(),
+                (int)cancelGrace.TotalMilliseconds,
+                state
+            )
         );
         session.Start(null);
         return session;
     }
 
-    /// <summary>Reload <paramref name="current"/> as a commit does, without the native host.</summary>
+    /// <summary>
+    /// Reload <paramref name="current"/> as a commit does, without the native
+    /// host, reporting the work its stop cuts off to <paramref name="warn"/>.
+    /// </summary>
     internal static EditorPluginStartupSession ReloadForTesting(
         EditorPluginStartupSession current,
         IReadOnlyList<string> pluginPaths,
-        string? projectPath = null
+        string? projectPath = null,
+        Action<string>? warn = null
     )
     {
         var next = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>())
+            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0)
         );
-        var windows = current.Stop();
+        var windows = current.Stop(warn ?? EditorReports.Warn);
         next.Start(next.SharesProjectWith(current) ? windows : null);
         return next;
     }
@@ -431,7 +447,7 @@ internal static partial class EditorPluginBootstrap
         out Task unloadWatch
     )
     {
-        var next = ReloadForTesting(current, pluginPaths);
+        var next = ReloadForTesting(current, pluginPaths, warn: warn);
         unloadWatch = WatchUnload(current, warn);
         return next;
     }

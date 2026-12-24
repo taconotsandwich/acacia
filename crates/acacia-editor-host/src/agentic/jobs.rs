@@ -16,12 +16,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How long a cancelled invocation gets to settle before the session stops
-/// waiting for it.
+/// How long cancelled work gets to settle before the editor stops waiting
+/// for it: a cancelled invocation before its run is abandoned, and the work
+/// editor code started before that code unloads
+/// (`managed_editor::paths::EditorPluginPaths::to_json`).
 #[cfg(not(test))]
-const CANCEL_GRACE: Duration = Duration::from_secs(5);
+pub(crate) const CANCEL_GRACE: Duration = Duration::from_secs(5);
 #[cfg(test)]
-const CANCEL_GRACE: Duration = Duration::from_millis(100);
+pub(crate) const CANCEL_GRACE: Duration = Duration::from_millis(100);
 
 const OUTCOME_RESERVE: usize = MAX_JOBS * MAX_BATCH * 256;
 

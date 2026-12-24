@@ -23,13 +23,15 @@ pub(super) struct EditorPluginPaths {
 }
 
 impl EditorPluginPaths {
-    /// The form the managed bootstrap reads.
+    /// The form the managed bootstrap reads, with the grace the session's
+    /// work gets to end once its code begins to unload.
     pub(super) fn to_json(&self) -> String {
         serde_json::json!({
             "packages": self.packages,
             "project": self.project,
             "state": self.state,
             "enginePackages": self.engine_packages,
+            "cancelGraceMilliseconds": crate::agentic::jobs::CANCEL_GRACE.as_millis(),
         })
         .to_string()
     }

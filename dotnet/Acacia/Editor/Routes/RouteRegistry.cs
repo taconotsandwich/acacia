@@ -84,9 +84,11 @@ internal sealed partial class RouteRegistry
                 : JsonSerializer.SerializeToElement(new { });
             // Stopping the session cancels every invocation it started.
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_context.Stopping);
+            var callback = $"route '{name}'";
             Task<object>? task = null;
-            _context.Run(() => task = Invoke(name, args, cancellation.Token));
-            _context.Track(task!);
+            using (EditorSessionContext.Running(callback))
+                _context.Run(() => task = Invoke(name, args, cancellation.Token));
+            _context.Track(task!, callback);
             _pending.Add(id, new(task!, cancellation));
         }
         if (!_pending.TryGetValue(id, out var invocation))
@@ -94,8 +96,8 @@ internal sealed partial class RouteRegistry
         if (operation == "routeAbandon")
         {
             // The handler may still read its token, so the source stays
-            // undisposed, and the session waits for the task to end before
-            // its code unloads.
+            // undisposed, and the task stays pending in the session until
+            // it ends or the session's code unloads.
             _pending.Remove(id);
             return new
             {

@@ -48,6 +48,17 @@ public static class EditorApplication
         context.Delay(callback);
     }
 
+    /// <summary>
+    /// Cancelled when the editor code that reads it begins to unload, for a
+    /// reload or for the editor shutting down. The work the code started then
+    /// has a few seconds to end, and the editor runs what it resumes. Work
+    /// still pending after that is cut off and reported: what it awaits never
+    /// resumes and its <c>finally</c> blocks do not run. Pass it to the
+    /// asynchronous calls an editor callback makes, or stop when it is
+    /// cancelled.
+    /// </summary>
+    public static CancellationToken Stopping => Context.Stopping;
+
     public static void EnterPlayMode() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
 
     public static void PausePlayMode() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE);

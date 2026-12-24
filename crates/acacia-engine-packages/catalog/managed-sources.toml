@@ -4119,6 +4119,7 @@ files = [
   "EditorApiSurfaceTests.cs",
   "EditorApplicationUpdateTests.cs",
   "EditorAssetsTests.cs",
+  "EditorCodeStoppingTests.cs",
   "EditorCodeUnloadWatchTests.cs",
   "LeakingSubscriber.cs",
   "EditorEventsTests.cs",

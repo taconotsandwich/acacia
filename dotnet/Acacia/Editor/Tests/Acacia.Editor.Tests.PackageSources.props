@@ -85,6 +85,7 @@
     <Compile Include="EditorApiSurfaceTests.cs" />
     <Compile Include="EditorApplicationUpdateTests.cs" />
     <Compile Include="EditorAssetsTests.cs" />
+    <Compile Include="EditorCodeStoppingTests.cs" />
     <Compile Include="EditorCodeUnloadWatchTests.cs" />
     <Compile Include="LeakingSubscriber.cs" />
     <Compile Include="EditorEventsTests.cs" />
