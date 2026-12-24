@@ -168,6 +168,8 @@
     <Compile Include="LaunchValues.cs" />
     <Compile Include="LayerNameLookup.cs" />
     <Compile Include="Rendering/RenderLayerMask.cs" />
+    <Compile Include="Rendering/SortLayer.cs" />
+    <Compile Include="Rendering/SortOrder.cs" />
     <Compile Include="Physics/PhysicsLayerMask.cs" />
     <Compile Include="Physics/CollisionFilter.cs" />
     <Compile Include="Physics/JointMotor.cs" />

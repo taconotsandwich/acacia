@@ -441,6 +441,37 @@ fn vec2_array_fields_map_to_vec2_and_accept_numeric_pairs() {
 }
 
 #[test]
+fn sort_layer_and_order_fields_are_authored_as_integers() {
+    use acacia_app::{SortLayer, SortOrder};
+    use acacia_binary::Value;
+
+    assert_eq!(SortLayer::descriptor_field_type(), desc::FieldType::U32);
+    assert_eq!(SortOrder::descriptor_field_type(), desc::FieldType::I32);
+    assert_eq!(SortLayer::descriptor_default(), SortLayer::new(0));
+    assert_eq!(SortOrder::descriptor_default(), SortOrder::new(0));
+    assert_eq!(SortLayer::new(3).encode_field(), Value::Integer(3));
+    assert_eq!(SortOrder::new(-4).encode_field(), Value::Integer(-4));
+    assert_eq!(
+        SortLayer::decode_field("Probe", "SortLayer", &Value::Integer(255)).unwrap(),
+        SortLayer::new(u8::MAX)
+    );
+    assert_eq!(
+        SortOrder::decode_field("Probe", "SortOrder", &Value::Integer(-32768)).unwrap(),
+        SortOrder::new(i16::MIN)
+    );
+    let layer_error = SortLayer::decode_field("Probe", "SortLayer", &Value::Integer(256)).unwrap_err();
+    assert_eq!(
+        layer_error.to_string(),
+        "component deserialization error: Probe: field 'SortLayer' must be between 0 and 255"
+    );
+    let order_error = SortOrder::decode_field("Probe", "SortOrder", &Value::Integer(32768)).unwrap_err();
+    assert_eq!(
+        order_error.to_string(),
+        "component deserialization error: Probe: field 'SortOrder' must be between -32768 and 32767"
+    );
+}
+
+#[test]
 fn registration_report_includes_default_and_absent_sections() {
     let clip = AssetId::new();
     let (world, entity) = world_with_sample(clip);

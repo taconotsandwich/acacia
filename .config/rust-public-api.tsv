@@ -236,6 +236,10 @@ acacia-app	Acacia.Engine	method	RenderLayerMask	value	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	set_layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	with_layer_names	self	script
+acacia-app	Acacia.Engine	method	SortLayer	index	self	script
+acacia-app	Acacia.Engine	method	SortLayer	new	assoc	script
+acacia-app	Acacia.Engine	method	SortOrder	new	assoc	script
+acacia-app	Acacia.Engine	method	SortOrder	value	self	script
 acacia-app	Acacia.Engine	method	TagSettings	set_tags	self	script
 acacia-app	Acacia.Engine	method	TagSettings	tags	self	script
 acacia-app	Acacia.Engine	method	TagSettings	tags_mut	self	script
@@ -273,6 +277,8 @@ acacia-app	Acacia.Engine	struct	CollisionSettings			script
 acacia-app	Acacia.Engine	struct	LaunchValues			script
 acacia-app	Acacia.Engine	struct	RenderLayerMask			script
 acacia-app	Acacia.Engine	struct	RenderLayerSettings			script
+acacia-app	Acacia.Engine	struct	SortLayer			script
+acacia-app	Acacia.Engine	struct	SortOrder			script
 acacia-app	Acacia.Engine	struct	TagSettings			script
 acacia-app	Acacia.Engine	struct	Time			script
 acacia-app	Acacia.Engine	variant	ClockError	AlreadyExists	data	script
