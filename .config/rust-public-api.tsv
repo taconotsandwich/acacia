@@ -11164,6 +11164,18 @@ acacia-water	Acacia.Engine	variant	WaterKind	Ocean	unit	script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
 acacia-window	Acacia.Engine	data_enum	WindowError			script
 acacia-window	Acacia.Engine	enum	WindowTheme			script
+acacia-window	Acacia.Engine	field	MonitorInfo	height		script
+acacia-window	Acacia.Engine	field	MonitorInfo	is_primary		script
+acacia-window	Acacia.Engine	field	MonitorInfo	name		script
+acacia-window	Acacia.Engine	field	MonitorInfo	position		script
+acacia-window	Acacia.Engine	field	MonitorInfo	refresh_rate_millihertz		script
+acacia-window	Acacia.Engine	field	MonitorInfo	scale_factor		script
+acacia-window	Acacia.Engine	field	MonitorInfo	video_modes		script
+acacia-window	Acacia.Engine	field	MonitorInfo	width		script
+acacia-window	Acacia.Engine	field	MonitorsChangedEvent	generation		script
+acacia-window	Acacia.Engine	field	VideoMode	height		script
+acacia-window	Acacia.Engine	field	VideoMode	refresh_rate_millihertz		script
+acacia-window	Acacia.Engine	field	VideoMode	width		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	always_on_top		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	click_through		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	cursor_grab		script
@@ -11178,14 +11190,26 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	theme		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	title		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	transparent		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
+acacia-window	Acacia.Engine	method	Monitors	find	self|fallible	script
+acacia-window	Acacia.Engine	method	Monitors	generation	self	script
+acacia-window	Acacia.Engine	method	Monitors	list	self	script
+acacia-window	Acacia.Engine	method	Monitors	primary	self|fallible	script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
+acacia-window	Acacia.Engine	struct	MonitorInfo		pub_fields=name,position,width,height,scale_factor,refresh_rate_millihertz,is_primary,video_modes	script
+acacia-window	Acacia.Engine	struct	Monitors			script
+acacia-window	Acacia.Engine	struct	MonitorsChangedEvent		pub_fields=generation	script
+acacia-window	Acacia.Engine	struct	VideoMode		pub_fields=width,height,refresh_rate_millihertz	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
 acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptyTitle	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	MissingResource	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnknownMonitor	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnknownMonitorPosition	data	script
 acacia-window	Acacia.Engine	variant	WindowError	UnknownWindow	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnsupportedExclusiveFullscreen	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	UnsupportedPointer	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnsupportedVideoMode	data	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Dark	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Light	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	System	unit	script
@@ -11206,6 +11230,7 @@ acacia-window-script	Acacia.Engine	method	Window	maximized	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	min_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	minimized	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	monitor	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
@@ -11220,17 +11245,20 @@ acacia-window-script	Acacia.Engine	method	Window	set_height	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_maximized	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_min_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_monitor	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_resizable	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_theme	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_title	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_video_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_width	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	theme	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	title	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	try_get	ctx|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	video_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	width	self|fallible	script
 acacia-window-script	Acacia.Engine	struct	Window			script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
