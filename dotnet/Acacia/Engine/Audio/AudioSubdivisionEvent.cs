@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioSubdivisionEvent(
-    Quantization Grid,
+    Quantization Quantization,
     uint Index,
     uint Bar,
     double Beat,
