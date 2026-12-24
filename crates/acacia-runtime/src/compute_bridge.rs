@@ -7,7 +7,7 @@ use acacia_ecs::World;
 use acacia_gpu::compute_shader::dispatch::{GraphComputeOverrides, record_compute_dispatch_into_pass};
 use acacia_gpu::{
     BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeShaderHandle, ComputeShaderRegistry, GpuBufferId,
-    GpuDevice, RuntimeTextureRegistry, ShaderModuleStore,
+    GpuDevice, RenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore,
 };
 use acacia_render::engine::{
     ComputePassContext, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
@@ -50,6 +50,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
         };
         let compute_buffers = world.get_resource::<ComputeBufferRegistry>();
         let runtime_textures = world.get_resource::<RuntimeTextureRegistry>();
+        let render_textures = world.get_resource::<RenderTextureRegistry>();
 
         let mut buffer_refs: Vec<(String, &acacia_gpu::api::Buffer)> = Vec::new();
         for (idx, &id) in invocation
@@ -81,11 +82,11 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
 
         let mut storage_texture_refs: Vec<(String, &acacia_gpu::api::TextureView, acacia_rhi::TextureFormat)> =
             Vec::new();
-        for (idx, &id) in invocation.texture_writes.iter().enumerate() {
-            if let Some(tex_id) = resources.allocations.texture_handle(id)
+        for (name, id) in invocation.texture_writes {
+            if let Some(tex_id) = resources.allocations.texture_handle(*id)
                 && let (Ok(view), Ok(format)) = (resources.textures.view(tex_id), resources.textures.format(tex_id))
             {
-                storage_texture_refs.push((format!("storage_texture_{idx}"), view, format));
+                storage_texture_refs.push((name.clone(), view, format));
             }
         }
 
@@ -120,6 +121,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
             resources.buffers,
             resources.textures,
             runtime_textures.as_deref(),
+            render_textures.as_deref(),
             shader_handle,
             invocation.desc.kernel(),
             [

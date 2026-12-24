@@ -1,6 +1,6 @@
 use super::dispatch::{
-    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, PendingDispatch, check_indirect_arguments,
-    execute_compute_dispatches,
+    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, GraphComputeOverrides, PendingDispatch,
+    check_indirect_arguments, execute_compute_dispatches, record_compute_dispatch_into_pass,
 };
 use super::*;
 use crate::compute_buffer::ComputeBufferRegistry;

@@ -383,3 +383,141 @@ fn direct_dispatch_refuses_a_multisampled_render_texture() {
     assert_image_error(fixture.dispatch(), multisampled);
     assert_eq!(fixture.color_texture(texture), None);
 }
+
+/// A 4x4 texture of `format` in `textures`, made the way a render graph
+/// makes the texture a compute pass writes.
+fn graph_texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    format: acacia_rhi::TextureFormat,
+) -> crate::GpuTextureId {
+    textures.create(
+        gpu,
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            format,
+            acacia_rhi::TextureUsages::STORAGE_BINDING | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        ),
+    )
+}
+
+impl StorageDispatch {
+    /// Records the kernel into a compute pass with `writes` as the pass's
+    /// named texture writes, and submits the pass.
+    fn record_in_graph(
+        &mut self,
+        writes: &[(&str, acacia_rhi::TextureFormat)],
+        render_textures: bool,
+    ) -> Result<(), ComputeDispatchError> {
+        let ids: Vec<_> = writes
+            .iter()
+            .map(|&(_, format)| graph_texture(&self.gpu, &mut self.texture_store, format))
+            .collect();
+        let storage_textures: Vec<_> = writes
+            .iter()
+            .zip(&ids)
+            .map(|(&(name, format), &id)| (name.to_string(), self.texture_store.view(id).unwrap(), format))
+            .collect();
+        let overrides = GraphComputeOverrides {
+            buffers: &[],
+            textures: &[],
+            storage_textures: &storage_textures,
+            floats: &[],
+            vectors: &[],
+            matrices: &[],
+        };
+        let mut encoder = self.gpu.create_command_encoder(&crate::api::CommandEncoderDescriptor::default());
+        let result = {
+            let mut pass = encoder.begin_compute_pass(&crate::api::ComputePassDescriptor {
+                label: Some("graph storage textures"),
+                timestamp_writes: None,
+            });
+            record_compute_dispatch_into_pass(
+                &mut pass,
+                &self.gpu,
+                &self.modules,
+                &self.shaders,
+                None,
+                &self.buffer_store,
+                &self.texture_store,
+                None,
+                render_textures.then_some(&self.render_textures),
+                self.shader,
+                "main",
+                [2, 3, 1],
+                &overrides,
+            )
+        };
+        self.gpu.submit(encoder.finish()).unwrap();
+        result
+    }
+}
+
+#[test]
+fn graph_dispatch_binds_each_storage_texture_to_the_write_of_its_name() {
+    let mut fixture = StorageDispatch::new(&[0, 1]);
+    let writes = [
+        ("mask", acacia_rhi::TextureFormat::R32Float),
+        ("image", acacia_rhi::TextureFormat::Rgba16Float),
+    ];
+    fixture.record_in_graph(&writes, false).unwrap();
+    assert_eq!(fixture.dispatched_groups(), [[2, 3, 1]]);
+}
+
+#[test]
+fn graph_dispatch_binds_no_write_to_a_storage_texture_of_another_name() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let writes = [("history", acacia_rhi::TextureFormat::Rgba16Float)];
+    assert_image_error(fixture.record_in_graph(&writes, true), missing);
+    assert!(fixture.dispatched_groups().is_empty());
+}
+
+#[test]
+fn graph_dispatch_refuses_a_write_of_another_format() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let writes = [("image", acacia_rhi::TextureFormat::Rgba32Float)];
+    assert_image_error(fixture.record_in_graph(&writes, false), rgba32_for_rgba16);
+}
+
+#[test]
+fn graph_dispatch_binds_the_script_render_texture_where_no_write_has_the_name() {
+    let mut fixture = StorageDispatch::new(&[0, 1]);
+    let image = fixture.bind("image", crate::TextureFormat::Rgba16Float);
+    let writes = [("mask", acacia_rhi::TextureFormat::R32Float)];
+
+    assert_image_error(fixture.record_in_graph(&writes, true), invalid);
+    assert_image_error(fixture.record_in_graph(&writes, false), invalid);
+
+    let target = fixture
+        .render_textures
+        .ensure_gpu_target(image, &fixture.gpu, &mut fixture.texture_store)
+        .unwrap();
+    assert_eq!(target.format, acacia_rhi::TextureFormat::Rgba16Float);
+    assert_image_error(fixture.record_in_graph(&writes, false), invalid);
+    fixture.record_in_graph(&writes, true).unwrap();
+    assert_eq!(fixture.dispatched_groups(), [[2, 3, 1]]);
+}
+
+#[test]
+fn graph_dispatch_refuses_a_script_render_texture_it_cannot_store_to() {
+    let mut fixture = StorageDispatch::new(&[0]);
+    let texture = fixture.bind("image", crate::TextureFormat::Rgba32Float);
+    fixture
+        .render_textures
+        .ensure_gpu_target(texture, &fixture.gpu, &mut fixture.texture_store)
+        .unwrap();
+    assert_image_error(fixture.record_in_graph(&[], true), rgba32_for_rgba16);
+
+    let multisampled_texture = fixture.bind("image", crate::TextureFormat::Rgba16Float);
+    crate::engine::RenderTextureState::of_mut(fixture.render_textures.get_mut(multisampled_texture).unwrap())
+        .sample_count = 4;
+    assert_image_error(fixture.record_in_graph(&[], true), multisampled);
+
+    let unbound = StorageDispatch::new(&[0]).record_in_graph(&[], true);
+    assert_image_error(unbound, missing);
+}

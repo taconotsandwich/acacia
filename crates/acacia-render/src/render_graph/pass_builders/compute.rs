@@ -142,7 +142,11 @@ impl<'g> ComputePassBuilder<'g> {
 
     pub(crate) fn commit(self) -> Result<(), RenderGraphError> {
         let texture_reads = self.texture_reads;
-        let texture_writes = self.texture_writes;
+        let texture_writes: Vec<(String, VirtualResourceId)> = self
+            .texture_writes
+            .iter()
+            .map(|&id| (self.graph.rhi.resources[id.0 as usize].name.clone(), id))
+            .collect();
         let buffer_reads = self.buffer_reads;
         let buffer_writes = self.buffer_writes;
         let globals = self.globals;
@@ -155,7 +159,7 @@ impl<'g> ComputePassBuilder<'g> {
             for &id in &texture_reads {
                 b.read_existing_texture(id);
             }
-            for &id in &texture_writes {
+            for &(_, id) in &texture_writes {
                 b.write_existing_compute_texture(id);
             }
             for &id in &buffer_reads {

@@ -670,7 +670,9 @@ fn ensure_unique_bindings(bindings: impl Iterator<Item = u32>) -> Result<(), Com
 pub struct GraphComputeOverrides<'a> {
     pub buffers: &'a [(String, &'a crate::api::Buffer)],
     pub textures: &'a [(String, &'a crate::api::TextureView)],
-    pub storage_textures: &'a [(String, &'a crate::api::TextureView, acacia_rhi::TextureFormat)],
+    /// The pass's texture writes, each named after its graph texture: a
+    /// write binds the storage texture binding of the same name.
+    pub storage_textures: &'a [(String, &'a crate::api::TextureView, RhiTextureFormat)],
     pub floats: &'a [(String, f32)],
     pub vectors: &'a [(String, [f32; 4])],
     pub matrices: &'a [(String, [[f32; 4]; 4])],
@@ -678,7 +680,9 @@ pub struct GraphComputeOverrides<'a> {
 
 /// Record a compute shader dispatch directly into an active render-graph
 /// [`crate::api::ComputePass`], resolving graph buffers, graph textures,
-/// pass globals, and fallback shader bindings.
+/// pass globals, and fallback shader bindings. Each storage texture binding
+/// takes the graph write of its name, else the render texture the shader's
+/// storage texture binding names.
 #[expect(
     clippy::too_many_arguments,
     reason = "bridges compute shader registry and active render-graph pass resources"
@@ -692,6 +696,7 @@ pub fn record_compute_dispatch_into_pass(
     buffer_store: &BufferStore,
     texture_store: &TextureStore,
     runtime_textures: Option<&RuntimeTextureRegistry>,
+    render_textures: Option<&RenderTextureRegistry>,
     shader_handle: ComputeShaderHandle,
     kernel_name: &str,
     groups: [u32; 3],
@@ -858,24 +863,40 @@ pub fn record_compute_dispatch_into_pass(
             count: None,
         });
     }
-    // Bind any declared storage textures on unbound active slots if the shader uses them.
+    // Resolve storage textures (graph write named after the binding -> RenderTextureRegistry).
     let mut resolved_storage_textures: Vec<(u32, &crate::api::TextureView)> = Vec::new();
-    let mut storage_tex_iter = overrides.storage_textures.iter();
-    for &binding in active_bindings {
-        let already_bound = layout_entries.iter().any(|e| e.binding == binding);
-        if !already_bound && let Some((_, view, format)) = storage_tex_iter.next() {
-            layout_entries.push(BindGroupLayoutEntry {
-                binding,
-                visibility: ShaderStages::COMPUTE,
-                ty: BindingType::StorageTexture {
-                    access: acacia_rhi::StorageTextureAccess::WriteOnly,
-                    format: *format,
-                    view_dimension: TextureViewDimension::D2,
-                },
-                count: None,
-            });
-            resolved_storage_textures.push((binding, *view));
-        }
+    for layout in entry
+        .storage_texture_layouts
+        .iter()
+        .filter(|layout| active_bindings.contains(&layout.binding))
+    {
+        let view = match overrides
+            .storage_textures
+            .iter()
+            .find(|(name, ..)| name == &layout.name)
+        {
+            Some(&(_, view, format)) => {
+                check_storage_format(layout, format)?;
+                view
+            }
+            None => {
+                let handle = storage_texture_binding(entry, layout)?;
+                let invalid = || ComputeDispatchError::InvalidStorageTextureHandle {
+                    name: layout.name.clone(),
+                };
+                let texture = render_textures
+                    .and_then(|textures| textures.get(handle))
+                    .ok_or_else(invalid)?;
+                check_storage_render_texture(layout, texture)?;
+                let color_texture = RenderTextureState::of(texture).color_texture.ok_or_else(invalid)?;
+                texture_store.view(color_texture).map_err(|_| invalid())?
+            }
+        };
+        layout_entries.push(storage_texture_layout_entry(
+            layout.binding,
+            texture_format_to_rhi(layout.format),
+        ));
+        resolved_storage_textures.push((layout.binding, view));
     }
 
     layout_entries.sort_by_key(|entry| entry.binding);

@@ -105,7 +105,8 @@ Package: `acacia-rendering`. Zone: runtime.
     Render textures check sides too, and neither registry makes a GPU texture past the device's limit.
 15. A compute storage texture binding is write-only and 2D, of a format every backend stores to
     (`texture_format_supports_storage`); it takes a single-sample texture of exactly that format. The
-    direct path binds the render texture `set_storage_texture_binding` names.
+    direct path binds the render texture `set_storage_texture_binding` names; the graph path binds the
+    pass's texture write named after the binding, else that render texture, never a write by position.
 
 ## Dependencies
 
