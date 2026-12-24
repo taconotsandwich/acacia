@@ -88,7 +88,8 @@ event loop or window.
    the platform refuses one.
 8. A native window opens at its descriptor's size in physical pixels. A
    position names the client area; winit places the frame, so it moves
-   by that area's offset. Maximized state is read on set and on resize.
+   by that area's offset. Maximized state is read on set and on resize,
+   and size from the platform's resize or its answer to a request.
 9. Clipboard exchanges run in order off the event thread, so a slow
    paste never blocks redraw or close handling. A dropped path that is not
    UTF-8 is logged, not reported: scripts take paths as text.
@@ -135,8 +136,7 @@ event loop or window.
   `window_input`, `accessibility` and `capture`.
 - `tests/native_lifecycle.rs` (`harness = false`) asserts only when run
   with `--native-window-qa` in a desktop session; no step runs it.
-- Examples `examples/multi_window.rs` and
-  `examples/ios_scene_lifecycle.rs` are manual.
+- `examples/multi_window.rs` and `ios_scene_lifecycle.rs` are manual.
 - Steps: `fast.window-library`, `fast.window-docs`,
   `gpu.window-frame-capture`; `isolation.runtime-wasm-window-check` and
   `isolation.runtime-android-lint` build it through `acacia-runtime`.

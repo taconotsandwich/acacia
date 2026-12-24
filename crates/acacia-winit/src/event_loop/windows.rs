@@ -525,11 +525,14 @@ pub(super) fn opening_size(descriptor: &WindowDescriptor) -> winit::dpi::Size {
 }
 
 /// The resize a platform does not report for a size request it answered at
-/// once: its answer, unless the window state already holds that size or the
-/// answer names no extent.
+/// once: its answer, unless that is the size the window had `before` and its
+/// state `held`, or it names no extent. Both count: a script's write puts the
+/// size it asks for into the state before the window is asked.
 pub(super) fn unreported_resize(
+    before: PhysicalSize<u32>,
     held: Option<[u32; 2]>,
     answer: Option<PhysicalSize<u32>>,
 ) -> Option<PhysicalSize<u32>> {
-    answer.filter(|size| size.width > 0 && size.height > 0 && held != Some([size.width, size.height]))
+    let unchanged = |size: &PhysicalSize<u32>| *size == before && held == Some([size.width, size.height]);
+    answer.filter(|size| size.width > 0 && size.height > 0 && !unchanged(size))
 }

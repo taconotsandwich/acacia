@@ -226,10 +226,11 @@ impl AcaciaApp {
                         // the resize is reported. A platform that answers at
                         // once reports none, so its answer is handled as one.
                         let native = window.id();
+                        let before = window.inner_size();
                         let answer = window.request_inner_size(PhysicalSize::new(width, height));
                         let windows = self.app.world.get_resource::<Windows>();
                         let held = windows.and_then(|windows| windows.get(id).map(|state| [state.width, state.height]));
-                        if let Some(size) = super::windows::unreported_resize(held, answer) {
+                        if let Some(size) = super::windows::unreported_resize(before, held, answer) {
                             self.window_event(event_loop, native, WindowEvent::Resized(size));
                         }
                     } else {
