@@ -4,6 +4,7 @@ use glam::BVec3;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct Rigidbody3D {
     body_type: BodyType,

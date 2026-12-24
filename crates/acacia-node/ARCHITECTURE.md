@@ -49,7 +49,8 @@ Package: `acacia-core`. Zone: runtime.
 - `NodeData`: at most one transform, matching its `dimension`; a general
   node has none.
 - `NodeComponentDescriptor`: the `ComponentDescriptor` with its seeded
-  ids and field schema, a decoder, an optional asset dependency collector, and
+  ids and field schema, a decoder that gives an absent field the component's default, so that
+  `add_default_component` decodes an empty table, an optional asset dependency collector, and
   with `authoring` the encoder and default factory; `serde_with_default` builds the serde one.
 - `NodeDimension`: a marker stamped on every node at creation and load,
   never inferred from the transform present.
@@ -68,9 +69,8 @@ to descriptor ids by `canonicalize_node_components`, and packed with
 queues a ready one, and `loaded_node_system` in `PostRender` processes
 unloads and queued loads. A load leaves out what `NodeLoadPolicy` says,
 normalizes script layers, validates ids, parents and dimensions, spawns entities,
-decodes each component through the registry, and runs the
-`ScenePreparers`. `PreRender` propagates 2D and 3D transforms in the
-`PropagateTransforms` set.
+decodes each component through the registry, and runs the `ScenePreparers`.
+`PreRender` propagates 2D and 3D transforms in the `PropagateTransforms` set.
 
 ## Invariants and decisions
 

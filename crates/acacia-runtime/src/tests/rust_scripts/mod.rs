@@ -40,6 +40,8 @@ mod instances;
 mod launch_values;
 mod lifecycle;
 mod registry;
+#[cfg(any(feature = "acacia-physics3d", feature = "acacia-terrain3d"))]
+mod requirements;
 mod resources;
 mod scene_readiness;
 mod script_renames;

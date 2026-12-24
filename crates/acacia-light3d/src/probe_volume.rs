@@ -19,6 +19,7 @@ pub enum ProbeVolumeMode {
 /// The box is centred on its node and turns with the node's rotation; the
 /// node's scale does not apply, so the size stays in metres.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct ProbeVolume {
     pub(crate) mode: ProbeVolumeMode,

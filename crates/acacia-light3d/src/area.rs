@@ -8,6 +8,7 @@ use std::f32::consts::PI;
 pub const AREA_LIGHT_CUTOFF_LUX: f32 = 0.1;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct RectLight {
     pub(crate) color: Vec3,
@@ -138,6 +139,7 @@ impl Default for RectLight {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct DiscLight {
     pub(crate) color: Vec3,

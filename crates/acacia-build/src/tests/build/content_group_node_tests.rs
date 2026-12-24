@@ -303,6 +303,7 @@ scale = [1.0, 1.0, 1.0]
 atmosphere_light = "None"
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
+casts_shadows = "yes"
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
@@ -324,7 +325,7 @@ shadow_resolution = 1024
     )
     .unwrap();
     let err = build_and_pack_content_groups(&ctx)
-        .expect_err("a DirectionalLight3D missing casts_shadows must fail content-group staging");
+        .expect_err("a DirectionalLight3D with text for casts_shadows must fail content-group staging");
     let BuildError::ContentGroups(inner) = err else {
         panic!("expected ContentGroups error, got: {err:?}");
     };
@@ -337,7 +338,7 @@ shadow_resolution = 1024
             issue.contains("Directional Light")
                 && issue.contains(
                     "component deserialization error: \
-                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                     acacia_light3d::components::DirectionalLight3D: invalid type: string \"yes\", expected a boolean",
                 )
         }),
         "must report the runtime deserialization error and node: {issues:?}"

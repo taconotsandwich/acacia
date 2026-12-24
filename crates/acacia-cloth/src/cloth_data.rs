@@ -5,13 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::engine;
 
-/// `AssetId::default()` mints a fresh random id, so it cannot stand in for
-/// "unset": a document written before an asset field existed would deserialize
-/// to a different random id on every load.
-fn nil_asset_id() -> AssetId {
-    AssetId::NIL
-}
-
 /// Per-particle state for cloth simulation.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClothParticle {
@@ -116,6 +109,7 @@ pub enum ClothConfigError {
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
 #[derive(Clone, Debug, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct Cloth {
     /// Mesh the cloth's particles and constraints are generated from.
@@ -128,7 +122,6 @@ pub struct Cloth {
     /// The two serialize identically (an asset id string) and the node loader
     /// derives the load dependency from the descriptor's `AssetRef` field type,
     /// not from the Rust type, so the mesh is still fetched with the node.
-    #[serde(default = "nil_asset_id")]
     pub(crate) mesh: AssetId,
 
     /// Mesh id [`Self::particles`] and the constraint lists were last generated
@@ -139,14 +132,11 @@ pub struct Cloth {
     /// [`Self::mesh`] names now. Only `runtime-render` generates geometry, so
     /// only it keeps the field.
     #[cfg(feature = "runtime-render")]
-    #[serde(skip, default = "nil_asset_id")]
+    #[serde(skip)]
     pub(crate) generated_mesh: AssetId,
 
-    #[serde(default)]
     pub(crate) particles: Vec<ClothParticle>,
-    #[serde(default)]
     pub(crate) stretch_constraints: Vec<DistanceConstraint>,
-    #[serde(default)]
     pub(crate) bend_constraints: Vec<BendConstraint>,
     /// Per-vertex coefficients, index-aligned with [`Self::particles`]. Shorter
     /// than the particle list (empty, by default) leaves the remaining vertices

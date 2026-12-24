@@ -12,9 +12,9 @@ pub enum AtmosphereLight {
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct DirectionalLight3D {
-    #[serde(default)]
     pub(crate) atmosphere_light: AtmosphereLight,
     pub(crate) color: Vec3,
     /// Illuminance in lux.
@@ -143,6 +143,7 @@ impl DirectionalLight3D {
 
 /// Point light component. Emits light in all directions from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct PointLight3D {
     pub(crate) color: Vec3,
@@ -274,6 +275,7 @@ impl PointLight3D {
 
 /// Spot light component. Emits light in a cone from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct SpotLight {
     pub(crate) color: Vec3,

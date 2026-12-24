@@ -354,6 +354,10 @@ pub fn is_absolute_http_url(url: &str) -> bool {
 
 /// Default component type names mapped to their canonical descriptor keys.
 ///
+/// Every component an engine package registers has its row: a script names a
+/// component it requires by type name, and reaches the registration only
+/// through this table.
+///
 /// Single source of truth shared by the runtime node registry and C# binding
 /// generation (`dotnet/Acacia/Shared/ComponentDescriptorKeys.g.cs`).
 pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
@@ -373,6 +377,8 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("MeshRenderer", "acacia.render3d.MeshRenderer"),
     ("SkinnedMeshRenderer", "acacia.render3d.SkinnedMeshRenderer"),
     ("BillboardRenderer", "acacia.render3d.BillboardRenderer"),
+    ("TextRenderer", "acacia.render.TextRenderer"),
+    ("CameraRenderOverrides", "acacia.render.CameraRenderOverrides"),
     ("Decal", "acacia.render3d.Decal"),
     // The parent of the CPU and GPU particle systems of a dimension.
     ("ParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
@@ -384,11 +390,26 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("DirectionalLight3D", "acacia.render3d.DirectionalLight3D"),
     ("PointLight3D", "acacia.render3d.PointLight3D"),
     ("SpotLight", "acacia.render3d.SpotLight"),
+    ("RectLight", "acacia.render3d.RectLight"),
+    ("DiscLight", "acacia.render3d.DiscLight"),
+    ("ReflectionProbe", "acacia.render3d.ReflectionProbe"),
+    ("ProbeVolume", "acacia.render3d.ProbeVolume"),
     ("LineRenderer", "acacia.render3d.LineRenderer"),
     ("TrailRenderer", "acacia.render3d.TrailRenderer"),
     ("WaterSurface", "acacia.water.WaterSurface"),
     ("Buoyancy", "acacia.water.Buoyancy"),
     ("Animator3D", "acacia.animation.Animator3D"),
+    ("SkeletonRef", "acacia.animation.SkeletonRef"),
+    ("SkinRef", "acacia.animation.SkinRef"),
+    ("SkinningData", "acacia.animation.SkinningData"),
+    ("PoseOutput", "acacia.animation.PoseOutput"),
+    ("MorphTargetRef", "acacia.animation.MorphTargetRef"),
+    ("MorphWeights", "acacia.animation.MorphWeights"),
+    (
+        "TransformAnimationTarget3D",
+        "acacia.animation.TransformAnimationTarget3D",
+    ),
+    ("RagdollMapping", "acacia.animation.RagdollMapping"),
     ("Camera2D", "acacia.render2d.Camera2D"),
     ("SpriteRenderer", "acacia.render2d.SpriteRenderer"),
     ("SpriteAnimator", "acacia.animation.SpriteAnimator"),
@@ -396,8 +417,15 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("IsometricSort", "acacia.render2d.IsometricSort"),
     ("ParallaxLayer", "acacia.render2d.ParallaxLayer"),
     ("Tilemap2D", "acacia.render2d.Tilemap2D"),
+    ("TilemapAnimator", "acacia.render2d.TilemapAnimator"),
     ("Terrain2D", "acacia.terrain.Terrain2D"),
+    ("Terrain3D", "acacia.terrain.Terrain3D"),
+    ("TerrainStreamingSource", "acacia.terrain.TerrainStreamingSource"),
     ("Tilemap3D", "acacia.tilemap.Tilemap3D"),
+    ("Spline3D", "acacia.curve.Spline3D"),
+    ("Spline2D", "acacia.curve.Spline2D"),
+    ("Zone3D", "acacia.zone.Zone3D"),
+    ("Zone2D", "acacia.zone.Zone2D"),
     ("Cloth", "acacia.cloth.Cloth"),
     ("Atmosphere", "acacia.environment.Atmosphere"),
     ("SkyCubemap", "acacia.environment.SkyCubemap"),
@@ -417,10 +445,16 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("AudioListener3D", "acacia.audio.AudioListener3D"),
     ("AudioSource2D", "acacia.audio.AudioSource2D"),
     ("AudioListener2D", "acacia.audio.AudioListener2D"),
+    ("AudioRoom", "acacia.audio.AudioRoom"),
+    ("AudioPortal", "acacia.audio.AudioPortal"),
+    ("AudioSurface", "acacia.audio.AudioSurface"),
+    ("MultiPositionEmitter", "acacia.audio.MultiPositionEmitter"),
     ("UICanvas", "acacia.ui.Canvas"),
     ("NavMeshAgent3D", "acacia.navigation3d.NavMeshAgent3D"),
     ("NavMeshSurface3D", "acacia.navigation3d.NavMeshSurface3D"),
     ("NavMeshObstacle3D", "acacia.navigation3d.NavMeshObstacle3D"),
+    ("NavMeshAreaModifier", "acacia.navigation3d.NavMeshAreaModifier"),
+    ("OffMeshLink", "acacia.navigation3d.OffMeshLink"),
     ("NavMeshAgent2D", "acacia.navigation2d.NavMeshAgent2D"),
     ("NavMeshSurface2D", "acacia.navigation2d.NavMeshSurface2D"),
     ("NavMeshObstacle2D", "acacia.navigation2d.NavMeshObstacle2D"),

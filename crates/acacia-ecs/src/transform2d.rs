@@ -19,6 +19,7 @@ use crate::world::World;
 
 /// Parent-relative 2D transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 pub struct Transform2D {
     pub(crate) position: Vec2,
     /// Rotation in radians. C# bindings expose this as degrees.
@@ -118,6 +119,7 @@ impl Default for Transform2D {
 
 /// World-space 2D transform, computed by the engine. Never written by gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 pub struct WorldTransform2D {
     pub(crate) position: Vec2,
     pub(crate) rotation: f32,

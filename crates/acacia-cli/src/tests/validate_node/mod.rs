@@ -84,7 +84,7 @@ fn check_args(path: Option<PathBuf>, project: PathBuf) -> crate::check::CheckArg
     }
 }
 
-fn directional_light_missing_casts_shadows() -> String {
+fn directional_light_with_text_casts_shadows() -> String {
     format!(
         r#"[node_file]
 id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
@@ -106,6 +106,7 @@ scale = [1.0, 1.0, 1.0]
 atmosphere_light = "None"
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
+casts_shadows = "yes"
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
@@ -147,7 +148,7 @@ __acacia = {{ enabled = true }}
 
 #[cfg(all(feature = "build", feature = "acacia-rendering3d"))]
 #[test]
-fn check_rejects_directional_light_missing_casts_shadows_across_modes() {
+fn check_rejects_directional_light_with_text_casts_shadows_across_modes() {
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path();
     std::fs::write(
@@ -158,10 +159,10 @@ fn check_rejects_directional_light_missing_casts_shadows_across_modes() {
     let worlds_dir = project.join("assets/worlds");
     std::fs::create_dir_all(&worlds_dir).unwrap();
     let world_path = worlds_dir.join("main.acacia");
-    std::fs::write(&world_path, directional_light_missing_casts_shadows()).unwrap();
+    std::fs::write(&world_path, directional_light_with_text_casts_shadows()).unwrap();
 
     let expected_runtime_error = "component deserialization error: \
-        acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`";
+        acacia_light3d::components::DirectionalLight3D: invalid type: string \"yes\", expected a boolean";
 
     let CliError::ValidationIssues { issues } =
         cmd_validate_node(&world_path, Some("assets/worlds/main.acacia")).unwrap_err()
@@ -220,7 +221,7 @@ fn check_accepts_valid_current_shape_directional_light_across_modes() {
 fn check_rejects_directional_light_when_package_not_linked() {
     let directory = tempfile::tempdir().unwrap();
     let world_path = directory.path().join("main.acacia");
-    std::fs::write(&world_path, directional_light_missing_casts_shadows()).unwrap();
+    std::fs::write(&world_path, directional_light_with_text_casts_shadows()).unwrap();
 
     let CliError::ValidationIssues { issues } =
         cmd_validate_node(&world_path, Some("assets/worlds/main.acacia")).unwrap_err()

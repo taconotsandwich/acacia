@@ -377,3 +377,75 @@ fn add_default_component_adds_the_defaults_and_refuses_a_group() {
     assert!(has_component_by_key(&world, entity, "acacia.test.Motor"));
     assert!(has_component_by_key(&world, entity, "acacia.test.Drive"));
 }
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn the_node_components_are_added_at_their_own_defaults() {
+    use acacia_ecs::layers::RenderLayers;
+    use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+
+    let mut world = World::new();
+    crate::plugin::ensure_node_runtime(&mut world);
+    let mut added = |key: &str| {
+        let entity = world.spawn();
+        add_default_component(&mut world, entity, key).unwrap();
+        entity
+    };
+    let flat = added("acacia.core.Transform2D");
+    let flat_world = added("acacia.core.WorldTransform2D");
+    let spatial = added("acacia.core.Transform3D");
+    let spatial_world = added("acacia.core.WorldTransform3D");
+    let layers = added("acacia.core.RenderLayers");
+
+    assert_eq!(
+        *world.get_component::<Transform2D>(flat).unwrap(),
+        Transform2D::default()
+    );
+    assert_eq!(
+        *world.get_component::<WorldTransform2D>(flat_world).unwrap(),
+        WorldTransform2D::default()
+    );
+    assert_eq!(
+        *world.get_component::<Transform3D>(spatial).unwrap(),
+        Transform3D::default()
+    );
+    assert_eq!(
+        *world.get_component::<WorldTransform3D>(spatial_world).unwrap(),
+        WorldTransform3D::default()
+    );
+    assert_eq!(
+        *world.get_component::<RenderLayers>(layers).unwrap(),
+        RenderLayers::default()
+    );
+}
+
+#[test]
+fn a_render_layers_mask_that_is_no_u32_is_refused() {
+    let mut world = World::new();
+    crate::plugin::ensure_node_runtime(&mut world);
+    let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let descriptor = registry.get_by_name("RenderLayers").unwrap();
+    let mut decode = |mask: acacia_binary::Value| {
+        let entity = world.spawn();
+        let mut table = acacia_binary::Table::new();
+        table.insert("mask".to_string(), mask);
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+            .map(|()| {
+                world
+                    .get_component::<acacia_ecs::layers::RenderLayers>(entity)
+                    .unwrap()
+                    .0
+            })
+            .map_err(|error| error.to_string())
+    };
+
+    assert_eq!(decode(acacia_binary::Value::Integer(i64::from(u32::MAX))), Ok(u32::MAX));
+    for (mask, reason) in [
+        (acacia_binary::Value::Integer(-1), "must fit in u32"),
+        (acacia_binary::Value::Integer(1 << 32), "must fit in u32"),
+        (acacia_binary::Value::Boolean(true), "must be an integer"),
+    ] {
+        let error = decode(mask).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
+}

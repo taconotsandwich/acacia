@@ -421,6 +421,7 @@ scale = [1.0, 1.0, 1.0]
 atmosphere_light = "None"
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
+casts_shadows = "yes"
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
@@ -437,7 +438,7 @@ shadow_resolution = 1024
     assert!(
         stderr.contains(
             "component deserialization error: \
-             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
+             acacia_light3d::components::DirectionalLight3D: invalid type: string \"yes\", expected a boolean"
         ),
         "stderr: {stderr}"
     );

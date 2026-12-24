@@ -241,6 +241,7 @@ impl MeshRenderer {
 
 /// Renders a single camera-facing quad at the owning entity's world transform.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct BillboardRenderer {
     pub(crate) material: MaterialId,

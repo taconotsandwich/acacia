@@ -16,6 +16,7 @@ use crate::obstacle::ObstacleShape3D;
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshSurface3D {
     /// Which agent types this surface contributes to. Empty = all.
@@ -81,6 +82,7 @@ impl Default for NavMeshSurface3D {
 /// (`state`, `on_off_mesh_link`, `current_off_mesh_link`,
 /// `last_tiled_generation`) are managed by the agent system and not serialized.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshAgent3D {
     /// Agent type this agent uses for pathfinding.
@@ -370,6 +372,7 @@ impl NavMeshAgent3D {
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is
 /// debounced by `carve_move_threshold` to avoid per-frame re-triangulation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshObstacle3D {
     /// Obstacle shape for carving.
@@ -434,6 +437,7 @@ impl Default for NavMeshObstacle3D {
 
 /// Apply an area type override to a volume of the navmesh at bake time.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 pub struct NavMeshAreaModifier {
     /// Area index applied to navmesh polygons that fall inside the volume.
     pub area: u8,

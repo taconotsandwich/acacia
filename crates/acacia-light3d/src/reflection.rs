@@ -25,6 +25,7 @@ pub enum ReflectionProbeInfluence {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct ReflectionProbe {
     pub(crate) mode: ReflectionProbeMode,

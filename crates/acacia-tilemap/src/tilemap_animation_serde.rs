@@ -4,7 +4,7 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
-use acacia_render2d::serde_helpers::field_error;
+use acacia_render2d::serde_helpers::{field_error, parse_asset_id_field};
 
 use crate::{TilemapAnimationClip, TilemapAnimator};
 
@@ -39,16 +39,20 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
         if let Some(unknown) = table.keys().find(|key| !FIELDS.contains(&key.as_str())) {
             return Err(component_error(format!("unknown field '{unknown}'")));
         }
-        let clip_id = required_asset_id(table, "Clip")?;
-        let speed = required_speed(table)?;
-        let autoplay = required_bool(table, "Autoplay")?;
+        let clip_id = parse_asset_id_field(SCHEMA_NAME, table, "Clip", AssetId::NIL)?;
+        let speed = table.get("Speed").map(parse_speed).transpose()?;
+        let autoplay = table.get("Autoplay").map(parse_autoplay).transpose()?;
         let clip = match world.get_resource::<acacia_loader::AssetServer>() {
             Some(server) if clip_id != AssetId::NIL => server.load::<TilemapAnimationClip>(clip_id),
             _ => Handle::<TilemapAnimationClip>::new(clip_id),
         };
         let mut animator = TilemapAnimator::new(clip);
-        animator.set_speed(speed);
-        animator.set_autoplay(autoplay);
+        if let Some(speed) = speed {
+            animator.set_speed(speed);
+        }
+        if let Some(autoplay) = autoplay {
+            animator.set_autoplay(autoplay);
+        }
         world.add_component(entity, animator);
         Ok(())
     });
@@ -98,21 +102,7 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
     registry.register_custom(descriptor);
 }
 
-fn required_asset_id(table: &acacia_binary::Table, field: &str) -> Result<AssetId, NodeError> {
-    let value = table
-        .get(field)
-        .ok_or_else(|| field_error(SCHEMA_NAME, field, "is required"))?;
-    let text = value
-        .as_str()
-        .ok_or_else(|| field_error(SCHEMA_NAME, field, "must be an asset id string"))?;
-    text.parse()
-        .map_err(|error| field_error(SCHEMA_NAME, field, format!("is invalid: {error}")))
-}
-
-fn required_speed(table: &acacia_binary::Table) -> Result<f32, NodeError> {
-    let value = table
-        .get("Speed")
-        .ok_or_else(|| field_error(SCHEMA_NAME, "Speed", "is required"))?;
+fn parse_speed(value: &acacia_binary::Value) -> Result<f32, NodeError> {
     let speed = value
         .as_float()
         .map(|value| value as f32)
@@ -124,12 +114,10 @@ fn required_speed(table: &acacia_binary::Table) -> Result<f32, NodeError> {
     Ok(speed)
 }
 
-fn required_bool(table: &acacia_binary::Table, field: &str) -> Result<bool, NodeError> {
-    table
-        .get(field)
-        .ok_or_else(|| field_error(SCHEMA_NAME, field, "is required"))?
+fn parse_autoplay(value: &acacia_binary::Value) -> Result<bool, NodeError> {
+    value
         .as_bool()
-        .ok_or_else(|| field_error(SCHEMA_NAME, field, "must be a boolean"))
+        .ok_or_else(|| field_error(SCHEMA_NAME, "Autoplay", "must be a boolean"))
 }
 
 fn component_error(message: impl Into<String>) -> NodeError {

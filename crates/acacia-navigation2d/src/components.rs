@@ -12,6 +12,7 @@ use crate::NavPath2D;
 
 /// A local-space outline for baking an XY navmesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshSurface2D {
     /// Which agent types this surface contributes to. Empty means all.
@@ -91,6 +92,7 @@ impl Default for NavMeshSurface2D {
 /// 2D path-following agent. Public APIs use XY coordinates; internally the
 /// query maps them to the navigation XZ plane.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshAgent2D {
     pub(crate) agent_type_id: NavAgentTypeId,
@@ -324,6 +326,7 @@ impl Default for ObstacleShape2D {
 
 /// A local-space obstacle for XY navigation and avoidance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[serde(default)]
 #[component(enableable)]
 pub struct NavMeshObstacle2D {
     pub(crate) shape: ObstacleShape2D,

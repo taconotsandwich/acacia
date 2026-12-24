@@ -3,7 +3,7 @@
 // time naming the runtime error, the file, and the node.
 
 #[cfg(feature = "acacia-core")]
-fn directional_light_missing_casts_shadows_world() -> String {
+fn directional_light_with_text_casts_shadows_world() -> String {
     format!(
         r#"[node_file]
 id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
@@ -25,6 +25,7 @@ scale = [1.0, 1.0, 1.0]
 atmosphere_light = "None"
 color = [1.0, 1.0, 1.0]
 intensity = 100000.0
+casts_shadows = "yes"
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
@@ -66,7 +67,7 @@ __acacia = {{ enabled = true }}
 
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
-fn pack_rejects_directional_light_missing_casts_shadows() {
+fn pack_rejects_directional_light_with_text_casts_shadows() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
@@ -83,7 +84,7 @@ enabled = ["acacia-rendering3d"]
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        directional_light_missing_casts_shadows_world(),
+        directional_light_with_text_casts_shadows_world(),
     )
     .unwrap();
 
@@ -96,7 +97,7 @@ enabled = ["acacia-rendering3d"]
     )
     .unwrap();
     let error = step_pack_nodes(&ctx)
-        .expect_err("a DirectionalLight3D missing casts_shadows must fail packing");
+        .expect_err("a DirectionalLight3D with text for casts_shadows must fail packing");
     let BuildError::Assets(inner) = error else {
         panic!("expected Assets error, got: {error:?}");
     };
@@ -109,7 +110,7 @@ enabled = ["acacia-rendering3d"]
             issue.contains("Directional Light")
                 && issue.contains(
                     "component deserialization error: \
-                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                     acacia_light3d::components::DirectionalLight3D: invalid type: string \"yes\", expected a boolean",
                 )
         }),
         "must report the runtime deserialization error and node: {issues:?}"
@@ -157,7 +158,7 @@ enabled = ["acacia-rendering3d"]
 
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
-fn pack_rejects_already_canonical_directional_light_missing_casts_shadows() {
+fn pack_rejects_already_canonical_directional_light_with_text_casts_shadows() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
@@ -174,7 +175,7 @@ enabled = ["acacia-rendering3d"]
     .unwrap();
 
     let authoring = acacia_import::authoring_components();
-    let parsed = acacia_node::parse_node_file(&directional_light_missing_casts_shadows_world()).unwrap();
+    let parsed = acacia_node::parse_node_file(&directional_light_with_text_casts_shadows_world()).unwrap();
     let (canonical, issues) = acacia_node::canonicalize_node_components(&parsed, authoring.registry());
     assert!(issues.is_empty(), "fixture canonicalizes before decoding: {issues:?}");
     acacia_node::write_node_file(&project_dir.join("assets/worlds/main.acacia"), &canonical).unwrap();
@@ -201,7 +202,7 @@ enabled = ["acacia-rendering3d"]
             issue.contains("Directional Light")
                 && issue.contains(
                     "component deserialization error: \
-                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                     acacia_light3d::components::DirectionalLight3D: invalid type: string \"yes\", expected a boolean",
                 )
         }),
         "must report the runtime deserialization error and node: {issues:?}"
@@ -227,7 +228,7 @@ enabled = []
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        directional_light_missing_casts_shadows_world(),
+        directional_light_with_text_casts_shadows_world(),
     )
     .unwrap();
 
