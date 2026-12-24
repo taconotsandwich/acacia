@@ -2396,6 +2396,7 @@ files = [
   "Window/CursorMode.cs",
   "Window/PresentMode.cs",
   "Window/Window.cs",
+  "Window/Window.Clipboard.cs",
   "Window/WindowDescriptor.cs",
   "Window/WindowId.cs",
   "Window/WindowSize.cs",
@@ -4007,6 +4008,7 @@ files = [
 requirements = [["acacia-window"]]
 files = [
   "AppRuntimeApiValidationTests.cs",
+  "WindowClipboardNativeTests.cs",
   "WindowNativeTests.cs",
   "WindowSizingTests.cs",
 ]

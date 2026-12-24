@@ -4,7 +4,7 @@ using static Acacia.Engine.NativeErrors;
 namespace Acacia.Engine.Window;
 
 /// <summary>Runtime native window.</summary>
-public sealed class Window
+public sealed partial class Window
 {
     /// <summary>The main runtime window.</summary>
     public static Window Main { get; } = new(WindowId.Primary);
