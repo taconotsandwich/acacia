@@ -3,7 +3,8 @@
 //! Scripts reach mounted UI documents through world-exclusive
 //! `ScriptCtx::ui_document(canvas)` rather than declared ECS resources or event
 //! streams, so internal UI store types and legacy presentation resource names
-//! do not resolve through the declared access registries.
+//! do not resolve through the declared access registries. The reader's media
+//! preferences are a service, which a script declares like any other.
 
 use crate::rust_scripts::wiring;
 
@@ -24,6 +25,14 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
 
 #[cfg(feature = "acacia-ui")]
 #[test]
+fn the_media_preferences_resolve_by_name() {
+    let resources = wiring::build_resource_access_registry();
+
+    assert!(resources.resolve("UIMediaPreferences").is_some());
+}
+
+#[cfg(feature = "acacia-ui")]
+#[test]
 fn ui_action_event_is_not_exposed_as_an_ecs_event() {
     let events = wiring::build_event_access_registry();
     assert!(events.resolve("UIActionEvent").is_none());
@@ -38,5 +47,6 @@ fn without_the_ui_package_ui_names_do_not_resolve() {
     assert!(resources.resolve("UIDocumentStore").is_none());
     assert!(resources.resolve("UIPresentationCommands").is_none());
     assert!(resources.resolve("UIPresentationSnapshot").is_none());
+    assert!(resources.resolve("UIMediaPreferences").is_none());
     assert!(events.resolve("UIActionEvent").is_none());
 }

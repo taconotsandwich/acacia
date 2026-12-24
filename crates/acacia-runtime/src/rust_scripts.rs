@@ -501,6 +501,10 @@ mod wiring {
             resources.register::<acacia_window::WindowCommands>();
             resources.register::<acacia_window::PointerCapabilities>();
         }
+        // The reader's UI text scale and reduced motion, which a game's
+        // options menu reads and sets.
+        #[cfg(feature = "acacia-ui")]
+        resources.register::<acacia_ui_mount::UIMediaPreferences>();
         #[cfg(feature = "acacia-audio")]
         {
             resources.register::<acacia_audio::Audio>();

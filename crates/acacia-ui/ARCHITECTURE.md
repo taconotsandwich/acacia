@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | the re-exported UI surface |
-| `src/plugin.rs` | `UIPlugin`, `UIPluginWithOverlayTarget`, resources, loaders, schedule |
+| `src/plugin.rs` | `UIPlugin`, `UIPluginWithOverlayTarget`, resources, loaders, schedule; `UIMediaPreferences` takes the reader's system settings and the project's defaults before the frame context each frame |
 | `src/node_descriptors.rs` | `register_ui_canvas_descriptor` |
 | `src/inspection.rs` | `UIInspectionProvider`, `ui_inspection_provider` |
 | `src/scene_assets.rs` | asset references a scene's UI components carry |

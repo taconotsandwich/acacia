@@ -14,8 +14,8 @@ use acacia_tween::TweenPlugin;
 use acacia_ui::UIPlugin;
 use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore, UIWorldViews,
-    systems::UIMediaPreferences,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore,
+    UIMediaPreferences, UIWorldViews,
 };
 use acacia_ui_style::LengthPercentageAuto as Auto;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -214,10 +214,10 @@ impl UIAppHarness {
     }
 
     pub(super) fn set_reduced_motion(&mut self, reduced: bool) {
-        self.app.world.insert_resource(UIMediaPreferences {
-            reduced_motion: reduced,
-            ..Default::default()
-        });
+        self.app
+            .world
+            .resource_mut::<UIMediaPreferences>()
+            .set_reduced_motion(reduced);
     }
 }
 

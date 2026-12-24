@@ -9821,6 +9821,7 @@ acacia-ui	Acacia.Engine	enum	UIDrawKind			script
 acacia-ui	Acacia.Engine	enum	UIFillRule			script
 acacia-ui	Acacia.Engine	enum	UIFocusDirection			script
 acacia-ui	Acacia.Engine	enum	UILengthPercentageUnit			script
+acacia-ui	Acacia.Engine	enum	UIMediaPreferencesError			script
 acacia-ui	Acacia.Engine	enum	UIPointerButton			script
 acacia-ui	Acacia.Engine	enum	UIPointerType			script
 acacia-ui	Acacia.Engine	enum	UIPopupReason			script
@@ -10129,6 +10130,12 @@ acacia-ui	Acacia.Engine	method	UILengthPercentage	to_value_length	self|fallible	
 acacia-ui	Acacia.Engine	method	UILengthPercentageUnit	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UILengthPercentageUnit	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIListenerId	value	self	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	reduced_motion	self	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	reset_reduced_motion	self	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	reset_text_scale	self	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	set_reduced_motion	self	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	set_text_scale	self|fallible	script
+acacia-ui	Acacia.Engine	method	UIMediaPreferences	text_scale	self	script
 acacia-ui	Acacia.Engine	method	UIPointerButton	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIPointerButton	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIPointerButtons	bits	self	script
@@ -10190,6 +10197,7 @@ acacia-ui	Acacia.Engine	struct	UILengthPercentage		pub_fields=value,unit	script
 acacia-ui	Acacia.Engine	struct	UIListener			script
 acacia-ui	Acacia.Engine	struct	UIListenerId			script
 acacia-ui	Acacia.Engine	struct	UIListenerOptions		pub_fields=capture,passive,once	script
+acacia-ui	Acacia.Engine	struct	UIMediaPreferences			script
 acacia-ui	Acacia.Engine	struct	UIPointerButtons			script
 acacia-ui	Acacia.Engine	struct	UIPointerFacts		pub_fields=pointer,pointer_type,button,buttons,window_x,window_y,delta_x,delta_y,pressure,click_count	script
 acacia-ui	Acacia.Engine	struct	UIPointerId			script
@@ -10250,6 +10258,7 @@ acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Vh	unit	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Vmax	unit	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Vmin	unit	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Vw	unit	script
+acacia-ui	Acacia.Engine	variant	UIMediaPreferencesError	TextScaleOutOfRange	unit	script
 acacia-ui	Acacia.Engine	variant	UIPointerButton	Auxiliary	unit	script
 acacia-ui	Acacia.Engine	variant	UIPointerButton	Back	unit	script
 acacia-ui	Acacia.Engine	variant	UIPointerButton	Forward	unit	script
@@ -10699,6 +10708,7 @@ acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
+acacia-ui-mount	Acacia.Engine	enum	UIMediaPreferencesError			script
 acacia-ui-mount	Acacia.Engine	field	CheckVisibilityOptions	visibility_property		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	bounds		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	data		script
@@ -10856,6 +10866,12 @@ acacia-ui-mount	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	path	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	rect	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	text	assoc	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	reduced_motion	self	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	reset_reduced_motion	self	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	reset_text_scale	self	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	set_reduced_motion	self	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	set_text_scale	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	text_scale	self	script
 acacia-ui-mount	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
@@ -10864,6 +10880,7 @@ acacia-ui-mount	Acacia.Engine	struct	Element			script
 acacia-ui-mount	Acacia.Engine	struct	UICanvas			script
 acacia-ui-mount	Acacia.Engine	struct	UICanvasMount			script
 acacia-ui-mount	Acacia.Engine	struct	UIDrawItem		pub_fields=kind,fill_rule,bounds,fill,stroke,stroke_width,font_size,data	script
+acacia-ui-mount	Acacia.Engine	struct	UIMediaPreferences			script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPhysicalSize	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPixelSize	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ScaleWithScreenSize	unit	script
@@ -10873,6 +10890,7 @@ acacia-ui-mount	Acacia.Engine	variant	CanvasScreenMatchMode	Shrink	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceCamera	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceOverlay	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	WorldSpace	unit	script
+acacia-ui-mount	Acacia.Engine	variant	UIMediaPreferencesError	TextScaleOutOfRange	unit	script
 acacia-value	Acacia.Engine	const	ValueShape	ALL		script
 acacia-value	Acacia.Engine	data_enum	Value			script
 acacia-value	Acacia.Engine	enum	LengthUnit			script

@@ -73,12 +73,11 @@ pub use acacia_ui_style::{
 };
 pub use plugin::UIPlugin;
 pub use {
-    acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
+    acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture, acacia_ui_mount::UIMediaPreferences,
     acacia_ui_mount::systems::focus::UIFocusModality, acacia_ui_mount::systems::focus::UIFocusScopeFrame,
     acacia_ui_mount::systems::focus::UIFocusScopeKind, acacia_ui_mount::systems::hit_test::canvas_position_from_window,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_at,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window,
-    acacia_ui_mount::systems::style::UIMediaPreferences,
 };
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ pub mod engine;
 pub mod extension;
 pub mod geometry_cache;
 pub mod inspection;
+mod media_preferences;
 pub mod motion;
 pub mod mounted;
 pub mod packages;
@@ -65,6 +66,7 @@ pub use extension::{
     UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,
     UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
+pub use media_preferences::{UIMediaPreferences, UIMediaPreferencesError, ui_media_preferences_system};
 pub use mounted::compiled::UIDeclarations;
 pub use mounted::{
     MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord, UIDocumentStore, UISelectionKey,
@@ -93,8 +95,8 @@ pub use semantics::{
     UISemanticActions, UISemanticNode, UISemanticRole, UISemanticState, UISemanticTree, UISemanticValue,
 };
 pub use systems::{
-    UIFocusModality, UIFocusScopeFrame, UIFocusScopeKind, UIMediaPreferences, canvas_position_from_window,
-    hit_test_canvas_at, hit_test_canvas_from_window,
+    UIFocusModality, UIFocusScopeFrame, UIFocusScopeKind, canvas_position_from_window, hit_test_canvas_at,
+    hit_test_canvas_from_window,
 };
 #[cfg(any(test, feature = "test-support"))]
 #[path = "tests/test_support/mod.rs"]
