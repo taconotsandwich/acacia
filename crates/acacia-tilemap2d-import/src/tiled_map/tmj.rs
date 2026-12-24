@@ -4,8 +4,8 @@ use crate::tiled_object::json::{parse_object, parse_properties};
 use crate::tiled_tileset::from_tsj_value;
 
 use super::common::{
-    decode_base64_tile_data, parse_orientation, parse_render_order, parse_tiled_color, req_u32,
-    required_v1_json_version,
+    decode_base64_tile_data, parse_orientation, parse_render_order, parse_stagger_axis, parse_stagger_index,
+    parse_tiled_color, req_u32, required_v1_json_version,
 };
 use super::{Layer, ObjectLayer, TileLayer, TiledMap, TiledParseError, TilesetRef};
 
@@ -27,6 +27,12 @@ fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
     let height = req_u32(v, "height")?;
     let tile_width = req_u32(v, "tilewidth")?;
     let tile_height = req_u32(v, "tileheight")?;
+    let stagger_axis = parse_stagger_axis(&optional_string(v, "staggeraxis", "y", "map.staggeraxis")?)?;
+    let stagger_index = parse_stagger_index(&optional_string(v, "staggerindex", "odd", "map.staggerindex")?)?;
+    let hex_side_length = match v.get("hexsidelength") {
+        Some(_) => req_u32(v, "hexsidelength")?,
+        None => 0,
+    };
     let infinite = optional_bool(v, "infinite", false, "map.infinite")?;
 
     let mut tilesets = Vec::new();
@@ -63,6 +69,9 @@ fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
         height,
         tile_width,
         tile_height,
+        stagger_axis,
+        stagger_index,
+        hex_side_length,
         infinite,
         tilesets,
         layers,

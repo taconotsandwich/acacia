@@ -53,11 +53,15 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. Only orthogonal and isometric maps import. Infinite maps, hidden or
-   translucent layers, hidden objects, the hexagonal rotation flag, flipped
-   tile objects and non-circular ellipses fail the import.
-2. Orthogonal rows are reversed for the engine's +Y-up grid; isometric
-   rows keep their order, as the runtime projection maps rows down-screen.
+1. Orthogonal, isometric, staggered and hexagonal maps import, each to
+   the `TilemapProjection` of its name; `staggeraxis`, `staggerindex` and
+   `hexsidelength` land on the `Tilemap2D`, with Tiled's defaults when
+   absent. Infinite maps, hidden or translucent layers, hidden objects,
+   the hexagonal 120-degree rotation flag, which `TileCell2D` cannot hold,
+   flipped tile objects and non-circular ellipses fail the import.
+2. Orthogonal rows are reversed for the engine's +Y-up grid; isometric,
+   staggered and hexagonal rows keep their order, as those projections map
+   rows down-screen, so the stagger index keeps naming the same rows.
 3. Every GID in a tile layer must resolve to a tileset, or the import
    fails.
 4. Node and subasset ids derive from the source asset id and fixed
@@ -81,9 +85,10 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Testing
 
 - `src/tests/` has a module per source module: Tiled parsing and
-  validation, embedded, external and multiple tilesets, object layers,
-  projection rows, layer tint, reimport stability, tileset settings and
-  slicing.
+  validation and the stagger fields, embedded, external and multiple
+  tilesets, object layers, projection rows and stagger on both axes and
+  indices, layer tint, also on a hexagonal map, reimport stability,
+  tileset settings and slicing.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
   its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
   the emitted version against `acacia_node::NODE_FILE_FORMAT`.
