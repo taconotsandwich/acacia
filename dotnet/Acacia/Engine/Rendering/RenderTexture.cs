@@ -59,6 +59,13 @@ public sealed class RenderTexture : IDisposable
         }
     }
 
+    /// <summary>
+    /// The native handle, kept after <see cref="Release"/> so a
+    /// <see cref="TextureRef"/> made from a released texture names a stale entry
+    /// rather than nothing.
+    /// </summary>
+    internal ulong LastHandle => _handle;
+
     internal static RenderTexture WrapBorrowed(ulong handle)
     {
         return new RenderTexture(handle, ownsHandle: false);
@@ -152,7 +159,6 @@ public sealed class RenderTexture : IDisposable
             {
                 NativeMethods.acacia_render_texture_destroy(_handle);
             }
-            _handle = 0;
             _disposed = true;
         }
     }

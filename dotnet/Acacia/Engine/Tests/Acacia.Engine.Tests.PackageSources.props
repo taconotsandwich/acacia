@@ -686,6 +686,7 @@
     <Compile Include="SourceGeneratorTests.TreeScriptRoots.cs" />
     <Compile Include="TextRendererApiTests.cs" />
     <Compile Include="TextureFromImageTests.cs" />
+    <Compile Include="TextureRefTests.cs" />
     <Compile Include="TreeLeafSet.cs" />
     <Compile Include="TreeSerializerTests.cs" />
   </ItemGroup>

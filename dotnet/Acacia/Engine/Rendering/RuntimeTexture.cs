@@ -106,6 +106,13 @@ public sealed class RuntimeTexture : IDisposable
         }
     }
 
+    /// <summary>
+    /// The native handle, kept after <see cref="Destroy"/> so a
+    /// <see cref="TextureRef"/> made from a destroyed texture names a stale entry
+    /// rather than nothing.
+    /// </summary>
+    internal ulong LastHandle => _handle;
+
     internal static RuntimeTexture WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>Width of the texture in pixels.</summary>
