@@ -1,5 +1,27 @@
+use std::{sync::atomic::AtomicUsize, task::Wake};
+
 use super::*;
 use crate::entry::{LogEntry, LogLevel, LogSource};
+
+#[derive(Default)]
+struct Wakes(AtomicUsize);
+
+impl Wakes {
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Wake for Wakes {
+    fn wake(self: Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+fn counting_waker() -> (Waker, Arc<Wakes>) {
+    let wakes = Arc::new(Wakes::default());
+    (Waker::from(wakes.clone()), wakes)
+}
 
 fn make_entry(msg: &str) -> LogEntry {
     LogEntry {
@@ -59,4 +81,76 @@ fn sender_is_clone() {
 
     let entries = rx.drain(10);
     assert_eq!(entries.len(), 2);
+}
+
+#[test]
+fn a_sent_entry_wakes_the_waker_once_until_a_drain() {
+    let (tx, rx) = LogCollector::channel();
+    let (waker, wakes) = counting_waker();
+    rx.set_waker(waker);
+    assert_eq!(wakes.count(), 0);
+    tx.send(make_entry("a"));
+    tx.send(make_entry("b"));
+    tx.send(make_entry("c"));
+    assert_eq!(wakes.count(), 1);
+
+    assert_eq!(rx.drain(10).len(), 3);
+    assert_eq!(wakes.count(), 1);
+    tx.send(make_entry("d"));
+    assert_eq!(wakes.count(), 2);
+}
+
+#[test]
+fn a_drain_that_leaves_entries_wakes_the_waker_for_them() {
+    let (tx, rx) = LogCollector::channel();
+    let (waker, wakes) = counting_waker();
+    rx.set_waker(waker);
+    for message in ["a", "b", "c", "d"] {
+        tx.send(make_entry(message));
+    }
+    assert_eq!(rx.drain(2).len(), 2);
+    assert_eq!(wakes.count(), 2);
+    assert_eq!(rx.drain(2).len(), 2);
+    assert_eq!(wakes.count(), 2, "a drain that takes every entry wakes no one");
+}
+
+#[test]
+fn a_waker_set_while_entries_wait_is_woken_for_them() {
+    let (tx, rx) = LogCollector::channel();
+    let (idle, idle_wakes) = counting_waker();
+    rx.set_waker(idle);
+    assert_eq!(idle_wakes.count(), 0, "nothing waits in an empty channel");
+
+    tx.send(make_entry("a"));
+    assert_eq!(idle_wakes.count(), 1);
+    let (later, later_wakes) = counting_waker();
+    rx.set_waker(later);
+    assert_eq!(later_wakes.count(), 1);
+
+    assert_eq!(rx.drain(10).len(), 1);
+    tx.send(make_entry("b"));
+    assert_eq!(later_wakes.count(), 2);
+    assert_eq!(idle_wakes.count(), 1, "the waker set later replaced the first");
+}
+
+#[test]
+fn every_clone_of_the_sender_wakes_the_waker() {
+    let (tx, rx) = LogCollector::channel();
+    let (waker, wakes) = counting_waker();
+    rx.set_waker(waker);
+    tx.clone().send(make_entry("from a clone"));
+    assert_eq!(wakes.count(), 1);
+    assert_eq!(rx.drain(10).len(), 1);
+    tx.send(make_entry("from the first"));
+    assert_eq!(wakes.count(), 2);
+}
+
+#[test]
+fn an_entry_sent_after_the_receiver_is_gone_wakes_no_one() {
+    let (tx, rx) = LogCollector::channel();
+    let (waker, wakes) = counting_waker();
+    rx.set_waker(waker);
+    drop(rx);
+    tx.send(make_entry("unheard"));
+    assert_eq!(wakes.count(), 0);
 }

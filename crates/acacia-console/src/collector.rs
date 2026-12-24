@@ -1,27 +1,68 @@
+use std::{
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    task::Waker,
+};
+
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
 use crate::entry::LogEntry;
+
+/// Who hears that entries wait in the channel. Both halves share it.
+#[derive(Default)]
+struct Listener {
+    waker: Mutex<Option<Waker>>,
+    // Every write is a swap. A swap reads the write before it, so a drain
+    // that clears the flag comes after the send whose telling it clears, and
+    // takes that entry.
+    told: AtomicBool,
+}
+
+impl Listener {
+    /// Wake the waker, unless it was told since the last drain.
+    fn tell(&self) {
+        if self.told.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let waker = self.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+
+    /// Have the next entry that waits told again.
+    fn forget(&self) {
+        self.told.swap(false, Ordering::SeqCst);
+    }
+}
 
 /// Sending half of the log collector channel. Clone-able, Send + Sync.
 #[derive(Clone)]
 pub struct LogCollectorSender {
     tx: Sender<LogEntry>,
+    listener: Arc<Listener>,
 }
 
 impl LogCollectorSender {
     pub fn send(&self, entry: LogEntry) {
-        let _ = self.tx.send(entry);
+        if self.tx.send(entry).is_ok() {
+            self.listener.tell();
+        }
     }
 }
 
 /// Receiving half of the log collector channel.
 pub struct LogCollectorReceiver {
     rx: Receiver<LogEntry>,
+    listener: Arc<Listener>,
 }
 
 impl LogCollectorReceiver {
     /// Drain up to `max` entries from the channel. Returns entries drained.
     pub fn drain(&self, max: usize) -> Vec<LogEntry> {
+        self.listener.forget();
         let mut entries = Vec::new();
         for _ in 0..max {
             match self.rx.try_recv() {
@@ -29,7 +70,23 @@ impl LogCollectorReceiver {
                 Err(_) => break,
             }
         }
+        self.tell_of_waiting();
         entries
+    }
+
+    /// Wake `waker` when entries wait to be drained, so its owner can sleep
+    /// instead of draining on a timer. It is woken once for what waits, and
+    /// again after a drain for the entries that drain left or that came since.
+    pub fn set_waker(&self, waker: Waker) {
+        *self.listener.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
+        self.listener.forget();
+        self.tell_of_waiting();
+    }
+
+    fn tell_of_waiting(&self) {
+        if !self.rx.is_empty() {
+            self.listener.tell();
+        }
     }
 
     /// Return the number of messages currently pending in the channel.
@@ -46,14 +103,21 @@ impl LogCollectorReceiver {
     }
 }
 
-/// A lock-free MPSC log collector channel.
+/// An unbounded MPSC log collector channel.
 pub struct LogCollector;
 
 impl LogCollector {
     /// Create a new sender/receiver pair.
     pub fn channel() -> (LogCollectorSender, LogCollectorReceiver) {
         let (tx, rx) = unbounded();
-        (LogCollectorSender { tx }, LogCollectorReceiver { rx })
+        let listener = Arc::new(Listener::default());
+        (
+            LogCollectorSender {
+                tx,
+                listener: listener.clone(),
+            },
+            LogCollectorReceiver { rx, listener },
+        )
     }
 }
 
