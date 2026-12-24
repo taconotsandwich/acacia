@@ -24,6 +24,12 @@
 //! Tiled's horizontal, vertical, and diagonal GID flags are retained in each
 //! canonical `TileCell2D`. The hexagonal-map-only 120-degree rotation flag is
 //! rejected alongside hexagonal projection.
+//!
+//! # Tint
+//!
+//! A tile layer's `tintcolor` becomes the `Color` of each Tilemap node it
+//! expands into; a layer without one leaves the field out, so it reads as
+//! white.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,7 +39,7 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, transforms::TransformData2D};
-use acacia_node::{NodeDimension, stable_component_payload, stable_node_uuid};
+use acacia_node::{DescriptorField, NodeDimension, stable_component_payload, stable_node_uuid};
 use acacia_tilemap::tilemap::TilemapProjection;
 
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
@@ -167,7 +173,10 @@ impl Importer for TiledMapImporter {
                             .to_string(),
                         ),
                     ),
-                ],
+                ]
+                .into_iter()
+                .chain(info.tint_color.map(|tint| ("Color", tint.to_color().encode_field())))
+                .collect::<Vec<_>>(),
             )
             .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 

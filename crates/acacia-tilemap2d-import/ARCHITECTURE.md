@@ -47,7 +47,9 @@ Package: `acacia-tilemap`. Zone: tooling.
    tileset pair that has cells, keeping Tiled's flip flags in `TileCell2D`.
 4. The primary output is a packed node file: a root, one `Tilemap2D` child
    per tile layer slice, and one child per object, with a `Collider2D` for
-   boxes, circles, polygons and polylines.
+   boxes, circles, polygons and polylines. A layer's `tintcolor`
+   (`#RRGGBB` or `#AARRGGBB`) is the `Color` of its slices; a layer
+   without one leaves the field out, so it reads as white.
 
 ## Invariants and decisions
 
@@ -80,7 +82,8 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 - `src/tests/` has a module per source module: Tiled parsing and
   validation, embedded, external and multiple tilesets, object layers,
-  projection rows, reimport stability, tileset settings and slicing.
+  projection rows, layer tint, reimport stability, tileset settings and
+  slicing.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
   its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
   the emitted version against `acacia_node::NODE_FILE_FORMAT`.

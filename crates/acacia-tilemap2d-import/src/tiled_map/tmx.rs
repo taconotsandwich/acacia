@@ -6,7 +6,9 @@ use quick_xml::{Reader, XmlVersion};
 use crate::tiled_object::xml::{parse_object, parse_object_empty, parse_properties, read_text_content, skip_element};
 use crate::tiled_tileset::from_tsx_element;
 
-use super::common::{decode_base64_tile_data, parse_orientation, parse_render_order, validate_v1_version};
+use super::common::{
+    decode_base64_tile_data, parse_orientation, parse_render_order, parse_tiled_color, validate_v1_version,
+};
 use super::{
     Layer, ObjectLayer, Orientation, PropertyValue, RenderOrder, TileLayer, TiledMap, TiledObject, TiledParseError,
     TilesetRef,
@@ -188,6 +190,7 @@ fn parse_tmx_tile_layer(
     let mut offset_y = 0.0f64;
     let mut opacity = 1.0f64;
     let mut visible = true;
+    let mut tint_color = None;
 
     for attr in start.attributes() {
         let attr = attr?;
@@ -202,6 +205,7 @@ fn parse_tmx_tile_layer(
                 })?)
             }
             "name" => name = val.into_owned(),
+            "tintcolor" => tint_color = Some(parse_tiled_color("layer.tintcolor", &val)?),
             "width" => width = Some(parse_u32("layer.width", &val)?),
             "height" => height = Some(parse_u32("layer.height", &val)?),
             "offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
@@ -253,6 +257,7 @@ fn parse_tmx_tile_layer(
         offset_y,
         opacity,
         visible,
+        tint_color,
         data,
         properties,
     })

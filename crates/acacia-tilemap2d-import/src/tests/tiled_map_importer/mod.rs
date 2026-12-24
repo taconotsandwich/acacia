@@ -17,6 +17,7 @@ mod projection;
 mod reimport;
 mod support;
 mod tile_data;
+mod tint;
 #[path = "validation.rs"]
 mod validation;
 

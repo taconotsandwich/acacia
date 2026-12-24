@@ -4,7 +4,8 @@ use crate::tiled_object::json::{parse_object, parse_properties};
 use crate::tiled_tileset::from_tsj_value;
 
 use super::common::{
-    decode_base64_tile_data, parse_orientation, parse_render_order, req_u32, required_v1_json_version,
+    decode_base64_tile_data, parse_orientation, parse_render_order, parse_tiled_color, req_u32,
+    required_v1_json_version,
 };
 use super::{Layer, ObjectLayer, TileLayer, TiledMap, TiledParseError, TilesetRef};
 
@@ -90,6 +91,9 @@ fn parse_tmj_tile_layer(v: &Value) -> Result<TileLayer, TiledParseError> {
     let offset_y = optional_f64(v, "offsety", 0.0, "layer.offsety")?;
     let opacity = optional_f64(v, "opacity", 1.0, "layer.opacity")?;
     let visible = optional_bool(v, "visible", true, "layer.visible")?;
+    let tint_color = optional_string_value(v, "tintcolor", "layer.tintcolor")?
+        .map(|value| parse_tiled_color("layer.tintcolor", &value))
+        .transpose()?;
 
     let data = parse_tmj_tile_data(v, width, height)?;
     let properties = parse_properties(v.get("properties"))?;
@@ -103,6 +107,7 @@ fn parse_tmj_tile_layer(v: &Value) -> Result<TileLayer, TiledParseError> {
         offset_y,
         opacity,
         visible,
+        tint_color,
         data,
         properties,
     })
