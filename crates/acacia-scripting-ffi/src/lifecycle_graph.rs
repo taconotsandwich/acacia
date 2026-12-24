@@ -7,6 +7,7 @@ mod frame;
 mod run;
 mod schedule;
 mod system;
+mod target;
 
 pub(crate) use event::{
     ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves, dispatch_lifecycle_teardown,
@@ -14,8 +15,9 @@ pub(crate) use event::{
 };
 pub(crate) use frame::ManagedLifecycleFrame;
 pub(crate) use run::abort_lifecycle_dispatch;
-pub(crate) use schedule::ManagedLifecycleGraphState;
 pub use schedule::reconcile_managed_lifecycle_graph;
+pub(crate) use schedule::{ManagedLifecycleGraphState, lifecycle_graph_is_stale, reconcile_lifecycle_graph};
+pub(crate) use target::LifecycleGraphTarget;
 
 #[cfg(test)]
 #[path = "tests/lifecycle_graph/mod.rs"]

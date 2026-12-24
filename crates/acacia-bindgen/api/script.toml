@@ -289,3 +289,98 @@ params = [
     { name = "method_len", type = "i32" },
 ]
 doc = "Run a named method on an entity's Rust script instance."
+
+[[functions]]
+name = "acacia_script_harness_install"
+targets = "native"
+returns = "u64"
+params = [
+    { name = "dispatch_packet", type = "*const void" },
+]
+doc = "Build a script harness world that sends its callbacks to the managed dispatch entry, bind it on this thread and return its handle, or zero."
+
+[[functions]]
+name = "acacia_script_harness_uninstall"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Unbind and free a script harness world."
+
+[[functions]]
+name = "acacia_script_harness_set_delta_time"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "delta_time", type = "f32" },
+]
+doc = "Set the frame delta later script harness updates advance by."
+
+[[functions]]
+name = "acacia_script_harness_set_unscaled_delta_time"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "unscaled_delta_time", type = "f32" },
+]
+doc = "Set the unscaled frame delta later script harness updates advance by."
+
+[[functions]]
+name = "acacia_script_harness_set_fixed_delta_time"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "fixed_delta_time", type = "f32" },
+]
+doc = "Set the positive fixed timestep later script harness fixed updates advance by."
+
+[[functions]]
+name = "acacia_script_harness_update"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Advance the script harness frame clock and run the enable transitions, Start and Update."
+
+[[functions]]
+name = "acacia_script_harness_fixed_update"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Advance the script harness fixed clock and run FixedUpdate on started scripts."
+
+[[functions]]
+name = "acacia_script_harness_late_update"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Run LateUpdate on the started scripts of a script harness."
+
+[[functions]]
+name = "acacia_script_harness_application_signal"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "callback_bit", type = "u16" },
+]
+doc = "Run the application callback a callback mask bit names on the started scripts of a script harness."
+
+[[functions]]
+name = "acacia_script_harness_destroy"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "node", type = "Entity" },
+]
+doc = "Destroy a node of a script harness and its descendants, running OnDisable and OnDestroy on their scripts."

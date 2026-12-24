@@ -8,6 +8,7 @@ mod fatal;
 mod fields;
 mod fixed_arena;
 mod handles;
+mod harness;
 mod lookup;
 mod overlay;
 mod packet;
@@ -27,6 +28,12 @@ use fields::{align_up, pending_script_blob, register_field_blob_layout};
 pub use fixed_arena::{
     FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_arena_page_address, acacia_script_fixed_arena_slot_lookup,
     acacia_script_fixed_fields_publish,
+};
+pub use harness::{
+    acacia_script_harness_application_signal, acacia_script_harness_destroy, acacia_script_harness_fixed_update,
+    acacia_script_harness_install, acacia_script_harness_late_update, acacia_script_harness_set_delta_time,
+    acacia_script_harness_set_fixed_delta_time, acacia_script_harness_set_unscaled_delta_time,
+    acacia_script_harness_uninstall, acacia_script_harness_update,
 };
 pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};

@@ -4907,6 +4907,16 @@ acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type,
 acacia_status_code acacia_script_register_network_contract(acacia_script_type_id script_type, uint64_t network_type);
 acacia_status_code acacia_native_script_method_lookup(const uint8_t* type_ptr, int32_t type_len, const uint8_t* method_ptr, int32_t method_len, uint32_t* out_match, uint64_t* out_script_type, uint8_t* out_has_method);
 acacia_status_code acacia_native_script_invoke_method(acacia_entity entity, acacia_script_type_id script_type, const uint8_t* method_ptr, int32_t method_len);
+uint64_t acacia_script_harness_install(const void* dispatch_packet);
+acacia_status_code acacia_script_harness_uninstall(uint64_t handle);
+acacia_status_code acacia_script_harness_set_delta_time(uint64_t handle, float delta_time);
+acacia_status_code acacia_script_harness_set_unscaled_delta_time(uint64_t handle, float unscaled_delta_time);
+acacia_status_code acacia_script_harness_set_fixed_delta_time(uint64_t handle, float fixed_delta_time);
+acacia_status_code acacia_script_harness_update(uint64_t handle);
+acacia_status_code acacia_script_harness_fixed_update(uint64_t handle);
+acacia_status_code acacia_script_harness_late_update(uint64_t handle);
+acacia_status_code acacia_script_harness_application_signal(uint64_t handle, uint16_t callback_bit);
+acacia_status_code acacia_script_harness_destroy(uint64_t handle, acacia_entity node);
 acacia_status_code acacia_spline2d_validate(const acacia_ffi_spline_point2_d* points, uint32_t count);
 acacia_status_code acacia_spline2d_length(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float* out_length);
 acacia_status_code acacia_spline2d_sample(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float at, uint8_t by_distance, acacia_ffi_spline_sample2_d* out_sample);
