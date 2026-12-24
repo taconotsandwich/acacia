@@ -13,9 +13,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub(crate) mod editor_declarations;
-pub use editor_declarations::editor_declarations_json;
-
 use acacia_script_host::manifest_json::render_manifest_from_registry;
 use acacia_script_host::registry::RegistryError;
 
@@ -63,12 +60,6 @@ pub enum EmitError {
 pub fn emit_script_manifests(path: &Path) -> Result<(), EmitError> {
     let document = render_manifest_from_registry().map_err(EmitError::Registry)?;
     let text = document.to_canonical_json().map_err(EmitError::Render)?;
-    write_document(path, &text)
-}
-
-/// Write the project image's editor declaration document atomically.
-pub fn emit_editor_declarations(path: &Path) -> Result<(), EmitError> {
-    let text = editor_declarations_json().map_err(EmitError::Render)?;
     write_document(path, &text)
 }
 

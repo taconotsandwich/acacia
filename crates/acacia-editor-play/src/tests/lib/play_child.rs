@@ -137,14 +137,13 @@ fn missing_project_play_image_reports_native_scripts_not_built() {
 fn publish_image(project: &Path, root: &Path, name: &str, fingerprint: impl serde::Serialize) -> PathBuf {
     let directory = root.join("images").join(name);
     std::fs::create_dir_all(&directory).expect("image folder");
-    for name in ["program", "scripts.json", "editor-declarations.json"] {
+    for name in ["program", "scripts.json"] {
         std::fs::write(directory.join(name), "{}").expect("image file");
     }
     let receipt = serde_json::json!({
         "input_fingerprint": fingerprint,
         "executable": directory.join("program"),
         "manifest": directory.join("scripts.json"),
-        "editor_declarations": directory.join("editor-declarations.json"),
         "project_root": project,
         "script_crates": [],
         "engine_source": {

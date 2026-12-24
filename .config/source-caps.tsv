@@ -474,7 +474,6 @@ crates/acacia-pkg/src/error.rs	-	1
 crates/acacia-pkg/src/tests/checkout/control.rs	-	1
 crates/acacia-pkg/src/tests/registry/mod.rs	-	5
 crates/acacia-play-child/examples/support/inspection.rs	-	1
-crates/acacia-play-child/src/cli.rs	-	1
 crates/acacia-play-child/tests/integration/main.rs	-	1
 crates/acacia-project/src/manifest/build_config.rs	-	1
 crates/acacia-project/src/native_plugins.rs	-	1
@@ -488,7 +487,7 @@ crates/acacia-project/src/tests/native_plugins/dependency_contract.rs	-	1
 crates/acacia-project/src/tests/native_plugins/editor_native.rs	-	3
 crates/acacia-project/src/tests/native_plugins/engine_source.rs	-	3
 crates/acacia-project/src/tests/native_plugins/mod.rs	-	4
-crates/acacia-project/src/tests/native_plugins/play_image.rs	-	3
+crates/acacia-project/src/tests/native_plugins/play_image.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_audio.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_backends.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_packages.rs	-	2

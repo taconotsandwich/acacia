@@ -1,7 +1,7 @@
 # acacia-play-child
 
 The editor's play child: the process that statically links a project's
-Rust scripts, writes their manifests and editor declarations as JSON, and
+Rust scripts, writes their manifests as JSON, and
 serves the `PlayModeBackend` trait over the line-framed wire from
 `acacia-editor-play`.
 
@@ -10,9 +10,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Parses a one-option command line (`Command`): no arguments serves play
-  mode on stdin and stdout; `--emit-script-manifests`,
-  `--emit-editor-declarations` and `--project-tests` select the other
-  jobs.
+  mode on stdin and stdout; `--emit-script-manifests` and
+  `--project-tests` select the other jobs.
 - Renders the `#[script]` and `#[data]` records linked into this image as
   the canonical `ScriptManifestJson` document (`emit_script_manifests`).
 - Serves play mode: decodes each request, runs it against the backend
@@ -28,9 +27,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `cli` | `Command`, `ArgError`, `EMIT_SCRIPT_MANIFESTS`, `EMIT_EDITOR_DECLARATIONS`, `PROJECT_TESTS`, `TRACE_OUT` |
+| `cli` | `Command`, `ArgError`, `EMIT_SCRIPT_MANIFESTS`, `PROJECT_TESTS`, `TRACE_OUT` |
 | `entry` | `PlayImage`, `main` (stderr logging via `init_process_logging`, default `warn`), `run`, the served backend and registry setup |
-| `emit` | `emit_script_manifests`, `emit_editor_declarations`, `EmitError`; `src/emit/editor_declarations.rs` |
+| `emit` | `emit_script_manifests`, `EmitError` |
 | `serve` | The service loop and its reader thread |
 | `protocol` | `handle`: the exhaustive dispatch from `Request` to the backend |
 | `play_loop` | `PlayLoop`: run mode, progress, pending logs, failed loads and published launch values |
@@ -42,8 +41,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `PlayImage`: `Client` or `Server`, with the engine packages the image
   links for that role.
-- `Command`: `Serve`, `ProjectTests`, `EmitScriptManifests` or
-  `EmitEditorDeclarations`.
+- `Command`: `Serve`, `ProjectTests` or `EmitScriptManifests`.
 - `PlayLoop`: the state kept beside the backend that answers run mode and
   poll requests and passes every other request on.
 
@@ -59,7 +57,7 @@ The Play input extension forwards a text-bearing key as one IPC request.
    `Request::Enter` states it.
 2. The manifest half carries no engine; the service half arrives with
    `play-backend`. An image without it still parses the same command line
-   and emits the same documents.
+   and emits the same manifest.
 3. `main` must run before any other thread starts, because serving play
    writes the process environment for CoreCLR.
 4. Manifest writes are atomic: a scratch file beside the destination is
@@ -108,7 +106,7 @@ The Play input extension forwards a text-bearing key as one IPC request.
 
 ## Testing
 
-- `src/tests/`: command line, entry, emission, editor declarations, the
+- `src/tests/`: command line, entry, emission, the
   service loop and its input, the play loop, backends and inspection.
 - `tests/integration/`: native snapshots, stderr warning delivery with
   intact stdout IPC through the staged child (`ACACIA_PLAY_CHILD_PATH`),

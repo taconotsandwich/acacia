@@ -257,12 +257,7 @@ cp {program:?} "$5/debug/$7""#,
     }
 
     fn compiles(&self, emission: &str) {
-        write_script(
-            &self.program,
-            &format!(
-                "if [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n{emission}"
-            ),
-        );
+        write_script(&self.program, emission);
     }
 }
 

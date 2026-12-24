@@ -10,8 +10,6 @@ use std::path::PathBuf;
 
 /// The one option the child understands.
 pub const EMIT_SCRIPT_MANIFESTS: &str = "--emit-script-manifests";
-/// Export the editor extensions linked into this image.
-pub const EMIT_EDITOR_DECLARATIONS: &str = "--emit-editor-declarations";
 pub const PROJECT_TESTS: &str = "--project-tests";
 /// Path for merged Chrome/Perfetto process trace output.
 pub const TRACE_OUT: &str = "--trace-out";
@@ -25,8 +23,6 @@ pub enum Command {
     ProjectTests,
     /// Write this image's script manifests to the given path, then exit.
     EmitScriptManifests(PathBuf),
-    /// Write this image's editor declarations, then exit.
-    EmitEditorDeclarations(PathBuf),
 }
 
 /// A command line the child cannot act on.
@@ -60,7 +56,7 @@ impl Command {
                 Some(extra) => Err(ArgError::Unexpected(extra)),
             };
         }
-        if first != EMIT_SCRIPT_MANIFESTS && first != EMIT_EDITOR_DECLARATIONS {
+        if first != EMIT_SCRIPT_MANIFESTS {
             return Err(ArgError::Unexpected(first));
         }
         let Some(path) = args.next() else {
@@ -68,8 +64,7 @@ impl Command {
         };
         match args.next() {
             Some(extra) => Err(ArgError::Unexpected(extra)),
-            None if first == EMIT_SCRIPT_MANIFESTS => Ok(Self::EmitScriptManifests(PathBuf::from(path))),
-            None => Ok(Self::EmitEditorDeclarations(PathBuf::from(path))),
+            None => Ok(Self::EmitScriptManifests(PathBuf::from(path))),
         }
     }
 
@@ -101,14 +96,11 @@ impl Command {
 impl fmt::Display for ArgError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingPath => write!(
-                f,
-                "{EMIT_SCRIPT_MANIFESTS} and {EMIT_EDITOR_DECLARATIONS} need the path of the document to write"
-            ),
+            Self::MissingPath => write!(f, "{EMIT_SCRIPT_MANIFESTS} needs the path of the document to write"),
             Self::Unexpected(argument) => write!(
                 f,
                 "unexpected argument {argument:?}: the child takes either no arguments, \
-                 to serve play mode, or {EMIT_SCRIPT_MANIFESTS} <path> or {EMIT_EDITOR_DECLARATIONS} <path> or {PROJECT_TESTS}"
+                 to serve play mode, or {EMIT_SCRIPT_MANIFESTS} <path> or {PROJECT_TESTS}"
             ),
         }
     }

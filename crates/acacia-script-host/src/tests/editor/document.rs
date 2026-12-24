@@ -1,5 +1,20 @@
-use crate::emit::editor_declarations::*;
-use acacia_script_host::editor::*;
+//! The declaration document: how entries a plugin declares group and sort,
+//! whatever order the slice links them in.
+
+use acacia_script_manifest::editor::{DeclarationLevel, ManagedEditorDeclarations};
+
+use super::declarations_json as declarations_json_at;
+use crate::editor::*;
+
+/// The document `entries` build at the project level.
+fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarations {
+    super::declarations_from(entries, DeclarationLevel::Project)
+}
+
+/// The encoded document `entries` build at the project level.
+fn declarations_json(entries: &[EditorDeclaration]) -> Result<String, serde_json::Error> {
+    declarations_json_at(entries, DeclarationLevel::Project)
+}
 
 #[test]
 fn field_drawer_names_are_qualified_only_for_rust_attributes() {

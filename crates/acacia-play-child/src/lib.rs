@@ -35,8 +35,8 @@ pub mod serve;
 #[cfg(test)]
 mod tests;
 
-pub use cli::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS, PROJECT_TESTS};
-pub use emit::{EmitError, emit_editor_declarations, emit_script_manifests};
+pub use cli::{ArgError, Command, EMIT_SCRIPT_MANIFESTS, PROJECT_TESTS};
+pub use emit::{EmitError, emit_script_manifests};
 #[cfg(feature = "play-backend")]
 pub use entry::run;
 pub use entry::{PlayImage, main};

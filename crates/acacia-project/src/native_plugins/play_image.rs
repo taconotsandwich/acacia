@@ -90,8 +90,6 @@ pub enum PlayImageBuildError {
     IO(#[from] io::Error),
     #[error("read project Play metadata: {0}")]
     ReadMetadata(#[source] io::Error),
-    #[error("read project editor declarations: {0}")]
-    ReadEditorDeclarations(#[source] io::Error),
     #[error("create {}: {source}", path.display())]
     CreateSharedBuildDir {
         path: PathBuf,
@@ -122,8 +120,6 @@ pub enum PlayImageBuildError {
     InvalidMetadataJson(#[source] serde_json::Error),
     #[error("invalid project script cargo metadata: {0}")]
     InvalidScriptMetadataJson(#[source] serde_json::Error),
-    #[error("invalid project editor declarations: {0}")]
-    EditorDeclarations(#[from] acacia_script_manifest::editor::DeclarationError),
     #[error("{0}")]
     TomlSerialize(#[from] toml::ser::Error),
     #[error("{0}")]
@@ -241,7 +237,6 @@ pub enum PlayImageError {
 pub struct ProjectPlayImage {
     pub executable: PathBuf,
     pub manifest: PathBuf,
-    pub editor_declarations: PathBuf,
     pub project_root: PathBuf,
     pub script_crates: Vec<PathBuf>,
     pub engine_source: EngineSource,
@@ -387,17 +382,13 @@ impl ProjectPlayImage {
         let owned = root.join("images").canonicalize()?;
         image.executable = image.executable.canonicalize()?;
         image.manifest = image.manifest.canonicalize()?;
-        image.editor_declarations = image.editor_declarations.canonicalize()?;
         if image.project_root != project_root
             || image.script_crates != expected
             || !image.executable.starts_with(&owned)
             || !image.manifest.starts_with(&owned)
-            || !image.editor_declarations.starts_with(&owned)
             || image.executable.parent() != image.manifest.parent()
-            || image.executable.parent() != image.editor_declarations.parent()
             || !image.executable.is_file()
             || !image.manifest.is_file()
-            || !image.editor_declarations.is_file()
         {
             return Err(PlayImageError::MissingOrForeign { role });
         }
@@ -587,33 +578,14 @@ impl ProjectImageBuild {
         let bytes = std::fs::read(&pending_manifest).map_err(PlayImageBuildError::ReadMetadata)?;
         serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
             .map_err(PlayImageBuildError::InvalidMetadataJson)?;
-        let editor_declarations = directory.join("editor-declarations.json");
-        let pending_declarations = directory.join("editor-declarations.pending");
-        self.emit_metadata(
-            &executable,
-            "--emit-editor-declarations",
-            &pending_declarations,
-            deadline,
-            should_cancel,
-        )?;
-        let json =
-            std::fs::read_to_string(&pending_declarations).map_err(PlayImageBuildError::ReadEditorDeclarations)?;
-        acacia_script_manifest::editor::parse_declarations(&json)?;
-        for (pending, published) in [
-            (&pending_manifest, &manifest),
-            (&pending_declarations, &editor_declarations),
-        ] {
-            if published.exists() && std::fs::read(pending)? != std::fs::read(published)? {
-                return Err(PlayImageBuildError::MetadataChangedWithoutNewExecutable);
-            }
+        if manifest.exists() && bytes != std::fs::read(&manifest)? {
+            return Err(PlayImageBuildError::MetadataChangedWithoutNewExecutable);
         }
         acacia_process_supervisor::check_cancellation(&publishing, deadline, should_cancel)?;
         std::fs::rename(pending_manifest, &manifest)?;
-        std::fs::rename(pending_declarations, &editor_declarations)?;
         let image = ProjectPlayImage {
             executable,
             manifest,
-            editor_declarations,
             project_root: self.project_root.clone(),
             script_crates: self.script_crates.clone(),
             engine_source: EngineSource {

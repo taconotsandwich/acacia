@@ -70,8 +70,8 @@ manifests forward `gamepad`, `input-maps` and `node-references` to `acacia-play-
 `acacia-runtime`, and whose `main.rs` names the role and its `engine_packages_for_role`. A client links
 them through the child's `presentation` and `editor-package-*`; a server has neither, and its
 `server_runtime_features` go to `acacia-runtime`. `ProjectImageBuild::command` builds it; `publish` copies
-the executable into its digest directory, checks `--emit-script-manifests` and
-`--emit-editor-declarations` and writes `current.json` last. A client's build ends with
+the executable into its digest directory, checks `--emit-script-manifests` and writes `current.json`
+last. A client's build ends with
 `editor_native::build`, which publishes editor plugins; a server's always publishes an image, with or
 without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 
