@@ -22,7 +22,7 @@ use config::WebSocketSecurityKind;
 pub(crate) use config::WebSocketServerConfig;
 pub use config::WebSocketServerSecurity;
 
-const MAX_PEERS: usize = 128;
+pub(crate) const MAX_PEERS: usize = 128;
 const MAX_PENDING_HANDSHAKES: usize = 32;
 const INBOUND_QUEUE_CAPACITY: usize = 1024;
 const INBOUND_BYTE_BUDGET: usize = 64 * 1024 * 1024;

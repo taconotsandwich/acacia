@@ -459,3 +459,109 @@ fn a_full_record_count_takes_the_oldest_record_of_the_lowest_of_the_largest_hold
     assert_eq!(held[&ConnectionId(holders as u64)], RAW_INBOX_QUEUE_CAPACITY_PER_PEER);
     assert_eq!(held[&newcomer], 1);
 }
+
+/// What a peer that holds a maximum payload takes of the burst pool.
+#[cfg(feature = "script-bridge")]
+const LARGEST_BURST: usize = RAW_INBOX_BYTE_CAPACITY_PER_PEER - RAW_INBOX_GUARANTEED_BYTES_PER_PEER;
+
+/// A lossless inbox on `budget`, as a message type of its own has.
+#[cfg(feature = "script-bridge")]
+fn lossless_inbox(budget: &Arc<RawInboxBudget>) -> RawInboxBuffer {
+    let mut inbox = RawInboxBuffer::new(budget.clone());
+    inbox.lossless = true;
+    inbox
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn peers_that_fill_the_raw_inboxes_leave_a_quiet_peer_its_guaranteed_bytes() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let largest = vec![0_u8; RAW_INBOX_BYTE_CAPACITY_PER_PEER];
+    // One inbox holds one maximum payload, so each flooding peer fills the
+    // inbox of another message type; between them they send all the global
+    // capacity holds.
+    let flooding_peers = (RAW_INBOX_GLOBAL_BYTE_CAPACITY / RAW_INBOX_BYTE_CAPACITY_PER_PEER) as u64;
+    let _flooded: Vec<RawInboxBuffer> = (1..=flooding_peers)
+        .map(|peer| {
+            let mut inbox = lossless_inbox(&budget);
+            inbox.push(ConnectionId(peer), ChannelKind::ReliableOrdered, &largest);
+            inbox
+        })
+        .collect();
+    let quiet = ConnectionId(flooding_peers + 1);
+    let mut inbox = lossless_inbox(&budget);
+
+    let pushed = inbox.push(
+        quiet,
+        ChannelKind::ReliableOrdered,
+        &vec![7; RAW_INBOX_GUARANTEED_BYTES_PER_PEER],
+    );
+
+    assert!(pushed.stored, "the quiet peer's record was refused");
+    assert!(pushed.disconnect.is_empty(), "the quiet peer was disconnected");
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn a_peer_takes_no_more_of_the_burst_pool_than_it_leaves_free() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let (first, second) = (ConnectionId(1), ConnectionId(2));
+    let mut first_type = RawInboxBuffer::new(budget.clone());
+    let mut second_type = RawInboxBuffer::new(budget.clone());
+    let mut third_type = RawInboxBuffer::new(budget.clone());
+    let largest = vec![0_u8; RAW_INBOX_BYTE_CAPACITY_PER_PEER];
+    assert!(first_type.push(first, ChannelKind::ReliableOrdered, &largest).stored);
+
+    // Half of what the first peer left of the pool is as much as the second
+    // can take and still leave as much free.
+    let fair = (RAW_INBOX_BURST_BYTE_CAPACITY - LARGEST_BURST) / 2;
+    let within = vec![0_u8; RAW_INBOX_GUARANTEED_BYTES_PER_PEER + fair];
+    assert!(second_type.push(second, ChannelKind::ReliableOrdered, &within).stored);
+    let over = third_type.push(second, ChannelKind::ReliableOrdered, &[0]);
+    assert!(!over.stored, "the second peer took more of the pool than it left free");
+    assert_eq!(over.messages_dropped, 1);
+
+    // What the first peer held of the pool is free again once it is drained.
+    assert!(first_type.pop_front().is_some());
+    assert!(third_type.push(second, ChannelKind::ReliableOrdered, &[0]).stored);
+
+    drop(first_type);
+    drop(second_type);
+    drop(third_type);
+    assert_eq!(budget.total_bytes(), 0);
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn every_peer_the_listeners_accept_holds_its_guaranteed_bytes_and_one_a_maximum_payload() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let own = vec![0_u8; RAW_INBOX_GUARANTEED_BYTES_PER_PEER];
+    // One inbox holds a maximum payload of bytes in all, so the peers'
+    // records are spread over as many message types as hold them.
+    let peers_per_inbox = RAW_INBOX_BYTE_CAPACITY_PER_PEER / RAW_INBOX_GUARANTEED_BYTES_PER_PEER;
+    let peers: Vec<u64> = (1..=RAW_INBOX_GUARANTEED_PEERS as u64).collect();
+    let mut inboxes = Vec::new();
+    for group in peers.chunks(peers_per_inbox) {
+        let mut inbox = lossless_inbox(&budget);
+        for &peer in group {
+            let pushed = inbox.push(ConnectionId(peer), ChannelKind::ReliableOrdered, &own);
+            assert!(pushed.stored, "peer {peer} was refused its guaranteed bytes");
+            assert!(
+                pushed.disconnect.is_empty(),
+                "peer {peer} made {:?} give way",
+                pushed.disconnect
+            );
+        }
+        inboxes.push(inbox);
+    }
+    assert_eq!(
+        budget.total_bytes(),
+        RAW_INBOX_GUARANTEED_PEERS * RAW_INBOX_GUARANTEED_BYTES_PER_PEER
+    );
+
+    let rest = vec![0_u8; LARGEST_BURST];
+    let mut inbox = lossless_inbox(&budget);
+    let pushed = inbox.push(ConnectionId(1), ChannelKind::ReliableOrdered, &rest);
+    assert!(pushed.stored, "the pool had no room for the rest of a maximum payload");
+    assert!(pushed.disconnect.is_empty());
+}

@@ -8,8 +8,9 @@ use crate::core::channel::ChannelKind;
 use crate::core::net::ConnectionId;
 
 use super::budgets::{
-    INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
-    RAW_INBOX_QUEUE_CAPACITY_PER_PEER, release_bytes, try_reserve_bytes,
+    INBOX_QUEUE_CAPACITY, RAW_INBOX_BURST_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER,
+    RAW_INBOX_GLOBAL_BYTE_CAPACITY, RAW_INBOX_GUARANTEED_BYTES_PER_PEER, RAW_INBOX_QUEUE_CAPACITY_PER_PEER,
+    release_bytes, try_reserve_bytes,
 };
 use super::{RawInboxEntry, RawInboxPush};
 
@@ -25,19 +26,40 @@ struct RawPeerInbox {
     bytes: usize,
 }
 
+/// The bytes every raw inbox of a session holds, and each peer's part of them.
+///
+/// `RAW_INBOX_GUARANTEED_BYTES_PER_PEER` of what a peer holds are its own.
+/// The rest comes from a pool of `RAW_INBOX_BURST_BYTE_CAPACITY`, and only
+/// while the peer would hold no more of the pool than it leaves free: the
+/// peers that draw on it cannot empty it between them, and none of them
+/// reaches another peer's guaranteed bytes. `RAW_INBOX_GLOBAL_BYTE_CAPACITY`
+/// still bounds the total, since the records of a peer that left keep their
+/// bytes until they drain.
 #[derive(Default)]
 pub(super) struct RawInboxBudget {
     pub(super) total_bytes: AtomicUsize,
-    peer_bytes: Mutex<HashMap<ConnectionId, usize>>,
+    held: Mutex<HeldBytes>,
+}
+
+#[derive(Default)]
+struct HeldBytes {
+    by_peer: HashMap<ConnectionId, usize>,
+    /// What the peers hold of the burst pool between them.
+    burst: usize,
+}
+
+/// What a peer that holds `bytes` takes of the burst pool.
+fn burst_of(bytes: usize) -> usize {
+    bytes.saturating_sub(RAW_INBOX_GUARANTEED_BYTES_PER_PEER)
 }
 
 /// Why a record does not fit, which decides whose records give way.
 #[derive(Clone, Copy)]
 enum Shortfall {
-    /// The sender is over its own share, or the global budget of every raw
-    /// inbox is used up: the sender's records give way. The global budget
-    /// spans inboxes this one cannot evict from, and each peer's part of it
-    /// is capped by `RawInboxBudget`.
+    /// The sender is over its own share of this inbox, or the budget of
+    /// every raw inbox refuses it: the sender's records give way. That budget
+    /// spans inboxes this one cannot evict from, and `RawInboxBudget` keeps a
+    /// peer's part of it from shutting another peer out.
     Sender,
     /// The record count every peer of this inbox draws on is used up.
     SharedRecords,
@@ -50,15 +72,24 @@ impl RawInboxBudget {
         if bytes == 0 {
             return true;
         }
-        let mut peer_bytes = self.peer_bytes.lock().unwrap_or_else(|e| e.into_inner());
-        let retained = peer_bytes.get(&peer).copied().unwrap_or(0);
-        if retained.saturating_add(bytes) > RAW_INBOX_BYTE_CAPACITY_PER_PEER {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let retained = held.by_peer.get(&peer).copied().unwrap_or(0);
+        let wanted = retained.saturating_add(bytes);
+        if wanted > RAW_INBOX_BYTE_CAPACITY_PER_PEER {
             return false;
+        }
+        let taken = burst_of(wanted) - burst_of(retained);
+        if taken > 0 {
+            let free = RAW_INBOX_BURST_BYTE_CAPACITY.saturating_sub(held.burst + taken);
+            if burst_of(wanted) > free {
+                return false;
+            }
         }
         if !try_reserve_bytes(&self.total_bytes, bytes, RAW_INBOX_GLOBAL_BYTE_CAPACITY) {
             return false;
         }
-        peer_bytes.insert(peer, retained + bytes);
+        held.by_peer.insert(peer, wanted);
+        held.burst += taken;
         true
     }
 
@@ -66,15 +97,20 @@ impl RawInboxBudget {
         if bytes == 0 {
             return;
         }
-        let mut peer_bytes = self.peer_bytes.lock().unwrap_or_else(|e| e.into_inner());
-        let retained = peer_bytes
-            .get_mut(&peer)
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let retained = held
+            .by_peer
+            .get(&peer)
+            .copied()
             .expect("raw-inbox peer byte budget disappeared");
-        assert!(*retained >= bytes, "raw-inbox peer byte budget underflow");
-        *retained -= bytes;
-        if *retained == 0 {
-            peer_bytes.remove(&peer);
+        assert!(retained >= bytes, "raw-inbox peer byte budget underflow");
+        let left = retained - bytes;
+        if left == 0 {
+            held.by_peer.remove(&peer);
+        } else {
+            held.by_peer.insert(peer, left);
         }
+        held.burst -= burst_of(retained) - burst_of(left);
         release_bytes(&self.total_bytes, bytes);
     }
 

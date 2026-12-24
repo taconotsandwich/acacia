@@ -23,7 +23,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain`, `net_publish_bound` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver, its bounded command, inbox and event queues, and a record of each open connection |
-| `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC (a peer's received stream frames hold at most `INBOUND_BYTE_BUDGET_PER_CONNECTION` of the shared inbound budget, and a frame body that misses its deadline, scaled by its size, closes the connection), WebSocket, loopback |
+| `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC (a peer's received stream frames hold at most `INBOUND_BYTE_BUDGET_PER_CONNECTION` of the shared inbound budget, and a frame body that falls behind the slowest link waited for, `read_frame_body`, closes the connection), WebSocket, loopback |
 | `src/core/launch.rs` | The launch keys that configure a start: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
 | `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates for every transport and role; C# WebSocket clients have no driver |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError` and bounded postcard values; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
@@ -80,10 +80,10 @@ Package: `acacia-networking`. Zone: runtime.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.
-4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox,
-   `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages per direction, the
-   `MAX_REPLICATION_BRIDGE_BATCHES` family; a payload by `MAX_APPLICATION_PAYLOAD_BYTES`. When a
-   raw inbox is full, the peer that holds most loses its oldest record or, if lossless, its link.
+4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox, `ENGINE_EVENT_QUEUE_CAPACITY`
+   events, 64 MiB of simulated-link messages per direction, the `MAX_REPLICATION_BRIDGE_BATCHES` family; a payload by
+   `MAX_APPLICATION_PAYLOAD_BYTES`. When a raw inbox is full, the peer that holds most loses its oldest record or, if
+   lossless, its link. Of the raw inboxes' 64 MiB, 24 KiB are a peer's own; past them it takes no more than it leaves.
 5. Message type ids hash names (xxh64), never `TypeId`: C# and peers built apart agree.
 6. Each `NetInbox<T>` has one consumer.
 7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;

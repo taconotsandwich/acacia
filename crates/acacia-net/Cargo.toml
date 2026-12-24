@@ -108,6 +108,8 @@ acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 criterion = { workspace = true }
 proptest = { workspace = true }
+# The paused clock the frame body deadline tests run on.
+tokio = { workspace = true, features = ["test-util"] }
 
 [[test]]
 name = "native_script_rpc"

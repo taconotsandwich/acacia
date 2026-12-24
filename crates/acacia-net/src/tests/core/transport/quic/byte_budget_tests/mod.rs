@@ -309,7 +309,85 @@ fn a_frame_body_deadline_grows_with_the_frame() {
     );
     assert_eq!(
         frame_body_deadline(MAX_FRAME_BYTES),
-        FRAME_BODY_DEADLINE_BASE + Duration::from_secs(64)
+        FRAME_BODY_DEADLINE_BASE + Duration::from_secs(256)
+    );
+}
+
+/// The slack a paused clock's timers fire within.
+const TIMER_SLACK: Duration = Duration::from_millis(1);
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_body_that_never_starts_is_late_after_the_base_however_long_the_frame() {
+    let (_peer, mut recv) = tokio::io::duplex(64);
+    let mut payload = vec![0; MAX_FRAME_BYTES];
+    let reserved_at = tokio::time::Instant::now();
+
+    let read = read_frame_body(&mut recv, &mut payload).await;
+
+    assert!(matches!(read, Err(FrameBodyError::Late)), "{read:?}");
+    let waited = reserved_at.elapsed();
+    assert!(
+        (FRAME_BODY_DEADLINE_BASE..=FRAME_BODY_DEADLINE_BASE + TIMER_SLACK).contains(&waited),
+        "waited {waited:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_body_that_stalls_is_late_by_the_deadline_of_what_arrived() {
+    use tokio::io::AsyncWriteExt;
+
+    let arrived = FRAME_BODY_MIN_BYTES_PER_SECOND * 3;
+    let (mut peer, mut recv) = tokio::io::duplex(arrived);
+    let mut payload = vec![0; MAX_FRAME_BYTES];
+    let reserved_at = tokio::time::Instant::now();
+    peer.write_all(&vec![7; arrived]).await.expect("the start of the body");
+
+    let read = read_frame_body(&mut recv, &mut payload).await;
+
+    assert!(matches!(read, Err(FrameBodyError::Late)), "{read:?}");
+    let waited = reserved_at.elapsed();
+    let due = FRAME_BODY_DEADLINE_BASE + Duration::from_secs(3);
+    assert!((due..=due + TIMER_SLACK).contains(&waited), "waited {waited:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_body_that_keeps_to_the_slowest_link_arrives_whole() {
+    use tokio::io::AsyncWriteExt;
+
+    let seconds = 20;
+    let (mut peer, mut recv) = tokio::io::duplex(FRAME_BODY_MIN_BYTES_PER_SECOND);
+    let mut payload = vec![0; FRAME_BODY_MIN_BYTES_PER_SECOND * seconds];
+    let sender = tokio::spawn(async move {
+        for _ in 0..seconds {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            peer.write_all(&vec![7; FRAME_BODY_MIN_BYTES_PER_SECOND])
+                .await
+                .expect("a second of the body");
+        }
+        peer
+    });
+
+    let read = read_frame_body(&mut recv, &mut payload).await;
+
+    assert!(read.is_ok(), "{read:?}");
+    assert!(payload.iter().all(|byte| *byte == 7));
+    sender.await.expect("the sender finishes");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_body_whose_stream_ends_early_is_a_read_error() {
+    use tokio::io::AsyncWriteExt;
+
+    let (mut peer, mut recv) = tokio::io::duplex(64);
+    let mut payload = vec![0; 32];
+    peer.write_all(&[7; 10]).await.expect("the start of the body");
+    drop(peer);
+
+    let read = read_frame_body(&mut recv, &mut payload).await;
+
+    assert!(
+        matches!(&read, Err(FrameBodyError::Read(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof),
+        "{read:?}"
     );
 }
 
