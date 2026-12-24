@@ -37,7 +37,9 @@ Package: `acacia-window`. Zone: tooling.
    counts it, and the arrow is what shows again.
 3. A reload gives the game the cursor its player opens with: the arrow,
    shown and locked as the project's player settings say
-   (`reset_player_cursor`).
+   (`reset_player_cursor`). A freed cursor keeps its shape unless that
+   hides it. `acacia-input-editor` drops the script's standing request
+   for what either takes away, or the window would be asked for it again.
 4. The candidate area is sent as fractions of the window size, and not
    at all while the window has no size.
 5. Without window state the editor gets the default `PlayCursor` and no

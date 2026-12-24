@@ -91,6 +91,39 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
     backend.exit().unwrap();
 }
 
+/// A freed cursor shows in the shape it had, and as the arrow when that
+/// shape hid it.
+#[test]
+fn a_cursor_the_editor_frees_shows_whatever_its_shape_was() {
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
+    let mut backend = backend();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
+    for (icon, freed) in [
+        (CursorIcon::Hidden, CursorIcon::Default),
+        (CursorIcon::Crosshair, CursorIcon::Crosshair),
+    ] {
+        backend
+            .play_session_mut()
+            .unwrap()
+            .world_mut()
+            .resource_mut::<WindowCommands>()
+            .set_cursor_icon(icon);
+        backend.step(1).unwrap();
+
+        backend.send_input(PlayInput::FreeCursor).unwrap();
+        assert_eq!(
+            backend.cursor(),
+            PlayCursor {
+                icon: freed,
+                ..PlayCursor::FREE
+            }
+        );
+    }
+    backend.exit().unwrap();
+}
+
 /// The shape the game asks its window's pointer for reaches the editor with
 /// the rest of its cursor; a hidden pointer reaches it as one that does not
 /// show.

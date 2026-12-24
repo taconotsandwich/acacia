@@ -4,6 +4,7 @@
 use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayInput, PlayInputState};
+use acacia_input::cursor::{CursorIcon, CursorRequest};
 use acacia_input::injection::{InputQueue, PendingInput, controls};
 use acacia_input::{ControlId, Input as InputRes, engine::InputState};
 
@@ -52,8 +53,17 @@ impl PlaySessionExtension for Input {
             PlayInput::Gamepad { .. } => Ok(()),
             #[cfg(feature = "gamepad")]
             PlayInput::Gamepad { pad, control, value } => queue_gamepad(session, *pad, control, *value),
-            PlayInput::FreeCursor => return None,
+            PlayInput::FreeCursor => {
+                show_script_cursor(session);
+                Ok(())
+            }
         })
+    }
+
+    fn before_script_reload(&self, session: &mut PlaySession) {
+        if let Some(input) = session.world_mut().get_resource_mut::<InputRes>() {
+            InputState::of_mut(input).set_script_cursor_request(GAME_WINDOW, None);
+        }
     }
 
     fn input_state(&self, session: &PlaySession) -> Option<Result<PlayInputState, PlayError>> {
@@ -78,6 +88,22 @@ impl PlaySessionExtension for Input {
             acacia_test_host::input::queue(world, pending, command)
                 .map_err(|error| PlayError::backend(error.to_string())),
         )
+    }
+}
+
+/// The window whose pointer a session's scripts shape.
+const GAME_WINDOW: u64 = acacia_window::PRIMARY_WINDOW_ID.0;
+
+/// Drop a script's request that hides the pointer. It stands until it is
+/// dropped, so the input system would hide the freed cursor again. Any other
+/// shape or picture is kept: a freed cursor shows in the shape it had.
+fn show_script_cursor(session: &mut PlaySession) {
+    let Some(input) = session.world_mut().get_resource_mut::<InputRes>() else {
+        return;
+    };
+    let input = InputState::of_mut(input);
+    if input.script_cursor_request(GAME_WINDOW) == Some(&CursorRequest::Icon(CursorIcon::Hidden)) {
+        input.set_script_cursor_request(GAME_WINDOW, None);
     }
 }
 

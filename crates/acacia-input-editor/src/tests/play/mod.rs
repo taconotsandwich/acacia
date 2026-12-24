@@ -4,6 +4,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_input::{Input, InputDeviceId};
 
 mod clock;
+mod cursor;
 #[cfg(feature = "input-maps")]
 mod debugger;
 #[cfg(feature = "gamepad")]

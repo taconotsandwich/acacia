@@ -169,6 +169,27 @@ impl InputState {
         }
     }
 
+    /// The script's cursor request for `window` that
+    /// [`Self::set_script_cursor_request`] last set, while it stands.
+    pub fn script_cursor_request(&self, window: u64) -> Option<&CursorRequest> {
+        #[cfg(feature = "action-maps")]
+        {
+            let role = crate::context::SystemContextRole::ScriptCursor { window };
+            let mut contexts = self.primary().context_stack.iter();
+            contexts
+                .find(|context| context.system_role.as_ref() == Some(&role))?
+                .cursor_request()
+        }
+        #[cfg(not(feature = "action-maps"))]
+        {
+            let mut entries = self.fallback_cursor_contexts.iter();
+            entries
+                .find(|entry| entry.role == FallbackCursorRole::ScriptCursor && entry.window == window)?
+                .cursor
+                .as_ref()
+        }
+    }
+
     /// Synchronizes input contexts and cursor requests reported by UI canvases.
     pub fn apply_ui_context_claims(&mut self, claims: &[UIWindowContextClaim]) {
         for claim in claims {

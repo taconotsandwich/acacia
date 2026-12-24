@@ -33,6 +33,7 @@ mod play_setup;
 mod preview_lifecycle;
 mod role_worlds;
 mod server_role;
+mod session_extension;
 mod stepping;
 mod world_diff;
 
@@ -41,6 +42,7 @@ pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     inspection::register(registry);
     server_role::register(registry);
     headless::register(registry);
+    session_extension::register(registry);
 }
 
 /// Build a valid one-node world whose 3D node stands at height `y`, by
