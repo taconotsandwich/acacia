@@ -357,3 +357,32 @@ fn a_scene_is_drawn_with_every_window_when_one_is_asked_for() {
 
     assert!(windows.values().all(SurfaceWork::runnable));
 }
+
+struct Cameras;
+
+impl acacia_render::RenderPipelineCallback for Cameras {
+    fn render_frame(
+        &self,
+        _: &mut acacia_render::AcaciaRenderPipelineFrame<'_>,
+    ) -> Result<(), acacia_render::RenderPipelineOverrideError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_reported_event_or_a_due_deadline_draws_the_scene_again() {
+    const DUE: FrameWork = FrameWork {
+        update: true,
+        render: false,
+        timed: true,
+    };
+    let mut world = acacia_ecs::World::new();
+    // Without a camera, each window asks for its own changes.
+    assert!(!redraws_scene(DUE, true, &world));
+
+    world.insert_resource(acacia_render::RenderPipelineHost::new(std::sync::Arc::new(Cameras)));
+    assert!(redraws_scene(DUE, false, &world));
+    assert!(redraws_scene(IDLE, true, &world));
+    assert!(!redraws_scene(IDLE, false, &world));
+    assert!(!redraws_scene(FrameWork { timed: false, ..DUE }, false, &world));
+}
