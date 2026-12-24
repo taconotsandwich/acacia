@@ -1,6 +1,7 @@
 use std::{
     path::PathBuf,
     sync::Mutex,
+    task::Waker,
     time::{Duration, Instant},
 };
 
@@ -29,6 +30,12 @@ impl AssetWatcher {
 
     pub fn drain(&self) -> Vec<WatchBatch> {
         self.watcher.lock().expect("asset watcher poisoned").drain()
+    }
+
+    /// Wake `waker` when `drain` has a batch to hand over, as
+    /// `EventWatcher::set_waker` does.
+    pub fn set_waker(&self, waker: Waker) {
+        self.watcher.lock().expect("asset watcher poisoned").set_waker(waker);
     }
 
     pub fn request_rescan(&self) {
