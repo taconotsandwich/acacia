@@ -31,18 +31,13 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
     Importer, ImporterMetadata,
 };
-use acacia_core::Rect;
+use acacia_core::{FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_import_support::sprite_settings::TextureCompression;
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use glam::Vec2;
-use image::RgbaImage;
 use serde::Deserialize;
 
-use acacia_asset::TextureFormatOverride;
-use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
-use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
-use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs};
-use acacia_import_support::sprite_settings::TextureCompression;
-use acacia_import_support::sprite_slicing::SpriteEmission;
+use crate::atlas_pack::{AtlasPackOptions, AtlasPackSprite, alpha_bounds, crop_rgba_rect, pack_and_emit_atlas};
 
 pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-imgio-binary-value-acaciadata";
 
@@ -138,18 +133,19 @@ impl Importer for SpriteAtlasImporter {
             )));
         }
 
-        // Decode every source PNG and (optionally) trim.
-        let max_size = file.atlas.max_size.unwrap_or(2048);
-        let padding = file.atlas.padding.unwrap_or(1);
         let trim_each = file.atlas.trim.unwrap_or(true);
-        let premultiply = file.atlas.premultiply.unwrap_or(true);
-        let color_space = file.atlas.color_space.unwrap_or(TextureColorSpace::Srgb);
-        let compression = file.atlas.compression.unwrap_or(TextureCompression::Auto);
-        let filter = file.atlas.filter.unwrap_or(FilterMode::Nearest);
-        let wrap = file.atlas.wrap.unwrap_or(TextureWrapMode::Clamp);
-        let pixels_per_unit = file.atlas.pixels_per_unit.unwrap_or(DEFAULT_PIXELS_PER_UNIT);
+        let options = AtlasPackOptions {
+            max_size: file.atlas.max_size.unwrap_or(2048),
+            padding: file.atlas.padding.unwrap_or(1),
+            compression: file.atlas.compression.unwrap_or(TextureCompression::Auto),
+            color_space: file.atlas.color_space.unwrap_or(TextureColorSpace::Srgb),
+            premultiply: file.atlas.premultiply.unwrap_or(true),
+            filter: file.atlas.filter.unwrap_or(FilterMode::Nearest),
+            wrap: file.atlas.wrap.unwrap_or(TextureWrapMode::Clamp),
+            pixels_per_unit: file.atlas.pixels_per_unit.unwrap_or(DEFAULT_PIXELS_PER_UNIT),
+        };
 
-        let mut packing_items: Vec<PackingItem> = Vec::with_capacity(resolved_sources.len());
+        let mut sprites: Vec<AtlasPackSprite> = Vec::with_capacity(resolved_sources.len());
         for (path, meta) in &resolved_sources {
             let bytes = fs::read(path)?;
             let dynamic = image::load_from_memory(&bytes).map_err(|err| {
@@ -157,149 +153,51 @@ impl Importer for SpriteAtlasImporter {
             })?;
             let rgba = dynamic.to_rgba8();
             let (w, h) = rgba.dimensions();
-            let trim_rect = if trim_each {
-                alpha_bounds(&rgba, w, h)
-            } else {
-                Some(([0, 0], [w.saturating_sub(1), h.saturating_sub(1)]))
-            };
-            packing_items.push(PackingItem {
-                source_path: path.clone(),
-                source_meta: meta.clone(),
-                rgba,
-                trim_rect,
-            });
-        }
-
-        // Pack via `crunch`. Items with no opaque pixels are skipped.
-        let pack_input: Vec<crunch::Item<usize>> = packing_items
-            .iter()
-            .enumerate()
-            .filter_map(|(idx, item)| {
-                let trim = item.trim_rect?;
-                let w = trim.1[0] + 1 - trim.0[0];
-                let h = trim.1[1] + 1 - trim.0[1];
-                Some(crunch::Item::new(
-                    idx,
-                    (w + padding) as usize,
-                    (h + padding) as usize,
-                    crunch::Rotation::None,
-                ))
-            })
-            .collect();
-
-        let result = crunch::pack_into_po2(max_size as usize, pack_input)
-            .map_err(|err| AssetRegistryError::Import(format!("atlas pack failed: {err:?}")))?;
-
-        let page_w = result.w as u32;
-        let page_h = result.h as u32;
-        let mut page = RgbaImage::new(page_w, page_h);
-        // Default page background is transparent black (matches RgbaImage::new).
-
-        let mut emissions: Vec<SpriteEmission> = Vec::with_capacity(packing_items.len());
-        for packed in result.items {
-            let rect = packed.rect;
-            let idx = packed.data;
-            let item = &packing_items[idx];
-            // Items without a trim rect were filtered out before packing (line ~169),
-            // so this branch is unreachable in practice. Skip defensively rather than panic.
-            let Some(trim) = item.trim_rect else {
+            if w == 0 || h == 0 {
                 continue;
-            };
-            let src_w = trim.1[0] + 1 - trim.0[0];
-            let src_h = trim.1[1] + 1 - trim.0[1];
-            let dst_x = rect.x as u32;
-            let dst_y = rect.y as u32;
-            // Copy trimmed pixels into the page.
-            for ry in 0..src_h {
-                for rx in 0..src_w {
-                    let src_x = trim.0[0] + rx;
-                    let src_y = trim.0[1] + ry;
-                    let pixel = item.rgba.get_pixel(src_x, src_y);
-                    page.put_pixel(dst_x + rx, dst_y + ry, *pixel);
-                }
             }
-            // Build the sprite emission for this source.
-            let basis = stable_id_basis(&item.source_path, item.source_meta.id.as_deref());
-            let name = item.source_meta.name.clone().unwrap_or_else(|| basis.clone());
-            let pivot = item
-                .source_meta
-                .pivot
-                .map(|p| Vec2::new(p[0], p[1]))
-                .unwrap_or(Vec2::new(0.5, 0.5));
-            let rect = Rect::from_min_max(
-                Vec2::new(dst_x as f32, dst_y as f32),
-                Vec2::new((dst_x + src_w) as f32, (dst_y + src_h) as f32),
-            );
-            let trim_rect = if trim_each {
-                Some(Rect::from_min_max(
-                    Vec2::new(trim.0[0] as f32, trim.0[1] as f32),
-                    Vec2::new((trim.1[0] + 1) as f32, (trim.1[1] + 1) as f32),
-                ))
+            let id_basis = stable_id_basis(path, meta.id.as_deref());
+            let name = meta.name.clone().unwrap_or_else(|| id_basis.clone());
+            let pivot = meta.pivot.map_or(Vec2::new(0.5, 0.5), |p| Vec2::new(p[0], p[1]));
+
+            if trim_each {
+                let Some((min, max)) = alpha_bounds(rgba.as_raw(), w, h) else {
+                    continue;
+                };
+                let trim_w = max[0] + 1 - min[0];
+                let trim_h = max[1] + 1 - min[1];
+                let cropped = crop_rgba_rect(rgba.as_raw(), w, h, [min[0], min[1], trim_w, trim_h]).map_err(|err| {
+                    AssetRegistryError::Import(format!("failed to crop atlas source '{}': {err}", path.display()))
+                })?;
+                let trim_rect = Some(Rect::from_min_max(
+                    Vec2::new(min[0] as f32, min[1] as f32),
+                    Vec2::new((max[0] + 1) as f32, (max[1] + 1) as f32),
+                ));
+                sprites.push(AtlasPackSprite {
+                    id_basis,
+                    name,
+                    width: trim_w,
+                    height: trim_h,
+                    rgba: cropped,
+                    trim_rect,
+                    pivot,
+                    border: meta.border,
+                });
             } else {
-                None
-            };
-            emissions.push(SpriteEmission {
-                id_basis: basis,
-                name,
-                rect,
-                trim_rect,
-                pivot,
-                border: item.source_meta.border,
-                mesh: None,
-                physics: None,
-            });
+                sprites.push(AtlasPackSprite {
+                    id_basis,
+                    name,
+                    width: w,
+                    height: h,
+                    rgba: rgba.into_raw(),
+                    trim_rect: None,
+                    pivot,
+                    border: meta.border,
+                });
+            }
         }
 
-        // Write the packed image as a 1-mip ATEX texture (no mip chain for
-        // atlases by default — atlases are nominally rendered 1:1).
-        let texture_format = resolve_format(compression, &ctx.target().texture_format());
-        let baked = bake_atex_texture(
-            page.into_raw(),
-            page_w,
-            page_h,
-            AtexBakeOptions {
-                max_size: u32::MAX,
-                generate_mips: false,
-                format: texture_format,
-                premultiply,
-                input_space: color_space,
-            },
-        )
-        .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-
-        let primary = acacia_import_core::typed::write_output(
-            ctx,
-            ctx.asset_id(),
-            None,
-            "acacia.image.texture",
-            &baked.atex,
-            Vec::new(),
-        )?;
-
-        // Emit sprite subassets and the binary atlas record.
-        let common = StoredSpriteCommon {
-            pixels_per_unit,
-            color_space,
-            premultiplied: premultiply,
-            filter,
-            wrap,
-            normal_map: None,
-        };
-        let mut sub = emit_sprite_outputs(
-            ctx,
-            ctx.asset_id(),
-            "atlas.acaciadata",
-            page_w,
-            page_h,
-            &emissions,
-            &common,
-        )?;
-
-        let mut outputs = Vec::with_capacity(1 + sub.len());
-        outputs.push(primary);
-        outputs.append(&mut sub);
-
-        Ok(ImportResult { outputs })
+        pack_and_emit_atlas(ctx, &source_path, &sprites, &options)
     }
 }
 
@@ -318,40 +216,6 @@ fn read_sprite_atlas_file(source: &Path) -> Result<SpriteAtlasFile, AssetRegistr
         )));
     }
     Ok(file)
-}
-
-struct PackingItem {
-    source_path: PathBuf,
-    source_meta: AtlasSource,
-    rgba: RgbaImage,
-    /// `(min_inclusive, max_inclusive)` in pixel coordinates; `None` for fully
-    /// transparent sources (skipped by the packer).
-    trim_rect: Option<([u32; 2], [u32; 2])>,
-}
-
-fn alpha_bounds(rgba: &RgbaImage, w: u32, h: u32) -> Option<([u32; 2], [u32; 2])> {
-    let mut min = [u32::MAX; 2];
-    let mut max = [0u32; 2];
-    let mut any = false;
-    for (x, y, pixel) in rgba.enumerate_pixels() {
-        if pixel.0[3] > 0 {
-            any = true;
-            if x < min[0] {
-                min[0] = x;
-            }
-            if y < min[1] {
-                min[1] = y;
-            }
-            if x > max[0] {
-                max[0] = x;
-            }
-            if y > max[1] {
-                max[1] = y;
-            }
-        }
-    }
-    let _ = (w, h);
-    if any { Some((min, max)) } else { None }
 }
 
 fn resolve_sources(
@@ -433,16 +297,6 @@ fn stable_id_basis(path: &Path, explicit_id: Option<&str>) -> String {
         .and_then(|s| s.to_str())
         .map(|s| s.to_string())
         .unwrap_or_else(|| "sprite".to_string())
-}
-
-fn resolve_format(compression: TextureCompression, profile_default: &TextureFormatOverride) -> TextureFormatOverride {
-    match compression {
-        TextureCompression::None => TextureFormatOverride::Original,
-        TextureCompression::Auto => *profile_default,
-        TextureCompression::Bc7 => TextureFormatOverride::Bc,
-        TextureCompression::Astc4x4 => TextureFormatOverride::Astc,
-        TextureCompression::Etc2 => TextureFormatOverride::Etc2,
-    }
 }
 
 #[cfg(test)]

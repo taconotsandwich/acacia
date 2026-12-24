@@ -4927,6 +4927,7 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-render2d",
  "crunch",
+ "flate2",
  "glam 0.34.2",
  "glob",
  "image",
