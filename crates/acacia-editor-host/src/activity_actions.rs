@@ -1,6 +1,7 @@
 use crate::editor_services::EditorServices;
 use acacia_console::CommandResult;
 use acacia_editor::state::ConsoleEntry;
+use acacia_profiler::trace_export::export_chrome_trace;
 use std::path::Path;
 
 /// A trace is captured when export is requested, before a native file dialog
@@ -108,21 +109,23 @@ impl EditorServices {
     /// The trace of the profiler's target, or none when the target has none to
     /// give, for the reason the Console then shows.
     pub fn prepare_trace_export(&self) -> Option<TraceExport> {
-        let target = self.session().borrow().profiler_target();
-        if target == acacia_profiler::ProfilerTarget::EditorViewport {
-            return Some(TraceExport(self.render().trace_snapshot()));
-        }
         let mut session = self.session().borrow_mut();
-        match session.inspect_profiler_chrome_trace(target, 0, u64::MAX) {
-            Ok(trace) => Some(TraceExport(trace)),
-            Err(error) => {
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("Failed to export the profile: {error}"),
-                    "profiler",
-                ));
-                None
-            }
-        }
+        let target = session.profiler_target();
+        let frames = if target == acacia_profiler::ProfilerTarget::EditorViewport {
+            Ok(self.render().profiler_frames(0, u64::MAX))
+        } else {
+            session.inspect_profiler_frames(target, 0, u64::MAX)
+        };
+        let reason = match frames {
+            Ok(frames) if frames.is_empty() => "the profiler has recorded no frames".to_owned(),
+            Ok(frames) => return Some(TraceExport(export_chrome_trace(&frames))),
+            Err(error) => error.to_string(),
+        };
+        session.push_console_entry(ConsoleEntry::error(
+            format!("Failed to export the profile: {reason}"),
+            "profiler",
+        ));
+        None
     }
 
     pub fn export_trace(&self, trace: TraceExport, path: &Path) {
