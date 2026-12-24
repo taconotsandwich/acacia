@@ -199,4 +199,41 @@ public class BehaviorApiValidationTests
         var ex = Assert.Throws<InvalidOperationException>(() => BrainTestHarness.BindAndValidate(brain, wrongTarget));
         Assert.Contains("authored for", ex.Message);
     }
+
+    [Fact]
+    public void TheBehaviorRuntimeNamesNothingOfAnimation()
+    {
+        foreach (
+            Type type in typeof(BehaviorTask)
+                .Assembly.GetTypes()
+                .Where(type => type.Namespace == typeof(BehaviorTask).Namespace)
+        )
+        {
+            foreach (
+                Type referenced in new[] { type.BaseType }
+                    .Concat(type.GetInterfaces())
+                    .Concat(type.GetFields(AllMembers).Select(field => field.FieldType))
+                    .Concat(type.GetProperties(AllMembers).Select(property => property.PropertyType))
+                    .Concat(type.GetMethods(AllMembers).SelectMany(MethodTypes))
+                    .OfType<Type>()
+            )
+            {
+                Assert.False(IsAnimationType(referenced), $"{type} refers to {referenced}");
+            }
+        }
+    }
+
+    private const System.Reflection.BindingFlags AllMembers =
+        System.Reflection.BindingFlags.Public
+        | System.Reflection.BindingFlags.NonPublic
+        | System.Reflection.BindingFlags.Instance
+        | System.Reflection.BindingFlags.Static
+        | System.Reflection.BindingFlags.DeclaredOnly;
+
+    private static IEnumerable<Type> MethodTypes(System.Reflection.MethodInfo method) =>
+        method.GetParameters().Select(parameter => parameter.ParameterType).Append(method.ReturnType);
+
+    private static bool IsAnimationType(Type type) =>
+        type.Namespace?.StartsWith("Acacia.Engine.Animation", StringComparison.Ordinal) == true
+        || type.GetGenericArguments().Any(IsAnimationType);
 }

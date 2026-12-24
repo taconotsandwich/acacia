@@ -39,6 +39,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     #[cfg(feature = "acacia-behavior")]
     if config.has_package("acacia-behavior") {
         app.add_plugin(acacia_behavior::BehaviorPlugin);
+        app.add_plugin(acacia_behavior_animation::BehaviorAnimationPlugin);
     }
     #[cfg(feature = "acacia-navigation2d")]
     if config.has_package("acacia-navigation2d") {
@@ -94,6 +95,12 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-#[cfg(all(test, feature = "acacia-networking"))]
+#[cfg(all(
+    test,
+    any(
+        feature = "acacia-networking",
+        all(feature = "acacia-behavior", feature = "acacia-animation2d")
+    )
+))]
 #[path = "../../tests/plugins/base/domain/mod.rs"]
 mod tests;

@@ -156,16 +156,6 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_animation_step(ulong handle, float seconds);
 
-    /// <summary>Queue what script calls write, as a host does while its scripts run.</summary>
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_test_animation_begin_script();
-
-    /// <summary>Stop queueing and apply what the script queued.</summary>
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_test_animation_end_script();
-
     /// <summary>Load a pose clip that plays once, tagged over its whole length. Returns zero on failure.</summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -173,17 +163,6 @@ internal static partial class NativeTestFixtures
         float seconds,
         nint tag_ptr,
         int tag_len,
-        nint out_id
-    );
-
-    /// <summary>Load a one-section montage of a clip for a slot. Returns zero on failure.</summary>
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_animation_load_montage(
-        nint clip_id,
-        nint slot_ptr,
-        int slot_len,
-        float seconds,
         nint out_id
     );
 
@@ -198,15 +177,6 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_animator3d_attach(ulong entity, nint graph_id);
-
-    /// <summary>Catalog an asset of the named type whose content is nowhere, so loading it fails.</summary>
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_animation_catalog_unloadable(
-        nint type_name,
-        int type_name_len,
-        nint out_id
-    );
 
     /// <summary>
     /// Pin a world whose save store keeps its keys in memory, refusing every write and delete when

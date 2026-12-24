@@ -10,8 +10,12 @@ ignored = ["acacia-editor-runtime"]
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
+animation2d = ["acacia-behavior-animation?/animation2d"]
+animation3d = ["acacia-behavior-animation?/animation3d"]
 graph = [
     "acacia-behavior/graph-authoring",
+    "dep:acacia-behavior-animation",
+    "acacia-behavior-animation/graph-authoring",
     "dep:acacia-binary",
     "acacia-binary/typed-payload-encoding",
     "dep:acacia-editor-build",
@@ -33,6 +37,7 @@ graph = [
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-behavior = { path = "../acacia-behavior", default-features = false, features = ["inspection"] }
+acacia-behavior-animation = { path = "../acacia-behavior-animation", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }

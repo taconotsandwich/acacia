@@ -18,7 +18,10 @@ namespace Acacia.Engine.Behavior;
 public sealed class BehaviorTaskTypeAttribute : Attribute
 {
     /// <summary>Initializes a new instance of the <see cref="BehaviorTaskTypeAttribute"/> class.</summary>
-    /// <param name="id">The stable identifier graphs reference this task type by.</param>
+    /// <param name="id">
+    /// The stable identifier graphs reference this task type by. Identifiers that start with
+    /// <c>acacia.</c> are reserved for the engine's own tasks.
+    /// </param>
     public BehaviorTaskTypeAttribute(string id)
     {
         BehaviorGuards.RequireName(id, nameof(id));

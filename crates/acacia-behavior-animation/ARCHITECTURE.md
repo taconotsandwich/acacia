@@ -81,6 +81,7 @@ Package: `acacia-behavior`. Zone: runtime.
   `acacia-loader` (assets), `tracing`.
 - Optional: `acacia-animation2d`; `acacia-animation3d`, `acacia-curve`,
   `acacia-value` and `glam` with `animation3d`.
+- Dependents: `acacia-runtime`, `acacia-behavior-editor`.
 
 ## Features
 
@@ -88,6 +89,8 @@ Package: `acacia-behavior`. Zone: runtime.
 - `animation3d`: the shared and the pose tasks.
 - `graph-authoring`: the palette listing, with
   `acacia-behavior/graph-authoring`.
+- The animation packages turn on `animation2d` and `animation3d` as weak
+  features of their entries; the crate itself is in `acacia-behavior`.
 
 ## Testing
 
@@ -96,9 +99,18 @@ Package: `acacia-behavior`. Zone: runtime.
   and applied as a script host does. `binding` covers ids and refused
   configurations, `playback`, `sprite`, `pose` and `parameter` each
   task's behaviour, and `catalog` the palette listing.
-- Step: `breadth.acacia-behavior-animation`.
+- Steps: `breadth.acacia-behavior-animation`;
+  `animation.scheduling.feedback.managed-observes`,
+  `animation.identity.stale-completion.managed-key`,
+  `animation.native-managed.owner-gone.managed-sprite-stop`,
+  `animation.native-managed.owner-gone.managed-pose-stop`,
+  `animation.native-managed.owner-gone.managed-target` and
+  `animation.assets.references.managed-binding` run its tests by exact
+  name.
 
 ## Entry points
 
-- `task_types()`: every task type of the build.
-- `BehaviorAnimationPlugin`, added after `BehaviorPlugin`.
+- `task_types()`: every task type of the build, which the editor's
+  behavior catalog lists.
+- `BehaviorAnimationPlugin`, added after `BehaviorPlugin` by
+  `acacia-runtime`.

@@ -358,7 +358,9 @@ fn create_and_swap_refuse_a_graph_whose_native_nodes_cannot_bind() {
             StatusCode::InvalidArgument
         );
         assert!(
-            peek_last_error().contains(&format!("Task type '{MISSING}' is not registered.")),
+            peek_last_error().contains(&format!(
+                "Task type '{MISSING}' is not registered; no engine package of this game has it."
+            )),
             "{}",
             peek_last_error()
         );
@@ -402,18 +404,30 @@ fn create_and_swap_refuse_a_graph_whose_native_nodes_cannot_bind() {
 }
 
 #[test]
-fn a_world_without_native_task_types_leaves_every_node_to_the_host() {
-    let mut world = World::new();
-    let (_, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let identity = (ffi_entity, script_type_id, attachment_identity);
-    world.insert_resource(NativeTaskSet::default());
+fn a_world_without_native_task_types_refuses_an_engine_task_node() {
+    for inserted in [true, false] {
+        let mut world = World::new();
+        let (_, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
+        let identity = (ffi_entity, script_type_id, attachment_identity);
+        if inserted {
+            world.insert_resource(NativeTaskSet::default());
+        }
 
-    enter_world(&mut world, |_| {
-        let handle = create(identity, &graph(BtNodeKind::Sequence, MISSING));
-        let first = tick(identity, handle, 0.5);
-        assert_eq!((first.kind, first.leaf_index), (LEAF, 0));
-    })
-    .expect("no world is bound");
+        enter_world(&mut world, |_| {
+            assert_eq!(
+                create_status(identity, &graph(BtNodeKind::Sequence, MISSING)),
+                StatusCode::InvalidArgument
+            );
+            assert!(
+                peek_last_error().contains(&format!(
+                    "Task type '{MISSING}' is not registered; no engine package of this game has it."
+                )),
+                "{}",
+                peek_last_error()
+            );
+        })
+        .expect("no world is bound");
+    }
 }
 
 #[test]

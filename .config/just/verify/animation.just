@@ -163,17 +163,11 @@ animation-scheduling-feedback-call-order:
 animation-scheduling-feedback-after-managed:
     cargo test --locked -p acacia-scripting-ffi --no-default-features --lib lifecycle_graph::tests::animation_runs_after_managed_callbacks_across_reconciliation -- --exact
 
-# Animation scheduling: a managed observer sees the finish on its own frame
+# Animation scheduling: an observing task sees the finish on its own frame
 [private, group("animation")]
-[metadata("id=animation.scheduling.feedback.managed-observes", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-scheduling-feedback-managed-observes: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.SpriteTaskTests.ObservingTheFinishSeesTheFrameItHappensOn --logger 'console;verbosity=detailed'
+[metadata("id=animation.scheduling.feedback.managed-observes", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
+animation-scheduling-feedback-managed-observes:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::sprite::observing_the_finish_sees_the_frame_it_happens_on -- --exact
 
 # Animation scheduling: repeated redraws advance nothing
 [private, group("animation")]
@@ -219,15 +213,9 @@ animation-identity-stale-completion-reset:
 
 # Animation identity: a new play on a key releases what it held
 [private, group("animation")]
-[metadata("id=animation.identity.stale-completion.managed-key", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-identity-stale-completion-managed-key: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.PlaybackTaskTests.ANewPlayOnAKeyReleasesWhatItHeld --logger 'console;verbosity=detailed'
+[metadata("id=animation.identity.stale-completion.managed-key", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
+animation-identity-stale-completion-managed-key:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::playback::a_new_play_on_a_key_releases_what_it_held -- --exact
 
 # Animation identity: changing the graph loses what played on it
 [private, group("animation")]
@@ -347,7 +335,7 @@ animation-native-managed-results-sprite-tick: fast-managed-native-ffi
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
 animation-native-managed-results-pose-round-trip: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.PoseTaskTests.DirectPlayThenAndSeekRoundTripThroughNative --logger 'console;verbosity=detailed'
+    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.AnimationRuntimeTests.DirectPlayThenAndSeekRoundTripThroughNative --logger 'console;verbosity=detailed'
 
 # Animation native and managed: a throwing exit still stops every clip
 [private, group("animation")]
@@ -411,39 +399,21 @@ animation-native-managed-owner-gone-managed-sprite-release: fast-managed-native-
 
 # Animation native and managed: stopping a behavior releases its sprite playback
 [private, group("animation")]
-[metadata("id=animation.native-managed.owner-gone.managed-sprite-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-native-managed-owner-gone-managed-sprite-stop: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.SpriteTaskTests.StoppingTheBehaviorStopsAndReleasesThePlayback --logger 'console;verbosity=detailed'
+[metadata("id=animation.native-managed.owner-gone.managed-sprite-stop", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
+animation-native-managed-owner-gone-managed-sprite-stop:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::sprite::stopping_the_behavior_stops_and_releases_the_playback -- --exact
 
 # Animation native and managed: stopping a behavior takes its montage out of the slot
 [private, group("animation")]
-[metadata("id=animation.native-managed.owner-gone.managed-pose-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-native-managed-owner-gone-managed-pose-stop: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.PoseTaskTests.StoppingTheBehaviorTakesTheMontageOutOfItsSlot --logger 'console;verbosity=detailed'
+[metadata("id=animation.native-managed.owner-gone.managed-pose-stop", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation3d")]
+animation-native-managed-owner-gone-managed-pose-stop:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation3d --lib tests::pose::stopping_the_behavior_takes_the_montage_out_of_its_slot -- --exact
 
 # Animation native and managed: a target destroyed mid-play fails and exits cleanly
 [private, group("animation")]
-[metadata("id=animation.native-managed.owner-gone.managed-target", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-native-managed-owner-gone-managed-target: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.PlaybackTaskTests.ATargetDestroyedMidPlayFailsAndExitsCleanly --logger 'console;verbosity=detailed'
+[metadata("id=animation.native-managed.owner-gone.managed-target", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
+animation-native-managed-owner-gone-managed-target:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::playback::a_target_destroyed_mid_play_fails_and_exits_cleanly -- --exact
 
 # Animation assets: a sprite clip records what it depends on
 [private, group("animation")]
@@ -451,17 +421,11 @@ animation-native-managed-owner-gone-managed-target: fast-managed-native-ffi
 animation-assets-references-clip-dependencies:
     cargo test --locked -p acacia-animation2d --features authoring --lib loader::tests::sprite_animation_clip_loader_resolves_handles_and_records_dependencies -- --exact
 
-# Animation assets: an unknown asset is refused at managed binding
+# Animation assets: an unknown asset is refused when a graph binds
 [private, group("animation")]
-[metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
-[env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
-[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
-[env("MSBUILDDISABLENODEREUSE", "1")]
-[env("UseSharedCompilation", "false")]
-[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-[env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
-animation-assets-references-managed-binding: fast-managed-native-ffi
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false --filter FullyQualifiedName=Acacia.Engine.Tests.AnimationTaskBindingTests.AnAssetNothingKnowsIsRefusedAtBinding --logger 'console;verbosity=detailed'
+[metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
+animation-assets-references-managed-binding:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
 
 # Animation assets: a clip with mismatched durations is rejected
 [private, group("animation")]

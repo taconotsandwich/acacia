@@ -1,6 +1,7 @@
 //! A graph authored from the editor's schema, compiled by its compiler and
-//! loaded the way an imported asset loads, run by a real `AgentBrain`. The task
-//! rows come from the manifest the real weaver wrote for this assembly.
+//! loaded the way an imported asset loads, run by a real `AgentBrain`. The
+//! project's task rows come from the manifest the real weaver wrote for this
+//! assembly, and the engine's from the native task types the runtime registers.
 
 use acacia_ecs::world::World;
 use acacia_runtime::retain_managed_pinvoke_exports;
@@ -85,22 +86,25 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
 
 #[path = "../../../acacia-behavior-ffi/tests/script_lifecycle/fixture.rs"]
 pub mod fixture;
-use acacia_behavior::BehaviorRuntimeSet;
 use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
 };
-use acacia_core::AssetId;
+use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
+use acacia_behavior::script::BehaviorTaskField;
+use acacia_behavior::{BehaviorRuntimeSet, LayerStatus};
+use acacia_core::{AssetId, Entity};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
     GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphNode, GraphSchema,
     GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor, descriptor,
 };
+use acacia_scripting_core::FfiEntity;
 use fixture::{Brain, execution_of, resolve, shapes};
 use uuid::Uuid;
 
 const HOLD: &str = "script-test.hold";
-const REPORT_FAILURE: &str = "script-test.report-failure";
+const AIM: &str = "acacia.test.aim";
 const SET_FLOAT: &str = "acacia.animation3d.set-float";
 const PLAY_MONTAGE: &str = "acacia.animation3d.play-montage";
 const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
@@ -108,6 +112,50 @@ const ATTACK_PRESSED: i32 = 1;
 const FINISH: u64 = 99;
 const QUEUED: i32 = 0;
 const UPDATE_ENV: &str = "ACACIA_UPDATE_SERIALIZATION_FIXTURES";
+
+/// What the `Target` of an [`Aim`] named on each tick, kept on the task's owner.
+#[derive(Clone, Debug, Default, acacia_ecs::Component)]
+#[component(clone = skip)]
+struct Aims(Vec<Option<Entity>>);
+
+/// A native task that notes the entity its target names.
+struct Aim {
+    target: u32,
+}
+
+impl NativeTask for Aim {
+    fn tick(&mut self, context: &mut NativeTaskContext<'_, '_>) -> LayerStatus {
+        let aim = context.target(self.target);
+        context
+            .world()
+            .write::<Aims>(context.owner(), move |aims| aims.0.push(aim));
+        LayerStatus::Running
+    }
+}
+
+/// The engine's animation tasks and [`Aim`].
+fn native_task_types() -> Vec<NativeTaskType> {
+    let aim = NativeTaskType::of_configured(
+        AIM,
+        &[BehaviorTaskField::identifier("Target", true, 0)],
+        |reader| reader.identifier("Target"),
+        |target| Aim { target: *target },
+    );
+    let mut task_types = acacia_behavior_animation::task_types();
+    task_types.push(aim.expect("the aim type declares"));
+    task_types
+}
+
+/// A brain that runs `graph` in a world with the [`native_task_types`].
+fn native_brain(runtime: &CoreClrRuntime, assembly_dll: &Path, graph: &[u8]) -> Brain {
+    let mut brain = Brain::new(runtime, assembly_dll, graph);
+    let mut set = NativeTaskSet::default();
+    for task_type in native_task_types() {
+        set.register(task_type).expect("each id is registered once");
+    }
+    brain.world.insert_resource(set);
+    brain
+}
 
 /// Resolves each asset a graph names to itself, as an import does for a project asset, whether or
 /// not the runtime can load it.
@@ -124,8 +172,9 @@ impl GraphAssetResolver for ProjectAssets {
 }
 
 /// Builds a document from the kinds the schema declares, as the palette does. The task kinds come
-/// from the manifest the real weaver wrote for this assembly. The graph, its nodes and its edges are
-/// numbered in the order they are authored, so one document compiles to the same bytes on every run.
+/// from the manifest the real weaver wrote for this assembly and from the [`native_task_types`]. The
+/// graph, its nodes and its edges are numbered in the order they are authored, so one document
+/// compiles to the same bytes on every run.
 struct Author {
     schema: GraphSchema,
     document: GraphDocument,
@@ -150,7 +199,8 @@ fn task_field(field: &str) -> String {
 
 impl Author {
     fn new(assembly_dll: &Path) -> Self {
-        let catalog = BehaviorTaskCatalog::load(&woven_metadata_dir(assembly_dll));
+        let catalog =
+            BehaviorTaskCatalog::load(&woven_metadata_dir(assembly_dll)).with_native_tasks(&native_task_types());
         assert_eq!(catalog.status(), &BehaviorTaskManifestStatus::Loaded);
         let graph = GraphId::from_uuid(Uuid::from_u128(1));
         Self {
@@ -480,7 +530,7 @@ fn agent_brain_refuses_an_authored_task_nothing_declares() {
     assert_eq!(brain.native_instances(), 0);
 }
 
-/// The expected asset type of a task's asset field, as the woven manifest gave it to the schema.
+/// The expected asset type of a task's asset field, as the schema declares it.
 fn expected_asset(property: &PropertyDescriptor) -> String {
     let Some(GraphValue::Asset(asset)) = &property.blank else {
         panic!("{:?} is no asset field", property.reference);
@@ -490,10 +540,11 @@ fn expected_asset(property: &PropertyDescriptor) -> String {
 }
 
 #[test]
-fn engine_animation_tasks_declare_their_bindings_through_the_woven_manifest() {
+fn engine_animation_tasks_are_authored_beside_the_woven_ones() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let author = Author::new(&assembly_dll);
+    assert!(author.schema.node_kind(&key(&task_kind(HOLD)).key).is_some());
     let property = |task: &str, field: &str| author.property(&task_kind(task), &task_field(field)).clone();
 
     let parameter = property(SET_FLOAT, "Parameter");
@@ -516,9 +567,8 @@ fn engine_animation_tasks_declare_their_bindings_through_the_woven_manifest() {
     );
 }
 
-/// The authored config reaches the real task through its manifest and bytes: its
-/// target names nothing bound, so the task fails with that number, and the
-/// authored failure transition leaves for a state that reads why.
+/// The authored config reaches the native task through the asset's bytes: its target names nothing
+/// bound, so the task fails, and the authored failure transition leaves for the next state.
 #[test]
 fn an_authored_animation_task_that_fails_takes_its_failure_transition() {
     let (assembly_dll, _) = build_and_get_paths();
@@ -533,22 +583,84 @@ fn an_authored_animation_task_that_fails_takes_its_failure_transition() {
     author.set(set_float, &task_field("Parameter"), text("speed"));
     author.set(set_float, &task_field("Value"), GraphValue::F64(1.5));
     let (failed, failed_tree) = author.state(machine, "Failed", "FailedTree", None);
-    author.add(&task_kind(REPORT_FAILURE), Some(failed_tree));
+    author.method_task(failed_tree, "GroundedWork");
     let failure = GraphValue::Enum(key(Keys::STATUS_FAILURE).key);
     author.transition(driving, failed, Keys::PROPERTY_ON_STATUS, failure);
 
-    let mut brain = Brain::new(runtime, &assembly_dll, &author.compiled());
+    let mut brain = native_brain(runtime, &assembly_dll, &author.compiled());
     let mut events = Vec::new();
     for _ in 0..4 {
         events.extend(brain.update());
     }
     let events = shapes(&events);
-    assert!(
-        events.contains(&"task:acacia.animation3d.set-float:Completed:Failure"),
-        "{events:?}"
-    );
-    assert!(
-        events.contains(&"reported:Animator target 7 is not bound."),
-        "{events:?}"
-    );
+    let failed = events
+        .iter()
+        .position(|event| *event == "task:acacia.animation3d.set-float:Completed:Failure");
+    let grounded = events.iter().position(|event| *event == "grounded");
+    assert!(failed.is_some() && failed < grounded, "{events:?}");
+}
+
+/// A root tree that runs one [`Aim`] at target 7, the one the script exports bind.
+fn aim_graph(assembly_dll: &Path) -> Vec<u8> {
+    let mut author = Author::new(assembly_dll);
+    let root = author.add(Keys::NODE_ROOT, None);
+    let tree = author.named(Keys::NODE_BT, root, "Root");
+    let aim = author.add(&task_kind(AIM), Some(tree));
+    author.set(aim, &task_field("Target"), GraphValue::U64(7));
+    author.compiled()
+}
+
+/// A script binds a target before its brain runs. The native task finds it, still finds it after the
+/// graph is replaced, and finds nothing once the script unbinds it.
+#[test]
+fn a_target_a_script_binds_reaches_the_native_tasks() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    // SAFETY: both are `[UnmanagedCallersOnly]` methods with exactly these signatures, and the
+    // shared runtime stays loaded.
+    let (bind, unbind): (extern "C" fn(u64, u64) -> i32, extern "C" fn(u64) -> i32) = unsafe {
+        (
+            resolve(runtime, &assembly_dll, "BindBehaviorTarget"),
+            resolve(runtime, &assembly_dll, "UnbindBehaviorTarget"),
+        )
+    };
+    let graph = aim_graph(&assembly_dll);
+    let mut brain = native_brain(runtime, &assembly_dll, &graph);
+    let target = brain.world.spawn();
+    brain.world.register_component::<Aims>("Aims");
+    brain.world.add_component(brain.entity, Aims::default());
+    let aims = |brain: &mut Brain| {
+        brain.update();
+        let mut aims = brain
+            .world
+            .get_component_mut::<Aims>(brain.entity)
+            .expect("the owner keeps its aims");
+        std::mem::take(&mut aims.0)
+    };
+
+    let bits = FfiEntity::from(target).0;
+    assert_eq!(brain.within_world(|brain| bind(brain.gc_handle, bits)), 0);
+    brain.update();
+    aims(&mut brain);
+    assert_eq!(aims(&mut brain), [Some(target)]);
+
+    assert_eq!(brain.replace_graph(&graph), 0);
+    assert_eq!(aims(&mut brain), [Some(target)]);
+
+    assert_eq!(brain.within_world(|brain| unbind(brain.gc_handle)), 0);
+    assert_eq!(aims(&mut brain), [None]);
+}
+
+#[test]
+fn agent_brain_refuses_an_engine_task_its_world_does_not_register() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+
+    let mut brain = Brain::new(runtime, &assembly_dll, &aim_graph(&assembly_dll));
+    for _ in 0..2 {
+        assert!(brain.update().is_empty(), "a graph that does not bind must not run");
+    }
+    assert_eq!(brain.native_instances(), 0);
 }

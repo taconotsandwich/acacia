@@ -79,7 +79,8 @@ impl NativeTaskSet {
                         .map(|factory| (index, factory)),
                 ),
                 None => {
-                    let message = format!("Task type '{name}' is not registered.");
+                    let message =
+                        format!("Task type '{name}' is not registered; no engine package of this game has it.");
                     let kind = BehaviorBindingProblemKind::MissingTaskType;
                     problems.push(BehaviorBindingProblem::new(kind, name, None, message));
                 }

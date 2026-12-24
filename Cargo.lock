@@ -1297,6 +1297,7 @@ name = "acacia-behavior-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -2347,6 +2348,7 @@ dependencies = [
  "acacia-audio",
  "acacia-audio-session-editor",
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-behavior-editor",
  "acacia-binary",
  "acacia-console",

@@ -30,13 +30,10 @@ public class BehaviorTaskGeneratorTests
 
     private static IEnumerable<MetadataReference> References() => ReferenceSet;
 
-    private static (GeneratorDriverRunResult Result, Compilation Output) Run(
-        string source,
-        string assemblyName = "BehaviorTaskGeneratorTestAssembly"
-    )
+    private static (GeneratorDriverRunResult Result, Compilation Output) Run(string source)
     {
         CSharpCompilation compilation = CSharpCompilation.Create(
-            assemblyName,
+            "BehaviorTaskGeneratorTestAssembly",
             new[] { CSharpSyntaxTree.ParseText(Usings + source) },
             References(),
             new CSharpCompilationOptions(
@@ -209,6 +206,10 @@ public class BehaviorTaskGeneratorTests
                 "ACACIA206",
                 "public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); "
                     + $"[BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA209",
+                $"[BehaviorTaskType(\"acacia.a\")] public sealed class ReservedIdTask : BehaviorTask {{ {Tick} }}"
             },
         };
 
@@ -490,21 +491,20 @@ public class BehaviorTaskGeneratorTests
     }
 
     [Fact]
-    public void TheEngineAssembly_RegistersItsTasksWhateverContextFirstLoadsIt()
+    public void AnIdThatOnlyBeginsLikeTheReservedPrefix_IsAllowed()
     {
-        string source = $$"""
-            [BehaviorTaskType("engine.task")]
-            public sealed class EngineTask : BehaviorTask
+        GeneratorDriverRunResult result = Run(
+            $$"""
+            [BehaviorTaskType("acacias.bloom")]
+            public sealed class BloomTask : BehaviorTask
             {
                 {{Tick}}
             }
-            """;
+            """
+        ).Result;
 
-        string engine = Generated(Run(source, assemblyName: "Acacia.Engine").Result, "BehaviorTaskRegistration.g.cs")!;
-        string gameplay = Generated(Run(source).Result, "BehaviorTaskRegistration.g.cs")!;
-
-        Assert.DoesNotContain("IsInEditorPluginContext", engine, StringComparison.Ordinal);
-        Assert.Contains("IsInEditorPluginContext", gameplay, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+        Assert.NotNull(Generated(result, "BehaviorTaskRegistration.g.cs"));
     }
 
     [Fact]

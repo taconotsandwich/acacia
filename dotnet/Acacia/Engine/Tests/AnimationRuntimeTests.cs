@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Animation;
 using Acacia.Engine.Animation2D;
 using Acacia.Engine.Animation3D;
 using Xunit;
@@ -8,6 +9,19 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationRuntimeTests
 {
+    private static bool NativeIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "pose playback",
+            ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]
+        );
+
+    private static PoseRig Rig(AnimationNativeWorld world, Entity entity)
+    {
+        var rig = new PoseRig(world, entity);
+        world.Step(PoseRig.FrameSeconds);
+        return rig;
+    }
+
     [Fact]
     public void InvalidSettingsFailBeforeNativeDispatch()
     {
@@ -69,5 +83,65 @@ public class AnimationRuntimeTests
         Assert.Throws<ArgumentException>(() => animator3d.Clock = "");
         Assert.Throws<ArgumentException>(() => animator3d.Clock = " real");
         Assert.Throws<ArgumentException>(() => animator3d.Clock = new string('a', 65));
+    }
+
+    [Fact]
+    public void DirectPlayThenAndSeekRoundTripThroughNative()
+    {
+        if (!NativeIsAvailable)
+            return;
+        using var world = new AnimationNativeWorld();
+        Entity entity = world.Spawn();
+        PoseRig rig = Rig(world, entity);
+
+        AnimationPlayback shot = rig.Animator.PlayState(rig.Shot);
+        AnimationPlayback land = shot.Then(rig.Land);
+        world.Step(PoseRig.FrameSeconds);
+        Assert.Equal(PlaybackResult.Active, shot.Result);
+        Assert.True(rig.Shows("firing"));
+
+        rig.Animator.SeekState(rig.Shot, 1f);
+        world.Step(PoseRig.FrameSeconds);
+        Assert.Equal(PlaybackResult.Completed, shot.Result);
+        Assert.Equal(PlaybackResult.Active, land.Result);
+        Assert.True(rig.Shows("landing"));
+
+        land.Stop(PlaybackStop.Immediate);
+        world.Step(PoseRig.FrameSeconds);
+        Assert.Equal(PlaybackResult.Cancelled, land.Result);
+    }
+
+    [Fact]
+    public void Animator3DClockIsolatesGameRealAndCustomClocksThroughNative()
+    {
+        Assert.True(NativeIsAvailable);
+        using var world = new AnimationNativeWorld();
+        PoseRig gameRig = Rig(world, world.Spawn());
+        PoseRig realRig = Rig(world, world.Spawn());
+        PoseRig customRig = Rig(world, world.Spawn());
+
+        Assert.Equal(Time.GameClock, gameRig.Animator.Clock);
+        realRig.Animator.Clock = Time.RealClock;
+        customRig.Animator.Clock = "cutscene";
+        Assert.Equal(Time.RealClock, realRig.Animator.Clock);
+        Assert.Equal("cutscene", customRig.Animator.Clock);
+
+        Time.AddClock("cutscene");
+        Time.SetClockScale("cutscene", 2f);
+        Time.TimeScale = 0f;
+
+        AnimationPlayback gamePlay = gameRig.Animator.PlayState(gameRig.Shot);
+        AnimationPlayback realPlay = realRig.Animator.PlayState(realRig.Shot);
+        AnimationPlayback customPlay = customRig.Animator.PlayState(customRig.Shot);
+
+        float halfStep = PoseRig.ClipSeconds * 0.6f;
+        world.Step(halfStep);
+        Assert.Equal(PlaybackResult.Active, gamePlay.Result);
+        Assert.Equal(PlaybackResult.Active, realPlay.Result);
+        Assert.Equal(PlaybackResult.Completed, customPlay.Result);
+
+        world.Step(halfStep);
+        Assert.Equal(PlaybackResult.Active, gamePlay.Result);
+        Assert.Equal(PlaybackResult.Completed, realPlay.Result);
     }
 }

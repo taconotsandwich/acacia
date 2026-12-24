@@ -236,6 +236,27 @@ fn a_graph_naming_an_absent_task_keeps_the_node_and_says_why() {
 }
 
 #[test]
+fn an_absent_engine_task_blames_the_packages_and_not_the_scripts() {
+    let (mut author, task) = typed_graph();
+    let node = author.document.nodes.iter_mut().find(|node| node.id == task);
+    node.expect("the task node").kind = key_ref(&format!("{}acacia.test.play", Keys::TASK_KIND_PREFIX));
+
+    for catalog in [BehaviorTaskCatalog::absent(), load_current_manifest(MANIFEST)] {
+        let diagnostics = validate(catalog.with_native_tasks(&[]), &author.document);
+
+        let absent = diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.code == "behavior.task_absent")
+            .expect("the diagnostic");
+        assert_eq!(absent.element, Some(GraphElementId::Node(task)));
+        assert_eq!(
+            absent.message,
+            "no engine package of this project has task 'acacia.test.play'"
+        );
+    }
+}
+
+#[test]
 fn absent_and_broken_manifests_name_their_reason_on_the_node() {
     let (author, task) = typed_graph();
 

@@ -11,13 +11,13 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 
 /// Binds the native nodes of `graph` to the world's native task types. A
-/// world that registers none binds nothing, so the managed brain answers
-/// every node itself. A problem fails with `InvalidArgument`, and the last
-/// error names every problem.
+/// node under `acacia.` names an engine task, which only the world runs, so
+/// a world that registers no such type refuses it. A problem fails with
+/// `InvalidArgument`, and the last error names every problem.
 pub(crate) fn bind_tasks(world: &World, graph: &BehaviorGraph) -> Result<NativeTaskBindings, StatusCode> {
-    let Some(set) = world.get_resource::<NativeTaskSet>().filter(|set| !set.is_empty()) else {
-        return Ok(NativeTaskBindings::default());
-    };
+    let registered = world.get_resource::<NativeTaskSet>();
+    let unregistered = NativeTaskSet::default();
+    let set = registered.as_deref().unwrap_or(&unregistered);
     let asset_type = |asset| type_name_for_id(world, asset).map_err(|error| error.to_string());
     set.bind(graph, &asset_type).map_err(|error| {
         set_last_error(&error.to_string());

@@ -12,14 +12,12 @@ use acacia_animation3d::clip::LoopMode;
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::engine as anim3d_engine;
 use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::montage::BlendParams;
 use acacia_animation3d::skinning::SkinningData;
 use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
-use acacia_curve::Ease;
 use acacia_ecs::World;
 use acacia_ffi_abi::{IdIn, IdOut, slice, utf8};
 use acacia_loader::error::AssetError;
@@ -28,14 +26,10 @@ use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
-use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
-};
 use acacia_scripting_core::{FfiEntity, report};
 use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
 
-use acacia_scripting_ffi::domain_commands::flush_domain_commands;
 use acacia_scripting_ffi::ffi::asset::required_asset_id;
 
 /// The extension the plugin's own clip loader leaves to [`FixtureClipLoader`].
@@ -153,31 +147,6 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
     })
 }
 
-/// Queue what script calls write until [`acacia_test_animation_end_script`], as
-/// a host does while its scripts run.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_animation_begin_script() {
-    acacia_ffi_abi::guard(|| {
-        begin_script_overlay();
-        enter_deferred();
-    })
-}
-
-/// Stop queueing and apply what the script queued.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_animation_end_script() {
-    acacia_ffi_abi::guard(|| {
-        exit_deferred();
-        end_script_overlay();
-        with_world_mut(|world| {
-            flush_core_commands(world);
-            flush_domain_commands(world);
-        });
-    })
-}
-
 /// Load `bytes` as a new asset, cataloged so managed references resolve, and
 /// write the id, big-endian, to `out_id`.
 fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> bool {
@@ -212,44 +181,6 @@ fn load_payload<T: Asset + Serialize>(value: &T, out_id: IdOut<'_>) -> bool {
             false
         }
     }
-}
-
-/// Catalog an asset of `type_name` whose content is nowhere, and write its id to
-/// `out_id`: a reference to it resolves, and loading it fails.
-///
-/// # Safety
-///
-/// `type_name_ptr` must point to `type_name_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
-    type_name_ptr: *const u8,
-    type_name_len: i32,
-    out_id: IdOut<'_>,
-) -> bool {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: the caller guarantees the name's bytes.
-        let name = match unsafe { utf8(type_name_ptr, type_name_len) } {
-            Ok(name) => name,
-            Err(err) => {
-                report("type_name_ptr", err);
-                return false;
-            }
-        };
-        if out_id.is_null() {
-            return false;
-        }
-        let id = AssetId::new();
-        let cataloged = with_world_mut(|world| {
-            catalog_asset(world.get_resource_mut::<AssetServer>()?, id, name, "acaciadata");
-            Some(())
-        });
-        if cataloged.flatten().is_none() {
-            return false;
-        }
-        out_id.write(*id.value().as_bytes());
-        true
-    })
 }
 
 /// Load a one-shot forward clip and write its id to `out_id`.
@@ -295,58 +226,6 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
             TagPayload::None,
         ));
         load_payload(&clip, out_id)
-    })
-}
-
-/// Load a one-section montage of `clip_id` for `slot`, and write its id to `out_id`.
-///
-/// # Safety
-///
-/// `slot_ptr` must point to `slot_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_test_animation_load_montage(
-    clip_id: IdIn<'_>,
-    slot_ptr: *const u8,
-    slot_len: i32,
-    seconds: f32,
-    out_id: IdOut<'_>,
-) -> bool {
-    acacia_ffi_abi::guard(|| {
-        let Some(clip) = required_asset_id(clip_id, "clip_id") else {
-            return false;
-        };
-        // SAFETY: the caller guarantees the slot's bytes.
-        let slot = match unsafe { utf8(slot_ptr, slot_len) } {
-            Ok(slot) => slot,
-            Err(err) => {
-                report("slot_ptr", err);
-                return false;
-            }
-        };
-        let blend = |duration| BlendParams {
-            duration,
-            curve: Ease::Linear,
-        };
-        let montage = anim3d_engine::montage_new(
-            slot.to_string(),
-            vec![anim3d_engine::montage_section_new(
-                "Main".to_string(),
-                clip.into(),
-                0.0,
-                seconds,
-                None,
-                1.0,
-                Vec::new(),
-            )],
-            seconds,
-            blend(0.0),
-            blend(0.0),
-            0.0,
-            false,
-            Default::default(),
-        );
-        load_payload(&montage, out_id)
     })
 }
 

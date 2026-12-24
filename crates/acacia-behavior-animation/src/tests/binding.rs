@@ -131,7 +131,9 @@ fn the_plugin_added_before_the_behavior_plugin_registers_nothing() {
         .to_string();
     assert_eq!(
         message,
-        refused(&format!("Task type '{STOP_PLAYBACK}' is not registered."))
+        refused(&format!(
+            "Task type '{STOP_PLAYBACK}' is not registered; no engine package of this game has it."
+        ))
     );
 }
 

@@ -18,6 +18,7 @@
 //   ACACIA206 - a task configuration is not a readonly record struct of fields.
 //   ACACIA207 - a task configuration field has an unsupported type.
 //   ACACIA208 - a task configuration field has an unusable default.
+//   ACACIA209 - a task type identifier starts with the engine's `acacia.` prefix.
 
 using System.Collections.Generic;
 using System.Collections.Immutable;

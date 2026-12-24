@@ -1,5 +1,4 @@
 #nullable enable
-using System.Reflection;
 using System.Text;
 using Acacia.Engine.Animation2D;
 using Acacia.Engine.Animation3D;
@@ -18,14 +17,10 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         "acacia_test_animation_world_install",
         "acacia_test_animation_world_uninstall",
         "acacia_test_animation_step",
-        "acacia_test_animation_begin_script",
-        "acacia_test_animation_end_script",
         "acacia_test_animation_load_sprite_clip",
         "acacia_test_animation_load_pose_clip",
-        "acacia_test_animation_load_montage",
         "acacia_test_animation_load_graph",
         "acacia_test_animator3d_attach",
-        "acacia_test_animation_catalog_unloadable",
     ];
 
     private readonly ulong _world;
@@ -66,30 +61,6 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         return AssetRef<AnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
-    /// <summary>Load a one-section montage of <paramref name="clip"/>, for <paramref name="slot"/>.</summary>
-    internal AssetRef<MontageAsset> Montage(AssetRef<AnimationClipAsset> clip, string slot, float seconds)
-    {
-        byte* clipId = stackalloc byte[16];
-        UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(clipId, 16));
-        byte* id = stackalloc byte[16];
-        byte[] name = Encoding.UTF8.GetBytes(slot);
-        fixed (byte* namePtr = name)
-        {
-            Require(
-                NativeTestFixtures.acacia_test_animation_load_montage(
-                    (nint)clipId,
-                    (nint)namePtr,
-                    name.Length,
-                    seconds,
-                    (nint)id
-                ),
-                "montage"
-            );
-        }
-
-        return AssetRef<MontageAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
-    }
-
     /// <summary>Load a graph through the same bytes and native loader an imported graph uses.</summary>
     internal AssetRef<AnimationGraphAsset> Graph(AnimationGraph graph)
     {
@@ -106,23 +77,6 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         return AssetRef<AnimationGraphAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
-    /// <summary>Catalog an asset whose references resolve and whose content will not load.</summary>
-    internal AssetRef<T> Unloadable<T>()
-        where T : Asset
-    {
-        byte[] name = Encoding.UTF8.GetBytes(typeof(T).GetCustomAttribute<AssetCatalogTypeAttribute>()!.Key);
-        byte* id = stackalloc byte[16];
-        fixed (byte* namePtr = name)
-        {
-            Require(
-                NativeTestFixtures.acacia_test_animation_catalog_unloadable((nint)namePtr, name.Length, (nint)id),
-                "unloadable asset"
-            );
-        }
-
-        return AssetRef<T>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
-    }
-
     /// <summary>Give <paramref name="entity"/> a pose animator, which meets its graph on the next frame.</summary>
     internal Animator3D AttachPoseAnimator(Entity entity, AssetRef<AnimationGraphAsset> graph)
     {
@@ -137,25 +91,6 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     {
         if (NativeTestFixtures.acacia_test_animation_step(_world, seconds) == 0)
             throw new InvalidOperationException("The fixture app did not step.");
-    }
-
-    /// <summary>
-    /// Run one frame as a host does: <paramref name="script"/> under deferred commands, which apply
-    /// before the frame's animation runs.
-    /// </summary>
-    internal void Frame(float seconds, Action script)
-    {
-        NativeTestFixtures.acacia_test_animation_begin_script();
-        try
-        {
-            script();
-        }
-        finally
-        {
-            NativeTestFixtures.acacia_test_animation_end_script();
-        }
-
-        Step(seconds);
     }
 
     public void Dispose() => _ = NativeTestFixtures.acacia_test_animation_world_uninstall(_world);

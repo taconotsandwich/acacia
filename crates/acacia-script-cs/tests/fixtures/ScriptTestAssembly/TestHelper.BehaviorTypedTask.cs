@@ -39,6 +39,30 @@ public static partial class TestHelper
     public static void SetBehaviorRegionConditions(int conditions) =>
         BehaviorLifecycleBrain.RegionConditions = conditions;
 
+    /// <summary>The target the authored graphs name.</summary>
+    private static readonly TaskTarget BoundTarget = new(7);
+
+    /// <summary>Binds <see cref="BoundTarget"/> of the brain's engine tasks, as a game script does.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "bind_behavior_target")]
+    public static int BindBehaviorTarget(ulong gcHandle, ulong entity)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not BehaviorLifecycleBrain brain)
+            return -1;
+        brain.BindTarget(BoundTarget, new Entity(entity));
+        return 0;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "unbind_behavior_target")]
+    public static int UnbindBehaviorTarget(ulong gcHandle)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not BehaviorLifecycleBrain brain)
+            return -1;
+        brain.UnbindTarget(BoundTarget);
+        return 0;
+    }
+
     /// <summary>1 means the owner a task saw is the brain's own entity.</summary>
     [UnmanagedCallersOnly(EntryPoint = "behavior_typed_task_saw_its_owner")]
     public static int BehaviorTypedTaskSawItsOwner(ulong gcHandle)
