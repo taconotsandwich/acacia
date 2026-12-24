@@ -7,9 +7,9 @@ fn open_timeline(session: &mut EditorSession) -> String {
     assert!(created.is_success(), "{created:?}");
     let path = path.unwrap();
     let assets = session.snapshot().assets;
-    let asset = assets.into_iter().find(|asset| asset.path == path).unwrap();
+    let asset = assets.iter().find(|asset| asset.path == path).unwrap();
     assert!(session.select_asset(&asset.id).is_success());
-    asset.id
+    asset.id.clone()
 }
 
 #[test]

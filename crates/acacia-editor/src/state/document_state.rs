@@ -8,7 +8,7 @@ use super::script_field_defaults::rename_former_script_layer_keys;
 use super::script_model::merged_script_behaviors;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, NODE_FILE_FORMAT, Node, NodeDimension,
-    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
+    Revised, ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
 };
 
 impl EditorState {
@@ -25,13 +25,13 @@ impl EditorState {
         self.selected_asset_id.clear();
         self.asset_browser_folder.clear();
         self.world_document = None;
-        self.nodes.clear();
-        self.expanded_nodes.clear();
+        self.nodes = Revised::default();
+        self.expanded_nodes = Revised::default();
         self.expansion.clear();
         self.node_asset_sources.clear();
-        self.saved_nodes.clear();
-        self.assets.clear();
-        self.saved_assets.clear();
+        self.saved_nodes = Revised::default();
+        self.assets = Revised::default();
+        self.saved_assets = Revised::default();
         self.clear_all_asset_import_diagnostics();
         self.script_behaviors.clear();
         self.managed_script_behaviors.clear();
@@ -60,7 +60,7 @@ impl EditorState {
     }
 
     pub fn set_nodes(&mut self, nodes: Vec<Node>) {
-        *self.nodes = nodes;
+        self.nodes = nodes.into();
         self.saved_nodes = self.nodes.clone();
         self.history.clear();
         self.rebuild_expanded();
@@ -151,11 +151,11 @@ impl EditorState {
 
     pub fn close_world_document(&mut self) {
         self.world_document = None;
-        self.nodes.clear();
-        self.expanded_nodes.clear();
+        self.nodes = Revised::default();
+        self.expanded_nodes = Revised::default();
         self.expansion.clear();
         self.node_asset_sources.clear();
-        self.saved_nodes.clear();
+        self.saved_nodes = Revised::default();
         self.selected_node_id.clear();
         self.selected_node_ids.clear();
         self.history.clear();
@@ -242,7 +242,7 @@ impl EditorState {
         match canonicalized_authored_nodes(&self.nodes, &self.project_path) {
             Ok(nodes) => {
                 if nodes != *self.nodes {
-                    *self.nodes = nodes;
+                    self.nodes = nodes.into();
                     self.history.clear();
                 }
             }
@@ -395,7 +395,7 @@ impl EditorState {
     /// a selection, browser folder or inspector lock that no longer names an
     /// asset.
     pub(super) fn install_assets(&mut self, assets: Vec<AssetEntry>) {
-        *self.assets = assets;
+        self.assets = assets.into();
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
@@ -454,7 +454,7 @@ impl EditorState {
         assets: Vec<AssetEntry>,
     ) {
         let mut after = self.current_asset_state();
-        *after.assets = assets;
+        after.assets = assets.into();
         if !after.selection.asset_id.is_empty()
             && !after.assets.iter().any(|asset| asset.id == after.selection.asset_id)
         {

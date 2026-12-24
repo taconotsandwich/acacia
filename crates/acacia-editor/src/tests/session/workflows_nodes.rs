@@ -72,8 +72,9 @@ fn session_reparents_node_and_reports_refresh_hints() {
     let child = session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == second_child)
+        .cloned()
         .unwrap();
     assert_eq!(child.parent_id.as_deref(), Some(first_child.as_str()));
 }

@@ -79,8 +79,9 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
             let member = session
                 .snapshot()
                 .nodes
-                .into_iter()
+                .iter()
                 .find(|node| node.parent_id.as_deref() == Some(instance.as_str()) && node.name == "Script Member")
+                .cloned()
                 .unwrap()
                 .id;
             assert!(session.select_node(&member).is_success());

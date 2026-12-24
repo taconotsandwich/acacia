@@ -19,8 +19,9 @@ fn create_ui_document_writes_stable_element_ids() {
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .expect("created UI document should be registered");
     assert_eq!(asset.kind, "acacia.node.nodeasset");
 }

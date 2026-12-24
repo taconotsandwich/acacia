@@ -92,9 +92,9 @@ fn world_roots(session: &EditorSession) -> Vec<String> {
     session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .filter(|node| node.parent_id.is_none())
-        .map(|node| node.id)
+        .map(|node| node.id.clone())
         .collect()
 }
 

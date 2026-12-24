@@ -29,3 +29,26 @@ fn an_edit_takes_a_fresh_revision_and_equal_contents_still_compare_equal() {
     edited.pop();
     assert!(edited == saved, "an edit undone by hand matches again");
 }
+
+#[test]
+fn a_clone_shares_the_value_until_one_of_them_is_edited() {
+    let mut list = Revised::new(vec![1]);
+    let held = list.clone();
+    assert!(std::ptr::eq(&*held, &*list), "a clone copies nothing");
+
+    list.push(2);
+
+    assert_eq!(*held, [1], "the holder keeps what it was handed");
+    assert_eq!(*list, [1, 2]);
+    assert_ne!(held.revision(), list.revision());
+}
+
+#[test]
+fn an_edit_of_a_value_nothing_else_holds_copies_nothing() {
+    let mut list = Revised::new(vec![1]);
+    let before: *const Vec<i32> = &*list;
+
+    list.push(2);
+
+    assert!(std::ptr::eq(before, &*list));
+}

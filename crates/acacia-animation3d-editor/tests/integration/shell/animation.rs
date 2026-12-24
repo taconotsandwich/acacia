@@ -52,8 +52,9 @@ duration = 0.125
         let asset = session
             .snapshot()
             .assets
-            .into_iter()
+            .iter()
             .find(|asset| asset.path == relative)
+            .cloned()
             .unwrap()
             .id;
         assert!(session.select_asset(&asset).is_success());

@@ -67,8 +67,9 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("node present");
     let transform_2d = node.transform_2d.clone().expect("2D node has transform_2d");
     assert_eq!(transform_2d.position, [7.0, 8.0]);
@@ -86,8 +87,9 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("node present after undo");
     let reverted_2d = reverted.transform_2d.clone().unwrap_or_default();
     assert_eq!(reverted_2d.position, [0.0, 0.0]);
@@ -121,8 +123,9 @@ fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("node present");
     assert!(node.transform_2d.is_none());
     let saved = node.to_node_data().expect("general node serializes");
@@ -235,8 +238,9 @@ fn host_create_node_dimension_3d_under_general_parent_nests_under_it() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert_eq!(node.parent_id.as_deref(), Some(parent_id.as_str()));
     assert_eq!(node.dimension(), NodeDimension::D3);
@@ -311,8 +315,9 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert!(
         node.parent_id.is_none(),
@@ -349,8 +354,9 @@ fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert!(
         node.parent_id.is_none(),
@@ -386,8 +392,9 @@ fn host_create_node_explicit_parent_nests_under_it() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert_eq!(node.parent_id.as_deref(), Some(parent_id.as_str()));
 }

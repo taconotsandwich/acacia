@@ -99,8 +99,9 @@ fn register_refresh_and_delete_project_asset_update_registry() {
     let registered = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/player.node_asset")
+        .cloned()
         .unwrap();
 
     let mut reopened = EditorState::default();
@@ -152,8 +153,9 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/node-assets/card.acacia")
+        .cloned()
         .expect("Node asset appears in the browser");
     assert_eq!(asset.kind, "acacia.node.nodeasset");
 }
@@ -199,8 +201,8 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     let asset_paths = state
         .snapshot()
         .assets
-        .into_iter()
-        .map(|asset| asset.path)
+        .iter()
+        .map(|asset| asset.path.clone())
         .collect::<Vec<_>>();
     assert!(
         asset_paths
@@ -272,8 +274,8 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     let asset_paths = state
         .snapshot()
         .assets
-        .into_iter()
-        .map(|asset| asset.path)
+        .iter()
+        .map(|asset| asset.path.clone())
         .collect::<Vec<_>>();
     assert!(
         asset_paths
@@ -525,8 +527,9 @@ fn project_assets_report_import_lifecycle_state() {
     let tampered = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/player.txt")
+        .cloned()
         .unwrap();
     assert_eq!(tampered.lifecycle_state, AssetLifecycleState::ImportStale);
     std::fs::write(&object_path, "node_asset-v1").unwrap();
@@ -534,8 +537,9 @@ fn project_assets_report_import_lifecycle_state() {
     let repaired = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/player.txt")
+        .cloned()
         .unwrap();
     assert_eq!(repaired.lifecycle_state, AssetLifecycleState::Imported);
 

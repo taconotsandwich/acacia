@@ -221,8 +221,9 @@ fn material_asset_exposes_editable_material_section() {
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.id == asset_id)
+        .cloned()
         .unwrap();
     let material_rows = asset
         .inspector_fields

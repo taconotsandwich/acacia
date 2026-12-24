@@ -77,8 +77,9 @@ fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
     let node = session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .unwrap();
     let filter = node
         .components

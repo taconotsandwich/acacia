@@ -43,8 +43,9 @@ fn the_preview_follows_a_reimported_clip_and_keeps_playing() {
             let id = session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == image)
+                .cloned()
                 .unwrap()
                 .id;
             session.reimport_asset(&id)

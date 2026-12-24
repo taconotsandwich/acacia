@@ -39,9 +39,9 @@ fn project_import_service_serializes_concurrent_imports() {
     let imported: HashSet<String> = reopened
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .filter(|asset| asset.lifecycle_state == crate::state::AssetLifecycleState::Imported)
-        .map(|asset| asset.path)
+        .map(|asset| asset.path.clone())
         .collect();
     for name in worker_names.iter().chain(std::iter::once(&"main.txt".to_string())) {
         assert!(imported.contains(&format!("assets/custom/{name}")));

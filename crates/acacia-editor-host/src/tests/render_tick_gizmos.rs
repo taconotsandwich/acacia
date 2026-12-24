@@ -318,7 +318,7 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     child.position = [0.0, 3.0, 0.0];
     child.scripts.insert(TURRET.to_owned(), turret(2.0));
     let mut snapshot = EditorState::default().snapshot();
-    snapshot.nodes = vec![parent, child];
+    snapshot.nodes = vec![parent, child].into();
     gizmos.draw(&snapshot);
     let composed = batches.borrow()[0].targets[0].clone();
     assert_eq!(composed.position, [10.0, 6.0, 0.0]);
@@ -332,7 +332,7 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     let mut second = Node::new(SELECTED, "Cycle B");
     second.parent_id = Some(BASE.to_owned());
     second.position = [0.0, 2.0, 0.0];
-    snapshot.nodes = vec![first, second];
+    snapshot.nodes = vec![first, second].into();
     gizmos.draw(&snapshot);
     let cyclic = batches.borrow()[0].targets[0].clone();
     assert_eq!(cyclic.position, [1.0, 2.0, 0.0]);

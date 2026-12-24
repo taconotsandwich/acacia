@@ -4,7 +4,7 @@ use super::node_instances::{build_expansion, resolve_node_asset};
 use super::node_model::resolve_node_data_dimension;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::{truncate_utf8, validate_node_graph, validate_node_name};
-use super::{EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimension, dimension_label};
+use super::{EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimension, Revised, dimension_label};
 
 impl EditorState {
     /// Rebuild [`Self::expanded_nodes`] and [`Self::expansion`] from the authored
@@ -39,7 +39,7 @@ impl EditorState {
                 }
             }
             Err(error) => {
-                self.expanded_nodes.clear();
+                self.expanded_nodes = Revised::default();
                 self.expansion.clear();
                 self.report_error(format!("Node instance expansion failed: {error}"), "node-instance");
             }

@@ -62,8 +62,9 @@ fn channels_use_current_values_and_stale_edits_cannot_overwrite_a_new_value() {
         session
             .snapshot()
             .nodes
-            .into_iter()
+            .iter()
             .find(|node| node.id == "a")
+            .cloned()
             .unwrap()
             .transform_3d_shape()
             .unwrap()
@@ -551,8 +552,9 @@ fn multi_select_shows_shared_components_mixed_values_and_edits_all_in_one_undo_s
         session
             .snapshot()
             .nodes
-            .into_iter()
+            .iter()
             .find(|node| node.id == id)
+            .cloned()
             .unwrap()
             .components["Shared"]["count"]
             .as_integer()
@@ -579,8 +581,9 @@ fn multi_select_shows_shared_components_mixed_values_and_edits_all_in_one_undo_s
         session
             .snapshot()
             .nodes
-            .into_iter()
+            .iter()
             .find(|node| node.id == id)
+            .cloned()
             .unwrap()
             .components["Shared"]["offset"]
             .as_array()
@@ -608,8 +611,9 @@ fn multi_select_shows_shared_components_mixed_values_and_edits_all_in_one_undo_s
         session
             .snapshot()
             .nodes
-            .into_iter()
+            .iter()
             .find(|node| node.id == id)
+            .cloned()
             .unwrap()
             .components
             .contains_key("Extra")
@@ -632,7 +636,7 @@ fn multi_select_keeps_non_opted_in_custom_component_editor_and_field_drawer_read
         "Game.Health".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    let first = session.snapshot().nodes.into_iter().next().unwrap();
+    let first = session.snapshot().nodes.iter().next().cloned().unwrap();
     let mut state = EditorState::default();
     state.set_project("Drawers", "/tmp/inspector-multi-drawers", "Loaded");
     state.set_script_behavior_manifest(session.snapshot().script_behaviors, None);
@@ -701,7 +705,7 @@ fn multi_select_mounts_opted_in_custom_component_editors_and_field_drawers_on_ev
         "Game.Health".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    let first = session.snapshot().nodes.into_iter().next().unwrap();
+    let first = session.snapshot().nodes.iter().next().cloned().unwrap();
     let mut state = EditorState::default();
     state.set_project("Drawers", "/tmp/inspector-multi-drawers", "Loaded");
     state.set_script_behavior_manifest(session.snapshot().script_behaviors, None);

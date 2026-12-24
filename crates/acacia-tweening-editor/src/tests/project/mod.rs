@@ -161,8 +161,9 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .unwrap();
     let file = project_dir.join(path);
     let before = std::fs::read(&file).unwrap();

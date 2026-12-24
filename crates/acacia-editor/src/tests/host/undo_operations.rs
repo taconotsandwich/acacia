@@ -63,8 +63,9 @@ fn asset_id(host: &EditorFixture, path: &str) -> Option<String> {
     host.session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .map(|asset| asset.id)
 }
 
@@ -112,8 +113,8 @@ fn execute_reimport_asset_undo_restores_the_previous_import() {
     let id = asset_id(&host, "assets/notes/todo.txt").unwrap();
     let import_of = |host: &EditorFixture| {
         let assets = host.session.snapshot().assets;
-        let asset = assets.into_iter().find(|asset| asset.id == id).unwrap();
-        asset.import_action_sha256
+        let asset = assets.iter().find(|asset| asset.id == id).unwrap();
+        asset.import_action_sha256.clone()
     };
     let first = import_of(&host);
     std::fs::write(&source, "water trees\n").unwrap();
@@ -151,9 +152,9 @@ fn children_of(host: &EditorFixture, parent: Option<&str>) -> Vec<String> {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .filter(|node| node.parent_id.as_deref() == parent)
-        .map(|node| (node.order, node.id))
+        .map(|node| (node.order, node.id.clone()))
         .collect();
     children.sort();
     children.into_iter().map(|(_, id)| id).collect()

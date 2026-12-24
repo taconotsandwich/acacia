@@ -191,7 +191,7 @@ pub use node_placement::NewNodeParent;
 pub use reference_field_commands::{
     SerializedReferenceEditorMetadata, SerializedReferenceFieldValue, SerializedReferenceTypeDefaults,
 };
-use revised::Revised;
+pub use revised::Revised;
 pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
 pub use script_model::ScriptBehaviorEntry;
 pub use skeleton_view::{SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView, SkeletonPreviewMode};

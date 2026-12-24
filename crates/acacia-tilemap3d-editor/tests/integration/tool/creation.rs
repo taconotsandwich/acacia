@@ -11,8 +11,8 @@ pub(super) fn node_ids(tools: &TileTools) -> BTreeSet<String> {
         .borrow()
         .snapshot()
         .nodes
-        .into_iter()
-        .map(|node| node.id)
+        .iter()
+        .map(|node| node.id.clone())
         .collect()
 }
 

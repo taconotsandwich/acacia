@@ -24,7 +24,7 @@ fn playing_arrays() -> (EditorSession, SharedGame) {
             }
         ));
     state.set_component_manifest(manifest);
-    let mut nodes = state.snapshot().nodes;
+    let mut nodes = state.snapshot().nodes.to_vec();
     nodes[0].components.insert(
         "Fan".to_string(),
         Value::Table(Table::from([
@@ -228,7 +228,7 @@ fn playing_turrets() -> (EditorSession, SharedGame) {
             .unwrap();
     turret.descriptor.fields = vec![field("Count"), field("Doubled")];
     state.set_script_behavior_manifest(vec![turret], None);
-    let mut nodes = state.snapshot().nodes;
+    let mut nodes = state.snapshot().nodes.to_vec();
     nodes[0].scripts.insert(
         "Game.Turret".to_string(),
         Value::Table(Table::from([

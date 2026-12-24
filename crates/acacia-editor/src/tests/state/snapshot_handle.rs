@@ -2,7 +2,7 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 
 use super::{EditorPanelSnapshot, EditorState};
-use crate::state::{PublishedSnapshot, SnapshotHandle};
+use crate::state::{AssetEntry, PublishedSnapshot, SnapshotHandle};
 
 fn named_snapshot(status: &str) -> EditorPanelSnapshot {
     let mut snapshot = EditorState::default().snapshot();
@@ -81,4 +81,41 @@ fn republishing_equal_contents_is_still_detectable_by_version() {
         "each publish installs a new allocation"
     );
     assert!(Arc::ptr_eq(&published, &after.snapshot));
+}
+
+#[test]
+fn a_snapshot_keeps_its_nodes_and_assets_when_the_state_changes() {
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.create_node();
+    state.set_assets(vec![AssetEntry::new("crate", "crate", "Texture", "assets/crate.png")]);
+    let held = state.snapshot();
+    let (nodes, assets) = (held.nodes.to_vec(), held.assets.to_vec());
+
+    state.rename_node(&held.selected_node_id, "Renamed").unwrap();
+    state.set_assets(Vec::new());
+
+    assert_eq!(held.nodes.to_vec(), nodes, "a reader's nodes stay as published");
+    assert_eq!(held.assets.to_vec(), assets, "a reader's assets stay as published");
+    let current = state.snapshot();
+    assert_eq!(current.selected_node_name, "Renamed");
+    assert!(current.assets.is_empty());
+    assert!(current != held, "the two snapshots say different things");
+}
+
+#[test]
+fn snapshots_share_the_nodes_and_assets_the_state_did_not_touch() {
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.create_node();
+    state.set_assets(vec![AssetEntry::new("crate", "crate", "Texture", "assets/crate.png")]);
+    let first = state.snapshot();
+
+    state.rename_node(&first.selected_node_id, "Renamed").unwrap();
+
+    let second = state.snapshot();
+    assert!(std::ptr::eq(&*first.assets, &*second.assets), "a rename reads no asset");
+    assert!(!std::ptr::eq(&*first.nodes, &*second.nodes));
+    let third = state.snapshot();
+    assert!(std::ptr::eq(&*second.nodes, &*third.nodes), "a build copies no node");
 }

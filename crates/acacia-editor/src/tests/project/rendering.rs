@@ -136,8 +136,9 @@ fn asset_entry_for(state: &EditorState, asset_id: &str) -> crate::state::AssetEn
     state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.id == asset_id)
+        .cloned()
         .unwrap()
 }
 

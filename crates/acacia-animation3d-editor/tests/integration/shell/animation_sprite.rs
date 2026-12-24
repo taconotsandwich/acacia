@@ -84,8 +84,9 @@ fn sprite_project(root: &Path) -> EditorSession {
         let id = session
             .snapshot()
             .assets
-            .into_iter()
+            .iter()
             .find(|asset| asset.path == relative)
+            .cloned()
             .unwrap()
             .id;
         let kind = session.set_asset_field(&id, "/asset_kind", "sprite");
@@ -117,8 +118,9 @@ fn open_panel(root: PathBuf) -> (App, SessionThread, acacia_core::Entity) {
         let clip = session
             .snapshot()
             .assets
-            .into_iter()
+            .iter()
             .find(|asset| asset.path == CLIP)
+            .cloned()
             .unwrap()
             .id;
         assert!(session.select_asset(&clip).is_success());
@@ -159,8 +161,9 @@ fn fixture() -> SpriteProject {
             let clip = session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == CLIP)
+                .cloned()
                 .unwrap()
                 .id;
             (clip, sprites_in(session))
