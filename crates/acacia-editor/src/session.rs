@@ -512,7 +512,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EngineDirMissingEngine(_)
         | EditorProjectError::Paths(_)
         | EditorProjectError::DotnetBuildFailed(_)
-        | EditorProjectError::RustEditorBuildFailed(_)
         | EditorProjectError::RustScriptBuildFailed(_)
         | EditorProjectError::SourceGeneratorBuildFailed(_)
         | EditorProjectError::EngineBuildFailed(_)

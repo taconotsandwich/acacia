@@ -210,9 +210,6 @@ pub struct ProjectManifest {
     pub native_plugins: HashMap<String, NativePluginDep>,
 
     #[serde(default)]
-    pub editor_plugins: HashMap<String, EditorPluginDep>,
-
-    #[serde(default)]
     pub packages: HashMap<String, RawPackageDep>,
 
     #[serde(default)]
@@ -297,14 +294,6 @@ pub struct BundleAndroidSection {
     /// Project-relative Java source files compiled into the generated app.
     #[serde(default)]
     pub java_sources: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EditorPluginDep {
-    pub path: String,
-    #[serde(flatten)]
-    pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }
 
 #[derive(Debug, Clone, Deserialize)]

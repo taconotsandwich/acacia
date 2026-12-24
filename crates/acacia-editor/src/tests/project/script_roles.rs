@@ -24,12 +24,12 @@ public class EditorMarker : AcaciaScript;
 #endif
 ";
 
-fn write_project(project_dir: &Path, packages: &str, rest: &str) {
+fn write_project(project_dir: &Path, packages: &str) {
     std::fs::write(
         project_dir.join("acacia.toml"),
         format!(
             "[project]\nname = \"script-roles\"\nkind = \"tool\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
-             [engine.packages]\nenabled = [{packages}]\n{rest}"
+             [engine.packages]\nenabled = [{packages}]\n"
         ),
     )
     .unwrap();
@@ -46,7 +46,7 @@ fn params(project_dir: &Path, role: RuntimeRole) -> BuildScriptsParams {
 fn each_role_has_its_own_defines_and_folders() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
-    write_project(project, "\"acacia-script-cs\", \"acacia-post\"", "");
+    write_project(project, "\"acacia-script-cs\", \"acacia-post\"");
     let packages = managed_packages_for_manifest(&ProjectManifest::load(project).unwrap()).unwrap();
     let [client, server] = ROLES.map(|role| ScriptBuildTarget::new(project, &packages, role));
 
@@ -82,11 +82,9 @@ fn each_role_has_its_own_defines_and_folders() {
 }
 
 /// Both roles compile through one intermediate folder, in whatever order they
-/// come. The project's editor plugin has no crate, which fails every build
-/// that reaches it.
+/// come.
 #[test]
 fn builds_of_both_roles_leave_each_folder_its_own_code() {
-    const BROKEN_PLUGIN: &str = "[editor_plugins]\nbroken = { path = \"editor\" }\n";
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
@@ -118,7 +116,7 @@ fn builds_of_both_roles_leave_each_folder_its_own_code() {
     const CLIENT: [bool; 3] = [true, false, true];
     const SERVER: [bool; 3] = [false, true, false];
 
-    write_project(&project, "\"acacia-script-cs\"", BROKEN_PLUGIN);
+    write_project(&project, "\"acacia-script-cs\"");
     let server = build(RuntimeRole::Server).unwrap();
     assert_eq!(server.output_dir, server_dir);
     assert_eq!(server.editor_metadata, None);
@@ -128,12 +126,7 @@ fn builds_of_both_roles_leave_each_folder_its_own_code() {
         !client_dir.exists() && !client_list.exists(),
         "a server's build wrote the client's output"
     );
-    assert!(matches!(
-        build(RuntimeRole::Client),
-        Err(EditorProjectError::RustEditorBuildFailed(_))
-    ));
 
-    write_project(&project, "\"acacia-script-cs\"", "");
     let client = build(RuntimeRole::Client).unwrap();
     assert_eq!(client.output_dir, client_dir);
     let behaviors = client.editor_metadata.unwrap().behaviors;
@@ -168,15 +161,15 @@ fn builds_of_both_roles_leave_each_folder_its_own_code() {
 fn a_canceled_build_is_canceled_and_a_failed_one_names_the_server() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
-    write_project(project, "\"acacia-script-cs\"", "");
+    write_project(project, "\"acacia-script-cs\"");
     for role in ROLES {
         let cancel = BuildCancelHandle::new();
         let result = run_build_scripts_blocking(&params(project, role), &cancel, |_| cancel.cancel());
         assert!(matches!(result, Err(EditorProjectError::BuildCancelled)), "{role:?}");
     }
 
-    // A server runs no editor plugin, so one alone gives its build no work.
-    write_project(project, "", "[editor_plugins]\nbroken = { path = \"editor\" }\n");
+    // A project without C# scripting gives a server's build no work.
+    write_project(project, "");
     let refused = run_build_scripts_blocking(
         &params(project, RuntimeRole::Server),
         &BuildCancelHandle::new(),
@@ -195,24 +188,13 @@ fn a_canceled_build_is_canceled_and_a_failed_one_names_the_server() {
 }
 
 #[test]
-fn only_managed_scripts_give_a_server_a_script_build() {
+fn only_managed_scripts_give_a_project_a_script_build() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
-    let editor_plugin = "[editor_plugins]\ntools = { path = \"tools\" }\n";
-    for (packages, rest, client, server) in [
-        ("", "", false, false),
-        ("", editor_plugin, true, false),
-        ("\"acacia-script-cs\"", "", true, true),
-        ("\"acacia-script-cs\"", editor_plugin, true, true),
-    ] {
-        write_project(project, packages, rest);
-        assert_eq!(project_builds_scripts(project).unwrap(), client, "{packages} {rest}");
-        assert_eq!(
-            project_builds_server_scripts(project).unwrap(),
-            server,
-            "{packages} {rest}"
-        );
+    for (packages, builds) in [("", false), ("\"acacia-script-cs\"", true)] {
+        write_project(project, packages);
+        assert_eq!(project_builds_scripts(project).unwrap(), builds, "{packages}");
     }
     std::fs::remove_file(project.join("acacia.toml")).unwrap();
-    assert!(project_builds_server_scripts(project).is_err());
+    assert!(project_builds_scripts(project).is_err());
 }

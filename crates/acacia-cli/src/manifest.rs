@@ -1,7 +1,7 @@
 pub use acacia_project::manifest::{
     ActionCacheConfig, AssetMemoryConfig, AssetSection, BuildFeaturesSection, BuildHostKind, BuildHostProfile,
     BuildHostSection, BuildReleaseSection, BuildSection, BundleAndroidSection, BundleIosSection, BundleMacosSection,
-    BundleNativeLibrary, BundleResource, BundleSection, ContentGroupConfig, DEFAULT_BARE_HEAP_BYTES, EditorPluginDep,
+    BundleNativeLibrary, BundleResource, BundleSection, ContentGroupConfig, DEFAULT_BARE_HEAP_BYTES,
     EnginePackagesSection, EngineSection, GraphicsSection, HostSelection, ImportCacheRetry, InvalidProjectName,
     ManifestError, NativeBuildStep, NativePluginDep, NativePluginSource, PersistenceSection, ProjectDirectoryStatus,
     ProjectKind, ProjectManifest, ProjectPathError, ProjectSection, RawPackageDep, RegistryConfig, ScriptingSection,

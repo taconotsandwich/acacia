@@ -459,35 +459,28 @@ fn a_build_of_the_server_alone_leaves_the_editors_scripts_as_they_are() {
 
 #[test]
 fn a_role_with_no_scripts_is_left_out_of_the_build() {
-    let editor_plugin = "[editor_plugins]\ntools = { path = \"tools\" }\n";
     let both = [(RuntimeRole::Client, false), (RuntimeRole::Server, false)];
     let edited = [(RuntimeRole::Client, true), (RuntimeRole::Server, true)];
-    for (packages, tables, roles, native_changed, built) in [
-        (CLIENT_AND_SERVER, "", BuildRoles::BOTH, false, &both[..]),
-        (&[], editor_plugin, BuildRoles::BOTH, false, &both[..1]),
-        (&[], editor_plugin, BuildRoles::SERVER, false, &[]),
-        (&["acacia-script-rs"], "", BuildRoles::BOTH, true, &edited[..]),
-        (&["acacia-script-rs"], "", BuildRoles::CLIENT, true, &edited[..1]),
-        (&["acacia-script-rs"], "", BuildRoles::SERVER, true, &edited[1..]),
-        (&[], "", BuildRoles::BOTH, false, &[]),
+    for (packages, roles, native_changed, built) in [
+        (CLIENT_AND_SERVER, BuildRoles::BOTH, false, &both[..]),
+        (&["acacia-script-rs"], BuildRoles::BOTH, true, &edited[..]),
+        (&["acacia-script-rs"], BuildRoles::CLIENT, true, &edited[..1]),
+        (&["acacia-script-rs"], BuildRoles::SERVER, true, &edited[1..]),
+        (&[], BuildRoles::BOTH, false, &[]),
     ] {
-        let mut f = Fixture::with_manifest(RoleBuilder::default(), packages, tables);
+        let mut f = Fixture::with_manifest(RoleBuilder::default(), packages, "");
         let start = f
             .service
             .start_scripts(&mut f.session.borrow_mut(), roles, false, native_changed);
         assert!(start.result.is_success(), "{}", start.result.message);
-        assert_eq!(
-            start.worker_started,
-            !built.is_empty(),
-            "{packages:?} {tables} {roles:?}"
-        );
+        assert_eq!(start.worker_started, !built.is_empty(), "{packages:?} {roles:?}");
         if start.worker_started {
             f.finish();
         } else {
             assert_eq!(start.result.message, project::NO_SCRIPT_BUILD_MESSAGE);
             assert!(f.session.borrow().jobs().is_empty());
         }
-        assert_eq!(f.requests(), built, "{packages:?} {tables} {roles:?}");
+        assert_eq!(f.requests(), built, "{packages:?} {roles:?}");
     }
 }
 

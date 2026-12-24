@@ -485,8 +485,6 @@ crates/acacia-project/src/tests/manifest/native_plugins.rs	-	1
 crates/acacia-project/src/tests/native_plugins/cargo_graph.rs	-	11
 crates/acacia-project/src/tests/native_plugins/cargo_graph/cancellation.rs	-	1
 crates/acacia-project/src/tests/native_plugins/dependency_contract.rs	-	1
-crates/acacia-project/src/tests/native_plugins/editor_image/membership.rs	-	1
-crates/acacia-project/src/tests/native_plugins/editor_image/shared_build.rs	-	1
 crates/acacia-project/src/tests/native_plugins/editor_native.rs	-	3
 crates/acacia-project/src/tests/native_plugins/engine_source.rs	-	3
 crates/acacia-project/src/tests/native_plugins/mod.rs	-	4

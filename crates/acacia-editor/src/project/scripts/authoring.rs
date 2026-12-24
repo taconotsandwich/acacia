@@ -47,15 +47,9 @@ pub fn write_project_script(project_dir: &Path, script_name: &str) -> Result<Str
 /// What the editor reports when a project has no C# scripting to build.
 pub const NO_SCRIPT_BUILD_MESSAGE: &str = "C# scripting is not enabled for this project; there is nothing to build.";
 
-/// Whether Build Scripts has managed scripts or Rust editor plugins to build.
+/// Whether Build Scripts has managed scripts to build, for a client and a
+/// server alike.
 pub fn project_builds_scripts(project_path: &Path) -> Result<bool, EditorProjectError> {
-    let manifest = ProjectManifest::load(project_path)?;
-    Ok(!manifest.editor_plugins.is_empty() || manifest.resolve_engine_packages()?.contains("acacia-script-cs"))
-}
-
-/// Whether a server's script build has managed scripts to build. Rust editor
-/// plugins are the editor's alone, so a project with only those has none.
-pub fn project_builds_server_scripts(project_path: &Path) -> Result<bool, EditorProjectError> {
     let manifest = ProjectManifest::load(project_path)?;
     Ok(manifest.resolve_engine_packages()?.contains("acacia-script-cs"))
 }
