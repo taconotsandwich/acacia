@@ -2,7 +2,7 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_core::{Asset, AssetId, AssetRef};
+use acacia_core::{Asset, AssetId, AssetRef, TextureKind};
 use acacia_ecs::{Active, Component, ComponentClone, Entity, IncludeInactive, Phase, Resource, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 use acacia_loader::{
@@ -13,17 +13,26 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor
 
 use crate::CameraViewportProviders;
 
+/// An authored render texture: the size and color format of the one
+/// registry render texture a camera draws into for this asset id. Scripts
+/// name it through `AssetRef<RenderTextureAsset>`; its fields stay with the
+/// loader and the target resolution.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RenderTextureAsset {
-    pub width: u32,
-    pub height: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     #[serde(default)]
-    pub format: u8,
+    pub(crate) format: u8,
 }
 
 impl Resource for RenderTextureAsset {}
 impl Asset for RenderTextureAsset {
     const TYPE_NAME: &'static str = "RenderTextureAsset";
+}
+
+/// An `AssetRef<RenderTextureAsset>` names an authored render texture.
+impl acacia_core::engine::TextureAssetType for RenderTextureAsset {
+    const KIND: TextureKind = TextureKind::RenderAsset;
 }
 
 pub struct RenderTextureAssetLoader;

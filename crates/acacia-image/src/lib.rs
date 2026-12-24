@@ -51,6 +51,11 @@ impl Asset for Texture {
     const TYPE_NAME: &'static str = "acacia.image.texture";
 }
 
+/// An `AssetRef<Texture>` names an imported texture asset.
+impl acacia_core::engine::TextureAssetType for Texture {
+    const KIND: acacia_core::TextureKind = acacia_core::TextureKind::Asset;
+}
+
 impl Texture {
     pub fn width(&self) -> u32 {
         self.width

@@ -27,4 +27,5 @@ pub use crate::render_graph::{
     GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
     RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
 };
+pub use crate::render_texture_asset::RenderTextureAsset;
 pub use crate::script_feature::AcaciaRenderCamera;

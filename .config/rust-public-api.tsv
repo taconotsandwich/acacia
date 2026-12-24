@@ -8489,6 +8489,7 @@ acacia-render	Acacia.Engine	struct	RenderGraphContext			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvent			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvents			script
 acacia-render	Acacia.Engine	struct	RenderStateBlock			script
+acacia-render	Acacia.Engine	struct	RenderTextureAsset			script
 acacia-render	Acacia.Engine	struct	RenderTextureHandle			script
 acacia-render	Acacia.Engine	struct	RendererListDesc			script
 acacia-render	Acacia.Engine	struct	RenderingPaths			script
