@@ -29,18 +29,18 @@ impl EventWatcher {
         }
         let (sender, receiver) = mpsc::channel();
         let config = notify::Config::default();
-        // Construct the native backend first: upstream starts its debounce
-        // thread before invoking Watcher::new and cannot stop it on failure.
-        let activity = observed::Construction::new(sender.clone(), config)?;
+        // Construct the native backend first: it takes the sender its
+        // observer reports to, which upstream's Watcher::new cannot pass.
+        let activity = observed::Construction::new(sender.clone(), config.clone())?;
         let cache = ObservedCache::new(sender.clone());
         let debouncer = new_debouncer_opt(
-            quiet,
-            None,
+            notify_debouncer_full::Config::default()
+                .with_timeout(quiet)
+                .with_notify_config(config),
             move |batch| {
                 let _ = sender.send(Message::Batch(batch));
             },
             cache,
-            config,
         )?;
         drop(activity);
         Ok(Self {
