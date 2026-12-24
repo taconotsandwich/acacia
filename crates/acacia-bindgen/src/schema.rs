@@ -45,6 +45,8 @@ pub struct ApiFile {
     pub managed_components: Vec<ManagedComponentDesc>,
     #[serde(default)]
     pub material_slots: Vec<MaterialSlot>,
+    #[serde(default)]
+    pub material_properties: Vec<MaterialProperties>,
 }
 
 /// A type definition (primitive, struct, enum, or callback).
@@ -284,4 +286,36 @@ pub enum MaterialSlotKind {
     Model,
     Uint,
     Samplers,
+}
+
+/// One `[[material_properties]]` entry: the properties of the built-in
+/// material kind `material` (such as `Pbr`, whose Rust type is
+/// `PbrMaterial`), in key order.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialProperties {
+    pub material: String,
+    pub properties: Vec<MaterialProperty>,
+}
+
+/// One property of a built-in material kind, named by its key.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct MaterialProperty {
+    pub name: String,
+    pub kind: MaterialPropertyKind,
+    /// A write to the property recomputes the PBR lobe flags.
+    #[serde(default)]
+    pub activates: bool,
+}
+
+/// A property's value kind, spelled as the engine's `MaterialPropertyKind`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum MaterialPropertyKind {
+    Float,
+    Vec3,
+    Color,
 }

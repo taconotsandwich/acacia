@@ -603,3 +603,66 @@ fields = [
     { name = "Thickness", native = "subsurface_thickness", kind = "float", default = 1 },
     { name = "TextureAsset", native = "transmission_texture", kind = "texture", default = 0 },
 ]
+
+# The properties of each built-in material kind, by key. They feed the field
+# table of acacia-material's `engine::builtin_fields`. A write to a property
+# with `activates` recomputes the PBR lobe flags.
+[[material_properties]]
+material = "Unlit"
+properties = [
+    { name = "base_color", kind = "color" },
+    { name = "uv_rotation", kind = "float" },
+    { name = "alpha_cutoff", kind = "float" },
+]
+
+[[material_properties]]
+material = "Lit"
+properties = [
+    { name = "base_color", kind = "color" },
+    { name = "shininess", kind = "float" },
+    { name = "alpha_cutoff", kind = "float" },
+]
+
+[[material_properties]]
+material = "Pbr"
+properties = [
+    { name = "base_color", kind = "color" },
+    { name = "emissive_color", kind = "vec3" },
+    { name = "sheen_color", kind = "vec3", activates = true },
+    { name = "specular_color", kind = "vec3", activates = true },
+    { name = "attenuation_color", kind = "vec3" },
+    { name = "metallic", kind = "float" },
+    { name = "roughness", kind = "float" },
+    { name = "normal_scale", kind = "float" },
+    { name = "occlusion_strength", kind = "float" },
+    { name = "emissive_strength", kind = "float" },
+    { name = "uv_rotation", kind = "float" },
+    { name = "clearcoat", kind = "float", activates = true },
+    { name = "clearcoat_roughness", kind = "float" },
+    { name = "sheen_roughness", kind = "float" },
+    { name = "ior", kind = "float", activates = true },
+    { name = "specular", kind = "float", activates = true },
+    { name = "transmission", kind = "float", activates = true },
+    { name = "thickness", kind = "float" },
+    { name = "attenuation_distance", kind = "float" },
+    { name = "anisotropy_strength", kind = "float", activates = true },
+    { name = "anisotropy_rotation", kind = "float" },
+    { name = "alpha_cutoff", kind = "float" },
+]
+
+[[material_properties]]
+material = "Stylized"
+properties = [
+    { name = "base_color", kind = "color" },
+    { name = "shade_color", kind = "color" },
+    { name = "rim_color", kind = "color" },
+    { name = "outline_color", kind = "color" },
+    { name = "shadow_strength", kind = "float" },
+    { name = "shadow_threshold", kind = "float" },
+    { name = "shadow_softness", kind = "float" },
+    { name = "matcap_strength", kind = "float" },
+    { name = "rim_strength", kind = "float" },
+    { name = "rim_width", kind = "float" },
+    { name = "outline_width", kind = "float" },
+    { name = "alpha_cutoff", kind = "float" },
+]

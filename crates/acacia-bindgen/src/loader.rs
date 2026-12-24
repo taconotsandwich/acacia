@@ -65,6 +65,14 @@ pub enum LoadError {
         enableable: String,
         not_enableable: String,
     },
+    #[error("duplicate material properties for {material} (declared in {first} and {second})")]
+    DuplicateMaterialProperties {
+        material: String,
+        first: String,
+        second: String,
+    },
+    #[error("duplicate property {name} of material {material}")]
+    DuplicateMaterialProperty { material: String, name: String },
     #[error("undefined type reference: {0}")]
     UndefinedType(String),
     #[error(
@@ -127,6 +135,7 @@ pub struct ApiModel {
     pub functions: Vec<FunctionDesc>,
     pub managed_components: Vec<ManagedComponentDesc>,
     pub material_slots: Vec<MaterialSlot>,
+    pub material_properties: Vec<MaterialProperties>,
 }
 
 impl ApiModel {
@@ -183,6 +192,7 @@ impl ApiModel {
         }
         model.validate_type_references()?;
         model.validate_managed_component_enablement()?;
+        model.validate_material_properties()?;
         rust_owner::validate(&model)?;
         Ok(model)
     }
@@ -224,6 +234,23 @@ impl ApiModel {
         }));
         self.managed_components.extend(file.managed_components);
         self.material_slots.extend(file.material_slots);
+        self.material_properties.extend(file.material_properties);
+    }
+
+    /// Each property is one key of its material, so a name appears once.
+    fn validate_material_properties(&self) -> Result<(), LoadError> {
+        for entry in &self.material_properties {
+            let mut names = HashSet::new();
+            for property in &entry.properties {
+                if !names.insert(property.name.as_str()) {
+                    return Err(LoadError::DuplicateMaterialProperty {
+                        material: entry.material.clone(),
+                        name: property.name.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// C# puts a managed component's `Enabled` property on its first base when
@@ -475,6 +502,7 @@ struct SymbolOrigins {
     types: HashMap<String, String>,
     managed_component_ids: HashMap<u32, String>,
     managed_component_names: HashMap<String, String>,
+    material_properties: HashMap<String, String>,
 }
 
 impl SymbolOrigins {
@@ -511,6 +539,18 @@ impl SymbolOrigins {
             {
                 return Err(LoadError::DuplicateManagedComponentName {
                     name: component.name.clone(),
+                    first,
+                    second: origin.to_owned(),
+                });
+            }
+        }
+        for entry in &file.material_properties {
+            if let Some(first) = self
+                .material_properties
+                .insert(entry.material.clone(), origin.to_owned())
+            {
+                return Err(LoadError::DuplicateMaterialProperties {
+                    material: entry.material.clone(),
                     first,
                     second: origin.to_owned(),
                 });

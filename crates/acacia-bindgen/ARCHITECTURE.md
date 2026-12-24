@@ -22,10 +22,10 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `api_sources` | `API_SOURCE_DIRS` and `compose`: every source's descriptor files, ordered by stem |
-| `schema` | The descriptor format: `ApiFile`, `TypeDef`, `FunctionDesc`, `ParamDesc`, `FfiCallMode`, `FfiTargets`, `ManagedComponentDesc`, `MaterialSlot` |
-| `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
+| `schema` | The descriptor format: `ApiFile`, `TypeDef`, `FunctionDesc`, `ParamDesc`, `FfiCallMode`, `FfiTargets`, `ManagedComponentDesc`, `MaterialSlot`, `MaterialProperties` |
+| `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement, material property names and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
 | `validate`, `type_size` | Alignment-gap warnings; C sizes and alignments |
-| `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; PBR parameter and slot tables for Rust and C# |
+| `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; PBR parameter and slot tables for Rust and C#; the built-in material field table |
 | `emit_csharp` | C# FFI types (one `FfiTypes.g.cs` per declared namespace) and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
 | `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
@@ -38,10 +38,10 @@ Package: none. Zone: tooling.
 ## Key types
 
 - `ApiModel`: the merged descriptors (types, functions, managed
-  components, material slots). `load_workspace` is the load every
-  generated artifact comes from.
+  components, material slots and properties). `load_workspace` is the
+  load every generated artifact comes from.
 - `ApiFile`: one descriptor file: namespace, `ffi_group`, `package`,
-  `targets`, and its types, functions, managed components and slots.
+  `targets`, its types, functions, managed components, slots and properties.
 - `TypeDef`: one type. `rust_module` places its Rust definition in a
   package FFI crate; `rust_owner` names an external crate that includes
   the definition, which the engine reexports.
@@ -60,9 +60,9 @@ sources), an unknown type, inconsistent enablement or a bad Rust owner.
 
 - Rust into `bindings/output`: `ffi_types.rs`, `layout_assertions.rs`,
   `layout_hashes.rs`, `managed_component_enablement.rs`, `ffi_retain.rs`,
-  `pbr_parameters.rs`, `pbr_slots.rs` and one file per Rust owner, such
-  as `ffi_acacia_audio_plugin_api.rs`; plus `acacia.h`. A package
-  module's types go to its FFI crate, such as
+  `pbr_parameters.rs`, `pbr_slots.rs`, `builtin_material_fields.rs` and
+  one file per Rust owner, such as `ffi_acacia_audio_plugin_api.rs`; plus
+  `acacia.h`. A package module's types go to its FFI crate, such as
   `crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs`, split into
   numbered part files above 640 lines.
 - C# into `dotnet/Acacia/Engine`, with timeline output in
