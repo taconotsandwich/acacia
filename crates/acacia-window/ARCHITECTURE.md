@@ -26,7 +26,7 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `WindowId`, `WindowTheme`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
 | `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
-| `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed` |
+| `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed`; `advance_window_input_frames`, which begins a frame for a host with no platform event loop |
 | `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game |
 | `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
 | `clipboard`, `src/clipboard/task.rs` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult`; `task`: the `acacia_core::Task` a script's exchange ends, begun by `check_clipboard_window` and `apply_read_clipboard_text` or `apply_write_clipboard_text`, and by `read_window_clipboard_text` and `write_window_clipboard_text`, which run them on a `World` |
@@ -40,7 +40,7 @@ Package: `acacia-window`. Zone: runtime.
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -70,7 +70,7 @@ copies them with each window's scale, and the platform's
 `acacia-input`), queue `WindowCommand`s, and the backend applies the
 queue after the frame presents. Hosts without a platform window drive
 the same frames through `drive_pointer`, `drive_ray_pointer` and
-`drive_wheel`.
+`drive_wheel`, or begin each with `advance_window_input_frames`.
 
 ## Invariants and decisions
 

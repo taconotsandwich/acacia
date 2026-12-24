@@ -709,6 +709,24 @@ impl WindowInputFrames {
     }
 }
 
+/// Begin the next window input frame in `world`: drain [`WindowEvents`](crate::WindowEvents)
+/// into [`WindowInputFrames`], then fold in `injected`, the input the host
+/// makes itself. A host that runs no platform event loop calls it before each
+/// run of the schedule, so the game reads what its window reported, such as
+/// the answer to a clipboard request.
+pub fn advance_window_input_frames(world: &mut acacia_ecs::World, injected: impl IntoIterator<Item = WindowEvent>) {
+    let reported = world
+        .get_resource_mut::<crate::WindowEvents>()
+        .map(|events| std::mem::take(&mut events.queue))
+        .unwrap_or_default();
+    if let Some(frames) = world.get_resource_mut::<WindowInputFrames>() {
+        frames.begin_frame();
+        for event in reported.into_iter().chain(injected) {
+            frames.ingest(&event);
+        }
+    }
+}
+
 /// Copy all retained window frames and display scales into `acacia_input_core`'s
 /// window-neutral [`WindowFramesFeed`](acacia_input_core::window_feed::WindowFramesFeed).
 pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {

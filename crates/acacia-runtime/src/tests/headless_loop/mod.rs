@@ -321,3 +321,27 @@ fn rejects_failed_project_startup_before_the_first_tick() {
     ));
     assert!(std::error::Error::source(&error).is_some());
 }
+
+/// No platform tells a headless game anything, so what its screen reports
+/// reaches the game through the loop: a script's clipboard task ends in the
+/// tick after the request, and the reports do not pile up.
+#[cfg(feature = "internal-window")]
+#[test]
+fn each_tick_reads_what_the_screen_reported_in_the_last_one() {
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowError, WindowEvents, engine::read_window_clipboard_text};
+
+    let mut app = App::new();
+    MinimalPlugins.build(&mut app);
+    let screen = crate::offscreen_screen::headless_screen(&app.world);
+    app.add_plugin(crate::OffscreenScreenPlugin(screen));
+    let (timing, _) = prepare_app(&mut app).unwrap();
+    advance_tick(&mut app, timing).unwrap();
+
+    let task = read_window_clipboard_text(&mut app.world, PRIMARY_WINDOW_ID).expect("a headless game has a window");
+    advance_tick(&mut app, timing).unwrap();
+    assert!(!task.is_done(), "the request is taken at the end of its own tick");
+
+    advance_tick(&mut app, timing).unwrap();
+    assert!(app.world.resource::<WindowEvents>().queue.is_empty());
+    assert_eq!(task.try_take().ok(), Some(Err(WindowError::ClipboardUnavailable)));
+}

@@ -124,21 +124,10 @@ fn report_input_to_window(world: &mut World, pending: &PendingInput) {
     #[cfg(feature = "project-tests")]
     acacia_test_host::input::report_frame(world, pending);
     #[cfg(not(feature = "project-tests"))]
-    {
-        let window_events = world
-            .get_resource_mut::<acacia_window::WindowEvents>()
-            .map(|events| std::mem::take(&mut events.queue))
-            .unwrap_or_default();
-        if let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
-            frames.begin_frame();
-            for event in window_events.into_iter().chain(acacia_window::injection::window_events(
-                acacia_window::PRIMARY_WINDOW_ID,
-                pending.events(),
-            )) {
-                frames.ingest(&event);
-            }
-        }
-    }
+    acacia_window::engine::advance_window_input_frames(
+        world,
+        acacia_window::injection::window_events(acacia_window::PRIMARY_WINDOW_ID, pending.events()),
+    );
 }
 
 pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {

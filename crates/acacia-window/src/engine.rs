@@ -6,6 +6,7 @@ pub use crate::clipboard::task::{
     read_window_clipboard_text, write_window_clipboard_text,
 };
 use crate::cursor::{PointerCapabilities, UnsupportedPointerOperation};
+pub use crate::input::advance_window_input_frames;
 pub use crate::player::{apply_player_settings, player_window_descriptor, record_primary_pointer, reset_player_cursor};
 pub use crate::writes::{
     CheckedWindowCommand, CheckedWindowDescriptor, apply_create_window_queue, apply_create_window_state,

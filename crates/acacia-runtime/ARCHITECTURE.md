@@ -61,17 +61,17 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
    are fatal. `route_pending_scripts` routes Rust then C# (`Unroutable` only
    when all fail as missing); attach reruns at `PostRender` or
    `end_unrendered_frame`.
-5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the
-   `scripts` directory beside the data directory, else NativeAOT; staged
-   files neither can load fail boot.
+5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the `scripts` directory beside the data
+   directory, else NativeAOT; staged files neither can load fail boot.
 6. CoreCLR starts once per process, and one play session at a time owns it through a `CoreClrPlayLease`
    checked against its thread. Assembly load, reload and shutdown bind the live world through `world_ptr`,
    including shutdown's unregistering of gameplay zone schemas.
 7. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
-8. A server loads nodes packed without its absent packages' components. A headless client keeps every plugin
-   of its packages but gets no graphics device, audio output or input device, and draws nothing. `headless_loop`
-   runs both in fixed ticks with a catch-up limit, counting dropped ticks, until `AppExit`, Ctrl-C or SIGTERM.
+8. A server loads nodes packed without its absent packages' components. A headless client keeps every plugin of its
+   packages but gets no graphics device, audio output or input device, and draws nothing. `headless_loop` runs both in
+   fixed ticks with a catch-up limit, counting dropped ticks, until `AppExit`, Ctrl-C or SIGTERM; a tick first begins
+   the window input frame, so what the offscreen screen answers, a clipboard request among it, reaches the game.
 9. Renderers are baked at build time: `PlayerComposition::apply_renderers`, the one seam native and web boot call,
    assembles them before the startup node; malformed payloads fail boot and a server assembles none. A host that
    bakes them first, as the editor does, compiles against `render_feature_registry`, what the plugins register.
