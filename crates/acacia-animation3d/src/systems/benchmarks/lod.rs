@@ -155,7 +155,13 @@ fn frame(
                 entity: None,
                 ragdoll: None,
             };
-            bindings.bind(source, skeleton, graph, &mut character.animator, &mut character.scratch);
+            bindings.bind(
+                source,
+                skeleton,
+                graph,
+                &mut &mut character.animator,
+                &mut character.scratch,
+            );
         }
         evaluate_single_entity_with_runtime(
             skeleton,

@@ -110,7 +110,7 @@ pub(crate) fn update_socket_attachments(
         let Some(socket_global) = compute_socket_global_transform(source, socket) else {
             continue;
         };
-        *global = socket_global;
+        global.write_if_changed(socket_global);
     }
 }
 

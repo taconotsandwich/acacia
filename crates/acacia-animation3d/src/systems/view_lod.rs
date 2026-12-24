@@ -58,7 +58,9 @@ pub fn select_animation_view_lod(
         if animator.lod_mode != AnimationLodMode::View {
             continue;
         }
-        if let Some(&level) = votes.levels.get(&entity) {
+        if let Some(&level) = votes.levels.get(&entity)
+            && animator.lod_level != level
+        {
             animator.lod_level = level;
         }
     }

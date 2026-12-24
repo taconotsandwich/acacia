@@ -4,7 +4,7 @@ fn test_clear_root_motion_resets_previous_delta() {
         translation: Vec3::new(3.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(0.5),
     };
-    clear_root_motion(Some(&mut delta));
+    clear_root_motion(Some(&mut &mut delta));
 
     assert_eq!(delta.translation, Vec3::ZERO);
     assert_eq!(delta.rotation, Quat::IDENTITY);

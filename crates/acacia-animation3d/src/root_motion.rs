@@ -17,6 +17,13 @@ pub struct RootMotionDelta {
     pub rotation: Quat,
 }
 
+impl RootMotionDelta {
+    /// Whether applying it moves or turns anything.
+    pub(crate) fn moves(&self) -> bool {
+        self.translation != Vec3::ZERO || self.rotation != Quat::IDENTITY
+    }
+}
+
 impl Default for RootMotionDelta {
     fn default() -> Self {
         Self {

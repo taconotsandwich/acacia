@@ -1,4 +1,6 @@
 use acacia_core::Entity;
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::MutRef;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 #[cfg(feature = "runtime-render")]
@@ -214,13 +216,15 @@ pub(crate) fn apply_transform_animation_targets(
 
     for (entity, mut weights, morph_ref) in morph_consumers.iter_mut() {
         let Some(controller) = nearest_animation_controller(entity, &cache) else {
-            if has_unready_animation_controller_boundary(entity, &cache) {
+            if !weights.weights.is_empty() && has_unready_animation_controller_boundary(entity, &cache) {
                 weights.weights.clear();
             }
             continue;
         };
         let Some(controller_weights) = controller.morph_weights.as_ref() else {
-            weights.weights.clear();
+            if !weights.weights.is_empty() {
+                weights.weights.clear();
+            }
             continue;
         };
         let target_bone = nearest_animation_target_bone(entity, &cache);
@@ -233,22 +237,24 @@ pub(crate) fn apply_transform_animation_targets(
 
     for (entity, mut data, _skin_ref) in skinning_consumers.iter_mut() {
         let Some((controller_entity, controller)) = nearest_animation_controller_entry(entity, &cache) else {
-            if has_unready_animation_controller_boundary(entity, &cache) {
+            if !data.matrices.is_empty() && has_unready_animation_controller_boundary(entity, &cache) {
                 data.matrices.clear();
             }
             continue;
         };
         let Some(controller_matrices) = controller.skinning_matrices.as_ref() else {
-            data.matrices.clear();
+            if !data.matrices.is_empty() {
+                data.matrices.clear();
+            }
             continue;
         };
         let Some(mesh_model) = controller_relative_model_matrix(entity, controller_entity, controller, &cache) else {
-            clone_matrices_if_changed(&mut data.matrices, controller_matrices);
+            clone_matrices_if_changed(&mut data, controller_matrices);
             continue;
         };
         let determinant = mesh_model.determinant();
         if !determinant.is_finite() || determinant.abs() <= f32::EPSILON {
-            clone_matrices_if_changed(&mut data.matrices, controller_matrices);
+            clone_matrices_if_changed(&mut data, controller_matrices);
             continue;
         }
         let import_conversion = Mat4::from_scale(Vec3::splat(controller.import_scale));
@@ -268,10 +274,10 @@ pub(crate) fn apply_transform_animation_targets(
 }
 
 #[cfg(feature = "runtime-render")]
-fn clone_matrices_if_changed(current: &mut Vec<Mat4>, source: &[Mat4]) {
-    if current.as_slice() != source {
-        current.clear();
-        current.extend_from_slice(source);
+fn clone_matrices_if_changed(data: &mut MutRef<'_, SkinningData>, source: &[Mat4]) {
+    if data.matrices.as_slice() != source {
+        data.matrices.clear();
+        data.matrices.extend_from_slice(source);
     }
 }
 
