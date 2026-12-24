@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `line_break`, `direction`, `ellipsis` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (`unicode-bidi`), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow` (uses `cosmic-text` `Ellipsize::End` for single-line single-span unemboldened text and `Elision` otherwise) |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from `cosmic-text` `DecorationSpan` metrics during shaping and font metrics for re-sliced lines; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
-| `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
+| `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`, `glyph_atlas_frame_end_system`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
 | `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
 | `editing` | `apply_text_edit`, `TextFieldState`, `TextEditHistory`, `TextSelection`, `TextComposition`, clipboard, input filters, masking and word steps |
 | `error` | `TextError` |
@@ -66,7 +66,7 @@ Package: `acacia-rendering`. Zone: runtime.
    ellipsis when `LineOverflow` asks for one.
 3. To paint, each glyph yields `raster_keys` at the window's scale;
    `GlyphAtlas::get_or_insert` rasterizes and packs the bitmap once per
-   key. `acacia-ui-paint` uploads the atlas when `is_dirty` reports it.
+   key. `acacia-ui-paint` uploads the atlas when `is_dirty` reports it. A full atlas turns a glyph away until `glyph_atlas_frame_end_system` empties it at the frame end.
 4. A text field hit-tests the `ShapedText` for a caret, and feeds keys,
    committed text, composition and clipboard operations to
    `TextFieldState::apply`.
@@ -94,8 +94,8 @@ Package: `acacia-rendering`. Zone: runtime.
 7. The atlas starts at 1024 square texels and doubles up to 4096,
    repacking every glyph and bumping `placement_revision`. Each glyph
    keeps a transparent border so linear sampling stays exact across
-   growth. A glyph that fails to rasterize draws the font's missing
-   glyph (`GlyphFallback`), and a failed key is remembered.
+   growth. A glyph that fails to rasterize draws the font's missing glyph (`GlyphFallback`), and a failed key is remembered.
+   A glyph larger than 4096 is refused for good; one a full 4096 atlas has no room for is refused only until the frame ends, when the atlas empties at its size and bumps `placement_revision`. No region moves inside a frame but by growth, so a consumer placed earlier in the frame draws true, and text placed again after an empty needs no growth. When the frame right after an empty fills it again, the text on screen alone fills it: the atlas keeps its glyphs, warns once, and empties again only after a frame turns none away.
 8. Missing glyphs and styles are warned about once per key, with a cap,
    and not while fonts are still loading (`set_pending_fonts`).
 9. An `InlineFragment`'s language tailors only the case mapping where a

@@ -1,4 +1,4 @@
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 use cosmic_text::{CacheKey, CacheKeyFlags, SwashContent, SwashImage};
 use hashbrown::HashMap;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
@@ -316,6 +316,7 @@ fn render_glyph(
 pub struct GlyphAtlas {
     width: u32,
     height: u32,
+    max_size: u32,
     data: Vec<u8>,
     cache: HashMap<GlyphKey, AtlasRegion>,
     failures: HashMap<GlyphKey, TextError>,
@@ -324,28 +325,50 @@ pub struct GlyphAtlas {
     dirty: bool,
     data_revision: u64,
     placement_revision: u64,
+    /// A glyph was turned away for want of room since the last frame end.
+    turned_away: bool,
+    /// The last frame end emptied the atlas, so this frame places the text on
+    /// screen in it again.
+    refilling: bool,
+    /// The text on screen alone fills the atlas, so it keeps what it holds
+    /// rather than emptying at every frame end.
+    saturated: bool,
 }
 
 impl Resource for GlyphAtlas {}
 
 impl GlyphAtlas {
     pub fn new() -> Self {
-        let width = INITIAL_SIZE;
-        let height = INITIAL_SIZE;
+        Self::sized(INITIAL_SIZE, MAX_SIZE)
+    }
+
+    /// A square atlas `size` texels wide that grows up to `max_size`.
+    fn sized(size: u32, max_size: u32) -> Self {
         Self {
-            width,
-            height,
-            data: vec![0u8; (width * height) as usize],
+            width: size,
+            height: size,
+            max_size,
+            data: vec![0u8; (size * size) as usize],
             cache: HashMap::new(),
             failures: HashMap::new(),
-            packer: ShelfPacker::new(width, height),
+            packer: ShelfPacker::new(size, size),
             scale_context: ScaleContext::new(),
             dirty: false,
             data_revision: 0,
             placement_revision: 0,
+            turned_away: false,
+            refilling: false,
+            saturated: false,
         }
     }
 
+    /// The region of `key`, rasterizing and packing it the first time.
+    ///
+    /// A glyph the atlas has no room for at its largest size is refused with
+    /// [`TextError::AtlasFull`] and paints nothing; every region already handed
+    /// out stays where it is until [`glyph_atlas_frame_end_system`] empties the
+    /// atlas. A glyph larger than the largest atlas is refused for good with
+    /// [`TextError::AtlasResizeExceeded`].
     pub fn get_or_insert(
         &mut self,
         font_system: &mut FontSystem,
@@ -355,16 +378,60 @@ impl GlyphAtlas {
         if let Some(&region) = self.cache.get(&key) {
             return Ok(region);
         }
-        if let Some(error) = self.failures.get(&key) {
-            return Err(error.clone());
-        }
-
-        let result = self.insert_uncached(font_system, key, cache_key);
-        if let Err(error) = &result {
-            tracing::error!(%error, "glyph atlas insertion failed");
-            self.failures.insert(key, error.clone());
+        let result = match self.failures.get(&key) {
+            Some(error) => Err(error.clone()),
+            None => {
+                let result = self.insert_uncached(font_system, key, cache_key);
+                if let Err(error) = &result {
+                    if !matches!(error, TextError::AtlasFull { .. }) {
+                        tracing::error!(%error, "glyph atlas insertion failed");
+                    }
+                    self.failures.insert(key, error.clone());
+                }
+                result
+            }
+        };
+        if matches!(result, Err(TextError::AtlasFull { .. })) {
+            self.turned_away = true;
         }
         result
+    }
+
+    /// Empties an atlas that turned a glyph away this frame, so the next frame
+    /// places only the text it shows. When that text alone filled the atlas
+    /// again in the frame since the last clear, the atlas keeps what it holds
+    /// and warns once, until a frame turns nothing away.
+    fn end_frame(&mut self) {
+        let refilling = std::mem::take(&mut self.refilling);
+        if !std::mem::take(&mut self.turned_away) {
+            self.saturated = false;
+            return;
+        }
+        if refilling || self.saturated {
+            if !self.saturated {
+                tracing::warn!(
+                    width = self.width,
+                    height = self.height,
+                    "the text on screen fills the glyph atlas; glyphs that do not fit are not drawn"
+                );
+            }
+            self.saturated = true;
+            return;
+        }
+        tracing::info!(
+            width = self.width,
+            height = self.height,
+            "glyph atlas is full; emptying it so the next frame places the text it shows"
+        );
+        self.data.fill(0);
+        self.cache.clear();
+        self.failures
+            .retain(|_, error| !matches!(error, TextError::AtlasFull { .. }));
+        self.packer.reset();
+        self.placement_revision = self.placement_revision.wrapping_add(1);
+        self.dirty = true;
+        self.data_revision = self.data_revision.wrapping_add(1);
+        self.refilling = true;
     }
 
     fn insert_uncached(
@@ -400,15 +467,14 @@ impl GlyphAtlas {
         let padded_w = glyph_w + PADDING * 2;
         let padded_h = glyph_h + PADDING * 2;
 
-        let packed = match self.packer.pack(padded_w, padded_h) {
-            Some(p) => p,
-            None => {
-                self.try_grow()?;
-                self.packer.pack(padded_w, padded_h).ok_or(TextError::AtlasFull {
-                    width: self.width,
-                    height: self.height,
-                })?
+        if padded_w > self.max_size || padded_h > self.max_size {
+            return Err(TextError::AtlasResizeExceeded { max: self.max_size });
+        }
+        let packed = loop {
+            if let Some(packed) = self.packer.pack(padded_w, padded_h) {
+                break packed;
             }
+            self.try_grow()?;
         };
 
         let x = packed.x + PADDING;
@@ -497,11 +563,14 @@ impl GlyphAtlas {
     }
 
     fn try_grow(&mut self) -> Result<(), TextError> {
-        let new_width = (self.width * 2).min(MAX_SIZE);
-        let new_height = (self.height * 2).min(MAX_SIZE);
+        let new_width = (self.width * 2).min(self.max_size);
+        let new_height = (self.height * 2).min(self.max_size);
 
         if new_width == self.width && new_height == self.height {
-            return Err(TextError::AtlasResizeExceeded { max: MAX_SIZE });
+            return Err(TextError::AtlasFull {
+                width: self.width,
+                height: self.height,
+            });
         }
 
         tracing::info!(
@@ -579,7 +648,10 @@ impl GlyphAtlas {
         self.data_revision
     }
 
-    /// Changes whenever growth repacks regions or changes normalized UVs.
+    /// Changes whenever growth repacks regions or changes normalized UVs, and
+    /// whenever the atlas is emptied. A consumer that sees it change places its
+    /// glyphs again with [`Self::get_or_insert`]: after an empty, a lookup finds
+    /// none of them.
     pub fn placement_revision(&self) -> u64 {
         self.placement_revision
     }
@@ -608,6 +680,18 @@ impl GlyphAtlas {
 impl Default for GlyphAtlas {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Ends the frame of the [`GlyphAtlas`] resource: an atlas that turned a glyph
+/// away because it was full is emptied, so every consumer places the text it
+/// shows again in the next frame. It runs once a frame, after the last glyph
+/// of the frame is placed and drawn, so no region handed out in a frame moves
+/// before that frame is drawn. The plugin that inserts the atlas registers it
+/// with `Schedule::add_frame_end_system`.
+pub fn glyph_atlas_frame_end_system(world: &mut World) {
+    if let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() {
+        atlas.end_frame();
     }
 }
 
