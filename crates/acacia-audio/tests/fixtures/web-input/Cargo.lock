@@ -806,7 +806,6 @@ dependencies = [
  "acacia-script-fields",
  "acacia-script-time",
  "acacia-scripting-core",
- "acacia-spline",
  "acacia-value",
  "acacia-zone",
  "glam",
@@ -816,22 +815,6 @@ dependencies = [
  "uuid",
  "web-time",
  "xxhash-rust",
-]
-
-[[package]]
-name = "acacia-spline"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-binary",
- "acacia-core",
- "acacia-curve",
- "acacia-ecs",
- "acacia-node",
- "glam",
- "libm",
- "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]

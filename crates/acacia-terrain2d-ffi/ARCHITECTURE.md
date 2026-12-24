@@ -12,7 +12,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
   the stateless `acacia_terrain2d_compute_outline` and
   `acacia_terrain2d_split_style`. Holds no shape logic: the terrain is
   `acacia-terrain`'s `Terrain2D`, and spline points cross the ABI as
-  `acacia-scripting-ffi`'s `FfiSplinePoint2D`, read with its
+  `acacia-spline-ffi`'s `FfiSplinePoint2D`, read with its
   `read_spline2d`.
 
 ## Layout
@@ -45,9 +45,9 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-terrain` (`terrain2d`), `acacia-spline`, `acacia-ffi-abi`,
-  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-loader`, `acacia-core`. Dependent: `acacia-runtime`.
+- `acacia-terrain` (`terrain2d`), `acacia-spline`, `acacia-spline-ffi`,
+  `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
+  `acacia-ecs`, `acacia-loader`, `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 

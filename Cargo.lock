@@ -5259,6 +5259,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-spline",
+ "acacia-spline-ffi",
  "acacia-storage",
  "acacia-terrain",
  "acacia-terrain2d-ffi",
@@ -5518,7 +5519,6 @@ dependencies = [
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
- "acacia-spline",
  "acacia-value",
  "acacia-zone",
  "criterion",
@@ -5638,6 +5638,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-spline-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-node",
+ "acacia-scripting-core",
+ "acacia-spline",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-storage"
 version = "0.1.0"
 dependencies = [
@@ -5747,6 +5759,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-spline",
+ "acacia-spline-ffi",
  "acacia-terrain",
  "glam 0.34.2",
  "uuid",

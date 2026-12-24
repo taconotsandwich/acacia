@@ -66,10 +66,8 @@ spline through `with_points`; a save, with `authoring`, writes them back.
    composition roots call `install_splines` right after the node runtime
    so the descriptors keep their declaration order.
 5. The crate sits above `acacia-node`, so it derives no `NodeComponent`
-   and registers its descriptors by hand. It cannot take
-   `acacia-script-host`: `acacia-scripting-ffi` holds the spline C ABI
-   and depends on this crate, and `acacia-script-host` depends on
-   `acacia-scripting-ffi` with `assets`, so that edge is a cycle.
+   and registers its descriptors by hand. It holds no C ABI: the spline
+   exports are `acacia-spline-ffi`'s, a crate above this one.
 6. No `unsafe` code (`forbid(unsafe_code)`).
 
 ## Dependencies
@@ -79,10 +77,9 @@ spline through `with_points`; a save, with `authoring`, writes them back.
   `acacia-ecs` and `acacia-core` for the components and descriptors; all
   without default features. External: `glam`, `libm`, `serde`,
   `thiserror`.
-- Must not depend on `acacia-script-host` or `acacia-scripting-ffi`: both
-  close a cycle.
+- Must not depend on `acacia-spline-ffi`, which depends on it.
 - Dependents: `acacia-terrain`, `acacia-terrain2d-editor`,
-  `acacia-terrain2d-ffi`, `acacia-scripting-ffi`, `acacia-runtime`,
+  `acacia-terrain2d-ffi`, `acacia-spline-ffi`, `acacia-runtime`,
   `acacia-boot`, `acacia-import`, `acacia-build`, `acacia-editor-manifest`,
   `acacia-editor-host`, `acacia-editor-runtime`, `acacia-rendering-editor`,
   `acacia-lightbake` and `acacia`; the terrain2d integration tests.

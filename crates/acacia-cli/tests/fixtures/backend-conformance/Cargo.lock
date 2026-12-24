@@ -1343,7 +1343,6 @@ dependencies = [
  "acacia-script-fields",
  "acacia-script-time",
  "acacia-scripting-core",
- "acacia-spline",
  "acacia-value",
  "acacia-zone",
  "glam 0.34.2",

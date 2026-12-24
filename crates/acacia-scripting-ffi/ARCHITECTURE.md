@@ -12,9 +12,7 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields and packet exchange; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
-  decode), splines (stateless over managed points, plus a node's spline component copied out; `ffi::spline` lends
-  domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, debug logging and profiler
-  scopes.
+  decode), layers, launch values, debug logging and profiler scopes. The spline exports are `acacia-spline-ffi`'s.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -113,7 +111,7 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-script-fields` and
   `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`, `acacia-curve`,
-  `acacia-spline`, `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
+  `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
 - Dependents: `acacia-script-cs`, `acacia-script-host`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 
@@ -122,8 +120,8 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 - `profiler` (default): links `acacia-profiler`; off, its exports no-op.
 - `authoring`: `authoring` in `acacia-zone`, whose registries then keep
   the profile blocks of types nobody registered.
-- `dimension-2d`, `dimension-3d`: the zone exports, the spline component
-  reads, spawn placement and 2D or 3D component probes.
+- `dimension-2d`, `dimension-3d`: the zone exports, spawn placement and
+  2D or 3D component probes.
 - `test-support`: the `test_support` module.
 
 ## Testing
@@ -132,8 +130,8 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
   zone query buffer test can refuse a capacity; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the
   sequential runners.
-- Curve and spline exports compare against `acacia-curve` and `acacia-spline`. Asset tests register the
-  sole global `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
+- Curve exports compare against `acacia-curve`. Asset tests register the sole global
+  `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),
   `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`, `net.node-commands-native`,

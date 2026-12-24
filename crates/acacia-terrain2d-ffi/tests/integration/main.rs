@@ -9,8 +9,8 @@ use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_scripting_ffi::ffi::spline::FfiSplinePoint2D;
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
+use acacia_spline_ffi::FfiSplinePoint2D;
 use acacia_terrain::terrain2d::{
     ShapeFill, ShapeMeshCache, ShapePointStyle, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };

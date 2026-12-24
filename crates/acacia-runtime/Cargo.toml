@@ -288,7 +288,7 @@ server = [
     "acacia-render3d?/server",
 ]
 web = []
-acacia-core = []
+acacia-core = ["dep:acacia-spline-ffi"]
 platform-accessibility = ["acacia-winit?/accessibility"]
 linux-x11 = ["acacia-winit?/x11"]
 linux-wayland = ["acacia-winit?/wayland"]
@@ -318,6 +318,7 @@ dimension-2d = [
     "acacia-ui-ffi?/dimension-2d",
     "dep:acacia-spline",
     "acacia-spline?/dimension-2d",
+    "acacia-spline-ffi?/dimension-2d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-2d",
 ]
@@ -340,6 +341,7 @@ dimension-3d = [
     "acacia-ui-ffi?/dimension-3d",
     "dep:acacia-spline",
     "acacia-spline?/dimension-3d",
+    "acacia-spline-ffi?/dimension-3d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-3d",
 ]
@@ -695,6 +697,7 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"], optional = true }
+acacia-spline-ffi = { path = "../acacia-spline-ffi", default-features = false, optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }

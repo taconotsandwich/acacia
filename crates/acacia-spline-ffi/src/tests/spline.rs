@@ -383,3 +383,14 @@ fn an_entity_spline_copies_out_after_a_count_query() {
         assert_eq!(status, StatusCode::InvalidArgument);
     });
 }
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn the_spline_domain_table_registers_every_export() {
+    let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = acacia_scripting_core::unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the spline C ABI sources are readable");
+    assert!(unregistered.is_empty(), "unregistered spline exports: {unregistered:?}");
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "spline");
+    assert_eq!(DOMAIN_FFI_EXPORTS.names().count(), 12);
+}

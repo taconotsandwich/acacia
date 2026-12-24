@@ -1,8 +1,11 @@
-//! `Spline2D` and `Spline3D` across the scripting boundary.
+//! `Spline2D` and `Spline3D` across the scripting boundary: the C ABI C#
+//! splines call.
 //!
 //! A managed spline holds its own points, so sampling is stateless: each call
 //! carries the points, builds the spline and asks it. The entity reads copy a
-//! node's spline component out for the managed side to hold.
+//! node's spline component out for the managed side to hold. Domain `-ffi`
+//! crates whose components hold a spline take the 2D point wire codec and
+//! [`read_spline2d`] from here.
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Entity, World};
@@ -632,6 +635,32 @@ pub unsafe extern "C" fn acacia_spline3d_get(
     })
 }
 
+/// Keep every export in the program image; `acacia-runtime` calls it from its
+/// package FFI registration.
+pub fn register() {
+    retain_domain_ffi_exports();
+}
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "spline",
+    exports: [
+        acacia_spline2d_closest_point,
+        #[cfg(feature = "dimension-2d")]
+        acacia_spline2d_get,
+        acacia_spline2d_length,
+        acacia_spline2d_sample,
+        acacia_spline2d_split,
+        acacia_spline2d_validate,
+        acacia_spline3d_closest_point,
+        #[cfg(feature = "dimension-3d")]
+        acacia_spline3d_get,
+        acacia_spline3d_length,
+        acacia_spline3d_sample,
+        acacia_spline3d_split,
+        acacia_spline3d_validate,
+    ],
+}
+
 #[cfg(test)]
-#[path = "../tests/ffi/spline.rs"]
+#[path = "tests/spline.rs"]
 mod tests;

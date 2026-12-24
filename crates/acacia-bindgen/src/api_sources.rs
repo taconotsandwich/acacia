@@ -42,6 +42,7 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("physics2d", "crates/acacia-physics2d-ffi/api"),
     ("physics3d", "crates/acacia-physics3d-ffi/api"),
     ("render2d", "crates/acacia-rendering2d-ffi/api"),
+    ("spline", "crates/acacia-spline-ffi/api"),
     ("terrain", "crates/acacia-terrain3d-ffi/api"),
     ("terrain2d", "crates/acacia-terrain2d-ffi/api"),
     ("tilemap", "crates/acacia-tilemap2d-ffi/api"),
