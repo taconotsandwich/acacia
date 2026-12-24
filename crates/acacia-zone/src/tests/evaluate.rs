@@ -316,6 +316,16 @@ fn weight_scales_the_zone_and_zero_weight_has_no_effect() {
 }
 
 #[test]
+fn a_zone_weight_set_in_place_reaches_the_next_evaluation() {
+    let mut world = world();
+    let zone = spawn(&mut world, global(1.0), None);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 1.0);
+
+    world.get_component_mut::<Zone3D>(zone).unwrap().weight = 0.25;
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.25);
+}
+
+#[test]
 fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
     let mut world = world();
     let entity = spawn(

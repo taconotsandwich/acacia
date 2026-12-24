@@ -445,3 +445,24 @@ fn a_2d_query_lists_the_zones_it_hits_in_resolution_order() {
     assert_eq!(shared.hits_into(&mut shared_out), 2);
     assert_eq!(shared_out, hits);
 }
+
+#[test]
+fn a_2d_zone_weight_set_in_place_reaches_the_next_evaluation() {
+    let mut world = world();
+    let zone = spawn_2d(&mut world, global_2d(1.0), None);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 1.0);
+
+    world.get_component_mut::<Zone2D>(zone).unwrap().weight = 0.25;
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.25);
+}
+
+#[test]
+fn a_2d_zone_whose_world_transform_is_written_is_found_where_it_moved() {
+    let mut world = world();
+    let zone = spawn_2d(&mut world, rect(Vec2::splat(2.0), 0.0, 1.0), Some(at(Vec2::ZERO)));
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 1.0);
+
+    *world.get_component_mut::<WorldTransform2D>(zone).unwrap() = at(Vec2::new(10.0, 0.0));
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(10.0, 0.0)), 1.0);
+}
