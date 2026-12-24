@@ -47,10 +47,10 @@ Package: `acacia-networking`. Zone: tooling.
 3. A game that connects refers to both in `net.connect` and
    `net.quic.trust`, so Play starts it after its server.
 
-While it is visible, the window does this four times a second:
+While it is visible, the window does this twice a second:
 
-1. It asks the mode of Play and, unless that is Edit, the session's
-   snapshot for the games and their states.
+1. If the games can have changed, it asks the mode of Play and, unless
+   that is Edit, the session's snapshot for the games and their states.
 2. It captures `acacia.net` in every game that runs, by the `instance`
    argument of the Play inspection routes.
 3. It writes the view to the document when it differs from the last one.
@@ -80,6 +80,10 @@ launch key it names.
    go back, so a game that starts again has none until its second capture.
 8. `counters` names every field of the counter records, so a new one does
    not compile until it is listed.
+9. The session's snapshot is the whole project, so the window asks for it
+   only after Play started, paused or ended, while a game starts or stops,
+   and when a game gave no answer. It keeps the Play session of each game,
+   so a game that runs is asked one route for each capture.
 
 ## Dependencies
 

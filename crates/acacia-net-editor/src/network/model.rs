@@ -7,7 +7,7 @@ use acacia_net::inspection::{
 };
 
 use super::counters::{Counter, counted};
-use super::games::{self, Failure, GameNetwork, Routes, SessionCapture};
+use super::games::{self, Failure, GameNetwork, PlayGame, Routes, SessionCapture};
 use super::link::{COMMON_LINKS, LinkField, LinkForm, describe};
 use super::rates::{Traffic, TrafficSample, bytes_per_second};
 
@@ -17,6 +17,9 @@ const NOTHING: &str = "-";
 #[derive(Debug, Default)]
 pub(super) struct NetworkModel {
     games: Vec<Game>,
+    /// Whether `games` holds until Play changes, so that it need not be listed
+    /// again before.
+    settled: bool,
     chosen: Option<String>,
     all_games: bool,
     form: LinkForm,
@@ -26,7 +29,7 @@ pub(super) struct NetworkModel {
 /// A game of Play and what its last capture says.
 #[derive(Debug)]
 struct Game {
-    name: String,
+    listed: PlayGame,
     network: GameNetwork,
     sample: Option<TrafficSample>,
     traffic: Option<Traffic>,
@@ -98,33 +101,48 @@ pub(super) struct LinkAnswer {
 }
 
 impl NetworkModel {
+    /// Play started, paused or ended, so its games are others now.
+    pub(super) fn play_changed(&mut self) {
+        self.settled = false;
+    }
+
     /// Capture every game of Play. `clock` tells when each has answered.
     pub(super) fn refresh(&mut self, routes: Routes<'_>, clock: &dyn Fn() -> Instant) -> Result<(), Failure> {
+        let listed = if self.settled {
+            std::mem::take(&mut self.games)
+                .into_iter()
+                .map(|game| (game.listed, game.sample))
+                .collect()
+        } else {
+            self.list(routes)?
+        };
+        self.games = listed
+            .into_iter()
+            .map(|(game, earlier)| Game::capture(game, earlier, routes, clock))
+            .collect();
+        self.settled = self.games.iter().all(Game::is_settled);
+        Ok(())
+    }
+
+    /// The games as Play has them now, each with its sample of the last
+    /// capture.
+    fn list(&mut self, routes: Routes<'_>) -> Result<Vec<(PlayGame, Option<TrafficSample>)>, Failure> {
         let listed = games::listed(routes)?;
         if listed.is_empty() {
             self.answers.clear();
             self.form.clear_refusals();
         }
-        let before = std::mem::take(&mut self.games);
-        for game in listed {
-            let network = games::capture(routes, &game);
-            let at = clock();
-            let sample = network
-                .session()
-                .ok()
-                .and_then(|capture| TrafficSample::new(capture, at));
-            let earlier = before
-                .iter()
-                .find(|earlier| earlier.name == game.name)
-                .and_then(|earlier| earlier.sample.as_ref());
-            self.games.push(Game {
-                name: game.name,
-                traffic: sample.as_ref().zip(earlier).and_then(|(now, then)| now.since(then)),
-                network,
-                sample,
-            });
-        }
-        Ok(())
+        let mut before = std::mem::take(&mut self.games);
+        Ok(listed
+            .into_iter()
+            .map(|game| {
+                let earlier = before
+                    .iter_mut()
+                    .find(|earlier| earlier.listed.name == game.name)
+                    .and_then(|earlier| earlier.sample.take());
+                (game, earlier)
+            })
+            .collect())
     }
 
     /// Open the row of the game `name`.
@@ -157,17 +175,17 @@ impl NetworkModel {
         let Some(command) = self.form.command() else {
             return;
         };
-        let chosen = self.chosen().map(|game| game.name.clone());
+        let chosen = self.chosen().map(|game| game.listed.name.clone());
         for game in &mut self.games {
             let asked = if self.all_games {
                 game.network.session().is_ok()
             } else {
-                chosen.as_ref() == Some(&game.name)
+                chosen.as_ref() == Some(&game.listed.name)
             };
             if !asked {
                 continue;
             }
-            let (text, refused) = match games::command(routes, &game.name, &command) {
+            let (text, refused) = match games::command(routes, &mut game.listed, &command) {
                 Ok(network) => {
                     game.network = network;
                     match game.network.session() {
@@ -178,7 +196,7 @@ impl NetworkModel {
                 Err(failure) => (self.form.refuse(&failure.to_string()), true),
             };
             self.answers.push(LinkAnswer {
-                game: game.name.clone(),
+                game: game.listed.name.clone(),
                 text,
                 refused,
             });
@@ -189,7 +207,7 @@ impl NetworkModel {
     fn chosen(&self) -> Option<&Game> {
         self.games
             .iter()
-            .find(|game| Some(&game.name) == self.chosen.as_ref())
+            .find(|game| Some(&game.listed.name) == self.chosen.as_ref())
             .or_else(|| self.games.first())
     }
 
@@ -203,7 +221,7 @@ impl NetworkModel {
             games: self
                 .games
                 .iter()
-                .map(|game| game.row(chosen.is_some_and(|chosen| chosen.name == game.name)))
+                .map(|game| game.row(chosen.is_some_and(|chosen| chosen.listed.name == game.listed.name)))
                 .collect(),
             details: chosen.and_then(Game::details),
             link: self
@@ -217,7 +235,7 @@ impl NetworkModel {
     fn link(&self, chosen: Option<&Game>) -> LinkView {
         LinkView {
             target: match chosen {
-                Some(game) if !self.all_games => format!("Apply to {}", game.name),
+                Some(game) if !self.all_games => format!("Apply to {}", game.listed.name),
                 _ => "Apply to all games".to_owned(),
             },
             all_games: self.all_games,
@@ -235,19 +253,45 @@ impl NetworkModel {
 }
 
 impl Game {
+    fn capture(
+        mut listed: PlayGame,
+        earlier: Option<TrafficSample>,
+        routes: Routes<'_>,
+        clock: &dyn Fn() -> Instant,
+    ) -> Self {
+        let network = games::capture(routes, &mut listed);
+        let at = clock();
+        let sample = network
+            .session()
+            .ok()
+            .and_then(|capture| TrafficSample::new(capture, at));
+        Self {
+            listed,
+            traffic: sample.as_ref().zip(earlier).and_then(|(now, then)| now.since(&then)),
+            network,
+            sample,
+        }
+    }
+
+    /// Whether the game does what it was listed with for as long as it
+    /// answers and Play does not change.
+    fn is_settled(&self) -> bool {
+        self.listed.ended() || (self.listed.runs() && !matches!(self.network, GameNetwork::Failed(_)))
+    }
+
     fn note(&self) -> String {
         match self.network.session() {
             Ok(capture) if capture.inspection.session_state == NetSessionStateSnapshot::Stopped => {
-                format!("The network session of {} does not run.", self.name)
+                format!("The network session of {} does not run.", self.listed.name)
             }
             Ok(_) => String::new(),
-            Err(missing) => format!("{} {missing}.", self.name),
+            Err(missing) => format!("{} {missing}.", self.listed.name),
         }
     }
 
     fn row(&self, chosen: bool) -> GameRow {
         let mut row = GameRow {
-            name: self.name.clone(),
+            name: self.listed.name.clone(),
             role: NOTHING,
             state: String::new(),
             peers: NOTHING.to_owned(),
@@ -277,7 +321,7 @@ impl Game {
     fn details(&self) -> Option<GameDetails> {
         let capture = self.network.session().ok()?;
         Some(GameDetails {
-            game: self.name.clone(),
+            game: self.listed.name.clone(),
             connections: capture.inspection.connections.iter().map(connection).collect(),
             counters: counted(&capture.inspection),
         })
