@@ -27,6 +27,11 @@ required-features = [
     "acacia-cloth",
 ]
 
+[[example]]
+name = "game_frame"
+path = "examples/game_frame.rs"
+required-features = ["game-frame"]
+
 [features]
 default = []
 dimension-2d = [
@@ -48,6 +53,30 @@ dimension-3d = [
 gpu-timings = [
     "acacia-rendering",
     "acacia-render/profiler-gpu",
+]
+# A player of 2D and 3D games, animated ones among them, with its profiler, for
+# `examples/game_frame.rs`: the runtime capabilities a project's build turns on
+# by default, less those only a window or input uses. The Linux display
+# backends stay, since winit does not compile without one.
+game-frame = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "dep:acacia-profiler",
+    "dep:acacia-runtime",
+    "acacia-runtime/acacia-animation3d",
+    "acacia-runtime/acacia-rendering2d",
+    "acacia-runtime/acacia-rendering3d",
+    "acacia-runtime/acacia-window",
+    "acacia-runtime/async-loading",
+    "acacia-runtime/concurrent-registry",
+    "acacia-runtime/linux-wayland",
+    "acacia-runtime/linux-x11",
+    "acacia-runtime/lockfree-handles",
+    "acacia-runtime/parallel",
+    "acacia-runtime/profiler-gpu",
+    "acacia-runtime/runtime-codecs",
+    "acacia-runtime/submit-validation",
 ]
 acacia-rendering = [
     "dep:acacia-gizmos",
@@ -200,6 +229,7 @@ acacia-particles2d = { path = "../acacia-particles2d", optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -208,6 +238,7 @@ acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", opt
 acacia-rendering3d-shader-aot = { path = "../acacia-rendering3d-shader-aot", optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, features = ["authoring"], optional = true }
 acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }
