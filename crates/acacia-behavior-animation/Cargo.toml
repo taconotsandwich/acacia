@@ -28,8 +28,6 @@ glam = { workspace = true, optional = true }
 acacia-binary = { path = "../acacia-binary" }
 # The tests catalog the assets they load through a TOML catalog.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
-# The sprite clips the tests load name `Sprite` frames.
-acacia-render2d = { path = "../acacia-render2d", default-features = false }
 
 [lints]
 workspace = true

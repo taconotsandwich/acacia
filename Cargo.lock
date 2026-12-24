@@ -1286,7 +1286,6 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-loader",
- "acacia-render2d",
  "acacia-value",
  "glam 0.34.2",
  "tracing",

@@ -128,7 +128,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
   the order each composition and default renderer draws in; `source_layout.rs` pins web boot order,
   `web_boot/` tests browser-free web boot steps, `build_script.rs` runs `build.rs` per target to check
   its link directives; `render2d.rs` checks the program image exports every retained managed import, and no `acacia_script_harness_*` symbol without `test-fixtures`, nor its component export without `authoring`. None runs on wasm32; `breadth.acacia-runtime` needs dotnet.
-- Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
+- Named tests: `breadth.acacia-runtime.behavior` (the tasks of enabled packages), `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.runtime-asset-types` (the `asset_types.rs` pin as a server), `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
   `fast.runtime-plugin-dylib-scripts`.

@@ -8,7 +8,6 @@ use acacia_core::{AssetId, Entity};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::sprite_asset::Sprite;
 
 use super::fixture::Scene;
 
@@ -25,7 +24,7 @@ impl AssetLoader for FixtureClipLoader {
         let frames = u32::from_le_bytes(field(0..4));
         let seconds = f32::from_le_bytes(field(4..8));
         Ok(acacia_animation2d::engine::clip_new(
-            (0..frames).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            (0..frames).map(|_| Handle::new(AssetId::new())).collect(),
             (0..=frames).map(|index| index as f32 * seconds).collect(),
             1,
             PlaybackDirection::Forward,

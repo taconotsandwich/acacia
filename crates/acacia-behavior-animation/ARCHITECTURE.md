@@ -113,9 +113,10 @@ Package: `acacia-behavior`. Zone: runtime.
   `animation.identity.stale-completion.managed-key`,
   `animation.native-managed.owner-gone.managed-sprite-stop`,
   `animation.native-managed.owner-gone.managed-pose-stop`,
-  `animation.native-managed.owner-gone.managed-target` and
-  `animation.assets.references.managed-binding` run its tests by exact
-  name.
+  `animation.native-managed.owner-gone.managed-target`,
+  `animation.assets.references.managed-binding` (sprite) and
+  `animation.assets.references.managed-binding-pose` run its tests by
+  exact name.
 
 ## Entry points
 

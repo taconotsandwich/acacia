@@ -86,7 +86,9 @@ Package: `acacia-behavior`. Zone: tooling.
 - `tests/integration/main.rs` (needs `runtime`): the image links the
   behavior inspection provider, and an editor play session captures a
   brain record and forces a condition through `InspectionTransport`.
-- Steps: `breadth.acacia-behavior-editor` (feature `runtime`).
+- Steps: `breadth.acacia-behavior-editor` (feature `runtime`);
+  `breadth.acacia-behavior-editor.graph` (features `graph`, `animation2d`
+  and `animation3d`), the library tests.
 
 ## Entry points
 

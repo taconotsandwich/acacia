@@ -421,11 +421,17 @@ animation-native-managed-owner-gone-managed-target:
 animation-assets-references-clip-dependencies:
     cargo test --locked -p acacia-animation2d --features authoring --lib loader::tests::sprite_animation_clip_loader_resolves_handles_and_records_dependencies -- --exact
 
-# Animation assets: an unknown asset is refused when a graph binds
+# Animation assets: an unknown sprite clip is refused when a graph binds
 [private, group("animation")]
 [metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
 animation-assets-references-managed-binding:
     cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
+
+# Animation assets: an unknown montage is refused when a graph binds
+[private, group("animation")]
+[metadata("id=animation.assets.references.managed-binding-pose", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation3d")]
+animation-assets-references-managed-binding-pose:
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation3d --lib tests::binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
 
 # Animation assets: a clip with mismatched durations is rejected
 [private, group("animation")]
