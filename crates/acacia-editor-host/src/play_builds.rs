@@ -21,6 +21,14 @@ impl PendingPlayBuilds {
     pub fn any(self) -> bool {
         self.scripts.with(self.native_plugins).any()
     }
+
+    /// These builds and those of `other`.
+    pub(crate) fn with(self, other: Self) -> Self {
+        Self {
+            scripts: self.scripts.with(other.scripts),
+            native_plugins: self.native_plugins.with(other.native_plugins),
+        }
+    }
 }
 
 /// How the builds of each role Play is about to start stand, the client's
@@ -46,36 +54,42 @@ pub fn check_play_builds(project_dir: &Path, roles: BuildRoles) -> PlayBuildChec
     }
 }
 
-/// Those of `roles` whose native build is missing.
-pub(crate) fn missing_native_plugins(project_dir: &Path, roles: BuildRoles) -> BuildRoles {
-    let missing = roles
-        .iter()
-        .filter(|role| is_missing(&native_plugin_build_state(project_dir, *role)));
-    missing.collect()
-}
-
-/// Whether Play refuses a game over its native build. One that is only older
-/// than its sources still plays.
-fn is_missing(state: &NativePluginBuildState) -> bool {
-    matches!(
-        state,
-        NativePluginBuildState::NeverBuilt { .. } | NativePluginBuildState::InvalidImage { .. }
-    )
-}
-
 impl PlayBuildCheck {
+    /// The builds that are missing or older than their sources.
     pub fn pending(&self) -> PendingPlayBuilds {
-        let mut pending = PendingPlayBuilds::default();
+        self.builds_where(ScriptBuildState::needs_rebuild, NativePluginBuildState::needs_rebuild)
+    }
+
+    /// The builds a game cannot start without. One that is only older than its
+    /// sources still plays.
+    pub(crate) fn missing(&self) -> PendingPlayBuilds {
+        self.builds_where(
+            |scripts| matches!(scripts, ScriptBuildState::NeverBuilt),
+            |native_plugins| {
+                matches!(
+                    native_plugins,
+                    NativePluginBuildState::NeverBuilt { .. } | NativePluginBuildState::InvalidImage { .. }
+                )
+            },
+        )
+    }
+
+    fn builds_where(
+        &self,
+        scripts: fn(&ScriptBuildState) -> bool,
+        native_plugins: fn(&NativePluginBuildState) -> bool,
+    ) -> PendingPlayBuilds {
+        let mut found = PendingPlayBuilds::default();
         for builds in &self.roles {
             let role = BuildRoles::from(builds.role);
-            if builds.scripts.needs_rebuild() {
-                pending.scripts = pending.scripts.with(role);
+            if scripts(&builds.scripts) {
+                found.scripts = found.scripts.with(role);
             }
-            if builds.native_plugins.needs_rebuild() {
-                pending.native_plugins = pending.native_plugins.with(role);
+            if native_plugins(&builds.native_plugins) {
+                found.native_plugins = found.native_plugins.with(role);
             }
         }
-        pending
+        found
     }
 
     /// The question to ask before Play. Each half gives the client's reason

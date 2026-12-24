@@ -1,7 +1,9 @@
+use super::RequestOutcome;
 use crate::{
+    background_work::BackgroundWorkCoordinator,
     game_view_metrics::RenderBufferMetrics,
     live_response::{live_error_response, live_success_response},
-    play_presentation::PlayPresentation,
+    play_presentation::{PlayEntry, PlayPresentation},
 };
 use acacia_editor::{presentation::play::play_session_state_label, session::EditorSession};
 use acacia_editor_protocol::{
@@ -11,23 +13,34 @@ use acacia_editor_protocol::{
 
 pub fn game_view_play(
     presentation: &PlayPresentation,
+    background: &BackgroundWorkCoordinator,
     surface: Option<RenderBufferMetrics>,
     action: PlayAction,
-) -> EditorHostResponse {
-    match presentation.apply(surface, action) {
+) -> RequestOutcome {
+    let status = match action {
+        PlayAction::Enter => match presentation.enter_or_build(background, surface, None) {
+            Ok(PlayEntry::Building(build)) => return RequestOutcome::began(build.result, build.job_id),
+            Ok(PlayEntry::Entered(_)) => Ok(presentation.status()),
+            Err(error) => Err(error),
+        },
+        _ => presentation.apply(surface, action),
+    };
+    match status {
         Ok(status) => live_success_response(serde_json::json!({
             "state": play_session_state_label(status.state), "playing": status.state.is_active(), "paused": status.state.is_paused(), "active": status.backend_active, "scriptsLoaded": status.scripts_loaded,
         })),
         Err(error) => play_error_response(presentation, &error.to_string()),
     }
+    .into()
 }
 
 pub fn dispatch_play_application_route(
     presentation: &PlayPresentation,
+    background: &BackgroundWorkCoordinator,
     surface: Option<RenderBufferMetrics>,
     route: ApplicationRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
+) -> Option<RequestOutcome> {
     if !matches!(
         route,
         ApplicationRoute::EditorApplicationEnterPlayMode
@@ -40,9 +53,13 @@ pub fn dispatch_play_application_route(
     let result = match route {
         ApplicationRoute::EditorApplicationEnterPlayMode => {
             let plan = request.arguments.get("plan").and_then(EditorHostValue::as_str);
-            presentation
-                .enter_plan(surface, plan)
-                .map_err(|error| error.to_string())
+            match presentation.enter_or_build(background, surface, plan) {
+                Ok(PlayEntry::Building(build)) => {
+                    return Some(RequestOutcome::began(build.result, build.job_id));
+                }
+                Ok(PlayEntry::Entered(command)) => Ok(command),
+                Err(error) => Err(error.to_string()),
+            }
         }
         ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause().map_err(|error| error.to_string()),
         ApplicationRoute::EditorApplicationStepFrame => {
@@ -57,10 +74,11 @@ pub fn dispatch_play_application_route(
         ApplicationRoute::EditorApplicationExitPlayMode => presentation.exit().map_err(|error| error.to_string()),
         _ => unreachable!("play route was checked before presentation"),
     };
-    Some(match result {
+    let response = match result {
         Ok(command) => acacia_editor::host::command_response(command, None),
         Err(message) => play_error_response(presentation, &message),
-    })
+    };
+    Some(response.into())
 }
 
 fn play_error_response(presentation: &PlayPresentation, message: &str) -> EditorHostResponse {

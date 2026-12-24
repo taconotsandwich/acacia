@@ -108,7 +108,7 @@ Package: `acacia-editor`. Zone: tooling.
     node; the others get none, and their rows stay read-only under multi-selection.
 11. Play starts a plan: the editor's, the project's or the `PlayPreset` of a package the project
     enables; the first to use a name has it. A plan is refused before any of its games starts;
-    `chosen_play_roles` names the roles whose builds it needs. A game starts in the world its plan
+    `play_roles` names the roles whose builds it needs. A game starts in the world its plan
     names, a server without one in `[build].server_startup_world`, any other in the open document,
     which also stands for its own file, unsaved changes included. A game that refers to a published
     value starts in the step that finds it, and 30 seconds of unpaused Play without it end Play. The

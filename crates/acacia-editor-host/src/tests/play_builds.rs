@@ -299,14 +299,38 @@ fn a_check_measures_each_role_play_starts() {
 }
 
 #[test]
-fn only_a_missing_native_build_is_one_play_refuses_a_game_for() {
-    for (plugins, refuses) in [
+fn only_a_build_that_is_not_there_is_missing_and_an_old_one_waits_for_the_answer() {
+    use RuntimeRole::{Client, Server};
+    for (plugins, is_missing) in [
         (NativePluginBuildState::NoPlugins, false),
         (NativePluginBuildState::Fresh, false),
         (stale_plugin(), false),
         (missing("ai"), true),
         (refused("ai"), true),
     ] {
-        assert_eq!(is_missing(&plugins), refuses, "{plugins:?}");
+        let builds = check([(Server, ScriptBuildState::Fresh, plugins.clone())]).missing();
+        assert_eq!(builds.native_plugins.server, is_missing, "{plugins:?}");
+        assert_eq!(builds.any(), is_missing, "{plugins:?}");
     }
+    for (scripts, is_missing) in [
+        (ScriptBuildState::NoSources, false),
+        (ScriptBuildState::Fresh, false),
+        (stale_scripts(), false),
+        (ScriptBuildState::NeverBuilt, true),
+    ] {
+        let builds = check([(Client, scripts.clone(), NativePluginBuildState::Fresh)]).missing();
+        assert_eq!(builds.scripts.client, is_missing, "{scripts:?}");
+        assert_eq!(builds.any(), is_missing, "{scripts:?}");
+    }
+    let each_its_own = check([
+        (Client, ScriptBuildState::NeverBuilt, stale_plugin()),
+        (Server, stale_scripts(), missing("ai")),
+    ]);
+    assert_eq!(
+        each_its_own.missing(),
+        PendingPlayBuilds {
+            scripts: BuildRoles::CLIENT,
+            native_plugins: BuildRoles::SERVER,
+        }
+    );
 }
