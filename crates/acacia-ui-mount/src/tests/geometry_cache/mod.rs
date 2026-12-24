@@ -99,7 +99,7 @@ fn replay_with_opacity_scales_alpha() {
             .expect("two placed stops normalize"),
         }],
         images: vec![UIImageInstance {
-            source: acacia_ui_paint::UIImageSource::Asset("textures/icon.png".to_string()),
+            source: acacia_ui_paint::UIImageSource::Key("textures/icon.png".to_string()),
             instance: UITextInstance {
                 position: [0.0, 0.0],
                 size: [64.0, 64.0],

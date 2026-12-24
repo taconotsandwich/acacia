@@ -3,7 +3,7 @@ use serde_json::Value;
 
 mod dom_op;
 mod window_state;
-pub use dom_op::{EditorDomOp, EditorDrawItem};
+pub use dom_op::{EditorDomOp, EditorDrawItem, EditorImage};
 pub use window_state::{SavedWindow, SavedWindowError};
 
 /// Why a two-phase native byte exchange across the editor image ABI failed.

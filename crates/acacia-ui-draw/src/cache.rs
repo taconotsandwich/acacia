@@ -79,7 +79,7 @@ fn mask_effect(style: &ComputedStyle, gradient_size: [f32; 2]) -> Option<UIEffec
     let source = match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
-        BackgroundImage::Url(key) => UIMaskSource::Image(UIImageSource::Asset(key.clone())),
+        BackgroundImage::Url(key) => UIMaskSource::Image(UIImageSource::Key(key.clone())),
         BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, gradient_size)?,
     };
     let mode = match style.mask_mode {

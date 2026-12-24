@@ -211,8 +211,8 @@ pub fn ui_paint_system(world: &mut World) {
 /// last one drew, asked once an update has settled every canvas.
 ///
 /// The pixels behind an image are not looked at: whoever writes them says so.
-/// An element shown a texture is the exception, which nothing is told about,
-/// so a window that shows one is always among them.
+/// An element that copies a runtime or render texture is the exception, which
+/// nothing is told about, so a window that shows one is always among them.
 pub fn changed_windows(world: &World) -> BTreeSet<WindowId> {
     let mut changed = BTreeSet::new();
     let painted = world.get_resource::<Painted>();

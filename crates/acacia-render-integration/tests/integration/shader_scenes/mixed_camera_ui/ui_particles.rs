@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, MinimalPlugins};
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
@@ -24,13 +25,18 @@ use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_ui_core::UINodeDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UIElementImages, UIExtensionAttachments,
-    UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UICanvas, ui_extension_system,
+    UIImage, UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UICanvas, ui_extension_system,
 };
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_vfx::engine::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
+
+/// The image of the render texture with handle `bits`.
+fn render(bits: u64) -> UIImage {
+    UIImage::from(texture_ref_from_parts(TextureRefParts::Render(bits)))
+}
 
 fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
     UICanvas::default()
@@ -202,7 +208,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     );
     assert_eq!(
         app.world.resource::<UIElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_a))
+        Some(render(rt_a))
     );
 
     // Switch attribute to secondary camera, then unsupported HDR camera, then empty.
@@ -213,17 +219,21 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     ui_extension_system(&mut app.world);
     assert_eq!(
         app.world.resource::<UIElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_b))
+        Some(render(rt_b))
     );
 
-    // Unsupported HDR RenderTexture must refuse cleanly and clear stale source.
+    // An HDR RenderTexture is handed over through the same source; paint
+    // cannot show it, so the element draws nothing for it.
     UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
         state.set_value(world, fx_handle, "camera", "hdr_cam").unwrap();
     })
     .unwrap();
     ui_extension_system(&mut app.world);
-    assert_eq!(app.world.resource::<UIElementImages>().image(canvas, fx_handle), None);
-    assert!(app.world.resource::<UIDynamicImageSources>().is_empty());
+    assert_eq!(
+        app.world.resource::<UIElementImages>().image(canvas, fx_handle),
+        Some(render(rt_hdr))
+    );
+    assert_eq!(app.world.resource::<UIDynamicImageSources>().len(), 1);
 
     // Entity bits fallback also resolves, and unmounting cleans up.
     let cam_a_bits = ((cam_a.generation() as u64) << 32) | cam_a.index() as u64;
@@ -236,7 +246,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     ui_extension_system(&mut app.world);
     assert_eq!(
         app.world.resource::<UIElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_a))
+        Some(render(rt_a))
     );
 
     app.world.despawn(canvas);

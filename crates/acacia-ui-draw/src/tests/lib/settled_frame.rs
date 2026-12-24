@@ -5,11 +5,13 @@
 
 use super::canvas_mount::{CHILD_DOC, FILL, HOST_DOC, mount_child, overlay, paint_world};
 use super::*;
-use acacia_core::{Color, Entity};
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ui_mount::UIComputedStyle;
 use acacia_ui_mount::canvas::UICanvas;
 use acacia_ui_mount::canvas_state::UIDebugHighlight;
 use acacia_ui_mount::components::UILayoutState;
+use acacia_ui_mount::{UIImage, set_element_image, ui_element_image_system};
 
 /// One box, filled in red.
 const BOX_DOC: &str = r#"<!DOCTYPE html><html><head><style>
@@ -495,6 +497,61 @@ fn a_canvas_drawn_inside_another_names_the_window_of_its_host() {
         .insert(DirtyFlags::PAINT_DIRTY);
 
     assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
+}
+
+/// Hand the box of `canvas` the image `parts` name, as a script does.
+fn hand(world: &mut World, canvas: Entity, parts: TextureRefParts) {
+    let node = node_index(world, canvas, "#box");
+    let image = UIImage::from(texture_ref_from_parts(parts));
+    set_element_image(world, canvas, node, image).expect("nothing else attached an image");
+}
+
+/// The windows named right after a frame drew every change.
+fn windows_named_after_a_frame(world: &mut World) -> Vec<acacia_window::WindowId> {
+    update(world);
+    ui_paint_system(world);
+    changed_windows(world).into_iter().collect()
+}
+
+#[test]
+fn a_texture_an_element_copies_names_its_window_until_it_is_taken_back() {
+    let (mut world, [_, second]) = canvas_on_each_window();
+    for parts in [
+        TextureRefParts::Runtime(7),
+        TextureRefParts::Render(7),
+        TextureRefParts::RenderAsset(AssetId::new()),
+    ] {
+        hand(&mut world, second, parts);
+        for _ in 0..2 {
+            assert_eq!(windows_named_after_a_frame(&mut world), [SECOND_WINDOW]);
+        }
+    }
+
+    hand(&mut world, second, TextureRefParts::Nil);
+    assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
+    assert_eq!(windows_of_the_next_frame(&mut world), []);
+}
+
+#[test]
+fn a_texture_that_is_gone_names_its_window_once_more() {
+    let (mut world, [_, second]) = canvas_on_each_window();
+    hand(&mut world, second, TextureRefParts::Runtime(7));
+    assert_eq!(windows_named_after_a_frame(&mut world), [SECOND_WINDOW]);
+
+    // No registry holds the texture, so the element shows its content again.
+    ui_element_image_system(&mut world);
+    assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
+    assert_eq!(windows_of_the_next_frame(&mut world), []);
+}
+
+#[test]
+fn a_texture_asset_names_its_window_when_it_is_set_and_when_it_is_taken_back() {
+    let (mut world, [_, second]) = canvas_on_each_window();
+    for parts in [TextureRefParts::Asset(AssetId::new()), TextureRefParts::Nil] {
+        hand(&mut world, second, parts);
+        assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
+        assert_eq!(windows_of_the_next_frame(&mut world), []);
+    }
 }
 
 #[test]

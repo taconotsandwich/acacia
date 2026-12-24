@@ -510,3 +510,34 @@ fn a_write_from_editor_code_answers_why_the_window_cannot_take_it() {
     assert_eq!(fallback.set_hidden(canvas, note, true), Ok(true));
     assert_eq!(presentation.take().len(), 1, "a refused write is not replayed");
 }
+
+#[test]
+fn an_image_editor_code_sets_reaches_the_element_in_the_shell_world() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_ui_mount::{UIImage, UIImageParts, element_image, ui_image_from_parts};
+
+    let (mut world, canvas, mut forwarder) = panel_world();
+    let presentation = EditorPresentation::default();
+    presentation
+        .0
+        .receive(forwarder.forward(&world).expect("the canvas is sent"));
+    let fallback = ProxyFallback(presentation.0.clone());
+    let go = element(&world, canvas, "go");
+    let id = acacia_core::AssetId::new();
+    let textures = [
+        TextureRefParts::Asset(id),
+        TextureRefParts::RenderAsset(id),
+        TextureRefParts::Runtime(7),
+        TextureRefParts::Render(8),
+        TextureRefParts::Nil,
+    ];
+    let images = textures
+        .map(|parts| UIImage::from(texture_ref_from_parts(parts)))
+        .into_iter()
+        .chain(ui_image_from_parts(UIImageParts::Sprite(id)));
+    for image in images {
+        assert_eq!(fallback.set_image(canvas, go, image), Ok(()));
+        apply_editor_dom_ops(&mut world, &presentation.take());
+        assert_eq!(element_image(&world, canvas, go), image);
+    }
+}

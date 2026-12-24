@@ -4041,6 +4041,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_id();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_image_get();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_image_set();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_parent_element();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_query_selector();
@@ -4050,8 +4054,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_element_remove_attribute();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_remove_event_listener();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_element_render_texture_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_replace_selection();
         #[cfg(feature = "acacia-ui")]
@@ -4104,8 +4106,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_element_style_set_property();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_tag_name();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_element_texture_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_toggle_popover();
         #[cfg(feature = "acacia-video")]
@@ -8379,6 +8379,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_id as *const () as usize);
     #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_image_get as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_image_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_parent_element as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_query_selector as *const () as usize);
@@ -8388,8 +8392,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_remove_attribute as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_remove_event_listener as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_element_render_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_replace_selection as *const () as usize);
     #[cfg(feature = "acacia-ui")]
@@ -8442,8 +8444,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_style_set_property as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_tag_name as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_element_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_toggle_popover as *const () as usize);
     #[cfg(feature = "acacia-video")]

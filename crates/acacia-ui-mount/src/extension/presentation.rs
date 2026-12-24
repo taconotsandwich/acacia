@@ -67,7 +67,7 @@ impl UIExtensionElements<'_> {
             world,
             node,
             key.filter(|key| !key.is_empty())
-                .map(|key| UIImageSource::Asset(key.to_owned())),
+                .map(|key| UIImageSource::Key(key.to_owned())),
         );
         let cleared_placement = world
             .get_component_mut::<UILayoutState>(node)

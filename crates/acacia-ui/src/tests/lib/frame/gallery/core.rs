@@ -904,7 +904,7 @@ pub(super) fn input_prompts() {
     let mut metrics = acacia_ui_paint::UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([
         (
-            UIImageSource::Asset(xbox_glyph.to_string()),
+            UIImageSource::Key(xbox_glyph.to_string()),
             acacia_ui_paint::ResolvedUIImage {
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
@@ -912,7 +912,7 @@ pub(super) fn input_prompts() {
             },
         ),
         (
-            UIImageSource::Asset(ps_glyph.to_string()),
+            UIImageSource::Key(ps_glyph.to_string()),
             acacia_ui_paint::ResolvedUIImage {
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],

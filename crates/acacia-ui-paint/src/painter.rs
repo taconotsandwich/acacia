@@ -136,7 +136,7 @@ impl UIPainter {
             return;
         }
         list.images.push(UIImageInstance {
-            source: UIImageSource::Asset(key.into()),
+            source: UIImageSource::Key(key.into()),
             instance: UITextInstance {
                 position: [x, y],
                 size: [w, h],

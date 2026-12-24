@@ -24,6 +24,8 @@ dimension-3d = [
     "acacia-node/dimension-3d",
     "acacia-ui-paint/dimension-3d",
 ]
+# A UI image may be a sprite. The 2D rendering package turns it on.
+rendering2d = ["acacia-ui-mount/rendering2d"]
 server = []
 test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 

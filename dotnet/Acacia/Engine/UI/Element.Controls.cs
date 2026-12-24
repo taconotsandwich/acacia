@@ -1,5 +1,3 @@
-using Acacia.Engine.Rendering;
-
 namespace Acacia.Engine.UI;
 
 public partial class Element
@@ -487,20 +485,41 @@ public partial class Element
         return changed != 0;
     }
 
-    /// <summary>Bind or clear a render texture displayed by this element.</summary>
-    public void SetRenderTexture(RenderTexture? texture)
+    /// <summary>
+    /// The image this element shows where its image goes, in place of what its
+    /// document says it draws, scaled into its box the way any image is;
+    /// <see cref="UIImage.Empty"/> once it shows none it was handed.
+    /// </summary>
+    /// <remarks>
+    /// A runtime or render texture is copied once a frame before paint, so the
+    /// element shows what the texture held at the end of the frame before and a
+    /// canvas can show a texture a camera draws into. A sprite or texture asset
+    /// draws once it is loaded. A texture that is missing, failed to load, or is
+    /// not Rgba8UnormSrgb with one sample draws nothing and is reported once.
+    /// Setting another image replaces the one shown, and
+    /// <see cref="UIImage.Empty"/> stops showing it. The element lets go of the
+    /// image when its runtime or render texture is disposed and when the canvas
+    /// loads its document again.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// On set: the element is not a live element of its canvas, or something
+    /// else already shows an image in it. The element keeps what it showed.
+    /// </exception>
+    public unsafe UIImage Image
     {
-        ulong handle = texture is null ? 0UL : texture.Handle;
-        StatusCode status = NativeMethods.acacia_ui_element_render_texture_set(Canvas, Inner, handle);
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element render texture");
-    }
-
-    /// <summary>Bind or clear a runtime texture displayed by this element.</summary>
-    public void SetTexture(RuntimeTexture? texture)
-    {
-        ulong handle = texture is null ? 0UL : texture.Handle;
-        StatusCode status = NativeMethods.acacia_ui_element_texture_set(Canvas, Inner, handle);
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element texture");
+        get
+        {
+            FfiUIImage image = default;
+            StatusCode status = NativeMethods.acacia_ui_element_image_get(Canvas, Inner, (IntPtr)(&image));
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element image");
+            return UIImage.FromFfi(image);
+        }
+        set
+        {
+            FfiUIImage image = value.ToFfi();
+            StatusCode status = NativeMethods.acacia_ui_element_image_set(Canvas, Inner, (IntPtr)(&image));
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element image");
+        }
     }
 
     /// <summary>Register a DOM event listener on this element.</summary>

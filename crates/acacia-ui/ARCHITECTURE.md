@@ -109,6 +109,8 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-mount` and `acacia-ui-paint`.
   Turned on by `acacia-build`, `acacia-runtime`'s `editor-host` and
   `acacia-editor-manifest`'s `editor-package-acacia-ui`.
+- `rendering2d`: turns on `rendering2d` in `acacia-ui-mount`, so a `UIImage`
+  may be a sprite. Turned on by the 2D rendering package.
 - `test-support`: turns on `test-support` in `acacia-ui-style` and
   `acacia-ui-mount`; turned on by `acacia-tween`'s
   `test-fixtures` and editor dev-dependencies.
@@ -131,9 +133,9 @@ Package: `acacia-ui`. Zone: runtime.
   step runs it, and
   `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`
   records why.
-- Steps: `breadth.acacia-ui`, `gpu.ui-scripting-ffi-images` for
-  `scripting_ffi::render_texture::`, `isolation.runtime-script-ui-lint`
-  and `tween.native-ui`.
+- Steps: `breadth.acacia-ui`, `gpu.ui-scripting-ffi-images` for `scripting_ffi::render_texture::`,
+  `breadth.acacia-ui.rendering2d` for its `sprite::` module,
+  `isolation.runtime-script-ui-lint` and `tween.native-ui`.
 
 ## Entry points
 

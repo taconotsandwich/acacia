@@ -9885,6 +9885,7 @@ acacia-ui	Acacia.Engine	const	UIValueKind	ALL		script
 acacia-ui	Acacia.Engine	const	UIWheelDeltaMode	ALL		script
 acacia-ui	Acacia.Engine	data_enum	UICollectionChange			script
 acacia-ui	Acacia.Engine	data_enum	UICollectionKey			script
+acacia-ui	Acacia.Engine	data_enum	UIImage			script
 acacia-ui	Acacia.Engine	data_enum	UIValue			script
 acacia-ui	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui	Acacia.Engine	enum	CanvasScreenMatchMode			script
@@ -10028,6 +10029,7 @@ acacia-ui	Acacia.Engine	method	Element	has_attribute	self	script
 acacia-ui	Acacia.Engine	method	Element	hidden	self	script
 acacia-ui	Acacia.Engine	method	Element	hide_popover	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	id	self	script
+acacia-ui	Acacia.Engine	method	Element	image	self	script
 acacia-ui	Acacia.Engine	method	Element	input_mode	self	script
 acacia-ui	Acacia.Engine	method	Element	parent_element	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	query_selector	self|fallible	script
@@ -10048,9 +10050,9 @@ acacia-ui	Acacia.Engine	method	Element	set_disabled	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_enabled	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_expanded	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_hidden	self|fallible	script
+acacia-ui	Acacia.Engine	method	Element	set_image	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_input_mode	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_read_only	self|fallible	script
-acacia-ui	Acacia.Engine	method	Element	set_render_texture	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_scroll_offset	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_selected_index	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_selected_key	self|fallible	script
@@ -10059,7 +10061,6 @@ acacia-ui	Acacia.Engine	method	Element	set_state	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_text_content	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_text_ranges	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_text_selection	self|fallible	script
-acacia-ui	Acacia.Engine	method	Element	set_texture	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_tree_expanded	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_value	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_value_as_number	self|fallible	script
@@ -10196,6 +10197,8 @@ acacia-ui	Acacia.Engine	method	UIFillRule	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIFillRule	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIFocusDirection	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIFocusDirection	to_u32	self	script
+acacia-ui	Acacia.Engine	method	UIImage	is_nil	self	script
+acacia-ui	Acacia.Engine	method	UIImage	nil	assoc	script
 acacia-ui	Acacia.Engine	method	UILengthPercentage	from_value_length	assoc	script
 acacia-ui	Acacia.Engine	method	UILengthPercentage	percent	assoc	script
 acacia-ui	Acacia.Engine	method	UILengthPercentage	px	assoc	script
@@ -10316,6 +10319,8 @@ acacia-ui	Acacia.Engine	variant	UIFocusDirection	Next	unit	script
 acacia-ui	Acacia.Engine	variant	UIFocusDirection	Previous	unit	script
 acacia-ui	Acacia.Engine	variant	UIFocusDirection	Right	unit	script
 acacia-ui	Acacia.Engine	variant	UIFocusDirection	Up	unit	script
+acacia-ui	Acacia.Engine	variant	UIImage	Sprite	data	script
+acacia-ui	Acacia.Engine	variant	UIImage	Texture	data	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Em	unit	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Percent	unit	script
 acacia-ui	Acacia.Engine	variant	UILengthPercentageUnit	Px	unit	script
@@ -10770,6 +10775,7 @@ acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Move	key		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	fields		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	key		script
 acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets			script
+acacia-ui-mount	Acacia.Engine	data_enum	UIImage			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
@@ -10831,6 +10837,7 @@ acacia-ui-mount	Acacia.Engine	method	Element	has_attribute	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	hidden	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	hide_popover	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	id	self	script
+acacia-ui-mount	Acacia.Engine	method	Element	image	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	input_mode	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	parent_element	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	query_selector	self|fallible	script
@@ -10851,9 +10858,9 @@ acacia-ui-mount	Acacia.Engine	method	Element	set_disabled	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_enabled	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_expanded	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_hidden	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	Element	set_image	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_input_mode	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_read_only	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Element	set_render_texture	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_scroll_offset	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_selected_index	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_selected_key	self|fallible	script
@@ -10862,7 +10869,6 @@ acacia-ui-mount	Acacia.Engine	method	Element	set_state	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_text_content	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_text_ranges	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_text_selection	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Element	set_texture	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_tree_expanded	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_value	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_value_as_number	self|fallible	script
@@ -10930,6 +10936,8 @@ acacia-ui-mount	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	path	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	rect	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	text	assoc	script
+acacia-ui-mount	Acacia.Engine	method	UIImage	is_nil	self	script
+acacia-ui-mount	Acacia.Engine	method	UIImage	nil	assoc	script
 acacia-ui-mount	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
@@ -10947,6 +10955,8 @@ acacia-ui-mount	Acacia.Engine	variant	CanvasScreenMatchMode	Shrink	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceCamera	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceOverlay	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	WorldSpace	unit	script
+acacia-ui-mount	Acacia.Engine	variant	UIImage	Sprite	data	script
+acacia-ui-mount	Acacia.Engine	variant	UIImage	Texture	data	script
 acacia-value	Acacia.Engine	const	ValueShape	ALL		script
 acacia-value	Acacia.Engine	data_enum	Value			script
 acacia-value	Acacia.Engine	enum	LengthUnit			script

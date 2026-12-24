@@ -60,7 +60,7 @@ fn resolve_onto(
     }];
     let mut resolved = HashMap::new();
     resolved.insert(
-        UIImageSource::Asset("image".to_string()),
+        UIImageSource::Key("image".to_string()),
         ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],

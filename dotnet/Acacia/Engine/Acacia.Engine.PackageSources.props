@@ -2155,6 +2155,7 @@
     <Compile Include="UI/UIDomInterop.cs" />
     <Compile Include="UI/Element.cs" />
     <Compile Include="UI/Element.Controls.cs" />
+    <Compile Include="UI/UIImage.cs" />
     <Compile Include="UI/UIEvent.cs" />
     <Compile Include="UI/UIEventCodec.cs" />
     <Compile Include="UI/UIEventInit.cs" />

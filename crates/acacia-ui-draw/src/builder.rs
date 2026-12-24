@@ -385,7 +385,7 @@ impl DrawListBuilder {
         // current image-instance count, so the dedicated batch starts cleanly.
         self.flush_active();
         self.current_batch_kind = Some(BatchKind::Image);
-        self.current_image_source = Some(UIImageSource::Asset(key.to_owned()));
+        self.current_image_source = Some(UIImageSource::Key(key.to_owned()));
         self.current_image_sampler = sampler;
         self.image_batch_start = self.draw_list.image_instances.len() as u32;
         for q in quads {

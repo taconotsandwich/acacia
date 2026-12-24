@@ -8,7 +8,7 @@ mod check;
 mod forward;
 mod proxy;
 
-pub use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem};
+pub use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
 pub use apply::apply_editor_dom_ops;
 pub use forward::{EditorDomForward, EditorDomForwarder, ForwardedUIEvent};
 pub use proxy::EditorDomProxy;

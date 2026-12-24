@@ -2938,6 +2938,13 @@ internal struct FfiUIEvent
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiUIImage
+{
+    public fixed byte Sprite[16];
+    public FfiTextureRef Texture;
+}
+
 internal enum VideoBackend : byte
 {
     Unknown = 0,

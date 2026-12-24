@@ -577,6 +577,7 @@ acacia-rendering2d = [
     "dep:acacia-rendering2d-ffi",
     "acacia-tween?/camera-2d",
     "acacia-tween-ffi?/camera-2d",
+    "acacia-ui?/rendering2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",

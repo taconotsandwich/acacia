@@ -11,3 +11,4 @@ pub use crate::RenderMode;
 pub use crate::UICanvas;
 pub use crate::UICanvasMount;
 pub use crate::UIDrawItem;
+pub use crate::UIImage;

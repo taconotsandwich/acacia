@@ -10,10 +10,11 @@ use std::collections::HashMap;
 
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ecs::{Name, Resource, World};
 use acacia_render::collect_camera_target_textures;
 use acacia_ui_mount::{
-    UIElementImage, UIExtensionElement, UIExtensionFrame, UIMountedExtension, UIMountedExtensions, UIPackageDescriptor,
+    UIExtensionElement, UIExtensionFrame, UIImage, UIMountedExtension, UIMountedExtensions, UIPackageDescriptor,
     UIPackageRegistry,
 };
 
@@ -45,7 +46,7 @@ impl UIMountedExtension for VfxUIExtension {
     }
 
     fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
-        let _ = frame.set_element_image(element, None);
+        let _ = frame.set_element_image(element, UIImage::nil());
         if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
             scratch.warned_refusals.remove(&(element.canvas, element.element));
         }
@@ -83,7 +84,10 @@ impl UIMountedExtension for VfxUIExtension {
                 None
             };
             let key = (element.canvas, element.element);
-            match frame.set_element_image(element, target_bits.map(UIElementImage::RenderTexture)) {
+            let image = target_bits.map_or(UIImage::nil(), |bits| {
+                UIImage::from(texture_ref_from_parts(TextureRefParts::Render(bits)))
+            });
+            match frame.set_element_image(element, image) {
                 Ok(()) => {
                     scratch.warned_refusals.remove(&key);
                 }
@@ -98,7 +102,7 @@ impl UIMountedExtension for VfxUIExtension {
                             "VFX UI camera target refused"
                         );
                     }
-                    let _ = frame.set_element_image(element, None);
+                    let _ = frame.set_element_image(element, UIImage::nil());
                 }
             }
         }

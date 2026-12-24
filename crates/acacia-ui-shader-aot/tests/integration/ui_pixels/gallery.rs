@@ -355,7 +355,7 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
             assert!(
                 world
                     .resource::<UIGpuBuffers>()
-                    .has_image_source(&UIImageSource::Asset("mask.png".into()))
+                    .has_image_source(&UIImageSource::Key("mask.png".into()))
             );
             world.resource_mut::<UIDynamicImageSources>().unregister(source);
             ui_gpu_upload_system(world);
@@ -364,7 +364,7 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
             assert!(
                 world
                     .resource::<UIGpuBuffers>()
-                    .has_image_source(&UIImageSource::Asset("mask.png".into()))
+                    .has_image_source(&UIImageSource::Key("mask.png".into()))
             );
             let mut replacement = source;
             replacement.element =

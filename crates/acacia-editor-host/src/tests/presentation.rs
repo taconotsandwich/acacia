@@ -23,7 +23,7 @@ use acacia_ui_mount::{
 };
 
 use super::proxy::MAX_FORWARDED_EVENTS;
-use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, apply_editor_dom_ops};
+use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorImage, apply_editor_dom_ops};
 
 const MARKUP: &str = concat!(
     r#"<!DOCTYPE html><html><head><template name="row">"#,
@@ -269,6 +269,55 @@ fn recorded_dom_ops_replay_onto_mounted_world() {
         presentation_collection(state, UICollectionId::from_name("rows")).map(|items| items.len()),
         Ok(2)
     );
+}
+
+#[test]
+fn a_recorded_image_of_every_kind_replays_onto_its_element() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_ui_mount::{UIImage, UIImageParts, element_image, ui_image_from_parts};
+
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let go = proxy.get_element_by_id(canvas, "go").unwrap();
+    let id = acacia_core::AssetId::new();
+    let texture = |parts| Some(UIImage::from(texture_ref_from_parts(parts)));
+    let kinds = [
+        (EditorImage::Asset { id }, texture(TextureRefParts::Asset(id))),
+        (
+            EditorImage::RenderAsset { id },
+            texture(TextureRefParts::RenderAsset(id)),
+        ),
+        (EditorImage::Runtime { handle: 7 }, texture(TextureRefParts::Runtime(7))),
+        (EditorImage::Render { handle: 8 }, texture(TextureRefParts::Render(8))),
+        (
+            EditorImage::Sprite { id },
+            ui_image_from_parts(UIImageParts::Sprite(id)),
+        ),
+    ];
+    for (image, shown) in kinds {
+        let replay = |world: &mut World, image| {
+            assert_eq!(
+                proxy.record(EditorDomOp::SetImage {
+                    canvas: entity_to_u64(canvas),
+                    element: entity_to_u64(go),
+                    image,
+                }),
+                Ok(())
+            );
+            logged(LogLevel::Error, || apply_editor_dom_ops(world, &proxy.take_recorded()))
+        };
+        let refused = replay(&mut world, image);
+        assert_eq!(element_image(&world, canvas, go), shown.unwrap_or(UIImage::nil()));
+        match shown {
+            Some(_) => assert!(refused.is_empty(), "{refused:?}"),
+            None => assert!(
+                refused[0].ends_with("a sprite needs the 2D rendering package"),
+                "{refused:?}"
+            ),
+        }
+        assert!(replay(&mut world, EditorImage::Nil).is_empty());
+        assert_eq!(element_image(&world, canvas, go), UIImage::nil());
+    }
 }
 
 /// A page that scrolls, with a box in it.

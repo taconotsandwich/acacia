@@ -41,7 +41,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` (nearest/linear samplers, `(GpuTextureId, FilterMode)` bind-group caches, `render_resources::pipelines`) |
 | `camera_jobs` | The `Camera2D` kind cameras (one job per camera) and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
-| `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images sharing `TextureStore` or `AssetId`-cached atlas textures (`ui-integration`) |
+| `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); catalog sprites as UI images by key or id, sharing `TextureStore` or `AssetId`-cached atlas textures (`ui-integration`) |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine-facing asset construction, state accessors, and validated writes |
 
 ## Key types
@@ -138,7 +138,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `benches/sprite_prep.rs` (`shader-authoring`) measures sprite frame
   preparation (`render2d-sprite-prep` in `benchmarks.toml`).
 - Steps: `breadth.acacia-render2d`, `breadth.acacia-render2d.lighting`,
-  `breadth.acacia-render2d.shader`, `gpu.render2d-resources`;
+  `breadth.acacia-render2d.shader`, `breadth.acacia-render2d.ui-integration`, `gpu.render2d-resources`;
   `gpu.runtime-camera2d-jobs` renders every `Camera2D` through
   `acacia-runtime`.
 

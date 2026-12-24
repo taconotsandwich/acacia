@@ -344,7 +344,7 @@ fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
         let tree = views.tree(instance);
         assert_eq!(
             tree.image_source(element.node),
-            Some(&UIImageSource::Asset("posters/it's (ready).png".into()))
+            Some(&UIImageSource::Key("posters/it's (ready).png".into()))
         );
         assert_eq!(tree.image_placement(element.node), None);
         assert_eq!(instance.style(&lent.world, element.node).background_image, background);

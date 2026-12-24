@@ -323,6 +323,7 @@ acacia-rendering2d = [
     "dep:acacia-render2d",
     "dimension-2d",
     "acacia-tween?/camera-2d",
+    "acacia-ui?/rendering2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",

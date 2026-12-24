@@ -1,20 +1,23 @@
+use acacia_core::Asset;
 use acacia_image::Texture;
 use std::collections::HashMap;
 
 use super::UIImageUploadInput;
-use super::resolvers::{ResolvedUIImage, UIImageResolveContext};
+use super::resolvers::{ResolvedUIImage, UIImageResolveContext, source_asset_id};
 use crate::gpu_buffers::UIGpuBuffers;
 use crate::instance::UIImageSource;
 
 /// Make every catalog image the frame references resident, and record the UV
 /// rect each one resolved to.
 ///
-/// A registered resolver is asked first: a package that packs its images
-/// differently claims the key and answers with its own sub-rect. Anything no
-/// resolver claims is a whole texture from the asset catalog, whose rect is the
-/// unit square. A key that resolves to neither is simply absent from the map,
-/// which leaves its batch drawn with the quad it was painted with rather than
-/// with somebody else's texture.
+/// A catalog image is named by a key or by an asset id; a key is looked up in
+/// the catalog once, and both then resolve the same way. A registered resolver
+/// is asked first: a package that packs its images differently claims the
+/// asset and answers with its own sub-rect. Anything no resolver claims is a
+/// whole texture from the asset catalog, whose rect is the unit square; an id
+/// the catalog holds as another type is none. A source that resolves to
+/// neither is simply absent from the map, which leaves its batch drawn with
+/// the quad it was painted with rather than with somebody else's texture.
 pub(super) fn resolve_referenced_ui_images_into(
     gpu_buffers: &mut UIGpuBuffers,
     input: UIImageUploadInput<'_>,
@@ -38,13 +41,14 @@ pub(super) fn resolve_referenced_ui_images_into(
     };
 
     for source in image_sources {
-        let Some(key) = source.asset_key() else {
+        if !source.is_catalog() {
             continue;
-        };
+        }
+        let asset_id = source_asset_id(asset_server, source);
         if let Some(image_resolvers) = image_resolvers {
             let resolved = {
                 let mut context =
-                    UIImageResolveContext::new(world, asset_server, source, gpu, pipeline_res, gpu_buffers);
+                    UIImageResolveContext::new(world, asset_server, source, asset_id, gpu, pipeline_res, gpu_buffers);
                 image_resolvers.resolve(&mut context)
             };
             if let Some(resolved) = resolved {
@@ -52,29 +56,27 @@ pub(super) fn resolve_referenced_ui_images_into(
                 continue;
             }
         }
-        let handle = if let Some((scheme, rest)) = key.split_once(':')
-            && scheme.eq_ignore_ascii_case("asset")
-        {
-            let Ok(id) = rest.parse::<acacia_core::AssetId>() else {
-                continue;
-            };
-            asset_server.load::<Texture>(id)
-        } else if let Ok(handle) = asset_server.load_key::<Texture>(key) {
-            handle
-        } else {
+        let Some(id) = asset_id else {
             continue;
         };
+        if asset_server
+            .type_name_for_id(id)
+            .is_some_and(|type_name| type_name != Texture::TYPE_NAME)
+        {
+            continue;
+        }
+        let handle = asset_server.load::<Texture>(id);
         let Some(image) = handle.get() else {
             continue;
         };
-        if let Some(coverage) = coverage.as_deref_mut() {
+        if let (Some(coverage), Some(key)) = (coverage.as_deref_mut(), source.asset_key()) {
             coverage.record(key, &image);
         }
         if !gpu_buffers.has_image_source(source) {
-            match gpu_buffers.ensure_asset_image_source_texture(gpu, pipeline_res, source, handle.id(), &image) {
+            match gpu_buffers.ensure_asset_image_source_texture(gpu, pipeline_res, source, id, &image) {
                 Ok(_) => {}
                 Err(error) => {
-                    tracing::warn!(%error, key, "failed to upload a UI image");
+                    tracing::warn!(%error, ?source, "failed to upload a UI image");
                     continue;
                 }
             }
@@ -109,7 +111,7 @@ pub(super) fn resolve_dynamic_ui_images_into(
 ) {
     sample_transforms.clear();
     for source in image_sources {
-        if source.asset_key().is_some() {
+        if !matches!(source, UIImageSource::Dynamic(_)) {
             continue;
         }
         if let Some(transform) = gpu_buffers.planar_sample_transform(source) {

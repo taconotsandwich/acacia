@@ -18,7 +18,7 @@ use super::ops::{
 };
 use crate::components::UIElement;
 use crate::ecs_dom::ui_parent;
-use crate::element_image::{UIElementImage, set_element_image};
+use crate::element_image::{UIImage, element_image, set_element_image};
 use crate::presentation::{
     DRAW_ELEMENT, UIDrawItem, check, presentation_checked, presentation_enabled, presentation_focus_within,
     presentation_hidden, presentation_selected_index, presentation_selected_key, presentation_selected_keys,
@@ -425,22 +425,22 @@ impl<'a, 'w> Element<'a, 'w> {
         })
     }
 
-    /// Bind or clear a render texture handle displayed by this element.
-    pub fn set_render_texture(&self, texture: Option<u64>) -> Result<(), UICommandError> {
+    /// Show `image` in place of this element's content, or with
+    /// [`UIImage::nil`] stop showing the one it was handed. An element whose
+    /// image something else attached refuses; a texture that cannot be shown
+    /// draws nothing and is reported once.
+    pub fn set_image(&self, image: UIImage) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("set_render_texture", Some(entity), (), move |world| {
-            set_element_image(world, canvas, entity, texture.map(UIElementImage::RenderTexture))
+        self.doc.write("set_image", Some(entity), (), move |world| {
+            set_element_image(world, canvas, entity, image)
         })
     }
 
-    /// Bind or clear a runtime texture handle displayed by this element.
-    pub fn set_texture(&self, texture: Option<u64>) -> Result<(), UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.write("set_texture", Some(entity), (), move |world| {
-            set_element_image(world, canvas, entity, texture.map(UIElementImage::Texture))
-        })
+    /// The image this element was handed and still shows, or [`UIImage::nil`].
+    pub fn image(&self) -> UIImage {
+        self.doc
+            .with_world(|world| element_image(world, self.doc.canvas(), self.entity))
     }
 
     /// Live token list of this element's CSS classes.

@@ -250,7 +250,8 @@ pub enum UIImagePlacement {
 
 /// Where an image batch's pixels come from.
 ///
-/// A catalog key names an image the asset server loads once and paint keeps.
+/// A catalog key or an asset id names an image the asset server loads once
+/// and paint keeps. A key is what markup writes; an id is what a script holds.
 /// A dynamic source has no key at all: its owner hands paint new pixels as it
 /// produces them (see [`crate::dynamic_source`]). The gradient ramps are one
 /// texture the UI rasterizes for itself (see [`crate::gradient`]), and a
@@ -261,19 +262,25 @@ pub enum UIImagePlacement {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum UIImageSource {
     /// A catalog key: an image path, or a sprite key a resolver understands.
-    Asset(String),
+    Key(String),
+    /// A catalog asset by id: a texture, or a sprite a resolver understands.
+    Id(acacia_core::AssetId),
     /// A per-frame source one mounted element owns.
     Dynamic(crate::dynamic_source::UIDynamicSourceId),
 }
 
 impl UIImageSource {
-    /// The catalog key this source names, or `None` when its pixels do not come
-    /// from the catalog at all.
+    /// The catalog key this source names, or `None` when it names no key.
     pub fn asset_key(&self) -> Option<&str> {
         match self {
-            Self::Asset(key) => Some(key.as_str()),
-            Self::Dynamic(_) => None,
+            Self::Key(key) => Some(key.as_str()),
+            Self::Id(_) | Self::Dynamic(_) => None,
         }
+    }
+
+    /// Whether this source's pixels come from the asset catalog, by key or id.
+    pub fn is_catalog(&self) -> bool {
+        matches!(self, Self::Key(_) | Self::Id(_))
     }
 }
 

@@ -48336,49 +48336,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_render_texture_set")]
+    /// <summary>Show an image in an element of a UICanvas, or with the empty image stop showing the one it was handed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_image_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, Entity element, ulong texture);
+    private static partial StatusCode acacia_ui_element_image_set_native(Entity canvas_entity, Entity element, IntPtr image);
 
-    internal static StatusCode acacia_ui_element_render_texture_set(Entity canvas_entity, Entity element, ulong texture)
+    internal static StatusCode acacia_ui_element_image_set(Entity canvas_entity, Entity element, IntPtr image)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_element_render_texture_set_native(canvas_entity, element, texture);
+            return acacia_ui_element_image_set_native(canvas_entity, element, image);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_element_render_texture_set_native(canvas_entity, element, texture);
+            return acacia_ui_element_image_set_native(canvas_entity, element, image);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_render_texture_set", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_image_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
+    /// <summary>Write the image an element of a UICanvas was handed and still shows, else the empty image, to out_image.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_image_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, Entity element, ulong texture);
+    private static partial StatusCode acacia_ui_element_image_get_native(Entity canvas_entity, Entity element, IntPtr out_image);
 
-    internal static StatusCode acacia_ui_element_texture_set(Entity canvas_entity, Entity element, ulong texture)
+    internal static StatusCode acacia_ui_element_image_get(Entity canvas_entity, Entity element, IntPtr out_image)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_element_texture_set_native(canvas_entity, element, texture);
+            return acacia_ui_element_image_get_native(canvas_entity, element, out_image);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_element_texture_set_native(canvas_entity, element, texture);
+            return acacia_ui_element_image_get_native(canvas_entity, element, out_image);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_texture_set", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_image_get", __ffiStart);
         }
     }
 

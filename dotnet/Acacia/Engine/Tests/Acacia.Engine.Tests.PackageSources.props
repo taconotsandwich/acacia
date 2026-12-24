@@ -709,6 +709,9 @@
     <Compile Include="ScriptRenderFeatureTests.cs" />
     <Compile Include="ZoneQueryRuntimeTests.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="UIImageTests.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="ContactShadowOverrideTests.cs" />
   </ItemGroup>
@@ -880,7 +883,6 @@
     <Compile Include="TypeHierarchyTestBehaviour.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
     <Compile Include="UIEventWireDecoderTests.cs" />
-    <Compile Include="UICanvasImageTests.cs" />
     <Compile Include="UICanvasMountTests.cs" />
     <Compile Include="UIPresentationApiValidationTests.cs" />
   </ItemGroup>

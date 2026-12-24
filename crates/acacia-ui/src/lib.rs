@@ -36,7 +36,7 @@ pub use acacia_ui_mount::dom::{
 };
 pub use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
 pub use acacia_ui_mount::element_image::{
-    UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,
+    UIElementImageRefusal, UIElementImages, UIImage, element_image, set_element_image, ui_element_image_pump,
     ui_element_image_system,
 };
 pub use acacia_ui_mount::extension::{
