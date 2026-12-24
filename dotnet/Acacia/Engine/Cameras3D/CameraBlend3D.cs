@@ -86,8 +86,5 @@ internal sealed class CameraBlend3D
     public CameraState3D Advance(float dt) => _core.Advance(dt);
 
     private static bool StatesEqual(in CameraState3D a, in CameraState3D b) =>
-        a.Position == b.Position
-        && a.Rotation == b.Rotation
-        && a.Dutch == b.Dutch
-        && a.Lens == b.Lens;
+        a.Position == b.Position && a.Rotation == b.Rotation && a.Dutch == b.Dutch && a.Lens == b.Lens;
 }
