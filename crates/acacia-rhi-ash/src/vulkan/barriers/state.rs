@@ -43,7 +43,44 @@ struct BufferRegion {
     access: AccessMapping,
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
+pub(super) struct BarrierRollback {
+    buffers: HashMap<BufferHandle, Option<Vec<BufferRegion>>>,
+    images: Vec<(ImageSubresource, Option<ImageState>)>,
+}
+
+impl BarrierRollback {
+    fn snapshot_buffer(&mut self, buffers: &HashMap<BufferHandle, Vec<BufferRegion>>, buffer: BufferHandle) {
+        self.buffers
+            .entry(buffer)
+            .or_insert_with(|| buffers.get(&buffer).cloned());
+    }
+
+    pub fn restore(self, state: &mut BarrierState) {
+        for (subresource, previous) in self.images.into_iter().rev() {
+            match previous {
+                Some(previous) => {
+                    state.images.insert(subresource, previous);
+                }
+                None => {
+                    state.images.remove(&subresource);
+                }
+            }
+        }
+        for (buffer, previous) in self.buffers {
+            match previous {
+                Some(regions) => {
+                    state.buffers.insert(buffer, regions);
+                }
+                None => {
+                    state.buffers.remove(&buffer);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
 pub(super) struct BarrierState {
     buffers: HashMap<BufferHandle, Vec<BufferRegion>>,
     images: HashMap<ImageSubresource, ImageState>,
@@ -72,11 +109,13 @@ impl BarrierState {
         })
     }
 
-    pub fn clear_buffer_range(&mut self, buffer: BufferHandle, range: BufferRange) {
+    pub fn clear_buffer_range(&mut self, buffer: BufferHandle, range: BufferRange, rollback: &mut BarrierRollback) {
         let (start, end) = range_bounds(range);
-        let Some(regions) = self.buffers.get_mut(&buffer) else {
+        if !self.buffers.contains_key(&buffer) {
             return;
-        };
+        }
+        rollback.snapshot_buffer(&self.buffers, buffer);
+        let regions = self.buffers.get_mut(&buffer).expect("buffer presence was checked");
         let mut retained = Vec::with_capacity(regions.len() + 1);
         for region in regions.drain(..) {
             if !overlaps(start, end, region.start, region.end) {
@@ -93,11 +132,18 @@ impl BarrierState {
         *regions = retained;
     }
 
-    pub fn overlay_buffer_access(&mut self, buffer: BufferHandle, range: BufferRange, access: AccessMapping) {
+    pub fn overlay_buffer_access(
+        &mut self,
+        buffer: BufferHandle,
+        range: BufferRange,
+        access: AccessMapping,
+        rollback: &mut BarrierRollback,
+    ) {
         let (start, end) = range_bounds(range);
         if start == end {
             return;
         }
+        rollback.snapshot_buffer(&self.buffers, buffer);
         let regions = self.buffers.entry(buffer).or_default();
         let mut boundaries = vec![start, end];
         for region in regions.iter() {
@@ -146,8 +192,9 @@ impl BarrierState {
         self.images.get(&subresource).copied()
     }
 
-    pub fn set_image(&mut self, subresource: ImageSubresource, state: ImageState) {
-        self.images.insert(subresource, state);
+    pub fn set_image(&mut self, subresource: ImageSubresource, state: ImageState, rollback: &mut BarrierRollback) {
+        let previous = self.images.insert(subresource, state);
+        rollback.images.push((subresource, previous));
     }
 
     pub fn remove_buffer(&mut self, buffer: BufferHandle) {
@@ -156,6 +203,17 @@ impl BarrierState {
 
     pub fn remove_texture(&mut self, texture: TextureHandle) {
         self.images.retain(|subresource, _state| subresource.texture != texture);
+    }
+
+    pub fn remove_texture_recorded(&mut self, texture: TextureHandle, rollback: &mut BarrierRollback) {
+        self.images.retain(|subresource, state| {
+            if subresource.texture == texture {
+                rollback.images.push((*subresource, Some(*state)));
+                false
+            } else {
+                true
+            }
+        });
     }
 }
 

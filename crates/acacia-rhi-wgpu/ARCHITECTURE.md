@@ -23,7 +23,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `factory` | `WgpuBackendFactory`: one `wgpu::Instance` over the primary backends; caches the last enumeration per surface so `open_device` opens the adapter its index named |
-| `device`, `lifecycle` | `WgpuDevice`: a `Table` per object kind, the API gate, deferred destruction, `poll`, `map_buffer`; `graphics_api` |
+| `device`, `lifecycle` | `WgpuDevice`: a `Table` per object kind, the API gate, deferred destruction, `poll`, `map_buffer` and `MapPoller`; `graphics_api` |
 | `capabilities`, `formats`, `binding_map`, `descriptor_map` | wgpu features, limits, formats and descriptors to and from the RHI; `requested_limits` |
 | `resources`, `pipelines`, `pipeline_shader`, `pipeline_bindings` | Object creation after the RHI validators; pipelines check reflected shader bindings against their layouts |
 | `shader_artifact`, `shader_reflection`, `abi`, `error` | WGSL artifact checks, entry interfaces and overrides from `naga`; `decode_wgpu_backend_abi`, `encode_wgpu_backend_abi`, `WgpuAbiError` and `WgpuShaderError` |
@@ -52,9 +52,12 @@ Package: none. Zone: runtime.
 3. The last native submission index is stored against the issued
    `SubmissionId`, and `on_submitted_work_done` raises the completed
    counter.
-4. `poll` drops deferred native objects whose submission has completed.
-   `map_buffer` maps the range once its submission completes; on the web
-   the browser's event loop resolves the mapping.
+4. `poll` drops deferred native objects whose submission has completed,
+   waiting outside the API gate on `PollMode::WaitFor`. `map_buffer`
+   registers `map_async` on first poll, checks `PollType::Poll`, and waits
+   for both the mapping and `request.after`: on native targets through
+   `MapPoller` outside the API gate, and on the web through
+   `on_submitted_work_done` on the browser's event loop.
 
 ## Invariants and decisions
 

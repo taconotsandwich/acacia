@@ -1,9 +1,14 @@
-use acacia_rhi::{AccessPlan, RhiError, RhiResult, SubmissionId, SurfaceFrameHandle};
+use std::sync::Mutex;
+
+use acacia_rhi::{AccessPlan, RhiError, RhiResult, SubmissionId, SurfaceFrameHandle, table::Table};
 use ash::vk;
 
 use super::{
     device::{VulkanDevice, lock},
-    surface_types::{FrameSubmissionState, SurfaceFrameSynchronization, SurfaceFrameTable},
+    surface_types::{
+        FrameSubmissionState, NativeSurface, SurfaceFrameSynchronization, SurfaceFrameTable,
+        record_configured_submission,
+    },
 };
 
 pub(super) struct SurfaceSubmission {
@@ -65,7 +70,8 @@ impl SurfaceSubmission {
         Ok(submission)
     }
 
-    pub fn commit(self, frames: &SurfaceFrameTable, id: SubmissionId) {
+    pub fn commit(self, frames: &SurfaceFrameTable, surfaces: &Mutex<Table<NativeSurface>>, id: SubmissionId) {
+        let mut surfaces = lock(surfaces);
         for (token, finalize) in self.frames {
             frames.submitted(
                 token,
@@ -75,6 +81,13 @@ impl SurfaceSubmission {
                     FrameSubmissionState::Rendering(id)
                 },
             );
+            if let Ok(frame) = frames.get(token)
+                && let Ok(surface) = surfaces.get_mut(frame.surface)
+                && let Some(configured) = surface.configuration.as_mut()
+                && configured.value == frame.swapchain
+            {
+                record_configured_submission(configured, frame.acquire_slot, id);
+            }
         }
     }
 }

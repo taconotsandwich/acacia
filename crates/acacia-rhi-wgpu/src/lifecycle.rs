@@ -4,6 +4,11 @@ use std::{
     sync::{Arc, atomic::Ordering},
     task::{Poll, Waker},
 };
+#[cfg(not(target_arch = "wasm32"))]
+use std::{
+    sync::{atomic::AtomicU64, mpsc},
+    thread::{self, JoinHandle},
+};
 
 use parking_lot::Mutex;
 
@@ -13,6 +18,141 @@ use acacia_rhi::{
 };
 
 use crate::device::{DeferredObject, DeferredResource, WgpuDevice};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct MapPoller {
+    worker: Mutex<Option<MapPollerWorker>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct MapPollerWorker {
+    jobs: Option<mpsc::Sender<MapWaitJob>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct MapWaitJob {
+    device: wgpu::Device,
+    completed_submission: Arc<AtomicU64>,
+    required_after: u64,
+    target: Option<(u64, wgpu::SubmissionIndex)>,
+    fallback: Option<(u64, wgpu::SubmissionIndex)>,
+    completion: Arc<Mutex<MapCompletion>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl MapPoller {
+    pub(crate) const fn new() -> Self {
+        Self {
+            worker: Mutex::new(None),
+        }
+    }
+
+    fn enqueue(&self, job: MapWaitJob) -> RhiResult<()> {
+        let mut guard = self.worker.lock();
+        if guard.is_none() {
+            let (sender, receiver) = mpsc::channel::<MapWaitJob>();
+            let thread = thread::Builder::new()
+                .name("wgpu-map-poller".to_string())
+                .spawn(move || {
+                    for job in receiver {
+                        run_map_wait_job(job);
+                    }
+                })
+                .map_err(|error| RhiError::Backend {
+                    backend: acacia_rhi::BackendId::WGPU,
+                    code: "map_poller_spawn".into(),
+                    message: error.to_string(),
+                })?;
+            *guard = Some(MapPollerWorker {
+                jobs: Some(sender),
+                thread: Some(thread),
+            });
+        }
+        let sent = guard
+            .as_ref()
+            .and_then(|worker| worker.jobs.as_ref())
+            .is_some_and(|sender| sender.send(job).is_ok());
+        if !sent {
+            return Err(RhiError::Backend {
+                backend: acacia_rhi::BackendId::WGPU,
+                code: "map_poller_closed".into(),
+                message: "wgpu buffer map poller stopped unexpectedly".into(),
+            });
+        }
+        Ok(())
+    }
+
+    fn shutdown(&mut self) {
+        if let Some(mut worker) = self.worker.get_mut().take() {
+            drop(worker.jobs.take());
+            if let Some(thread) = worker.thread.take() {
+                let _ = thread.join();
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_map_wait_job(job: MapWaitJob) {
+    let outcome = (|| -> Result<(), wgpu::PollError> {
+        if let Some((id, native)) = job.target
+            && !job.completion.lock().aborted()
+            && job.completed_submission.load(Ordering::Acquire) < id
+        {
+            job.device.poll(wgpu::PollType::Wait {
+                submission_index: Some(native),
+                timeout: None,
+            })?;
+            job.completed_submission.fetch_max(id, Ordering::Release);
+        }
+        if job.completion.lock().map_result.is_none()
+            && let Some((id, native)) = job.fallback
+        {
+            if job.completed_submission.load(Ordering::Acquire) < id {
+                job.device.poll(wgpu::PollType::Wait {
+                    submission_index: Some(native),
+                    timeout: None,
+                })?;
+                job.completed_submission.fetch_max(id, Ordering::Release);
+            } else {
+                job.device.poll(wgpu::PollType::Poll)?;
+            }
+        }
+        if job.completion.lock().map_result.is_none() {
+            job.device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })?;
+        }
+        Ok(())
+    })();
+
+    let waker = {
+        let mut state = job.completion.lock();
+        match outcome {
+            Ok(()) => {
+                if job.completed_submission.load(Ordering::Acquire) >= job.required_after {
+                    state.after_complete = true;
+                }
+                if state.after_complete && state.map_result.is_some() {
+                    state.waker.take()
+                } else {
+                    None
+                }
+            }
+            Err(error) => {
+                if state.poll_error.is_none() {
+                    state.poll_error = Some(poll_error(error));
+                }
+                state.waker.take()
+            }
+        }
+    };
+    if let Some(waker) = waker {
+        waker.wake();
+    }
+}
 
 impl WgpuDevice {
     pub(crate) fn destroy_impl(&self, object: ObjectHandle) -> RhiResult<()> {
@@ -93,66 +233,82 @@ impl WgpuDevice {
         Ok(())
     }
 
-    pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+    // Assumes `api_gate` is already held by the caller.
+    pub(crate) fn poll_nonblocking_locked(&self) -> RhiResult<SubmissionProgress> {
         self.check_lost()?;
         let submissions = self.submissions.lock();
-        let completed_before = self.completed_submission.load(Ordering::Acquire);
-        let native_mode = match mode {
-            PollMode::Poll => Some(wgpu::PollType::Poll),
-            PollMode::WaitFor(requested) if requested.value() <= completed_before => None,
-            PollMode::WaitFor(requested) => {
-                let latest = submissions.latest_submitted.map(SubmissionId::value).unwrap_or(0);
-                if requested.value() > latest {
-                    return Err(RhiError::InvalidDescriptor {
-                        object: "submission wait",
-                        reason: DescriptorValidationError::SubmissionNotSubmitted {
-                            requested,
-                            latest: submissions.latest_submitted,
-                        },
-                    });
-                }
-                #[cfg(target_arch = "wasm32")]
-                return Err(RhiError::Unsupported {
-                    operation: "synchronous submission waits on WebGPU",
-                });
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    let native = submissions
-                        .native_indices
-                        .iter()
-                        .find(|(id, _)| *id == requested)
-                        .map(|(_, index)| index.clone())
-                        .ok_or_else(|| RhiError::Backend {
-                            backend: acacia_rhi::BackendId::WGPU,
-                            code: "submission_index_missing".into(),
-                            message: format!(
-                                "native index for submission {} was retired too early",
-                                requested.value()
-                            ),
-                        })?;
-                    Some(wgpu::PollType::Wait {
-                        submission_index: Some(native),
-                        timeout: None,
-                    })
-                }
-            }
-        };
-        if let Some(native_mode) = native_mode {
-            let status = self.device.poll(native_mode).map_err(poll_error)?;
-            if let PollMode::WaitFor(requested) = mode {
-                self.completed_submission
-                    .fetch_max(requested.value(), Ordering::Release);
-            } else if status.is_queue_empty()
-                && let Some(latest) = submissions.latest_submitted
-            {
-                self.completed_submission.fetch_max(latest.value(), Ordering::Release);
-            }
+        let latest = submissions.latest_submitted;
+        let status = self.device.poll(wgpu::PollType::Poll).map_err(poll_error)?;
+        if status.is_queue_empty()
+            && let Some(latest) = latest
+        {
+            self.completed_submission.fetch_max(latest.value(), Ordering::Release);
         }
         drop(submissions);
-        if matches!(mode, PollMode::WaitFor(_)) {
-            self.checkpoint_pipeline_cache(true);
-        }
         Ok(self.retire_completed())
+    }
+
+    pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        match mode {
+            PollMode::Poll => self.serialized(|| self.poll_nonblocking_locked()),
+            PollMode::WaitFor(requested) => {
+                let wait_target: Option<wgpu::SubmissionIndex> = self.serialized(|| {
+                    self.check_lost()?;
+                    let submissions = self.submissions.lock();
+                    let completed_before = self.completed_submission.load(Ordering::Acquire);
+                    if requested.value() <= completed_before {
+                        drop(submissions);
+                        return Ok(None);
+                    }
+                    let latest = submissions.latest_submitted.map(SubmissionId::value).unwrap_or(0);
+                    if requested.value() > latest {
+                        return Err(RhiError::InvalidDescriptor {
+                            object: "submission wait",
+                            reason: DescriptorValidationError::SubmissionNotSubmitted {
+                                requested,
+                                latest: submissions.latest_submitted,
+                            },
+                        });
+                    }
+                    #[cfg(target_arch = "wasm32")]
+                    return Err(RhiError::Unsupported {
+                        operation: "synchronous submission waits on WebGPU",
+                    });
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        let native = submissions
+                            .native_indices
+                            .iter()
+                            .find(|(id, _)| *id == requested)
+                            .map(|(_, index)| index.clone())
+                            .ok_or_else(|| RhiError::Backend {
+                                backend: acacia_rhi::BackendId::WGPU,
+                                code: "submission_index_missing".into(),
+                                message: format!(
+                                    "native index for submission {} was retired too early",
+                                    requested.value()
+                                ),
+                            })?;
+                        Ok(Some(native))
+                    }
+                })?;
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(native) = wait_target {
+                    self.device
+                        .poll(wgpu::PollType::Wait {
+                            submission_index: Some(native),
+                            timeout: None,
+                        })
+                        .map_err(poll_error)?;
+                    self.completed_submission
+                        .fetch_max(requested.value(), Ordering::Release);
+                }
+                #[cfg(target_arch = "wasm32")]
+                let _ = wait_target;
+                self.checkpoint_pipeline_cache(true);
+                Ok(self.serialized(|| self.retire_completed()))
+            }
+        }
     }
 
     // Called with the API gate held. This only drains observed completions;
@@ -185,50 +341,121 @@ impl WgpuDevice {
     ) -> RhiFuture<'a, RhiResult<()>> {
         let prepared = self.prepare_readback(&request);
         Box::pin(async move {
-            let (buffer, native_submission, mut lease) = prepared?;
-            let slice = buffer.value.slice(request.range.clone());
+            let mut prepared = prepared?;
+            let required_after = request.after.value();
+            let slice = prepared.buffer.value.slice(request.range.clone());
             let completion = Arc::new(Mutex::new(MapCompletion {
-                result: None,
+                map_result: None,
+                #[cfg(not(target_arch = "wasm32"))]
+                poll_error: None,
+                after_complete: self.completed_submission.load(Ordering::Acquire) >= required_after,
                 waker: None,
             }));
-            let callback_completion = Arc::clone(&completion);
-            self.serialized(|| {
-                slice.map_async(wgpu::MapMode::Read, move |result| {
-                    let mut completion = callback_completion.lock();
-                    completion.result = Some(result);
-                    if let Some(waker) = completion.waker.take() {
-                        waker.wake();
-                    }
-                });
-                lease.mapping_started = true;
-                #[cfg(not(target_arch = "wasm32"))]
-                self.device
-                    .poll(wgpu::PollType::Wait {
-                        submission_index: native_submission,
-                        timeout: None,
-                    })
-                    .map_err(poll_error)?;
-                // WebGPU resolves the mapping on the browser's event loop, so nothing waits
-                // on the native submission there.
-                #[cfg(target_arch = "wasm32")]
-                let _ = native_submission;
-                Ok::<(), RhiError>(())
-            })?;
+            let mut started = false;
+            #[cfg(not(target_arch = "wasm32"))]
+            let mut target = prepared.target.take();
+            #[cfg(not(target_arch = "wasm32"))]
+            let mut fallback = prepared.fallback.take();
+
             poll_fn(|context| {
-                let mut completion = completion.lock();
-                if let Some(result) = completion.result.take() {
+                if !started {
+                    completion.lock().waker = Some(context.waker().clone());
+                    let callback_completion = Arc::clone(&completion);
+                    let callback_completed = Arc::clone(&self.completed_submission);
+                    self.serialized(|| {
+                        slice.map_async(wgpu::MapMode::Read, move |result| {
+                            let mapped = result.map_err(|error| RhiError::Backend {
+                                backend: acacia_rhi::BackendId::WGPU,
+                                code: "buffer_map".into(),
+                                message: error.to_string(),
+                            });
+                            let is_err = mapped.is_err();
+                            let after_done = callback_completed.load(Ordering::Acquire) >= required_after;
+                            let waker = {
+                                let mut state = callback_completion.lock();
+                                if after_done {
+                                    state.after_complete = true;
+                                }
+                                state.map_result = Some(mapped);
+                                if is_err || state.after_complete {
+                                    state.waker.take()
+                                } else {
+                                    None
+                                }
+                            };
+                            if let Some(waker) = waker {
+                                waker.wake();
+                            }
+                        });
+                        #[cfg(target_arch = "wasm32")]
+                        if self.completed_submission.load(Ordering::Acquire) < required_after {
+                            let work_done_completion = Arc::clone(&completion);
+                            let work_done_counter = Arc::clone(&self.completed_submission);
+                            self.queue.on_submitted_work_done(move || {
+                                work_done_counter.fetch_max(required_after, Ordering::Release);
+                                let waker = {
+                                    let mut state = work_done_completion.lock();
+                                    state.after_complete = true;
+                                    if state.map_result.is_some() {
+                                        state.waker.take()
+                                    } else {
+                                        None
+                                    }
+                                };
+                                if let Some(waker) = waker {
+                                    waker.wake();
+                                }
+                            });
+                        }
+                        prepared.lease.mapping_started = true;
+                    });
+                    started = true;
+
+                    self.device.poll(wgpu::PollType::Poll).map_err(poll_error)?;
+
+                    let completed_now = self.completed_submission.load(Ordering::Acquire);
+                    let ready = {
+                        let mut state = completion.lock();
+                        if let Some(result) = state.take_outcome(completed_now, required_after) {
+                            Some(result)
+                        } else {
+                            state.waker = Some(context.waker().clone());
+                            None
+                        }
+                    };
+                    if let Some(result) = ready {
+                        return Poll::Ready(result);
+                    }
+
+                    #[cfg(not(target_arch = "wasm32"))]
+                    self.map_poller.enqueue(MapWaitJob {
+                        device: self.device.clone(),
+                        completed_submission: Arc::clone(&self.completed_submission),
+                        required_after,
+                        target: target.take(),
+                        fallback: fallback.take(),
+                        completion: Arc::clone(&completion),
+                    })?;
+
+                    return Poll::Pending;
+                }
+
+                if completion.lock().map_result.is_none()
+                    || self.completed_submission.load(Ordering::Acquire) < required_after
+                {
+                    let _ = self.device.poll(wgpu::PollType::Poll);
+                }
+                let completed_now = self.completed_submission.load(Ordering::Acquire);
+                let mut state = completion.lock();
+                if let Some(result) = state.take_outcome(completed_now, required_after) {
                     Poll::Ready(result)
                 } else {
-                    completion.waker = Some(context.waker().clone());
+                    state.waker = Some(context.waker().clone());
                     Poll::Pending
                 }
             })
-            .await
-            .map_err(|error| RhiError::Backend {
-                backend: acacia_rhi::BackendId::WGPU,
-                code: "buffer_map".into(),
-                message: error.to_string(),
-            })?;
+            .await?;
+
             let mapped = slice.get_mapped_range().map_err(|error| RhiError::Backend {
                 backend: acacia_rhi::BackendId::WGPU,
                 code: "buffer_map".into(),
@@ -236,19 +463,12 @@ impl WgpuDevice {
             })?;
             visit(&mapped);
             drop(mapped);
-            lease.finish();
+            prepared.lease.finish();
             Ok(())
         })
     }
 
-    fn prepare_readback(
-        &self,
-        request: &BufferReadback,
-    ) -> RhiResult<(
-        crate::device::NativeBuffer,
-        Option<wgpu::SubmissionIndex>,
-        ReadbackLease<'_>,
-    )> {
+    fn prepare_readback(&self, request: &BufferReadback) -> RhiResult<PreparedReadback<'_>> {
         self.check_lost()?;
         if request.range.start >= request.range.end || request.range.end.checked_sub(request.range.start).is_none() {
             return Err(RhiError::InvalidDescriptor {
@@ -290,8 +510,9 @@ impl WgpuDevice {
                 },
             });
         }
-        let completed = self.completed_submission.load(Ordering::Acquire);
         let submissions = self.submissions.lock();
+        #[cfg(not(target_arch = "wasm32"))]
+        let completed = self.completed_submission.load(Ordering::Acquire);
         let latest = submissions.latest_submitted.map(SubmissionId::value).unwrap_or(0);
         if request.after.value() > latest {
             return Err(RhiError::InvalidDescriptor {
@@ -302,28 +523,46 @@ impl WgpuDevice {
                 },
             });
         }
-        let wait_for = submissions.latest_submitted;
-        let native = if wait_for.is_none_or(|submitted| submitted.value() <= completed) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let target = if request.after.value() <= completed {
             None
         } else {
-            let wait_for = wait_for.ok_or_else(|| RhiError::Backend {
-                backend: acacia_rhi::BackendId::WGPU,
-                code: "submission_index_missing".into(),
-                message: "latest submission disappeared during readback preparation".into(),
-            })?;
-            Some(
+            Some((
+                request.after.value(),
                 submissions
                     .native_indices
                     .iter()
-                    .find(|(id, _)| *id == wait_for)
+                    .find(|(id, _)| *id == request.after)
+                    .map(|(_, index)| index.clone())
+                    .ok_or_else(|| RhiError::Backend {
+                        backend: acacia_rhi::BackendId::WGPU,
+                        code: "submission_index_missing".into(),
+                        message: format!(
+                            "native index for submission {} is unavailable for readback",
+                            request.after.value()
+                        ),
+                    })?,
+            ))
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let fallback = match submissions.latest_submitted {
+            Some(latest_id) if latest_id > request.after && latest_id.value() > completed => Some((
+                latest_id.value(),
+                submissions
+                    .native_indices
+                    .iter()
+                    .find(|(id, _)| *id == latest_id)
                     .map(|(_, index)| index.clone())
                     .ok_or_else(|| RhiError::Backend {
                         backend: acacia_rhi::BackendId::WGPU,
                         code: "submission_index_missing".into(),
                         message: "latest native submission index is unavailable for readback".into(),
                     })?,
-            )
+            )),
+            _ => None,
         };
+        drop(submissions);
+
         if !reserve_readback_handle(&self.active_readbacks, request.buffer.value()) {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
@@ -337,12 +576,30 @@ impl WgpuDevice {
             mapping_started: false,
             reserved: true,
         };
-        Ok((buffer, native, lease))
+        Ok(PreparedReadback {
+            buffer,
+            #[cfg(not(target_arch = "wasm32"))]
+            target,
+            #[cfg(not(target_arch = "wasm32"))]
+            fallback,
+            lease,
+        })
     }
+}
+
+struct PreparedReadback<'a> {
+    buffer: crate::device::NativeBuffer,
+    #[cfg(not(target_arch = "wasm32"))]
+    target: Option<(u64, wgpu::SubmissionIndex)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    fallback: Option<(u64, wgpu::SubmissionIndex)>,
+    lease: ReadbackLease<'a>,
 }
 
 impl Drop for crate::device::WgpuDeviceData {
     fn drop(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.map_poller.shutdown();
         // Cancel mappings before the native device fields are released. wgpu retains resources
         // used by submitted commands until their GPU work completes, even after cancellation.
         self.checkpoint_pipeline_cache(true);
@@ -391,9 +648,34 @@ fn reserve_readback_handle(active: &Mutex<HashSet<u64>>, handle: u64) -> bool {
     active.lock().insert(handle)
 }
 
-struct MapCompletion {
-    result: Option<Result<(), wgpu::BufferAsyncError>>,
-    waker: Option<Waker>,
+pub(crate) struct MapCompletion {
+    pub(crate) map_result: Option<RhiResult<()>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) poll_error: Option<RhiError>,
+    pub(crate) after_complete: bool,
+    pub(crate) waker: Option<Waker>,
+}
+
+impl MapCompletion {
+    pub(crate) fn take_outcome(&mut self, completed_submission: u64, required_after: u64) -> Option<RhiResult<()>> {
+        if completed_submission >= required_after {
+            self.after_complete = true;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(error) = self.poll_error.take() {
+            return Some(Err(error));
+        }
+        match &self.map_result {
+            Some(Err(_)) => self.map_result.take(),
+            Some(Ok(())) if self.after_complete => self.map_result.take(),
+            _ => None,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn aborted(&self) -> bool {
+        self.poll_error.is_some() || matches!(self.map_result, Some(Err(_)))
+    }
 }
 
 fn poll_error(error: wgpu::PollError) -> RhiError {

@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
-| `present`, `src/present/slots.rs`, `project_shaders` | The Play presenter, the GPU slot ring and project shader library sync and scene preparation |
+| `present`, `src/present/slots.rs`, `project_shaders` | The Play presenter, the GPU and pooled readback slot publishers, and project shader library sync and scene preparation |
 | `offscreen_render`, `graphics`, `gpu`, `frame_slots` | Settled offscreen captures, the project's graphics config, offscreen devices, slot texture layout |
 | `play_tick_workload`, `startup_workload` | Workloads for benchmarks and tests (`PlayTickWorkloadError`, `StartupWorkloadError`) |
 | `shader` | `ShaderGraphSchema`: `graph_schema` provider for `acacia.shader` (`graph`) |

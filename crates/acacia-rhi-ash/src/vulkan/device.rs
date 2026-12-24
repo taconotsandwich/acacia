@@ -13,7 +13,7 @@ use super::{
     adapter::project_adapter_info,
     allocation::{DeviceAllocator, MemoryStatistics},
     barriers::BarrierStateStore,
-    bindings::{NativeBindGroup, NativeBindGroupLayout},
+    bindings::{DescriptorAllocator, NativeBindGroup, NativeBindGroupLayout},
     device_setup::{EnabledFeatures, device_extensions, enabled_features, select_queue_family},
     features::{dynamic_rendering_available, separate_depth_stencil_layouts_available},
     instance::{VulkanError, VulkanInstance},
@@ -23,6 +23,7 @@ use super::{
     shaders::{NativeShader, ShaderEnvironment},
     staging::StagingPool,
     submission::SubmissionState,
+    submission_lifetime::CommandPoolRing,
     surface_types::{NativeSurface, SurfaceFrameTable},
     video_decode_queue::{VideoDecodeQueue, video_decode_setup},
     video_sync::PendingVideoSyncs,
@@ -48,6 +49,8 @@ pub(crate) struct VulkanDevice {
     pub(super) samplers: Mutex<Table<Arc<NativeSampler>>>,
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
     pub(super) staging: StagingPool,
+    pub(super) command_pools: CommandPoolRing,
+    pub(super) descriptor_pools: Arc<DescriptorAllocator>,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
     timestamp_valid_bits: u32,
@@ -319,6 +322,8 @@ impl VulkanDevice {
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
             staging: StagingPool::default(),
+            command_pools: CommandPoolRing::default(),
+            descriptor_pools: Arc::new(DescriptorAllocator::default()),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
             timestamp_valid_bits: queue_properties[queue_family_index as usize].timestamp_valid_bits,
@@ -505,6 +510,8 @@ impl Drop for VulkanDevice {
             let _ = self.owner.raw().device_wait_idle();
         }
         self.retire_all_submissions();
+        self.command_pools.clear();
+        self.descriptor_pools.shutdown(&self.owner);
     }
 }
 

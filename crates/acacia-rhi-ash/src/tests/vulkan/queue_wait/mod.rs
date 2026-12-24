@@ -110,7 +110,6 @@ fn read(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId) -> Vec
 pub(in crate::vulkan) fn submit_unsignaled(device: &VulkanDevice) -> (SubmissionId, vk::Fence) {
     let owner = Arc::clone(&device.owner);
     let pool = OwnedCommandPool::new(Arc::clone(&owner), owner.queue_family_index()).unwrap();
-    let command_buffer = pool.allocate_primary().unwrap();
     let fence = OwnedFence::new(owner).unwrap();
     let value = fence.value();
     let mut submissions = lock(&device.submissions);
@@ -120,7 +119,7 @@ pub(in crate::vulkan) fn submit_unsignaled(device: &VulkanDevice) -> (Submission
     submissions.inflight.push_back(InflightSubmission {
         id,
         fence: fence.into(),
-        recording: RecordedSubmission::new(pool, command_buffer, RecordingResources::default()),
+        recording: RecordedSubmission::new(pool, RecordingResources::default()),
     });
     (id, value)
 }

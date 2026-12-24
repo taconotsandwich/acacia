@@ -451,9 +451,20 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
     backend
         .enter(PlaySessionStart::new(world, project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
-    let pixels = settle("the play child", shows_the_fixture, |_| {
+    let mut shown = 0;
+    let pixels = settle("the play child", shows_the_fixture, |deadline| {
         backend.step(1).expect("step");
-        let frame = ring.begin_read(0).expect("the session presented a frame");
+        let frame = loop {
+            if let Some(frame) = ring.begin_read(shown) {
+                break frame;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the session published no frame after sequence {shown}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        };
+        shown = frame.sequence();
         tight_rows(frame.bytes(), ring.row_stride())
     });
     backend.exit().expect("exit play");

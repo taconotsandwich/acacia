@@ -30,12 +30,12 @@ Package: none. Zone: runtime.
 | `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | `DeviceAllocator` over `gpu-allocator`, allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
 | `vulkan::staging`, `direct_writes`, `readback`, `transfer`, `transfer_layout` | The staging pool, host writes applied in place, buffer readback, copy recording and buffer-image layouts |
 | `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
-| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Descriptor sets, pipeline layouts, compute and graphics pipelines and their validation against the reflection |
+| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Shared per-frame descriptor pools, pipeline layouts, compute and graphics pipelines and reflection validation |
 | `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
-| `vulkan::barriers` | Lowers an `AccessPlan` to barrier batches over tracked buffer ranges and image subresource layouts; presentation and shared-image ownership transfers |
+| `vulkan::barriers` | Lowers an `AccessPlan` in place with rollback over tracked buffer ranges and image layouts; present and shared ownership |
 | `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
-| `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, command pools and the resources each in-flight submission retains |
-| `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, frame acquisition and present semaphores |
+| `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, pooled resettable command pools and in-flight retained resources |
+| `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, acquisition, two-back present pacing, deferred swapchain retirement |
 | `vulkan::sharing` | Textures exported and imported as opaque file descriptors |
 | `vulkan::interop`, `video_decode_queue`, `video_sync` | `VulkanInterop` (`texture_image`, `queue_video_frame_sync`); AV1 decode queue; pending video semaphore waits & QF acquires |
 
@@ -66,8 +66,12 @@ textures to `SHADER_READ_ONLY_OPTIMAL`), `record_submission` records any
 video queue-family acquire and one command buffer, and `vkQueueSubmit`
 waits on pending video semaphores before signaling a fresh fence. Only
 then are barrier state and consumed video syncs committed and the
-submission queued. `poll` retires signalled fences in order;
+submission queued. `poll` retires signalled fences in order and
 `PollMode::WaitFor` waits with no lock held, then saves pipeline cache.
+`present_surface_frame` and `discard_surface_frame` submit and retire
+immediately, then wait outside `api_gate` on the presentation two frames
+back; `configure_surface` retires the old swapchain once a later queue
+submission completes instead of idling the device.
 
 ## Invariants and decisions
 
@@ -107,17 +111,13 @@ submission queued. `poll` retires signalled fences in order;
 
 ## Dependencies
 
-- `acacia-rhi` (the contract), `acacia-core`, `acacia-paths` (pipeline
-  cache files), `acacia-vulkan-host` and
-  `acacia-vulkan-video-capabilities`; `ash`, `gpu-allocator`, `spirv`,
-  `sha2`, `postcard`, `serde`, `raw-window-handle`, `thiserror`; `naga` with
-  `authoring`.
-- Must not depend on another RHI backend: `validate_host_graph` in
-  `acacia-build` rejects a runtime host graph with a second backend crate.
-- Dependents: `acacia-gpu` (Linux and Windows:
-  `crates/acacia-gpu/src/selection.rs`, `GpuDevice::vulkan_interop`),
-  `acacia-video-vulkan` (`VulkanInterop`), `acacia-shader-aot` and
-  `acacia-shader-test-support` (`authoring`).
+- `acacia-rhi`, `acacia-core`, `acacia-paths` (pipeline cache files),
+  `acacia-vulkan-host` and `acacia-vulkan-video-capabilities`; `ash`,
+  `gpu-allocator`, `spirv`, `sha2`, `postcard`, `serde`,
+  `raw-window-handle`, `thiserror`; `naga` with `authoring`.
+- Must not depend on another RHI backend (`validate_host_graph`).
+- Dependents: `acacia-gpu`, `acacia-video-vulkan`, `acacia-shader-aot`
+  and `acacia-shader-test-support` (`authoring`).
 
 ## Features
 

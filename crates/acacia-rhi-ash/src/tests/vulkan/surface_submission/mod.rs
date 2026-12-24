@@ -1,4 +1,4 @@
-use acacia_rhi::{SurfaceHandle, TextureHandle};
+use acacia_rhi::{ObjectKind, SurfaceHandle, TextureHandle, table::Table};
 use ash::vk::Handle as _;
 
 use super::super::surface_types::NativeSurfaceFrame;
@@ -10,6 +10,7 @@ fn frame(frames: &SurfaceFrameTable, index: u32) -> SurfaceFrameHandle {
         surface: SurfaceHandle::from_parts(index, 1).unwrap(),
         texture,
         image_index: 0,
+        acquire_slot: 0,
         swapchain: vk::SwapchainKHR::from_raw(u64::from(index) + 1),
         synchronization: SurfaceFrameSynchronization {
             image_available: vk::Semaphore::from_raw(u64::from(index) * 2 + 1),
@@ -24,6 +25,7 @@ fn frame(frames: &SurfaceFrameTable, index: u32) -> SurfaceFrameHandle {
 #[test]
 fn rendering_waits_once_and_a_later_capture_submission_signals_presentation() {
     let frames = SurfaceFrameTable::new();
+    let surfaces = Mutex::new(Table::new(ObjectKind::Surface, 11));
     let token = frame(&frames, 0);
     let synchronization = frames.get(token).unwrap().synchronization;
     let render = SurfaceSubmission::prepare(&frames, &[token, token], &[]).unwrap();
@@ -31,13 +33,13 @@ fn rendering_waits_once_and_a_later_capture_submission_signals_presentation() {
     assert!(render.signals.is_empty());
     assert!(render.presentations.is_empty());
     assert_eq!(frames.get(token).unwrap().submission, FrameSubmissionState::Acquired);
-    render.commit(&frames, SubmissionId::new(1).unwrap());
+    render.commit(&frames, &surfaces, SubmissionId::new(1).unwrap());
 
     let capture = SurfaceSubmission::prepare(&frames, &[token], &[token, token]).unwrap();
     assert!(capture.waits.is_empty());
     assert_eq!(capture.signals, vec![synchronization.rendering_finished]);
     assert_eq!(capture.presentations, vec![synchronization]);
-    capture.commit(&frames, SubmissionId::new(2).unwrap());
+    capture.commit(&frames, &surfaces, SubmissionId::new(2).unwrap());
     assert_eq!(
         frames.get(token).unwrap().submission,
         FrameSubmissionState::Ready(SubmissionId::new(2).unwrap())
@@ -49,6 +51,7 @@ fn rendering_waits_once_and_a_later_capture_submission_signals_presentation() {
 #[test]
 fn one_submission_can_finalize_multiple_acquired_frames_without_render_commands() {
     let frames = SurfaceFrameTable::new();
+    let surfaces = Mutex::new(Table::new(ObjectKind::Surface, 11));
     let first = frame(&frames, 0);
     let second = frame(&frames, 1);
     let submission = SurfaceSubmission::prepare(&frames, &[], &[first, second]).unwrap();
@@ -56,7 +59,7 @@ fn one_submission_can_finalize_multiple_acquired_frames_without_render_commands(
     assert_eq!(submission.signals.len(), 2);
     assert_eq!(submission.presentations.len(), 2);
     let id = SubmissionId::new(7).unwrap();
-    submission.commit(&frames, id);
+    submission.commit(&frames, &surfaces, id);
     for token in [first, second] {
         assert_eq!(frames.get(token).unwrap().submission, FrameSubmissionState::Ready(id));
         assert_eq!(frames.get(token).unwrap().submission.last_submission(), Some(id));

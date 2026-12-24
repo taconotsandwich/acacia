@@ -366,7 +366,7 @@ mod opaque_fd {
         fn rest_shared_image(&self, image: vk::Image, shared: SharedImage) -> RhiResult<()> {
             let device = self.owner.raw();
             let pool = OwnedCommandPool::new(Arc::clone(&self.owner), shared.queue_family)?;
-            let command_buffer = pool.allocate_primary()?;
+            let command_buffer = pool.command_buffer();
             let begin_info = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
             // SAFETY: the command buffer is fresh from a pool only this call uses, and the image is
             // alive and bound. The release follows the transition in a later barrier, as an

@@ -80,6 +80,9 @@ fn presenting_play_advances_dsp_time_across_frames() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let advanced = clock.current_samples();
+    while ring.newest_sequence() == 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
     let presented = ring.newest_sequence();
     backend.exit().unwrap();
     assert!(presented > 0, "the session must present the frames it ticks");

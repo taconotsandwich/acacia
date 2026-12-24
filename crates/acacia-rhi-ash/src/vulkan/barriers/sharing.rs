@@ -9,7 +9,7 @@ use ash::vk;
 
 use super::{
     mapping::AccessMapping,
-    state::{BarrierState, ImageAspect, ImageState, ImageSubresource},
+    state::{BarrierRollback, BarrierState, ImageAspect, ImageState, ImageSubresource},
 };
 
 /// How a shared image rests between submissions.
@@ -122,17 +122,22 @@ pub(super) fn acquire_first_use(
     acquires: &mut Vec<vk::ImageMemoryBarrier<'static>>,
     uses: &mut Vec<SharedUse>,
     state: &mut BarrierState,
+    rollback: &mut BarrierRollback,
 ) -> ImageState {
     acquires.push(acquire_barrier(image, shared));
     uses.push(SharedUse { texture, image, shared });
     let acquired = acquired(shared);
-    state.set_image(colour_subresource(texture), acquired);
+    state.set_image(colour_subresource(texture), acquired, rollback);
     acquired
 }
 
 /// Returns every image this submission acquired to its resting layout and the external queue
 /// family, and forgets their state: the next submission acquires them afresh.
-pub(super) fn release_all(uses: &[SharedUse], state: &mut BarrierState) -> SharedReleases {
+pub(super) fn release_all(
+    uses: &[SharedUse],
+    state: &mut BarrierState,
+    rollback: &mut BarrierRollback,
+) -> SharedReleases {
     let mut releases = SharedReleases::default();
     for shared_use in uses {
         let subresource = colour_subresource(shared_use.texture);
@@ -155,7 +160,7 @@ pub(super) fn release_all(uses: &[SharedUse], state: &mut BarrierState) -> Share
             .releases
             .push(release_barrier(shared_use.image, shared_use.shared));
         releases.textures.push(shared_use.texture);
-        state.remove_texture(shared_use.texture);
+        state.remove_texture_recorded(shared_use.texture, rollback);
     }
     releases
 }

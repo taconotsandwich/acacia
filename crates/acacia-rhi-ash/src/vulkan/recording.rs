@@ -14,7 +14,7 @@ use super::{
     queries::reset_written_queries,
     render::RenderRecorder,
     staging::PackedWrites,
-    submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
+    submission_lifetime::{RecordedSubmission, RecordingResources},
     transfer::TransferRecorder,
     video_sync::{VideoFrameSync, queue_family_acquire_source, video_acquire_barrier, video_sample_stages},
 };
@@ -109,11 +109,13 @@ pub(super) fn record_submission(
         .map(|batch| barrier_recording_position(batch.position, render_operations[batch.position.operation]))
         .collect();
     let command_positions: Vec<_> = commands.iter().map(|command| command.position).collect();
-    let command_pool = OwnedCommandPool::new(Arc::clone(&device.owner), device.owner.queue_family_index())?;
-    let command_buffer = command_pool.allocate_primary()?;
+    let command_pool = device
+        .command_pools
+        .acquire(&device.owner, device.owner.queue_family_index())?;
+    let command_buffer = command_pool.command_buffer();
     let begin_info = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
-    // SAFETY: command_buffer is a fresh primary buffer from the live, externally synchronized
-    // per-submission pool and begin_info contains no dangling pointers.
+    // SAFETY: command_buffer is the primary buffer of the reset, externally synchronized pool
+    // and begin_info contains no dangling pointers.
     unsafe { device.owner.raw().begin_command_buffer(command_buffer, &begin_info) }
         .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
 
@@ -201,7 +203,7 @@ pub(super) fn record_submission(
     // has invalidated command_buffer or its pool.
     unsafe { device.owner.raw().end_command_buffer(command_buffer) }
         .map_err(|error| backend_error("failed to end Vulkan command buffer", error))?;
-    Ok(RecordedSubmission::new(command_pool, command_buffer, resources))
+    Ok(RecordedSubmission::new(command_pool, resources))
 }
 
 fn positioned_commands<'a>(submission: &'a OrderedSubmission<'a>) -> Vec<PositionedCommand<'a>> {

@@ -168,9 +168,20 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
     backend
         .enter(PlaySessionStart::new(&world, &project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
-    let presented = settle("the ring in memory", shows_the_fixture, |_| {
+    let mut shown = 0;
+    let presented = settle("the ring in memory", shows_the_fixture, |deadline| {
         backend.step(1).expect("step");
-        let frame = ring.begin_read(0).expect("the session presented a frame");
+        let frame = loop {
+            if let Some(frame) = ring.begin_read(shown) {
+                break frame;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the session published no frame after sequence {shown}"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        shown = frame.sequence();
         let row = (WIDTH * 4) as usize;
         frame
             .bytes()

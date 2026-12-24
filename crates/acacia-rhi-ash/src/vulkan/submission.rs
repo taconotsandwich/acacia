@@ -16,7 +16,7 @@ use super::{
     error::backend_error,
     recording::record_submission,
     staging::StagingBuffer,
-    submission_lifetime::{OwnedFence, RecordedSubmission},
+    submission_lifetime::{OwnedCommandPool, OwnedFence, RecordedSubmission},
     surface_submission::SurfaceSubmission,
 };
 
@@ -32,7 +32,7 @@ impl InflightSubmission {
         self.fence.value()
     }
 
-    fn retire(self) -> Vec<StagingBuffer> {
+    fn retire(self) -> (OwnedCommandPool, Vec<StagingBuffer>) {
         let Self {
             id: _,
             fence,
@@ -131,7 +131,7 @@ impl VulkanDevice {
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
         self.pending_video_syncs.take_committed(&video_syncs);
-        surfaces.commit(&self.surface_frames, id);
+        surfaces.commit(&self.surface_frames, &self.surfaces, id);
         mark_buffers_used(self, &plan, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
@@ -158,6 +158,12 @@ impl VulkanDevice {
             lock(&self.owner.pipeline_cache).save(self.owner.raw());
         }
         Ok(progress)
+    }
+
+    pub(super) fn reap_completed_submissions(&self) -> RhiResult<Option<SubmissionId>> {
+        let mut submissions = lock(&self.submissions);
+        reap_completed(self, &mut submissions)?;
+        Ok(submissions.latest_completed)
     }
 
     /// Blocks until submission `target` has run, or returns at once when it is no longer in
@@ -195,7 +201,9 @@ impl VulkanDevice {
             submissions.inflight.drain(..).collect()
         };
         for submission in pending {
-            self.staging.recycle(submission.retire());
+            let (pool, staging) = submission.retire();
+            drop(pool);
+            self.staging.recycle(staging);
         }
     }
 }
@@ -284,7 +292,9 @@ fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> R
             .pop_front()
             .expect("the queried front submission remains present");
         submissions.latest_completed = Some(completed.id);
-        device.staging.recycle(completed.retire());
+        let (pool, staging) = completed.retire();
+        device.command_pools.recycle(pool);
+        device.staging.recycle(staging);
     }
     Ok(())
 }
