@@ -108,7 +108,23 @@ capabilities=["absent-host"]
     expected(&invoke(root, home, &["build", "all"]), 0);
     let run = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&run, 3);
-    assert!(String::from_utf8_lossy(&run.stdout).contains(&format!("MEASURE {}", timed.id)));
+    let text = String::from_utf8_lossy(&run.stdout);
+    assert!(text.contains(&format!("MEASURE {}", timed.id)), "{text}");
+    let counted = format!("VALUE {counter_case} (count) median=1 min=1 max=1 n=1");
+    assert!(text.contains(&counted), "{text}");
+    assert!(
+        text.contains(&format!("VALUE {timed_case} (nanoseconds) median=")),
+        "{text}"
+    );
+    let shown = invoke(root, home, &["show", "all"]);
+    expected(&shown, 0);
+    let text = String::from_utf8_lossy(&shown.stdout);
+    assert!(text.contains("RESULT ") && text.contains(&counted), "{text}");
+    assert!(!text.contains("MEASURE"), "{text}");
+    let unmeasured = invoke(root, home, &["show", "smoke"]);
+    expected(&unmeasured, 1);
+    let text = String::from_utf8_lossy(&unmeasured.stderr);
+    assert!(text.contains("no run of smoke"), "{text}");
     let accepted = invoke(
         root,
         home,
@@ -137,7 +153,12 @@ capabilities=["absent-host"]
     let compared = invoke(root, home, &["compare", "all", "--baseline", "round-three"]);
     expected(&compared, 3);
     let text = String::from_utf8_lossy(&compared.stdout);
-    assert!(text.contains(&format!("PASS {counter_case}")), "{text}");
+    assert!(
+        text.contains(&format!(
+            "PASS {counter_case} (count) baseline=1 current=1 change=+0.00%"
+        )),
+        "{text}"
+    );
     assert!(text.contains(&format!("no baseline yet for {timed_case}")), "{text}");
     assert!(text.contains("--quiet"), "{text}");
     assert!(text.contains("re-run without --baseline"), "{text}");

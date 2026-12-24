@@ -560,3 +560,6 @@ mod namespaces;
 
 #[path = "storage/partial.rs"]
 mod partial;
+
+#[path = "storage/values.rs"]
+mod values;

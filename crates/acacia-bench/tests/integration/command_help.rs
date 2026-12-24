@@ -19,6 +19,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["build"],
             vec!["list"],
             vec!["run"],
+            vec!["show"],
             vec!["compare"],
             vec!["check"],
         ],

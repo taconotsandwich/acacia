@@ -161,6 +161,42 @@ fn median(values: &[f64]) -> f64 {
     sorted[sorted.len() / 2]
 }
 
+/// The line that reports what a sample measured: its median, its extremes
+/// and the number of repeats. `None` for a sample without values.
+pub(super) fn value_line(sample: &Sample) -> Option<String> {
+    let least = sample.values.iter().copied().reduce(f64::min)?;
+    let most = sample.values.iter().copied().fold(least, f64::max);
+    Some(format!(
+        "VALUE {} ({}) median={} min={least} max={most} n={}",
+        sample.id,
+        sample.metric,
+        median(&sample.values),
+        sample.values.len()
+    ))
+}
+
+/// The medians a verdict rests on, as the tail of its line: the current one
+/// and, with a reference, the reference one in the current metric's scale and
+/// the change between them. Empty for a sample without values.
+pub(super) fn movement(reference: Option<&Sample>, current: &Sample) -> String {
+    if current.values.is_empty() {
+        return String::new();
+    }
+    let after = median(&current.values);
+    let Some(reference) = reference.filter(|reference| !reference.values.is_empty()) else {
+        return format!(" current={after}");
+    };
+    let before = median(&reference.values) * reference.metric.scale() / current.metric.scale();
+    if before > 0.0 {
+        format!(
+            " baseline={before} current={after} change={:+.2}%",
+            (after - before) / before * 100.0
+        )
+    } else {
+        format!(" baseline={before} current={after}")
+    }
+}
+
 fn confidence(values: &[f64]) -> (f64, f64) {
     let count = values.len() as f64;
     let mean = values.iter().sum::<f64>() / count;

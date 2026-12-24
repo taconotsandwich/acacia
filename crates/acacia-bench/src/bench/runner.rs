@@ -358,6 +358,9 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
     };
     let result = storage::publish_run(home, key, &completed)?;
     println!("RESULT {}", result.display());
+    for line in completed.samples.iter().filter_map(super::metrics::value_line) {
+        println!("{line}");
+    }
     let mut failed = false;
     for sample in &completed.samples {
         if super::metrics::absolute(sample)?.is_some() {
