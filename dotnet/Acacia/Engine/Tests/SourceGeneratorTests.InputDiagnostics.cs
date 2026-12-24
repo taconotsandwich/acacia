@@ -75,10 +75,7 @@ path = "Keyboard/KeyW"
     [InlineData("Chorded(Gameplay/Aim)", "Gameplay/Aim")]
     [InlineData("Combo(0.3, Gameplay/Jump, Gameplay/Dash)", "Gameplay/Dash")]
     public void InteractionNamingAnUndeclaredActionIsABuildError(string interaction, string named) =>
-        AssertInputAssetError(
-            BoundJump($"path = \"Keyboard/Space\"\ninteraction = \"{interaction}\""),
-            named
-        );
+        AssertInputAssetError(BoundJump($"path = \"Keyboard/Space\"\ninteraction = \"{interaction}\""), named);
 
     [Fact]
     public void UnknownActionTypeIsABuildError() =>

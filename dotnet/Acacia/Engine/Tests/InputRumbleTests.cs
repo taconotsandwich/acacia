@@ -156,8 +156,8 @@ public sealed class InputRumbleTests : IDisposable
         ];
         foreach (var effect in invalidEffects)
             Assert.Throws<ArgumentOutOfRangeException>(() => user.SetTriggerEffect(GamepadTrigger.Left, effect));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => user.SetTriggerEffect((GamepadTrigger)9, new InputTriggerEffect.Off())
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            user.SetTriggerEffect((GamepadTrigger)9, new InputTriggerEffect.Off())
         );
         Assert.Throws<ArgumentNullException>(() => user.SetTriggerEffect(GamepadTrigger.Left, null!));
         Assert.Throws<InvalidOperationException>(() => default(InputUser).SetLightBarColor(new Color(1f, 1f, 1f)));
