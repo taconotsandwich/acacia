@@ -1,6 +1,7 @@
 use super::*;
 #[test]
 fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
+    crate::initialize_editor_registry();
     let mut renderer = ContributionView::new(160, 90);
     let node_id = Uuid::new_v4();
     let entity = renderer.app.world.spawn();

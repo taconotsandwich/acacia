@@ -247,6 +247,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
 
 #[test]
 fn session_fallback_evaluates_authored_editor_state_and_acaciadata_profiles() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -374,6 +375,7 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
         }
     }
 
+    crate::initialize_editor_registry();
     let mut world = World::new();
     world.register_component::<Name>("Name");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
@@ -516,6 +518,7 @@ fields = [{ name = "density", overrides = true, value = 4.0 }]
 
 #[test]
 fn negative_zero_blend_distance_is_a_hard_edge() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("neg-zero-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

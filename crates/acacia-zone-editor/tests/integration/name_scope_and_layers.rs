@@ -108,6 +108,7 @@ fn zone_layers_category() -> SettingsCategory {
 
 #[test]
 fn name_scope_provider_drives_picker_choices_missing_target_diagnostics_and_text_fallback() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let _ = EditorSession::create_project(&project_dir, None).unwrap();
@@ -173,6 +174,7 @@ fields = [{ name = "bus", overrides = true, value = "bus.deleted" }]
 
 #[test]
 fn zone_layers_project_settings_and_inspector_attribute_resolve_named_32bit_masks() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let mut state = EditorState::default();

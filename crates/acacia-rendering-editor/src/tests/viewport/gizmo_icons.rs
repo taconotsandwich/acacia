@@ -117,6 +117,7 @@ fn a_light_shows_an_icon_that_a_click_selects_it_by() {
 /// nothing.
 #[test]
 fn a_click_on_a_light_icon_selects_the_light_through_the_viewport_input() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     assert!(session.new_world(None).is_success());
     let (result, node) = session.create_node_with_preset("Lamp", &[], NodeDimension::D3);

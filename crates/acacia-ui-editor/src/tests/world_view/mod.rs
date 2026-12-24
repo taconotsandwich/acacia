@@ -14,6 +14,7 @@ mod ui_selection;
 #[cfg(feature = "rendering2d")]
 #[test]
 fn world_space_canvas_2d_surface_detects_local_placement_before_tick() {
+    crate::initialize_editor_registry();
     let mut r = ContributionView::new(256, 256);
     let placement = r.app.world.spawn();
     r.app
