@@ -43,8 +43,8 @@ pub struct ClothSimulationPlugin;
 impl Plugin for ClothSimulationPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Cloth>("Cloth");
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_cloth_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_cloth_descriptor(&mut registry);
         }
         // The resolution has to land before the contact stage reads it, or a
         // cloth would always be colliding with last tick's collider set.

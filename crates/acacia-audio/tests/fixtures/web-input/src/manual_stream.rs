@@ -43,7 +43,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
         });
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        AudioState::of_mut(app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {

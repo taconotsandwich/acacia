@@ -89,7 +89,7 @@ pub(crate) fn status(result: Result<(), ZoneError>) -> StatusCode {
 fn run(call: impl FnOnce(&World, &mut ZoneHost) -> Result<(), ZoneError>) -> StatusCode {
     let result = write_world(|world| {
         world
-            .resource_scope::<ZoneHost, _>(|world, host| call(world, host))
+            .resource_scope::<ZoneHost, _>(|world, mut host| call(world, &mut host))
             .unwrap_or_else(|| {
                 Err(error(
                     ZoneErrorCode::UnavailableContent,
@@ -372,7 +372,7 @@ pub extern "C" fn acacia_zone_type_release(binding: u64) -> StatusCode {
 }
 
 pub(crate) fn commit_script_schemas(world: &mut World) -> Result<(), ZoneError> {
-    let Some(host) = world.get_resource_mut::<ZoneHost>() else {
+    let Some(mut host) = world.get_resource_mut::<ZoneHost>() else {
         return Ok(());
     };
     match host.script_batch.take().and_then(|id| host.handles.remove(&id)) {
@@ -383,7 +383,7 @@ pub(crate) fn commit_script_schemas(world: &mut World) -> Result<(), ZoneError> 
 }
 
 pub(crate) fn abort_script_schemas(world: &mut World) {
-    if let Some(host) = world.get_resource_mut::<ZoneHost>()
+    if let Some(mut host) = world.get_resource_mut::<ZoneHost>()
         && let Some(id) = host.script_batch.take()
     {
         host.handles.remove(&id);

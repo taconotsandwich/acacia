@@ -25,7 +25,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
         buffers: &mut BufferStore,
     ) -> Option<GpuBufferId> {
         let handle = ComputeBufferHandle::from_bits(handle_bits)?;
-        let registry = world.get_resource_mut::<ComputeBufferRegistry>()?;
+        let mut registry = world.get_resource_mut::<ComputeBufferRegistry>()?;
         registry.ensure_gpu_buffer(handle, gpu, buffers)
     }
 

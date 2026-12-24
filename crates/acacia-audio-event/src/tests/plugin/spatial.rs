@@ -173,7 +173,7 @@ fn cleanup_prunes_velocity_cache_for_dead_entities() {
     app.world.add_component(dead, AudioSource3D::default());
 
     {
-        let cache = app.world.resource_mut::<AudioSourceVelocityCache>();
+        let mut cache = app.world.resource_mut::<AudioSourceVelocityCache>();
         cache.positions.insert(alive, glam::Vec3::ZERO);
         cache.positions.insert(dead, glam::Vec3::ZERO);
     }
@@ -214,7 +214,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -322,7 +322,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {

@@ -238,7 +238,7 @@ impl FrameApp {
             render_scale,
             ..RenderTargetSettings::default()
         });
-        let tally = tally(gpu, shaders, app.world.resource_mut::<TextureStore>());
+        let tally = tally(gpu, shaders, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(tally);
         let mut live = AcaciaRenderer::new();
         live.add_feature(Box::new(TallyFeature));
@@ -265,7 +265,7 @@ impl FrameApp {
             TextureFormat::Rgba8UnormSrgb,
         )
         .with_debug_readback()
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         Self {
             app,

@@ -103,7 +103,7 @@ impl Scene {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
         acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 

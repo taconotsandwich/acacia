@@ -492,7 +492,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     assert!(capture.format().is_none());
     drop(capture);
     control(json!({"action": "create_sink", "name": "acacia_last"}));
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .switch_output_device(Some("pulseaudio:acacia_last"), Some(AudioBackend::PulseAudio))
         .unwrap();
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);

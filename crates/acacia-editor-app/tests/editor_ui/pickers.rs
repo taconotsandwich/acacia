@@ -402,7 +402,7 @@ fn inspector_field_width_settles_without_further_input() {
     let (_, before) = popup_and_field(&app, entity, &field);
     {
         // Drag the splitter on the inspector's left 80px to the left.
-        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)

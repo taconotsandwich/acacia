@@ -41,7 +41,7 @@ impl PreviewEntry {
         if count == 0 {
             return;
         }
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.outputs.preview_writers -= count;
             self.playback.release_output_slots(&mut runtime.outputs);
             runtime.release_outputs(&mut self.playback);
@@ -111,14 +111,14 @@ pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> R
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.play_headroom = 0;
     }
     let mut playback = Playback::compile_mode(world, clip, bindings, 0, true)?;
     check_conflicts(world, &playback)?;
     if world
         .get_resource_mut::<Tween>()
-        .is_some_and(|runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
+        .is_some_and(|mut runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
     {
         return Err(TweenError::ConflictingTarget);
     }
@@ -174,7 +174,7 @@ fn sync_open(world: &mut World) {
     let open = world
         .get_resource_mut::<Previews>()
         .is_some_and(|previews| !previews.0.is_empty());
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.previews_open = open;
     }
 }
@@ -207,7 +207,7 @@ pub(super) fn check_target_conflicts(
 pub fn seek(world: &mut World, lease: &Arc<PreviewLease>, time: f64) -> Result<(), TweenError> {
     crate::error::validate_time(time)?;
     world
-        .resource_scope::<Previews, _>(|world, previews| {
+        .resource_scope::<Previews, _>(|world, mut previews| {
             let entry = previews
                 .0
                 .iter_mut()
@@ -234,7 +234,7 @@ pub fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<(), Tween
         return Ok(());
     }
     let result = world
-        .resource_scope::<Previews, _>(|world, previews| {
+        .resource_scope::<Previews, _>(|world, mut previews| {
             let index = previews
                 .0
                 .iter()
@@ -258,7 +258,7 @@ pub(super) fn collect_abandoned(world: &mut World) {
     {
         return;
     }
-    world.resource_scope::<Previews, _>(|world, previews| {
+    world.resource_scope::<Previews, _>(|world, mut previews| {
         previews.0.retain_mut(|entry| {
             if !entry.lease.abandoned.load(Ordering::Acquire) {
                 return true;
@@ -273,7 +273,7 @@ pub(super) fn collect_abandoned(world: &mut World) {
 }
 
 pub(super) fn restore_all(world: &mut World) {
-    world.resource_scope::<Previews, _>(|world, previews| {
+    world.resource_scope::<Previews, _>(|world, mut previews| {
         for mut entry in previews.0.drain(..) {
             entry.restore_values(world);
             entry.release_outputs(world);

@@ -33,7 +33,7 @@ fn montage(clip: AssetId) -> Montage {
 
 fn load(scene: &mut Scene) -> (AssetId, Montage) {
     let (id, montage) = (AssetId::new(), montage(scene.fall));
-    crate::test_assets::load(scene.app.world.resource_mut::<AssetServer>(), id, &montage);
+    crate::test_assets::load(&mut scene.app.world.resource_mut::<AssetServer>(), id, &montage);
     (id, montage)
 }
 

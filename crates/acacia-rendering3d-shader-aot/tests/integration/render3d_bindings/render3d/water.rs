@@ -169,7 +169,7 @@ impl Scene {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
 
         let camera = spawn_camera(&mut app.world, Vec3::new(0.0, 10.0, 0.0));

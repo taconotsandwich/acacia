@@ -28,7 +28,7 @@ fn load_cube_mesh(app: &mut acacia_app::App) -> AssetId {
     let id = AssetId::new();
     let mesh = acacia_mesh::primitives::cube_mesh();
     let bytes = encode_mesh(&mesh).expect("the mesh encodes");
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(MeshLoader);
     server.load_from_bytes::<Mesh>(id, &bytes);
     id
@@ -67,7 +67,8 @@ fn spawn_draw_app(
 }
 
 fn step_draw(app: &mut acacia_app::App, target: &acacia_render::FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(super::DT);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
+        .advance_seconds_before_schedule(super::DT);
     render(app, target, gpu)
 }
 

@@ -225,7 +225,7 @@ fn held_cursor(app: &App) -> [(acacia_core::CursorLockMode, bool); 2] {
 fn offscreen_player_holds_the_cursor_the_game_asks_its_window_for() {
     let mut app = offscreen_player();
     app.update();
-    let commands = app.world.resource_mut::<WindowCommands>();
+    let mut commands = app.world.resource_mut::<WindowCommands>();
     commands.set_cursor_grab(acacia_core::CursorLockMode::Locked);
     commands.set_cursor_visible(false);
 

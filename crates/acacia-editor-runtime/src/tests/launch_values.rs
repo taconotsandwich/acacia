@@ -130,7 +130,7 @@ fn a_session_reads_its_values_and_answers_once_with_each_it_publishes() {
     let observed = Arc::clone(&seen);
     let entered = backend
         .enter_with(start, move |app: &mut App| {
-            let values = app.world.resource_mut::<LaunchValues>();
+            let mut values = app.world.resource_mut::<LaunchValues>();
             observed.lock().unwrap().extend([
                 values.get("net.connect").map(str::to_owned),
                 values.get("game.difficulty").map(str::to_owned),
@@ -171,7 +171,7 @@ fn publish_two_a_frame(world: &mut World) {
     if world.get_resource::<StopPublishing>().is_some() {
         return;
     }
-    let values = world.resource_mut::<LaunchValues>();
+    let mut values = world.resource_mut::<LaunchValues>();
     values.publish("game.b", "1").unwrap();
     values.publish("game.a", "1").unwrap();
 }

@@ -139,7 +139,7 @@ impl Session {
     }
 
     fn keys(&mut self, edges: &[(&str, bool)]) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         for (key, pressed) in edges {
             frames.ingest(&WindowEvent {
                 id: PRIMARY_WINDOW_ID,
@@ -204,7 +204,8 @@ impl Session {
     }
 
     fn show_profiler(&mut self, shown: bool) {
-        let frame = self.app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let mut editor_dock = self.app.world.resource_mut::<EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         let leaf = frame
             .leaves
             .iter_mut()

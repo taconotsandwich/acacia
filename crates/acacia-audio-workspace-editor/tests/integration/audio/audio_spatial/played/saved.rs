@@ -138,7 +138,7 @@ fn a_material_saved_here_is_what_the_walls_pass_and_the_bounces_keep() {
     });
     let snapshot = snapshot_of(&editor);
     let mut played = Played::scene(&snapshot, &[("brick", &saved)]);
-    AudioState::of_mut(played.stage.engine.app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut played.stage.engine.app.world.resource_mut::<Audio>())
         .set_reflection_settings(AudioReflectSettings {
             enabled: true,
             ..Default::default()
@@ -175,7 +175,7 @@ fn import(editor: &mut Documents, path: &'static str) {
 fn with_settings(snapshot: &EditorPanelSnapshot, project: &std::path::Path) -> Played {
     let mut played = Played::scene(snapshot, &[]);
     mount_project_imports(
-        played.stage.engine.app.world.resource_mut::<AssetServer>(),
+        &mut played.stage.engine.app.world.resource_mut::<AssetServer>(),
         std::sync::Arc::new(ProjectImportStore::open(project).unwrap()),
         ImportTarget::editor(),
     )

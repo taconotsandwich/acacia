@@ -90,14 +90,14 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
             scales: Curve::new(vec![], CurveInterpolation::Linear),
         });
     }
-    let server = app.world.resource_mut::<AssetServer>();
-    crate::test_assets::load(server, source_id, &source);
-    let target_handle = crate::test_assets::load(server, target_id, &target);
-    crate::test_assets::load(server, map_id, &map);
-    crate::test_assets::load(server, clip_id, &clip);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    crate::test_assets::load(&mut server, source_id, &source);
+    let target_handle = crate::test_assets::load(&mut server, target_id, &target);
+    crate::test_assets::load(&mut server, map_id, &map);
+    crate::test_assets::load(&mut server, clip_id, &clip);
     let clip_source = AnimationClipSource::retargeted(clip_id, map_id);
     let node = if motion_matching {
-        let loaded = clip_source.resolve(server, target_id).unwrap();
+        let loaded = clip_source.resolve(&server, target_id).unwrap();
         let database = build_database(
             target_id,
             &target,
@@ -127,7 +127,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
             assert_eq!(result.cost, 0.0);
         }
         let database_id = AssetId::new();
-        crate::test_assets::load(server, database_id, &database);
+        crate::test_assets::load(&mut server, database_id, &database);
         AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id,
@@ -160,7 +160,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     };
     let graph_id = AssetId::new();
     crate::test_assets::add_asset_catalog(
-        server,
+        &mut server,
         &[("project://tool.acaciadata", graph_id, AnimationGraph::TYPE_NAME)],
     );
     let graph = server.load_from_bytes::<AnimationGraph>(graph_id, &encode_animation_graph_descriptor(&descriptor));

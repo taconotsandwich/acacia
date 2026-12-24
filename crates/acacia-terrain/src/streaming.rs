@@ -441,7 +441,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
         // queue resource was never installed (e.g. `TerrainPlugin3D`
         // was not added, as in some low-level unit tests).
         if let Some(parent_entity) = live_parent {
-            if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
+            if let Some(mut queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
                 queue.enqueue(parent_entity, coord);
             }
             // Detach from the parent so the parent's `Children`

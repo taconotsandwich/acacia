@@ -62,7 +62,7 @@ pub fn install_instance_table(world: &mut World) {
             ComponentHook {
                 label: "instance_table_removal",
                 callback: Arc::new(|world, entity| {
-                    if let Some(removals) = world.get_resource_mut::<InstanceTableRemovals>() {
+                    if let Some(mut removals) = world.get_resource_mut::<InstanceTableRemovals>() {
                         removals.entities.push(entity);
                     }
                 }),
@@ -113,7 +113,7 @@ pub fn sync_instance_table(world: &mut World) {
 pub(super) fn entities_to_rebuild(table: &mut InstanceTable, world: &mut World, read: ChangeRead) -> Vec<Entity> {
     let mut changed = world
         .get_resource_mut::<InstanceTableRemovals>()
-        .map(|removals| std::mem::take(&mut removals.entities))
+        .map(|mut removals| std::mem::take(&mut removals.entities))
         .unwrap_or_default();
     renderer_flips::<MeshRenderer>(world, table.reader, &mut changed);
     renderer_flips::<BillboardRenderer>(world, table.reader, &mut changed);

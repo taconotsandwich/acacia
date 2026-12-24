@@ -15,7 +15,7 @@ use acacia_core::{
 
 use crate::archetype::Archetypes;
 use crate::borrow::Borrow;
-use crate::change_detection::{ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange};
+use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange};
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::component::Component;
 use crate::event::{Event, Events};
@@ -225,8 +225,6 @@ pub struct World {
     deferred_component_hooks: Option<VecDeque<DeferredComponentHookBatch>>,
     /// Current hook dispatch depth (guards against infinite recursion).
     hook_depth: u32,
-    /// Monotonic clock backing per-row component change versions.
-    change_clock: ChangeClock,
     /// Internal readers used by direct transform propagation entry points.
     pub(crate) transform_2d_changes: ChangeReader,
     pub(crate) transform_3d_changes: ChangeReader,

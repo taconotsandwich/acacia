@@ -38,7 +38,7 @@ pub(super) fn motion_scene() -> (App, Entity, usize) {
     database.tags = vec![0];
     database.frame_count = 1;
     let database_id = AssetId::new();
-    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), database_id, &database);
+    crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), database_id, &database);
     graph.nodes = vec![
         GraphNode::MotionMatch {
             db_id: database_id,

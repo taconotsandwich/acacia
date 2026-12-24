@@ -72,8 +72,8 @@ fn make_test_app() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_quad_grid(20));
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(20));
     app
 }
 
@@ -90,7 +90,7 @@ fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
 fn tick(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
         {
-            let fs = app.world.resource_mut::<FixedTimestep>();
+            let mut fs = app.world.resource_mut::<FixedTimestep>();
             fs.accumulator = FIXED_DT;
             fs.delta_secs = FIXED_DT;
         }
@@ -170,14 +170,14 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
 
     // Carve an obstacle that blocks the direct line (8-12, 0-3).
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         let footprint: Vec<Vec2> = vec![
             Vec2::new(8.0, 0.0),
             Vec2::new(12.0, 0.0),
             Vec2::new(12.0, 3.0),
             Vec2::new(8.0, 3.0),
         ];
-        acacia_navigation3d::engine::recarve(nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
+        acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
     }
 
     // One tick is enough to observe the cached path was cleared and replanned.

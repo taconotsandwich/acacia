@@ -80,7 +80,7 @@ pub(crate) fn start_player(
                 }
                 load_node_file_into_world(&mut app.world, &canonical)?;
                 let primary = {
-                    let window = app.world.resource_mut::<WindowState>();
+                    let mut window = app.world.resource_mut::<WindowState>();
                     window.width = width;
                     window.height = height;
                     window.clone()
@@ -89,10 +89,10 @@ pub(crate) fn start_player(
                 app.world.insert_resource(ScreenSize::new(width, height));
                 let target = {
                     let gpu = app.world.resource::<GpuDevice>().clone();
-                    let textures = app.world.resource_mut::<TextureStore>();
+                    let mut textures = app.world.resource_mut::<TextureStore>();
                     FrameTargetDescriptor::game_view(width, height)
                         .with_debug_readback()
-                        .create(&gpu, textures)
+                        .create(&gpu, &mut textures)
                 };
                 app.world.insert_resource(target);
                 Ok(())

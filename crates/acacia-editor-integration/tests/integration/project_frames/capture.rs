@@ -162,7 +162,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
             .prepare(|app, _| {
                 acacia_runtime::apply_controlled_clock(app, CLOCK).map_err(|error| error.to_string())?;
                 // A project with the window package sizes its window too.
-                if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
+                if let Some(mut window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
                     window.width = WIDTH;
                     window.height = HEIGHT;
                     window.focused = true;
@@ -173,10 +173,10 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
                 }
                 app.world.insert_resource(acacia_render::ScreenSize::new(WIDTH, HEIGHT));
                 let gpu = app.world.resource::<GpuDevice>().clone();
-                let textures = app.world.resource_mut::<TextureStore>();
+                let mut textures = app.world.resource_mut::<TextureStore>();
                 let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
                     .with_debug_readback()
-                    .create(&gpu, textures);
+                    .create(&gpu, &mut textures);
                 app.world.insert_resource(target);
                 Ok(())
             }),

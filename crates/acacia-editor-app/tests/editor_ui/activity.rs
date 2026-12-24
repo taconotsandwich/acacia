@@ -17,7 +17,7 @@ pub(super) fn show(app: &mut App, panel: &str) {
 
 /// Selects the tab `panel` for the next frame to lay out.
 fn select(app: &mut App, panel: &str) {
-    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let frame = dock.frames.get_mut(&0).unwrap();
     let leaf = frame
         .leaves

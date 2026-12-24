@@ -47,14 +47,14 @@ impl UIMountedExtension for VfxUIExtension {
 
     fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = frame.set_element_image(element, UIImage::nil());
-        if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
+        if let Some(mut scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
             scratch.warned_refusals.remove(&(element.canvas, element.element));
         }
     }
 
     fn update(&self, frame: &mut UIExtensionFrame<'_>) {
         if frame.elements.is_empty() {
-            if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
+            if let Some(mut scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
                 scratch.targets.clear();
                 scratch.warned_refusals.clear();
             }

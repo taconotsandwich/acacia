@@ -266,7 +266,7 @@ impl StartupError {
         if app.world.get_resource::<Self>().is_none() {
             app.world.insert_resource(Self::default());
         }
-        let failure = app.world.resource_mut::<Self>();
+        let mut failure = app.world.resource_mut::<Self>();
         failure.errors.push(message);
         if failure.source.is_none() {
             failure.source = Some(std::sync::Arc::from(source));

@@ -26,7 +26,7 @@ fn install_provides_the_script_clock() {
 fn the_driver_updates_the_single_engine_clock_every_frame() {
     let mut app = app_with_script_clock();
 
-    TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(20));
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(20));
     app.update();
 
     let time = app.world.resource::<Time>();
@@ -35,7 +35,7 @@ fn the_driver_updates_the_single_engine_clock_every_frame() {
     assert_eq!(time.frame_count(), 1);
     drop(time);
 
-    TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(30));
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(30));
     app.update();
 
     let time = app.world.resource::<Time>();
@@ -49,7 +49,7 @@ fn the_driver_scales_game_delta_and_elapsed_while_real_stays_unscaled() {
     let mut app = app_with_script_clock();
     app.world.resource_mut::<Time>().set_scale(0.5).unwrap();
 
-    TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(20));
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(20));
     app.update();
 
     let time = app.world.resource::<Time>();
@@ -104,7 +104,7 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     }
     install_script_time(&mut app);
     app.world.resource_mut::<FixedTimestep>().delta_secs = 0.375;
-    TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(375));
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_millis(375));
     app.update();
     let time = app.world.resource::<Time>();
     assert_eq!(time.frame_count(), 1);
@@ -116,7 +116,7 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     assert_eq!(observed, [(0, 41), (0, 42), (0, 43), (1, 41), (1, 42), (1, 43)]);
 
     app.world.resource_mut::<FixedTimestep>().delta_secs = 0.03125;
-    TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_micros(31250));
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(Duration::from_micros(31250));
     app.update();
     assert_eq!(app.world.resource::<Time>().fixed_tick_count(), 43);
     assert_eq!(app.world.resource::<Time>().frame_count(), 2);
@@ -126,9 +126,9 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
 fn fixed_elapsed_tracks_timestep_changes_and_minimal_hosts() {
     let mut app = App::new();
     install_script_time(&mut app);
-    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_delta_secs(0.125);
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).set_fixed_delta_secs(0.125);
     app.update();
-    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_delta_secs(0.25);
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).set_fixed_delta_secs(0.25);
     app.update();
     let time = app.world.resource::<Time>();
     assert_eq!(time.fixed_tick_count(), 2);

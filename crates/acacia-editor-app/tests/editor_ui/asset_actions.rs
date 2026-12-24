@@ -15,7 +15,7 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<
     } else {
         [rect.x + rect.width.get() - 20.0, rect.y + rect.height.get() - 15.0]
     };
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();
@@ -143,7 +143,7 @@ fn the_assets_menu_reimports_the_changed_sources_as_a_job() {
     use acacia_window::WindowMenus;
     let (_temp, mut app, thread, _) = live_project();
     let reimport = |app: &mut App| {
-        let menus = app.world.resource_mut::<WindowMenus>();
+        let mut menus = app.world.resource_mut::<WindowMenus>();
         assert!(menus.activate(PRIMARY_WINDOW_ID, "asset:reimport-stale", false));
         run_until_idle(app);
     };

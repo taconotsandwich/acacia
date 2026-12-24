@@ -14,6 +14,10 @@ pub struct ChangeCursor(u64);
 impl ChangeCursor {
     pub const START: Self = Self(0);
 
+    pub(crate) const fn from_raw(value: u64) -> Self {
+        Self(value)
+    }
+
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -89,12 +93,6 @@ pub(crate) struct ChangeClock {
 }
 
 impl ChangeClock {
-    pub(crate) const fn new() -> Self {
-        Self {
-            current: AtomicU64::new(0),
-        }
-    }
-
     pub(crate) const fn from_cursor(cursor: ChangeCursor) -> Self {
         Self {
             current: AtomicU64::new(cursor.0),

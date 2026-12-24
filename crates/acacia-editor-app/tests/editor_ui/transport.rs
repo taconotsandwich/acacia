@@ -298,7 +298,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
 /// shell queued, as its grab and whether it shows.
 pub(super) fn held_cursor(app: &mut App) -> (acacia_core::CursorLockMode, bool) {
     let queued = std::mem::take(&mut app.world.resource_mut::<acacia_window::WindowCommands>().queue);
-    let windows = app.world.resource_mut::<Windows>();
+    let mut windows = app.world.resource_mut::<Windows>();
     let state = windows.get_mut(PRIMARY_WINDOW_ID).unwrap();
     for command in &queued {
         state.record_pointer_command(command);

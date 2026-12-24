@@ -29,7 +29,7 @@ impl BlurView {
         app.world.add_component(camera, overrides);
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
         pipeline.add_feature(Box::new(AcaciaMotionBlurFeature::with_config(MotionBlurConfig {

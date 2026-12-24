@@ -82,13 +82,15 @@ fn with_slot_mut<R>(world: &mut World, slot: RendererSlot, f: impl FnOnce(&mut A
     match slot {
         RendererSlot::Named(id) => world
             .get_resource_mut::<CameraRenderers>()
+            .as_deref_mut()
             .and_then(|renderers| renderers.renderer_mut(id))
             .map(f),
         RendererSlot::Kind(kind) => world
             .get_resource_mut::<CameraRenderers>()
+            .as_deref_mut()
             .and_then(|renderers| renderers.kind_renderer_mut(kind))
             .map(f),
-        RendererSlot::Live => world.get_resource_mut::<AcaciaRenderer>().map(|live| f(&mut *live)),
+        RendererSlot::Live => world.get_resource_mut::<AcaciaRenderer>().map(|mut live| f(&mut live)),
     }
 }
 
@@ -263,7 +265,7 @@ pub fn move_renderer_feature(
 
 fn apply_and_record(world: &mut World, entry: RendererOverrideEntry) -> Result<(), RenderConfigError> {
     apply_override(world, &entry)?;
-    if let Some(renderers) = world.get_resource_mut::<CameraRenderers>() {
+    if let Some(mut renderers) = world.get_resource_mut::<CameraRenderers>() {
         renderers.record_override(entry);
     }
     Ok(())

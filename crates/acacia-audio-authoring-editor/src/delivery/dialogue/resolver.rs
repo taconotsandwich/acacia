@@ -114,7 +114,7 @@ fn start_once(
     lines: &Lines,
 ) -> Result<Pick, String> {
     {
-        let events = app.world.resource_mut::<AudioEvents>();
+        let mut events = app.world.resource_mut::<AudioEvents>();
         for (argument, label) in arguments.iter().zip(labels) {
             events
                 .set_parameter_label(root, argument, label)

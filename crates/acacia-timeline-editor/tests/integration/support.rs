@@ -3,7 +3,7 @@
 use crate::{App, PRIMARY_WINDOW_ID, SessionThread, UIDocumentStore, host_frame, run_until_idle};
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -73,7 +73,8 @@ pub(crate) mod asset_preview {
     use acacia_editor_ui::dock::EditorDock;
 
     pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let mut editor_dock = app.world.resource_mut::<EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
         leaf.selected_panel = panel.into();
         run_until_idle(app);
@@ -135,7 +136,7 @@ pub(crate) mod field_focus {
 
     /// Type `text` into the focused field, as the platform commits it.
     fn type_text(app: &mut App, text: &str) {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -292,7 +293,7 @@ pub(crate) mod viewport {
     use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
     pub(crate) fn keys(app: &mut App, edges: &[(&str, bool)]) {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (key, pressed) in edges {
             frames.ingest(&WindowEvent {

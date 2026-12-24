@@ -48,7 +48,7 @@ fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, Gp
 /// `app` with the render graph and a 64x64 window of `format` to draw into,
 /// and no system rendering it. It keeps the buffers `app` already created.
 fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, GpuTextureId) {
-    let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
+    let output = texture(gpu, &mut app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RhiRenderGraph::new(SIZE, SIZE));
     if app.world.get_resource::<BufferStore>().is_none() {
         app.add_resource(BufferStore::new());
@@ -256,7 +256,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
             32,
             GpuTextureFormat::Rgba8UnormSrgb,
             &gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
         )
         .expect("a render texture");
     app.world.insert_resource(targets);

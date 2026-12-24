@@ -525,7 +525,7 @@ pub(crate) fn build_gpu_culled_batches(world: &mut World, frustum: &Frustum, cul
 
 fn build_batches_for_view(world: &mut World, cull_mode: CompactCullMode, view_camera_position: Option<Vec3>) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
-        if let Some(batches) = world.get_resource_mut::<OpaqueBatches>() {
+        if let Some(mut batches) = world.get_resource_mut::<OpaqueBatches>() {
             batches.clear();
         }
         return;
@@ -534,7 +534,7 @@ fn build_batches_for_view(world: &mut World, cull_mode: CompactCullMode, view_ca
         world.remove_resource::<DrawLists>(),
         world.remove_resource::<BufferStore>(),
     ) else {
-        if let Some(batches) = world.get_resource_mut::<OpaqueBatches>() {
+        if let Some(mut batches) = world.get_resource_mut::<OpaqueBatches>() {
             batches.clear();
         }
         return;

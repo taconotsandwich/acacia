@@ -60,13 +60,13 @@ pub fn read_resource_or_default<R: Resource + Default, T>(f: impl FnOnce(&R) -> 
 }
 
 pub fn write_resource<R: Resource, T>(f: impl FnOnce(&mut R) -> T) -> Result<T, StatusCode> {
-    with_world_mut(|world| world.get_resource_mut::<R>().map(f))
+    with_world_mut(|world| world.get_resource_mut::<R>().map(|mut resource| f(&mut resource)))
         .flatten()
         .ok_or(StatusCode::InternalError)
 }
 
 pub fn write_resource_optional<R: Resource, T>(f: impl FnOnce(&mut R) -> T) -> Option<Option<T>> {
-    with_world_mut(|world| world.get_resource_mut::<R>().map(f))
+    with_world_mut(|world| world.get_resource_mut::<R>().map(|mut resource| f(&mut resource)))
 }
 
 pub fn spawn_entity() -> Result<Entity, StatusCode> {
@@ -710,11 +710,11 @@ pub fn with_alive_resource_mut<R: Resource>(
     f: impl FnOnce(Entity, &mut R) -> StatusCode,
 ) -> StatusCode {
     with_alive_entity_mut(Entity::from(entity), |world, e| {
-        let Some(resource) = world.get_resource_mut::<R>() else {
+        let Some(mut resource) = world.get_resource_mut::<R>() else {
             set_last_error(missing);
             return Err(StatusCode::InternalError);
         };
-        Ok(f(e, resource))
+        Ok(f(e, &mut resource))
     })
     .unwrap_or_else(|status| status)
 }

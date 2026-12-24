@@ -153,7 +153,7 @@ pub(super) fn composed_mixed_app(
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     let camera3d = app.world.spawn();
     app.world.add_component(
@@ -482,7 +482,7 @@ fn world_space_pixels<M: Material + Clone>(
     extra: Extra,
 ) -> [[u8; 4]; 3] {
     let (mut app, target, _, _) = world_space_app(gpu, samples, box_material.clone(), extra);
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     if let Some(path) = path {
         pipeline.shape_for(Some(path));
     }

@@ -66,7 +66,7 @@ fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
 }
 
 fn control(world: &mut World, entity: acacia_core::Entity, action: impl FnOnce(&mut crate::VideoSurface<'_>)) {
-    let state = world.resource_mut::<VideoState>();
+    let mut state = world.resource_mut::<VideoState>();
     let token = state
         .surface_ids()
         .find(|id| id.entity() == entity)
@@ -163,7 +163,7 @@ keys = ["{key}"]
 "#
     ))
     .expect("video catalog");
-    let server = world.resource_mut::<AssetServer>();
+    let mut server = world.resource_mut::<AssetServer>();
     server.add_catalog(catalog);
     server.add_provider(provider);
 }

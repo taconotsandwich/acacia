@@ -51,7 +51,7 @@ fn shown_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity,
 }
 
 fn secondary(app: &mut App, point: [f32; 2]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();

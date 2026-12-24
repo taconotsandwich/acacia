@@ -59,14 +59,15 @@ pub(crate) fn project_fixture_packages(
 
 /// Select `panel` in the dock leaf that shows `old`.
 pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let frame = editor_dock.frames.get_mut(&0).unwrap();
     let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
     leaf.selected_panel = panel.into();
     run_until_idle(app);
 }
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -91,7 +92,7 @@ pub(crate) fn type_at(app: &mut App, position: [f32; 2], value: &str) {
             ("ShiftLeft", false),
         ],
     );
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&WindowEvent {
         id: PRIMARY_WINDOW_ID,
@@ -169,7 +170,7 @@ pub(crate) mod viewport {
     use super::*;
 
     pub(crate) fn keys(app: &mut App, edges: &[(&str, bool)]) {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (key, pressed) in edges {
             frames.ingest(&WindowEvent {

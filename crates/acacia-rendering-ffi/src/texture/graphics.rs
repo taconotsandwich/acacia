@@ -51,7 +51,7 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
     };
 
     let target = {
-        let render_textures = world.resource_mut::<RenderTextureRegistry>();
+        let mut render_textures = world.resource_mut::<RenderTextureRegistry>();
         let Some(target) = render_textures.ensure_gpu_target(dst_handle, gpu, texture_store) else {
             set_last_error("invalid destination render texture handle");
             return StatusCode::InvalidArgument;

@@ -149,7 +149,7 @@ pub fn qualify_depth(gpu: &GpuDevice) {
 }
 
 fn configure_quality(app: &mut acacia_app::App, quality: CloudQuality, path: RenderingPath) {
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     assert!(pipeline.remove_feature("acacia::sky"));
     pipeline.add_feature(Box::new(AcaciaSkyFeature {
         clouds_quality: quality,

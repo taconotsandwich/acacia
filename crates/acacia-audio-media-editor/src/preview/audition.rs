@@ -283,7 +283,7 @@ impl Engine {
             });
         }
         let settings = &selected.settings;
-        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -382,7 +382,8 @@ impl Engine {
         change: impl FnOnce(&mut AudioState, AudioVoiceId) -> Result<(), acacia_audio::AudioError>,
     ) -> Result<(), String> {
         let voice = self.voice;
-        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let mut audio = self.app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         change(state, voice).map_err(|error| error.to_string())
     }
 

@@ -151,7 +151,8 @@ fn show_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
         .with_services(|services| EditorDeclarationSnapshot::from_services(services))
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let frame = editor_dock.frames.get_mut(&0).unwrap();
     let leaf = frame
         .leaves
         .iter_mut()

@@ -126,7 +126,7 @@ fn spawn_agent_at(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acaci
 fn tick(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
         {
-            let fs = app.world.resource_mut::<FixedTimestep>();
+            let mut fs = app.world.resource_mut::<FixedTimestep>();
             fs.accumulator = FIXED_DT;
             fs.delta_secs = FIXED_DT;
         }
@@ -141,7 +141,7 @@ fn agent_paths_against_registered_tiled_nav_mesh() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(1, 1, 30.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_nav_mesh(NavAgentTypeId(0), tiled.clone());
     }
 
@@ -177,7 +177,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_nav_mesh(NavAgentTypeId(0), tiled.clone());
     }
 
@@ -230,7 +230,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     let mut app = make_test_app();
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.register_tiled_nav_mesh(NavAgentTypeId(0), tiled.clone());
     }
 
@@ -274,8 +274,8 @@ fn mixed_registry_routes_per_agent_type() {
     // The two agents must each path successfully using the correct backend.
     let mut app = make_test_app();
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), build_quad_grid(20, 20));
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), build_quad_grid(20, 20));
         let tiled = build_tile_strip(1, 1, 30.0, 1);
         nav.register_tiled_nav_mesh(NavAgentTypeId(1), tiled);
     }
@@ -341,11 +341,11 @@ fn async_paths_take_the_tiled_nav_mesh_as_sync_paths_do() {
 fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     let mut app = make_test_app();
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         // Both a single-mesh and a tiled-mesh registered for the same agent
         // type. Initially the tiled path is used; after unregister, the
         // single-mesh path takes over.
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), build_quad_grid(20, 20));
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), build_quad_grid(20, 20));
         let tiled = build_tile_strip(1, 1, 30.0, 0);
         nav.register_tiled_nav_mesh(NavAgentTypeId(0), tiled);
     }
@@ -368,7 +368,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     // Unregister and reset the path. The agent must re-plan through the
     // single-mesh backend.
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         assert!(nav.unregister_tiled_nav_mesh(NavAgentTypeId(0)).is_some());
     }
     {

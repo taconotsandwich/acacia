@@ -178,7 +178,7 @@ fn failed_reload_restores_original_after_same_key_replacement() {
     world.insert_resource(store);
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&world);
     let stage = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         store.remove(entity, script_type_id).unwrap();
         store
             .insert(

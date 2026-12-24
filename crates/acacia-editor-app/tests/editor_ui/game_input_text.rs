@@ -10,7 +10,7 @@ use acacia_window::{TextInputClaims, TextInputOwner, WindowTextEvent};
 
 /// The platform reports `events` for the editor's window in one frame.
 fn compose(play: &mut Play, events: &[WindowTextEvent]) {
-    let frames = play.app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = play.app.world.resource_mut::<WindowInputFrames>();
     for event in events {
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,

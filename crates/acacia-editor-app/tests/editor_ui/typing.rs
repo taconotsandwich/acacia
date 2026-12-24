@@ -53,7 +53,7 @@ fn tap(key: &str) -> Vec<Report> {
 /// the host routes it: menu shortcuts first, then one update.
 fn frame(app: &mut App, groups: &[Vec<Report>]) {
     {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for report in groups.iter().flatten() {
             let kind = match report {

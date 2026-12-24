@@ -114,7 +114,7 @@ pub(super) fn mount_project_imports(
     );
     let target = acacia_asset::ImportTarget::editor();
     acacia_loader::development::mount_project_imports(
-        app.world.resource_mut::<acacia_loader::AssetServer>(),
+        &mut app.world.resource_mut::<acacia_loader::AssetServer>(),
         store.clone(),
         target.clone(),
     )

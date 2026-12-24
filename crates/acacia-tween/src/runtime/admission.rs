@@ -9,10 +9,10 @@ use crate::{
     id::TweenId, target::TransformProperty,
 };
 use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_ecs::{MutRef, World};
 use acacia_value::{Value, ValueShape};
 
-fn runtime(world: &mut World) -> &mut Tween {
+fn runtime(world: &mut World) -> MutRef<'_, Tween> {
     world
         .get_resource_mut::<Tween>()
         .expect("admission runs on an initialized runtime")
@@ -27,12 +27,12 @@ struct RootCounts {
 }
 
 pub(crate) fn play(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
-    let live = match ready(world) {
+    let mut live = match ready(world) {
         Some(live) => live,
         None => prepare_admission(world)?,
     };
     let templates = &clip.prepared()?.nodes;
-    check_node_space(live, templates.len())?;
+    check_node_space(&live, templates.len())?;
     let (sequence, previews_open) = (live.sequence, live.previews_open);
     let mut storage = live.storage.take(templates.len());
     let mut playback = Playback::vacant(sequence);
@@ -70,19 +70,19 @@ pub(crate) fn play(world: &mut World, clip: &TweenClip, bindings: &TweenBindings
         }
     };
     let epoch = world.structural_epoch();
-    let live = runtime(world);
+    let mut live = runtime(world);
     let Some((id, slot)) = live.place() else {
         return Err(TweenError::CapacityExceeded);
     };
     *slot = playback;
-    let handle = enter_root(live, epoch, id, counts, reservation);
+    let handle = enter_root(&mut live, epoch, id, counts, reservation);
     reserve_queues(live.provision(), world);
     Ok(handle)
 }
 
 /// Readies the runtime for a sequence being built and lends it a node list.
 pub(super) fn begin_sequence(world: &mut World) -> Result<Vec<Node>, TweenError> {
-    let live = match ready(world) {
+    let mut live = match ready(world) {
         Some(live) => live,
         None => prepare_admission(world)?,
     };
@@ -95,7 +95,7 @@ pub(super) fn play_sequence(world: &mut World, nodes: Vec<Node>) -> Result<Tween
     let facts = TargetFacts::of_nodes(&nodes);
     let epoch = world.structural_epoch();
     let mut live = runtime(world);
-    check_node_space(live, nodes.len())?;
+    check_node_space(&live, nodes.len())?;
     if live.previews_open {
         for node in &nodes {
             if let NodeContent::Leaf { target, .. } = &node.content {
@@ -109,14 +109,14 @@ pub(super) fn play_sequence(world: &mut World, nodes: Vec<Node>) -> Result<Tween
         markers: 0,
         outputs: facts.outputs,
     };
-    let live = if take_headroom(live, counts) {
+    let mut live = if take_headroom(&mut live, counts) {
         live
     } else {
         claim_budget(world, counts)?
     };
-    let reservation = reserve_root(live, counts)?;
+    let reservation = reserve_root(&mut live, counts)?;
     #[cfg(feature = "material")]
-    let (nodes, live) = if facts.needs_preparing {
+    let (nodes, mut live) = if facts.needs_preparing {
         let mut nodes = nodes;
         playback::prepare_targets(&mut nodes, world)?;
         (nodes, runtime(world))
@@ -129,7 +129,7 @@ pub(super) fn play_sequence(world: &mut World, nodes: Vec<Node>) -> Result<Tween
         return Err(TweenError::CapacityExceeded);
     };
     slot.place_nodes(sequence, nodes, facts, storage);
-    let handle = enter_root(live, epoch, id, counts, reservation);
+    let handle = enter_root(&mut live, epoch, id, counts, reservation);
     reserve_queues(live.provision(), world);
     Ok(handle)
 }
@@ -149,7 +149,7 @@ pub(crate) fn play_node(
         Some(live) => live,
         None => prepare_admission(world)?,
     };
-    check_node_space(live, 1)?;
+    check_node_space(&live, 1)?;
     let previews_open = live.previews_open;
     match content {
         ClipContent::To {
@@ -181,7 +181,7 @@ pub(crate) fn play_node(
                 }
             }
             let epoch = world.structural_epoch();
-            let live = runtime(world);
+            let mut live = runtime(world);
             let sequence = live.sequence;
             let Some((id, slot)) = live.place() else {
                 return Err(TweenError::CapacityExceeded);
@@ -199,7 +199,7 @@ pub(crate) fn play_node(
                 settings,
                 duration,
             );
-            let handle = enter_root(live, epoch, id, counts, reservation);
+            let handle = enter_root(&mut live, epoch, id, counts, reservation);
             reserve_queues(live.provision(), world);
             Ok(handle)
         }
@@ -211,13 +211,13 @@ pub(crate) fn play_node(
             };
             let reservation = claim_capacity(world, counts)?;
             let epoch = world.structural_epoch();
-            let live = runtime(world);
+            let mut live = runtime(world);
             let sequence = live.sequence;
             let Some((id, slot)) = live.place() else {
                 return Err(TweenError::CapacityExceeded);
             };
             slot.place_node(sequence, NodeContent::Delay, settings, duration);
-            let handle = enter_root(live, epoch, id, counts, reservation);
+            let handle = enter_root(&mut live, epoch, id, counts, reservation);
             reserve_queues(live.provision(), world);
             Ok(handle)
         }
@@ -249,7 +249,7 @@ pub(crate) fn play_local_transform(
         Some(live) => live,
         None => prepare_admission(world)?,
     };
-    check_node_space(live, 1)?;
+    check_node_space(&live, 1)?;
     if live.previews_open || !passes {
         if live.previews_open {
             let target = ResolvedTarget::local_transform(entity, property, kind);
@@ -270,12 +270,12 @@ pub(crate) fn play_local_transform(
         markers: 0,
         outputs: 0,
     };
-    let live = if take_headroom(live, counts) {
+    let mut live = if take_headroom(&mut live, counts) {
         live
     } else {
         claim_budget(world, counts)?
     };
-    let reservation = reserve_root(live, counts)?;
+    let reservation = reserve_root(&mut live, counts)?;
     let sequence = live.sequence;
     let Some((id, slot)) = live.place() else {
         return Err(TweenError::CapacityExceeded);
@@ -294,7 +294,7 @@ pub(crate) fn play_local_transform(
         settings,
         duration,
     );
-    let handle = enter_root(live, epoch, id, counts, reservation);
+    let handle = enter_root(&mut live, epoch, id, counts, reservation);
     reserve_queues(live.provision(), world);
     Ok(handle)
 }
@@ -302,7 +302,7 @@ pub(crate) fn play_local_transform(
 /// The runtime, if a play can go straight on to admitting a root. Apart from the
 /// path that can't, so that the common one fetches the runtime only once.
 #[inline(always)]
-fn ready(world: &mut World) -> Option<&mut Tween> {
+fn ready(world: &mut World) -> Option<MutRef<'_, Tween>> {
     world
         .get_resource_mut::<Tween>()
         .filter(|live| live.accepts_plays_directly() && live.has_room())
@@ -310,7 +310,7 @@ fn ready(world: &mut World) -> Option<&mut Tween> {
 
 /// Starts the runtime if it needs starting, and says why a play can't go ahead.
 #[cold]
-fn prepare_admission(world: &mut World) -> Result<&mut Tween, TweenError> {
+fn prepare_admission(world: &mut World) -> Result<MutRef<'_, Tween>, TweenError> {
     session::ensure_creation_allowed(world)?;
     preview::collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
@@ -382,9 +382,9 @@ fn take_headroom(live: &mut Tween, counts: RootCounts) -> bool {
 }
 
 #[cold]
-fn claim_budget(world: &mut World, counts: RootCounts) -> Result<&mut Tween, TweenError> {
+fn claim_budget(world: &mut World, counts: RootCounts) -> Result<MutRef<'_, Tween>, TweenError> {
     let external = ExternalPending::of_exclusive(world);
-    let live = runtime(world);
+    let mut live = runtime(world);
     let needed = counts.markers + counts.outputs * 2 + 1;
     let budget = live.marker_budget_with(external);
     if budget < needed {
@@ -421,11 +421,11 @@ fn reserve_root(live: &mut Tween, counts: RootCounts) -> Result<Option<CallbackR
 
 #[inline]
 fn claim_capacity(world: &mut World, counts: RootCounts) -> Result<Option<CallbackReservation>, TweenError> {
-    let live = runtime(world);
-    let live = if take_headroom(live, counts) {
+    let mut live = runtime(world);
+    let mut live = if take_headroom(&mut live, counts) {
         live
     } else {
         claim_budget(world, counts)?
     };
-    reserve_root(live, counts)
+    reserve_root(&mut live, counts)
 }

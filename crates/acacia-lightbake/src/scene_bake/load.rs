@@ -40,9 +40,9 @@ pub(crate) fn bake_app() -> App {
     app.add_plugin(LightPlugin3D);
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
-    let registry = app.world.resource_mut::<NodeComponentRegistry>();
-    acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
-    acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
+    let mut registry = app.world.resource_mut::<NodeComponentRegistry>();
+    acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(&mut registry);
+    acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(&mut registry);
     app.world.insert_resource(MaterialStore::new());
     app
 }

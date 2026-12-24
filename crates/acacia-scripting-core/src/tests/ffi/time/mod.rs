@@ -280,7 +280,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         );
 
         scope.with_mut(|world| {
-            acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
+            acacia_app::engine::TimeState::of_mut(&mut world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(0.5);
         });
 

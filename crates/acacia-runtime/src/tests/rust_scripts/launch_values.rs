@@ -31,7 +31,7 @@ fn reported(mut app: App) -> Vec<String> {
 
     app.run_once();
 
-    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>())
+    LaunchValuesState::of_mut(&mut app.world.resource_mut::<LaunchValues>())
         .drain_published()
         .map(|value| value.to_string())
         .collect()

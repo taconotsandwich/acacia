@@ -74,7 +74,7 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
 
     world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let queue = world.resource_mut::<UITextEditQueue>();
+        let mut queue = world.resource_mut::<UITextEditQueue>();
         queue.push(PRIMARY_WINDOW_ID, UITextEditCommand::SelectAll);
         queue.push(PRIMARY_WINDOW_ID, UITextEditCommand::Copy);
     }

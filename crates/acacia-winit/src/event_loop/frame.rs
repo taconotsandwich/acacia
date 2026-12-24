@@ -83,14 +83,14 @@ impl AcaciaApp {
         }
 
         let frame_delta = if execution.updates() {
-            self.app.world.get_resource_mut::<Time>().map(|time| {
-                acacia_app::engine::TimeState::of_mut(time).update_before_schedule();
+            self.app.world.get_resource_mut::<Time>().map(|mut time| {
+                acacia_app::engine::TimeState::of_mut(&mut time).update_before_schedule();
                 time.delta_secs()
             })
         } else {
             None
         };
-        if let (Some(dt), Some(fs)) = (frame_delta, self.app.world.get_resource_mut::<FixedTimestep>()) {
+        if let (Some(dt), Some(mut fs)) = (frame_delta, self.app.world.get_resource_mut::<FixedTimestep>()) {
             fs.delta_secs = dt;
         }
 
@@ -145,12 +145,12 @@ impl AcaciaApp {
     pub(super) fn process_window_commands(&mut self, event_loop: &ActiveEventLoop, queued_between_frames: usize) {
         let mut drained = std::mem::take(&mut self.window_command_scratch);
         {
-            let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
+            let Some(mut cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
                 drained.clear();
                 self.window_command_scratch = drained;
                 return;
             };
-            drain_window_commands_into_scratch(cmds, &mut drained);
+            drain_window_commands_into_scratch(&mut cmds, &mut drained);
         }
         debug_assert!(
             queued_between_frames == 0,
@@ -481,10 +481,10 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
         // The update has read what resized since the last one. What resizes
         // from here on, the window commands it queued included, is the next
         // update's to read.
-        if let Some(state) = self.host.app.world.get_resource_mut::<WindowState>() {
+        if let Some(mut state) = self.host.app.world.get_resource_mut::<WindowState>() {
             state.resized = false;
         }
-        if let Some(windows) = self.host.app.world.get_resource_mut::<Windows>() {
+        if let Some(mut windows) = self.host.app.world.get_resource_mut::<Windows>() {
             for state in windows.states.values_mut() {
                 state.resized = false;
             }
@@ -541,7 +541,7 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
         host.publish_accessibility();
 
         if !frames.is_empty() {
-            if let Some(textures) = host.app.world.get_resource_mut::<TextureStore>() {
+            if let Some(mut textures) = host.app.world.get_resource_mut::<TextureStore>() {
                 for frame in &frames {
                     let _ = textures.remove_imported(frame.target.texture);
                 }

@@ -208,11 +208,11 @@ impl ViewportRenderer {
         };
         let gizmo_palette = transform_gizmo_palette(&self.palette());
         if self.editor_2d_view_rect().is_some() {
-            if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
-                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &gizmo_palette);
+            if let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
+                draw_transform_gizmo_2d(&mut gizmos, &state, Vec2::ZERO, &cam_view, &gizmo_palette);
             }
-        } else if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
-            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &gizmo_palette);
+        } else if let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
+            draw_transform_gizmo_3d(&mut gizmos, &state, &cam_view, &gizmo_palette);
         }
     }
 }

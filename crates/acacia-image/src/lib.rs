@@ -283,7 +283,7 @@ pub struct ImagePlugin;
 
 impl Plugin for ImagePlugin {
     fn build(&self, app: &mut App) {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(ImageLoader);
     }
 }

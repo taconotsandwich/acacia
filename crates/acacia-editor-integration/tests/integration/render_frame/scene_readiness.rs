@@ -130,7 +130,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
             .prepare(|app, _| {
                 let (catalog, provider) = assets();
                 {
-                    let server = app.world.resource_mut::<AssetServer>();
+                    let mut server = app.world.resource_mut::<AssetServer>();
                     server.add_catalog(catalog);
                     server.add_provider(provider);
                 }
@@ -139,7 +139,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
                 assert!(issues.is_empty(), "{issues:?}");
                 load_node_file_into_world(&mut app.world, &world).map_err(|error| error.to_string())?;
                 let primary = {
-                    let window = app.world.resource_mut::<WindowState>();
+                    let mut window = app.world.resource_mut::<WindowState>();
                     window.width = WIDTH;
                     window.height = HEIGHT;
                     window.clone()
@@ -149,7 +149,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
                 let device = app.world.resource::<GpuDevice>().clone();
                 let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
                     .with_debug_readback()
-                    .create(&device, app.world.resource_mut::<TextureStore>());
+                    .create(&device, &mut app.world.resource_mut::<TextureStore>());
                 app.world.insert_resource(target);
                 Ok(())
             }),

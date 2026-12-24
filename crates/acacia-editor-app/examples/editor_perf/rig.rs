@@ -145,7 +145,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
     ));
     let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
         .with_debug_readback()
-        .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+        .create(&gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
     app.add_resource(target);
 }
 

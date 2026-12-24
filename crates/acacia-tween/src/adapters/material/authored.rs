@@ -169,7 +169,7 @@ impl AuthoredTarget {
     pub(super) fn write(&self, world: &mut World, id: MaterialId, value: Value) -> Result<(), TweenOutcome> {
         self.read(world, id)?;
         world
-            .resource_scope::<AuthoredMaterialOverrideStore, _>(|world, overrides| {
+            .resource_scope::<AuthoredMaterialOverrideStore, _>(|world, mut overrides| {
                 if self.restore_override == Some(false) {
                     if overrides
                         .get(id)

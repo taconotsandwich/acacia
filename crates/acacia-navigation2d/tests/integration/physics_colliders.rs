@@ -251,7 +251,7 @@ fn rooted_sources_exclude_outside_colliders_and_direct_collection_uses_its_mask(
 }
 
 fn tick(app: &mut App) {
-    let timestep = app.world.resource_mut::<FixedTimestep>();
+    let mut timestep = app.world.resource_mut::<FixedTimestep>();
     timestep.accumulator = 1.0 / 60.0;
     timestep.delta_secs = 1.0 / 60.0;
     app.update();

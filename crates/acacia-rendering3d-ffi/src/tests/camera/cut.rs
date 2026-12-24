@@ -40,7 +40,7 @@ fn camera_cut_immediately_wakes_all_its_outputs_without_changing_camera_data() {
         assert_eq!(get_cam(camera.into()).priority, 4);
         assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
         scope.with_mut(|world| {
-            let store = world.resource_mut::<ViewHistoryStore>();
+            let mut store = world.resource_mut::<ViewHistoryStore>();
             assert!(store.needs_more_frames());
             for (index, &key) in keys.iter().enumerate() {
                 let history = store.begin(key, cut_view_shape(), Some(glam::Mat4::IDENTITY), &mut pool);
@@ -176,7 +176,7 @@ fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order(
             assert_eq!(final_position.x, 42.0);
             let final_pose = Some(glam::Mat4::from_translation(final_position));
             scope.with_mut(|world| {
-                let store = world.resource_mut::<ViewHistoryStore>();
+                let mut store = world.resource_mut::<ViewHistoryStore>();
                 let cut = store.begin(key, cut_view_shape(), final_pose, &mut pool);
                 assert_eq!(cut.frame_index(), 0);
                 assert_eq!(cut.previous_view_projection(), None);

@@ -30,7 +30,7 @@ fn install_adds_the_clocks_and_restarts_the_fixed_step() {
     assert_eq!(app.world.resource::<FixedTimestep>().fixed_delta_secs, 0.02);
 
     {
-        let fixed = app.world.resource_mut::<FixedTimestep>();
+        let mut fixed = app.world.resource_mut::<FixedTimestep>();
         fixed.delta_secs = 0.1;
         fixed.accumulator = 0.5;
     }

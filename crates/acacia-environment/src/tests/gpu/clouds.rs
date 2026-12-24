@@ -102,7 +102,7 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     let textures = app.world.resource::<TextureStore>();
     let result = super::read_texture_rgba(gpu, textures.texture(handle).unwrap(), 0, SIZE)[0];
     drop(textures);
-    let textures = app.world.resource_mut::<TextureStore>();
+    let mut textures = app.world.resource_mut::<TextureStore>();
     for (_, handle) in kept {
         textures.release(handle).unwrap();
     }
@@ -227,7 +227,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     aim(&mut app, gpu, camera, Vec3::new(2500.0, 0.0, 0.0), Vec3::Y);
     app.world.insert_resource(Time::new());
     let before = transport(&mut app, gpu).unwrap();
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(5.0);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(5.0);
     let moved = transport(&mut app, gpu).unwrap();
     assert!(
         before.w - moved.w > 0.5,

@@ -47,7 +47,7 @@ pub fn auto_bake_system(world: &mut World) {
         .iter()
         .map(|agent| (agent.id, snapshot.builder.bake(agent, &snapshot.settings)))
         .collect();
-    if let Some(nav_world) = world.get_resource_mut::<NavigationWorld2D>() {
+    if let Some(mut nav_world) = world.get_resource_mut::<NavigationWorld2D>() {
         let removed: Vec<_> = nav_world
             .auto_baked
             .iter()

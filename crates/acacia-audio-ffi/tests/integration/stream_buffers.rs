@@ -143,7 +143,8 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
         4096,
         4096.0 / 48_000.0,
     );
-    let audio = AudioState::of_mut(world.resource_mut::<Audio>());
+    let mut audio = world.resource_mut::<Audio>();
+    let audio = AudioState::of_mut(&mut audio);
     audio
         .set_stream_buffers(StreamBufferOptions {
             ring_ms: 10,

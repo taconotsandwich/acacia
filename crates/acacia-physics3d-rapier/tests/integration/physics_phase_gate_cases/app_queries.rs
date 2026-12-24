@@ -18,7 +18,7 @@ fn compound_collider_via_app() {
         use rapier3d::prelude::ColliderBuilder;
         let col_a = ColliderBuilder::ball(0.3).build();
         let col_b = ColliderBuilder::ball(0.3).build();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
+        let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
         let backend = pw
             .backend_as_any_mut()
             .downcast_mut::<RapierBackend3D>()

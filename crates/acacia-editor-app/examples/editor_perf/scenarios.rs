@@ -308,7 +308,7 @@ fn pointer(app: &mut App, at: [f32; 2], held: &[&str]) {
 }
 
 fn wheel(app: &mut App, at: [f32; 2], lines: f32) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
     frames.drive_wheel(
         PRIMARY_WINDOW_ID,
@@ -321,7 +321,7 @@ fn wheel(app: &mut App, at: [f32; 2], lines: f32) {
 }
 
 fn keys(app: &mut App, edges: &[(&str, bool)]) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     for (key, pressed) in edges {
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -345,10 +345,8 @@ fn show(rig: &mut Rig, panel: &str) {
         .with_services(move |services| services.dock().borrow_mut().open_or_select_panel(&owned))
         .expect("the session thread runs");
     assert!(selected, "the session's dock selects `{panel}`");
-    let leaf = rig
-        .app
-        .world
-        .resource_mut::<EditorDock>()
+    let mut editor_dock = rig.app.world.resource_mut::<EditorDock>();
+    let leaf = editor_dock
         .frames
         .get_mut(&PRIMARY_WINDOW_ID.0)
         .expect("the main window has a dock frame")

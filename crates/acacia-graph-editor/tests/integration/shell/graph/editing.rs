@@ -32,7 +32,7 @@ pub(super) fn type_at(app: &mut App, position: [f32; 2], value: &str) {
             ("ShiftLeft", false),
         ],
     );
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&WindowEvent {
         id: PRIMARY_WINDOW_ID,

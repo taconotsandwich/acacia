@@ -20,8 +20,8 @@ pub fn sync_2d_exclusive(world: &mut World) {
     scratch.rebuild_body_world_map();
     collect_interpolation_toggles_into(world, &mut scratch.interpolation_changes);
     {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
-        scratch.migrate_or_drop_stale_handles(worlds);
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
+        scratch.migrate_or_drop_stale_handles(&mut worlds);
         for (entity, rb, gt, collider) in &scratch.routing {
             let w = worlds.get_or_default(WorldId2D(rb.world_id()));
             w.sync_entity(*entity, rb, gt.position(), gt.rotation(), collider.as_ref());
@@ -34,7 +34,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 if !worlds.get(body_world).is_some_and(|world| world.has_body(body_entity)) {
                     continue;
                 }
-                remove_entity_from_other_worlds(worlds, body_world, *entity, &mut scratch.stale_migrations);
+                remove_entity_from_other_worlds(&mut worlds, body_world, *entity, &mut scratch.stale_migrations);
                 let w = worlds.get_or_default(body_world);
                 if !w.has_body(body_entity) {
                     continue;
@@ -44,7 +44,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 }
                 w.sync_child_collider(*entity, body_entity, collider, lt.local_position(), lt.local_rotation());
             } else {
-                remove_entity_from_other_worlds(worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
+                remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
                 worlds
                     .get_or_default(WorldId2D(0))
                     .sync_bare_collider(*entity, gt.position(), gt.rotation(), collider);

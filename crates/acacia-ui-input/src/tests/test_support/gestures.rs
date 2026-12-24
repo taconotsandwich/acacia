@@ -18,7 +18,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relati
 }
 
 pub(crate) fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool)]) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     for &(slot, position, touching) in contacts {
         let pointer = acacia_window::PointerId(slot);

@@ -74,7 +74,7 @@ pub(crate) fn physical(logical: [u32; 2], scale_factor: f64) -> [u32; 2] {
 /// changes, a move to another monitor included, and ask for its opening size
 /// once. A window that is gone is forgotten.
 pub(crate) fn keep(world: &mut World) {
-    world.resource_scope::<WindowSizes, _>(|world, tracked| {
+    world.resource_scope::<WindowSizes, _>(|world, mut tracked| {
         if world.get_resource::<Windows>().is_none() {
             return;
         }

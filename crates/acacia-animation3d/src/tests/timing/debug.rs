@@ -48,9 +48,9 @@ fn blend_scene() -> (App, Entity, SceneIds, AssetId) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let other = AssetId::new();
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
-    crate::test_assets::load(server, other, source.get().unwrap().as_ref());
+    crate::test_assets::load(&mut server, other, source.get().unwrap().as_ref());
     let parameter_layout = ParameterLayout {
         float_names: HashMap::from([("mix".into(), 0), ("speed".into(), 1)]),
         trigger_names: HashMap::from([("fire".into(), 0)]),
@@ -282,7 +282,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
 fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) -> (App, Entity) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let mut clip = source.get().unwrap().as_ref().clone();
     clip.tags = vec![AnimationTag {
@@ -291,7 +291,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
         end_time: 0.45,
         payload: TagPayload::None,
     }];
-    crate::test_assets::load(server, late, &clip);
+    crate::test_assets::load(&mut server, late, &clip);
     let schema =
         MotionFeatureSchema::new(ids.skeleton, &skeleton, vec![0], vec![0.5], FeatureWeights::default()).unwrap();
     let dimension = schema.dimension();
@@ -302,7 +302,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     frames.clip_times = vec![0.25, 0.75];
     frames.tags = vec![0, 0];
     frames.frame_count = 2;
-    crate::test_assets::load(server, database, &frames);
+    crate::test_assets::load(&mut server, database, &frames);
 
     let id = AnimationNodeId;
     let parameter = |parameter, name: &str, value: f32| {

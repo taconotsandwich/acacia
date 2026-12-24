@@ -23,7 +23,7 @@ const PAST_FIELD: [f32; 2] = [20.0, 80.0];
 /// Report that `window` now holds keyboard focus and every other window has
 /// lost it, the way a backend reports a focus change.
 fn focus_window(world: &mut World, window: acacia_window::WindowId) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     for reported in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
         frames.ingest(&acacia_window::WindowEvent {
             id: reported,
@@ -238,7 +238,7 @@ fn pointer_capture_releases_when_canvas_retargets_to_another_window() {
 
     // Retarget on_primary while the pointer button is still held down on PRIMARY_WINDOW_ID.
     {
-        let store = world.resource_mut::<UIDocumentStore>();
+        let mut store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(on_primary).unwrap();
         state.target_window = SECOND_WINDOW;
         state.sort_order = 1;
@@ -327,7 +327,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="v"><div id="c"></div></div></body></html>"#;
     let (mut world, on_primary, on_second) = two_window_input_world(scroll_doc, scroll_doc);
 
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(SECOND_WINDOW, [25.0, 25.0], &[]);
     frames.drive_wheel(

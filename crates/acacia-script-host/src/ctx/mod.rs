@@ -71,8 +71,8 @@ mod tests;
 use core::cell::Cell;
 
 use acacia_ecs::{
-    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, Resource,
-    WorldAccess,
+    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, ResMut,
+    Resource, WorldAccess,
 };
 
 use crate::access::{read_component, read_resource, resource_name, write_resource};
@@ -505,7 +505,7 @@ impl<'w> ScriptCtx<'w> {
     /// flight raises the cell's designed `already borrowed` panic. Returning
     /// `&mut NativeScriptStates` cannot do that - the guard would drop at the
     /// end of this function and leave the reference covered by no lock at all.
-    fn native_script_states_mut(&mut self) -> Option<BorrowMut<'_, crate::lifecycle::NativeScriptStates>> {
+    fn native_script_states_mut(&mut self) -> Option<ResMut<'_, crate::lifecycle::NativeScriptStates>> {
         // The guard borrows `self`, so the world outlives it.
         self.world_access()
             .resources()

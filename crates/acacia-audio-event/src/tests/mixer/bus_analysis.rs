@@ -153,7 +153,7 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        AudioState::of_mut(self.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut self.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap()
     }
@@ -235,7 +235,7 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
     let heard = game.reading(MASTER).loudness.unwrap();
     assert!(heard.max_momentary_lufs.is_some());
 
-    AudioState::of_mut(game.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut game.world.resource_mut::<Audio>())
         .stop(voice, AudioFade::NONE)
         .unwrap();
     game.render(BLOCK);

@@ -19,7 +19,7 @@ impl ScenePreparers {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::default());
         }
-        let preparers = world.resource_mut::<Self>();
+        let mut preparers = world.resource_mut::<Self>();
         if !preparers
             .callbacks
             .iter()

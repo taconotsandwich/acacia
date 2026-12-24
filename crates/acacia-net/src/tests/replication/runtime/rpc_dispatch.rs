@@ -88,7 +88,7 @@ fn generated_rpcs_wait_for_hydration_then_dispatch_in_order_with_host_context() 
 #[test]
 fn replacing_a_script_attachment_discards_calls_received_for_the_previous_instance() {
     let (mut server, entity) = queued_calls(77);
-    let store = server.world.resource_mut::<ManagedScriptStore>();
+    let mut store = server.world.resource_mut::<ManagedScriptStore>();
     store.remove(entity, ScriptTypeId::from_raw_unchecked(2));
     store
         .insert(

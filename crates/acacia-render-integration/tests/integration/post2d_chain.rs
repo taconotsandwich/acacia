@@ -86,7 +86,9 @@ fn two_d_composition_schedules_the_shared_post_passes() {
 #[test]
 fn authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite() {
     let mut app = two_d_app_with_post_chain();
-    acacia_post::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+    acacia_post::register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(
+        &mut app.world,
+    ));
 
     apply_authored_pipeline(&mut app.world, &authored_2d_post_chain())
         .expect("the authored 2D chain merges into the plugin-assembled baseline");

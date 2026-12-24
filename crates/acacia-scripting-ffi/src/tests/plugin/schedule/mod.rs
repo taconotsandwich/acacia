@@ -26,7 +26,7 @@ fn managed_fixed_time_tracks_the_authoritative_ecs_timestep() {
         let managed_delta = world.resource::<Time>().fixed_delta_time();
         world.resource_mut::<FixedDeltaObserved>().0 = managed_delta;
     });
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
         .advance_before_schedule(Duration::from_secs_f32(fixed_delta));
 
     app.update();

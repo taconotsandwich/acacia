@@ -13,7 +13,7 @@
     fn observe_storage_mutations(world: &mut World, mutations: &[ScriptStorageMutation]) {
         let epoch = world.resource::<ScriptStorageEpoch>().revision();
         let journal_was_empty = world.resource::<ScriptMutationJournal>().is_empty();
-        let observation = world.resource_mut::<StorageMutationObservation>();
+        let mut observation = world.resource_mut::<StorageMutationObservation>();
         observation.calls += 1;
         observation.epoch = Some(epoch);
         observation.journal_was_empty = journal_was_empty;

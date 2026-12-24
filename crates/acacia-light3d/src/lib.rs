@@ -96,14 +96,14 @@ impl Plugin for LightPlugin3D {
         app.world
             .resource_mut::<acacia_loader::AssetServer>()
             .register_loader(lightmap_data::LightmapDataLoader);
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_directional_light_descriptor(registry);
-            register_point_light_descriptor(registry);
-            register_spot_light_descriptor(registry);
-            node_descriptors::register_rect_light_descriptor(registry);
-            node_descriptors::register_disc_light_descriptor(registry);
-            reflection::register_descriptor(registry);
-            register_probe_volume_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_directional_light_descriptor(&mut registry);
+            register_point_light_descriptor(&mut registry);
+            register_spot_light_descriptor(&mut registry);
+            node_descriptors::register_rect_light_descriptor(&mut registry);
+            node_descriptors::register_disc_light_descriptor(&mut registry);
+            reflection::register_descriptor(&mut registry);
+            register_probe_volume_descriptor(&mut registry);
         }
     }
 }

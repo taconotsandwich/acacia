@@ -34,7 +34,7 @@ pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Res
     }
     let slot = id.slot;
     world
-        .resource_scope::<Tween, _>(|world, runtime| {
+        .resource_scope::<Tween, _>(|world, mut runtime| {
             // A retired playback has nothing left to control.
             if runtime
                 .live(id)
@@ -50,6 +50,7 @@ pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Res
                     .new_outputs(&runtime.outputs);
                 runtime.require_output_space(world, outputs)?;
             }
+            let runtime = &mut *runtime;
             runtime.schedule_epoch += 1;
             runtime.play_headroom = 0;
             let through = match control {

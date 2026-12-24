@@ -201,7 +201,7 @@ fn republished_loaded_metadata_is_reconfirmed_before_activation() {
     let file = scene(&app, root);
     load_node_file_into_world(&mut app.world, &file).unwrap();
     let handle = {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MetadataLoader);
         server.load_from_bytes::<ReferenceMetadata>(AssetId::new(), b"")
     };

@@ -128,16 +128,16 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
     assert!(ensure_dispatch_index(&mut world));
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), 1);
 
-    let map = world.resource_mut::<ScriptTypeMap>();
+    let mut map = world.resource_mut::<ScriptTypeMap>();
     map.begin_registration_set();
     map.commit_registration_set();
     assert!(ensure_dispatch_index(&mut world));
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
     assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type));
 
-    let map = world.resource_mut::<ScriptTypeMap>();
+    let mut map = world.resource_mut::<ScriptTypeMap>();
     map.begin_registration_set();
-    register(map, script_type, CallbackMask(CallbackMask::CB_FIXED));
+    register(&mut map, script_type, CallbackMask(CallbackMask::CB_FIXED));
     map.commit_registration_set();
     assert!(ensure_dispatch_index(&mut world));
 

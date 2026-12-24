@@ -13,7 +13,7 @@ fn ask(fixture: &mut Fixture, path: &Path, item: &str) -> DeleteRequest {
     fixture.click(fixture.item("projects", path.to_str().unwrap(), "project-card"));
     fixture.click(fixture.element("more-actions"));
     fixture.click(fixture.element(item));
-    let state = fixture.app.world.resource_mut::<LauncherState>();
+    let mut state = fixture.app.world.resource_mut::<LauncherState>();
     state.delete_request.take().unwrap()
 }
 
@@ -44,7 +44,7 @@ fn listed(fixture: &Fixture, path: &Path) -> bool {
 fn removal_asks_a_native_dialog_to_confirm() {
     let mut fixture = Fixture::new();
     let first = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let first = state.controller.create("first").unwrap().path;
         state.revision += 1;
         first
@@ -73,7 +73,7 @@ fn removal_asks_a_native_dialog_to_confirm() {
     let moved = outside.join("first");
     fs::rename(&first, &moved).unwrap();
     let register = |fixture: &mut Fixture| {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         state.controller.register(moved.clone()).unwrap();
         state.revision += 1;
         fixture.settle();
@@ -128,7 +128,7 @@ fn collection_actions_and_the_delete_answer_use_project_identity() {
     let mut fixture = Fixture::new();
     let outside = fixture.directory.path().join("outside");
     let (asked, selected) = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let root = state.controller.project_root().to_owned();
         state.controller.change_project_root(outside).unwrap();
         let asked = state.controller.create("asked").unwrap().path;
@@ -158,7 +158,7 @@ fn collection_actions_and_the_delete_answer_use_project_identity() {
 fn a_trash_answer_for_a_folder_that_went_says_nothing_moved() {
     let mut fixture = Fixture::new();
     let first = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let first = state.controller.create("first").unwrap().path;
         state.revision += 1;
         first
@@ -200,7 +200,7 @@ fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
 fn removing_an_in_root_project_hides_it_across_rescans_until_imported() {
     let mut fixture = Fixture::new();
     let project = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let path = state.controller.create("in-root").unwrap().path;
         state.revision += 1;
         path

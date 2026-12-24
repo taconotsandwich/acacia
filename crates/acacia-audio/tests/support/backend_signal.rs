@@ -29,7 +29,7 @@ pub(crate) fn duplex(
     assert_eq!(format.backend, backend);
     assert_eq!(format.sample_rate, 48000);
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {

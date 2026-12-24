@@ -142,7 +142,8 @@ impl Audition {
             .resource::<AudioMixer>()
             .find_bus(&document.bus)
             .ok_or_else(|| format!("The mixer has no bus '{}'.", document.bus))?;
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         let bank = load_bank(state, load)?;
         let timeline = load_timeline(state, load)?;
         let voice = state

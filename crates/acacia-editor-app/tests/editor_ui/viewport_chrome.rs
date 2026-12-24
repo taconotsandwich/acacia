@@ -317,7 +317,7 @@ fn letterboxed(stage: UIElementRect) -> [f32; 2] {
 
 /// Gives the Game View's dock leaf `height`, as dragging a splitter does.
 fn resize_game_view(app: &mut App, height: f32) {
-    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let leaf = dock
         .frames
         .get_mut(&0)

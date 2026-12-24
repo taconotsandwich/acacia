@@ -1,10 +1,13 @@
 use super::*;
+use crate::query::mark_on_write::MutRef;
 
 impl World {
     // ------------------------------------------------------------------
     // Resources
     // ------------------------------------------------------------------
 
+    /// Insert a resource, in place of the one of its type if there is one.
+    /// Either way it counts as changed.
     pub fn insert_resource<R: Resource>(&mut self, resource: R) {
         self.resources.insert(resource);
     }
@@ -23,8 +26,9 @@ impl World {
             .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
     }
 
-    /// Get an exclusive reference to a resource. Panics if not present.
-    pub fn resource_mut<R: Resource>(&mut self) -> &mut R {
+    /// Exclusive access to a resource, which counts as changed on the first
+    /// write. Panics if not present.
+    pub fn resource_mut<R: Resource>(&mut self) -> MutRef<'_, R> {
         self.resources
             .get_mut::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
@@ -34,7 +38,8 @@ impl World {
         self.resources.borrow::<R>()
     }
 
-    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<&mut R> {
+    /// [`Self::resource_mut`], or nothing if the resource is not present.
+    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<MutRef<'_, R>> {
         self.resources.get_mut::<R>()
     }
 
@@ -44,12 +49,15 @@ impl World {
 
     /// Temporarily remove a resource so the closure can access it and the
     /// world exclusively. Preserve its box and cloning metadata, including
-    /// when the closure unwinds. The closure must not insert another `R`.
+    /// when the closure unwinds. The closure must not insert another `R`. The
+    /// resource counts as changed when the closure has written it.
     #[cfg(feature = "std")]
-    pub fn resource_scope<R: Resource, T>(&mut self, run: impl FnOnce(&mut Self, &mut R) -> T) -> Option<T> {
-        let mut entry = self.resources.take_entry::<R>()?;
-        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, entry.value_mut::<R>())));
-        let replaced = self.resources.restore_entry::<R>(entry);
+    pub fn resource_scope<R: Resource, T>(&mut self, run: impl FnOnce(&mut Self, MutRef<'_, R>) -> T) -> Option<T> {
+        let mut slot = self.resources.take_slot::<R>()?;
+        let mut written = false;
+        let resource = MutRef::scoped(slot.value_mut::<R>(), &mut written);
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, resource)));
+        let replaced = self.resources.restore_slot(slot, written);
         match result {
             Ok(value) => {
                 assert!(!replaced, "resource_scope must not insert its scoped resource type");
@@ -90,7 +98,7 @@ impl World {
     }
 
     pub fn change_cursor(&self) -> ChangeCursor {
-        self.change_clock.current()
+        self.resources.clock.current()
     }
 
     pub fn component_added_at(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ChangeCursor> {
@@ -154,6 +162,6 @@ impl World {
     }
 
     pub(crate) fn next_change_cursor(&self) -> ChangeCursor {
-        self.change_clock.next()
+        self.resources.clock.next()
     }
 }

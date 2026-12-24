@@ -19,12 +19,12 @@ fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App
             .unwrap()
             .set_graph_handle(loaded_as(ids.graph, graph));
     }
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
     assert!(acacia_loader::engine::handle_reload_with(&clip, baked.clip.clone()));
-    load_segment(server, &baked.segments[0], None);
-    let second = load_segment(server, &baked.segments[1], pending.then_some(ids.clip));
+    load_segment(&mut server, &baked.segments[0], None);
+    let second = load_segment(&mut server, &baked.segments[1], pending.then_some(ids.clip));
     (app, entity, second)
 }
 
@@ -262,11 +262,11 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     let ids = SceneIds::new();
     let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
     let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = header.get().unwrap().segmented(ids.clip, "", 0.25).unwrap();
-    serve_sized(server, &baked.segments);
+    serve_sized(&mut server, &baked.segments);
     assert!(acacia_loader::engine::handle_reload_with(&header, baked.clip));
     let evicted = |app: &App| app.world.resource::<ClipStreamingStats>().evicted_segments;
     for _ in 0..6 {

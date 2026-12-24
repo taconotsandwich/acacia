@@ -171,7 +171,7 @@ fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
     assert_eq!(permission_notices(&mut app), [AudioInputPermission::Undetermined]);
 
     {
-        let input = app.world.resource_mut::<AudioInput>();
+        let mut input = app.world.resource_mut::<AudioInput>();
         input.request_permission().unwrap();
         assert_eq!(input.permission(), AudioInputPermission::Pending);
         input.request_permission().unwrap();

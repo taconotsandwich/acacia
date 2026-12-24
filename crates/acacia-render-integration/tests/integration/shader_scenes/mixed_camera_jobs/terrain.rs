@@ -197,7 +197,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
         SIZE,
         TextureFormat::Bgra8UnormSrgb,
     )
-    .create(&gpu, app.world.resource_mut::<TextureStore>());
+    .create(&gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(window);
     let mut render_textures = RenderTextureRegistry::new();
     let render_texture = render_textures
@@ -206,7 +206,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
             SIZE,
             GpuTextureFormat::Rgba8UnormSrgb,
             &gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
         )
         .expect("a render texture");
     app.world.insert_resource(render_textures);

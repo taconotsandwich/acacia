@@ -28,7 +28,7 @@ pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_ha
             return FFI_ERROR;
         };
         match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
-            Some(nav) => {
+            Some(mut nav) => {
                 nav.register_tiled_nav_mesh(agent_type_id, tiled);
                 FFI_TRUE
             }
@@ -56,7 +56,7 @@ pub extern "C" fn acacia_nav3d_world_unregister_tiled(agent_type_id: u32) -> u8 
     acacia_ffi_abi::guard(|| {
         let agent_type_id = NavAgentTypeId(agent_type_id);
         match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
-            Some(nav) => ffi_bool(nav.unregister_tiled_nav_mesh(agent_type_id).is_some()),
+            Some(mut nav) => ffi_bool(nav.unregister_tiled_nav_mesh(agent_type_id).is_some()),
             None => {
                 set_last_error("NavigationWorld3D resource not found");
                 FFI_ERROR

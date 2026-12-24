@@ -110,7 +110,7 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
     let mut fixture = fixture();
     let stale_owner = script_owner(&fixture, fixture.entity);
     let replacement_slot = ScriptSlot::new(GCHandle(99), entity_bits(fixture.entity), CallbackMask::NONE);
-    let scripts = fixture.world.resource_mut::<ManagedScriptStore>();
+    let mut scripts = fixture.world.resource_mut::<ManagedScriptStore>();
     scripts
         .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap();

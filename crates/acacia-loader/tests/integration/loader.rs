@@ -422,7 +422,7 @@ fn app_integration_with_all_plugins() {
 
     // 3. Register the runtime asset loaders on the AssetServer resource
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(BytesLoader);
         server.register_loader(TextLoader);
     }

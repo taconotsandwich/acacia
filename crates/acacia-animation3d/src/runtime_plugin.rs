@@ -89,14 +89,14 @@ impl Plugin for AnimationRuntimePlugin {
         app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<AnimatorDebug3D>("AnimatorDebug3D");
 
-        if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
-            register_animation_node_descriptors(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+            register_animation_node_descriptors(&mut registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
-        register_animation_loaders(app.world.resource_mut::<AssetServer>());
+        register_animation_loaders(&mut app.world.resource_mut::<AssetServer>());
 
         app.add_event::<AnimationTagEvent>();
         if app.world.get_resource::<MotionMatchLodConfig>().is_none() {

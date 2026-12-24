@@ -35,7 +35,8 @@ fn a_build_after_the_file_loaded_runs_its_rows_on_the_mix_it_brings_up() {
         FRAMES as u64,
         FRAMES as f64 / 48_000.0,
     );
-    let state = AudioState::of_mut(mix.app.world.resource_mut::<Audio>());
+    let mut audio = mix.app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     let options = AudioPlayOptions {
         bus,
         looping: true,

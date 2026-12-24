@@ -11,6 +11,8 @@ use crate::query::iter::TableGuard;
 use crate::query::policy::{Active, QueryPolicy};
 use crate::world_access::WorldAccess;
 
+mod resource_changes;
+
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE_SCAN_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
 static CACHED_SOURCE_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);

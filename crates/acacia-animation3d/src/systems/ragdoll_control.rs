@@ -128,7 +128,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
             }
         }
     }
-    let cache = world.resource_mut::<AnimationPhysicsCache>();
+    let mut cache = world.resource_mut::<AnimationPhysicsCache>();
     cache.controlled_ready.clear();
     cache.controlled_ready.extend(plans.iter().map(|plan| plan.entity));
     for (entity, message) in &reports {

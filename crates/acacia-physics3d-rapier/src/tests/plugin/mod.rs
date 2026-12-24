@@ -396,7 +396,7 @@ fn force_via_buffer_moves_body() {
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
 
     {
-        let buffer = app.world.resource_mut::<ForceBuffer3D>();
+        let mut buffer = app.world.resource_mut::<ForceBuffer3D>();
         buffer.add_force(entity, Vec3::new(1000.0, 0.0, 0.0));
     }
 

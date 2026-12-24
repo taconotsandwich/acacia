@@ -14,7 +14,7 @@ use acacia_ui_mount::{UIDocumentStore, UISelectionKey};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -27,7 +27,7 @@ fn click_at(app: &mut App, position: [f32; 2]) {
 }
 
 fn secondary(app: &mut App, point: [f32; 2]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();

@@ -190,10 +190,10 @@ pub(crate) fn mount_world_project_imports(
         .is_some()
         .then(|| resolve_world_shader_library(store, target))
         .transpose()?;
-    let server = world
+    let mut server = world
         .get_resource_mut::<AssetServer>()
         .ok_or_else(|| AssetRegistryError::Import("viewport asset server is not registered".into()))?;
-    acacia_loader::development::mount_project_imports(server, Arc::clone(store), target.clone())?;
+    acacia_loader::development::mount_project_imports(&mut server, Arc::clone(store), target.clone())?;
     if let Some((base, library)) = resolved {
         install_world_shader_library(world, base, library)?;
     }

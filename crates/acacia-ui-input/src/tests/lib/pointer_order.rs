@@ -132,7 +132,7 @@ fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
         let (mut world, entity) = input_canvas(&doc, 200, 200);
         let target = node_index(&world, entity, "#target");
         let pointer = PointerId(9);
-        let frames = world.resource_mut::<WindowInputFrames>();
+        let mut frames = world.resource_mut::<WindowInputFrames>();
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind: WindowEventKind::PointerMoved {

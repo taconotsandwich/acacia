@@ -76,7 +76,7 @@ impl FrameSource for AcaciaApp {
         let extent = frame.texture.size();
         let width = extent.width.max(1);
         let height = extent.height.max(1);
-        let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() else {
+        let Some(mut textures) = self.app.world.get_resource_mut::<TextureStore>() else {
             if let Err(err) = Surface::present(frame) {
                 eprintln!("failed to present surface frame for window {}: {err}", id.0);
             } else {

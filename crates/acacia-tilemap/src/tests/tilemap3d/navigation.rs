@@ -168,7 +168,7 @@ fn mesh_tiles_bake_their_render_meshes_into_their_area() {
     let mut app = app();
     let cube = AssetId::new();
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
         server.load_from_bytes::<Mesh>(cube, &encode_mesh(&cube_mesh()).unwrap());
     }

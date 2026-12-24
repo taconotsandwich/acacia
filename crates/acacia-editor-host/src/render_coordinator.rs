@@ -362,7 +362,7 @@ impl RenderCoordinator {
         self.views_mut(|views| {
             views.viewport.set_profiling_enabled(enabled);
             if let Some(world) = views.viewport.world_mut()
-                && let Some(config) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>()
+                && let Some(mut config) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>()
             {
                 config.0.enabled = enabled;
             }
@@ -395,11 +395,11 @@ impl RenderCoordinator {
                 let prev_capacity = world
                     .get_resource::<acacia_app::ProfilerConfigRes>()
                     .map(|res| res.0.ring_buffer_capacity);
-                if let Some(res) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>() {
+                if let Some(mut res) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>() {
                     res.0 = config.clone();
                 }
                 if prev_capacity.is_some_and(|prev| prev != config.ring_buffer_capacity)
-                    && let Some(state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
+                    && let Some(mut state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
                 {
                     let kept: Vec<_> = state.0.frames().iter().cloned().collect();
                     let mut resized =
@@ -428,7 +428,7 @@ impl RenderCoordinator {
     pub fn clear_profiler(&self) {
         self.views_mut(|views| {
             if let Some(world) = views.viewport.world_mut()
-                && let Some(state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
+                && let Some(mut state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
             {
                 state.0.clear();
             }

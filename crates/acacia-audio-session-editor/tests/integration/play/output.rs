@@ -17,7 +17,7 @@ fn play_audio_package_decodes_samples_without_runtime_defaults() {
     // without registering a decoder in the test or enabling runtime defaults.
     let wav = b"RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x00\x20";
     {
-        let server = backend
+        let mut server = backend
             .session_world_mut()
             .unwrap()
             .resource_mut::<acacia_loader::AssetServer>();

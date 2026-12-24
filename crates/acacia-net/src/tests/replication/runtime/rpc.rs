@@ -36,7 +36,7 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     for app in [&mut server, &mut client] {
         app.world
             .insert_resource(FieldMapResource::from_entries(vec![entry.clone()]));
-        let types = app.world.resource_mut::<ScriptTypeMap>();
+        let mut types = app.world.resource_mut::<ScriptTypeMap>();
         types.register(
             ScriptTypeId::from_raw_unchecked(2),
             "Game.Health".into(),
@@ -207,20 +207,20 @@ fn pump(server: &mut App, client: &mut App) {
 pub(super) fn at_fixed_step(app: &mut App, step: u64) {
     use acacia_app::Time;
     use acacia_app::engine::TimeState;
-    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+    if let Some(mut fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
         fixed.tick_count = step;
         return;
     }
     if app.world.get_resource::<Time>().is_none() {
         app.world.insert_resource(Time::new());
     }
-    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
 }
 
 pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {
     let entity = app.world.spawn();
     app.world.add_component(entity, NetworkOwner(ConnectionId(owner)));
-    let registry = app.world.resource_mut::<NetworkEntityRegistry>();
+    let mut registry = app.world.resource_mut::<NetworkEntityRegistry>();
     registry.reconcile([entity]).unwrap();
     (entity, registry.id_for(entity).unwrap())
 }

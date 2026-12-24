@@ -30,7 +30,7 @@ use acacia_ui_mount::{UIActionQueueExt, UIActionSink, UIActionSource, UIDocument
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -57,9 +57,9 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
         acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
     })
     .unwrap();
-    let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = UIActionSink::new(queue);
+    let mut stream = UIActionSink::new(&mut queue);
     assert!(stream.push(
         entity,
         source.clone(),
@@ -88,7 +88,7 @@ fn finish_field(
     source: acacia_ui_mount::UIActionSource,
     key: acacia_ui_api::UIEventKey,
 ) {
-    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         entity,
@@ -357,7 +357,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
     assert!(!editor.thread.handle().read().snapshot.can_undo);
 
     let (canvas, source) = editor.control("point-corner");
-    let stream = editor.app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = editor.app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         canvas,

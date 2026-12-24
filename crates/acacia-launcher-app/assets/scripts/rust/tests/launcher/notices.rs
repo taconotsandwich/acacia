@@ -52,7 +52,7 @@ fn without_an_editor_no_project_opens_and_the_notice_stays() {
     let mut fixture = Fixture::new();
     let path = create(&mut fixture, "demo");
     {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         state.open_blocked = Some("No editor found at /apps/acacia-editor".into());
     }
     tell(

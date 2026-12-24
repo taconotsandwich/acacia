@@ -36,7 +36,7 @@ fn a_frame_drawn_without_an_update_lays_canvases_out_for_the_resized_window() {
     assert_eq!(hud_width(&app, canvas), 50.0);
 
     {
-        let window = app.world.resource_mut::<WindowState>();
+        let mut window = app.world.resource_mut::<WindowState>();
         window.width = 400;
         window.height = 100;
         window.resized = true;

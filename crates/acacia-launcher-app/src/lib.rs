@@ -59,12 +59,12 @@ fn handle_route_requests(world: &mut World) {
         return;
     };
     if requests.rescan
-        && let Some(state) = world.get_resource_mut::<LauncherState>()
+        && let Some(mut state) = world.get_resource_mut::<LauncherState>()
     {
         state.rescan();
     }
     if requests.focus
-        && let Some(window) = world.get_resource_mut::<WindowCommands>()
+        && let Some(mut window) = world.get_resource_mut::<WindowCommands>()
     {
         window.focus();
     }
@@ -105,15 +105,15 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::
         state.tell(notices::editor_problem(&error));
     }
     app.add_resource(state);
-    if let Some(window) = app.world.get_resource_mut::<WindowState>() {
+    if let Some(mut window) = app.world.get_resource_mut::<WindowState>() {
         window.theme = WindowTheme::Dark;
     }
-    if let Some(windows) = app.world.get_resource_mut::<Windows>()
+    if let Some(mut windows) = app.world.get_resource_mut::<Windows>()
         && let Some(primary) = windows.primary_mut()
     {
         primary.theme = WindowTheme::Dark;
     }
-    open_window(app.world.resource_mut::<WindowCommands>());
+    open_window(&mut app.world.resource_mut::<WindowCommands>());
     app.add_resource(WindowSizes::default());
     app.add_exclusive_system(Phase::LateUpdate, keep_window_sizes);
     native_dialogs::install(app);
@@ -179,10 +179,10 @@ fn keep_window_sizes(world: &mut World) {
     let opening = world
         .get_resource::<PlayerSettings>()
         .map(|player| physical([player.default_width, player.default_height]));
-    let kept = world.resource_mut::<WindowSizes>();
+    let mut kept = world.resource_mut::<WindowSizes>();
     kept.min_scale = Some(scale);
     kept.opened |= restored;
-    let commands = world.resource_mut::<WindowCommands>();
+    let mut commands = world.resource_mut::<WindowCommands>();
     if rescaled {
         commands.set_min_size_for(PRIMARY_WINDOW_ID, Some(physical(MIN_LOGICAL_SIZE)));
     }

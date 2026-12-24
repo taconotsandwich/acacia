@@ -145,7 +145,8 @@ pub fn spawn_2d(
             domain: AudioSourceDomain::Source2D,
         };
         let play_result = {
-            let state = AudioState::of_mut(world.resource_mut::<Audio>());
+            let mut audio = world.resource_mut::<Audio>();
+            let state = AudioState::of_mut(&mut audio);
             state
                 .observe_source_pose(key, position, rotation)
                 .and_then(|()| state.play(&clip, &playback))
@@ -277,7 +278,8 @@ pub fn spawn_3d(
             domain: AudioSourceDomain::Source3D,
         };
         let play_result = {
-            let state = AudioState::of_mut(world.resource_mut::<Audio>());
+            let mut audio = world.resource_mut::<Audio>();
+            let state = AudioState::of_mut(&mut audio);
             state
                 .observe_source_pose(key, position, rotation)
                 .and_then(|()| state.play(&clip, &playback))

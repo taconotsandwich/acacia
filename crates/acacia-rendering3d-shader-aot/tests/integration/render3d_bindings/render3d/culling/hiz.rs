@@ -347,7 +347,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
 
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         assert!(pipeline.has_feature("acacia::deferred_lighting"));
         pipeline.add_feature(Box::new(TwoPhaseProbeFeature {
             slot: Arc::clone(&probe_slot),
@@ -358,7 +358,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     let target = FrameTargetDescriptor::game_view(TWO_PHASE_SIZE, TWO_PHASE_SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
 
     let cube_mesh = acacia_mesh::primitives::cube_mesh();
@@ -366,7 +366,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     let mesh_handle = loaded(cube_mesh);
 
     let (mat_blue, mat_green, mat_red) = {
-        let store = app.world.resource_mut::<MaterialStore>();
+        let mut store = app.world.resource_mut::<MaterialStore>();
         let blue = MaterialId(AssetId::new());
         store.insert(
             blue,

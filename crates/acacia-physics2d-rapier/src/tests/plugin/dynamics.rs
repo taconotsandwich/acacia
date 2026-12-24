@@ -247,7 +247,7 @@ fn mass_override_changes_acceleration() {
 
     app.update();
     {
-        let buf = app.world.resource_mut::<ForceBuffer2D>();
+        let mut buf = app.world.resource_mut::<ForceBuffer2D>();
         buf.add_impulse(e_default, Vec2::new(5.0, 0.0));
         buf.add_impulse(e_heavy, Vec2::new(5.0, 0.0));
     }

@@ -129,7 +129,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     }
     // The image the pipeline attaches takes the default's place.
     app.world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             store
                 .get_mut(entity)
                 .unwrap()
@@ -169,7 +169,7 @@ fn section_headers_stay_inside_the_fields_list() {
 fn the_bottom_of_a_section_header_receives_clicks() {
     let (_temp, mut app, thread, entity) = header_fixture();
     {
-        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         dock.main_tree = None;
         let leaf = dock
             .frames

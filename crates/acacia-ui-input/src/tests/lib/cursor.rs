@@ -46,7 +46,7 @@ fn settle_window(world: &mut World) {
             .resource_mut::<acacia_window::WindowCommands>()
             .queue,
     );
-    let state = world.resource_mut::<WindowState>();
+    let mut state = world.resource_mut::<WindowState>();
     for command in &commands {
         state.record_pointer_command(command);
     }

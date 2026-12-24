@@ -161,7 +161,7 @@ pub(super) fn local_shadow_scene(
         .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
         .depth_bias = 0.0001;
     if layered {
-        let pipeline = app
+        let mut pipeline = app
             .world
             .resource_mut::<acacia_material::shadow_feature::ShadowDepthPipelineRes>();
         pipeline.point_cube_pipeline = None;
@@ -228,7 +228,7 @@ fn directional_shadow_pixel(
                 .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
                 .to_world(),
         );
-        let config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
+        let mut config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
         config.filter = acacia_light3d::shadow::ShadowFilter::Pcss;
         config.depth_bias = 0.0001;
         if blocker_distance.is_none() {

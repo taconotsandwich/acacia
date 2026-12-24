@@ -172,7 +172,8 @@ pub(super) fn waits_for_streaming(logs: &[(tracing::Level, String)]) -> bool {
 
 pub(super) fn settled_streaming_stats(app: &mut App) -> ClipStreamingStats {
     let evicted_segments = streaming_stats(app).evicted_segments;
-    let cache = app.world.resource_mut::<AnimationEvaluationCache>();
+    let mut cache = app.world.resource_mut::<AnimationEvaluationCache>();
+    let cache = &mut *cache;
     let [frame, fixed] = &mut cache.prefetch;
     let caches = cache.entries.values().map(|scratch| &scratch.clip_sampling.streams);
     ClipStreamingStats {

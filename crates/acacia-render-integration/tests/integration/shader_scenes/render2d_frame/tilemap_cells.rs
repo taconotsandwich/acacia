@@ -191,7 +191,7 @@ impl Scene {
         ));
         let output = texture(
             gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
             TextureFormat::Rgba8UnormSrgb,
         );
         let camera = app.world.spawn();
@@ -316,8 +316,8 @@ fn block_tile(block: u32) -> TileDef2D {
 /// A 64x64 sRGB atlas of 8x8 solid blocks, block `k` at column `k % 8`, row
 /// `k / 8`.
 fn block_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
-    let textures = app.world.resource_mut::<TextureStore>();
-    let atlas = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
+    let mut textures = app.world.resource_mut::<TextureStore>();
+    let atlas = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
     let texels: Vec<u8> = (0..SIZE)
         .flat_map(|y| (0..SIZE).flat_map(move |x| block_colour(y / BLOCK * 8 + x / BLOCK)))
         .collect();
@@ -445,7 +445,7 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
     scene.edit(&animated);
     let camera = Vec2::splat(20.0);
     for (advance, frame_tile) in [(0.25, 1), (0.5, 2), (0.5, 1)] {
-        acacia_app::engine::TimeState::of_mut(scene.app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut scene.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(advance);
         let total = scene.app.world.resource::<Time>().total_secs();
         scene.check(&format!("clock {total}"), camera, |tile| {

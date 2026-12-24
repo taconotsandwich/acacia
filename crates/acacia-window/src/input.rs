@@ -856,7 +856,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
     drop(windows_res);
     drop(primary_state);
 
-    if let Some(feed) = world.get_resource_mut::<WindowFramesFeed>() {
+    if let Some(mut feed) = world.get_resource_mut::<WindowFramesFeed>() {
         feed.windows = out_windows;
         feed.double_click = double_click;
     } else {

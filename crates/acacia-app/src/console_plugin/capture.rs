@@ -27,10 +27,10 @@ pub fn collect_logs_since(world: &mut World, next_id: u64) -> CollectedLogs {
     if world.get_resource::<LogLoss>().is_none() {
         world.insert_resource(LogLoss::default());
     }
-    let loss = world.resource_mut::<LogLoss>();
+    let mut loss = world.resource_mut::<LogLoss>();
     loss.0 = loss.0.saturating_add(discarded);
     let complete = loss.0 == 0;
-    let store = world.resource_mut::<LogStoreResource>();
+    let mut store = world.resource_mut::<LogStoreResource>();
     for entry in pending {
         store.0.push(entry);
     }

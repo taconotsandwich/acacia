@@ -603,7 +603,7 @@ fn a_script_stays_with_the_clients_when_it_gets_another_object() {
         |store, entity, _| assert!(store.neutralize(entity, HEALTH).is_some()),
     ];
     for give_object in give_object {
-        give_object(scene.world.resource_mut::<ManagedScriptStore>(), entity, slot);
+        give_object(&mut scene.world.resource_mut::<ManagedScriptStore>(), entity, slot);
         assert!(scene.emit(&BOTH).unwrap().is_empty());
         assert_eq!(scene.server.last_emit_work.script_changes, 1);
         scene.assert_sent();

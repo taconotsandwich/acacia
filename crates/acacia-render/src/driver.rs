@@ -661,7 +661,7 @@ pub(super) fn resolve_output_pipeline(
         };
         let cached = world
             .get_resource_mut::<crate::camera_overrides::CameraOverrideFeatureCache>()
-            .and_then(|cache| cache.get(feature_id, camera_kind, &encoded_key));
+            .and_then(|mut cache| cache.get(feature_id, camera_kind, &encoded_key));
         let feature = if let Some(feature) = cached {
             feature
         } else {

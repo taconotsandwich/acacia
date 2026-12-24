@@ -86,7 +86,7 @@ impl SurfaceRenderer {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
         acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 
@@ -192,7 +192,7 @@ impl SurfaceRenderer {
             scene.base_color[2],
             scene.base_color[3],
         );
-        let store = app.world.resource_mut::<MaterialStore>();
+        let mut store = app.world.resource_mut::<MaterialStore>();
         match scene.kind {
             MaterialPipelineKind::Pbr => store.insert(
                 material,

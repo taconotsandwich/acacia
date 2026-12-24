@@ -225,7 +225,7 @@ fn of_two_pages_mounted_at_one_element_the_one_drawn_higher_takes_the_point() {
     let over = mount(&mut world, host, "panel", PAGE);
     let under = mount(&mut world, host, "panel", PAGE);
     for (page, document) in [(over, 5), (under, 1)] {
-        let store = world.resource_mut::<UIDocumentStore>();
+        let mut store = world.resource_mut::<UIDocumentStore>();
         let mount = store
             .get_mut(page)
             .and_then(|state| state.mount.as_mut())

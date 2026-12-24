@@ -15,7 +15,7 @@ use acacia_tilemap::{
 use glam::{IVec2, UVec2, Vec2};
 
 fn tick(app: &mut App) {
-    let timestep = app.world.resource_mut::<FixedTimestep>();
+    let mut timestep = app.world.resource_mut::<FixedTimestep>();
     timestep.accumulator = 1.0 / 60.0;
     timestep.delta_secs = 1.0 / 60.0;
     app.update();

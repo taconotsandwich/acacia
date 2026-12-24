@@ -93,7 +93,8 @@ impl acacia_ecs::Command for PollOutputRecovery {
         else {
             return;
         };
-        let event = if let Some(runtime) = world.get_resource_mut::<super::ApplicationAudioRuntime>() {
+        let event = if let Some(mut runtime) = world.get_resource_mut::<super::ApplicationAudioRuntime>() {
+            let runtime = &mut *runtime;
             let Some(output) = &runtime.output else {
                 return;
             };
@@ -113,10 +114,10 @@ impl acacia_ecs::Command for PollOutputRecovery {
 }
 
 fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
-    let Some(audio) = world.get_resource_mut::<acacia_audio_device::Audio>() else {
+    let Some(mut audio) = world.get_resource_mut::<acacia_audio_device::Audio>() else {
         return;
     };
-    let state = acacia_audio_device::AudioState::of_mut(audio);
+    let state = acacia_audio_device::AudioState::of_mut(&mut audio);
     let error = match event {
         RecoveryEvent::Restored(output) => {
             state.set_output_device(output.device, output.format.backend);

@@ -126,7 +126,7 @@ impl Scene {
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
             .with_usage(acacia_rhi::TextureUsages::COPY_DST)
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
 
         // An orthographic camera on +Z looking at the origin: world x in
@@ -159,7 +159,7 @@ impl Scene {
         );
 
         let cube = AssetId::new();
-        load_cube(app.world.resource_mut::<AssetServer>(), cube);
+        load_cube(&mut app.world.resource_mut::<AssetServer>(), cube);
         let (red, green) = (AssetId::new(), AssetId::new());
         for (id, base_color) in [(red, RED), (green, GREEN)] {
             app.world

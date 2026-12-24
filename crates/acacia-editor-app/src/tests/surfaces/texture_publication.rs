@@ -65,7 +65,7 @@ fn replace_preview(generation: u64) {
         .unwrap();
     let world = &mut renderer.app_mut().world;
     let source = world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             let document = store.get_mut(canvas).unwrap();
             let element = document.element_handle(world, "game").unwrap();
             let source = acacia_ui_paint::UIDynamicSourceId::new(PRIMARY_WINDOW_ID, element);

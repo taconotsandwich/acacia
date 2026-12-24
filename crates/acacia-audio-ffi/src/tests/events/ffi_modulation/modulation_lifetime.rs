@@ -14,7 +14,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
     let (mut world, receiver) = super::super::support::mixer_world();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     enter_world(&mut world, |_| {

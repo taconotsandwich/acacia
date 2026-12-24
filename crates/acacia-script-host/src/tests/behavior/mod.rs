@@ -347,7 +347,7 @@ impl Fixture {
         }
     }
     fn tick(&mut self, frame: u64, phase: BehaviorPhase) -> BehaviorReport {
-        TimeState::of_mut(self.world.get_resource_mut::<Time>().unwrap()).set_frame_count(frame);
+        TimeState::of_mut(&mut self.world.get_resource_mut::<Time>().unwrap()).set_frame_count(frame);
         pump_behaviors(&mut self.world, &self.registry, phase)
     }
 }

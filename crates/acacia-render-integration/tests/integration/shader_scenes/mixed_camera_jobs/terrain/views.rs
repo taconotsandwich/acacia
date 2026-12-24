@@ -38,7 +38,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
             SIZE,
             acacia_gpu::TextureFormat::Rgba8UnormSrgb,
             gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
         )
         .expect("secondary terrain target");
     let texture = acacia_gpu::engine::RenderTextureState::of(render_textures.get(render_texture).unwrap())

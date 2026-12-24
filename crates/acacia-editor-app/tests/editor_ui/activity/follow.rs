@@ -33,7 +33,7 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
 fn wheel(app: &mut App, canvas: acacia_core::Entity, ticks: usize, lines: f32) {
     let at = menus::point(app, canvas, "logs", None);
     for _ in 0..ticks {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
         frames.drive_wheel(
@@ -48,11 +48,11 @@ fn wheel(app: &mut App, canvas: acacia_core::Entity, ticks: usize, lines: f32) {
         app.world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(0.08);
         app.update();
     }
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.3);
     run_until_idle(app);
 }
@@ -216,7 +216,7 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
                 }
             })
             .unwrap();
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(0.016);
         app.update();
     }
@@ -255,7 +255,7 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
         run_until_idle(&mut app);
         push(30..40);
         for _ in 0..frames {
-            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+            acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(0.016);
             app.update();
         }

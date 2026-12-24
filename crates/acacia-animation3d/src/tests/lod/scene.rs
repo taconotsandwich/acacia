@@ -15,13 +15,14 @@ impl Scene {
         app.add_plugins(MinimalPlugins);
         app.add_resource(server);
         app.add_plugin(crate::AnimationRuntimePlugin);
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
+            .advance_seconds_before_schedule(0.125);
         let mut evaluate: Box<dyn System> = Box::new(animation_evaluate::<false>.into_system());
         evaluate.initialize(&mut app.world);
         Self { app, evaluate }
     }
 
-    pub(super) fn server(&mut self) -> &mut AssetServer {
+    pub(super) fn server(&mut self) -> acacia_ecs::MutRef<'_, AssetServer> {
         self.app.world.resource_mut::<AssetServer>()
     }
 

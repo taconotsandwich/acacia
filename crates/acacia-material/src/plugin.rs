@@ -90,7 +90,7 @@ impl Plugin for UnlitPlugin {
         // construction. A 3D renderer's shadow settings apply whenever the
         // renderers are assembled with it as the Camera3D default, or it is
         // applied in place of the live one.
-        crate::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+        crate::register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
         if app.world.get_resource::<CameraRenderers>().is_none() {
             app.add_resource(CameraRenderers::default());
         }
@@ -103,7 +103,7 @@ impl Plugin for UnlitPlugin {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.register_loader(MaterialLoader);
             server.register_loader(PbrMaterialLoader);
             server.register_loader(StylizedMaterialLoader);
@@ -122,7 +122,7 @@ impl Plugin for UnlitPlugin {
         install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.add_feature(Box::new(AcaciaSkinnedMeshDeformFeature));
         pipeline.add_feature(Box::new(AcaciaShadowFeature));
         // Every lit pass after it shades the lights its pixel's cluster lists.

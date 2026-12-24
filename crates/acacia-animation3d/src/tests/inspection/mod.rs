@@ -131,9 +131,9 @@ fn scene(inspected: bool) -> Scene {
         install_animation_inspection(&mut app);
     }
     let skeleton_id = AssetId::new();
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let skeleton = crate::test_assets::load(
-        server,
+        &mut server,
         skeleton_id,
         &Skeleton::new(
             vec!["root".into()],
@@ -142,9 +142,9 @@ fn scene(inspected: bool) -> Scene {
             vec![Mat4::IDENTITY],
         ),
     );
-    let idle = ramp(server, skeleton_id, 1.0, LoopMode::Loop);
-    let jump = ramp(server, skeleton_id, 0.5, LoopMode::Once);
-    let fall = ramp(server, skeleton_id, 1.0, LoopMode::Loop);
+    let idle = ramp(&mut server, skeleton_id, 1.0, LoopMode::Loop);
+    let jump = ramp(&mut server, skeleton_id, 0.5, LoopMode::Once);
+    let fall = ramp(&mut server, skeleton_id, 1.0, LoopMode::Loop);
     let compiled = compile_descriptor(&descriptor(skeleton_id, [idle, jump, fall])).unwrap();
     let graph = AssetId::new();
     let handle = Handle::new(graph);
@@ -168,7 +168,7 @@ fn scene(inspected: bool) -> Scene {
 impl Scene {
     fn tick(&mut self, count: usize) {
         for _ in 0..count {
-            acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
+            acacia_app::engine::TimeState::of_mut(&mut self.app.world.resource_mut::<Time>())
                 .advance_seconds_before_schedule(DT);
             self.app
                 .schedule

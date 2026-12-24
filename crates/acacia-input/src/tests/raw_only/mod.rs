@@ -215,7 +215,7 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
             value,
         });
     }
-    InputState::of_mut(app.world.resource_mut::<Input>()).add_provider(Box::new(provider));
+    InputState::of_mut(&mut app.world.resource_mut::<Input>()).add_provider(Box::new(provider));
     app.update();
     let input_res = app.world.resource::<Input>();
     let input = InputState::of(&input_res);

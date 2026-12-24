@@ -78,7 +78,7 @@ fn test_animation_evaluate_rebinds_graph_to_new_clip_without_carrying_state() {
         },
     );
 
-    acacia_app::engine::TimeState::of_mut(app.world
+    acacia_app::engine::TimeState::of_mut(&mut app.world
         .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.run_once();
@@ -100,7 +100,7 @@ fn test_animation_evaluate_rebinds_graph_to_new_clip_without_carrying_state() {
         animator.reset_graph_state();
     }
 
-    acacia_app::engine::TimeState::of_mut(app.world
+    acacia_app::engine::TimeState::of_mut(&mut app.world
         .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.update();

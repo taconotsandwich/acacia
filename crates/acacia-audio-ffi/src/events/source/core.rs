@@ -222,15 +222,13 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
         };
         resolved.placement = Some(D::placement(e));
         drop(component);
-        if let Err(error) = AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>()).observe_source_pose(
-            source_key::<D>(e),
-            position,
-            rotation,
-        ) {
+        if let Err(error) = AudioState::of_mut(&mut world.resource_mut::<acacia_audio_device::Audio>())
+            .observe_source_pose(source_key::<D>(e), position, rotation)
+        {
             return status_from_audio_error(error);
         }
 
-        match acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>())
+        match acacia_audio_device::AudioState::of_mut(&mut world.resource_mut::<acacia_audio_device::Audio>())
             .play(&clip, &resolved)
         {
             Ok(voice_id) => {
@@ -360,7 +358,8 @@ pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
             }
         };
 
-        let state = acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>());
+        let mut audio = world.resource_mut::<acacia_audio_device::Audio>();
+        let state = acacia_audio_device::AudioState::of_mut(&mut audio);
         for voice_id in voice_ids {
             if !should_update(state.voice_state(voice_id)) {
                 continue;
@@ -399,7 +398,8 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
         let mut stopped = Vec::new();
         let mut stop_error = None;
         {
-            let state = acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>());
+            let mut audio = world.resource_mut::<acacia_audio_device::Audio>();
+            let state = acacia_audio_device::AudioState::of_mut(&mut audio);
             for vid in &voice_ids {
                 if let Err(error) = state.stop(*vid, AudioFade::linear(fade_ms as f32 / 1_000.0)) {
                     stop_error = Some(error);

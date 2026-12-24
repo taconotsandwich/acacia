@@ -31,7 +31,7 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
             "acacia://editor/skeleton-preview/color/{index}"
         )))
     });
-    if let Some(store) = world.get_resource_mut::<MaterialStore>() {
+    if let Some(mut store) = world.get_resource_mut::<MaterialStore>() {
         for (material, color) in materials.iter().zip(COLORS) {
             store.insert(
                 *material,

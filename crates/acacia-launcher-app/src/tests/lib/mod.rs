@@ -69,7 +69,7 @@ fn the_launcher_takes_its_default_size_at_its_windows_scale_when_first_restored(
     });
     world.insert_resource(WindowCommands::default());
     let window = |world: &mut World, change: fn(&mut WindowState)| {
-        change(world.resource_mut::<WindowState>());
+        change(&mut world.resource_mut::<WindowState>());
         super::keep_window_sizes(world);
     };
 
@@ -127,7 +127,7 @@ fn the_launcher_takes_its_opening_size_only_when_restored_smaller() {
         world.insert_resource(WindowCommands::default());
         super::keep_window_sizes(&mut world);
         // What the user makes of the window later is not undone.
-        let window = world.resource_mut::<WindowState>();
+        let mut window = world.resource_mut::<WindowState>();
         [window.width, window.height] = [1440, 900];
         super::keep_window_sizes(&mut world);
         world.resource::<WindowCommands>().queue[1..].to_vec()

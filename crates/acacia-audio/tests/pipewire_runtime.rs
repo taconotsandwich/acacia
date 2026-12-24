@@ -100,7 +100,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     drop(capture);
 
     control(json!({"action": "create_sink", "name": "acacia_removable"}));
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .switch_output_device(Some(device), Some(AudioBackend::PipeWire))
         .unwrap();
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);

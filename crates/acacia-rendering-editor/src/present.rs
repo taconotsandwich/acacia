@@ -67,7 +67,7 @@ pub(crate) fn open(
             .get_resource::<Presenter>()
             .is_some_and(|presenter| presenter.drawn);
     if resized {
-        let textures = world
+        let mut textures = world
             .get_resource_mut::<TextureStore>()
             .ok_or_else(|| PlayError::backend("the play session has no texture store"))?;
         // Release the store's owner without destroying the texture: a frame
@@ -77,7 +77,7 @@ pub(crate) fn open(
         }
         let target = FrameTargetDescriptor::game_view(ring.width(), ring.height())
             .with_debug_readback()
-            .create(&gpu, textures);
+            .create(&gpu, &mut textures);
         world.insert_resource(target);
     }
     world.insert_resource(Presenter { ring, slots, drawn });

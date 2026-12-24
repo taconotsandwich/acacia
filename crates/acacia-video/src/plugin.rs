@@ -60,7 +60,7 @@ impl Plugin for VideoPlugin {
         if app.world.get_resource::<VideoLoaderRegistered>().is_none()
             && app.world.get_resource::<AssetServer>().is_some()
         {
-            let server = app
+            let mut server = app
                 .world
                 .get_resource_mut::<AssetServer>()
                 .expect("AssetServer present per the guard above");

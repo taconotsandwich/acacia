@@ -81,7 +81,7 @@ pub extern "C" fn acacia_runtime_texture_set_filter_mode(handle: u64, mode: u8) 
             }
         };
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
             let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_mut(h) {
                 Some(tex) => {
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_runtime_texture_set_wrap_mode(handle: u64, mode: u8) ->
             }
         };
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
             let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_mut(h) {
                 Some(tex) => {

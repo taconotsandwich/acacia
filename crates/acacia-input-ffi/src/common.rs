@@ -103,8 +103,8 @@ pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
     let mut queue = world
         .remove_resource::<acacia_events::EngineEventQueue>()
         .unwrap_or_default();
-    if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
-        InputState::of_mut(input).publish_pending_engine_events(&mut queue);
+    if let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() {
+        InputState::of_mut(&mut input).publish_pending_engine_events(&mut queue);
     }
     world.insert_resource(queue);
 }

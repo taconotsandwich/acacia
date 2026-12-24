@@ -24,7 +24,7 @@ impl App {
             self.process_lib_reloads();
         }
         if execution.updates()
-            && let Some(queue) = self.world.get_resource_mut::<acacia_events::EngineEventQueue>()
+            && let Some(mut queue) = self.world.get_resource_mut::<acacia_events::EngineEventQueue>()
         {
             queue.begin_frame();
         }

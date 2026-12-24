@@ -28,7 +28,8 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
         let game = game.borrow();
         game.with_world(|world| {
             let bus = world.resource::<acacia_audio::AudioMixer>().find_bus("Music").unwrap();
-            let state = acacia_audio::engine::AudioState::of_mut(world.resource_mut::<acacia_audio::Audio>());
+            let mut audio = world.resource_mut::<acacia_audio::Audio>();
+            let state = acacia_audio::engine::AudioState::of_mut(&mut audio);
             let banks = state.banks();
             let bank = banks.create("qualification").unwrap();
             let options = AudioBankLoadOptions {

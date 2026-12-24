@@ -17,17 +17,17 @@ pub fn install(app: &mut acacia_app::App) {
     let sizes = main_window_sizes(&app.world);
     window_sizes::track(&mut app.world, PRIMARY_WINDOW_ID, sizes);
     let (title, _) = document_chrome(&app.world);
-    if let Some(window) = app.world.get_resource_mut::<WindowState>() {
+    if let Some(mut window) = app.world.get_resource_mut::<WindowState>() {
         window.title = title.clone();
         window.theme = WindowTheme::Dark;
     }
-    if let Some(windows) = app.world.get_resource_mut::<Windows>()
+    if let Some(mut windows) = app.world.get_resource_mut::<Windows>()
         && let Some(primary) = windows.primary_mut()
     {
         primary.title = title;
         primary.theme = WindowTheme::Dark;
     }
-    let commands = app.world.resource_mut::<WindowCommands>();
+    let mut commands = app.world.resource_mut::<WindowCommands>();
     commands.set_theme_for(PRIMARY_WINDOW_ID, WindowTheme::Dark);
     commands.set_maximized_for(PRIMARY_WINDOW_ID, true);
     app.add_exclusive_system(Phase::LateUpdate, sync);
@@ -91,7 +91,7 @@ fn sync(world: &mut World) {
     if world.resource::<DocumentChrome>().current.as_ref() == Some(&current) {
         return;
     }
-    let commands = world.resource_mut::<WindowCommands>();
+    let mut commands = world.resource_mut::<WindowCommands>();
     commands.set_title(&current.0);
     commands.set_document_edited_for(PRIMARY_WINDOW_ID, current.1);
     world.resource_mut::<DocumentChrome>().current = Some(current);

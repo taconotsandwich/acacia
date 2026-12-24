@@ -225,7 +225,7 @@ pub(crate) fn publish_signal_events(world: &mut World) {
         .map_or_else(Default::default, |lifecycle| *lifecycle);
     let exit_requested = world.get_resource::<AppExit>().is_some_and(|exit| exit.is_requested());
     let signals = {
-        let Some(cursor) = world.get_resource_mut::<AppEventSignalCursor>() else {
+        let Some(mut cursor) = world.get_resource_mut::<AppEventSignalCursor>() else {
             return;
         };
         cursor.0.poll(focus, lifecycle, exit_requested)
@@ -239,7 +239,7 @@ pub(crate) fn publish_signal_events(world: &mut World) {
             ApplicationSignal::LowMemory => world.send_event(ApplicationLowMemoryEvent),
             ApplicationSignal::Quit => world.send_event(ApplicationQuitEvent),
         }
-        if let Some(queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
+        if let Some(mut queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
             use acacia_events::{EventDraft, EventId, EventPhase};
             let mut draft = match signal {
                 ApplicationSignal::FocusGained => EventDraft::new(EventId::APP_FOCUS_GAINED, EventPhase::Start),

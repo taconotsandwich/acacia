@@ -24,7 +24,7 @@ pub extern "C" fn acacia_runtime_texture_set_pixel(
             return StatusCode::InvalidArgument;
         }
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
             let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.set_pixel(h, x as u32, y as u32, r, g, b, a) {
                 StatusCode::Ok
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_set_pixels(handle: u64, data: *c
         };
 
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
             let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.set_pixels(h, data) {
                 StatusCode::Ok

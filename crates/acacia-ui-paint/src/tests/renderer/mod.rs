@@ -168,12 +168,12 @@ fn ui_features_resolve_identically_at_assembly_regardless_of_plugin_order() {
         world.insert_resource(AcaciaRenderer::new());
         if ui_first {
             insert_ui_features(&mut world, overlay_target);
-            let pipeline = world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = world.resource_mut::<AcaciaRenderer>();
             for &id in base_features {
                 pipeline.add_feature(Box::new(TestFeature { id }));
             }
         } else {
-            let pipeline = world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = world.resource_mut::<AcaciaRenderer>();
             for &id in base_features {
                 pipeline.add_feature(Box::new(TestFeature { id }));
             }
@@ -220,7 +220,7 @@ fn baseline_hook_preserves_live_ldr_and_camera2d_graph_output_targets() {
     world.insert_resource(AcaciaRenderer::new());
     insert_ui_features(&mut world, "ldr");
     {
-        let pipeline = world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = world.resource_mut::<AcaciaRenderer>();
         pipeline.add_feature(Box::new(TestFeature { id: "acacia::opaque" }));
         pipeline.add_feature(Box::new(TestFeature {
             id: "acacia::composite",

@@ -136,7 +136,7 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
-    let queue = InputQueue::install(InputState::of_mut(app.world.resource_mut::<Input>()));
+    let queue = InputQueue::install(InputState::of_mut(&mut app.world.resource_mut::<Input>()));
     let mut pending = PendingInput::default();
     pending.queue_key("Space", true);
     pending.apply_to(InputState::of(&app.world.resource::<Input>()), &queue);
@@ -164,7 +164,7 @@ fn registering_the_input_plugin_twice_keeps_one_poll_per_frame() {
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
     app.add_plugin(crate::InputPlugin);
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.125);
     app.update();
     let input_res = app.world.resource::<Input>();

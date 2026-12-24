@@ -506,7 +506,7 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     let entity = world.spawn();
     let root = ScriptSlot::new(GCHandle(1), entity_bits(entity), CallbackMask::NONE);
     let helper = ScriptSlot::new(GCHandle(2), entity_bits(entity), CallbackMask::NONE);
-    let scripts = world.resource_mut::<ManagedScriptStore>();
+    let mut scripts = world.resource_mut::<ManagedScriptStore>();
     scripts
         .insert(
             entity,

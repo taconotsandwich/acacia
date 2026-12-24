@@ -220,7 +220,7 @@ pub fn persist_tile_edits_system(world: &mut World) {
     if world.get_resource::<PersistWorkers>().is_none() {
         world.insert_resource(PersistWorkers::new());
     }
-    let workers = world.resource_mut::<PersistWorkers>();
+    let mut workers = world.resource_mut::<PersistWorkers>();
     workers.reap_finished();
     for job in jobs {
         let key = (job.tile_entity, job.coord);

@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
 /// GPU. Nothing is left behind when it fails.
 fn create(world: &mut World, image: &Texture, format: TextureFormat) -> Result<Handle<RuntimeTexture>, StatusCode> {
     let limits = super::texture_limits(world);
-    let reg = world.resource_mut::<RuntimeTextureRegistry>();
+    let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
     let handle = reg
         .create(image.width(), image.height(), format, &limits)
         .map_err(|error| {

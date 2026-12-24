@@ -185,7 +185,7 @@ fn part_meshes_give_box_none_its_bounds_and_mesh_none_its_triangles() {
     let mut app = app();
     let (cube, missing) = (AssetId::new(), AssetId::new());
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
         let bytes = encode_mesh(&cube_mesh()).unwrap();
         server.load_from_bytes::<Mesh>(cube, &bytes);

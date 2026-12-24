@@ -51,7 +51,7 @@ fn the_script_macro_registers_and_executes_typed_behavior_state() {
             .stage,
         1
     );
-    acacia_app::engine::TimeState::of_mut(world.get_resource_mut::<Time>().unwrap()).set_frame_count(1);
+    acacia_app::engine::TimeState::of_mut(&mut world.get_resource_mut::<Time>().unwrap()).set_frame_count(1);
     schedule.run_once(&mut world);
     assert_eq!(handle.status(), BehaviorStatus::Completed);
     assert_eq!(

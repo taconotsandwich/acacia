@@ -34,8 +34,8 @@ pub(super) fn serve_dialogs(world: &mut World) {
         return;
     }
     with_optional_resource::<WindowFileDialogs, _>(world, |world, mut dialogs| {
-        with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-            let mut stream = queue.map(UIActionSink::new);
+        with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             for (entity, input, dialog) in pending {
                 UIDocumentStore::with_instance_mut(world, entity, |world, state| {
                     let Some(dialogs) = dialogs.as_deref_mut() else {

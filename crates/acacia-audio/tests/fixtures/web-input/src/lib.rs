@@ -175,7 +175,7 @@ pub fn pause_mixer(paused: bool) {
 pub fn watch_devices(enabled: bool) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        let devices = session.app.world.resource_mut::<AudioDevices>();
+        let mut devices = session.app.world.resource_mut::<AudioDevices>();
         if enabled {
             devices
                 .watch(std::time::Duration::from_millis(100))
@@ -346,7 +346,7 @@ pub fn status() -> String {
 pub fn switch_output_device(device: Option<String>) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        acacia_audio::engine::AudioState::of_mut(session.app.world.resource_mut::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of_mut(&mut session.app.world.resource_mut::<acacia_audio::Audio>())
             .switch_output_device(device.as_deref(), None)
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })
@@ -378,7 +378,7 @@ pub fn replace_runtime() {
 pub fn set_master_volume(volume: f32) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        acacia_audio::engine::AudioState::of_mut(session.app.world.resource_mut::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of_mut(&mut session.app.world.resource_mut::<acacia_audio::Audio>())
             .set_master_volume(volume)
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })
@@ -396,7 +396,7 @@ pub fn start_output_tone() -> Result<(), JsValue> {
             })
             .collect();
         let clip = acacia_audio::AudioClip::buffered(samples.into(), rate, 2, u64::from(rate), 1.0);
-        acacia_audio::engine::AudioState::of_mut(session
+        acacia_audio::engine::AudioState::of_mut(&mut session
             .app
             .world.resource_mut::<acacia_audio::Audio>())
             .play(

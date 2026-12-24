@@ -216,9 +216,9 @@ pub(super) fn poll_native_results(world: &mut World) {
     if !world.resources().contains::<acacia_window::WindowMenus>() || !world.resources().contains::<UIDocumentStore>() {
         return;
     }
-    world.resource_scope::<acacia_window::WindowMenus, _>(|world, menus| {
-        with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-            let mut stream = queue.map(UIActionSink::new);
+    world.resource_scope::<acacia_window::WindowMenus, _>(|world, mut menus| {
+        with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             for (entity, select, window, id) in pending {
                 UIDocumentStore::with_instance_mut(world, entity, |world, state| {
                     let result = menus.take_context_result(window, id);

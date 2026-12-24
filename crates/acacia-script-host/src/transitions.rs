@@ -137,7 +137,7 @@ pub(crate) fn settle(
     transitions: ColumnTransitions<'_>,
 ) -> Option<bool> {
     let effective = is_effective(world, entity, cid);
-    let states = states_mut(world);
+    let mut states = states_mut(world);
     if states.is_lifecycle_active(entity, cid) == effective {
         return None;
     }

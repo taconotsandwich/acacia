@@ -203,9 +203,9 @@ fn world(
 
 fn dispatch(world: &mut World, canvas: Entity, node: Entity) -> UIDispatchOutcome {
     world
-        .resource_scope::<EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<EngineEventQueue, _>(|world, mut queue| {
             let store = world.resource::<crate::UIDocumentStore>();
-            let mut sink = crate::UIActionSink::new(queue);
+            let mut sink = crate::UIActionSink::new(&mut queue);
             assert!(sink.push_node(
                 world,
                 store.get(canvas).unwrap(),

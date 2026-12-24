@@ -35,7 +35,7 @@ impl AcaciaApp {
     pub(super) fn activate_native_menu(&mut self, event: muda::MenuEvent) {
         if let Some((window, request, command)) = self.native_menu.context_actions.get(&event.id).cloned() {
             if self.windows.contains_key(&window)
-                && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+                && let Some(mut menus) = self.app.world.get_resource_mut::<WindowMenus>()
                 && menus.finish_context(window, request, Ok(Some(command)))
             {
                 self.request_event_update();
@@ -47,7 +47,7 @@ impl AcaciaApp {
         };
         let text_focused = self.window_text_input_enabled(window);
         if self.windows.contains_key(&window)
-            && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+            && let Some(mut menus) = self.app.world.get_resource_mut::<WindowMenus>()
             && menus.activate(window, &command, text_focused)
         {
             self.request_event_update();
@@ -72,7 +72,7 @@ pub(super) fn route_menu_shortcuts_in_world(world: &mut World) {
             })
             .collect()
     };
-    if let Some(menus) = world.get_resource_mut::<WindowMenus>() {
+    if let Some(mut menus) = world.get_resource_mut::<WindowMenus>() {
         for (input, text_focused) in inputs {
             menus.route_shortcut(&input, text_focused, false);
         }

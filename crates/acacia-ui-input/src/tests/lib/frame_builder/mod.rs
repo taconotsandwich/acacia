@@ -156,7 +156,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     let mut run_click = |dt_ms: u64, pos: [f32; 2]| -> u32 {
         for buttons in [&["LeftButton"][..], &[]] {
-            acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
+            acacia_app::engine::TimeState::of_mut(&mut world.resource_mut::<acacia_app::Time>())
                 .advance_before_schedule(std::time::Duration::from_millis(dt_ms));
             world.resource_mut::<WindowInputFrames>().begin_frame();
             world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -303,7 +303,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
 
     let settle = |world: &mut World| -> Vec<CursorIcon> {
         let cmds = std::mem::take(&mut world.resource_mut::<WindowCommands>().queue);
-        let state = world.resource_mut::<WindowState>();
+        let mut state = world.resource_mut::<WindowState>();
         let mut icons = Vec::new();
         for cmd in &cmds {
             state.record_pointer_command(cmd);

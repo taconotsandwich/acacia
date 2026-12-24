@@ -256,10 +256,10 @@ pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Re
 }
 
 pub(super) fn remove_managed_play_resources(world: &mut acacia_ecs::World) {
-    if let Some(script_types) = world.get_resource_mut::<acacia_scripting_core::ScriptTypeMap>() {
+    if let Some(mut script_types) = world.get_resource_mut::<acacia_scripting_core::ScriptTypeMap>() {
         script_types.abort_registration_set();
     }
-    if let Some(lifecycle) = world.get_resource_mut::<acacia_scripting_core::ManagedLifecycleRegistry>() {
+    if let Some(mut lifecycle) = world.get_resource_mut::<acacia_scripting_core::ManagedLifecycleRegistry>() {
         lifecycle.abort_registration_set();
     }
     world.insert_resource(acacia_script_cs::ScriptDispatcher::new());

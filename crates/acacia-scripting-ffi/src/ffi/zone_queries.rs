@@ -87,7 +87,7 @@ fn with_query_host(call: impl FnOnce(&mut World, &mut ZoneQueryHost) -> Result<(
             world.insert_resource(ZoneQueryHost::default());
         }
         world
-            .resource_scope::<ZoneQueryHost, _>(|world, host| call(world, host))
+            .resource_scope::<ZoneQueryHost, _>(|world, mut host| call(world, &mut host))
             .expect("zone query host just inserted")
     })
     .unwrap_or_else(|| {

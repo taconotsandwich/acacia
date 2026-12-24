@@ -351,7 +351,7 @@ mod ecs_listeners {
 
         /// Borrow [`EventListeners`] mutably, inserting a default store and
         /// registering its despawn cleanup observer on first use.
-        pub fn ensure_mut(world: &mut World) -> &mut Self {
+        pub fn ensure_mut(world: &mut World) -> acacia_ecs::MutRef<'_, Self> {
             install_entity_listener_cleanup(world);
             world.resource_mut::<Self>()
         }
@@ -436,7 +436,7 @@ mod ecs_listeners {
         }
         world.resource_mut::<EventListeners>().cleanup_installed = true;
         world.register_despawn_observer(|world, entity| {
-            if let Some(listeners) = world.get_resource_mut::<EventListeners>() {
+            if let Some(mut listeners) = world.get_resource_mut::<EventListeners>() {
                 listeners.remove_entity(entity);
             }
         });
@@ -487,7 +487,7 @@ mod ecs_listeners {
                 }
                 let live = world
                     .get_resource_mut::<EventListeners>()
-                    .is_some_and(|listeners| listeners.slots.take_if_live(node, id, options.once));
+                    .is_some_and(|mut listeners| listeners.slots.take_if_live(node, id, options.once));
                 if !live {
                     continue;
                 }

@@ -383,7 +383,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     let _ticker = author(&mut app, TICKER, &[]);
     run_native_boot_attach(&mut app).expect("boot attach should succeed");
 
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(FIRST);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(FIRST);
     app.run_once();
 
     let time = app.world.resource::<Time>();
@@ -412,7 +412,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     );
     drop(time);
 
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(SECOND);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_before_schedule(SECOND);
     app.update();
 
     let time = app.world.resource::<Time>();

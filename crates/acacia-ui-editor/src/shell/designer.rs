@@ -73,7 +73,7 @@ fn sync_designer_canvas(world: &mut World) {
         return;
     };
 
-    let mut mount = std::mem::take(world.resource_mut::<UIDesignerMount>());
+    let mut mount = std::mem::take(&mut *world.resource_mut::<UIDesignerMount>());
     let mut dirty = false;
 
     if !request.active || request.document_path.is_empty() || request.canvas_host.is_none() {
@@ -87,7 +87,7 @@ fn sync_designer_canvas(world: &mut World) {
         mount.watched_css.clear();
         mount.stylesheets_applied = false;
         mount.last_error = None;
-        if let Some(surfaces) = world.get_resource_mut::<EditorSurfaces>() {
+        if let Some(mut surfaces) = world.get_resource_mut::<EditorSurfaces>() {
             let snap = &mut surfaces.ui_designer.snapshot;
             if snap.mounted_canvas.is_some()
                 || !snap.elements.is_empty()
@@ -205,7 +205,7 @@ fn sync_designer_canvas(world: &mut World) {
         }
 
         if !mount.stylesheets_applied {
-            let store = world.resource_mut::<UIDocumentStore>();
+            let mut store = world.resource_mut::<UIDocumentStore>();
             if let Some(state) = store.get_mut(canvas).filter(|state| mount.shows_presented(state)) {
                 if !mount.external_stylesheets.is_empty() {
                     attach_external_stylesheets(state, &mount.external_stylesheets);
@@ -236,7 +236,7 @@ fn sync_designer_canvas(world: &mut World) {
         ))
     });
 
-    if let Some(surfaces) = world.get_resource_mut::<EditorSurfaces>() {
+    if let Some(mut surfaces) = world.get_resource_mut::<EditorSurfaces>() {
         let snap = &mut surfaces.ui_designer.snapshot;
         let next_canvas = extracted.as_ref().map(|(c, _)| *c).or(mount.canvas);
         let next_elements = extracted.as_ref().map(|(_, els)| els.as_slice()).unwrap_or(&[]);
@@ -290,7 +290,7 @@ fn present_preview_document(
         component.set_reference_resolution(reference_resolution);
         let loaded_doc = handle.get().expect("the handle was loaded above");
         let replaced = world
-            .resource_scope::<UIDocumentStore, _>(|world, store| match store.get_mut(canvas) {
+            .resource_scope::<UIDocumentStore, _>(|world, mut store| match store.get_mut(canvas) {
                 Some(state) if switched => Some(state.document_instance()),
                 Some(state) => {
                     replace_canvas_state_document(world, state, &loaded_doc);

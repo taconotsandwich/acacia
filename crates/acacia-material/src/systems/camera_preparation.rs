@@ -20,7 +20,7 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
         job.is_none_or(|job| job.is_main),
         world.get_resource::<acacia_render3d::CaptureCamera3D>().is_some(),
     );
-    if !is_main_view && let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
+    if !is_main_view && let Some(mut batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
         batches.clear();
     }
     if world.get_resource::<GpuDevice>().is_none() {
@@ -57,7 +57,7 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
             job.camera.culling_mask().value(),
             job.transform.position(),
         );
-    } else if let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
+    } else if let Some(mut batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
         batches.clear();
     }
     let _ = flush_camera_uploads_for_job(world);

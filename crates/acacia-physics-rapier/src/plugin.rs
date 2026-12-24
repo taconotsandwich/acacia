@@ -29,7 +29,7 @@ pub fn with_node_registry_or_insert<R: Resource + Default>(
     if app.world.get_resource::<R>().is_none() {
         app.world.insert_resource(R::default());
     }
-    let registry = app.world.get_resource_mut::<R>().ok_or(err)?;
-    register(registry);
+    let mut registry = app.world.get_resource_mut::<R>().ok_or(err)?;
+    register(&mut registry);
     Ok(())
 }

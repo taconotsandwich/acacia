@@ -20,7 +20,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// what a touchscreen backend reports -- never the cursor's record.
 fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressure: f32) {
     let pointer = acacia_window::PointerId(slot);
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
@@ -136,7 +136,7 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
     // A single-pointer route follows the cursor when the window has one.
     drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
     {
-        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [8.0, 8.0], &["LeftButton"]);
     }
     step_ui_input(&mut world);

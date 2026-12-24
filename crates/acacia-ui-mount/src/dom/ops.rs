@@ -29,8 +29,8 @@ use crate::{MountedUIInstance, UIDocumentStore};
 
 pub fn with_action_sink<R>(world: &mut World, f: impl FnOnce(&mut World, Option<&mut UIActionSink<'_>>) -> R) -> R {
     let mut f = Some(f);
-    if let Some(result) = world.resource_scope::<EngineEventQueue, _>(|world, queue| {
-        let mut stream = UIActionSink::new(queue);
+    if let Some(result) = world.resource_scope::<EngineEventQueue, _>(|world, mut queue| {
+        let mut stream = UIActionSink::new(&mut queue);
         f.take().expect("closure runs once")(world, Some(&mut stream))
     }) {
         result

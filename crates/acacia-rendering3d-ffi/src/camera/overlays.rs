@@ -41,7 +41,7 @@ fn validate_overlay_camera(world: &acacia_ecs::World, entity: acacia_core::Entit
     Ok(())
 }
 
-fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::CameraOverlayStack {
+fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> acacia_ecs::MutRef<'_, acacia_render3d::CameraOverlayStack> {
     if world.get_resource::<acacia_render3d::CameraOverlayStack>().is_none() {
         world.insert_resource(acacia_render3d::CameraOverlayStack::default());
     }

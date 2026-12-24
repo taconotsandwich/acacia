@@ -48,7 +48,7 @@ pub fn parallax_offset_system(world: &mut World) {
 pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
     let mut targets = world
         .get_resource_mut::<ParallaxOffsetScratch>()
-        .map_or_else(Vec::new, |scratch| std::mem::take(&mut scratch.targets));
+        .map_or_else(Vec::new, |mut scratch| std::mem::take(&mut scratch.targets));
     targets.clear();
     // An offset that already holds these bits is left alone, so a layer under
     // a still camera does not read as changed.
@@ -61,7 +61,7 @@ pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
     for (entity, offset) in targets.drain(..) {
         world.add_component(entity, ParallaxOffset(offset));
     }
-    if let Some(scratch) = world.get_resource_mut::<ParallaxOffsetScratch>() {
+    if let Some(mut scratch) = world.get_resource_mut::<ParallaxOffsetScratch>() {
         scratch.targets = targets;
     }
 }

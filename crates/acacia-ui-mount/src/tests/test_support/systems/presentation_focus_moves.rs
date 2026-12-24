@@ -12,8 +12,8 @@ pub fn move_focus(
     with_canvas_mut(world, canvas, |world, state| {
         crate::systems::layout::with_optional_resource::<acacia_events::EngineEventQueue, _>(
             world,
-            |world, stream_queue| {
-                let mut stream = stream_queue.map(crate::action_events::UIActionSink::new);
+            |world, mut stream_queue| {
+                let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
                 crate::move_presentation_focus(world, state, stream.as_mut(), canvas, direction)
             },
         )

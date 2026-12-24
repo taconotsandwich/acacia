@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_animation_set_streaming_budget(seconds: f32, seg
             StatusCode::Ok
         } else {
             with_world_mut(|world| {
-                let Some(budget) = world.get_resource_mut::<ClipStreamingBudget>() else {
+                let Some(mut budget) = world.get_resource_mut::<ClipStreamingBudget>() else {
                     return unavailable();
                 };
                 *budget = value;
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: 
             StatusCode::Ok
         } else {
             with_world_mut(|world| {
-                let Some(cadence) = world.get_resource_mut::<AnimationEvaluationCadence>() else {
+                let Some(mut cadence) = world.get_resource_mut::<AnimationEvaluationCadence>() else {
                     return unavailable();
                 };
                 cadence.frame_intervals = values.to_vec();

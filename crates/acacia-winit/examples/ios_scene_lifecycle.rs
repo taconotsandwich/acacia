@@ -64,7 +64,7 @@ mod probe {
         };
         world.resource_mut::<Probe>().taps += taps;
         if lost_focus {
-            let probe = world.resource_mut::<Probe>();
+            let mut probe = world.resource_mut::<Probe>();
             probe.resumptions += 1;
             record(format_args!(
                 "IOS_SCENE_PROBE resumed={} frames={} focused={focused} taps={}",
@@ -123,7 +123,7 @@ mod probe {
             gpu.submit(encoder.finish()).unwrap();
             size
         };
-        let probe = world.resource_mut::<Probe>();
+        let mut probe = world.resource_mut::<Probe>();
         probe.frames += 1;
         if probe.size != size || probe.frames.is_multiple_of(60) {
             probe.size = size;

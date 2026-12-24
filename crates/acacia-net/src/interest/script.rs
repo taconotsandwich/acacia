@@ -15,7 +15,9 @@ pub(crate) fn require_authority(bridge: &ReplicationBridgeSession) -> Result<(),
     }
 }
 
-pub(crate) fn world_interest_tracker(world: &mut World) -> Result<&mut InterestTracker, InterestError> {
+pub(crate) fn world_interest_tracker(
+    world: &mut World,
+) -> Result<acacia_ecs::MutRef<'_, InterestTracker>, InterestError> {
     let (generation, peers) = {
         let bridge = world
             .get_resource::<ReplicationBridgeSession>()
@@ -23,7 +25,7 @@ pub(crate) fn world_interest_tracker(world: &mut World) -> Result<&mut InterestT
         require_authority(&bridge)?;
         (bridge.status().generation, bridge.peers())
     };
-    let tracker = world
+    let mut tracker = world
         .get_resource_mut::<InterestTracker>()
         .ok_or(InterestError::Unavailable)?;
     tracker.synchronize_peers(generation, &peers);
@@ -60,31 +62,31 @@ pub trait NetworkInterest {
 impl NetworkInterest for World {
     fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|tracker| tracker.set_view(client, Some((origin, radius))))
+            .and_then(|mut tracker| tracker.set_view(client, Some((origin, radius))))
             .map_err(InterestError::into_net_error)
     }
 
     fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|tracker| tracker.set_explicit(client))
+            .and_then(|mut tracker| tracker.set_explicit(client))
             .map_err(InterestError::into_net_error)
     }
 
     fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|tracker| tracker.track(entity, position, visibility))
+            .and_then(|mut tracker| tracker.track(entity, position, visibility))
             .map_err(InterestError::into_net_error)
     }
 
     fn untrack(&mut self, entity: Entity) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .map(|tracker| tracker.untrack(entity))
+            .map(|mut tracker| tracker.untrack(entity))
             .map_err(InterestError::into_net_error)
     }
 
     fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|tracker| tracker.subscribe(client, entity, subscribed))
+            .and_then(|mut tracker| tracker.subscribe(client, entity, subscribed))
             .map_err(InterestError::into_net_error)
     }
 }

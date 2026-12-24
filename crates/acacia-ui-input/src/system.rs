@@ -13,8 +13,8 @@ use super::*;
 /// Ensures `Input` has the default `"UI"` action map installed before
 /// `input_poll` runs. Scheduled by `UIPlugin` in `WINDOW_INPUT_FEED_SET`.
 pub fn ensure_ui_actions_enabled(world: &mut World) {
-    if let Some(input) = world.get_resource_mut::<Input>() {
-        InputState::of_mut(input).enable_ui_actions();
+    if let Some(mut input) = world.get_resource_mut::<Input>() {
+        InputState::of_mut(&mut input).enable_ui_actions();
     }
 }
 
@@ -45,7 +45,7 @@ pub fn ui_input_system(world: &mut World) {
     let frames = build_window_frames(world);
     let pending_text_edits: Vec<(WindowId, UITextEditCommand)> = world
         .get_resource_mut::<UITextEditQueue>()
-        .map(|queue| queue.drain().collect())
+        .map(|mut queue| queue.drain().collect())
         .unwrap_or_default();
 
     let order = acacia_ui_mount::systems::mount::routing_order(world);
@@ -104,7 +104,7 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     let active_windows: Vec<WindowId> = order.iter().map(|(window, _)| *window).collect();
-    if let Some(cursors) = world.get_resource_mut::<window::UIReportedCursors>() {
+    if let Some(mut cursors) = world.get_resource_mut::<window::UIReportedCursors>() {
         cursors.retain_windows(&active_windows);
         for answer in &answers {
             cursors.set(answer.window, answer.owns_pointer, answer.cursor_request.clone());
@@ -136,7 +136,7 @@ pub fn publish_ui_context_claims(world: &mut World) {
 
 fn flush_forgotten_gesture_nodes(world: &mut World) {
     let mut forgotten: Vec<(u64, Vec<u32>)> = Vec::new();
-    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
+    if let Some(mut store) = world.get_resource_mut::<UIDocumentStore>() {
         for (&entity, state) in store.iter_mut() {
             if !state.forgotten_gesture_nodes.is_empty() {
                 let nodes = std::mem::take(&mut state.forgotten_gesture_nodes)
@@ -156,7 +156,7 @@ fn flush_forgotten_gesture_nodes(world: &mut World) {
                 rec.forget_nodes(key, &nodes);
             }
         }
-    } else if let Some(fallback) = world.get_resource_mut::<FallbackUIInputState>() {
+    } else if let Some(mut fallback) = world.get_resource_mut::<FallbackUIInputState>() {
         for (key, nodes) in forgotten {
             fallback.gestures.forget_nodes(key, &nodes);
         }
@@ -172,8 +172,8 @@ fn apply_claims_and_cursors(world: &mut World, claims: &[UIWindowContextClaim]) 
     };
     let state = InputState::of_mut(&mut input);
     state.apply_ui_context_claims(claims);
-    if let Some(cursor) = world.get_resource_mut::<acacia_input::CursorState>() {
-        state.resolve_window_cursors(cursor, custom_images);
+    if let Some(mut cursor) = world.get_resource_mut::<acacia_input::CursorState>() {
+        state.resolve_window_cursors(&mut cursor, custom_images);
     }
     world.insert_resource(input);
 }
@@ -235,8 +235,10 @@ fn apply_pending_text_edits(
     if !world.resources().contains::<UIDocumentStore>() {
         return;
     }
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+        let mut stream = queue
+            .as_deref_mut()
+            .map(acacia_ui_mount::action_events::UIActionSink::new);
         with_optional_resource::<acacia_window::WindowInputFrames, _>(world, |world, mut input_frames| {
             with_optional_resource::<acacia_window::WindowCommands, _>(world, |world, mut window_commands| {
                 for &(window_id, command) in edits {

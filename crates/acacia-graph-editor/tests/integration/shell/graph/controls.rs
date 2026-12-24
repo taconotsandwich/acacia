@@ -323,12 +323,8 @@ fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, dragged, true);
     let original_height = {
-        let frame = app
-            .world
-            .resource_mut::<acacia_editor_ui::dock::EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
+        let mut editor_dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         let leaf = frame
             .leaves
             .iter_mut()

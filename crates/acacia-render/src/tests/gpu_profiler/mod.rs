@@ -271,8 +271,8 @@ fn configured_setup_is_opt_in_and_preserves_pending_frames_across_toggles() {
 
     prepare_gpu_profiler(&mut world, &fixture.gpu, true);
     let allocated = fixture.raw.state().queries.len();
-    let profiler = world.resource_mut::<GpuProfiler>();
-    let (submission, _) = record(&fixture, profiler, Some(42), &["pending"]);
+    let mut profiler = world.resource_mut::<GpuProfiler>();
+    let (submission, _) = record(&fixture, &mut profiler, Some(42), &["pending"]);
     for enabled in [false, true, true] {
         prepare_gpu_profiler(&mut world, &fixture.gpu, enabled);
         assert_eq!(fixture.raw.state().queries.len(), allocated);
@@ -290,7 +290,7 @@ fn configured_setup_preserves_a_manually_inserted_collector() {
     world.insert_resource(profiler);
     let allocated = fixture.raw.state().queries.len();
     prepare_gpu_profiler(&mut world, &fixture.gpu, true);
-    let profiler = world.resource_mut::<GpuProfiler>();
+    let mut profiler = world.resource_mut::<GpuProfiler>();
     assert_eq!(profiler.begin_frame(Some(1)).unwrap().pool().capacity(), 7);
     assert_eq!(fixture.raw.state().queries.len(), allocated);
     fixture.assert_no_blocking_calls();

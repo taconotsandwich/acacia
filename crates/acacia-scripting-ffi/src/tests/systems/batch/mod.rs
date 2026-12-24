@@ -43,7 +43,7 @@ fn marking_started_skips_same_key_replacement_attachment() {
 
     let replacement_slot = ScriptSlot::new(GCHandle(22), entity_bits, mask);
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    let store = world.resource_mut::<ManagedScriptStore>();
+    let mut store = world.resource_mut::<ManagedScriptStore>();
     store.remove(entity, script_type_id).unwrap();
     store
         .insert(
@@ -133,7 +133,7 @@ fn update_batch_entries_carry_the_fixed_field_blob() {
 
     // A replacement attachment carries its own slot, never the freed one.
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    let store = world.resource_mut::<ManagedScriptStore>();
+    let mut store = world.resource_mut::<ManagedScriptStore>();
     store.remove(entity, script_type_id).unwrap();
     store
         .insert(

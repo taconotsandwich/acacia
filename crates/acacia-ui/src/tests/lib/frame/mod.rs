@@ -80,7 +80,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     let placement = world.spawn();
     world.add_component(placement, WorldTransform3D::identity());
     {
-        let store = world.resource_mut::<UIDocumentStore>();
+        let mut store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         state.world_placement = Some(placement);
         state.world_size = [2.0, 1.0];

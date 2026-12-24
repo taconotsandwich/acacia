@@ -14,7 +14,7 @@ fn an_open_modal_rejects_a_queued_inspector_commit() {
         match kind {
             "native" => app.world.resource_mut::<EditorPlatform>().dialog_open = true,
             _ => {
-                let platform = app.world.resource_mut::<EditorPlatform>();
+                let mut platform = app.world.resource_mut::<EditorPlatform>();
                 platform.new_project.begin(None, std::env::temp_dir());
                 platform.project_window = Some(0);
             }

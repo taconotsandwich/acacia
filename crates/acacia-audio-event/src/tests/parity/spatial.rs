@@ -117,7 +117,8 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
         placement: Some(AudioPlacement::At3D(position)),
         ..Default::default()
     };
-    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let audio = AudioState::of_mut(&mut audio);
     audio.play(&clip, &options).unwrap()
 }
 

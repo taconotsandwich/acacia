@@ -221,7 +221,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         passes: 1,
         ..ValidationStats::default()
     };
-    let mut scratch = world.resources_mut().remove::<ValidationScratch>().unwrap_or_default();
+    let mut scratch = world.remove_resource::<ValidationScratch>().unwrap_or_default();
 
     // Step 1: collect (entity, owner) tuples up front. We cannot iterate
     // components AND mutate them in the same borrow, so we snapshot
@@ -268,7 +268,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     // validations, then put the original baseline back. (The `World`'s
     // resources are not `Sync` in a way that lets us hold both at once
     // through a borrow checker.)
-    let baseline = world.resources_mut().remove::<ValidationBaseline>().unwrap_or_default();
+    let baseline = world.remove_resource::<ValidationBaseline>().unwrap_or_default();
     for (entity, owner) in scratch.owned.iter().copied() {
         let ctx = ValidatorContext {
             dt,
@@ -289,17 +289,17 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
             }
         }
     }
-    world.resources_mut().insert(baseline);
+    world.insert_resource(baseline);
     finish_validation_pass(world, scratch, pass_stats);
 }
 
 fn finish_validation_pass(world: &mut World, scratch: ValidationScratch, pass_stats: ValidationStats) {
-    world.resources_mut().insert(scratch);
+    world.insert_resource(scratch);
     merge_validation_stats(world, pass_stats);
 }
 
 fn merge_validation_stats(world: &mut World, delta: ValidationStats) {
-    if let Some(stats) = world.get_resource_mut::<ValidationStats>() {
+    if let Some(mut stats) = world.get_resource_mut::<ValidationStats>() {
         stats.passes += delta.passes;
         stats.owned_entities_seen += delta.owned_entities_seen;
         stats.validator_invocations += delta.validator_invocations;

@@ -94,12 +94,12 @@ fn make_test_app() -> App {
 }
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), mesh);
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
-    let cfg = app.world.resource_mut::<NavDebugConfig>();
+    let mut cfg = app.world.resource_mut::<NavDebugConfig>();
     cfg.enabled = true;
     cfg.flags = flags;
 }
@@ -116,7 +116,7 @@ fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_c
 
 fn tick(app: &mut App) {
     {
-        let fs = app.world.resource_mut::<FixedTimestep>();
+        let mut fs = app.world.resource_mut::<FixedTimestep>();
         fs.accumulator = FIXED_DT;
         fs.delta_secs = FIXED_DT;
     }

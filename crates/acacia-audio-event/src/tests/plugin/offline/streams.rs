@@ -88,7 +88,7 @@ fn manual_encoded_streams_match_buffered_pcm_with_a_ring_smaller_than_a_block() 
         let mut expected: Option<Vec<f32>> = None;
         for clip in clips(rate, 8192) {
             let mut app = app();
-            AudioState::of_mut(app.world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
                 .play(
                     &clip,
                     &AudioPlayOptions {
@@ -113,7 +113,7 @@ fn manual_stream_seek_loop_and_key_off_match_buffered_playback() {
     let mut expected: Option<Vec<Vec<f32>>> = None;
     for clip in clips(48_000, 8192) {
         let mut app = app();
-        let id = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        let id = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -124,7 +124,7 @@ fn manual_stream_seek_loop_and_key_off_match_buffered_playback() {
             )
             .unwrap();
         let mut output = vec![render(&app, 9001)];
-        AudioState::of_mut(app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .seek(id, 0.03)
             .unwrap();
         output.push(render(&app, 2345));
@@ -148,7 +148,7 @@ fn manual_stream_live_loop_edits_do_not_depend_on_ring_size() {
     let mut expected: Option<Vec<f32>> = None;
     for ring_ms in [200, 1] {
         let mut app = app_with_ring(ring_ms);
-        let id = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        let id = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -159,7 +159,7 @@ fn manual_stream_live_loop_edits_do_not_depend_on_ring_size() {
             )
             .unwrap();
         let mut output = render(&app, 9001);
-        AudioState::of_mut(app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .set_loop_region(id, Some(512..4096))
             .unwrap();
         output.extend(render(&app, 6789));
@@ -180,7 +180,7 @@ fn manual_encoded_reads_replay_with_a_small_ring_and_larger_decoded_buffer() {
         .capture_commands(Default::default())
         .unwrap();
     let clip = clips(48_000, 4096)[1].clone();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     let output = render(&app, 5000);
@@ -206,7 +206,7 @@ fn manual_encoded_event_layers_start_together_without_a_worker_tick() {
     let mut expected: Option<Vec<f32>> = None;
     for clip in &clips {
         let mut app = app();
-        let (_, gate) = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        let (_, gate) = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play_event_group(
                 &[(clip, AudioPlayOptions::default()), (clip, AudioPlayOptions::default())],
                 false,
@@ -228,7 +228,7 @@ fn manual_encoded_short_clip_finishes_without_a_priming_delay() {
     let mut expected: Option<Vec<f32>> = None;
     for clip in clips(48_000, 7) {
         let mut app = app();
-        AudioState::of_mut(app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(&clip, &AudioPlayOptions::default())
             .unwrap();
         let output = render(&app, 128);
@@ -254,7 +254,7 @@ fn manual_render_rejects_bad_encoded_input_without_waiting_forever() {
         100,
         0.01,
     );
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     assert!(render(&app, 1024).iter().all(|sample| *sample == 0.0));

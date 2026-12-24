@@ -9,7 +9,7 @@ fn wheel_in(
     unit: acacia_window::WindowWheelUnit,
     delta: [f32; 2],
 ) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, &[]);
     frames.drive_wheel(

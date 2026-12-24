@@ -49,7 +49,7 @@ fn reload_clip(world: &mut World, id: &VideoSurfaceId, handle: &acacia_loader::H
 /// Forget what has been reported so far, so a test reads only the events its
 /// reload produced.
 fn clear_events(world: &mut World) {
-    let state = world.resource_mut::<VideoState>();
+    let mut state = world.resource_mut::<VideoState>();
     let count = state.events.len();
     state.events.drain_front(count);
 }

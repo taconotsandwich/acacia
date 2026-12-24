@@ -174,8 +174,8 @@ impl Zone for Zone2D {
 pub(crate) fn install(world: &mut World) {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Zone2D>("Zone2D");
-    if let Some(registry) = world.get_resource_mut::<NodeComponentRegistry>() {
-        register(registry);
+    if let Some(mut registry) = world.get_resource_mut::<NodeComponentRegistry>() {
+        register(&mut registry);
     }
 }
 

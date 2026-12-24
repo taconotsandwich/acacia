@@ -54,7 +54,7 @@ fn build_app(gpu: &GpuDevice) -> (App, acacia_loader::Handle<Mesh>) {
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(acacia_rhi::TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
 
     let cube = acacia_shader_test_support::loaded(acacia_mesh::primitives::cube_mesh());
@@ -838,7 +838,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     }
 
     let (saved_point_mv, saved_spot_mv) = {
-        let pipe = app.world.resource_mut::<ShadowDepthPipelineRes>();
+        let mut pipe = app.world.resource_mut::<ShadowDepthPipelineRes>();
         (pipe.point_cube_pipeline.take(), pipe.spot_pipeline.take())
     };
     let mut layer_keys = Vec::new();
@@ -851,7 +851,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     }
     verify_cull_keys(&mut app, true, layer_keys);
     {
-        let pipe = app.world.resource_mut::<ShadowDepthPipelineRes>();
+        let mut pipe = app.world.resource_mut::<ShadowDepthPipelineRes>();
         pipe.point_cube_pipeline = saved_point_mv;
         pipe.spot_pipeline = saved_spot_mv;
     }

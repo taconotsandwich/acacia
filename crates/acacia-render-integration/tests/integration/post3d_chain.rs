@@ -77,9 +77,9 @@ fn baseline_3d_world() -> World {
     pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     world.insert_resource(pipeline);
 
-    let registry = RenderFeatureConstructorRegistry::ensure_in(&mut world);
-    acacia_post::register_authored_feature_constructors(registry);
-    acacia_ui_paint::register_authored_feature_constructors(registry);
+    let mut registry = RenderFeatureConstructorRegistry::ensure_in(&mut world);
+    acacia_post::register_authored_feature_constructors(&mut registry);
+    acacia_ui_paint::register_authored_feature_constructors(&mut registry);
 
     world
 }

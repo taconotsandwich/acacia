@@ -133,7 +133,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
     let primary_state = canvas_on_window(&mut world, on_primary, &doc, PRIMARY_WINDOW_ID);
     let second_state = canvas_on_window(&mut world, on_second, &doc, second);
     {
-        let store = world.resource_mut::<UIDocumentStore>();
+        let mut store = world.resource_mut::<UIDocumentStore>();
         store.insert(on_primary, primary_state);
         store.insert(on_second, second_state);
     }
@@ -204,7 +204,7 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
     let primary_state = canvas_on_window(&mut world, on_primary, &doc, PRIMARY_WINDOW_ID);
     let second_state = canvas_on_window(&mut world, on_second, &doc, second);
     {
-        let store = world.resource_mut::<UIDocumentStore>();
+        let mut store = world.resource_mut::<UIDocumentStore>();
         store.insert(on_primary, primary_state);
         store.insert(on_second, second_state);
     }

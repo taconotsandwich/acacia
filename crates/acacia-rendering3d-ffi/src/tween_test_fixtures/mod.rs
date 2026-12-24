@@ -51,7 +51,7 @@ pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8
             if change > 2 {
                 return 0;
             }
-            if let Some(store) = world.get_resource_mut::<MaterialStore>()
+            if let Some(mut store) = world.get_resource_mut::<MaterialStore>()
                 && store.contains(id)
             {
                 if change == 1 {
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8
                 }
                 return 1;
             }
-            if let Some(store) = world.get_resource_mut::<AuthoredMaterialStore>()
+            if let Some(mut store) = world.get_resource_mut::<AuthoredMaterialStore>()
                 && store.contains(id)
             {
                 if change == 1 {

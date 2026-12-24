@@ -27,7 +27,7 @@ impl World {
 
         // If the archetype already has this component, overwrite in-place.
         if self.archetypes.get(archetype_id).has_component(type_id) {
-            let change = self.change_clock.next();
+            let change = self.resources.clock.next();
             let table = self.archetypes.get_mut(archetype_id);
             let destination = table
                 .typed_slice_mut_by_id::<T>(type_id)
@@ -73,7 +73,7 @@ impl World {
             row as u32,
             target_id,
             &mut sources,
-            Some(self.change_clock.next()),
+            Some(self.resources.clock.next()),
         );
 
         // Fire on_add hooks: primary first, then requirements.
@@ -152,7 +152,7 @@ impl World {
         // in-place overwrites and does not invalidate unrelated pointers.
         if new_types.is_empty() {
             assert_ne!(old_row, u32::MAX as usize, "reserved entity has no component row");
-            let change = self.change_clock.next();
+            let change = self.resources.clock.next();
             for (source, &type_id) in sources.iter_mut().zip(&source_types) {
                 if old_types.contains(&type_id) {
                     let table = self.archetypes.get_mut(old_archetype_id);
@@ -169,7 +169,7 @@ impl World {
             return hook_types;
         }
 
-        let change = self.change_clock.next();
+        let change = self.resources.clock.next();
 
         let mut defaults: SmallVec<[BoxedSource; 8]> = SmallVec::new();
         for requirement in &required_defaults {
@@ -316,7 +316,7 @@ impl World {
         component: ComponentTypeId,
         rows: &[(usize, T)],
     ) {
-        let cursor = self.change_clock.next();
+        let cursor = self.resources.clock.next();
         self.archetypes.get_mut(archetype).write_rows(component, rows, cursor);
     }
 
@@ -334,7 +334,7 @@ impl World {
         tables: &[(ArchetypeId, Vec<(usize, T)>)],
     ) {
         use rayon::prelude::*;
-        let cursor = self.change_clock.next();
+        let cursor = self.resources.clock.next();
         let mut pending = tables.iter().peekable();
         let targets: Vec<_> = self
             .archetypes
@@ -383,7 +383,7 @@ impl World {
             .expect("typed get resolved to a non-typed component column")
             .as_mut_slice()
             .get_mut(row)?;
-        let mark = RowMark::new(trackers, row, self.change_clock.next_exclusive());
+        let mark = RowMark::new(trackers, row, self.resources.clock.next_exclusive());
         Some(MutRef::new(value, mark))
     }
 

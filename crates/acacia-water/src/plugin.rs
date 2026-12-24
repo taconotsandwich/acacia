@@ -21,9 +21,9 @@ impl Plugin for WaterPlugin {
         app.world.register_component::<WaterSurface>("WaterSurface");
         app.world.register_component::<Buoyancy>("Buoyancy");
         app.world.insert_resource(Water::default());
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_water_surface_descriptor(registry);
-            register_buoyancy_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_water_surface_descriptor(&mut registry);
+            register_buoyancy_descriptor(&mut registry);
         }
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, WATER_SURFACES_SET, update_water_surfaces);

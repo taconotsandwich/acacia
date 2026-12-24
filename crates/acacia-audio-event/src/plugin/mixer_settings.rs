@@ -18,7 +18,7 @@ pub(super) fn install_bus_bindings(world: &mut World) {
 }
 
 fn install(world: &mut World, table: AudioBusBindings) {
-    let Some(events) = world.get_resource_mut::<AudioEvents>() else {
+    let Some(mut events) = world.get_resource_mut::<AudioEvents>() else {
         return;
     };
     if let Err(error) = events.set_audio_bus_bindings(table) {

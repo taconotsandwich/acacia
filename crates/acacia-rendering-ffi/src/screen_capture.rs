@@ -20,7 +20,7 @@ pub extern "C" fn acacia_screen_capture_request(out_handle: Out<'_, u64>) -> Sta
                 return missing_render_core();
             };
             let status = match world.get_resource_mut::<ScreenCaptureRequests>() {
-                Some(requests) => {
+                Some(mut requests) => {
                     out_handle.write(requests.request(&mut readbacks).value());
                     StatusCode::Ok
                 }
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_screen_capture_poll(handle: u64, out_status: Out<'_, u8
         }
         world_status(with_world_mut(|world| {
             let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone());
-            let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
+            let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
                 return missing_render_core();
             };
             match readbacks.poll(
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *m
 pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         world_status(with_world_mut(|world| {
-            let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
+            let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
                 return missing_render_core();
             };
             if readbacks.release(ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER)) {

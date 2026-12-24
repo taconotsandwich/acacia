@@ -32,7 +32,7 @@ pub fn qualify(gpu: &GpuDevice) {
                             entity,
                             VolumetricFog::default().with_density(density).with_anisotropy(0.3),
                         );
-                        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+                        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
                         pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
                             grid_size: UVec3::new(16, 16, 32),
                             ..Default::default()
@@ -130,7 +130,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                     entity,
                                     VolumetricFog::default().with_density(density).with_anisotropy(0.3),
                                 );
-                                let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+                                let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
                                 pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(
                                     VolumetricConfig {
                                         grid_size: UVec3::new(16, 16, 32),

@@ -91,7 +91,7 @@ impl Harness {
     /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture
     /// when `uploaded`: nothing here draws, so none has to exist.
     fn texture(&mut self, format: TextureFormat, uploaded: bool) -> u64 {
-        let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
+        let mut registry = self.world.resource_mut::<RuntimeTextureRegistry>();
         let handle = registry
             .create(4, 2, format, &acacia_rhi::GraphicsLimits::default())
             .expect("a texture with area is created");
@@ -164,7 +164,7 @@ impl Harness {
     /// What the element's image is kept as while it is shown.
     fn entry(&mut self) -> &mut Shown {
         let key = (self.canvas, self.element);
-        let images = self.world.resource_mut::<UIElementImages>();
+        let images = self.world.resource_mut::<UIElementImages>().into_inner();
         images.shown.get_mut(&key).expect("the element shows an image")
     }
 

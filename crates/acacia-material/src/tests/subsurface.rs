@@ -120,10 +120,8 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         .unwrap()
         .subsurface_mask = 1.0;
     {
-        let material = world
-            .resource_mut::<MaterialStore>()
-            .get_mut::<PbrMaterial>(material_id)
-            .unwrap();
+        let mut material_store = world.resource_mut::<MaterialStore>();
+        let material = material_store.get_mut::<PbrMaterial>(material_id).unwrap();
         material.shading_model = crate::ShadingModel::Eye;
         material.metallic = 0.0;
         material.metallic_roughness_texture = None;

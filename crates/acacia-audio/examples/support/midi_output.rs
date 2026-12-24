@@ -102,7 +102,7 @@ pub fn run(timed: bool) -> Measurement {
     let notes = options.max_voices;
     let before = AudioState::of(&app.world.resource::<Audio>()).diagnostics();
     let start = clock.current_samples() + u64::from(rate) / 5;
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play_midi(
             &bank,
             None,

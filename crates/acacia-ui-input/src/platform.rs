@@ -43,8 +43,10 @@ fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
         return;
     }
     let frame_context = (*ui_frame_context(world)).clone();
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+        let mut stream = queue
+            .as_deref_mut()
+            .map(acacia_ui_mount::action_events::UIActionSink::new);
         with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, mut window_menus| {
             for action in asked {
                 let (entity, node, resolved_selection) = {

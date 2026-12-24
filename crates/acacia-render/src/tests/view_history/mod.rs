@@ -246,7 +246,7 @@ fn animation_keeps_interactive_views_live_without_extending_finite_capture_work(
     let mut world = acacia_ecs::World::new();
     world.insert_resource(store);
     assert!(!crate::camera_is_converged(&world, key.camera.unwrap()));
-    let store = world.resource_mut::<ViewHistoryStore>();
+    let mut store = world.resource_mut::<ViewHistoryStore>();
     store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
     assert!(
         !store.needs_more_frames(),

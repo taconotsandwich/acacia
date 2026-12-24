@@ -130,7 +130,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
             spawn(app, right, 0.5, if kind == Kind::DepthEdge { 4.6 } else { 4.0 }, 1.0);
         }
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
 }

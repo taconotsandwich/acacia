@@ -114,7 +114,7 @@ impl ViewportRenderer {
             height,
             depth_or_array_layers: 1,
         };
-        let textures = self.app.world.resource_mut::<TextureStore>();
+        let mut textures = self.app.world.resource_mut::<TextureStore>();
         let texture = textures.import_external(slot.texture(), format, size, 1);
         let target = FrameTarget::imported(self.target.kind, texture, width, height, format);
         let rendered = self.render_to_target(surface, target);

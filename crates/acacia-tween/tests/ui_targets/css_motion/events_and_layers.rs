@@ -242,14 +242,14 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     );
 
     {
-        let time = app.world.resource_mut::<Time>();
+        let mut time = app.world.resource_mut::<Time>();
         time.add_clock(ui_clock).unwrap();
         time.set_clock_scale(ui_clock, 2.0).unwrap();
         time.set_scale(0.0).unwrap();
     }
 
     app.update();
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.25);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.25);
     app.update();
 
     let opacity_of = |entity| {
@@ -371,7 +371,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         "checked interaction frame must paint start color, got {bg:?}"
     );
 
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
         .advance_before_schedule(Duration::from_millis(500));
     app.update();
 

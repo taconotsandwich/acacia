@@ -59,7 +59,7 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Rotate)
     );
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
     app.update();
@@ -86,7 +86,7 @@ fn camera_with_selection(app: &mut App, thread: &SessionThread, entity: Entity) 
         .unwrap();
     run_until_idle(app);
     let world = menus::point(app, entity, "world-input", None);
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
     app.update();

@@ -318,7 +318,7 @@ fn copy_scene(
 /// Add the water pass to a 3D frame pipeline that lacks it. The pass stays
 /// where its event puts it and draws while `drawn` holds.
 pub(crate) fn add_water_feature(world: &mut World, drawn: &Arc<AtomicBool>) {
-    let Some(pipeline) = world.get_resource_mut::<FramePipeline>() else {
+    let Some(mut pipeline) = world.get_resource_mut::<FramePipeline>() else {
         return;
     };
     if OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id)) && !pipeline.has_feature(WATER_FEATURE_ID) {

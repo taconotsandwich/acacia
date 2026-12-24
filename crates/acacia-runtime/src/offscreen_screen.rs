@@ -59,7 +59,7 @@ fn add_window_support(app: &mut App) {
 /// of focus arrives as the window's own focus event, the way a platform
 /// reports it. A player that reports no offscreen screen ignores it.
 pub fn set_offscreen_screen(world: &mut World, screen: OffscreenScreen) {
-    let Some(reported) = world.get_resource_mut::<ReportedScreen>() else {
+    let Some(mut reported) = world.get_resource_mut::<ReportedScreen>() else {
         return;
     };
     let previous = std::mem::replace(&mut reported.screen, screen);
@@ -119,15 +119,16 @@ impl Resource for ReportedScreen {}
 fn begin_screen_frame(world: &mut World) {
     let resized = world
         .get_resource_mut::<ReportedScreen>()
-        .is_some_and(|reported| std::mem::take(&mut reported.resize_pending));
+        .is_some_and(|mut reported| std::mem::take(&mut reported.resize_pending));
     #[cfg(feature = "internal-window")]
     {
         use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
-        if let Some(state) = world.get_resource_mut::<WindowState>() {
+        if let Some(mut state) = world.get_resource_mut::<WindowState>() {
             state.resized = resized;
         }
         if let Some(state) = world
             .get_resource_mut::<Windows>()
+            .as_deref_mut()
             .and_then(|windows| windows.get_mut(PRIMARY_WINDOW_ID))
         {
             state.resized = resized;
@@ -177,7 +178,7 @@ fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focu
     world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
 
     let primary = {
-        let state = world.resource_mut::<WindowState>();
+        let mut state = world.resource_mut::<WindowState>();
         state.id = PRIMARY_WINDOW_ID;
         state.width = screen.width;
         state.height = screen.height;
@@ -226,13 +227,13 @@ fn take_window_commands(world: &mut World) {
 
     let queued = world
         .get_resource_mut::<WindowCommands>()
-        .map(|commands| std::mem::take(&mut commands.queue))
+        .map(|mut commands| std::mem::take(&mut commands.queue))
         .unwrap_or_default();
     for command in queued {
         let kind = match command {
             WindowCommand::ReadClipboardText { id, request }
             | WindowCommand::WriteClipboardText { id, request, .. } => {
-                if let Some(events) = world.get_resource_mut::<WindowEvents>() {
+                if let Some(mut events) = world.get_resource_mut::<WindowEvents>() {
                     events.push(
                         id,
                         WindowEventKind::Clipboard(WindowClipboardResult {
@@ -268,7 +269,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::RequestAttention { .. } => "RequestAttention",
             WindowCommand::Focus { .. } => "Focus",
         };
-        let Some(ignored) = world.get_resource_mut::<IgnoredWindowCommands>() else {
+        let Some(mut ignored) = world.get_resource_mut::<IgnoredWindowCommands>() else {
             continue;
         };
         if !ignored.0.contains(&kind) {
@@ -304,12 +305,13 @@ fn hold_pointer(world: &mut World, id: acacia_window::WindowId, command: &acacia
     }
     if let Some(state) = world
         .get_resource_mut::<Windows>()
+        .as_deref_mut()
         .and_then(|windows| windows.get_mut(id))
     {
         state.record_pointer_command(command);
     }
     if id == PRIMARY_WINDOW_ID
-        && let Some(state) = world.get_resource_mut::<WindowState>()
+        && let Some(mut state) = world.get_resource_mut::<WindowState>()
     {
         state.record_pointer_command(command);
     }

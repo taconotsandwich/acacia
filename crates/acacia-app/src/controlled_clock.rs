@@ -45,7 +45,7 @@ impl ControlledClock {
         if app.world.get_resource::<FixedTimestep>().is_none() {
             app.world.insert_resource(FixedTimestep::new());
         }
-        let fixed = app.world.resource_mut::<FixedTimestep>();
+        let mut fixed = app.world.resource_mut::<FixedTimestep>();
         if let Some(delta) = self.fixed_delta {
             fixed.fixed_delta_secs = delta;
         }
@@ -55,7 +55,7 @@ impl ControlledClock {
     }
 
     pub fn advance(self, app: &mut App) {
-        crate::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+        crate::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(self.frame_delta);
         let game_delta_secs = app.world.resource::<Time>().delta_secs();
         app.world.resource_mut::<FixedTimestep>().delta_secs = game_delta_secs;

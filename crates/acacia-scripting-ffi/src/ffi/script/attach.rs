@@ -203,7 +203,7 @@ fn attach_script_storage(
     let pending_enabled = pending_script_enabled(world, e, &type_name);
     let fixed = resolved_blob.unwrap_or_default();
     let (inserted, revisions_before) = {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
         let inserted = match store.adopt_neutralized(e, tid, slot, field_blob_size) {
             Ok(true) => false,
@@ -230,8 +230,8 @@ fn attach_script_storage(
     if inserted {
         acacia_scripting_core::managed_component::attach(world, e, tid, pending_enabled);
         if let Some(resolved) = resolved_dynamic.take() {
-            let fields = world
-                .resource_mut::<ManagedScriptStore>()
+            let mut managed_script_store = world.resource_mut::<ManagedScriptStore>();
+            let fields = managed_script_store
                 .dynamic_fields_mut(e)
                 .expect("new script entry owns dynamic storage");
             hydrate_resolved_dynamic_fields_value(fields, tid, resolved);

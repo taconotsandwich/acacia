@@ -255,7 +255,7 @@ pub(crate) fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
     let entry = targets.0.entry(id).or_insert(AssetTarget { asset, target: None });
     let result = (|| {
         let definition = entry.asset.get()?;
-        let registry = world.get_resource_mut::<RenderTextureRegistry>()?;
+        let mut registry = world.get_resource_mut::<RenderTextureRegistry>()?;
         let target = match entry.target {
             Some(target) if registry.get(target).is_some() => target,
             _ => {

@@ -422,7 +422,7 @@ impl ViewportRenderer {
         self.app
             .world
             .get_resource_mut::<acacia_render::RenderPipelineDiagnostics>()
-            .map(|diagnostics| diagnostics.take().into_iter().map(|entry| entry.to_string()).collect())
+            .map(|mut diagnostics| diagnostics.take().into_iter().map(|entry| entry.to_string()).collect())
             .unwrap_or_default()
     }
 }

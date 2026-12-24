@@ -8,11 +8,13 @@ use acacia_core::__private::sync::Mutex;
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
-use crate::borrow::{Borrow, BorrowMut};
+use crate::borrow::Borrow;
+use crate::change_detection::ChangeCursor;
 use crate::column::ComponentSlotMut;
 use crate::event::Events;
 use crate::hierarchy::{Children, RecursiveCloneBlocker};
 use crate::resource::{Resource, Resources};
+use crate::system::param::ResMut;
 use crate::world::World;
 
 // ---------------------------------------------------------------------------
@@ -248,13 +250,20 @@ impl<'w> WorldAccess<'w> {
 
     /// Get a shared reference to a resource, if present.
     pub fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
-        #[cfg(debug_assertions)]
-        assert_resource_read::<R>();
-        self.world.resources().borrow::<R>()
+        self.get_resource_with_change::<R>().map(|(value, _)| value)
     }
 
-    /// Get an exclusive reference to a resource, if present.
-    pub fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
+    /// [`get_resource`](Self::get_resource), and when the resource was
+    /// inserted or, later than that, last written.
+    pub(crate) fn get_resource_with_change<R: Resource>(&self) -> Option<(Borrow<'w, R>, ChangeCursor)> {
+        #[cfg(debug_assertions)]
+        assert_resource_read::<R>();
+        self.world.resources().borrow_with_change::<R>()
+    }
+
+    /// Get an exclusive reference to a resource, if present. The resource is
+    /// marked changed on its first write.
+    pub fn get_resource_mut<R: Resource>(&self) -> Option<ResMut<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_write::<R>();
         self.world.resources().borrow_mut::<R>()

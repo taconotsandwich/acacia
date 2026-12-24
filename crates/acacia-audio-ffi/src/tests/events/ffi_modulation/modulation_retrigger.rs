@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::modulation::ModulatorAction;
 fn modulator_ffi_controls_preserve_identity_and_queue_order() {
     let (mut world, receiver) = super::super::support::audio_world_with_queue_capacity(1);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();

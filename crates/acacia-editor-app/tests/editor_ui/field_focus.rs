@@ -35,7 +35,7 @@ fn shown<'a>(row: &'a InspectorRow, local: &str) -> &'a str {
 
 /// Type `text` into the focused field, as the platform commits it.
 fn type_text(app: &mut App, text: &str) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

@@ -51,15 +51,16 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
         assert_eq!(state.last_layout_size, Some([800.0, 600.0]));
     }
     {
-        let state = world
-            .resource_mut::<UIDocumentStore>()
+        let mut ui_document_store = world
+            .resource_mut::<UIDocumentStore>();
+let state = ui_document_store
             .get_mut(entity)
             .expect("canvas should exist");
         let root = state.root();
         state.geometry_cache.insert(root, NodeGeometry::default());
     }
     {
-        let window = world.resource_mut::<WindowState>();
+        let mut window = world.resource_mut::<WindowState>();
         window.width = 1024;
         window.height = 768;
         window.resized = true;

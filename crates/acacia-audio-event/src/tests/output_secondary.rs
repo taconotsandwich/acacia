@@ -40,7 +40,7 @@ fn tone(hertz: f32, amplitude: f32) -> AudioClip {
 
 fn play_on(app: &mut App, bus: &str, clip: &AudioClip) {
     let bus = app.world.resource::<AudioMixer>().find_bus(bus).unwrap();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             clip,
             &AudioPlayOptions {
@@ -137,7 +137,7 @@ fn volume_scales_only_the_secondary_and_ramps_the_same_at_any_block_size() {
                 rendered += frames;
             }
             if segment == 0 {
-                AudioState::of_mut(app.world.resource_mut::<Audio>())
+                AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
                     .set_secondary_output_volume("radio", -20.0)
                     .unwrap();
             }
@@ -221,7 +221,8 @@ fn device_loss_on_a_secondary_keeps_the_main_running() {
 
     // The stopped tap gives its slot back, and the name opens again.
     {
-        let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let audio = AudioState::of_mut(&mut audio);
         assert!(audio.close_secondary_output("radio"));
         assert!(!audio.close_secondary_output("radio"));
     }
@@ -278,7 +279,8 @@ fn opening_refuses_a_bad_config_before_it_touches_the_bus() {
     }
     assert!(open(&mut app, &config("", "Music", 0.0)).is_err());
     assert!(open(&mut app, &config("nan", "Music", f32::NAN)).is_err());
-    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let audio = AudioState::of_mut(&mut audio);
     assert!(audio.set_secondary_output_volume("radio", f32::NAN).is_err());
     assert!(audio.set_secondary_output_volume("gone", 0.0).is_err());
     assert_eq!(audio.secondary_output_names().collect::<Vec<_>>(), ["radio"]);
@@ -294,7 +296,8 @@ fn device_renderer(app: &mut App, channels: u16) -> (SecondaryRenderer, Arc<Seco
         let audio = AudioState::of(&audio_audio);
         (audio.mix_format().unwrap(), audio.mix_layout().unwrap(), audio.memory())
     };
-    let mixer = app.world.resource_mut::<AudioMixer>();
+    let mut mixer = app.world.resource_mut::<AudioMixer>();
+    let mixer = &mut *mixer;
     let subscription = mixer
         .subscribe_pcm(
             mixer.find_bus("Music").unwrap(),

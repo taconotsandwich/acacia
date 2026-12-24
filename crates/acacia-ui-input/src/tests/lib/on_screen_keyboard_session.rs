@@ -242,13 +242,13 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
         "Done leaves the session open"
     );
 
-    session.end(world.resource_mut::<Input>());
+    session.end(&mut world.resource_mut::<Input>());
     let next = begin(&mut world);
     step_ui_input(&mut world);
     assert!(open(&world) && for_game(&world), "the next session opens it again");
 
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:x");
-    next.end(world.resource_mut::<Input>());
+    next.end(&mut world.resource_mut::<Input>());
     step_ui_input(&mut world);
     assert!(!open(&world), "the last session ending closes the keyboard");
     assert_eq!(reads(&world, next), (String::new(), String::new()));
@@ -269,7 +269,7 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
 fn a_csharp_session_shows_the_same_keyboard() {
     const CSHARP_SESSION: u64 = 7;
     let (mut world, _, _) = page(true);
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .begin_text_session(CSHARP_SESSION, TextInputOptions::default())
         .unwrap();
     step_ui_input(&mut world);
@@ -286,7 +286,7 @@ fn a_csharp_session_shows_the_same_keyboard() {
     };
     assert_eq!(composition(&world), "k", "the composition C# reads holds the draft");
 
-    InputState::of_mut(world.resource_mut::<Input>()).end_text_sessions(CSHARP_SESSION);
+    InputState::of_mut(&mut world.resource_mut::<Input>()).end_text_sessions(CSHARP_SESSION);
     step_ui_input(&mut world);
     assert!(!open(&world), "ending the script session's text sessions closes it");
     assert_eq!(composition(&world), "");
@@ -498,7 +498,7 @@ fn a_sessions_purpose_picks_the_layout_and_hides_a_password() {
         "the session reads what was typed"
     );
 
-    password.end(world.resource_mut::<Input>());
+    password.end(&mut world.resource_mut::<Input>());
     step_ui_input(&mut world);
     begin_for(&mut world, TextInputPurpose::Number);
     step_ui_input(&mut world);

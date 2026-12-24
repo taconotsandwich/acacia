@@ -2,7 +2,7 @@ use super::*;
 use crate::change_detection::ChangeClock;
 
 fn cursors(count: usize) -> Vec<ChangeCursor> {
-    let clock = ChangeClock::new();
+    let clock = ChangeClock::from_cursor(ChangeCursor::START);
     (0..count).map(|_| clock.next()).collect()
 }
 

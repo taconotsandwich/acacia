@@ -11,7 +11,7 @@ impl AcaciaApp {
     /// frame sends the platform nothing.
     pub(super) fn publish_accessibility(&mut self) {
         let adapters = &mut self.accessibility;
-        let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() else {
+        let Some(mut accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() else {
             return;
         };
         for (id, adapter) in adapters.iter_mut() {
@@ -32,7 +32,7 @@ impl AcaciaApp {
         let Some(id) = self.native_window_ids.get(&event.window_id).copied() else {
             return;
         };
-        let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() else {
+        let Some(mut accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() else {
             return;
         };
         match event.window_event {

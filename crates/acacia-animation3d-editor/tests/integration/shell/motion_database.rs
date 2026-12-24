@@ -183,7 +183,7 @@ impl Panel {
                 ("ShiftLeft", false),
             ],
         );
-        let frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,

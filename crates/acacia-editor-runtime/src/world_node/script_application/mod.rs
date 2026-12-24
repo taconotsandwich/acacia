@@ -211,7 +211,7 @@ pub(super) fn apply_script_application(
             .iter()
             .find(|current| current.type_id == desired.type_id);
         if let Some(existing) = existing {
-            let store = world
+            let mut store = world
                 .get_resource_mut::<ManagedScriptStore>()
                 .expect("preflighted managed script store disappeared");
             let fixed_fields = store

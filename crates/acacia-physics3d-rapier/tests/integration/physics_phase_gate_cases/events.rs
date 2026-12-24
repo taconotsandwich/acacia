@@ -242,7 +242,7 @@ fn destroy_entity_no_dangling_handle() {
     }
 
     {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
+        let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
         assert_eq!(pw.body_count(), 1, "body should be registered before despawn");
         pw.remove_body(entity);
     }

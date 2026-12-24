@@ -690,7 +690,7 @@ impl Default for GlyphAtlas {
 /// before that frame is drawn. The plugin that inserts the atlas registers it
 /// with `Schedule::add_frame_end_system`.
 pub fn glyph_atlas_frame_end_system(world: &mut World) {
-    if let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() {
+    if let Some(mut atlas) = world.get_resource_mut::<GlyphAtlas>() {
         atlas.end_frame();
     }
 }

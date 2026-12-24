@@ -17,7 +17,7 @@ fn spatial_update_sends_component_runtime_properties() {
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     let entity = app.world.spawn();
     acacia_audio_device::state::track_source(
-        AudioState::of_mut(app.world.resource_mut::<Audio>()),
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>()),
         source3d_key(entity),
         vec![AudioVoiceId(17)],
     );
@@ -102,7 +102,8 @@ fn component_cleanup_frees_voices() {
     let v1 = AudioVoiceId(10);
     let v2 = AudioVoiceId(11);
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {

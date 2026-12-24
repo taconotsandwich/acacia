@@ -53,10 +53,10 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 }
 
 fn drain(world: &mut World) -> Vec<String> {
-    let values = world
+    let mut values = world
         .get_resource_mut::<LaunchValues>()
         .expect("the world has launch values");
-    LaunchValuesState::of_mut(values)
+    LaunchValuesState::of_mut(&mut values)
         .drain_published()
         .map(|published: PublishedValue| published.to_string())
         .collect()
@@ -258,7 +258,7 @@ fn a_deferred_publish_reads_back_at_once_and_reaches_the_world_at_the_flush() {
         assert_eq!(read("net.listen").as_deref(), Some("127.0.0.1:0"));
         // Another writer publishes to the live values before the flush.
         scope.with_mut(|world| {
-            let values = world.get_resource_mut::<LaunchValues>().expect("launch values");
+            let mut values = world.get_resource_mut::<LaunchValues>().expect("launch values");
             assert_eq!(values.get("net.port"), Some("1"));
             assert_eq!(values.get("net.join"), None);
             values.publish("http.port", "8080").expect("a valid publish");

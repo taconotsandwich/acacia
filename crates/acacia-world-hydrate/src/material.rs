@@ -81,7 +81,7 @@ pub fn clear_direct_hydrated_material_assets(world: &mut World) -> usize {
     let Some(owned) = world.remove_resource::<DirectHydratedMaterialIds>() else {
         return 0;
     };
-    let Some(store) = world.get_resource_mut::<MaterialStore>() else {
+    let Some(mut store) = world.get_resource_mut::<MaterialStore>() else {
         return 0;
     };
     owned.ids.into_iter().filter(|id| store.remove(*id)).count()
@@ -91,7 +91,7 @@ fn record_direct_hydrated_material(world: &mut World, id: MaterialId) {
     if world.get_resource::<DirectHydratedMaterialIds>().is_none() {
         world.insert_resource(DirectHydratedMaterialIds::default());
     }
-    if let Some(owned) = world.get_resource_mut::<DirectHydratedMaterialIds>() {
+    if let Some(mut owned) = world.get_resource_mut::<DirectHydratedMaterialIds>() {
         owned.ids.insert(id);
     }
 }
@@ -207,7 +207,7 @@ fn insert_material_from_bytes(
     asset_id: AssetId,
     bytes: &[u8],
 ) -> Result<Option<Vec<AssetId>>, AssetError> {
-    let Some(store) = world.get_resource_mut::<MaterialStore>() else {
+    let Some(mut store) = world.get_resource_mut::<MaterialStore>() else {
         return Ok(None);
     };
     let header = material_type_header(bytes)?;

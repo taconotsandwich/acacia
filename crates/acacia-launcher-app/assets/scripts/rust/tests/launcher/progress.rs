@@ -36,7 +36,7 @@ fn step(step: StartupStep, detail: &str) -> StartupEvent {
 
 /// Rescan, which follows the editors already running on listed projects.
 fn rescan(fixture: &mut Fixture) {
-    let state = fixture.app.world.resource_mut::<LauncherState>();
+    let mut state = fixture.app.world.resource_mut::<LauncherState>();
     state.controller.refresh();
     state.revision += 1;
 }

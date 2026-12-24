@@ -11,9 +11,9 @@ use support::*;
 fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, ids.clip, 0.5);
-    serve(server, &baked.segments, None);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.5);
+    serve(&mut server, &baked.segments, None);
     let [first, second] = [&baked.segments[0], &baked.segments[1]];
     for frame in 1..=4 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -65,10 +65,10 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
 fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, ids.clip, 0.5);
-    load_segment(server, &baked.segments[0], None);
-    serve(server, &baked.segments[1..], Some(ids.clip));
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.5);
+    load_segment(&mut server, &baked.segments[0], None);
+    serve(&mut server, &baked.segments[1..], Some(ids.clip));
     let second = baked.segments[1].id;
     let logs = logged(|| {
         for frame in 1..=4 {
@@ -96,9 +96,9 @@ fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
 fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, ids.clip, 0.25);
-    serve(server, &baked.segments, None);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.25);
+    serve(&mut server, &baked.segments, None);
     set_budget(&mut app, 0.3, 256);
     tick(&mut app, 1.3, FrameExecution::UpdateOnly);
     finish_loads(&app);
@@ -116,10 +116,10 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
 
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
-    set_loop_mode(server, ids.clip, LoopMode::Loop);
-    let baked = segment(server, ids.clip, ids.clip, 0.25);
-    serve(server, &baked.segments, None);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    set_loop_mode(&server, ids.clip, LoopMode::Loop);
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.25);
+    serve(&mut server, &baked.segments, None);
     tick(&mut app, 0.9, FrameExecution::UpdateOnly);
     finish_loads(&app);
     assert!(referenced(&app, baked.segments[0].id));
@@ -130,10 +130,10 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
 fn backward_travel_from_a_looping_clip_start_wraps_to_its_last_segment() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
-    set_loop_mode(server, ids.clip, LoopMode::Loop);
-    let baked = segment(server, ids.clip, ids.clip, 0.25);
-    serve(server, &baked.segments, None);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    set_loop_mode(&server, ids.clip, LoopMode::Loop);
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.25);
+    serve(&mut server, &baked.segments, None);
     set_budget(&mut app, 0.3, 256);
     tick(&mut app, 0.2, FrameExecution::UpdateOnly);
     finish_loads(&app);
@@ -156,12 +156,12 @@ fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
         set_graph(&mut app, entity, ids, graph.clone());
         (app, entity)
     });
-    let server = streaming.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, next, 0.5);
-    serve(server, &baked.segments, Some(ids.clip));
-    let server = resident.world.resource_mut::<AssetServer>();
-    for pose in &segment(server, ids.clip, next, 0.5).segments {
-        load_segment(server, pose, None);
+    let mut server = streaming.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, next, 0.5);
+    serve(&mut server, &baked.segments, Some(ids.clip));
+    let mut server = resident.world.resource_mut::<AssetServer>();
+    for pose in &segment(&mut server, ids.clip, next, 0.5).segments {
+        load_segment(&mut server, pose, None);
     }
     let start = baked.segments[0].id;
     let mut entered = false;
@@ -202,12 +202,12 @@ fn a_blend_space_entry_start_is_loaded_before_the_parameter_selects_it() {
         set_graph(&mut app, entity, ids, graph.clone());
         (app, entity)
     });
-    let server = streaming.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, next, 0.5);
-    serve(server, &baked.segments, Some(ids.clip));
-    let server = resident.world.resource_mut::<AssetServer>();
-    for pose in &segment(server, ids.clip, next, 0.5).segments {
-        load_segment(server, pose, None);
+    let mut server = streaming.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, next, 0.5);
+    serve(&mut server, &baked.segments, Some(ids.clip));
+    let mut server = resident.world.resource_mut::<AssetServer>();
+    for pose in &segment(&mut server, ids.clip, next, 0.5).segments {
+        load_segment(&mut server, pose, None);
     }
     for (app, entity) in [(&mut streaming, a), (&mut resident, b)] {
         tick(app, 0.1, FrameExecution::UpdateOnly);
@@ -258,10 +258,10 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
         root_motion: false,
         interruption: Default::default(),
     };
-    let server = app.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, next, 0.5);
-    serve(server, &baked.segments, None);
-    crate::test_assets::load(server, montage_id, &montage);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let baked = segment(&mut server, ids.clip, next, 0.5);
+    serve(&mut server, &baked.segments, None);
+    crate::test_assets::load(&mut server, montage_id, &montage);
     let graph = AnimationGraph {
         skeleton_id: ids.skeleton,
         nodes: vec![
@@ -308,10 +308,10 @@ fn the_budget_admits_the_nearest_travel_before_entry_segments() {
         let next = AssetId::new();
         let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
         set_graph(&mut app, entity, ids, blend_space(ids, next));
-        let server = app.world.resource_mut::<AssetServer>();
-        let copy = segment(server, ids.clip, next, 0.25);
-        let baked = segment(server, ids.clip, ids.clip, 0.25);
-        serve(server, baked.segments.iter().chain(&copy.segments), None);
+        let mut server = app.world.resource_mut::<AssetServer>();
+        let copy = segment(&mut server, ids.clip, next, 0.25);
+        let baked = segment(&mut server, ids.clip, ids.clip, 0.25);
+        serve(&mut server, baked.segments.iter().chain(&copy.segments), None);
         set_budget(&mut app, 0.6, max);
         // From 0.1 the cursor travels 0.6 s into the second and third
         // segments; the unselected blend entry starts in its first.
@@ -337,10 +337,10 @@ fn prefetching_never_changes_simulation() {
     let mut twins = [256, 0].map(|max| {
         let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
         set_graph(&mut app, entity, ids, graph.clone());
-        let server = app.world.resource_mut::<AssetServer>();
-        let copy = segment(server, ids.clip, next, 0.5);
-        let baked = segment(server, ids.clip, ids.clip, 0.5);
-        serve(server, baked.segments.iter().chain(&copy.segments), Some(ids.clip));
+        let mut server = app.world.resource_mut::<AssetServer>();
+        let copy = segment(&mut server, ids.clip, next, 0.5);
+        let baked = segment(&mut server, ids.clip, ids.clip, 0.5);
+        serve(&mut server, baked.segments.iter().chain(&copy.segments), Some(ids.clip));
         set_budget(&mut app, 0.25, max);
         (app, entity)
     });
@@ -365,13 +365,13 @@ fn prefetching_never_changes_simulation() {
 fn passed_and_reimported_segments_stay_evictable() {
     let ids = SceneIds::new();
     let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
     let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let resident = header.get().unwrap();
     let old = resident.segmented(ids.clip, "", 0.25).unwrap();
     let new = resident.segmented(ids.clip, "reimport", 0.25).unwrap();
-    serve(server, old.segments.iter().chain(&new.segments), None);
+    serve(&mut server, old.segments.iter().chain(&new.segments), None);
     assert!(acacia_loader::engine::handle_reload_with(&header, old.clip));
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -404,10 +404,10 @@ fn fixed_prefetches_take_the_shared_budget_first() {
     app.world.resource_mut::<FixedTimestep>().fixed_delta_secs = 0.125;
     set_budget(&mut app, 0.3, 1);
     let next = AssetId::new();
-    let server = app.world.resource_mut::<AssetServer>();
-    let copy = segment(server, ids.clip, next, 0.5);
-    let baked = segment(server, ids.clip, ids.clip, 0.5);
-    serve(server, baked.segments.iter().chain(&copy.segments), None);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let copy = segment(&mut server, ids.clip, next, 0.5);
+    let baked = segment(&mut server, ids.clip, ids.clip, 0.5);
+    serve(&mut server, baked.segments.iter().chain(&copy.segments), None);
     let mut animator = app.world.get::<Animator3D>(fixed).unwrap().clone();
     let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
     graph.nodes[0] = GraphNode::SampleClip {

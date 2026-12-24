@@ -23,8 +23,8 @@ pub fn switch_audio_output_device(
     backend: Option<AudioBackend>,
 ) -> Result<(), AudioError> {
     let result = switch_output(world, device, backend);
-    if let Some(audio) = world.get_resource_mut::<Audio>() {
-        AudioState::of_mut(audio).set_output_error(result.as_ref().err().map(ToString::to_string));
+    if let Some(mut audio) = world.get_resource_mut::<Audio>() {
+        AudioState::of_mut(&mut audio).set_output_error(result.as_ref().err().map(ToString::to_string));
     }
     result
 }
@@ -103,7 +103,8 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
             .get_mut()
             .expect("audio recovery")
             .reset();
-        let state = AudioState::of_mut(world.resource_mut::<Audio>());
+        let mut audio = world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         state.set_output_device(config.output_device, format.backend);
         state.set_output_format(Some(format));
         state.finish_output_mode(acacia_audio_mixer::AudioOutputMode::Realtime, true);
@@ -119,8 +120,8 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
         Err(error) => {
             if existing {
                 let current = process::current_output(&control, generation);
-                if let Some(audio) = world.get_resource_mut::<Audio>() {
-                    let state = AudioState::of_mut(audio);
+                if let Some(mut audio) = world.get_resource_mut::<Audio>() {
+                    let state = AudioState::of_mut(&mut audio);
                     if let Some(current) = current {
                         state.set_output_device(current.device, current.format.backend);
                         state.set_output_format(Some(current.format));
@@ -151,8 +152,8 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
         }
     };
     if handles.runtime_control.is_same_runtime(&control) && handles.generation == generation {
-        if let Some(audio) = world.get_resource_mut::<Audio>() {
-            let state = AudioState::of_mut(audio);
+        if let Some(mut audio) = world.get_resource_mut::<Audio>() {
+            let state = AudioState::of_mut(&mut audio);
             if let Some(format) = &handles.output {
                 state.set_output_device(config.output_device, format.backend);
             }
@@ -171,8 +172,8 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
 
 #[cfg(not(target_arch = "wasm32"))]
 fn fail(world: &mut World, error: String) -> Result<(), AudioError> {
-    if let Some(audio) = world.get_resource_mut::<Audio>() {
-        AudioState::of_mut(audio).set_output_format(None);
+    if let Some(mut audio) = world.get_resource_mut::<Audio>() {
+        AudioState::of_mut(&mut audio).set_output_format(None);
     }
     Err(AudioError::Device(error))
 }
@@ -182,8 +183,8 @@ fn fail(world: &mut World, error: String) -> Result<(), AudioError> {
 #[cfg(not(target_arch = "wasm32"))]
 fn install(world: &mut World, handles: AudioRuntimeHandles) {
     let effective_config = handles.effective_config.clone();
-    if let Some(audio) = world.get_resource_mut::<Audio>() {
-        let state = AudioState::of_mut(audio);
+    if let Some(mut audio) = world.get_resource_mut::<Audio>() {
+        let state = AudioState::of_mut(&mut audio);
         state.replace_runtime(
             handles.command_tx,
             Arc::clone(&handles.clock),
@@ -197,7 +198,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
         state.set_output_format(handles.output);
         state.set_output_error(handles.output_error);
     }
-    if let Some(lifecycle) = world.get_resource_mut::<ProcessAudioRuntimeLifecycle>() {
+    if let Some(mut lifecycle) = world.get_resource_mut::<ProcessAudioRuntimeLifecycle>() {
         lifecycle.control = handles.runtime_control;
         lifecycle.generation = handles.generation;
     } else {
@@ -210,7 +211,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
         spatial_systems::clear_source_instances(world);
-        if let Some(cache) = world.get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>() {
+        if let Some(mut cache) = world.get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>() {
             cache.voice_updates_internal().clear();
         }
     }
@@ -273,7 +274,7 @@ fn refresh_output_route(world: &mut World) {
             .and_then(|(control, generation)| process::refresh_output_route(&control, generation))
     };
     if let Some(format) = format {
-        AudioState::of_mut(world.resource_mut::<Audio>()).set_output_format(Some(format));
+        AudioState::of_mut(&mut world.resource_mut::<Audio>()).set_output_format(Some(format));
     }
 }
 
@@ -313,7 +314,8 @@ impl Command for PollWebSelection {
         let Some(completion) = completion else {
             return;
         };
-        let state = AudioState::of_mut(world.resource_mut::<Audio>());
+        let mut audio = world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         state.set_output_format(completion.format);
         state.set_output_device(completion.device, AudioBackend::WebAudio);
         if completion.generation == generation {

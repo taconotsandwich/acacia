@@ -284,7 +284,7 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
 fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
     let (mut app, thread, canvas) = service_fixture();
     {
-        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)
@@ -563,7 +563,7 @@ fn a_press_on_a_toolbar_toggle_icon_changes_its_checkbox() {
 }
 
 fn widen(app: &mut App, panel: &str, width: f32) {
-    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let leaf = dock
         .frames
         .get_mut(&0)

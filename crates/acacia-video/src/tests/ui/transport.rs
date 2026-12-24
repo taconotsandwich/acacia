@@ -102,8 +102,9 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     {
-        let session = world
-            .resource_mut::<VideoState>()
+        let mut video_state = world
+            .resource_mut::<VideoState>();
+let session = video_state
             .sessions
             .values_mut()
             .next()
@@ -166,7 +167,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let token = {
-        let state = world.resource_mut::<VideoState>();
+        let mut state = world.resource_mut::<VideoState>();
         let mut surface = state
             .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
@@ -211,7 +212,7 @@ fn a_clip_the_server_cannot_find_fails_the_surface() {
     acacia_ui_mount::ui_extension_system(&mut world);
     let missing = acacia_core::AssetId::new();
     let token = {
-        let state = world.resource_mut::<VideoState>();
+        let mut state = world.resource_mut::<VideoState>();
         let mut surface = state
             .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
@@ -292,7 +293,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let token = {
-        let state = world.resource_mut::<VideoState>();
+        let mut state = world.resource_mut::<VideoState>();
         let mut surface = state
             .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
@@ -407,8 +408,9 @@ fn a_source_change_resets_the_transport() {
     });
 
     {
-        let session = world
-            .resource_mut::<VideoState>()
+        let mut video_state = world
+            .resource_mut::<VideoState>();
+let session = video_state
             .sessions
             .values_mut()
             .next()

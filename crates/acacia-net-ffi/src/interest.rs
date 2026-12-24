@@ -10,7 +10,7 @@ fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker
             set_last_error("entity is not alive");
             return StatusCode::EntityDead as u32;
         }
-        let result = acacia_net::engine::world_interest_tracker(world).and_then(operation);
+        let result = acacia_net::engine::world_interest_tracker(world).and_then(|mut tracker| operation(&mut tracker));
         match result {
             Ok(()) => StatusCode::Ok as u32,
             Err(error) => {

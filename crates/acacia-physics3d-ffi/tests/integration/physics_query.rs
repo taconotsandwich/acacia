@@ -376,7 +376,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         scope.with_mut(|world| {
             let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
 
-            let pw = world.resource_mut::<PhysicsWorld3D>();
+            let mut pw = world.resource_mut::<PhysicsWorld3D>();
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
@@ -508,7 +508,7 @@ fn point_inside_honors_trigger_mode_and_ignore_entity() {
         scope.with_mut(|world| {
             let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
 
-            let pw = world.resource_mut::<PhysicsWorld3D>();
+            let mut pw = world.resource_mut::<PhysicsWorld3D>();
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
@@ -675,7 +675,7 @@ fn unit_sphere_world() -> World {
 fn sync_unit_sphere(world: &mut World, wall_entity: FfiEntity) {
     let config = world.resource::<PhysicsSettings3D>().clone();
     let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
-    let pw = world.resource_mut::<PhysicsWorld3D>();
+    let mut pw = world.resource_mut::<PhysicsWorld3D>();
     pw.sync_entity(
         acacia_core::Entity::from(wall_entity),
         &static_rb,

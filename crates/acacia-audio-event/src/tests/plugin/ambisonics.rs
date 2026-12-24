@@ -54,7 +54,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     let clip = AudioClip::buffered([1.0, 1.0, 0.0, 0.0].repeat(128).into(), 48_000, 4, 128, 0.0)
         .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
         .unwrap();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -83,7 +83,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(wt.position(), left, wt.scale());
     app.run_once();
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -119,7 +119,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
             .abs_diff_eq(left.inverse(), 1e-6)
     );
 
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_placement(voice, AudioPlacement::At3D(Vec3::ZERO))
         .unwrap();
     app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
@@ -136,7 +136,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
             .is_empty()
     );
 
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_placement(voice, AudioPlacement::Attached3D(entity))
         .unwrap();
     app.run_once();
@@ -151,7 +151,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
 fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation() {
     let (mut app, entity, clip) = scene();
     let left = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {

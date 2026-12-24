@@ -153,7 +153,7 @@ impl Take {
                 },
             )
             .map_err(|error| format!("The take cannot be written to {}: {error}", file.display()))?;
-        let played = AudioState::of_mut(self.app.world.resource_mut::<Audio>()).play(
+        let played = AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).play(
             clip,
             &AudioPlayOptions {
                 bus: self.bus,
@@ -344,7 +344,7 @@ impl RecordingRig {
             self.message = "An export does not pause.".to_owned();
             return;
         }
-        let mixer = take.app.world.resource_mut::<AudioMixer>();
+        let mut mixer = take.app.world.resource_mut::<AudioMixer>();
         if let Err(error) = mixer.set_capture_paused(take.bus, paused) {
             self.message = error.to_string();
         }

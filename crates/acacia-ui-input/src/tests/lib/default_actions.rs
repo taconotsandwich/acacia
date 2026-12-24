@@ -305,7 +305,7 @@ fn a_canceled_keydown_in_a_field_does_not_submit_its_form() {
 /// Route one frame in which the window reports `text` and then `key` going
 /// down: the text is what that key typed.
 fn key_with_text(world: &mut World, key: &str, text: impl IntoIterator<Item = acacia_window::WindowTextEvent>) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
     for event in text {
@@ -427,7 +427,7 @@ fn tab_then_printable_key_dispatches_at_the_new_focus_in_one_frame() {
     let first = super::forms::focus(&mut world, canvas, "#first");
     let second = node_index(&world, canvas, "#second");
     let from = cursor(&world);
-    let frames = world.resource_mut::<WindowInputFrames>();
+    let mut frames = world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
     for kind in [

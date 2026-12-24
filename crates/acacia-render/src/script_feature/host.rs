@@ -351,7 +351,7 @@ fn apply_to_addressed_renderer(
     f: impl FnOnce(&mut AcaciaRenderer),
 ) -> bool {
     let has_live = world.get_resource::<AcaciaRenderer>().is_some();
-    if let Some(renderers) = world.get_resource_mut::<CameraRenderers>() {
+    if let Some(mut renderers) = world.get_resource_mut::<CameraRenderers>() {
         if let Some(id) = renderer {
             let id = renderers.substitute(id);
             if let Some(pipeline) = renderers.renderer_mut(id) {
@@ -364,7 +364,7 @@ fn apply_to_addressed_renderer(
                     return true;
                 }
                 if has_live && (renderers.live_kind() == Some(kind) || renderers.live_kind().is_none()) {
-                    f(world.resource_mut::<AcaciaRenderer>());
+                    f(&mut world.resource_mut::<AcaciaRenderer>());
                     return true;
                 }
             }
@@ -377,13 +377,13 @@ fn apply_to_addressed_renderer(
         if has_live
             && (renderers.live_kind() == Some(kind) || renderers.live_kind().is_none() || !renderers.is_assembled())
         {
-            f(world.resource_mut::<AcaciaRenderer>());
+            f(&mut world.resource_mut::<AcaciaRenderer>());
             return true;
         }
         return false;
     }
     if renderer.is_none() && has_live {
-        f(world.resource_mut::<AcaciaRenderer>());
+        f(&mut world.resource_mut::<AcaciaRenderer>());
         return true;
     }
     false

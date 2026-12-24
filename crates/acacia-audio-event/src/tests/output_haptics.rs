@@ -111,7 +111,7 @@ fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: 
 
 fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core::AudioVoiceId {
     let bus = bus(app, name);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -193,7 +193,7 @@ fn the_bus_fader_moves_the_level_with_it() {
 
     let music = bus(&app, "Music");
     {
-        let mixer = app.world.resource_mut::<AudioMixer>();
+        let mut mixer = app.world.resource_mut::<AudioMixer>();
         mixer
             .set_bus_volume(music, 0.5, acacia_audio_clock::AudioFade::default())
             .unwrap();
@@ -211,7 +211,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
     step(&mut app, 4_096);
     assert!(provider.take().iter().any(|call| matches!(call, Call::Set { .. })));
 
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .stop(voice, acacia_audio_clock::AudioFade::default())
         .unwrap();
     step(&mut app, 4_096);

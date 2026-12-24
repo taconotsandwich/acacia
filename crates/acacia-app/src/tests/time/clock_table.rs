@@ -99,7 +99,7 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     app.schedule.add_system(Phase::FixedUpdate, count_fixed_ticks);
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    crate::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
+    crate::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(app.world.resource::<FixedTicks>().0, 0);
     assert_eq!(app.world.resource::<Time>().unscaled_total_secs(), 0.125);

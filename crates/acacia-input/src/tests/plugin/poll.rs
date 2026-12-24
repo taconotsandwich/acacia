@@ -52,7 +52,7 @@ fn hold_completes_after_real_time_not_frame_count() {
     // W goes down on the first frame and stays held at 120 frames a second.
     let mut performed_after = None;
     for frame in 0..90 {
-        acacia_app::engine::TimeState::of_mut(app.world
+        acacia_app::engine::TimeState::of_mut(&mut app.world
             .resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 120.0);
         app.update();

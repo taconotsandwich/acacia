@@ -103,7 +103,7 @@ impl TemporalView {
         {
             // Filters that blend a pixel with its neighbours would blur the
             // edge the checks read.
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             pipeline.set_feature_enabled("acacia::anti_aliasing", false);
             pipeline.set_feature_enabled("acacia::bloom", false);
         }
@@ -147,7 +147,7 @@ impl TemporalView {
     /// checked row back. The queue empties after each frame.
     fn immediate_frame(&mut self, gpu: &GpuDevice, edge: f32) -> Row {
         {
-            let gizmos = self.app.world.resource_mut::<Gizmos3D>();
+            let mut gizmos = self.app.world.resource_mut::<Gizmos3D>();
             let [a, b, c, d] = pixel_rect(-(SIZE as f32), edge).map(Vec3::from_array);
             let green = Color::new(GREEN[0], GREEN[1], GREEN[2], GREEN[3]);
             let white = Color::new(WHITE[0], WHITE[1], WHITE[2], WHITE[3]);
@@ -542,7 +542,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         view.resolve_temporally();
         let sizes = Arc::new(Mutex::new(Vec::new()));
         {
-            let pipeline = view.app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = view.app.world.resource_mut::<AcaciaRenderer>();
             pipeline.add_feature(Box::new(ResolveSize(Arc::clone(&sizes))));
         }
         for _ in 0..3 {

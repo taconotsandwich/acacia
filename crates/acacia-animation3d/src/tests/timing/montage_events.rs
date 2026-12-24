@@ -57,7 +57,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
         interruption: Default::default(),
     };
     let montage_id = AssetId::new();
-    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), montage_id, &montage);
+    crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), montage_id, &montage);
     let graph = AnimationGraph {
         skeleton_id: ids.skeleton,
         nodes: vec![

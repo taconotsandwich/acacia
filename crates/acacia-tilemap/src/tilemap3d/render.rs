@@ -124,7 +124,7 @@ pub fn build_tilemap_3d_batches_system(world: &mut World) {
         false
     });
 
-    if let Some(batches) = world.get_resource_mut::<StaticInstanceBatches>() {
+    if let Some(mut batches) = world.get_resource_mut::<StaticInstanceBatches>() {
         for change in changes {
             match change {
                 Change::Insert(owner, instances, list) => batches.insert(owner, instances, list),

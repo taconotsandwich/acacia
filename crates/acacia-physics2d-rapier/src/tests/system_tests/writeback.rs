@@ -32,7 +32,7 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     world.add_component(entity, WorldTransform2D::identity());
     world.add_component(entity, Transform2D::identity());
 
-    let worlds = world.resource_mut::<PhysicsWorlds2D>();
+    let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
     worlds
         .get_or_default(WorldId2D(rb.world_id()))
         .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None);

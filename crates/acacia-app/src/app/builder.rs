@@ -95,7 +95,7 @@ impl App {
                 .unwrap_or_else(|error| panic!("default settings '{}' are invalid: {error}", T::KEY));
             apply(&mut self.world);
         }
-        let registry = self.world.resource_mut::<SettingsRegistry>();
+        let mut registry = self.world.resource_mut::<SettingsRegistry>();
         registry.register::<T>();
         self
     }

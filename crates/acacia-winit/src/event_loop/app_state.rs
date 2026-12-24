@@ -391,7 +391,7 @@ impl AcaciaApp {
         let gameplay_text = self.window_text_input_enabled(PRIMARY_WINDOW_ID);
         let mut drained = std::mem::take(&mut self.window_event_scratch);
         drained.clear();
-        if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
+        if let Some(mut events) = self.app.world.get_resource_mut::<WindowEvents>() {
             drained.append(&mut events.queue);
         }
 
@@ -401,7 +401,7 @@ impl AcaciaApp {
             .get_resource::<WindowState>()
             .map_or(1.0, |state| state.scale_factor);
         let double_click = self.pointer_conventions.double_click(scale_factor);
-        if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
+        if let Some(mut frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.begin_frame();
             frames.set_double_click(double_click);
             for event in &drained {
@@ -433,7 +433,7 @@ impl AcaciaApp {
             .map(|windows| windows.primary)
             .unwrap_or(PRIMARY_WINDOW_ID);
 
-        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+        if let Some(mut windows) = self.app.world.get_resource_mut::<Windows>() {
             if windows.get(id).is_none() {
                 windows.insert(WindowState::from_descriptor_for(id, &WindowDescriptor::default()));
             }
@@ -446,8 +446,8 @@ impl AcaciaApp {
             if self.app.world.get_resource::<WindowState>().is_none() {
                 self.app.world.insert_resource(WindowState::default());
             }
-            if let Some(state) = self.app.world.get_resource_mut::<WindowState>() {
-                update(state);
+            if let Some(mut state) = self.app.world.get_resource_mut::<WindowState>() {
+                update(&mut state);
             }
         }
 
@@ -457,7 +457,7 @@ impl AcaciaApp {
     pub(super) fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
         self.ensure_window_resources();
         self.request_event_update();
-        if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
+        if let Some(mut events) = self.app.world.get_resource_mut::<WindowEvents>() {
             events.push(id, kind);
         }
     }
@@ -470,7 +470,7 @@ impl AcaciaApp {
 
     pub(super) fn ensure_window_state_from_descriptor(&mut self, id: AcaciaWindowId, descriptor: &WindowDescriptor) {
         self.ensure_window_resources();
-        if let Some(windows) = self.app.world.get_resource_mut::<Windows>()
+        if let Some(mut windows) = self.app.world.get_resource_mut::<Windows>()
             && !windows.contains(id)
         {
             windows.insert(WindowState::from_descriptor_for(id, descriptor));
@@ -491,7 +491,7 @@ pub(super) fn sync_application_focus(world: &mut World) {
     let focused = world
         .get_resource::<Windows>()
         .is_some_and(|windows| windows.any_focused());
-    if let Some(focus) = world.get_resource_mut::<ApplicationFocus>() {
+    if let Some(mut focus) = world.get_resource_mut::<ApplicationFocus>() {
         focus.set_focused(focused);
     } else {
         let mut focus = ApplicationFocus::default();
@@ -508,7 +508,7 @@ pub(super) fn report_application_lifecycle(world: &mut World, change: impl FnOnc
     if world.get_resource::<ApplicationLifecycle>().is_none() {
         world.insert_resource(ApplicationLifecycle::default());
     }
-    change(world.resource_mut::<ApplicationLifecycle>());
+    change(&mut world.resource_mut::<ApplicationLifecycle>());
     if let Some(demand) = world.get_resource::<FrameDemand>() {
         demand.request_update();
     }

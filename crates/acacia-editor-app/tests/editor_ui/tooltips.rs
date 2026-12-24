@@ -117,7 +117,7 @@ fn a_tab_hint_closes_when_the_pointer_leaves_the_window() {
     let point = hierarchy::center(&app, entity, element);
     rest(&mut app, point);
     assert!(shown(&app, entity).is_some());
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

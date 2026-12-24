@@ -18,13 +18,13 @@ pub(crate) fn capture(app: &mut App, width: u32, height: u32, output: &Path) -> 
         .get_resource::<GpuDevice>()
         .ok_or_else(|| PlayError::backend("no GPU adapter is available for offscreen rendering"))?
         .clone();
-    let textures = app
+    let mut textures = app
         .world
         .get_resource_mut::<TextureStore>()
         .ok_or_else(|| PlayError::backend("texture store is missing"))?;
     let target = FrameTargetDescriptor::game_view(width, height)
         .with_debug_readback()
-        .create(&gpu, textures);
+        .create(&gpu, &mut textures);
     app.world.insert_resource(target);
     settle(app)?;
     save_frame_target(&app.world, output)

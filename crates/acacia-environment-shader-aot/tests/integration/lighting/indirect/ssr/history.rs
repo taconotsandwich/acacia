@@ -343,7 +343,7 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
     // Compare the source and BRDF at the current HDR stage, before TAA mixes
     // this newly enabled reflection with the preceding black fallback.
     let observer = crate::lighting::direct::probe::PixelProbe::UNRESOLVED;
-    let pipeline = fixture
+    let mut pipeline = fixture
         .scene
         .world_mut()
         .resource_mut::<acacia_render::AcaciaRenderer>();
@@ -499,7 +499,7 @@ fn check_failed_producers(gpu: &GpuDevice) {
             .with_scatter_distance(0.3),
     );
     {
-        let store = fixture.scene.world_mut().resource_mut::<MaterialStore>();
+        let mut store = fixture.scene.world_mut().resource_mut::<MaterialStore>();
         let material = store.get_mut::<PbrMaterial>(fixture.material).unwrap();
         material.set_subsurface(acacia_material::Subsurface {
             profile: Some(profile),

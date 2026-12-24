@@ -145,7 +145,7 @@ fn a_backdrop_on_a_later_empty_canvas_reads_the_previous_canvas() {
         acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
-            let entries = world.resource_mut::<acacia_ui_paint::UIOverlayDrawList>();
+            let mut entries = world.resource_mut::<acacia_ui_paint::UIOverlayDrawList>();
             let mut next = entries.entries[0].clone();
             next.entity = acacia_core::Entity::new(1, 1);
             next.view_index = 1;

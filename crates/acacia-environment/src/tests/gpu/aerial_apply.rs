@@ -176,7 +176,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                         height: 1,
                         depth_or_array_layers: depth,
                     };
-                    let store = app.world.resource_mut::<TextureStore>();
+                    let mut store = app.world.resource_mut::<TextureStore>();
                     let handle = store.create(
                         gpu,
                         &acacia_rhi::TextureDescriptor::new(

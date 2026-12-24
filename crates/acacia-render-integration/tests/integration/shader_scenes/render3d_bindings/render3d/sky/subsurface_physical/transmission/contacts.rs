@@ -156,9 +156,10 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .map(|(id, _)| id)
                 .collect();
             assert_eq!(ids.len(), 1);
-            let material = app
+            let mut material_store = app
                 .world
-                .resource_mut::<MaterialStore>()
+                .resource_mut::<MaterialStore>();
+            let material = material_store
                 .get_mut::<PbrMaterial>(ids[0])
                 .unwrap();
             if row.hair() {

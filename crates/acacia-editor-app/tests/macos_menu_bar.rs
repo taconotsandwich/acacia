@@ -28,7 +28,7 @@ fn initialize_editor_registry() {
 /// before the frames that read it. Fails unless it is a menu shortcut.
 fn command_chord(app: &mut App, key: &str) {
     let input = {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (control, pressed) in [("MetaLeft", true), (key, true), (key, false), ("MetaLeft", false)] {
             frames.ingest(&WindowEvent {

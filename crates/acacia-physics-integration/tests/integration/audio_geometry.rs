@@ -120,7 +120,7 @@ impl Scene {
         }
         app.update();
         let clip = AudioClip::buffered(vec![1.0; 32768].into(), 48_000, 1, 32768, 0.0);
-        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -142,7 +142,7 @@ impl Scene {
         }
     }
     fn configure(&mut self, layers: u32, triggers: bool) {
-        AudioState::of_mut(self.app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
                 Some(AudioGeometryOcclusion {
@@ -232,7 +232,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
         scene.app.update();
         scene.render();
         assert_eq!(scene.state().blocked_listeners, 0);
-        AudioState::of_mut(scene.app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut scene.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(scene.voice, None)
             .unwrap();
         scene.render();

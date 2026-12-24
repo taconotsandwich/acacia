@@ -104,7 +104,7 @@ pub fn claim_text_input(world: &mut World, window: WindowId, owner: TextInputOwn
         world.insert_resource(TextInputClaims::default());
     }
     let (enabled, area, purpose) = {
-        let claims = world.resource_mut::<TextInputClaims>();
+        let mut claims = world.resource_mut::<TextInputClaims>();
         claims.set(window, owner, claim);
         claims.resolve_claim(window)
     };
@@ -129,17 +129,18 @@ pub fn claim_text_input(world: &mut World, window: WindowId, owner: TextInputOwn
     };
     if let Some(state) = world
         .get_resource_mut::<Windows>()
+        .as_deref_mut()
         .and_then(|windows| windows.get_mut(window))
     {
         record(state);
     }
-    if let Some(state) = world
+    if let Some(mut state) = world
         .get_resource_mut::<WindowState>()
         .filter(|state| state.id == window)
     {
-        record(state);
+        record(&mut state);
     }
-    if let Some(commands) = world.get_resource_mut::<WindowCommands>() {
+    if let Some(mut commands) = world.get_resource_mut::<WindowCommands>() {
         if current_enabled != enabled {
             commands.set_text_input_enabled_for(window, enabled);
         }

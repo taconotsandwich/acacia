@@ -23,12 +23,12 @@ pub fn begin_reset(world: &mut World) -> bool {
     if world.get_resource::<ResetState>().is_none() {
         world.insert_resource(ResetState::default());
     }
-    let state = world.get_resource_mut::<ResetState>().expect("reset state installed");
+    let mut state = world.get_resource_mut::<ResetState>().expect("reset state installed");
     if state.active {
         return false;
     }
     state.active = true;
-    if let Some(runtime) = world.get_resource_mut::<super::Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<super::Tween>() {
         runtime.resetting = true;
         // Undelivered runtime setters belong to the ending session. Preview's
         // restoration writes still reach their destinations through the same drain.
@@ -37,7 +37,7 @@ pub fn begin_reset(world: &mut World) -> bool {
     super::preview::restore_all(world);
     crate::lifecycle::reset(world);
     super::retire_session(world);
-    if let Some(runtime) = world.get_resource_mut::<super::Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<super::Tween>() {
         runtime.storage.trim();
         runtime.spare_retirements.clear();
         #[cfg(feature = "ui")]
@@ -47,10 +47,10 @@ pub fn begin_reset(world: &mut World) -> bool {
 }
 
 pub fn end_reset(world: &mut World) {
-    if let Some(state) = world.get_resource_mut::<ResetState>() {
+    if let Some(mut state) = world.get_resource_mut::<ResetState>() {
         state.active = false;
     }
-    if let Some(runtime) = world.get_resource_mut::<super::Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<super::Tween>() {
         runtime.resetting = false;
     }
 }

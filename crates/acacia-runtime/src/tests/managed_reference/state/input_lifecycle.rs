@@ -37,7 +37,8 @@ fn reloaded_script_subscribes_again_from_awake() {
     assert_eq!(script_i32(&app.world, entity, &layout, "JumpStarts"), 1);
 
     let joined = {
-        let input = acacia_input::engine::InputState::of_mut(app.world.resource_mut::<acacia_input::Input>());
+        let mut input = app.world.resource_mut::<acacia_input::Input>();
+let input = acacia_input::engine::InputState::of_mut(&mut input);
         input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
         let user = input.add_user().unwrap();
         input.pair(user, acacia_input::InputDeviceId(1)).unwrap();
@@ -130,7 +131,8 @@ fn tap_jump(world: &mut acacia_ecs::World) {
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap_or_default();
         events.begin_frame();
-        let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
+        let mut input = world.resource_mut::<acacia_input::Input>();
+let input = acacia_input::engine::InputState::of_mut(&mut input);
         input.drive_keyboard_held(held);
         input.resolve_current_raw_state(1.0 / 60.0);
         input.publish_pending_engine_events(&mut events);
@@ -248,7 +250,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
     assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 0);
-    let input = app.world.resource_mut::<acacia_input::Input>();
+    let mut input = app.world.resource_mut::<acacia_input::Input>();
     let primary = input.primary_user();
     input.set_scheme(primary, "gamepad").unwrap();
     input.set_scheme(primary, "touch").unwrap();

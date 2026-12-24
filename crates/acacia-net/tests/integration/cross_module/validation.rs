@@ -248,7 +248,7 @@ fn each_script_returns_to_its_own_baseline() {
 #[test]
 fn a_component_is_validated_beside_a_script() {
     let mut fixture = validated_fixture();
-    register_default_validators(fixture.world.resource_mut::<ValidatorRegistry>());
+    register_default_validators(&mut fixture.world.resource_mut::<ValidatorRegistry>());
     let entity = spawn_owned_in(&mut fixture, 40);
     fixture.world.insert(entity, Velocity::new(Vec3::X));
     run_validation_once(&mut fixture.world, DT);

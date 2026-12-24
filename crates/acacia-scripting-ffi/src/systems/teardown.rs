@@ -134,7 +134,7 @@ fn run_entity_teardown_payload(
         }
     });
     preserve_first_panic(failure, || {
-        if let Some(store) = world.get_resource_mut::<acacia_scripting_core::ManagedScriptStore>() {
+        if let Some(mut store) = world.get_resource_mut::<acacia_scripting_core::ManagedScriptStore>() {
             store.remove_entity(entity);
         }
     });

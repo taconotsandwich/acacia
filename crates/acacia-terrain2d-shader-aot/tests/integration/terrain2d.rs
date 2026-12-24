@@ -64,10 +64,10 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     if lit {
         app.add_plugin(LightPlugin2D);
     }
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(ImageLoader);
-    let fill = image(server, [0, 0, 255, 255]);
-    let normal = image(server, normal_rgba);
+    let fill = image(&server, [0, 0, 255, 255]);
+    let normal = image(&server, normal_rgba);
 
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     let atlas_texture = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);

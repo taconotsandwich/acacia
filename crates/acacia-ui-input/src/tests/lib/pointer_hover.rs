@@ -49,7 +49,7 @@ fn holds(world: &World, _entity: acacia_core::Entity, node: Entity, state: Pseud
 /// The pointer leaves `window`, and the frame that reports it is routed on
 /// its own. `ends_press` is the web's leave, which lets go of a held press.
 fn leave_window(world: &mut World, window: acacia_window::WindowId, ends_press: bool) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: window,

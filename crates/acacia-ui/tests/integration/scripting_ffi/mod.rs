@@ -194,7 +194,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     enter_world(&mut world, |scope| {
         let (canvas, child) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            let queue = world.resource_mut::<EngineEventQueue>();
+            let mut queue = world.resource_mut::<EngineEventQueue>();
             assert!(queue.push_ui_action(
                 canvas,
                 acacia_ui_mount::UIActionSource {
@@ -330,7 +330,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
 }
 
 fn drive_pointer(app: &mut acacia_app::App, position: [f32; 2], buttons: &[&str]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, buttons);
 }

@@ -40,7 +40,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         candidates: &[UITransitionCandidate],
     ) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime.ui_tracks.reconcile_transitions(
                 world,
                 canvas,
@@ -61,7 +61,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         inputs: &[UIKeyframeTrackInput],
     ) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime.ui_tracks.reconcile_animations(
                 world,
                 canvas,
@@ -74,7 +74,7 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[Entity]) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime
                 .ui_tracks
                 .flush_restyled(world, canvas, TweenClock::Clock(clock), elements);
@@ -82,19 +82,19 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn sync_canvas_clock(&self, world: &mut World, canvas: Entity, clock: ClockId) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.sync_canvas_clock(canvas, TweenClock::Clock(clock));
         }
     }
 
     fn clear_canvas(&self, world: &mut World, canvas: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.clear_canvas(canvas);
         }
     }
 
     fn prune_element(&self, world: &mut World, canvas: Entity, element: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.prune_element(canvas, element);
         }
     }

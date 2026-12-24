@@ -54,7 +54,7 @@ fn thin_pixels(
             receivers += 1;
         });
     assert_eq!(receivers, 1);
-    let config = app.world.resource_mut::<ShadowConfig>();
+    let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = filter;
     config.depth_bias = 0.0001;
     if layered {
@@ -169,7 +169,7 @@ fn area_bias_preserves_authored_slope_control() {
 fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: bool, blocked: bool) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, 1, white(), extra);
     face_view(&mut app, camera, 12.0);
-    let config = app.world.resource_mut::<ShadowConfig>();
+    let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = ShadowFilter::Pcss;
     config.depth_bias = 0.0001;
     if layered {

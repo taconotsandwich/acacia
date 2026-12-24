@@ -68,13 +68,13 @@ fn lit_view() -> (ViewportRenderer, Arc<Mutex<Vec<ViewportPalette>>>) {
     let mut renderer = ViewportRenderer::new_without_gpu(WIDTH, HEIGHT);
     install_test_view_3d(&mut renderer, Some((Vec3::splat(-0.5), Vec3::splat(0.5))), 0);
     renderer.app.world.register_component::<PointLight3D>("PointLight3D");
-    let registry = renderer
+    let mut registry = renderer
         .app
         .world
         .get_resource_mut::<NodeComponentRegistry>()
         .expect("the World View loads nodes");
     if registry.get_by_name("PointLight3D").is_none() {
-        acacia_light3d::register_point_light_descriptor(registry);
+        acacia_light3d::register_point_light_descriptor(&mut registry);
     }
     renderer.editor_camera.frame(Vec3::ZERO, 5.0);
     renderer.editor_camera.set_angles(std::f32::consts::PI, 0.0);

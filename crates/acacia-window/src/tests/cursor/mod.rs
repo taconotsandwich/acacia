@@ -210,7 +210,7 @@ fn a_cursor_lock_counts_once_the_window_applies_it() {
         assert_eq!(world.resource::<WindowState>().cursor_grab, applied);
         assert_eq!(world.resource::<CursorState>().lock_mode, applied);
 
-        let state = world.resource_mut::<WindowState>();
+        let mut state = world.resource_mut::<WindowState>();
         state.record_pointer_command(&grab);
         state.record_pointer_command(&show);
         report_input_cursor(&mut world);

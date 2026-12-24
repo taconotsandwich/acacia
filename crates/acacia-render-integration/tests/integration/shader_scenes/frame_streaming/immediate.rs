@@ -17,7 +17,7 @@ const STILL_FROM: usize = 4;
 /// Queues one line and one triangle in each layer, in front of the camera,
 /// which looks along +z.
 fn queue_primitives(app: &mut App) {
-    let gizmos = app.world.resource_mut::<Gizmos3D>();
+    let mut gizmos = app.world.resource_mut::<Gizmos3D>();
     let (a, b, c) = (
         Vec3::new(-8.0, -8.0, 10.0),
         Vec3::new(8.0, -8.0, 10.0),

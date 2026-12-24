@@ -383,11 +383,11 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
     let graph_id = AssetId::new();
     let graph = make_simple_graph();
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(TestGraphLoader {
             graph: graph.clone(),
         });
-        add_test_graph_catalog(server, graph_id);
+        add_test_graph_catalog(&mut server, graph_id);
         let handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(handle.state(), AssetState::Loaded);
     }

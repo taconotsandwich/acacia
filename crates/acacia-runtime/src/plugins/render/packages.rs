@@ -51,7 +51,7 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
 pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-post") {
         acacia_post::register_authored_feature_constructors(
-            acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
+            &mut acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
         );
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         #[cfg(feature = "acacia-rendering2d")]
@@ -70,7 +70,7 @@ fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
     if !config.is_2d_only() || config.has_package("acacia-lighting2d") {
         return;
     }
-    let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>() else {
+    let Some(mut pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>() else {
         return;
     };
     pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));

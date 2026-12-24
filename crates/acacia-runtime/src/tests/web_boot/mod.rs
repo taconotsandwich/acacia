@@ -38,7 +38,7 @@ fn publish(world: &mut World, key: &str) {
 
 /// The published values no one has printed, which leaves none behind.
 fn take_unprinted(app: &mut App) -> Vec<String> {
-    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>())
+    LaunchValuesState::of_mut(&mut app.world.resource_mut::<LaunchValues>())
         .drain_published()
         .map(|published| published.key.to_string())
         .collect()

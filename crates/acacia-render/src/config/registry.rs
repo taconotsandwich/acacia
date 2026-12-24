@@ -65,7 +65,7 @@ impl RenderFeatureConstructorRegistry {
     /// Insert an empty registry into `world` if one is not already present and
     /// return a mutable reference to it, so a plugin can register its
     /// constructors without clobbering the entries other packages added.
-    pub fn ensure_in(world: &mut World) -> &mut Self {
+    pub fn ensure_in(world: &mut World) -> acacia_ecs::MutRef<'_, Self> {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::new());
         }

@@ -22,7 +22,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let inspector = menus::point(&app, entity, "inspector-fields", None);
     // A wheel line glides for Slint's 180 ms on the app's clock.
     app.world.insert_resource(acacia_app::Time::new());
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, inspector, &[]);
     frames.drive_wheel(
@@ -37,7 +37,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();

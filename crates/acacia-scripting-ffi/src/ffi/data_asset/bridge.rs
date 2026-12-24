@@ -121,7 +121,7 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
         }
-        let store = world.resource_mut::<DataAssetStore>();
+        let mut store = world.resource_mut::<DataAssetStore>();
         store.insert(DataAssetEntry {
             asset_id: asset_id.to_owned(),
             type_name,
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn acacia_data_evict(asset_id_ptr: *const u8, asset_id_len
                 world.insert_resource(DataAssetStore::new());
             }
             data_assets::apply(world, prepared_packages);
-            let store = world.resource_mut::<DataAssetStore>();
+            let mut store = world.resource_mut::<DataAssetStore>();
             store.remove(asset_id);
 
             StatusCode::Ok
@@ -299,7 +299,7 @@ pub unsafe extern "C" fn acacia_data_reload(
 
             data_assets::apply(world, prepared_packages);
 
-            if let Some(store) = world.get_resource_mut::<DataAssetStore>()
+            if let Some(mut store) = world.get_resource_mut::<DataAssetStore>()
                 && let Some(entry) = store.by_id.get_mut(asset_id)
             {
                 entry.type_name = type_name;

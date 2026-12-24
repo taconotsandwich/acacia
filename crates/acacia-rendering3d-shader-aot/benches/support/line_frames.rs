@@ -72,7 +72,7 @@ impl LineScene {
                 entity
             })
             .collect();
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(POINTS as f32 * FRAME_SECONDS);
         let mut scene = Self {
             app,
@@ -91,7 +91,7 @@ impl LineScene {
     /// Move to the next frame: a frame's time on, every trail a step on and,
     /// when `camera_moves`, the camera a little to the side.
     pub fn step(&mut self, camera_moves: bool) {
-        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut self.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(FRAME_SECONDS);
         for &trail in &self.trails {
             let mut wt = self.app.world.get_component_mut::<WorldTransform3D>(trail).unwrap();

@@ -35,7 +35,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             let clip = AudioClip::buffered(samples.clone().into(), 48_000, channels as u16, 1, 1.0 / 48_000.0)
                 .with_speaker_layout(source.clone())
                 .unwrap();
-            let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+            let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .play(&clip, &AudioPlayOptions::default())
                 .unwrap();
             let config = AudioEffectConfig::ConvolutionReverb {
@@ -46,7 +46,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             let handle = if bus {
                 world.resource_mut::<AudioMixer>().add_effect(AudioBusId(0), &config)
             } else {
-                AudioState::of_mut(world.resource_mut::<Audio>()).add_effect(voice, &config)
+                AudioState::of_mut(&mut world.resource_mut::<Audio>()).add_effect(voice, &config)
             }
             .unwrap();
             while receiver.try_recv().is_ok() {}

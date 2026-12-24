@@ -51,7 +51,7 @@ unsafe fn play_with(
         };
         let start = start.take().expect("start closure called once");
         match start(
-            acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>()),
+            acacia_audio_device::AudioState::of_mut(&mut world.resource_mut::<acacia_audio_device::Audio>()),
             &clip,
             &resolved,
         ) {

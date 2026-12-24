@@ -95,9 +95,9 @@ pub(super) fn write_resource<R: Resource>(
     }
     write_or_defer(move |world| {
         if let Some(id) = live_world_id(world, entity)
-            && let Some(resource) = world.get_resource_mut::<R>()
+            && let Some(mut resource) = world.get_resource_mut::<R>()
         {
-            apply(resource, id);
+            apply(&mut resource, id);
         }
     })
 }
@@ -107,7 +107,7 @@ pub(super) fn write_resource<R: Resource>(
 /// with it.
 pub(super) fn rebuild_body(entity: Entity, from: WorldId2D, to: WorldId2D) -> StatusCode {
     write_or_defer(move |world| {
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+        let Some(mut worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
             return;
         };
         let Some(physics) = worlds.get_mut(from) else {

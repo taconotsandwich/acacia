@@ -10,7 +10,7 @@ fn world(capacity: u32) -> World {
     world
 }
 
-fn tween(world: &mut World) -> &mut Tween {
+fn tween(world: &mut World) -> acacia_ecs::MutRef<'_, Tween> {
     world.resource_mut::<Tween>()
 }
 
@@ -84,26 +84,26 @@ fn a_start_the_world_refuses_retires_its_handle_and_frees_its_slot() {
 fn controls_apply_in_the_order_they_were_asked_for() {
     let mut world = world(4);
     let handle = tween(&mut world).delay(10.).unwrap();
-    handle.pause(tween(&mut world)).unwrap();
+    handle.pause(&mut tween(&mut world)).unwrap();
     step(&mut world, 1.);
     let snapshot = runtime::snapshot(&world, handle.id()).unwrap();
     assert_eq!(snapshot.state, TweenPlaybackState::Paused);
     assert_eq!(snapshot.elapsed, 0.);
 
-    handle.resume(tween(&mut world)).unwrap();
-    handle.set_time_scale(tween(&mut world), 2.).unwrap();
+    handle.resume(&mut tween(&mut world)).unwrap();
+    handle.set_time_scale(&mut tween(&mut world), 2.).unwrap();
     step(&mut world, 1.);
     assert_eq!(elapsed(&world, handle), 2.);
 
-    handle.seek(tween(&mut world), 4.).unwrap();
+    handle.seek(&mut tween(&mut world), 4.).unwrap();
     step(&mut world, 0.);
     assert_eq!(elapsed(&world, handle), 4.);
 
-    handle.set_progress(tween(&mut world), 0.75).unwrap();
+    handle.set_progress(&mut tween(&mut world), 0.75).unwrap();
     step(&mut world, 0.);
     assert_eq!(elapsed(&world, handle), 7.5);
 
-    handle.complete(tween(&mut world)).unwrap();
+    handle.complete(&mut tween(&mut world)).unwrap();
     step(&mut world, 0.);
     assert!(!active(&world, handle));
 }
@@ -112,9 +112,9 @@ fn controls_apply_in_the_order_they_were_asked_for() {
 fn a_kill_queued_after_its_start_ends_it_before_it_plays() {
     let mut world = world(4);
     let killed = tween(&mut world).delay(1.).unwrap();
-    killed.kill(tween(&mut world)).unwrap();
+    killed.kill(&mut tween(&mut world)).unwrap();
     let canceled = tween(&mut world).delay(1.).unwrap();
-    canceled.cancel(tween(&mut world)).unwrap();
+    canceled.cancel(&mut tween(&mut world)).unwrap();
     let kept = tween(&mut world).delay(1.).unwrap();
     step(&mut world, 0.);
     assert!(!active(&world, killed));
@@ -127,16 +127,19 @@ fn a_kill_queued_after_its_start_ends_it_before_it_plays() {
 fn requests_check_what_they_can_without_the_world() {
     let mut world = world(4);
     let handle = tween(&mut world).delay(1.).unwrap();
-    let tween = tween(&mut world);
+    let mut tween = tween(&mut world);
     assert_eq!(tween.delay(f64::NAN).err(), Some(TweenError::InvalidTime));
-    assert_eq!(handle.seek(tween, -1.), Err(TweenError::InvalidTime));
-    assert_eq!(handle.set_progress(tween, 1.5), Err(TweenError::InvalidTime));
-    assert_eq!(handle.set_progress(tween, f64::NAN), Err(TweenError::InvalidTime));
-    assert_eq!(handle.set_time_scale(tween, f32::NAN), Err(TweenError::InvalidTime));
+    assert_eq!(handle.seek(&mut tween, -1.), Err(TweenError::InvalidTime));
+    assert_eq!(handle.set_progress(&mut tween, 1.5), Err(TweenError::InvalidTime));
+    assert_eq!(handle.set_progress(&mut tween, f64::NAN), Err(TweenError::InvalidTime));
+    assert_eq!(
+        handle.set_time_scale(&mut tween, f32::NAN),
+        Err(TweenError::InvalidTime)
+    );
     let stale = TweenHandle::default();
-    assert_eq!(stale.pause(tween), Err(TweenError::InvalidHandle));
-    assert_eq!(stale.set_progress(tween, 0.5), Err(TweenError::InvalidHandle));
-    assert!(!stale.is_active(tween));
+    assert_eq!(stale.pause(&mut tween), Err(TweenError::InvalidHandle));
+    assert_eq!(stale.set_progress(&mut tween, 0.5), Err(TweenError::InvalidHandle));
+    assert!(!stale.is_active(&tween));
     assert_eq!(
         tween.kill_all(acacia_core::Entity::PLACEHOLDER),
         Err(TweenError::MissingBinding)
@@ -163,13 +166,13 @@ fn clips_and_sequences_play_from_the_service() {
     let mut world = world(4);
     let none = crate::TweenBindings::new();
     let clip = TweenClip::delay(1.).unwrap();
-    let first = clip.play(tween(&mut world), &none).unwrap();
-    let second = clip.play(tween(&mut world), &none).unwrap();
+    let first = clip.play(&mut tween(&mut world), &none).unwrap();
+    let second = clip.play(&mut tween(&mut world), &none).unwrap();
     let mut sequence = TweenSequence::create();
     sequence.append(TweenClip::delay(2.).unwrap()).unwrap();
-    let played = sequence.play(tween(&mut world), &none).unwrap();
+    let played = sequence.play(&mut tween(&mut world), &none).unwrap();
     assert_eq!(
-        sequence.play(tween(&mut world), &none).err(),
+        sequence.play(&mut tween(&mut world), &none).err(),
         Some(TweenError::InvalidComposition),
         "a sequence plays again only after its playback ends"
     );
@@ -182,10 +185,10 @@ fn clips_and_sequences_play_from_the_service() {
     assert_eq!(elapsed(&world, second), 0.5);
     assert_ne!(first.id(), second.id());
     assert_eq!(runtime::snapshot(&world, played.id()).unwrap().duration, 2.);
-    sequence.kill(tween(&mut world)).unwrap();
+    sequence.kill(&mut tween(&mut world)).unwrap();
     step(&mut world, 0.);
     assert!(!active(&world, played));
-    let again = sequence.play(tween(&mut world), &none).unwrap();
+    let again = sequence.play(&mut tween(&mut world), &none).unwrap();
     assert_ne!(again.id(), played.id());
 }
 
@@ -196,7 +199,7 @@ fn a_clip_that_cannot_be_prepared_is_refused_at_once() {
         TweenClip::sequence().append(clip).unwrap()
     });
     assert_eq!(
-        deep.play(tween(&mut world), &crate::TweenBindings::new()).err(),
+        deep.play(&mut tween(&mut world), &crate::TweenBindings::new()).err(),
         Some(TweenError::InvalidComposition)
     );
     assert_eq!(world.resource::<Tween>().active_count(), 0);
@@ -263,7 +266,7 @@ fn float_and_color_animate_bound_fields_and_color_takes_only_rgba() {
         },
     );
     let settings = TweenSettings::default();
-    let service = tween(&mut world);
+    let mut service = tween(&mut world);
     service.float(entity, scalar, 8., 1., settings.clone()).unwrap();
     service
         .color(entity, tint, Color::new(1., 1., 1., 1.), 1., settings.clone())
@@ -304,7 +307,7 @@ mod transforms {
         world.register_component::<Transform3D>("Transform");
         let entity = spawn(&mut world);
         let settings = TweenSettings::default();
-        let service = tween(&mut world);
+        let mut service = tween(&mut world);
         service.position(entity, Vec3::X * 4., 1., settings.clone()).unwrap();
         service
             .rotation(entity, Quat::from_rotation_z(1.), 1., settings.clone())
@@ -351,7 +354,7 @@ mod transforms {
         world.register_component::<Transform3D>("Transform");
         let entity = spawn(&mut world);
         let other = spawn(&mut world);
-        let service = tween(&mut world);
+        let mut service = tween(&mut world);
         let before = service.position(entity, Vec3::X, 1., TweenSettings::default()).unwrap();
         let elsewhere = service.position(other, Vec3::X, 1., TweenSettings::default()).unwrap();
         service.kill_all(entity).unwrap();

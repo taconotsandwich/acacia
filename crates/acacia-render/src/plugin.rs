@@ -85,9 +85,9 @@ impl Plugin for RenderCorePlugin {
             .register_component::<crate::world_text::TextRenderer>("TextRenderer");
         app.world
             .register_component::<crate::camera_overrides::CameraRenderOverrides>("CameraRenderOverrides");
-        if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
-            crate::world_text::register_text_renderer_descriptor(registry);
-            crate::camera_overrides::register_camera_render_overrides_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+            crate::world_text::register_text_renderer_descriptor(&mut registry);
+            crate::camera_overrides::register_camera_render_overrides_descriptor(&mut registry);
         }
         acacia_node::plugin::SceneAssetReferences::register(
             &mut app.world,
@@ -136,7 +136,7 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.register_loader(FontLoader);
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);

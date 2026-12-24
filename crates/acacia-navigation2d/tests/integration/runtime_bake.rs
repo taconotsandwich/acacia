@@ -35,7 +35,7 @@ fn app() -> App {
 }
 
 fn tick(app: &mut App) {
-    let timestep = app.world.resource_mut::<FixedTimestep>();
+    let mut timestep = app.world.resource_mut::<FixedTimestep>();
     timestep.accumulator = DT;
     timestep.delta_secs = DT;
     app.update();
@@ -198,7 +198,7 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     )
     .unwrap();
     engine::load_nav_mesh(
-        app.world.resource_mut::<NavigationWorld2D>(),
+        &mut app.world.resource_mut::<NavigationWorld2D>(),
         NavAgentTypeId(0),
         mesh.clone(),
     );
@@ -206,7 +206,11 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     assert_eq!(generation(&app), 1);
     let entity = surface(&mut app);
     tick(&mut app);
-    engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), NavAgentTypeId(0), mesh);
+    engine::load_nav_mesh(
+        &mut app.world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(0),
+        mesh,
+    );
     app.world.despawn(entity);
     tick(&mut app);
     assert_eq!(generation(&app), 3);

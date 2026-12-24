@@ -25,7 +25,8 @@ default = true
     acacia_app::load_authored_runtime_settings(&mut app.world, project.path(), |_| true)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
     {
-        let input = InputState::of_mut(app.world.resource_mut::<Input>());
+        let mut input = app.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         assert!(input.action_maps.maps.is_empty());
         let asset=acacia_input::config::InputConfig::from_asset_toml(r#"
 type = "InputActionMapAsset"

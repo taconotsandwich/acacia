@@ -107,7 +107,7 @@ pub(crate) fn prepare_light2d_output(world: &mut acacia_ecs::World, camera: &cra
         .copied()
         .unwrap_or_default();
     let value = light_viewport(&camera.camera, &camera.transform, &size, &ppu);
-    if let Some(viewport) = world.get_resource_mut::<LightViewport2D>() {
+    if let Some(mut viewport) = world.get_resource_mut::<LightViewport2D>() {
         *viewport = value;
     }
     acacia_light2d::frame_prep::prepare_lights_2d(world, Some(value));

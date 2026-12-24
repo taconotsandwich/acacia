@@ -43,7 +43,7 @@ fn frame(
     ms: u64,
     drive: impl FnOnce(&mut World),
 ) -> Ran {
-    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut world.resource_mut::<acacia_app::Time>())
         .advance_before_schedule(std::time::Duration::from_millis(ms));
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
@@ -88,7 +88,7 @@ fn keys(held: &'static [&'static str]) -> impl FnOnce(&mut World) {
 
 fn window_focus(focused: bool) -> impl FnOnce(&mut World) {
     move |world| {
-        let frames = world.resource_mut::<WindowInputFrames>();
+        let mut frames = world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,

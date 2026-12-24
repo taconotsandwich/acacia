@@ -12,7 +12,7 @@ use super::*;
 
 pub(crate) fn create(fixture: &mut Fixture, name: &str) -> PathBuf {
     let path = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         state.controller.start_create().unwrap();
         let path = state.controller.create(name).unwrap().path;
         state.revision += 1;

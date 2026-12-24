@@ -213,8 +213,8 @@ where
         apply(&mut current, validated.clone());
         script_commands::overlay_record_value(Entity::PLACEHOLDER, overlay_key, current);
         script_commands::push_world_command(move |world| {
-            if let Some(resource) = world.get_resource_mut::<R>() {
-                apply(resource, validated);
+            if let Some(mut resource) = world.get_resource_mut::<R>() {
+                apply(&mut resource, validated);
             }
         });
         return StatusCode::Ok;
@@ -230,10 +230,10 @@ where
                 Err(error) => return report_check_error(&error, map_error),
             }
         };
-        let Some(resource) = world.get_resource_mut::<R>() else {
+        let Some(mut resource) = world.get_resource_mut::<R>() else {
             return missing_resource(missing);
         };
-        apply(resource, validated);
+        apply(&mut resource, validated);
         StatusCode::Ok
     })
     .unwrap_or_else(no_world)

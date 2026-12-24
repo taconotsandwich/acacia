@@ -235,7 +235,7 @@ fn ensure_attach_failures(world: &mut World) {
 }
 
 fn record_failure(world: &mut World, failure: String) {
-    let failures = world.resource_mut::<AttachFailures>();
+    let mut failures = world.resource_mut::<AttachFailures>();
     if !failures.0.contains(&failure) {
         tracing::warn!("{failure}");
         failures.0.push(failure);

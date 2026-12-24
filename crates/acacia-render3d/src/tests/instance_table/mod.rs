@@ -47,7 +47,7 @@ fn move_to(world: &mut World, entity: Entity, position: Vec3) {
 /// Sync, then forget the queued writes as the GPU upload would.
 fn frame(world: &mut World) -> usize {
     sync_instance_table(world);
-    let table = world.resource_mut::<InstanceTable>();
+    let mut table = world.resource_mut::<InstanceTable>();
     let written = table.pending_upload_count();
     table.mark_uploaded();
     written
@@ -157,7 +157,7 @@ fn a_teleport_starts_the_destination_without_motion() {
     let destination = at(Vec3::splat(50.0));
     move_to(&mut world, mesh, destination.position());
     sync_instance_table(&mut world);
-    let table = world.resource_mut::<InstanceTable>();
+    let mut table = world.resource_mut::<InstanceTable>();
     table.apply_teleports(std::iter::once((mesh, Mat4::from_cols_array_2d(&model(&destination)))));
     let record = *table.record(slot);
     assert_eq!(record.model_matrix, model(&destination));
@@ -413,7 +413,7 @@ fn crossfading_entities_hold_a_secondary_incoming_slot_until_cleared() {
     let primary = table(&world).slot_of(entity).unwrap();
     let missing = Entity::new(999, 1);
     {
-        let t = world.resource_mut::<InstanceTable>();
+        let mut t = world.resource_mut::<InstanceTable>();
         assert_eq!(t.crossfade_slot_of(entity), None);
         assert_eq!(t.crossfade_slot_of(missing), None);
         assert_eq!(t.set_crossfade(missing, 0.25), None);

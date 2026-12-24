@@ -11,7 +11,7 @@ use acacia_render2d::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 /// `Camera2D`'s layer draws over the tone-mapped image, as in a player's 3D
 /// chain, until the opened project places it.
 fn add_pipeline_features(app: &mut App) {
-    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+    if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
         pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
         pipeline.add_feature(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")));
     }
@@ -37,7 +37,7 @@ const RENDER2D_CONSTRUCTORS: WorldViewAppStage = WorldViewAppStage(WorldViewStag
     package: "acacia-rendering2d",
     order: 34,
     apply: |app| {
-        acacia_render2d::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
+        acacia_render2d::register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(
             &mut app.world,
         ));
     },

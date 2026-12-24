@@ -50,11 +50,11 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
         state_metadata: Vec::new(),
     };
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(TestGraphLoader {
             graph: graph.clone(),
         });
-        add_test_graph_catalog(server, graph_id);
+        add_test_graph_catalog(&mut server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
@@ -135,11 +135,11 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
     let loader_graph = std::sync::Arc::new(std::sync::RwLock::new(initial_graph.clone()));
     let clip = make_translation_clip(AssetId::NIL, 4.0);
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(ReloadingGraphLoader {
             graph: std::sync::Arc::clone(&loader_graph),
         });
-        add_test_graph_catalog(server, graph_id);
+        add_test_graph_catalog(&mut server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
@@ -171,7 +171,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         },
     );
 
-    acacia_app::engine::TimeState::of_mut(app.world
+    acacia_app::engine::TimeState::of_mut(&mut app.world
         .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.run_once();
@@ -187,7 +187,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         .resource::<AssetServer>()
         .perform_reload(graph_id, b"reloaded graph")
         .expect("graph reload should succeed");
-    acacia_app::engine::TimeState::of_mut(app.world
+    acacia_app::engine::TimeState::of_mut(&mut app.world
         .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.update();
@@ -230,11 +230,11 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
         state_metadata: Vec::new(),
     };
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(TestGraphLoader {
             graph: graph.clone(),
         });
-        add_test_graph_catalog(server, graph_id);
+        add_test_graph_catalog(&mut server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
@@ -300,7 +300,7 @@ keys = ["project://assets/graphs/simple.acag-test"]
     let mut provider = MemoryProvider::new();
     provider.insert(graph_id, b"graph".to_vec());
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(TestGraphLoader {
             graph: graph.clone(),
         });

@@ -119,7 +119,7 @@ fn finish_step(world: &mut World, canvases: &[Entity], answer: &WindowAnswer, mo
         return;
     }
     if world.resources().contains::<UIPointerCapture>() {
-        world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+        world.resource_scope::<UIPointerCapture, _>(|world, mut captures| {
             let Some(store) = world.get_resource::<UIDocumentStore>() else {
                 return;
             };
@@ -132,8 +132,10 @@ fn finish_step(world: &mut World, canvases: &[Entity], answer: &WindowAnswer, mo
             });
         });
     }
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+        let mut stream = queue
+            .as_deref_mut()
+            .map(acacia_ui_mount::action_events::UIActionSink::new);
         focus::settle::settle_window_owner(
             world,
             stream.as_mut(),

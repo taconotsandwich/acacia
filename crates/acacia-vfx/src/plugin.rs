@@ -73,7 +73,7 @@ impl Plugin for VfxPlugin {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.register_loader(crate::loader::ParticleEffectLoader);
         }
 
@@ -156,7 +156,7 @@ impl Plugin for VfxRenderPlugin {
         let billboard = AcaciaVfxBillboardFeature::new();
         let billboard_target = billboard.target().to_string();
         app.add_resource(VfxBillboardTarget::new(billboard_target));
-        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+        if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
             pipeline.add_feature(Box::new(billboard));
         } else {
             tracing::warn!("VfxRenderPlugin: AcaciaRenderer resource missing; vfx render feature not registered");
@@ -197,8 +197,8 @@ pub fn build_particle_plugin<Cpu, Gpu, SimCpu, SimCpuMarker, SimGpu, SimGpuMarke
     app.world.register_component::<Cpu>(names.0);
     app.world.register_component::<Gpu>(names.1);
     setup_world(&mut app.world);
-    if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
-        register_descriptors(registry);
+    if let Some(mut registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+        register_descriptors(&mut registry);
     }
     app.add_event::<<Cpu::Events as crate::events::kit::ParticleEvents>::Death>();
     app.add_event::<<Cpu::Events as crate::events::kit::ParticleEvents>::Collision>();

@@ -82,7 +82,7 @@ pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> 
 pub(super) fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
     let input_queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
 
-    let input_enabled = if let Some(pending) = app.world.get_resource_mut::<PendingInputProviders>() {
+    let input_enabled = if let Some(mut pending) = app.world.get_resource_mut::<PendingInputProviders>() {
         // Add — don't replace — so the gamepad provider that `InputPlugin`
         // registered (gilrs, on by default) survives. `set_provider` clears the
         // whole registry, which silently dropped controller support.

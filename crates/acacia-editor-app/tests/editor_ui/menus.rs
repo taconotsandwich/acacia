@@ -63,7 +63,7 @@ fn a_click_inside_one_frame_opens_its_menu() {
 fn quick_click(leave: bool) {
     let (mut app, thread, entity) = fixture();
     let title = point(&app, entity, "menu-file-open", None);
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, title, &["LeftButton"]);
     frames.drive_pointer(PRIMARY_WINDOW_ID, title, &[]);
@@ -102,7 +102,7 @@ fn quick_click(leave: bool) {
 fn leaving_the_window_keeps_the_menu_open() {
     let (mut app, thread, entity) = fixture();
     open(&mut app, entity, "menu-file");
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

@@ -58,7 +58,7 @@ fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_core::Entity
 }
 
 fn wheel(app: &mut App, lines: f32, focus_lost: bool) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     if focus_lost {
         frames.ingest(&acacia_window::WindowEvent {
@@ -118,7 +118,7 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
         (output, vec![("disconnect", "Disconnect")]),
     ] {
         for buttons in [&["RightButton"][..], &[][..]] {
-            let frames = app.world.resource_mut::<WindowInputFrames>();
+            let mut frames = app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
             app.update();
@@ -236,7 +236,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     // Empty canvas near its right edge, where the popover has no room.
     let point = [canvas[0] + canvas[2] - 30.0, canvas[1] + 35.0];
     for buttons in [&["RightButton"][..], &[][..]] {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
         app.update();
@@ -360,7 +360,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
 fn graph_zoom_buttons_step_on_every_click_in_a_frame() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     let target = center(rect(&app, entity, element(&app, entity, "graph-zoom-out")));
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
         frames.drive_pointer(PRIMARY_WINDOW_ID, target, buttons);
@@ -411,7 +411,7 @@ fn graph_port_tooltip_names_label_and_type_after_its_dwell() {
     let target = center(port(&app, entity, INPUT));
     tooltips::rest(&mut app, target);
     for (seconds, shown) in [(0.3, false), (0.2, true)] {
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(seconds);
         run_until_idle(&mut app);
         assert_eq!(
@@ -506,7 +506,7 @@ fn graph_wheel_zooms_as_focus_leaves_and_not_under_the_context_menu() {
     window_focus(&mut app, true);
     run_until_idle(&mut app);
     for buttons in [&["RightButton"][..], &[][..]] {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
         app.update();

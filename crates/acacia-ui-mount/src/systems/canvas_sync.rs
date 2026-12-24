@@ -386,7 +386,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         state.physical_size_scale = plan.physical_size_scale;
         state.mount = plan.mount.map(CanvasMount::new);
         UIDocumentStore::mount(world, plan.entity, state);
-        if let Some(scratch) = world.get_resource_mut::<UICanvasSyncScratch>() {
+        if let Some(mut scratch) = world.get_resource_mut::<UICanvasSyncScratch>() {
             scratch.mounted_documents.insert(plan.entity, plan.document_id);
         }
     }

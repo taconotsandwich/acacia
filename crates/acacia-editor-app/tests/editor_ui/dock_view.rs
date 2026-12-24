@@ -71,7 +71,7 @@ fn an_empty_leaf_asks_for_panels_and_a_leaf_with_tabs_does_not() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     {
-        let dock = app.world.resource_mut::<EditorDock>();
+        let mut dock = app.world.resource_mut::<EditorDock>();
         let leaf = &mut dock.frames.get_mut(&0).unwrap().leaves[0];
         leaf.tabs.clear();
         leaf.empty = true;
@@ -200,7 +200,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     run_until_idle(&mut app);
     // Give every tool tab less than 88 px so its title uses the compact style.
     let panel = {
-        let dock = app.world.resource_mut::<EditorDock>();
+        let mut dock = app.world.resource_mut::<EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)

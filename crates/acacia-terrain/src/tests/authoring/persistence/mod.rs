@@ -132,7 +132,7 @@ fn wait_for_path(path: &Path, timeout_ms: u64) -> bool {
 /// `PersistWorkers` resource has not been installed yet (no
 /// stroke ever fired).
 fn join_all_writes(world: &mut World) {
-    if let Some(workers) = world.get_resource_mut::<PersistWorkers>() {
+    if let Some(mut workers) = world.get_resource_mut::<PersistWorkers>() {
         workers.join_all();
     }
 }

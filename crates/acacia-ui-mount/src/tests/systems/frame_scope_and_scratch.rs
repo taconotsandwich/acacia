@@ -37,7 +37,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 3) {
         world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_selection_actions_flush_system(&mut world);
-        let stream = world.resource_mut::<acacia_events::EngineEventQueue>();
+        let mut stream = world.resource_mut::<acacia_events::EngineEventQueue>();
         assert!(stream.push_ui_action(
             canvas,
             crate::UIActionSource {

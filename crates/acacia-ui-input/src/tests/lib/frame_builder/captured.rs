@@ -72,7 +72,8 @@ impl Rebinding {
 
     /// Waits for the next press to bind.
     fn listen(&mut self) {
-        let input = InputState::of_mut(self.world.resource_mut::<Input>());
+        let mut input = self.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         let slot = input
             .binding_slot(
                 input.primary_user(),
@@ -96,7 +97,7 @@ impl Rebinding {
     /// Runs one frame of `events` and answers the key, press and click events
     /// the UI made of it.
     fn frame(&mut self, events: &[WindowEventKind]) -> Vec<(UIEventId, UIEventPhase)> {
-        let frames = self.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for kind in events {
             frames.ingest(&WindowEvent {

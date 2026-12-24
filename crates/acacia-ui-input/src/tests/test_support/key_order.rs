@@ -45,7 +45,7 @@ pub fn tap(key: &str) -> Vec<Report> {
 /// pointer resting at `at`.
 pub fn one_frame(world: &mut World, at: [f32; 2], groups: &[Vec<Report>]) {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
     for report in groups.iter().flatten() {

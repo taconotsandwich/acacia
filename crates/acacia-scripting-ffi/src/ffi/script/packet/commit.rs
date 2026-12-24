@@ -221,7 +221,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .resource_mut::<ScriptPacketRevisionStore>()
             .apply_prepared(revisions);
         let script_type_id = ScriptTypeId::from_raw_unchecked(identity.type_id);
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         let fixed_fields = store
             .fixed_fields_mut(entity, script_type_id)
             .expect("script storage was preflighted immediately before COMMIT");

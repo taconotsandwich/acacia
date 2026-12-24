@@ -46,11 +46,11 @@ impl NavigationPlugin3D {
         if app.world.get_resource::<NodeComponentRegistry>().is_none() {
             app.world.insert_resource(NodeComponentRegistry::new());
         }
-        let registry = app
+        let mut registry = app
             .world
             .get_resource_mut::<NodeComponentRegistry>()
             .ok_or(NavigationPluginError::MissingNodeComponentRegistry)?;
-        register_navigation_3d_node_descriptors(registry);
+        register_navigation_3d_node_descriptors(&mut registry);
         Ok(())
     }
 }

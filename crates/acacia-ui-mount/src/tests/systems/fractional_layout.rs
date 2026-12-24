@@ -182,7 +182,7 @@ fn a_new_device_ratio_lays_the_canvas_out_again() {
     assert_eq!(height(&world), 26.0);
     for (scale, expected) in [(2.0_f32, 26.5), (1.0, 26.0)] {
         {
-            let window = world.resource_mut::<acacia_window::WindowState>();
+            let mut window = world.resource_mut::<acacia_window::WindowState>();
             window.width = (200.0 * scale) as u32;
             window.height = (200.0 * scale) as u32;
             window.scale_factor = scale.into();

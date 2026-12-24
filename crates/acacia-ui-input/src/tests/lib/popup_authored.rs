@@ -94,7 +94,7 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
     /// The pointer leaves the window, holding nothing, and the frame that
     /// reports it is routed.
     fn leave(world: &mut World) {
-        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -110,7 +110,7 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
     /// Let `seconds` pass with nothing reported, and route the frame they end
     /// on.
     fn wait_outside(world: &mut World, seconds: f32) {
-        acacia_app::engine::TimeState::of_mut(world
+        acacia_app::engine::TimeState::of_mut(&mut world
             .resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(seconds);
         world
@@ -384,7 +384,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let activate = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UIDocumentStore>();
+                let mut store = world.resource_mut::<UIDocumentStore>();
                 let state = store.get_mut(canvas).unwrap();
                 state.focused_node = Some(node);
             }
@@ -434,7 +434,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let commands = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UIDocumentStore>();
+                let mut store = world.resource_mut::<UIDocumentStore>();
                 store.get_mut(canvas).unwrap().focused_node = Some(node);
             }
             hold_keys(world, &["Enter"]);
@@ -491,7 +491,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let fire = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UIDocumentStore>();
+                let mut store = world.resource_mut::<UIDocumentStore>();
                 store.get_mut(canvas).unwrap().focused_node = Some(node);
             }
             hold_keys(world, &["Enter"]);

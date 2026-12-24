@@ -40,7 +40,7 @@ fn painted_quads(world: &World, entity: acacia_core::Entity, node: Entity) -> Ve
 /// Move the window to a display of `scale_factor`, keeping the logical canvas
 /// size fixed so nothing but the scale changes.
 fn move_window_to_scale(world: &mut World, width: u32, height: u32, scale_factor: f64) {
-    let window = world.resource_mut::<WindowState>();
+    let mut window = world.resource_mut::<WindowState>();
     window.width = width;
     window.height = height;
     window.scale_factor = scale_factor;

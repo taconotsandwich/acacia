@@ -46,7 +46,7 @@ pub struct TerrainRenderPlugin3D;
 
 impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
-        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+        if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
             pipeline.add_feature(Box::new(crate::forward::AcaciaTerrainForwardFeature));
             pipeline.add_feature(Box::new(AcaciaTerrainGBufferFeature));
             pipeline.add_feature(Box::new(AcaciaTerrainShadowFeature));

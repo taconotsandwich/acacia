@@ -56,7 +56,8 @@ pub(crate) fn host_frame(app: &mut App) -> Vec<WindowCommand> {
 
 fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
     app.world.resource::<FrameDemand>().take_work();
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(seconds);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
+        .advance_seconds_before_schedule(seconds);
     route_menu_shortcuts(app);
     app.update();
     let commands = std::mem::take(&mut app.world.resource_mut::<WindowCommands>().queue);
@@ -82,7 +83,7 @@ fn route_menu_shortcuts(app: &mut App) {
             (input.clone(), text_focused)
         })
         .collect();
-    let menus = app.world.resource_mut::<WindowMenus>();
+    let mut menus = app.world.resource_mut::<WindowMenus>();
     for (input, text_focused) in inputs {
         menus.route_shortcut(&input, text_focused, false);
     }
@@ -121,13 +122,13 @@ fn apply_window_command(app: &mut App, command: &WindowCommand) {
 }
 
 fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState)) {
-    let windows = app.world.resource_mut::<Windows>();
+    let mut windows = app.world.resource_mut::<Windows>();
     let primary = windows.primary;
     if let Some(state) = windows.get_mut(id) {
         change(state);
     }
     if id == primary {
-        change(app.world.resource_mut::<WindowState>());
+        change(&mut app.world.resource_mut::<WindowState>());
     }
 }
 
@@ -381,12 +382,8 @@ fn fixture_with_document(
     };
     dock.set_area(area.width.get(), area.height.get());
     dock.resolve();
-    let frame = app
-        .world
-        .resource_mut::<acacia_editor_ui::dock::EditorDock>()
-        .frames
-        .get_mut(&0)
-        .unwrap();
+    let mut editor_dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let frame = editor_dock.frames.get_mut(&0).unwrap();
     frame.leaves = dock.layout().leaves.iter().map(|leaf| dock.leaf(leaf)).collect();
     frame.splitters = dock.layout().splitters.clone();
     run_until_idle(&mut app);

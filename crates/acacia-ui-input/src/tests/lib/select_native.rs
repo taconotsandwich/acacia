@@ -195,7 +195,7 @@ fn the_authored_picker_opens_without_native_menus_or_for_appearance_none_or_mult
 fn reading_native_pickers_leaves_the_other_context_results_of_a_window() {
     let (mut world, _entity) = native_world();
     let other = {
-        let menus = world.resource_mut::<WindowMenus>();
+        let mut menus = world.resource_mut::<WindowMenus>();
         let menu = WindowMenu::new(
             "other",
             "Other",

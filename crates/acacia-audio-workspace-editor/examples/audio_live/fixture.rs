@@ -54,9 +54,8 @@ pub(crate) fn show_window_over(app: &mut App, thread: &SessionThread, over: &str
         .unwrap();
     assert_eq!(view.error, None);
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    let leaf = app
-        .world
-        .resource_mut::<EditorDock>()
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let leaf = editor_dock
         .frames
         .get_mut(&0)
         .unwrap()

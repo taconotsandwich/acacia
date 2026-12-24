@@ -100,8 +100,8 @@ impl Plugin for TerrainPlugin3D {
         // `NodeComponentRegistry` resource isn't present — e.g. headless
         // tests that don't need `.node` round-trip (mirrors the
         // sprite/tilemap plugin pattern).
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_terrain_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_terrain_descriptor(&mut registry);
         }
 
         // Register asset loaders. The shared `AssetServer` is created
@@ -116,7 +116,7 @@ impl Plugin for TerrainPlugin3D {
                  `TerrainPlugin3D`."
             );
         } else {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.register_loader(TerrainTileDataLoader);
         }
 

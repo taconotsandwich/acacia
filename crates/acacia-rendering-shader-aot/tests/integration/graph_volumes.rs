@@ -207,7 +207,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) 
         TextureFormat::Rgba8Unorm,
     )
     .with_debug_readback()
-    .create(gpu, app.world.resource_mut::<TextureStore>());
+    .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(frame);
     app.add_exclusive_system(Phase::Render, render);
     app

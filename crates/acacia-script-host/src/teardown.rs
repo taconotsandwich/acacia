@@ -159,7 +159,7 @@ fn fire_native_entity_teardown(
     // it landed, and lowered before the callback, so a toggle the callback
     // issues lands against the disabled state.
     for record in &instances {
-        let states = states_mut(world);
+        let mut states = states_mut(world);
         if states.is_lifecycle_active(entity, record.cid) {
             states.set_lifecycle_active(entity, record.cid, false);
             if let Some(thunk) = record.entry.callback(Callback::OnDisable) {

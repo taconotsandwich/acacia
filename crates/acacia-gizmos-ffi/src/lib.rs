@@ -48,8 +48,8 @@ pub unsafe extern "C" fn acacia_gizmos2d_submit_batch(data: *const u8, len: usiz
         write_world(|world| {
             ensure_gizmos_resources(world);
             let result = {
-                let gizmos = world.resource_mut::<Gizmos2D>();
-                GizmoCommandDecoder::decode_2d(bytes, gizmos)
+                let mut gizmos = world.resource_mut::<Gizmos2D>();
+                GizmoCommandDecoder::decode_2d(bytes, &mut gizmos)
             };
             match result {
                 Ok(()) => StatusCode::Ok,
@@ -83,8 +83,8 @@ pub unsafe extern "C" fn acacia_gizmos3d_submit_batch(data: *const u8, len: usiz
         write_world(|world| {
             ensure_gizmos_resources(world);
             let result = {
-                let gizmos = world.resource_mut::<Gizmos3D>();
-                GizmoCommandDecoder::decode_3d(bytes, gizmos)
+                let mut gizmos = world.resource_mut::<Gizmos3D>();
+                GizmoCommandDecoder::decode_3d(bytes, &mut gizmos)
             };
             match result {
                 Ok(()) => StatusCode::Ok,
@@ -212,7 +212,7 @@ pub extern "C" fn acacia_gizmos_set_group_style(
 pub extern "C" fn acacia_gizmos2d_clear() -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
-            if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
+            if let Some(mut g2) = world.get_resource_mut::<Gizmos2D>() {
                 g2.clear();
             }
             StatusCode::Ok
@@ -227,7 +227,7 @@ pub extern "C" fn acacia_gizmos2d_clear() -> StatusCode {
 pub extern "C" fn acacia_gizmos3d_clear() -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
-            if let Some(g3) = world.get_resource_mut::<Gizmos3D>() {
+            if let Some(mut g3) = world.get_resource_mut::<Gizmos3D>() {
                 g3.clear();
             }
             StatusCode::Ok
@@ -242,10 +242,10 @@ pub extern "C" fn acacia_gizmos3d_clear() -> StatusCode {
 pub extern "C" fn acacia_gizmos_clear() -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
-            if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
+            if let Some(mut g2) = world.get_resource_mut::<Gizmos2D>() {
                 g2.clear();
             }
-            if let Some(g3) = world.get_resource_mut::<Gizmos3D>() {
+            if let Some(mut g3) = world.get_resource_mut::<Gizmos3D>() {
                 g3.clear();
             }
             StatusCode::Ok

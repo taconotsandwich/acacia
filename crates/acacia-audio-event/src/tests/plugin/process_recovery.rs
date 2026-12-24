@@ -94,7 +94,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert_eq!(clock.current_samples(), paused);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
 
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_output_fallback_backend(Some(AudioBackend::CoreAudio))
         .unwrap();
     until(&mut app, |state| {
@@ -118,7 +118,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert!(Arc::ptr_eq(&state.clock_handle(), &clock));
     assert_eq!(control.current_generation(), generation);
     drop(state);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_output_fallback_backend(None)
         .unwrap();
     assert_eq!(

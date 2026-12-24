@@ -12,10 +12,10 @@ pub fn install_concurrency(world: &mut World) {
 /// Bring the groups from `previous` to `next`. A group with members playing
 /// refuses both removal and change, and keeps what it had until they finish.
 fn apply_concurrency(world: &mut World, previous: &[ConcurrencyGroupConfig], next: &[ConcurrencyGroupConfig]) {
-    let Some(audio) = world.get_resource_mut::<Audio>() else {
+    let Some(mut audio) = world.get_resource_mut::<Audio>() else {
         return;
     };
-    let state = AudioState::of_mut(audio);
+    let state = AudioState::of_mut(&mut audio);
     for group in previous {
         if next.iter().any(|kept| kept.name == group.name) {
             continue;
@@ -67,10 +67,10 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
         .get_resource::<AudioMixer>()
         .and_then(|mixer| mixer.find_bus(bus))
         .ok_or_else(|| "the running mix has no such bus".to_string())?;
-    let Some(audio) = world.get_resource_mut::<Audio>() else {
+    let Some(mut audio) = world.get_resource_mut::<Audio>() else {
         return Ok(());
     };
-    AudioState::of_mut(audio)
+    AudioState::of_mut(&mut audio)
         .set_bus_hdr(id, window)
         .map_err(|error| error.to_string())
 }
@@ -172,8 +172,8 @@ pub fn apply_mixer_settings(world: &mut World, next: &AudioMixerSettings) {
     apply_concurrency(world, &previous.concurrency, &next.concurrency);
     apply_output_rows(world, &previous, next);
     if previous.ambisonic_order != next.ambisonic_order
-        && let Some(audio) = world.get_resource_mut::<Audio>()
+        && let Some(mut audio) = world.get_resource_mut::<Audio>()
     {
-        AudioState::of_mut(audio).set_soundfield_order_cap(next.ambisonic_order);
+        AudioState::of_mut(&mut audio).set_soundfield_order_cap(next.ambisonic_order);
     }
 }

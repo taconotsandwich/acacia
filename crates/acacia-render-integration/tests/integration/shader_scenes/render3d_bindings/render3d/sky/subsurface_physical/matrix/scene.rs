@@ -167,7 +167,7 @@ impl Scene {
         app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
         let target = FrameTargetDescriptor::game_view(width, height)
             .with_debug_readback()
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
         app.add_resource(ScreenSize::new(width, height));
         let light = app.world.spawn();
@@ -178,7 +178,7 @@ impl Scene {
                 .with_casts_shadows(false),
         );
         app.world.add_component(light, WorldTransform3D::default());
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);

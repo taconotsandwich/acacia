@@ -98,8 +98,8 @@ fn make_test_app() -> App {
 
 fn install_flat_nav_mesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_nav_mesh(width, depth);
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), mesh);
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
 }
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -118,7 +118,7 @@ fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> a
 fn tick(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
         {
-            let fs = app.world.resource_mut::<FixedTimestep>();
+            let mut fs = app.world.resource_mut::<FixedTimestep>();
             fs.accumulator = FIXED_DT;
             fs.delta_secs = FIXED_DT;
         }

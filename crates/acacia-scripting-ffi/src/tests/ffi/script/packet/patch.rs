@@ -7,7 +7,7 @@ fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
     let replacement_fixed = vec![0x5a; 8];
     let entity_bits = FfiEntity::from(fixture.entity).0;
     {
-        let store = fixture.world.resource_mut::<ManagedScriptStore>();
+        let mut store = fixture.world.resource_mut::<ManagedScriptStore>();
         store
             .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .unwrap();

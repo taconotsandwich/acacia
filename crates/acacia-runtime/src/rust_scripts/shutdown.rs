@@ -37,8 +37,9 @@ pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeS
 /// sessions they began go with them.
 fn end_rust_input_session(_world: &mut World) {
     #[cfg(feature = "acacia-input")]
-    if let Some(input) = _world.get_resource_mut::<acacia_input::Input>() {
-        acacia_input::engine::InputState::of_mut(input).end_script_session(acacia_input::engine::RUST_SCRIPT_SESSION);
+    if let Some(mut input) = _world.get_resource_mut::<acacia_input::Input>() {
+        acacia_input::engine::InputState::of_mut(&mut input)
+            .end_script_session(acacia_input::engine::RUST_SCRIPT_SESSION);
     }
 }
 

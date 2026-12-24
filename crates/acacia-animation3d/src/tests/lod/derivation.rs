@@ -148,8 +148,8 @@ fn graph_records_are_released_with_their_bindings() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
-    let mapping = crate::test_assets::load(scene.server(), AssetId::new(), &body_mirror());
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let mapping = crate::test_assets::load(&mut scene.server(), AssetId::new(), &body_mirror());
     let mut graph = graph(id, clip.id());
     graph.nodes.truncate(1);
     graph.nodes.extend([

@@ -22,7 +22,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     let (frame, delta) = world
         .get_resource::<Time>()
         .map_or((0, 0.0), |time| (time.frame_count(), time.delta_secs()));
-    let batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
+    let mut batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
     assert!(
         batch.groups.get_mut().is_empty(),
         "previous behavior batch was not consumed"
@@ -58,7 +58,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
         let order = entry.map_or((0, 0), |entry| (entry.execution_order(), entry.type_id().value()));
         (order, entity.index(), entity.generation(), task.sequence)
     });
-    let batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
+    let mut batch = world.get_resource_mut::<BehaviorBatch>().unwrap();
     for (_, task) in &mut tasks {
         if task.admission.is_none() {
             task.admission = Some(batch.next_task);

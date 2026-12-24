@@ -22,11 +22,11 @@ impl Plugin for EnvironmentPlugin {
         app.world.register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
         app.world.register_component::<VolumetricClouds>("VolumetricClouds");
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_atmosphere_descriptor(registry);
-            register_sky_cubemap_descriptor(registry);
-            register_clouds_descriptor(registry);
-            crate::node_descriptor::register_fog_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_atmosphere_descriptor(&mut registry);
+            register_sky_cubemap_descriptor(&mut registry);
+            register_clouds_descriptor(&mut registry);
+            crate::node_descriptor::register_fog_descriptor(&mut registry);
         }
         #[cfg(feature = "runtime-render")]
         {

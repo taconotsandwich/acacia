@@ -109,35 +109,35 @@ pub fn physics_publish_events_2d(
 /// this, Script-mode users would never see events reach `EventReader<>`.
 pub fn publish_2d_exclusive(world: &mut World) {
     let collision_events: Vec<CollisionEvent2D> = {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         worlds
             .iter_mut()
             .flat_map(|(_, w)| w.drain_collision_events().into_iter())
             .collect()
     };
     let trigger_events: Vec<TriggerEvent2D> = {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         worlds
             .iter_mut()
             .flat_map(|(_, w)| w.drain_trigger_events().into_iter())
             .collect()
     };
     let joint_break_events: Vec<JointBrokenEvent2D> = {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         worlds
             .iter_mut()
             .flat_map(|(_, w)| w.drain_joint_broken_events().into_iter())
             .collect()
     };
-    if let Some(queue) = world.get_resource_mut::<EngineEventQueue>() {
+    if let Some(mut queue) = world.get_resource_mut::<EngineEventQueue>() {
         for ev in &collision_events {
-            push_collision_2d(queue, ev);
+            push_collision_2d(&mut queue, ev);
         }
         for ev in &trigger_events {
-            push_trigger_2d(queue, ev);
+            push_trigger_2d(&mut queue, ev);
         }
         for ev in &joint_break_events {
-            push_joint_break_2d(queue, ev);
+            push_joint_break_2d(&mut queue, ev);
         }
     }
     for ev in collision_events {

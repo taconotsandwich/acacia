@@ -93,7 +93,7 @@ fn render_by_hand(backend: &mut RuntimePlayBackend) {
         (state.output_mode(), state.output_mode_pending())
     };
     if audio(backend).0 != Some(AudioOutputMode::Manual) {
-        AudioState::of_mut(backend.session_world_mut().unwrap().resource_mut::<Audio>())
+        AudioState::of_mut(&mut backend.session_world_mut().unwrap().resource_mut::<Audio>())
             .set_output_mode(AudioOutputMode::Manual)
             .unwrap();
     }
@@ -120,7 +120,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     let pad = FakePad::new();
     {
         let world = backend.session_world_mut().unwrap();
-        InputState::of_mut(world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
+        InputState::of_mut(&mut world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
         let instant = EnvelopeOptions {
             attack_ms: 0.0,
             release_ms: 0.0,

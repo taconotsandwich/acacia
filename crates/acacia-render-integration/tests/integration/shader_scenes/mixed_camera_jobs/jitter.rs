@@ -92,7 +92,7 @@ fn a_camera3d_moves_its_image_by_the_jitter_of_each_frame_of_its_history() {
     {
         // Filters that blend a pixel with its neighbours would blur the
         // edges this test reads.
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
     }

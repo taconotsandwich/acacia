@@ -216,7 +216,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             .with_color(acacia_core::Color::WHITE),
     );
 
-    let output = texture(&gpu, app.world.resource_mut::<TextureStore>(), format);
+    let output = texture(&gpu, &mut app.world.resource_mut::<TextureStore>(), format);
     app.world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
         output,

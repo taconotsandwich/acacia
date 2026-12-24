@@ -328,7 +328,7 @@ fn setup_app_with_motion(
     });
     app.world.insert_resource(acacia_app::Time::new());
     app.world.insert_resource(UIGpuBuffers::new());
-    populate_assets(app.world.resource_mut::<AssetServer>(), fixture);
+    populate_assets(&mut app.world.resource_mut::<AssetServer>(), fixture);
 
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("custom-material.html", html, &manifest).unwrap();

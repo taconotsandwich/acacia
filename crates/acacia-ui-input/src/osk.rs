@@ -232,7 +232,7 @@ fn field_focused(world: &World, window: WindowId) -> bool {
 }
 
 fn record_game_session(world: &mut World, session: Option<u64>) {
-    if let Some(osk) = world.get_resource_mut::<UIOnScreenKeyboard>() {
+    if let Some(mut osk) = world.get_resource_mut::<UIOnScreenKeyboard>() {
         osk.game_session = session;
     }
 }
@@ -331,7 +331,7 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     }
 
     let outcome = {
-        let Some(osk) = world.get_resource_mut::<UIOnScreenKeyboard>() else {
+        let Some(mut osk) = world.get_resource_mut::<UIOnScreenKeyboard>() else {
             return;
         };
         let Some(session) = osk.sessions.get_mut(&window) else {
@@ -401,7 +401,7 @@ pub fn cancel_active(world: &mut World, window: WindowId) -> bool {
 fn close_session(world: &mut World, window: WindowId, closing: Closing) {
     let Some(session) = world
         .get_resource_mut::<UIOnScreenKeyboard>()
-        .and_then(|osk| osk.sessions.remove(&window))
+        .and_then(|mut osk| osk.sessions.remove(&window))
     else {
         return;
     };
@@ -423,7 +423,7 @@ fn close_session(world: &mut World, window: WindowId, closing: Closing) {
         session.previous_primary_inset,
     );
     UIDocumentStore::unmount(world, session.canvas);
-    if let Some(assets) = world.get_resource_mut::<UIDocumentAssets>() {
+    if let Some(mut assets) = world.get_resource_mut::<UIDocumentAssets>() {
         assets.remove(session.doc_id);
     }
     let _ = world.despawn(session.canvas);
@@ -436,10 +436,10 @@ fn close_session(world: &mut World, window: WindowId, closing: Closing) {
 /// keyboard text both script languages read, the way a platform input method
 /// does: they read it in the same frame, and the next poll starts afresh.
 fn tell_game(world: &mut World, events: impl IntoIterator<Item = TextInputEvent>) {
-    let Some(input) = world.get_resource_mut::<Input>() else {
+    let Some(mut input) = world.get_resource_mut::<Input>() else {
         return;
     };
-    let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
+    let keyboard = &mut InputState::of_mut(&mut input).raw_state.keyboard;
     for event in events {
         keyboard.push_text_event(event);
     }
@@ -449,10 +449,10 @@ fn tell_game(world: &mut World, events: impl IntoIterator<Item = TextInputEvent>
 /// and submits it, Cancel drops it and cancels, and a close because the last
 /// session ended only drops it.
 fn tell_game_closed(world: &mut World, closing: Closing, draft: String) {
-    let Some(input) = world.get_resource_mut::<Input>() else {
+    let Some(mut input) = world.get_resource_mut::<Input>() else {
         return;
     };
-    let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
+    let keyboard = &mut InputState::of_mut(&mut input).raw_state.keyboard;
     if closing == Closing::Done && !draft.is_empty() {
         keyboard.push_text_event(TextInputEvent::Commit(draft));
     }
@@ -467,6 +467,7 @@ fn tell_game_closed(world: &mut World, closing: Closing, draft: String) {
 fn apply_window_keyboard_inset(world: &mut World, window: WindowId) -> (Option<f32>, Option<f32>) {
     let previous_windows = world
         .get_resource_mut::<Windows>()
+        .as_deref_mut()
         .and_then(|windows| windows.get_mut(window))
         .map(|ws| {
             let prev = ws.keyboard_inset_bottom;
@@ -477,7 +478,7 @@ fn apply_window_keyboard_inset(world: &mut World, window: WindowId) -> (Option<f
     let previous_primary = world
         .get_resource_mut::<WindowState>()
         .filter(|ws| ws.id == window)
-        .map(|ws| {
+        .map(|mut ws| {
             let prev = ws.keyboard_inset_bottom;
             let scale = (ws.scale_factor as f32).max(0.0001);
             ws.keyboard_inset_bottom = prev.max(OSK_KEYBOARD_INSET_HEIGHT * scale);
@@ -493,13 +494,13 @@ fn restore_window_keyboard_inset(
     previous_primary: Option<f32>,
 ) {
     if let Some(prev) = previous_windows
-        && let Some(windows) = world.get_resource_mut::<Windows>()
+        && let Some(mut windows) = world.get_resource_mut::<Windows>()
         && let Some(ws) = windows.get_mut(window)
     {
         ws.keyboard_inset_bottom = prev;
     }
     if let Some(prev) = previous_primary
-        && let Some(ws) = world.get_resource_mut::<WindowState>()
+        && let Some(mut ws) = world.get_resource_mut::<WindowState>()
         && ws.id == window
     {
         ws.keyboard_inset_bottom = prev;
@@ -529,12 +530,12 @@ fn capture_and_blur_window_focus(
 }
 
 fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
             let Some(previous) = seat_focus(world, state, None, UIFocusModality::Programmatic) else {
                 return;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
             push_focus_change(
                 world,
@@ -552,7 +553,7 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
 }
 
 fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, saved.canvas, |world, state| {
             let Ok(node) = state.resolve(world, saved.element) else {
                 return;
@@ -568,7 +569,7 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
             let Some(previous) = seat_focus(world, state, Some(node), UIFocusModality::Programmatic) else {
                 return;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(
                 world,
                 state,
@@ -607,7 +608,7 @@ fn find_default_focus(world: &World, state: &MountedUIInstance) -> Option<Entity
 }
 
 fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
             if let Some(current) = state.focused_node {
                 let views = UIWorldViews::new(world);
@@ -621,7 +622,7 @@ fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bo
             let Some(previous) = seat_focus(world, state, Some(target), UIFocusModality::Programmatic) else {
                 return false;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
             push_focus_change(
                 world,
@@ -647,7 +648,7 @@ fn commit_draft_to_field(
     target_canvas: Entity,
     target_element: Entity,
 ) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, target_canvas, |world, state| {
             let Ok(control) = state.resolve(world, target_element) else {
                 return;
@@ -677,7 +678,7 @@ fn commit_draft_to_field(
             }
 
             let final_text = state.direct_text_content(world, control).unwrap_or(committed);
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             if let Some(sink) = stream.as_mut() {
                 let source = UIActionSource::new(world, state, control);
                 acacia_ui_mount::systems::push_text_input(

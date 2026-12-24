@@ -121,7 +121,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
             if mode == 1 {
                 acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
             }
-            AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap())
+            AudioState::of_mut(&mut world.get_resource_mut::<Audio>().unwrap())
                 .stop(voice, AudioFade::NONE)
                 .unwrap();
             if complete {
@@ -216,7 +216,7 @@ fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
         Err(TweenError::MissingBinding)
     ));
     let (voice, _rx) = install(&mut world);
-    AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap())
+    AudioState::of_mut(&mut world.get_resource_mut::<Audio>().unwrap())
         .stop(voice, AudioFade::NONE)
         .unwrap();
     assert!(matches!(

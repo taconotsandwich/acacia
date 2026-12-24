@@ -52,7 +52,7 @@ fn joint_2d_revolute_pins_two_bodies() {
     // Now apply a push on body_a; body_b should be dragged along because the
     // revolute joint pins the anchor points together.
     {
-        let forces = app.world.resource_mut::<ForceBuffer2D>();
+        let mut forces = app.world.resource_mut::<ForceBuffer2D>();
         forces.add_impulse(a, Vec2::new(5.0, 0.0));
     }
     for _ in 0..20 {
@@ -98,7 +98,7 @@ fn joint_2d_distance_maintains_separation() {
 
     // Drive the bodies apart along +X / -X with strong impulses.
     {
-        let forces = app.world.resource_mut::<ForceBuffer2D>();
+        let mut forces = app.world.resource_mut::<ForceBuffer2D>();
         forces.add_impulse(a, Vec2::new(-50.0, 0.0));
         forces.add_impulse(b, Vec2::new(50.0, 0.0));
     }
@@ -153,7 +153,7 @@ fn joint_2d_break_event_fires_above_threshold() {
     let mut saw_break = false;
     for _ in 0..120 {
         {
-            let forces = app.world.resource_mut::<ForceBuffer2D>();
+            let mut forces = app.world.resource_mut::<ForceBuffer2D>();
             forces.add_force(b, Vec2::new(1000.0, 0.0));
         }
         app.update();
@@ -187,7 +187,7 @@ fn joint_2d_break_event_fires_above_threshold() {
     // drift apart faster than the (now-broken) joint would have allowed.
     for _ in 0..30 {
         {
-            let forces = app.world.resource_mut::<ForceBuffer2D>();
+            let mut forces = app.world.resource_mut::<ForceBuffer2D>();
             forces.add_force(a, Vec2::new(-200.0, 0.0));
             forces.add_force(b, Vec2::new(200.0, 0.0));
         }

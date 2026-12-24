@@ -34,14 +34,14 @@ impl Plugin for TilemapPlugin3D {
         app.world
             .register_component::<Tilemap3DHydrationState>("Tilemap3DHydrationState");
 
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_tilemap_3d_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_tilemap_3d_descriptor(&mut registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(Tileset3DLoader);
         server.register_loader(TileData3DLoader);
 

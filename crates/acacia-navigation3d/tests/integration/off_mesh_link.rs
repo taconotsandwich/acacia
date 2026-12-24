@@ -98,8 +98,8 @@ fn make_test_app() -> App {
 fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
     let mut mesh = flat_grid_nav_mesh(20, 20);
     mesh.push_off_mesh_link(link);
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), mesh);
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
@@ -114,7 +114,7 @@ fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
 
 fn tick(app: &mut App) {
     {
-        let fs = app.world.resource_mut::<FixedTimestep>();
+        let mut fs = app.world.resource_mut::<FixedTimestep>();
         fs.accumulator = FIXED_DT;
         fs.delta_secs = FIXED_DT;
     }

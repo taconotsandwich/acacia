@@ -802,7 +802,7 @@ pub type EngineEventIter<'a> = core::slice::Iter<'a, EngineEvent>;
 impl EngineEventQueue {
     /// Borrows `EngineEventQueue` mutably from `world`, inserting a default queue
     /// if absent.
-    pub fn ensure_mut(world: &mut acacia_ecs::World) -> &mut Self {
+    pub fn ensure_mut(world: &mut acacia_ecs::World) -> acacia_ecs::MutRef<'_, Self> {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::new());
         }
@@ -833,7 +833,7 @@ impl EngineEventQueue {
             world.register_event::<EngineEvent>();
         }
         let entries: Vec<EngineEvent> = {
-            let Some(queue) = world.get_resource_mut::<EngineEventQueue>() else {
+            let Some(mut queue) = world.get_resource_mut::<EngineEventQueue>() else {
                 return;
             };
             if queue.ecs_synced_frame == Some(queue.frame) {

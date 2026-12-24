@@ -159,7 +159,8 @@ impl SettingsProvider for InputSettings {
                 message: error.to_string(),
             })?;
         Ok(Box::new(move |world| {
-            crate::engine::InputState::of_mut(world.resource_mut::<crate::Input>()).apply_prepared_config(prepared);
+            crate::engine::InputState::of_mut(&mut world.resource_mut::<crate::Input>())
+                .apply_prepared_config(prepared);
             world.insert_resource(self);
         }))
     }

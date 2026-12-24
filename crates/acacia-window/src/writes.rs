@@ -214,14 +214,14 @@ pub fn write_window(world: &mut World, command: WindowCommand) -> Result<(), Win
     let id = command.id();
     let is_primary = id == world.resource::<Windows>().primary;
     let primary_state = if is_primary {
-        world.get_resource_mut::<WindowState>().map(|state| {
-            apply_window_command_state(state, &command);
+        world.get_resource_mut::<WindowState>().map(|mut state| {
+            apply_window_command_state(&mut state, &command);
             state.clone()
         })
     } else {
         None
     };
-    let windows = world.resource_mut::<Windows>();
+    let mut windows = world.resource_mut::<Windows>();
     match primary_state {
         Some(state) => windows.sync_primary_state(&state),
         None => {
@@ -230,7 +230,7 @@ pub fn write_window(world: &mut World, command: WindowCommand) -> Result<(), Win
             }
         }
     }
-    apply_window_command_queue(world.resource_mut::<WindowCommands>(), command);
+    apply_window_command_queue(&mut world.resource_mut::<WindowCommands>(), command);
     Ok(())
 }
 
@@ -242,11 +242,11 @@ pub fn create_window(world: &mut World, descriptor: WindowDescriptor) -> Result<
     if world.get_resource::<WindowCommands>().is_none() {
         return Err(WindowError::MissingResource("WindowCommands"));
     }
-    let windows = world
+    let mut windows = world
         .get_resource_mut::<Windows>()
         .ok_or(WindowError::MissingResource("Windows"))?;
-    let id = apply_create_window_state(windows, &descriptor);
-    apply_create_window_queue(world.resource_mut::<WindowCommands>(), id, descriptor);
+    let id = apply_create_window_state(&mut windows, &descriptor);
+    apply_create_window_queue(&mut world.resource_mut::<WindowCommands>(), id, descriptor);
     Ok(id)
 }
 

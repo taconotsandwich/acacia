@@ -266,7 +266,7 @@ fn generated_send_uses_the_last_scheduler_step_when_the_script_clock_lags() {
     fixed.tick_count = (1_u64 << 32) + 37;
     fixed.delta_secs = 0.0;
     client.app.world.insert_resource(fixed);
-    acacia_app::engine::TimeState::of_mut(client.app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut client.app.world.resource_mut::<acacia_app::Time>())
         .set_fixed_tick_count(999);
 
     client.send(replica, true, |ctx| {

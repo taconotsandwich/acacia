@@ -76,6 +76,7 @@ pub(super) fn note(world: &mut World, failed: Vec<PlayFailedLoad>) {
 pub(super) fn take(world: &mut World) -> Vec<PlayFailedLoad> {
     world
         .get_resource_mut::<FailedLoads>()
+        .as_deref_mut()
         .map_or_else(Vec::new, FailedLoads::take)
 }
 

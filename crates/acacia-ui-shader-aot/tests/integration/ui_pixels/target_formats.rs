@@ -58,7 +58,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     };
     let (world, world_ui) = configured_world(&gpu, list, ldr, mode, |world| {
         let mut overlay = {
-            let world_list = world.resource_mut::<UIWorldSpaceDrawList>();
+            let mut world_list = world.resource_mut::<UIWorldSpaceDrawList>();
             world_list.entries[0].batch_count = 1;
             world_list.entries[0].clone()
         };

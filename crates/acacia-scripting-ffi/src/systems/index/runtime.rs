@@ -110,7 +110,7 @@ pub(crate) fn remove_indexed_script(
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
         .map_or(0, |types| types.dispatch_revision());
-    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+    if let Some(mut index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_topology_change(revisions_before, revisions_after)
         {
@@ -125,7 +125,7 @@ pub(crate) fn remove_indexed_entity(world: &mut World, entity: Entity, revisions
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
         .map_or(0, |types| types.dispatch_revision());
-    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+    if let Some(mut index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_topology_change(revisions_before, revisions_after)
         {
@@ -146,7 +146,7 @@ pub(crate) fn set_indexed_enabled(
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
         .map_or(0, |types| types.dispatch_revision());
-    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+    if let Some(mut index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_state_change(revisions_before, revisions_after)
         {

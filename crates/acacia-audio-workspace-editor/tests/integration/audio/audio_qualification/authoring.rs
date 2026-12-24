@@ -75,7 +75,8 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
         bus,
         ..Default::default()
     };
-    let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
+    let mut audio = stage.app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     state.play(&graph, &options).unwrap();
     stage.settle_voices(1);
     stage.play(GRAPH_FRAMES)

@@ -116,7 +116,7 @@ fn drain_stale_data(world: &mut acacia_ecs::World) {
     let _ = take_frame_timings();
     acacia_profiler::scope::reset_thread_state();
     #[cfg(feature = "profiler-gpu")]
-    if let Some(pending) = world.get_resource_mut::<PendingGpuPassTimings>() {
+    if let Some(mut pending) = world.get_resource_mut::<PendingGpuPassTimings>() {
         pending.0.clear();
     }
     #[cfg(not(feature = "profiler-gpu"))]
@@ -131,7 +131,7 @@ fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
     // The scheduler chooses its profiled path before EarlyUpdate. An enable
     // transition here takes effect on the next frame, so this frame has no ID.
     let active = world.resource::<ProfilerSchedulerState>().enabled && enabled;
-    let counter = world.resource_mut::<ProfilerFrameCounter>();
+    let mut counter = world.resource_mut::<ProfilerFrameCounter>();
     counter.previous = counter.current.take();
     if active {
         counter.current = Some(counter.next);
@@ -139,7 +139,7 @@ fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
     }
 
     let changed = {
-        let state = world.resource_mut::<ProfilerSchedulerState>();
+        let mut state = world.resource_mut::<ProfilerSchedulerState>();
         let changed = state.enabled != enabled || state.detail_level != detail_level;
         state.enabled = enabled;
         state.detail_level = detail_level;
@@ -221,7 +221,7 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
 
     #[cfg(feature = "profiler-gpu")]
     {
-        let timings = drain_pending_gpu_pass_timings(world.resource_mut::<PendingGpuPassTimings>());
+        let timings = drain_pending_gpu_pass_timings(&mut world.resource_mut::<PendingGpuPassTimings>());
         let state = &mut world.resource_mut::<ProfilerStateRes>().0;
         for frame in timings {
             state.append_gpu_passes(frame.frame_number, frame.passes);

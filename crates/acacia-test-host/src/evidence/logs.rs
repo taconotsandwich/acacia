@@ -18,7 +18,7 @@ struct WorldLogCapture {
 impl acacia_ecs::Resource for WorldLogCapture {}
 
 pub fn prepare_frame(world: &mut acacia_ecs::World, frame: u64) {
-    if let Some(capture) = world.get_resource_mut::<WorldLogCapture>() {
+    if let Some(mut capture) = world.get_resource_mut::<WorldLogCapture>() {
         capture.frame = frame;
     }
 }
@@ -31,7 +31,7 @@ pub fn capture_logs(world: &mut acacia_ecs::World) {
     let fixed_tick = world
         .get_resource::<acacia_ecs::FixedTimestep>()
         .map_or(0, |fixed| fixed.tick_count);
-    let capture = world.resource_mut::<WorldLogCapture>();
+    let mut capture = world.resource_mut::<WorldLogCapture>();
     capture.next_id = collected.next_id;
     let mut sink = capture.sink.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     sink.frame = capture.frame;

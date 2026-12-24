@@ -50,7 +50,7 @@ impl Stage {
         self.engine.event(name, text)
     }
 
-    pub(in crate::audio_authoring) fn events(&mut self) -> &mut AudioEvents {
+    pub(in crate::audio_authoring) fn events(&mut self) -> acacia_ecs::MutRef<'_, AudioEvents> {
         self.engine.events()
     }
 

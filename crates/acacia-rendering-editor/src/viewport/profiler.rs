@@ -64,7 +64,7 @@ impl ViewportRenderer {
     /// toggle). When off, `profiler_finalize` skips collection and the ring buffer
     /// freezes at its last captured frame.
     pub fn set_profiling_enabled(&mut self, on: bool) {
-        if let Some(config) = self.app.world.get_resource_mut::<ProfilerConfigRes>() {
+        if let Some(mut config) = self.app.world.get_resource_mut::<ProfilerConfigRes>() {
             config.0.enabled = on;
         }
     }

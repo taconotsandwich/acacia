@@ -36,7 +36,7 @@ pub fn player_window_descriptor(settings: &PlayerSettings, title: String, theme:
 /// not one opens for it. A world without a window is left as it is.
 pub fn apply_player_settings(world: &mut World, project_name: &str) {
     let settings = player_settings(world);
-    let Some(state) = world.get_resource_mut::<WindowState>() else {
+    let Some(mut state) = world.get_resource_mut::<WindowState>() else {
         return;
     };
     let title = if project_name.is_empty() {
@@ -47,7 +47,7 @@ pub fn apply_player_settings(world: &mut World, project_name: &str) {
     let descriptor = player_window_descriptor(&settings, title, state.theme);
     state.describe(&descriptor);
     let state = state.clone();
-    if let Some(windows) = world.get_resource_mut::<Windows>() {
+    if let Some(mut windows) = world.get_resource_mut::<Windows>() {
         windows.sync_primary_state(&state);
     }
     reset_player_cursor(world);
@@ -90,10 +90,14 @@ pub fn reset_player_cursor(world: &mut World) {
 /// input API the cursor it then holds.
 pub fn record_primary_pointer(world: &mut World, commands: &[WindowCommand]) {
     for command in commands {
-        if let Some(state) = world.get_resource_mut::<Windows>().and_then(Windows::primary_mut) {
+        if let Some(state) = world
+            .get_resource_mut::<Windows>()
+            .as_deref_mut()
+            .and_then(Windows::primary_mut)
+        {
             state.record_pointer_command(command);
         }
-        if let Some(state) = world.get_resource_mut::<WindowState>() {
+        if let Some(mut state) = world.get_resource_mut::<WindowState>() {
             state.record_pointer_command(command);
         }
     }

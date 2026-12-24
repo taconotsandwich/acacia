@@ -144,7 +144,7 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
                 let mut slot = slot.borrow_mut();
                 let (_, app) = slot.as_mut().filter(|(pinned, _)| *pinned == handle)?;
                 app.with_owner(|app| {
-                    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+                    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
                         .advance_seconds_before_schedule(seconds);
                     app.update();
                 })
@@ -186,8 +186,8 @@ fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> boo
     }
     let id = AssetId::new();
     let loaded = with_world_mut(|world| {
-        let server = world.get_resource_mut::<AssetServer>()?;
-        catalog_asset(server, id, T::TYPE_NAME, extension);
+        let mut server = world.get_resource_mut::<AssetServer>()?;
+        catalog_asset(&mut server, id, T::TYPE_NAME, extension);
         let handle = server.load_from_bytes::<T>(id, bytes);
         // A graph is not loaded until the clips it names are seen to be.
         server.process_dependencies();
@@ -241,7 +241,8 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
         }
         let id = AssetId::new();
         let cataloged = with_world_mut(|world| {
-            catalog_asset(world.get_resource_mut::<AssetServer>()?, id, name, "acaciadata");
+            let mut server = world.get_resource_mut::<AssetServer>()?;
+            catalog_asset(&mut server, id, name, "acaciadata");
             Some(())
         });
         if cataloged.flatten().is_none() {

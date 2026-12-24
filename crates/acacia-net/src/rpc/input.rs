@@ -142,7 +142,7 @@ impl ScriptRpcExecution {
         let key = NetworkScriptKey::new(self.context.network_entity, self.method.script_type)
             .map_err(|_| ScriptRpcError::UnknownMethod)?;
         let sequence = InputSeq(self.context.input_tick);
-        let progress = world
+        let mut progress = world
             .get_resource_mut::<ScriptInputProgress>()
             .ok_or(ScriptRpcError::CommandsUnavailable)?;
         progress.server.insert(

@@ -66,7 +66,7 @@ fn text(session: u64, read: unsafe extern "C" fn(u64, *mut u8, i32) -> i32) -> S
 /// Let the fake platform hold `state` and refresh what the input reports,
 /// the way the watch system does each frame.
 fn answer(world: &mut World, state: AudioInputPermission) {
-    let input = world.resource_mut::<AudioInput>();
+    let mut input = world.resource_mut::<AudioInput>();
     input.permission_host().answer(state);
     input.take_permission_change();
 }

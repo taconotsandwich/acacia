@@ -141,7 +141,7 @@ impl Resource for PreparedRender2DView {}
 /// No-ops when `GpuDevice` or `SpriteRenderResources` is missing (headless
 /// builds, or before lazy init in PreRender runs).
 pub fn prepare_sprite_frame_system(world: &mut World) {
-    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+    if let Some(mut frame) = world.get_resource_mut::<SpritePreparedFrame>() {
         frame.frame_sprites = 0;
     }
     let view = active_render_camera_2d(world).map(Render2DView::Camera2D);
@@ -208,14 +208,14 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
         None
     };
 
-    if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
+    if let Some(mut buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
         if let Some((buffer, capacity)) = sorted_buffer {
             buf.buffer = Some(buffer);
             buf.capacity = capacity;
         }
         buf.written = visible_in_mask;
     }
-    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+    if let Some(mut frame) = world.get_resource_mut::<SpritePreparedFrame>() {
         frame.sprites.clear();
         table.write_prepared_atlases_for_mask(&atlas_index, culling_mask, &mut frame.atlases);
     }

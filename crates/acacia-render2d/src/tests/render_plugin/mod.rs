@@ -372,13 +372,13 @@ fn assembly_reconciles_2d_post_target_when_render2d_registers_before_post() {
         app.add_resource(AcaciaRenderer::new());
         if render2d_first {
             app.add_plugin(RenderPlugin2D);
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             pipeline.add_feature(Box::new(TestFeature { id: "acacia::tonemap" }));
             pipeline.add_feature(Box::new(TestFeature {
                 id: "acacia::composite",
             }));
         } else {
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             pipeline.add_feature(Box::new(TestFeature { id: "acacia::tonemap" }));
             pipeline.add_feature(Box::new(TestFeature {
                 id: "acacia::composite",
@@ -406,7 +406,7 @@ fn assembly_reconciles_3d_world_sprites_and_ldr_layer_when_render2d_registers_be
         let mut app = App::new();
         app.add_resource(AcaciaRenderer::new());
         let add_3d = |app: &mut App| {
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             for id in [
                 "acacia::opaque",
                 "acacia::transparent",
@@ -456,7 +456,7 @@ fn assembly_reconciles_render2d_and_light2d_in_live_and_camera2d_renderers_in_an
         let mut app = App::new();
         app.add_resource(AcaciaRenderer::new());
         let add_3d = |app: &mut App| {
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             for id in ["acacia::opaque", "acacia::tonemap", "acacia::composite"] {
                 pipeline.add_feature(Box::new(TestFeature { id }));
             }

@@ -153,7 +153,7 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     video_fail(
-        world.get_resource_mut::<VideoState>().unwrap(),
+        &mut world.get_resource_mut::<VideoState>().unwrap(),
         &failed,
         VideoPlaybackError::source("no such file"),
     );
@@ -187,7 +187,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     video_fail(
-        world.get_resource_mut::<VideoState>().unwrap(),
+        &mut world.get_resource_mut::<VideoState>().unwrap(),
         &failed,
         acacia_video::engine::video_playback_error_decode(
             &VideoError::Decode("bad packet".into()),
@@ -275,7 +275,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     video_fail(
-        world.get_resource_mut::<VideoState>().unwrap(),
+        &mut world.get_resource_mut::<VideoState>().unwrap(),
         &failed,
         VideoPlaybackError::source("no such file"),
     );
@@ -300,7 +300,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 fn an_element_names_the_surface_it_presents() {
     let (mut world, id) = world_with_surface();
     let element = Entity::new(5, 0);
-    video_observe(world.get_resource_mut::<VideoState>().unwrap(), &id, element);
+    video_observe(&mut world.get_resource_mut::<VideoState>().unwrap(), &id, element);
 
     let (status, surface) = enter_world(&mut world, |_| {
         let mut surface = 0u64;

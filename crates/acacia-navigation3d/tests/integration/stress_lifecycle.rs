@@ -120,8 +120,8 @@ fn make_app_with_grid() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
     app
 }
 
@@ -138,7 +138,7 @@ fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
 fn tick(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
         {
-            let fs = app.world.resource_mut::<FixedTimestep>();
+            let mut fs = app.world.resource_mut::<FixedTimestep>();
             fs.accumulator = FIXED_DT;
             fs.delta_secs = FIXED_DT;
         }
@@ -335,8 +335,8 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     app.add_plugin(NavigationPlugin3D);
     app.add_plugin(NavigationPlugin3D);
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -395,9 +395,9 @@ fn nav_mesh_agent_without_transform_components_is_skipped_not_panicked() {
 fn changing_agent_type_id_at_runtime_re_plans_with_new_nav_mesh() {
     let mut app = make_app_with_grid();
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         // Load a second navmesh at agent_type_id 7 with a different layout.
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(7), flat_grid_nav_mesh(5, 5));
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(7), flat_grid_nav_mesh(5, 5));
     }
 
     let mut agent = NavMeshAgent3D::default();

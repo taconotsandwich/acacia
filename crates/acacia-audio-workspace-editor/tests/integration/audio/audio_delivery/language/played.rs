@@ -95,7 +95,8 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
         (Some("ja"), 16_384),
     ] {
         if let Some(language) = language {
-            let audio = AudioState::of_mut(stage.engine.app.world.resource_mut::<Audio>());
+            let mut audio = stage.engine.app.world.resource_mut::<Audio>();
+            let audio = AudioState::of_mut(&mut audio);
             audio.set_language(language).unwrap();
         }
         assert_eq!(

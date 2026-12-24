@@ -102,7 +102,7 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .get_resource::<LineRenderTarget>()
         .map(|target| target.clone())
         .unwrap_or_default();
-    let Some(pipeline) = world.get_resource_mut::<AcaciaRenderer>() else {
+    let Some(mut pipeline) = world.get_resource_mut::<AcaciaRenderer>() else {
         return;
     };
     if !pipeline.has_feature(LINE_RENDER_FEATURE_ID) {

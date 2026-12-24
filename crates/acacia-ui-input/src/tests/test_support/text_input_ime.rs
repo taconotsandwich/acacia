@@ -11,10 +11,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// what changed.
 pub fn apply_window_commands(world: &mut World) {
     let queued = {
-        let commands = world.resource_mut::<WindowCommands>();
+        let mut commands = world.resource_mut::<WindowCommands>();
         std::mem::take(&mut commands.queue)
     };
-    let state = world.resource_mut::<WindowState>();
+    let mut state = world.resource_mut::<WindowState>();
     for command in queued {
         match command {
             WindowCommand::SetTextInputEnabled { enabled, .. } => {

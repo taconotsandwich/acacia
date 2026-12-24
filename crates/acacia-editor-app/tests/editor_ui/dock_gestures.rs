@@ -145,7 +145,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     let point = tab_point(&app, entity);
     let outside = [-200.0, 150.0];
     for (point, held) in [(point, true), (outside, true), (outside, false)] {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(
             window,

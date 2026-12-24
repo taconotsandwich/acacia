@@ -140,7 +140,7 @@ impl NativeScriptStates {
 /// Borrow the world's [`NativeScriptStates`] mutably, inserting an empty one if
 /// it is absent. Every writer (attach seed, runner mark-started, teardown prune)
 /// goes through here so no caller has to pre-install the resource.
-pub(crate) fn states_mut(world: &mut World) -> &mut NativeScriptStates {
+pub(crate) fn states_mut(world: &mut World) -> acacia_ecs::MutRef<'_, NativeScriptStates> {
     if world.get_resource::<NativeScriptStates>().is_none() {
         world.insert_resource(NativeScriptStates::new());
     }

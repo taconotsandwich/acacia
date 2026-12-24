@@ -242,7 +242,7 @@ impl KeptApp {
             TextureFormat::Rgba8UnormSrgb,
         )
         .with_debug_readback()
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         Self { app, gpu: gpu.clone() }
     }

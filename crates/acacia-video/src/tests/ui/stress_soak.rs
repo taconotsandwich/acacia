@@ -82,7 +82,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
 
     for replacement in 0..SOURCE_SWAPS {
         let (current_clip, stale_frame) = {
-            let state = world.resource_mut::<VideoState>();
+            let mut state = world.resource_mut::<VideoState>();
             let session = state.sessions.get_mut(&id).expect("current player");
             let clip = session.clip().get().expect("current loaded clip");
             let stale_frame = session
@@ -102,11 +102,8 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
         assert_eq!(held_stale.pts, stale_pts);
         assert_eq!(held_stale.color.range, stale_range);
         {
-            let session = world
-                .resource_mut::<VideoState>()
-                .sessions
-                .get_mut(&id)
-                .expect("current player");
+            let mut video_state = world.resource_mut::<VideoState>();
+            let session = video_state.sessions.get_mut(&id).expect("current player");
             session.set_stream_for_test(stream);
             session.seek((session.duration() - 0.01).max(0.0));
         }

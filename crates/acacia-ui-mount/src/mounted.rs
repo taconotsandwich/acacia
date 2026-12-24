@@ -833,11 +833,13 @@ impl UIDocumentStore {
     /// Mount `state` onto `entity`, despawning any previous mounted document on
     /// `entity` first.
     pub fn mount(world: &mut World, entity: Entity, state: MountedUIInstance) {
-        let previous = world.get_resource_mut::<Self>().and_then(|store| store.remove(entity));
+        let previous = world
+            .get_resource_mut::<Self>()
+            .and_then(|mut store| store.remove(entity));
         if let Some(old) = previous {
             old.unmount(world);
         }
-        if let Some(store) = world.get_resource_mut::<Self>() {
+        if let Some(mut store) = world.get_resource_mut::<Self>() {
             store.insert(entity, state);
         }
     }
@@ -845,7 +847,9 @@ impl UIDocumentStore {
     /// Unmount `entity`, removing its instance from the store and despawning
     /// its ECS element and text entities.
     pub fn unmount(world: &mut World, entity: Entity) -> bool {
-        let removed = world.get_resource_mut::<Self>().and_then(|store| store.remove(entity));
+        let removed = world
+            .get_resource_mut::<Self>()
+            .and_then(|mut store| store.remove(entity));
         if let Some(instance) = removed {
             instance.unmount(world);
             if world.is_alive(entity) {
@@ -872,7 +876,7 @@ impl UIDocumentStore {
     ) -> Option<R> {
         let mut instance = world.get_resource_mut::<Self>()?.canvases.remove(&canvas)?;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(world, &mut instance)));
-        if let Some(store) = world.get_resource_mut::<Self>() {
+        if let Some(mut store) = world.get_resource_mut::<Self>() {
             store.canvases.insert(canvas, instance);
         }
         match result {

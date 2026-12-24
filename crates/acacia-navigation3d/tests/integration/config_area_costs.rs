@@ -78,7 +78,7 @@ fn make_test_app() -> App {
 
 fn tick(app: &mut App) {
     {
-        let fs = app.world.resource_mut::<FixedTimestep>();
+        let mut fs = app.world.resource_mut::<FixedTimestep>();
         fs.accumulator = FIXED_DT;
         fs.delta_secs = FIXED_DT;
     }
@@ -91,7 +91,7 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
 
     // Install a project-level NavigationSettings with custom area costs.
     {
-        let cfg = app.world.resource_mut::<NavigationSettings>();
+        let mut cfg = app.world.resource_mut::<NavigationSettings>();
         cfg.areas = vec![
             NavMeshArea {
                 index: 3,
@@ -109,8 +109,8 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
     // Load a navmesh and tick once — the startup system should write the
     // configured costs into the query.
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_quad_grid(5));
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(5));
     }
     tick(&mut app);
 
@@ -134,7 +134,7 @@ fn nav_mesh_loaded_after_config_inherits_costs() {
 
     // Set the config and tick once to apply.
     {
-        let cfg = app.world.resource_mut::<NavigationSettings>();
+        let mut cfg = app.world.resource_mut::<NavigationSettings>();
         cfg.areas = vec![NavMeshArea {
             index: 5,
             name: "Water".to_string(),
@@ -145,8 +145,8 @@ fn nav_mesh_loaded_after_config_inherits_costs() {
 
     // Load a navmesh AFTER the costs have been published.
     {
-        let nav = app.world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(7), flat_quad_grid(5));
+        let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(7), flat_quad_grid(5));
     }
     // The freshly-loaded query should inherit the configured cost (the
     // `load_nav_mesh` accessor reads the cached config costs immediately).

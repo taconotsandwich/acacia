@@ -146,7 +146,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     camera.set_exposure(exposure);
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
-    let store = app.world.resource_mut::<MaterialStore>();
+    let mut store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
     material.set_subsurface(acacia_material::Subsurface {
         profile: Some(loaded(case.profile)),
@@ -253,7 +253,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
             );
         }
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(if case.forward {
         RenderingPath::Forward
     } else {

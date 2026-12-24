@@ -41,11 +41,12 @@ pub fn switch_audio_output_mode(world: &mut World, mode: AudioOutputMode) -> Res
     };
     #[cfg(not(target_arch = "wasm32"))]
     if matches!(result, Ok(Some(_)))
-        && let Some(runtime) = world.get_resource_mut::<ApplicationAudioRuntime>()
+        && let Some(mut runtime) = world.get_resource_mut::<ApplicationAudioRuntime>()
     {
         runtime.recovery.get_mut().expect("audio recovery").reset();
     }
-    let state = AudioState::of_mut(world.resource_mut::<Audio>());
+    let mut audio = world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     match result {
         Ok(Some(change)) => {
             state.set_output_format(change.format);

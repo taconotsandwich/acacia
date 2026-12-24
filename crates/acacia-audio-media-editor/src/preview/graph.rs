@@ -141,7 +141,8 @@ impl AuditionEngine {
         let playing = self.voice.filter(|voice| {
             AudioState::of(&self.app.world.resource::<Audio>()).voice_state(*voice) != AudioPlaybackState::Inactive
         });
-        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let mut audio = self.app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         match playing {
             Some(voice) => {
                 state

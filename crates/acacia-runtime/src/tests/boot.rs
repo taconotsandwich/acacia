@@ -446,7 +446,8 @@ fn a_test_session_leaves_published_values_in_the_world() {
     app.run_once();
     app.update();
     app.shutdown().unwrap();
-    let published = LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>()).drain_published();
+    let mut launch_values = app.world.resource_mut::<LaunchValues>();
+    let published = LaunchValuesState::of_mut(&mut launch_values).drain_published();
     assert_eq!(
         published.map(|value| value.to_string()).collect::<Vec<_>>(),
         ["acacia:published test.first=1", "acacia:published test.last=2"]
@@ -488,7 +489,7 @@ fn play_and_exit() {
         app.add_exclusive_system(acacia_ecs::Phase::Update, move |world: &mut acacia_ecs::World| {
             frame += 1;
             if frame == 1 {
-                let values = world.resource_mut::<LaunchValues>();
+                let mut values = world.resource_mut::<LaunchValues>();
                 let address = values.get("test.listen").unwrap().to_owned();
                 values.publish("test.bound", address).unwrap();
                 values.publish("test.another", "5000").unwrap();
@@ -522,7 +523,7 @@ fn a_value_is_printed_as_its_frame_ends_and_as_the_app_shuts_down() {
         let values = crate::launch_values(std::env::vars_os(), std::env::args_os()).unwrap();
         let mut app = build_app(AppBoot::default().launch_values(values)).unwrap();
         let publish = |app: &mut App, value: &str| {
-            let values = app.world.resource_mut::<LaunchValues>();
+            let mut values = app.world.resource_mut::<LaunchValues>();
             values.publish("test.bound", value).unwrap();
         };
         publish(&mut app, "1");
@@ -712,7 +713,7 @@ fn play_client_and_exit() {
             if frame != 1 && frame != 3 {
                 return;
             }
-            let values = world.resource_mut::<LaunchValues>();
+            let mut values = world.resource_mut::<LaunchValues>();
             values.publish("test.frame", frame.to_string()).unwrap();
             let leave = values.get("test.leave").map(|code| code.parse().unwrap());
             if let (3, Some(code)) = (frame, leave) {

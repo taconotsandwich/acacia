@@ -194,8 +194,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(AssetServer::new());
     }
     {
-        let server = app.world.resource_mut::<AssetServer>();
-        register_ui_image_loader(server);
+        let mut server = app.world.resource_mut::<AssetServer>();
+        register_ui_image_loader(&mut server);
         server.register_loader(acacia_node::NodeAssetLoader);
         server.register_loader(CssLoader);
         server.register_loader(acacia_ui_core::UIVectorImageLoader);
@@ -339,8 +339,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
             ui_gpu_upload_system,
         );
 
-    if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
-        crate::register_ui_canvas_descriptor(registry);
+    if let Some(mut registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+        crate::register_ui_canvas_descriptor(&mut registry);
     }
 
     // Register the three UI overlay constructors this package owns. Hosted in

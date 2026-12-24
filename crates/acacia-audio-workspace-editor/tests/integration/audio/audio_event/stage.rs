@@ -181,7 +181,7 @@ impl Stage {
         self.event(name, &event_of(&clip, "Master"))
     }
 
-    pub(in crate::audio_authoring) fn events(&mut self) -> &mut AudioEvents {
+    pub(in crate::audio_authoring) fn events(&mut self) -> acacia_ecs::MutRef<'_, AudioEvents> {
         self.app.world.resource_mut::<AudioEvents>()
     }
 

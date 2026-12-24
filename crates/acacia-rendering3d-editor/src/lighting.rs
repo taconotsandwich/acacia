@@ -34,7 +34,7 @@ pub(crate) fn request_reflection_bakes(
     if world.get_resource::<ReflectionBakeRequests>().is_none() {
         world.insert_resource(ReflectionBakeRequests::default());
     }
-    let requests = world.resource_mut::<ReflectionBakeRequests>();
+    let mut requests = world.resource_mut::<ReflectionBakeRequests>();
     probes
         .into_iter()
         .map(|(id, entity)| {

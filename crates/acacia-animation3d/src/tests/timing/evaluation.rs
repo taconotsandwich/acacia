@@ -157,9 +157,9 @@ fn graph_asset_resolution_adopts_loaded_autoloads_catalog_and_skips_uncatalogued
     let autoload_graph_id = AssetId::new();
     let autoload_bytes = encode_animation_graph_descriptor(&simple_clip_descriptor(ids.skeleton, ids.clip));
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         crate::test_assets::add_asset_catalog(
-            server,
+            &mut server,
             &[(
                 "project://assets/graphs/autoload.acaciadata",
                 autoload_graph_id,
@@ -238,9 +238,9 @@ fn skeleton_asset_resolution_autoloads_catalog_and_skips_uncatalogued() {
     skeleton.rest_pose[0].translation = Vec3::Y;
     let skeleton_bytes = crate::asset_codec::encode(&skeleton).expect("encode skeleton");
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         crate::test_assets::add_asset_catalog(
-            server,
+            &mut server,
             &[(
                 "project://assets/skeletons/autoload.acaciadata",
                 autoload_skeleton_id,

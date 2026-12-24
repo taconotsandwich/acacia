@@ -40,7 +40,7 @@ path="Keyboard/Space"
         control_path: "Keyboard/Enter".into(),
         value: InputValue::Bool(true),
     });
-    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(provider));
+    InputState::of_mut(&mut app.world.resource_mut::<Input>()).set_provider(Box::new(provider));
     app.update();
     let mut state = crate::ffi_types::FfiInputRebindState {
         status: 0,

@@ -64,9 +64,9 @@ impl Plugin for TilemapPlugin2D {
         // Node-file descriptor registration (silently no-op when the
         // `NodeComponentRegistry` resource isn't present — mirrors the sprite
         // pattern for headless tests that skip node-file round trips).
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_tilemap_2d_descriptor(registry);
-            register_tilemap_animator_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_tilemap_2d_descriptor(&mut registry);
+            register_tilemap_animator_descriptor(&mut registry);
         }
 
         // Ensure AssetServer exists and register the tilemap loaders so the
@@ -76,8 +76,8 @@ impl Plugin for TilemapPlugin2D {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
-            acacia_render2d::register_texture_atlas_data_loaders(server);
+            let mut server = app.world.resource_mut::<AssetServer>();
+            acacia_render2d::register_texture_atlas_data_loaders(&mut server);
             server.register_loader(Tileset2DLoader);
             server.register_loader(TileData2DLoader);
             server.register_loader(TilemapAnimationClipLoader);

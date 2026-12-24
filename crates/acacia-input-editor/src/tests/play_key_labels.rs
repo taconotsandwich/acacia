@@ -14,7 +14,7 @@ fn editor_labels_reach_play_start_layout_changes_and_restart() {
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(acacia_input::InputPlugin);
-    let queue = InputQueue::install(InputState::of_mut(app.world.resource_mut::<Input>()));
+    let queue = InputQueue::install(InputState::of_mut(&mut app.world.resource_mut::<Input>()));
     PendingInput::default().apply_to(InputState::of(&app.world.resource::<Input>()), &queue);
     queue.set_key_labels(vec![("KeyW".into(), "Z".into())]);
     app.add_resource(handle.clone());

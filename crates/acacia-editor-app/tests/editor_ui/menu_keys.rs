@@ -212,7 +212,7 @@ fn a_press_away_closes_the_menu_without_acting() {
     assert!(!is_open(&app, entity, "menu-file"));
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
     menus::open(&mut app, entity, "menu-edit");
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, blank, &["RightButton"]);
     app.update();

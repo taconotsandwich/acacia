@@ -415,7 +415,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
     }
 
     {
-        let server = world.get_resource_mut::<AssetServer>().unwrap();
+        let mut server = world.get_resource_mut::<AssetServer>().unwrap();
         let mut later_catalog = acacia_loader::DevelopmentCatalog::new();
         later_catalog.register(
             second_font,

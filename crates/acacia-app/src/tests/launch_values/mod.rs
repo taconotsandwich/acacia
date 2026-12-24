@@ -297,7 +297,7 @@ fn published_values_are_taken_once_in_publish_order() {
     world.insert_resource(LaunchValues::default());
     assert!(LaunchValuesState::take_published(&mut world).is_empty());
 
-    let values = world.resource_mut::<LaunchValues>();
+    let mut values = world.resource_mut::<LaunchValues>();
     values.publish("net.bound.ws", "127.0.0.1:2").unwrap();
     values.publish("net.bound.quic", "127.0.0.1:1").unwrap();
     let lines: Vec<String> = LaunchValuesState::take_published(&mut world)

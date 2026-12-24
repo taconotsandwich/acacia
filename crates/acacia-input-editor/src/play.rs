@@ -101,7 +101,7 @@ pub(crate) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputRes>().is_none() {
         app.add_plugin(acacia_input::InputPlugin);
     }
-    let queue = InputQueue::install(InputState::of_mut(app.world.resource_mut::<InputRes>()));
+    let queue = InputQueue::install(InputState::of_mut(&mut app.world.resource_mut::<InputRes>()));
     app.world.insert_resource(queue);
     app.add_plugin(acacia_input::InputPlugin);
 }
@@ -127,9 +127,9 @@ fn report_input_to_window(world: &mut World, pending: &PendingInput) {
     {
         let window_events = world
             .get_resource_mut::<acacia_window::WindowEvents>()
-            .map(|events| std::mem::take(&mut events.queue))
+            .map(|mut events| std::mem::take(&mut events.queue))
             .unwrap_or_default();
-        if let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
+        if let Some(mut frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
             frames.begin_frame();
             for event in window_events.into_iter().chain(acacia_window::injection::window_events(
                 acacia_window::PRIMARY_WINDOW_ID,

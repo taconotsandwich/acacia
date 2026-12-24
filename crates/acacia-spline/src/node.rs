@@ -42,11 +42,11 @@ pub fn install_splines(world: &mut World) {
     world.register_component::<Spline3D>("Spline3D");
     #[cfg(feature = "dimension-2d")]
     world.register_component::<Spline2D>("Spline2D");
-    if let Some(registry) = world.get_resource_mut::<NodeComponentRegistry>() {
+    if let Some(mut registry) = world.get_resource_mut::<NodeComponentRegistry>() {
         #[cfg(feature = "dimension-2d")]
-        register_spline2d_node_descriptor(registry);
+        register_spline2d_node_descriptor(&mut registry);
         #[cfg(feature = "dimension-3d")]
-        register_spline3d_node_descriptor(registry);
+        register_spline3d_node_descriptor(&mut registry);
     }
 }
 

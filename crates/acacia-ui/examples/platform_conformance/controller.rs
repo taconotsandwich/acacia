@@ -23,7 +23,8 @@ pub fn conformance(fixture: &mut Fixture) {
 }
 
 fn mapped_navigation(fixture: &mut Fixture) {
-    let input = InputState::of_mut(fixture.app.world.resource_mut::<Input>());
+    let mut input = fixture.app.world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     let mut map = ActionMap::new("ui");
     map.actions.insert(
         "navigate_up".into(),
@@ -104,7 +105,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .iter()
             .any(|record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
     );
-    InputState::of_mut(fixture.app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut fixture.app.world.resource_mut::<Input>())
         .primary_mut()
         .context_stack
         .pop(context.id)
@@ -113,7 +114,8 @@ fn mapped_navigation(fixture: &mut Fixture) {
 }
 
 fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<ActionPhase> {
-    let input = InputState::of_mut(fixture.app.world.resource_mut::<Input>());
+    let mut input = fixture.app.world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
         id: GAMEPAD,
         layout: "Gamepad".into(),

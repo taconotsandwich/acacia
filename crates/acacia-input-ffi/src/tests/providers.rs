@@ -15,7 +15,7 @@ extern "C" fn record_panel(context: u64, user: i32) -> u8 {
 #[test]
 fn binding_panel_calls_the_typed_provider_callback() {
     let mut world = setup_world_with_input();
-    let layout = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad");
+    let layout = super::super::names::intern(InputState::of_mut(&mut world.resource_mut::<Input>()), "Gamepad");
     enter_world(&mut world, |_| {
         let context = acacia_input_provider_create(0, Some(record_panel));
         assert_ne!(context, 0);
@@ -83,8 +83,8 @@ path = "Keyboard/Enter"
     let mut world = World::new();
     world.insert_resource(res.into_input());
 
-    let layout = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad");
-    let south = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad/South");
+    let layout = super::super::names::intern(InputState::of_mut(&mut world.resource_mut::<Input>()), "Gamepad");
+    let south = super::super::names::intern(InputState::of_mut(&mut world.resource_mut::<Input>()), "Gamepad/South");
     let glyph_bytes: [u8; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
     enter_world(&mut world, |scope| {
@@ -152,10 +152,10 @@ path = "Keyboard/Enter"
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .poll_tick(1.0 / 60.0)
                 .unwrap();
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .poll_tick(1.0 / 60.0)
                 .unwrap();
         });
@@ -172,7 +172,8 @@ path = "Keyboard/Enter"
         assert_eq!(count2, -1);
 
         scope.with_mut(|world| {
-            let input = InputState::of_mut(world.resource_mut::<Input>());
+            let mut input = world.resource_mut::<Input>();
+            let input = InputState::of_mut(&mut input);
             input
                 .primary_mut()
                 .context_stack

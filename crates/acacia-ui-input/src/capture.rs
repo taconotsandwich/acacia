@@ -190,7 +190,7 @@ impl UIPointerCapture {
 }
 
 pub(super) fn release_stale(world: &mut World) {
-    world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+    world.resource_scope::<UIPointerCapture, _>(|world, mut captures| {
         let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return;
         };
@@ -215,7 +215,7 @@ pub(super) fn release_stale(world: &mut World) {
 /// reports holding a button. A window missing from it reported nothing at all,
 /// so nothing on it is being pressed.
 pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UIPointerId])]) {
-    world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+    world.resource_scope::<UIPointerCapture, _>(|world, mut captures| {
         let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return;
         };

@@ -68,7 +68,7 @@ fn inject_placeholder_geometry(world: &mut World) {
             || world.get_resource::<AssetServer>().is_some_and(|server| {
                 server.type_name_for_id(material.0).as_deref() == Some(MaterialInstance::TYPE_NAME)
             });
-        if !has_material && let Some(store) = world.get_resource_mut::<MaterialStore>() {
+        if !has_material && let Some(mut store) = world.get_resource_mut::<MaterialStore>() {
             store.insert(
                 material,
                 UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.85, 0.45, 0.25, 1.0)),

@@ -355,7 +355,7 @@ fn a_held_slider_follows_a_whole_burst_of_moves_that_ends_in_its_release() {
         if press_alone {
             pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
         }
-        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         for x in [50.0, 58.0, 66.0, 74.0, 82.0, 89.6] {
             frames.drive_pointer(PRIMARY_WINDOW_ID, [x, 5.0], &["LeftButton"]);

@@ -173,7 +173,7 @@ mod tests {
         let (started_tx, started_rx) = mpsc::channel();
         let (resume_tx, resume_rx) = mpsc::channel();
         let handle = {
-            let server = renderer.app.world.resource_mut::<AssetServer>();
+            let mut server = renderer.app.world.resource_mut::<AssetServer>();
             server.register_loader(DelayedLoader);
             server.add_catalog(SingleEntryCatalog::new(id));
             server.add_provider(BlockingProvider {
