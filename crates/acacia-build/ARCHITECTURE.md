@@ -145,6 +145,6 @@ optionally measure the bundle. The import service shuts down after node packing.
 ## Entry points
 
 - `cmd_build`, `cmd_build_with_options`, `build_project`, `prepare_sdk`,
-  `validate_dlc`, `NodeComponentValidator`, `build_project_report_outcome`
-  (`acacia-cli`, `acacia-run`); `build_packaged_project_tests`,
-  `compile_managed_project_tests` (`acacia-test-runner`).
+  `open_import_service`, `validate_dlc`, `NodeComponentValidator`,
+  `build_project_report_outcome` (`acacia-cli`, `acacia-run`);
+  `build_packaged_project_tests`, `compile_managed_project_tests` (`acacia-test-runner`).

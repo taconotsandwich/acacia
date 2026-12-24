@@ -11,10 +11,8 @@ use std::{
 use acacia_asset::{ImportRole, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportPreparationControl, ImportReport,
-    ProjectImportService, RegistryValidationMode,
+    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportReport, ProjectImportService,
 };
-use acacia_project::manifest::ImportCacheRetry;
 
 use crate::error::ImportCliError;
 
@@ -26,18 +24,16 @@ use crate::error::ImportCliError;
 /// the generation it commits into the tracked `<project>/imports/` baseline,
 /// which is the only way a new asset-id map reaches a collaborator.
 ///
-/// `cache_retry` says whether a failed step that read an import cache entry
-/// clears it and imports its source again; `None` reads `[assets]
-/// import_cache_retry` from the project manifest. The import stops once
-/// `canceled` is set.
-pub fn cmd_import_report(
+/// The import runs through the service `open` opens for the project and its
+/// target, which hosts the importers the project's assets bind; `open` runs
+/// once the project is known to have an `assets/` folder.
+pub fn cmd_import_report<E: From<ImportCliError>>(
     project: &Path,
     target_platform: &str,
     role: ImportRole,
     publish_baseline: bool,
-    cache_retry: Option<ImportCacheRetry>,
-    canceled: &Arc<AtomicBool>,
-) -> Result<ImportReport, ImportCliError> {
+    open: impl FnOnce(&Path, &ImportTarget) -> Result<ProjectImportService, E>,
+) -> Result<ImportReport, E> {
     let _span = tracing::info_span!(
         target: "acacia::import_cli",
         "cmd_import",
@@ -45,7 +41,18 @@ pub fn cmd_import_report(
         publish_baseline,
     )
     .entered();
-    let import_service = open_service(project, target_platform, role, cache_retry, canceled)?;
+    let import_service = open_service(project, target_platform, role, open)?;
+    Ok(import_all(project, target_platform, &import_service, publish_baseline)?)
+}
+
+/// Import every asset through `import_service`, then publish the baseline when
+/// `publish_baseline` holds.
+fn import_all(
+    project: &Path,
+    target_platform: &str,
+    import_service: &ProjectImportService,
+    publish_baseline: bool,
+) -> Result<ImportReport, ImportCliError> {
     let (_, report) = import_service.import_all_report()?;
     for retried in &report.retried {
         eprintln!(
@@ -86,18 +93,22 @@ pub fn cmd_import_report(
 /// Import the assets at `paths`, project-relative paths under `assets/` where a
 /// subasset's path (`file#name`) imports the file it comes from, from scratch
 /// when `force` holds. Answers the asset of each path, in order.
-pub fn cmd_import_paths(
+///
+/// The import runs through the service `open` opens, as for
+/// [`cmd_import_report`], once every path lies under `assets/`, and stops once
+/// `canceled` is set.
+pub fn cmd_import_paths<E: From<ImportCliError>>(
     project: &Path,
     target_platform: &str,
     role: ImportRole,
     paths: &[String],
     force: bool,
-    cache_retry: Option<ImportCacheRetry>,
     canceled: &Arc<AtomicBool>,
-) -> Result<Vec<AssetId>, ImportCliError> {
+    open: impl FnOnce(&Path, &ImportTarget) -> Result<ProjectImportService, E>,
+) -> Result<Vec<AssetId>, E> {
     let sources = asset_sources(paths)?;
-    let import_service = open_service(project, target_platform, role, cache_retry, canceled)?;
-    import_sources(&import_service, &sources, force, canceled)
+    let import_service = open_service(project, target_platform, role, open)?;
+    Ok(import_sources(&import_service, &sources, force, canceled)?)
 }
 
 /// The file each of `paths` comes from, which lies under `assets/`.
@@ -150,26 +161,22 @@ fn import_sources(
         .collect()
 }
 
-fn open_service(
+/// The service `open` opens for the project's import of `target_platform` in
+/// `role`, once the project is known to have an `assets/` folder.
+fn open_service<E: From<ImportCliError>>(
     project: &Path,
     target_platform: &str,
     role: ImportRole,
-    cache_retry: Option<ImportCacheRetry>,
-    canceled: &Arc<AtomicBool>,
-) -> Result<ProjectImportService, ImportCliError> {
+    open: impl FnOnce(&Path, &ImportTarget) -> Result<ProjectImportService, E>,
+) -> Result<ProjectImportService, E> {
     if !project.join("assets").exists() {
         return Err(ImportCliError::MissingAssetsDirectory {
             project: project.to_path_buf(),
-        });
+        }
+        .into());
     }
-    let target = ImportTarget::for_role(target_platform, role)?;
-    Ok(ProjectImportService::open_with_registry_validation_mode(
-        project,
-        role.runtime_role(),
-        &target,
-        RegistryValidationMode::Strict,
-        preparation_control(cache_retry, canceled),
-    )?)
+    let target = ImportTarget::for_role(target_platform, role).map_err(ImportCliError::from)?;
+    open(project, &target)
 }
 
 /// Copy the generation the project's last import committed into its tracked
@@ -182,17 +189,6 @@ pub fn cmd_publish_baseline(project: &Path) -> Result<(), ImportCliError> {
         published.baseline_root().display()
     );
     Ok(())
-}
-
-/// The preparation an import runs with: `cache_retry` when the command names
-/// one, else `None`, so the service reads `[assets] import_cache_retry` from
-/// the project manifest. The import ends once `canceled` is set.
-fn preparation_control(cache_retry: Option<ImportCacheRetry>, canceled: &Arc<AtomicBool>) -> ImportPreparationControl {
-    ImportPreparationControl {
-        cache_retry,
-        canceled: Arc::clone(canceled),
-        ..ImportPreparationControl::default()
-    }
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]

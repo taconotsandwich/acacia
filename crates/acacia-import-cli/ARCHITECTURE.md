@@ -9,8 +9,10 @@ Package: none. Zone: tooling.
 ## Responsibilities
 
 - Turns a target platform and `ImportRole` into an exact
-  `ImportTarget` and the `RuntimeRole` its host plugins build for, opens
-  a `ProjectImportService` and runs the import.
+  `ImportTarget` and runs the import through the `ProjectImportService`
+  the caller's opener opens for the project and that target, once the
+  command's own checks pass. The opener decides the importers the
+  service hosts, the cache retry and the cancellation of its opening.
 - Stages an external FBX, glTF, GLB or OBJ source and its dependencies
   under the project's assets folder, imports its textures and points
   the model's importer settings at them.
@@ -24,7 +26,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `import` | `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries, Stage 2 compile diagnostics and a summary to stderr, and return the `ImportReport`; `cmd_import_paths`: import the named project-relative assets, forced or not, and return the asset of each. Both end once the caller sets their cancellation flag |
+| `import` | `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries, Stage 2 compile diagnostics and a summary to stderr, and return the `ImportReport`; `cmd_import_paths`: import the named project-relative assets, forced or not, and return the asset of each, ending once the caller sets its cancellation flag. Each opens its service through the caller's opener only once the project has an assets folder and every named path lies under it |
 | `import_model` | `cmd_import_source`, `stage_external_model`, `cmd_import_model_with_service` (`import-worker-fixtures`); `ImportModelReport`, `StagedModel`, `StagedDependency`, `StagedDependencyKind`; path safety and the texture settings table |
 | `import_model::format` | `ModelFormat` from the file extension and its `dependencies`, through each format crate's model dependency function |
 | `error` | `ImportCliError`, wrapping manifest, import, registry, loader, I/O, and model staging errors |
@@ -46,7 +48,8 @@ Package: none. Zone: tooling.
 checks the extension, canonicalizes the source and asks the format for
 its dependencies. Staging copies the source and every dependency into a
 folder named after the sanitized file stem under the imported folder of
-the project's assets. The import checks that every texture is bound to
+the project's assets, and only then does the caller's opener open the
+service. The import checks that every texture is bound to
 the `image` importer, opens one transaction, force-imports the textures,
 writes their asset keys into the model's `textures` setting,
 force-imports the model and commits.
@@ -68,9 +71,9 @@ force-imports the model and commits.
    so a model never commits pointing at textures that failed.
 6. Model settings keep every other registry setting from an earlier
    import and replace only the `textures` table.
-7. Host plugins build for `ImportRole::runtime_role`: the client
-   runtime for editor and client imports, the server runtime for server
-   imports.
+7. The opener gets the exact target, whose role says the runtime its
+   host plugins build for: the client runtime for editor and client
+   imports, the server runtime for server imports.
 
 ## Dependencies
 
@@ -101,9 +104,9 @@ force-imports the model and commits.
   staging with dependencies, rejection of missing, unsafe, colliding
   and out-of-folder dependencies, unsupported extensions, the model
   settings table, a service for another project, publishing to the
-  import store, and the cache retry an import runs with: the one the
-  command names, else the project's setting. `import_external_fbx_from_env_path` is ignored and runs
-  only on a file named by `ACACIA_TEST_FBX`.
+  import store, and the project and target the opener gets, which no
+  import whose checks fail calls. `import_external_fbx_from_env_path`
+  is ignored and runs only on a file named by `ACACIA_TEST_FBX`.
 - `tests/integration/` imports FBX, OBJ, glTF and GLB fixtures with
   their textures, keeps registry settings on rerun, and rejects path
   escapes through parents, absolute paths and symlinks.
@@ -115,6 +118,7 @@ force-imports the model and commits.
 ## Entry points
 
 - `cmd_import_report`, `cmd_import_paths` and `cmd_import_source`, called by
-  the import route in `crates/acacia-cli/src/import.rs`.
+  the import route in `crates/acacia-cli/src/import.rs` with
+  `acacia_build::build::open_import_service` as the opener.
 - `stage_external_model` and `cmd_import_model_with_service`, used by
   `tests/integration/main.rs`.

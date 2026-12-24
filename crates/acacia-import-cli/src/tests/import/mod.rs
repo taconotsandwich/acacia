@@ -44,79 +44,6 @@ fn imports_assets_through_the_project_service() {
     assert!(store.registry().lookup_by_path("assets/red.png").is_some());
 }
 
-/// The project setting that turns the stale cache retry off.
-const RETRY_OFF: &str = "[assets]\nimport_cache_retry = \"off\"\n";
-
-/// Open the service an import of a project whose manifest ends with `assets`
-/// runs with when the command names `cache_retry`, and answer what it does
-/// with a load that failed: `Off` when it keeps its caches, `Changed` when it
-/// would retry but nothing published the object.
-fn retry_of_a_failed_load(assets: &str, cache_retry: Option<ImportCacheRetry>) -> acacia_import::FailedLoadRetry {
-    let project = tempfile::tempdir().expect("project tempdir");
-    std::fs::write(
-        project.path().join("acacia.toml"),
-        format!(
-            "[project]\nname = \"retry-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n\
-             [engine.packages]\nenabled = [\"acacia-rendering\"]\n\n{assets}"
-        ),
-    )
-    .expect("write project manifest");
-    std::fs::create_dir_all(project.path().join("assets")).expect("create assets");
-    let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
-    let target = ImportTarget::standard("linux", ImportRole::Client).expect("test import target");
-    let import_service = ProjectImportService::open_with_registry_validation_mode(
-        project.path(),
-        RuntimeRole::Client,
-        &target,
-        RegistryValidationMode::Strict,
-        ImportPreparationControl {
-            worker: Some(worker.into()),
-            ..preparation_control(cache_retry, &Arc::default())
-        },
-    )
-    .expect("open fixture import service");
-    let failed = acacia_asset::FailedLoad {
-        asset_id: acacia_core::AssetId::new(),
-        object_sha256: acacia_asset::hash_bytes(b"written by an older engine"),
-        message: "the output does not decode".to_owned(),
-    };
-    let retry = import_service
-        .retry_failed_load(&failed)
-        .expect("answer the failed load");
-    import_service.shutdown().expect("shut the import service down");
-    retry
-}
-
-#[test]
-fn a_cache_retry_the_command_names_reaches_the_import_service() {
-    assert_eq!(
-        retry_of_a_failed_load("", Some(ImportCacheRetry::Off)),
-        acacia_import::FailedLoadRetry::Off
-    );
-}
-
-#[test]
-fn without_a_cache_retry_the_project_setting_decides() {
-    assert_eq!(
-        retry_of_a_failed_load(RETRY_OFF, None),
-        acacia_import::FailedLoadRetry::Off
-    );
-    assert_eq!(
-        retry_of_a_failed_load("", None),
-        acacia_import::FailedLoadRetry::Changed,
-        "a project that names no setting retries once"
-    );
-}
-
-#[test]
-fn a_cache_retry_the_command_names_overrides_the_project_setting() {
-    assert_eq!(
-        retry_of_a_failed_load(RETRY_OFF, Some(ImportCacheRetry::Once)),
-        acacia_import::FailedLoadRetry::Changed
-    );
-}
-
 #[test]
 fn a_path_names_the_file_it_imports_under_the_assets_folder() {
     let sources = asset_sources(&["assets/a/red.png".to_owned(), "assets/hero.gltf#Body".to_owned()]).unwrap();
@@ -196,11 +123,16 @@ fn a_canceled_import_of_paths_ends_canceled() {
     service.shutdown().expect("shut the import service down");
 }
 
+/// An opener for an import that must fail before it opens a service.
+fn no_service(_: &Path, _: &ImportTarget) -> Result<ProjectImportService, ImportCliError> {
+    panic!("the import opened a service")
+}
+
 #[test]
 fn an_import_of_a_missing_assets_folder_fails_before_it_opens_a_service() {
     let project = tempfile::tempdir().expect("project tempdir");
     let canceled = Arc::new(AtomicBool::new(false));
-    let error = cmd_import_report(project.path(), "linux", ImportRole::Client, false, None, &canceled).unwrap_err();
+    let error = cmd_import_report(project.path(), "linux", ImportRole::Client, false, no_service).unwrap_err();
     assert!(
         matches!(error, ImportCliError::MissingAssetsDirectory { .. }),
         "{error}"
@@ -211,12 +143,37 @@ fn an_import_of_a_missing_assets_folder_fails_before_it_opens_a_service() {
         ImportRole::Client,
         &["assets/red.png".to_owned()],
         false,
-        None,
         &canceled,
+        no_service,
     )
     .unwrap_err();
     assert!(
         matches!(error, ImportCliError::MissingAssetsDirectory { .. }),
         "{error}"
     );
+}
+
+#[test]
+fn an_import_opens_its_service_for_the_project_and_the_target_of_its_platform_and_role() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    std::fs::create_dir_all(project.path().join("assets")).expect("create assets");
+    for role in [ImportRole::Editor, ImportRole::Client, ImportRole::Server] {
+        let mut opened = Vec::new();
+        let mut open = |root: &Path, target: &ImportTarget| {
+            opened.push((root.to_path_buf(), target.clone()));
+            Err::<ProjectImportService, _>(ImportCliError::Canceled)
+        };
+        let paths = ["assets/red.png".to_owned()];
+        let canceled = Arc::new(AtomicBool::new(false));
+        let report = cmd_import_report(project.path(), "android", role, false, &mut open);
+        let imported = cmd_import_paths(project.path(), "android", role, &paths, false, &canceled, &mut open);
+
+        assert!(matches!(report, Err(ImportCliError::Canceled)), "{role:?}");
+        assert!(matches!(imported, Err(ImportCliError::Canceled)), "{role:?}");
+        let wanted = (
+            project.path().to_path_buf(),
+            ImportTarget::for_role("android", role).expect("android target"),
+        );
+        assert_eq!(opened, [wanted.clone(), wanted], "{role:?}");
+    }
 }

@@ -310,6 +310,9 @@ fn rejects_unsupported_extension() {
         "linux",
         acacia_asset::ImportRole::Client,
         false,
+        |_: &Path, _: &acacia_asset::ImportTarget| -> Result<acacia_import::ProjectImportService, ImportCliError> {
+            panic!("a non-model extension must be rejected before an import service opens")
+        },
     )
     .expect_err("a non-model extension must be rejected before starting an import worker");
 

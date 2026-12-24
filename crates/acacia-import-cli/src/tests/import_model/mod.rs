@@ -1,6 +1,8 @@
 use super::*;
 #[cfg(feature = "acacia-import-gltf")]
 use acacia_asset::Importer;
+#[cfg(feature = "import-worker-fixtures")]
+use acacia_asset::RuntimeRole;
 
 fn model_dependency(reference: &str, source: &Path) -> ModelDependency {
     ModelDependency {
