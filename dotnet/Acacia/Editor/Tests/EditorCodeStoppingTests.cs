@@ -41,7 +41,7 @@ public sealed class EditorCodeStoppingTests
         Assert.Contains("cut off: menu item 'Tests/Loop'.", warning);
         Assert.Contains("had 0.2 s to end", warning);
         var cut = turns;
-        Assert.Equal(0, next.Tick());
+        Assert.Equal(0, next.Tick().Ran);
         Assert.Equal(cut, turns);
     }
 
@@ -75,7 +75,7 @@ public sealed class EditorCodeStoppingTests
             EditorCommands.Register(new CommandDescriptor("tests.cooperate", "Cooperate", "Tests", ""), Cooperate);
             EditorCommands.Execute("tests.cooperate");
         });
-        Assert.Equal(0, first.Tick());
+        Assert.Equal(0, first.Tick().Ran);
         Assert.Empty(steps);
 
         using var next = EditorPluginBootstrap.ReloadForTesting(first, Array.Empty<string>(), warnings.Enqueue, out _);

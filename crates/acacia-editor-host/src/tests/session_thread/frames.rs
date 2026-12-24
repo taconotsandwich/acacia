@@ -275,6 +275,7 @@ fn tick(frame: SessionFrame) -> Option<Tick> {
         frame,
         refreshed: false,
         windows_updated: false,
+        editor_code: Default::default(),
     })
 }
 

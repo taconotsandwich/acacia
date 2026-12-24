@@ -139,11 +139,23 @@ internal sealed class EditorSessionContext : SynchronizationContext
     }
 
     /// <summary>
+    /// What one <see cref="Tick"/> did and left behind.
+    /// </summary>
+    /// <param name="Ran">How many items ran.</param>
+    /// <param name="UpdatesSubscribed">
+    /// An update handler is added, so the next tick has work to run.
+    /// </param>
+    /// <param name="WorkDue">
+    /// More posted work was ready than one tick runs, so the rest is due at once.
+    /// </param>
+    internal readonly record struct SessionTick(int Ran, bool UpdatesSubscribed, bool WorkDue);
+
+    /// <summary>
     /// One editor tick: the calls delayed before it, then the update
     /// handlers in the order they were added, then the posted work (see
-    /// <see cref="Pump"/>). Returns how many items ran.
+    /// <see cref="Pump"/>).
     /// </summary>
-    public int Tick()
+    public SessionTick Tick()
     {
         if (_delayed.Count > 0 || _updates.Count > 0)
             RequireOwnerThread();
@@ -154,7 +166,9 @@ internal sealed class EditorSessionContext : SynchronizationContext
         var updates = _updates.ToArray();
         foreach (var (handler, name) in updates)
             RunNamed(name, handler);
-        return delayed.Count + updates.Length + Pump();
+        var ready = _ready.Count;
+        var ran = delayed.Count + updates.Length + Pump();
+        return new(ran, _updates.Count > 0, ready > PumpBound);
     }
 
     /// <summary>

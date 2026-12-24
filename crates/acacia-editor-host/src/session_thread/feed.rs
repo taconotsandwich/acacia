@@ -161,10 +161,17 @@ impl Pump {
     }
 
     /// Take in what one tick made, and the dock it left. A tick that ran late
-    /// does not make the next ones hurry to catch up.
+    /// does not make the next ones hurry to catch up, but one that left C#
+    /// editor code's posted work due has the next tick due at once.
     pub(super) fn ticked(&mut self, tick: Option<Tick>, dock: Option<DockView>) {
+        let work_due = tick.as_ref().is_some_and(|tick| tick.editor_code.work_due);
         if let Some(frames) = &mut self.frames {
-            frames.due = (frames.due + frames.interval).max(Instant::now());
+            let now = Instant::now();
+            frames.due = if work_due {
+                now
+            } else {
+                (frames.due + frames.interval).max(now)
+            };
         }
         let mut news = self.shown_changed(dock);
         let mut redraw = false;
@@ -172,6 +179,7 @@ impl Pump {
             mut frame,
             refreshed,
             windows_updated,
+            editor_code: _,
         }) = tick
         {
             let facts = frame.facts();

@@ -1,8 +1,9 @@
-//! C# editor code that awaits resumes on the session thread, at a tick.
+//! C# editor code that awaits resumes on the session thread, at a tick, and
+//! posted work a tick leaves due has the next tick come at once.
 
 use super::*;
 use crate::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    CoreClrDeclarationProducer, DeclarationProducer, EditorCodeTick, ExtensionProvider, LoadedEditorDeclarations,
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
 
@@ -72,4 +73,43 @@ fn a_command_that_awaits_resumes_on_the_session_thread_and_reaches_the_editor() 
     }
     assert_eq!(resumed, "Edit", "the command resumes where it can call the editor");
     thread.stop().unwrap();
+}
+
+#[test]
+fn a_tick_that_leaves_editor_code_work_due_has_the_next_tick_due_at_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("user"));
+    let mut pump = Pump::new(Arc::new(SessionFeed::default()), session.snapshot_handle());
+    pump.run_frames(Duration::from_secs(3600), Waker::from(Arc::new(Wakes::default())));
+    let left = |editor_code| {
+        Some(Tick {
+            editor_code,
+            ..tick(frame()).unwrap()
+        })
+    };
+    pump.ticked(tick(frame()), None);
+    assert!(!pump.tick_due(), "an ordinary tick waits out the interval");
+
+    pump.ticked(
+        left(EditorCodeTick {
+            ran: true,
+            updates_subscribed: true,
+            work_due: false,
+        }),
+        None,
+    );
+    assert!(!pump.tick_due(), "an update handler runs at the frame interval");
+
+    pump.ticked(
+        left(EditorCodeTick {
+            ran: true,
+            updates_subscribed: false,
+            work_due: true,
+        }),
+        None,
+    );
+    assert!(pump.tick_due(), "posted work still due ticks again at once");
+
+    pump.ticked(tick(frame()), None);
+    assert!(!pump.tick_due(), "once that work ran the interval applies again");
 }

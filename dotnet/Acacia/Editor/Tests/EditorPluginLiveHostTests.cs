@@ -81,10 +81,10 @@ public sealed class EditorPluginLiveHostTests
             Assert.Null(_resumedOn);
             Assert.Empty(_requests);
 
-            Assert.Equal(1, session.Tick());
+            Assert.Equal(1, session.Tick().Ran);
             Assert.Equal(Environment.CurrentManagedThreadId, _resumedOn);
             Assert.Equal(new[] { RouteIds.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
-            Assert.Equal(0, session.Tick());
+            Assert.Equal(0, session.Tick().Ran);
         }
         finally
         {

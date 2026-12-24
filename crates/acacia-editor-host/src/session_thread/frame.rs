@@ -7,7 +7,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 use image::RgbaImage;
 
 use crate::{
-    managed_editor::presentation::EditorDeclarationSnapshot,
+    managed_editor::{EditorCodeTick, presentation::EditorDeclarationSnapshot},
     play_builds::PlayBuildPrompt,
     play_presentation::PlayBuildProgress,
     render_coordinator::tick::ProfilerPanelUpdate,
@@ -101,6 +101,8 @@ pub(super) struct Tick {
     pub(super) refreshed: bool,
     /// A visible overriding window reached its requested update interval.
     pub(super) windows_updated: bool,
+    /// What the C# editor code's tick left behind.
+    pub(super) editor_code: EditorCodeTick,
 }
 
 /// The state a [`SessionFrame`] reports, comparable between ticks.
@@ -232,8 +234,10 @@ impl SessionState {
         let windows_updated = services.update_extension_windows(now);
         changed |= windows_updated;
         // C# editor code runs its delayed calls and update handlers, and
-        // resumes what it awaited, here, on the thread that owns it.
-        changed |= services.tick_editor_code();
+        // resumes what it awaited, here, on the thread that owns it. What it
+        // left behind says when the code has work at the next tick.
+        let (code_changed, editor_code) = services.tick_editor_code();
+        changed |= code_changed;
         // A viewport that opened or closed has its overlays created or
         // destroyed here, which runs their managed OnCreated or OnWillBeDestroyed.
         if !services.viewport_overlays_settled() {
@@ -347,6 +351,7 @@ impl SessionState {
         Some(Tick {
             refreshed: !background.refresh_hints.is_empty(),
             windows_updated,
+            editor_code,
             frame: SessionFrame {
                 viewport_view: services.render().viewport_view_state(),
                 viewport_follows_game_camera_effects: services.render().follows_game_camera_effects(),

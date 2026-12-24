@@ -332,11 +332,19 @@ internal static partial class EditorPluginBootstrap
         return code;
     }
 
+    // What a tick left behind rides in the low bits of its answer, under how
+    // many items ran.
+    private const int TickUpdatesSubscribed = 1;
+    private const int TickWorkDue = 2;
+    private const int TickRanShift = 2;
+
     /// <summary>
     /// Run the loaded session's due work, once per session tick on the thread
     /// that owns the session: the calls its editor code delayed, its update
     /// handlers and what it awaited and has resumed. Returns how many items
-    /// ran, none when no session is loaded.
+    /// ran, shifted left by two, with bit 0 set while an update handler is
+    /// added and bit 1 set when more posted work was ready than one tick
+    /// runs; 0 when no session is loaded, and a negative code on failure.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
     public static int TickStartupSession()
@@ -346,7 +354,7 @@ internal static partial class EditorPluginBootstrap
             _startupError = null;
             lock (StartupGate)
             {
-                return _startupSession?.Tick() ?? 0;
+                return _startupSession is { } session ? EncodeTick(session.Tick()) : 0;
             }
         }
         catch (Exception error)
@@ -357,6 +365,11 @@ internal static partial class EditorPluginBootstrap
             return -2;
         }
     }
+
+    private static int EncodeTick(EditorSessionContext.SessionTick tick) =>
+        (Math.Min(tick.Ran, int.MaxValue >> TickRanShift) << TickRanShift)
+        | (tick.UpdatesSubscribed ? TickUpdatesSubscribed : 0)
+        | (tick.WorkDue ? TickWorkDue : 0);
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static int ShutdownStartupSession()

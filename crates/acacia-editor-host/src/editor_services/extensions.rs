@@ -2,7 +2,7 @@ use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep
 
 use super::*;
 use crate::managed_editor::{
-    ExtensionProvider, LoadedEditorDeclarations, ManagedEditorLoadError, apply_declared_tools,
+    EditorCodeTick, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorLoadError, apply_declared_tools,
     apply_startup_component_editors, apply_startup_settings_pages, load_builtin_editor_declarations,
     load_project_editor_declarations,
 };
@@ -371,29 +371,30 @@ impl EditorServices {
     /// scope: its delayed calls, its update handlers and the awaits that
     /// resumed since the last one, on the session thread that owns the code.
     /// Returns whether the session changed: a route the code called, or the
-    /// tick failing.
-    pub(crate) fn tick_editor_code(self: &Rc<Self>) -> bool {
+    /// tick failing. Beside it comes what the tick left behind, which is
+    /// nothing when no C# code is loaded or the tick failed.
+    pub(crate) fn tick_editor_code(self: &Rc<Self>) -> (bool, EditorCodeTick) {
         if !self.uses_managed_extensions() {
-            return false;
+            return (false, EditorCodeTick::default());
         }
         let dispatches = self.route_dispatches.get();
-        let ran = {
+        let tick = {
             let _scope = self.extension_scope();
             crate::managed_editor::tick_session()
         };
-        match ran {
-            Ok(false) => false,
-            Ok(true) => {
+        match tick {
+            Ok(tick) if !tick.ran => (false, tick),
+            Ok(tick) => {
                 self.editor_events.invalidate_menu_state();
                 self.window_refresh_due.set(true);
-                self.route_dispatches.get() != dispatches
+                (self.route_dispatches.get() != dispatches, tick)
             }
             Err(error) => {
                 self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
                     format!("Editor code could not resume: {error}"),
                     "editor extensions",
                 ));
-                true
+                (true, EditorCodeTick::default())
             }
         }
     }

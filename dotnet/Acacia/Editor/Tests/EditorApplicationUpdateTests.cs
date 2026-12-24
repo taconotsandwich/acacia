@@ -22,13 +22,13 @@ public sealed class EditorApplicationUpdateTests
         });
         Assert.Empty(calls);
 
-        Assert.Equal(2, session.Tick());
+        Assert.Equal(2, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update" }, calls);
-        Assert.Equal(2, session.Tick());
+        Assert.Equal(2, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update", "next", "update" }, calls);
 
         session.Invoke(() => EditorApplication.Update -= Update);
-        Assert.Equal(0, session.Tick());
+        Assert.Equal(0, session.Tick().Ran);
         Assert.Equal(4, calls.Count);
     }
 
@@ -45,9 +45,9 @@ public sealed class EditorApplicationUpdateTests
             EditorApplication.Update += () => calls.Add("update");
         });
 
-        Assert.Equal(4, session.Tick());
+        Assert.Equal(4, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update" }, calls);
-        Assert.Equal(2, session.Tick());
+        Assert.Equal(2, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update", "update" }, calls);
     }
 
@@ -66,7 +66,39 @@ public sealed class EditorApplicationUpdateTests
         });
 
         Assert.IsType<EditorBridgeUnavailableException>(elsewhere);
-        Assert.Equal(0, session.Tick());
+        Assert.Equal(0, session.Tick().Ran);
+    }
+
+    [Fact]
+    public void A_tick_says_whether_an_update_handler_is_added_and_posted_work_is_still_due()
+    {
+        var context = new EditorSessionContext();
+        var ran = 0;
+        void Update() => ran++;
+        void Post(int count)
+        {
+            for (var item = 0; item < count; item++)
+                context.Post(_ => ran++, null);
+        }
+        Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
+
+        context.AddUpdate(Update);
+        Assert.Equal(new EditorSessionContext.SessionTick(1, true, false), context.Tick());
+        context.RemoveUpdate(Update);
+        Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
+
+        // One tick runs 64 posted items: the rest is still due after it.
+        Post(64);
+        Assert.Equal(new EditorSessionContext.SessionTick(64, false, false), context.Tick());
+        Post(100);
+        Assert.Equal(new EditorSessionContext.SessionTick(64, false, true), context.Tick());
+        Assert.Equal(new EditorSessionContext.SessionTick(36, false, false), context.Tick());
+        Assert.Equal(165, ran);
+
+        context.AddUpdate(Update);
+        Assert.True(context.Tick().UpdatesSubscribed);
+        context.Close();
+        Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
     }
 
     [Fact]

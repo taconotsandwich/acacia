@@ -6,6 +6,7 @@ pub(crate) mod declaration_differential;
 mod project_reload;
 mod rust_fixture;
 mod rust_producer;
+mod ticking;
 mod window_state;
 
 #[test]

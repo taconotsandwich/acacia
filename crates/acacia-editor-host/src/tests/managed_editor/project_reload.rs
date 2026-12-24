@@ -325,7 +325,7 @@ fn a_reload_cuts_off_a_menu_item_that_never_settles_and_names_it_in_the_console(
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     execute_command("menu:Fixture/Endless").unwrap();
-    assert!(tick_session().unwrap(), "the menu item resumes at a tick");
+    assert!(tick_session().unwrap().ran, "the menu item resumes at a tick");
 
     let (sender, logs) = acacia_console::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
@@ -335,7 +335,10 @@ fn a_reload_cuts_off_a_menu_item_that_never_settles_and_names_it_in_the_console(
             .expect("the reload goes on once the grace has passed");
     });
     let turns = std::fs::read_to_string(&marker).unwrap();
-    assert!(!tick_session().unwrap(), "none of the old code's work is left to run");
+    assert!(
+        !tick_session().unwrap().ran,
+        "none of the old code's work is left to run"
+    );
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
         turns,

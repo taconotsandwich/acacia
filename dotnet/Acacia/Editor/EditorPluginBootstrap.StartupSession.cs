@@ -536,13 +536,13 @@ internal static partial class EditorPluginBootstrap
         /// <summary>
         /// Run one editor tick of this session on the thread that owns it: the
         /// calls its code delayed, its update handlers and what it awaited and
-        /// has resumed. Returns how many items ran.
+        /// has resumed.
         /// </summary>
-        internal int Tick()
+        internal EditorSessionContext.SessionTick Tick()
         {
-            var ran = 0;
-            Invoke(() => ran = _host.Context.Tick());
-            return ran;
+            var tick = default(EditorSessionContext.SessionTick);
+            Invoke(() => tick = _host.Context.Tick());
+            return tick;
         }
 
         // The callback runs with the session's context current, so what it
