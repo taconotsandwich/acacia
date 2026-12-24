@@ -235,12 +235,12 @@ fn team_only_relevancy() {
 }
 
 // -----------------------------------------------------------------------
-// W10 correctness #8: three-phase update shape regression tests.
+// Three-phase update shape.
 //
 // These tests exercise the three-phase API directly (plan_update ->
-// resolve_custom -> apply_update) to lock in the structural shape that
-// removes the prior Stacked-Borrows UB at the `net_interest` system call
-// site. The convenience `tick(&world)` wrapper exists for ergonomic
+// resolve_custom -> apply_update) to hold the shape that keeps the
+// `net_interest` system's tracker and world borrows apart, which is what
+// keeps it free of Stacked-Borrows UB. The convenience `tick(&world)` wrapper exists for ergonomic
 // standalone use; the production code path uses the explicit phases.
 // -----------------------------------------------------------------------
 

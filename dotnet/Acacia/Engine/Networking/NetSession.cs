@@ -45,7 +45,7 @@ public sealed partial class NetSession : IDisposable
     private ulong _managedEventsDropped;
     private readonly NetLifecycleEvent[] _managedDrainBuffer = new NetLifecycleEvent[16];
 
-    // W8.5 fix A2: when non-zero, this is the handle returned by
+    // When non-zero, this is the handle returned by
     // `acacia_net_standalone_create`; Dispose calls
     // `acacia_net_standalone_destroy` on it.
     private ulong _standaloneHandle;

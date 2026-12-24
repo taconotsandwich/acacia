@@ -109,7 +109,7 @@ pub(crate) enum NetCommand {
         eng_id: ConnectionId,
         addr: SocketAddr,
     },
-    /// W8.5 fix A5: cancel a previously-issued `Connect` that has not yet
+    /// Cancel a previously-issued `Connect` that has not yet
     /// produced a transport-level connection. If the connection has
     /// already established, this is a no-op (use `Disconnect` instead).
     CancelConnect(ConnectionId),
@@ -234,7 +234,7 @@ pub(crate) struct NetDriver {
     /// A client transport has completed TLS and application authentication,
     /// but is not public until the authority's identity assignment arrives.
     pending_client_connected: Option<(ConnectionId, std::net::SocketAddr)>,
-    /// W8.5 fix A5: engine-side connection ids that have been issued by
+    /// Engine-side connection ids that have been issued by
     /// `Connect` but not yet established. If `CancelConnect` arrives
     /// before the transport completes the handshake, the entry is
     /// removed and the eventual `TransportEvent::Connected` is ignored
@@ -244,7 +244,7 @@ pub(crate) struct NetDriver {
     /// produced an event. Used to disconnect the resulting transport
     /// connection when it eventually arrives.
     ///
-    /// W9 S-H4: entries are TTL-evicted after [`CANCELLED_CONNECT_TTL`]
+    /// Entries are TTL-evicted after [`CANCELLED_CONNECT_TTL`]
     /// to bound memory growth if `cancel_connect` is called for ids the
     /// driver never observed (a buggy or hostile caller looping the FFI
     /// can otherwise grow this set without limit). Each entry carries
@@ -252,7 +252,7 @@ pub(crate) struct NetDriver {
     cancelled_connects: HashMap<ConnectionId, Instant>,
 }
 
-/// W9 S-H4: TTL for `cancelled_connects` entries. 60 seconds is long
+/// TTL for `cancelled_connects` entries. 60 seconds is long
 /// enough that a slow QUIC handshake (the legitimate use-case) will
 /// complete and prune the entry naturally; spurious cancels do not
 /// accumulate.

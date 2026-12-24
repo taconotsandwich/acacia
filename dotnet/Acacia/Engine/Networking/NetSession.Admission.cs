@@ -160,7 +160,7 @@ public sealed partial class NetSession
             ClearEventHandlers();
             lock (_inboxes)
                 _inboxes.Clear();
-            // W10 fix #10: drop the cached local id on dispose.
+            // Drop the cached local id on dispose.
             SetCachedLocalClientId(0);
         }
         NetStatus.ThrowIfError(standaloneDestroyStatus, "acacia_net_standalone_destroy");

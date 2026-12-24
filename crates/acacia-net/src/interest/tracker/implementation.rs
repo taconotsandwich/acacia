@@ -80,7 +80,7 @@ impl InterestTracker {
     // Tick update
     // -----------------------------------------------------------------------
 
-    // ---- Three-phase update API (W10 correctness #8) ----------------
+    // ---- Three-phase update API --------------------------------------
     //
     // The interest tick is split into three phases so that the `&mut
     // InterestTracker` borrow (held by phase 3) and the `&World` borrow

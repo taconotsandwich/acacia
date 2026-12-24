@@ -14,7 +14,7 @@ pub enum ChannelKind {
     /// Ordered, guaranteed, head-of-line. QUIC: one bidirectional stream
     /// per registered message type (see cross-type caveat below).
     ///
-    /// **Cross-type ordering caveat (W8.5 A7).** Ordering is **per-message-type**:
+    /// **Cross-type ordering caveat.** Ordering is **per-message-type**:
     /// each registered `T` gets its own QUIC stream. Two messages of
     /// different types sent in sequence on the same engine thread may
     /// arrive at the receiver in *either* order. Consumers porting from

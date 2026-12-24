@@ -41,7 +41,7 @@ script-bridge = ["replication"]
 # feature of `acacia-runtime` forwards to it.
 server = []
 
-# W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
+# Opt-in "trust any TLS cert" verifier. OFF by default. The
 # default QUIC client trust uses Mozilla's WebPKI root set; only tests and
 # harnesses that explicitly need to dial a self-signed peer should enable
 # this. Production builds must never set it; only explicitly opted-in tests and
@@ -116,7 +116,7 @@ required-features = ["native-script-replication"]
 [[example]]
 name = "smoke"
 path = "examples/smoke.rs"
-# W9 S-C1: the smoke example uses a self-signed test cert; opt in to the
+# The smoke example uses a self-signed test cert; opt in to the
 # insecure verifier explicitly so production binaries never link it.
 required-features = ["insecure-skip-verify"]
 

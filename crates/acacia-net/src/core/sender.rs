@@ -72,13 +72,8 @@ impl<T: NetMessage> Sender<T> {
         })
     }
 
-    /// Send `msg` to every currently-known connection.
-    ///
-    /// **W8.5: promoted from Tentative to Stable.** The dogfood pass (W8)
-    /// found that broadcast is the natural editor-sync verb and the
-    /// only one for the C# `Network.Broadcast<T>` facade. The placement
-    /// on `Sender<T>` stays for now -- a top-level `NetSession::broadcast::<T>`
-    /// duplicate is W9+ scope.
+    /// Send `msg` to every currently-known connection. Editor sync sends
+    /// through it, and the C# `Network.Broadcast<T>` facade calls it.
     pub fn broadcast(&self, msg: T) -> Result<(), NetError> {
         let bytes = codec::encode::<T>(self.kind, &msg)?;
         self.runtime.send(NetCommand::Broadcast {

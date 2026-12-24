@@ -51,7 +51,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
 }
 
 // -----------------------------------------------------------------------
-// Native control interaction (W14): toggle, slider, text input, button.
+// Native control interaction: toggle, slider, text input, button.
 // -----------------------------------------------------------------------
 
 /// Build a headless world hosting a single overlay canvas from `html`, with the

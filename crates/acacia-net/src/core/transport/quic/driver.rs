@@ -134,7 +134,7 @@ pub(super) async fn drive_connection(
     inbound_byte_budget: Arc<ByteBudget>,
     shutdown: watch::Sender<bool>,
 ) {
-    // W10 M3: shared per-connection last-warned timestamp. All stream
+    // Shared per-connection last-warned timestamp. All stream
     // readers and the datagram path clone this `Arc` so overflow warnings
     // against this connection share one rate-limit window.
     let last_warn: LastWarn = Arc::new(Mutex::new(None));
@@ -178,7 +178,7 @@ pub(super) async fn drive_connection(
                 dg = reader_conn.read_datagram() => {
                     match dg {
                         Ok(bytes) => {
-                            // W10 M3: drop the datagram (and emit a
+                            // Drop the datagram (and emit a
                             // rate-limited warn) on inbound overflow
                             // rather than blocking the tokio task.
                             if !try_send_received(
@@ -295,7 +295,7 @@ pub(super) async fn drive_connection(
             // `RemoteClose` semantic (no message available).
             let code: u64 = ac.error_code.into_inner();
             if code == 1 {
-                // W9 S-H5: cap the reject reason at 256 bytes. A hostile
+                // Cap the reject reason at 256 bytes. A hostile
                 // peer can pack up to ~1200 bytes (QUIC v1 close-frame
                 // ceiling) into this field; truncating shrinks the
                 // log-injection / UI-spoofing surface.
@@ -307,7 +307,7 @@ pub(super) async fn drive_connection(
         }
         other => DisconnectReason::Lost(format!("{other}")),
     };
-    // W10 M3: bounded channel; use send_async so a backlogged engine
+    // Bounded channel; use send_async so a backlogged engine
     // cannot block the tokio worker on the final Disconnected event.
     let _ = inbound_tx
         .send_async(QueuedInboundEvent::lifecycle(TransportEvent::Disconnected {
@@ -329,10 +329,10 @@ async fn read_stream(
     // Frames inside a stream are length-prefixed: u32 BE length then payload.
     // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
     // any peer after handshake) framing a header that declares more than the
-    // cap causes us to drop the stream before allocating the declared body
-    // (B7 in W4.5 review). Once the length is validated, reserve from
-    // the transport-wide byte budget before allocating or reading the body;
-    // waiting here propagates QUIC stream flow control to the peer.
+    // cap causes us to drop the stream before allocating the declared body.
+    // Once the length is validated, reserve from the transport-wide byte
+    // budget before allocating or reading the body; waiting here propagates
+    // QUIC stream flow control to the peer.
     loop {
         let mut length_prefix = [0u8; 4];
         match recv.read_exact(&mut length_prefix).await {
@@ -384,7 +384,7 @@ async fn read_stream(
     }
 }
 
-/// W9 S-H5: truncate a peer-supplied reason string to a safe upper bound.
+/// Truncate a peer-supplied reason string to a safe upper bound.
 ///
 /// QUIC v1 CONNECTION_CLOSE frames cap the reason at ~1200 bytes, but the
 /// engine forwards the bytes unmodified into UI and logs. We cap at 256

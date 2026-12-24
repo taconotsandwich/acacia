@@ -1,6 +1,6 @@
-// W4c end-to-end networking integration tests.
+// End-to-end networking integration tests.
 //
-// Exercises the W4b FFI + W4c source-generator + W4c managed API pipeline
+// Exercises the FFI, source-generator and managed API pipeline
 // end-to-end. The "full pipeline" tests (in-process ping/pong over real
 // QUIC, two-process ping/pong, NetEvent surface) require the native
 // `acacia_net` cdylib to be loadable from the test process. That cdylib
@@ -223,18 +223,18 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     // -----------------------------------------------------------------------
-    // W8.5 regression tests.
+    // Generator registration, codec and standalone sessions.
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// W8.5 fix A1: the generator now emits `NetTypeRegistry.Register&lt;T&gt;`
+    /// The generator emits `NetTypeRegistry.Register&lt;T&gt;`
     /// for every `[NetMessage]` struct as part of its module-initializer
     /// emit. The `[NetMessage] ChatLine` declared above must therefore be
     /// resolvable through `NetTypeRegistry.GetTypeId&lt;ChatLine&gt;()`,
     /// matching the type id of its canonical name.
     /// </summary>
     [Fact]
-    public void W85_A1_GeneratorEmitsRegisterCall_ForNetMessageTypes()
+    public void GeneratorEmitsRegisterCall_ForNetMessageTypes()
     {
         // Force the module initializer to have run. (Touching any
         // generated symbol triggers the static cctor.)
@@ -259,14 +259,14 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     /// <summary>
-    /// W8.5 fix A1: a generic Send through `Network` against a fully-
+    /// A generic Send through `Network` against a fully-
     /// generator-managed type must not throw the "type not registered"
     /// `InvalidOperationException`. The FFI call itself is allowed to
     /// fail (no native lib in `dotnet test`); that's a NetException with
     /// a status code, not an InvalidOperationException.
     /// </summary>
     [Fact]
-    public void W85_A1_NetworkSendChatLine_DoesNotThrow_TypeNotRegistered()
+    public void NetworkSendChatLine_DoesNotThrow_TypeNotRegistered()
     {
         // Force the module initializer to have run.
         _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
@@ -294,13 +294,12 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     /// <summary>
-    /// W8.5 fix A3: `System.Numerics.Vector3` / `Quaternion` / `Vector2`
-    /// / `Vector4` round-trip through the generator-emitted codec. Pre-W8.5
-    /// the math types were silently dropped from the codec table, so a
-    /// PoseSnapshot containing them threw on `Encode`.
+    /// `System.Numerics.Vector3` / `Quaternion` / `Vector2`
+    /// / `Vector4` round-trip through the generator-emitted codec, so a
+    /// PoseSnapshot containing them encodes and decodes.
     /// </summary>
     [Fact]
-    public void W85_A3_PoseSnapshotRoundTripsThroughGeneratedCodec()
+    public void PoseSnapshotRoundTripsThroughGeneratedCodec()
     {
         var pose = new PoseSnapshot
         {
@@ -359,14 +358,14 @@ public sealed partial class NetworkingIntegrationTests
 #endif
 
     /// <summary>
-    /// W8.5 fix A2: <see cref="NetSession.CreateStandalone()"/> bootstraps a
+    /// <see cref="NetSession.CreateStandalone()"/> bootstraps a
     /// self-contained App + World + NetPlugin in-process without needing
     /// the engine runtime. When the native networking surface is available,
-    /// the session must construct, tick, and dispose without falling back to
-    /// the previous "WorldUnavailable on every call" behavior.
+    /// the session must construct, tick, and dispose without answering
+    /// WorldUnavailable.
     /// </summary>
     [Fact]
-    public void W85_A2_CreateStandalone_ConstructsAndTicks()
+    public void CreateStandalone_ConstructsAndTicks()
     {
         if (!NativeAvailable)
             return;

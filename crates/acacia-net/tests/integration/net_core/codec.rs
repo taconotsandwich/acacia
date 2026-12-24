@@ -72,7 +72,7 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// W10 M5: receiver-side frame cap. A hostile peer on a custom transport can
+// Receiver-side frame cap. A hostile peer on a custom transport can
 // ship a frame whose declared `payload_len: u32` claims more than
 // `MAX_APPLICATION_PAYLOAD_BYTES`. The decoder must reject the header before
 // allocating / splitting bytes, regardless of how many payload bytes are

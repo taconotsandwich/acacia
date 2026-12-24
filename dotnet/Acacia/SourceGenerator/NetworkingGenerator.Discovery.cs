@@ -36,7 +36,7 @@ namespace Acacia.SourceGenerator
     public partial class NetworkingGenerator
     {
         /// <summary>
-        /// W8.5 A3: classify a `System.Numerics.Vector2/3/4` or
+        /// Classify a `System.Numerics.Vector2/3/4` or
         /// `System.Numerics.Quaternion` so [NetMessage] fields and RPC
         /// parameters can use them. The wire format is N sequential f32s
         /// (X, then Y, then Z, then W as applicable) matching the Rust

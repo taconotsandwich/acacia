@@ -23,8 +23,12 @@ pub use shutdown::teardown_managed_play;
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "project-tests"))]
 pub(super) use session::validate_managed_play_owner;
+// Outside the session, only the browser runtime, project tests and unit tests
+// name the web runtime marker.
+#[cfg(any(target_arch = "wasm32", feature = "project-tests", test))]
+pub(crate) use session::ManagedWebRuntimeResource;
 pub(crate) use session::{
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation, begin_managed_play_session,
+    ManagedPlaySessionOwner, activate_managed_play_generation, begin_managed_play_session,
     cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
 };
 

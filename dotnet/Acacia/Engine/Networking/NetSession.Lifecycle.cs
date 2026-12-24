@@ -11,7 +11,7 @@ namespace Acacia.Engine.Networking;
 public sealed partial class NetSession
 {
     /// <summary>
-    /// W8.5 fix A2: drive one schedule tick. Standalone sessions need this
+    /// Drive one schedule tick. Standalone sessions need this
     /// to advance the network plugin's pumps. Runtime-hosted sessions are
     /// driven by the engine's per-frame `ScriptBridge.InvokeSwapEvents`
     /// and do not need to call this.

@@ -6,14 +6,14 @@ impl NetSession {
         if !st.connections.contains(&conn) {
             st.connections.push(conn);
         }
-        // W9 C-B3: clear matching pending_dials entry (find by conn id).
+        // Clear the matching pending_dials entry, found by conn id.
         st.pending_dials.retain(|_, c| *c != conn);
     }
 
     pub(crate) fn forget_connection(&self, conn: ConnectionId) {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         st.connections.retain(|c| *c != conn);
-        // W9 C-B3: clear matching pending_dials entry too.
+        // Clear the matching pending_dials entry too.
         st.pending_dials.retain(|_, c| *c != conn);
     }
 
@@ -38,7 +38,7 @@ impl NetSession {
         self.status().state == SessionState::Stopping
     }
 
-    /// W9 C-B3: clear the pending-dial entry for `conn`. Called by the
+    /// Clear the pending-dial entry for `conn`. Called by the
     /// `cancel_connect` path so a subsequent `connect(same_addr)` issues a
     /// fresh dial rather than returning the cancelled id.
     pub(crate) fn clear_pending_dial_for(&self, conn: ConnectionId) {

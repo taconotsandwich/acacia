@@ -6,7 +6,7 @@ namespace Acacia.Engine.Networking;
 
 /// <summary>Where a <c>[ClientRpc]</c> is delivered.</summary>
 /// <remarks>
-/// W8.5: promoted from Tentative to Stable. All four variants are part of the
+/// All four variants are part of the
 /// stable surface.
 /// </remarks>
 public enum RpcTarget

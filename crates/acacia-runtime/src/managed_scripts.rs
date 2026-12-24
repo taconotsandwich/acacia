@@ -28,7 +28,7 @@ pub(crate) use native_plugins::load_embedded_native_plugins;
 #[cfg(feature = "native-plugin-dylib")]
 pub(crate) use native_plugins::load_native_plugins;
 #[cfg(feature = "scripting")]
-mod play;
+pub(crate) mod play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod retry;
 #[cfg(all(test, feature = "scripting"))]
@@ -42,12 +42,6 @@ pub use play::{
 };
 #[cfg(feature = "scripting")]
 pub use play::{ManagedPlayOwnerError, teardown_managed_play};
-#[cfg(feature = "scripting")]
-#[allow(unused_imports)]
-pub(crate) use play::{
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation, begin_managed_play_session,
-    cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
-};
 
 #[cfg(feature = "scripting")]
 pub(crate) fn run_registered_script_dispatch_scope(

@@ -91,7 +91,7 @@ pub(super) fn make_server_config(identity: &NetworkServerIdentity) -> Result<Ser
         .map_err(|error| TransportError::Backend(format!("quic server cfg: {error}")))?;
     let mut server_cfg = ServerConfig::with_crypto(Arc::new(quic_crypto));
     let mut transport = quinn::TransportConfig::default();
-    // Do NOT set max_concurrent_uni_streams(0) (friction-b regression).
+    // Uni streams carry the ReliableUnordered channel: a limit of 0 would drop it.
     transport.max_concurrent_uni_streams(64u32.into());
     transport.max_concurrent_bidi_streams(64u32.into());
     server_cfg.transport_config(Arc::new(transport));

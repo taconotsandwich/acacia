@@ -55,7 +55,7 @@ namespace Acacia.SourceGenerator
             List,
             OptionValue,
 
-            // W8.5 A3: System.Numerics math types encoded as N consecutive f32s.
+            // System.Numerics math types encoded as N consecutive f32s.
             // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
             Vector2,

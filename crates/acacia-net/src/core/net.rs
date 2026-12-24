@@ -262,7 +262,7 @@ pub(crate) struct NetState {
     by_wire_channel: HashMap<MessageTypeId, ChannelKind>,
     /// All currently-known connections.
     connections: Vec<ConnectionId>,
-    /// W9 C-B3: per-address dedup map. A repeat `connect(addr)` while a
+    /// Per-address dedup map. A repeat `connect(addr)` while a
     /// previous dial is still in flight returns the same `ConnectionId`
     /// (instead of issuing a parallel dial). Cleared when the
     /// connection transitions to `Connected` or terminally fails.
