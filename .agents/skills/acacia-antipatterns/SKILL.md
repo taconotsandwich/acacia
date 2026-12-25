@@ -94,8 +94,11 @@ script values, network peers, and clients of the inspection and HTTP servers.
 18. **Undo across disk (N25).** Look for an editor step that changes several
     files and records history as if all of them succeeded. Fix: make it one
     transaction, or record what actually reached disk.
-19. **Change detection (N27).** A `&mut` query marks every row it visits as
-    changed. Fix: query `&` and write through `&mut` only to rows you change.
+19. **Change detection (N27).** A mutable query term, component lookup or
+    resource marks its value changed on the first write, even when the write
+    changes nothing. Look for a system that assigns the same value every
+    frame. Fix: `write_if_changed`, or compare first and write only what
+    differs.
 20. **Paired bookkeeping (N28, N29).** Look for a map with a reverse map, or
     an arena behind a queue. Fix: remove both directions together, and
     reclaim arena bytes when events coalesce.
