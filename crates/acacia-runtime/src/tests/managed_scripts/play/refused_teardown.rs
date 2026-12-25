@@ -23,14 +23,17 @@ use acacia_scripting_core::{
 };
 
 use super::session::{reset_generation_test_callbacks, set_begin_exit_status, set_exit_status, start_test_generation};
-use crate::managed_scripts::play::reload::rollback_failed_managed_reload_preserving_retry;
+use crate::managed_scripts::play::reload::{
+    detach_managed_scripts_for_reload, rollback_failed_managed_reload_preserving_retry,
+    stage_managed_scripts_for_reload,
+};
 use crate::managed_scripts::play::{
     ManagedPlayError, ManagedScriptRetrySnapshot, abort_managed_play, activate_managed_play_generation,
     attach_managed_play, register_packaged_managed_play_shutdown, teardown_managed_play,
 };
 use crate::managed_scripts::test_support::{enter_managed_play_test, write_test_dispatch_response};
 use crate::pending_scripts::script_type_id_from_name;
-use crate::{ManagedPlayReloadError, ManagedPlayShutdownError};
+use crate::{ManagedPlayReloadError, ManagedPlayShutdownError, ManagedScriptDetachError};
 
 const ENABLED: &str = "Game.Enabled";
 const DISABLED: &str = "Game.Disabled";
@@ -387,6 +390,64 @@ fn a_failed_reload_keeps_its_scripts_live_until_the_retried_teardown_ends_them()
 
     assert_eq!(ENDED.take(), ended_once());
     assert_reload_is_undone(&mut world, entity);
+    teardown_managed_play(&mut world).expect("play ends");
+}
+
+#[test]
+fn a_reload_refused_halfway_through_its_detach_leaves_only_the_detached_script_to_attach() {
+    let _managed_play_guard = enter_managed_play_test();
+    reset_generation_test_callbacks();
+    let mut world = World::new();
+    let (entity, snapshot) = play_until_reload(&mut world);
+    let staged = stage_managed_scripts_for_reload(&mut world).expect("the reload stages its scripts");
+    let detached: Vec<_> = staged
+        .into_iter()
+        .filter(|script| script.script_type_name == DISABLED)
+        .collect();
+    let error = detach_managed_scripts_for_reload(&mut world, &detached).expect_err("a script is still live");
+    assert!(
+        matches!(error, ManagedScriptDetachError::LiveSlotLeftBehind { .. }),
+        "{error}"
+    );
+    let live = handle(&world, entity, ENABLED);
+    set_begin_exit_status(43);
+
+    fail_reload(&mut world, &snapshot);
+
+    assert_eq!(pending_scripts(&world, entity), [DISABLED]);
+
+    ENDED.take();
+    let report = crate::pending_scripts::attach_pending_managed_scripts_report(&mut world);
+    assert_eq!((report.attached, report.failed), (1, 0), "{:?}", report.failed_details);
+    assert_scripts_are_live(&world, entity);
+    assert_eq!(handle(&world, entity, ENABLED), live);
+    assert_eq!(stored(&world, entity, DISABLED), (8, false));
+
+    set_begin_exit_status(0);
+    teardown_managed_play(&mut world).expect("play ends");
+}
+
+#[test]
+fn a_refused_rollback_leaves_a_record_the_reload_did_not_make() {
+    let _managed_play_guard = enter_managed_play_test();
+    reset_generation_test_callbacks();
+    let mut world = World::new();
+    let (entity, snapshot) = play_until_reload(&mut world);
+    let mut authored = PendingScriptFields::default();
+    authored.insert_authored_fields_with_enabled(ENABLED.to_owned(), vec![1, 2, 3], false);
+    world.add_component(entity, authored);
+    set_begin_exit_status(43);
+
+    fail_reload(&mut world, &snapshot);
+
+    let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+    assert_eq!(pending.scripts.len(), 1);
+    assert_eq!(pending.scripts[ENABLED], [1, 2, 3]);
+    assert_eq!(pending.is_enabled(ENABLED), Some(false));
+    drop(pending);
+    assert_scripts_are_live(&world, entity);
+
+    set_begin_exit_status(0);
     teardown_managed_play(&mut world).expect("play ends");
 }
 

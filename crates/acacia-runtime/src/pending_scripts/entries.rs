@@ -11,9 +11,9 @@ pub(super) struct PendingManagedScriptEntry {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct PendingScriptRecordKey {
-    pub(super) entity_bits: u64,
-    pub(super) script_name: String,
+pub(crate) struct PendingScriptRecordKey {
+    pub(crate) entity_bits: u64,
+    pub(crate) script_name: String,
 }
 
 /// Every pending script except those in `excluded`, ordered so what a script
@@ -80,7 +80,7 @@ pub(super) fn collect_pending_managed_script_entries(
     (ordering.entries, ordering.failures)
 }
 
-pub(super) fn consume_pending_script_records(
+pub(crate) fn consume_pending_script_records(
     world: &mut acacia_ecs::World,
     records: &[PendingScriptRecordKey],
 ) -> Vec<acacia_core::Entity> {

@@ -18,8 +18,7 @@ use acacia_script_fields::field_map::{
     reflection::seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchControlRecord, PacketHeader, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
@@ -144,24 +143,7 @@ unsafe extern "C" fn capture_live_apply_dispatch_epoch(packet_ptr: *mut u8, pack
             .extend(controls.iter().map(|control| (control.control, request.storage_epoch)));
     });
     let _interleaved_world = ScriptStorageEpoch::default();
-    packet.fill(0);
-    PacketHeader {
-        opcode: request.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: PacketStatus::Ok,
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request.request_id,
-        transaction_id: 0,
-        storage_epoch: request.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(PacketStatus::Ok)
+    crate::tests::accept_packet(packet)
 }
 
 fn single_root_node_file(name: &str) -> NodeFile {

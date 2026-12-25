@@ -98,6 +98,31 @@ fn no_package_project() -> tempfile::TempDir {
     project
 }
 
+/// Answers the script packet in `packet` as C# answers one it accepts.
+pub(super) fn accept_packet(packet: &mut [u8]) -> u32 {
+    use acacia_scripting_core::script_packet::{PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus};
+
+    let request = PacketHeader::decode(packet).unwrap();
+    packet.fill(0);
+    PacketHeader {
+        opcode: request.opcode,
+        flags: PACKET_FLAG_RESPONSE,
+        status: PacketStatus::Ok,
+        used_bytes: PACKET_HEADER_BYTES as u32,
+        required_bytes: PACKET_HEADER_BYTES as u32,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: 0,
+        payload_length: 0,
+        request_id: request.request_id,
+        transaction_id: 0,
+        storage_epoch: request.storage_epoch,
+    }
+    .encode(packet)
+    .unwrap();
+    u32::from(PacketStatus::Ok)
+}
+
 fn node_y(world: &NodeFile) -> f32 {
     world.nodes[0].transform_3d.as_ref().unwrap().position[1]
 }
