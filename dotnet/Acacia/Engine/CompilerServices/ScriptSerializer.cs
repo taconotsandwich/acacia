@@ -144,8 +144,10 @@ public static partial class ScriptSerializer
 
     /// <summary>
     /// Reads every script's value tree into the tracked script with the same type name and
-    /// entity. Every snapshot record must have exactly one tracked target and every tracked
-    /// script a record; when a read fails, the scripts already read get their state back.
+    /// entity. A tracked script without a record was not live before the reload and keeps the
+    /// values it was attached with. A record without a tracked script belongs to one the
+    /// engine left waiting, and is not read. When a read fails, the scripts already read get
+    /// their state back.
     /// </summary>
     public static void DeserializeAll(ReadOnlySpan<byte> data)
     {
@@ -160,31 +162,17 @@ public static partial class ScriptSerializer
         List<SnapshotRecord> records = ReadRecords(document);
         Dictionary<InstanceKey, TrackedTarget> targets = BuildTrackedTargetMap();
         var applications = new List<(SnapshotRecord Record, AcaciaScript Target)>(records.Count);
-        var snapshotKeys = new HashSet<InstanceKey>();
         foreach (SnapshotRecord record in records)
         {
             if (!targets.TryGetValue(record.Key, out TrackedTarget? target))
-                throw new InvalidDataException(
-                    $"Script reload snapshot key {FormatKey(record.Key)} has no tracked target."
-                );
+                continue;
             if (!ReferenceEquals(record.Binding, target.Binding))
             {
                 throw new InvalidDataException(
                     $"Script reload snapshot key {FormatKey(record.Key)} resolves to a different serializer module."
                 );
             }
-            snapshotKeys.Add(record.Key);
             applications.Add((record, target.Instance));
-        }
-
-        foreach (InstanceKey targetKey in targets.Keys)
-        {
-            if (!snapshotKeys.Contains(targetKey))
-            {
-                throw new InvalidDataException(
-                    $"Tracked reload target {FormatKey(targetKey)} is missing from the script reload snapshot."
-                );
-            }
         }
 
         var rollback = new List<Dictionary<string, object>>(applications.Count);
