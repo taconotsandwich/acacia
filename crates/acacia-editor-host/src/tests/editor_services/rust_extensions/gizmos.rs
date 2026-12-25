@@ -1,20 +1,11 @@
-use std::io::Write;
-
 use super::*;
 use crate::render_coordinator::gizmos::ExtensionGizmos;
 use acacia_editor::state::{EditorState, Node};
 
 #[test]
-fn native_drawers_paint_authored_targets_without_loading_game_code() {
+fn package_editor_drawers_paint_authored_targets_without_loading_game_code() {
     crate::initialize_editor_registry();
-    let fixture = Fixture::new();
-    writeln!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        "{}",
-        include_str!("../rust_gizmo_fixture.rs")
-    )
-    .unwrap();
-    fixture.build();
+    let fixture = Fixture::new(&[]);
     let selected = "6f1c3a52-6d0e-4f43-9d1a-0b6a3b1e7a02";
     let mut first = Node::new(selected, "Selected");
     first.position = [10.0, 2.0, 0.0];
@@ -43,7 +34,7 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
         services.extension_invocations.borrow().gizmos(),
         Box::new(crate::managed_editor::EditorGizmoDrawing::new(
             services
-                .rust_editor(crate::managed_editor::ExtensionProvider::Rust)
+                .rust_editor(crate::managed_editor::ExtensionProvider::Linked)
                 .into_iter()
                 .collect(),
         )),
@@ -80,6 +71,8 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
         stopped
             .errors
             .iter()
-            .any(|error| error.contains("no initialized session"))
+            .any(|error| error.contains("No linked Rust editor session is running")),
+        "{:?}",
+        stopped.errors
     );
 }

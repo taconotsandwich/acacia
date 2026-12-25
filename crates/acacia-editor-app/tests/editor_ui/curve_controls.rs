@@ -8,13 +8,12 @@ use acacia_editor::state::AssetLifecycleState;
 use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_hidden};
 
+/// The fixture package editor's curve window.
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.curve",
     document_path: "assets/editor/Curve.html",
     document: include_str!("curve_controls/Curve.html"),
     managed_source: "",
-    rust_source: include_str!("curve_controls/curve_window.rs"),
-    rust_dependencies: &["acacia-curve", "acacia-ui-style"],
 };
 
 const POINT: &str = "curve-point-1";
@@ -30,7 +29,7 @@ struct Curve {
 
 impl Curve {
     fn open() -> Self {
-        let editor = open_plugin_window(Backend::Rust, &PLUGIN, "curve-surface");
+        let editor = open_plugin_window(Backend::Linked, &PLUGIN, "curve-surface");
         // The window presents from `on_update`, which only session frames run.
         editor
             .thread

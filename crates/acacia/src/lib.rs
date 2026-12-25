@@ -16,10 +16,10 @@
 //! keeps in one namespace. Every other module is one `Acacia.Engine` namespace:
 //! a crate's whole `script` module when it holds that namespace alone, or the
 //! items of several crates' `script` modules that C# keeps in the namespace,
-//! listed by name. `editor` is the API of editor and importer plugins, one
-//! submodule per `Acacia.Editor` namespace taken from the script modules that
-//! hold it. `script`, behind the feature of that name, is the API every script
-//! is written against. A crate that leaves the feature off links no script API
+//! listed by name. `editor` is the API of importer plugins, its
+//! `Acacia.Editor.Assets` namespace; the editor itself is extended in C# alone.
+//! `script`, behind the feature of that name, is the API every script is
+//! written against. A crate that leaves the feature off links no script API
 //! and loads as a library. The feature lattice is generated from the
 //! engine-package catalog; every package feature name is an engine package id,
 //! the same vocabulary a C# game names in `acacia.toml`.
@@ -62,8 +62,6 @@ pub mod curves {
 pub mod __private {
     #[cfg(feature = "editor-assets")]
     pub use acacia_dylib::__private as plugin;
-    #[cfg(feature = "editor")]
-    pub use acacia_editor_rs::__private as editor;
     #[cfg(feature = "acacia-input")]
     pub use acacia_input::__private as input;
     #[cfg(feature = "acacia-networking")]
@@ -125,20 +123,12 @@ pub mod compute {
     pub use acacia_shader::script::Shader;
 }
 
-/// `Acacia.Editor`: the API of editor plugins, with `editor`, and of importer
-/// plugins, with `editor-assets`, one submodule per `Acacia.Editor` namespace.
-#[cfg(any(feature = "editor", feature = "editor-assets"))]
+/// `Acacia.Editor`: the API of importer plugins, with `editor-assets`. The
+/// editor's own API is C#.
+#[cfg(feature = "editor-assets")]
 pub mod editor {
-    #[cfg(feature = "editor")]
-    pub use acacia_editor_rs::script::{
-        CssStyleDeclaration, Document, DomTokenList, EditorContextError, EditorDomError, EditorEvent, EditorEventError,
-        EditorEventKind, EditorEvents, EditorGui, EditorGuiError, EditorLighting, EditorLightingError, Element,
-    };
-
-    /// `Acacia.Editor.Assets`: the importer API, with `editor-assets`, and asset
-    /// postprocessors, with `editor`.
+    /// `Acacia.Editor.Assets`: the importer API.
     pub mod assets {
-        #[cfg(feature = "editor-assets")]
         pub use acacia_asset::script::{
             AssetKey, AssetRegistryError, AssetUriError, ImportActionIdentity, ImportActionIdentityError,
             ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError,
@@ -148,101 +138,6 @@ pub mod editor {
             ImporterActionIdentity, ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse,
             ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
             RuntimeRole, Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
-        };
-        #[cfg(feature = "editor")]
-        pub use acacia_editor_rs::script::{
-            AssetChangeEvent, AssetChangeKind, AssetChanges, AssetPostprocessor, AssetPreviewAnswer, AssetPreviewAsset,
-            AssetPreviewRequest, AssetPreviewState,
-        };
-    }
-
-    /// `Acacia.Editor.Authoring`: editor tools and asset previews.
-    #[cfg(feature = "editor")]
-    pub mod authoring {
-        pub use acacia_editor_rs::script::{
-            AssetPreviewProvider, DeclaredEditorTool, EditorTool, EditorToolDescriptor, EditorTools, ToolDrawContext,
-            ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase,
-            ToolResponse,
-        };
-    }
-
-    /// `Acacia.Editor.Build`: build processors.
-    #[cfg(feature = "editor")]
-    pub mod build {
-        pub use acacia_editor_rs::script::{
-            BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile,
-            BuildProfileId, BuildReport, BuildResultKind, BuildStageTiming, BuildTarget, BundleSizeGroup,
-            BundleSizeSummary,
-        };
-    }
-
-    /// `Acacia.Editor.Graphs`: graph domain authoring, sessions, live state and node previews.
-    #[cfg(feature = "editor")]
-    pub mod graphs {
-        pub use acacia_editor_rs::script::{
-            ConnectionDecision, ConnectionEnd, DescriptorId, DescriptorKey, DescriptorRef, DiagnosticSeverity,
-            DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphActionError, GraphActionOutcome, GraphAssetValue,
-            GraphCapabilities, GraphChoice, GraphCommand, GraphContextAction, GraphContextActionExecution,
-            GraphContextTarget, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEdgeLiveState,
-            GraphEditOutcome, GraphEditor, GraphEditorError, GraphEditorSnapshot, GraphElementId, GraphEndpoint,
-            GraphFragment, GraphGroup, GraphId, GraphImportState, GraphListValue, GraphLiveAdapter, GraphLiveContext,
-            GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot, GraphLiveState, GraphLiveStatus,
-            GraphLiveTarget, GraphLiveTargetReading, GraphMapValue, GraphNode, GraphNodeCreateOption,
-            GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewMode, GraphNodePreviewPayload,
-            GraphNodePreviewProvider, GraphNodePreviewRequest, GraphNodePreviewSpec, GraphNote, GraphPointSurface,
-            GraphPort, GraphQuickFix, GraphSchema, GraphSchemaProvider, GraphSessionHandle, GraphSessionId,
-            GraphSessionSummary, GraphSubgraphDescriptor, GraphSubgraphPort, GraphSubgraphSpec, GraphTemplate,
-            GraphTypeDescriptor, GraphValue, GraphVariable, GraphViewState, GroupId, NodeCapabilities, NodeId,
-            NodeKindDescriptor, NoteId, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortId,
-            PortOrientation, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, TransactionId, VariableId,
-            VariableScope, VariableTypeDescriptor, graph_live_adapter, graph_node_preview_provider, graph_schema,
-        };
-    }
-
-    /// `Acacia.Editor.Inspection`: component editors and field drawers.
-    #[cfg(feature = "editor")]
-    pub mod inspection {
-        pub use acacia_editor_rs::script::{
-            ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError,
-            InspectorTarget, InspectorTargetError, InspectorValue, InspectorWriteValue, PropertyValue,
-            ValidationResult,
-        };
-    }
-
-    /// `Acacia.Editor.Persistence`: options sections and the save browser.
-    #[cfg(feature = "editor")]
-    pub mod persistence {
-        pub use acacia_editor_rs::script::{
-            OptionsSection, PersistenceFieldSchema, PersistenceRegistry, PersistenceTypeSchema, SaveBrowser,
-            SaveBrowserEntry, TreeObject,
-        };
-    }
-
-    /// `Acacia.Editor.Routes`: the routes an editor script serves.
-    #[cfg(feature = "editor")]
-    pub mod routes {
-        pub use acacia_editor_rs::script::{RouteError, RouteKind, RouteSchema, RouteScope, route};
-    }
-
-    /// `Acacia.Editor.Settings`: settings pages.
-    #[cfg(feature = "editor")]
-    pub mod settings {
-        pub use acacia_editor_rs::script::{SettingsPage, SettingsPageError};
-    }
-
-    /// `Acacia.Editor.Viewports`: gizmos, handles and overlays.
-    #[cfg(feature = "editor")]
-    pub mod viewports {
-        pub use acacia_editor_rs::script::{
-            EditorGizmos, EditorHandles, EditorOverlay, GizmoDrawError, HandleChange, HandleInteraction,
-        };
-    }
-
-    /// `Acacia.Editor.Windows`: editor windows.
-    #[cfg(feature = "editor")]
-    pub mod windows {
-        pub use acacia_editor_rs::script::{
-            EditorWindow, EditorWindowError, EditorWindows, WindowHandle, WindowProperties,
         };
     }
 }

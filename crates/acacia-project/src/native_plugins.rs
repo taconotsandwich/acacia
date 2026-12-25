@@ -10,7 +10,6 @@ use acacia_asset::{RuntimeRole, Sha256Digest};
 use crate::manifest::{NativePluginDep, NativePluginSource, ProjectKind, ProjectManifest};
 
 mod cargo_graph;
-pub mod editor_image;
 pub mod editor_native;
 mod engine_dependencies;
 pub mod engine_snapshot;

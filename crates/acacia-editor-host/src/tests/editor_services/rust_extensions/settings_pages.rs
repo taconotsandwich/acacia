@@ -1,26 +1,10 @@
 use super::*;
 
-const SOURCE: &str = r#"
-use acacia_editor_rs::{EditorGui, SettingsPage, settings_page};
-
-#[derive(Default)]
-struct LiveSettings;
-
-#[settings_page("Fixture/Live Settings")]
-impl SettingsPage for LiveSettings {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        gui.load("assets/editor/LiveSettings.html")?;
-        gui.request_repaint()?;
-        Ok(())
-    }
-}
-"#;
-
+/// The fixture's `Fixture/Live Settings` page loads `LiveSettings.html` and
+/// asks for one repaint.
 #[test]
 fn shown_settings_page_reads_live_snapshot_from_provider() {
-    let fixture = Fixture::new();
-    std::fs::write(&fixture.source, SOURCE).unwrap();
-    fixture.build();
+    let fixture = Fixture::new(&[]);
     let services = fixture.services();
     fixture.install(&services);
 

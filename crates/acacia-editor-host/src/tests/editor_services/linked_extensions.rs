@@ -5,9 +5,8 @@
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use acacia_editor::state::ToolIcon;
-use acacia_editor_rs::{EditorContext, EditorEventKind, json};
-use acacia_script_rs::script::{
-    editor::menu_item, editor::on_code_initializing, editor::on_code_loaded, editor::on_code_unloading,
+use acacia_editor_rs::{
+    EditorContext, EditorEventKind, json, menu_item, on_code_initializing, on_code_loaded, on_code_unloading,
 };
 
 use acacia_editor_rs::LinkedEditors;
@@ -20,7 +19,8 @@ extern crate acacia_package_editor_fixture;
 
 /// The plugin name this crate's linked declarations carry.
 const PLUGIN: &str = "acacia_editor_host";
-const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
+/// The plugin of `acacia-package-editor-fixture`.
+pub(crate) const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 const STAMP: &str = "fixture-package.stamp";
 const STAMP_ICON: &str = "package://fixture-package/icons/stamp.png";
 const COMMAND: &str = "menu:Linked Fixture/Record";

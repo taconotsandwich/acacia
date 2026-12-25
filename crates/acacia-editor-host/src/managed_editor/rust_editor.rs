@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 use std::thread::ThreadId;
 
-use acacia_editor_rs::{LinkedEditors, LoadedEditorImage};
+use acacia_editor_rs::LinkedEditors;
 use serde_json::Value;
 
 use super::ExtensionProvider;
@@ -19,80 +19,41 @@ pub enum RustEditorCallError {
     #[error("No package editor session is running")]
     LinkedSessionNotRunning,
 
-    #[error("No Rust editor image is loaded")]
-    ImageNotLoaded,
-
-    #[error(transparent)]
-    EditorImage(#[from] acacia_editor_rs::EditorImageError),
-
     #[error(transparent)]
     LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
-
-    #[error(transparent)]
-    DecodeDeclarations(#[from] serde_json::Error),
-
-    #[error("failed to read Rust editor declarations from {path}: {source}")]
-    ReadDeclarations {
-        path: std::path::PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-
-    #[error(transparent)]
-    ParseDeclarations(#[from] acacia_script_manifest::editor::DeclarationError),
-
-    #[error("The Rust editor image does not match its declaration artifact")]
-    DeclarationArtifactMismatch,
 }
 
-/// The Rust code behind one Rust extension provider: the project's editor
-/// image, or the package editors linked into the editor.
+/// The Rust code behind the linked extension provider: the package editors
+/// linked into the editor.
 #[derive(Clone)]
-pub enum RustEditor {
-    Image(Rc<LoadedEditorImage>),
-    Linked(Rc<dyn LinkedEditors>),
-}
-
-pub(crate) enum WeakRustEditor {
-    Image(Weak<LoadedEditorImage>),
-    Linked(Weak<dyn LinkedEditors>),
-}
+pub struct RustEditor(Rc<dyn LinkedEditors>);
 
 impl RustEditor {
+    pub fn linked(editors: Rc<dyn LinkedEditors>) -> Self {
+        Self(editors)
+    }
+
     pub fn provider(&self) -> ExtensionProvider {
-        match self {
-            Self::Image(_) => ExtensionProvider::Rust,
-            Self::Linked(_) => ExtensionProvider::Linked,
-        }
+        ExtensionProvider::Linked
     }
 
     /// Performs one operation of a running session.
     pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, RustEditorCallError> {
-        match self {
-            Self::Image(image) => Ok(image.call(operation, arguments, None)?),
-            Self::Linked(linked) => Ok(linked.call(operation, &arguments)?),
-        }
+        Ok(self.0.call(operation, &arguments)?)
     }
 
-    pub(crate) fn downgrade(&self) -> WeakRustEditor {
-        match self {
-            Self::Image(image) => WeakRustEditor::Image(Rc::downgrade(image)),
-            Self::Linked(linked) => WeakRustEditor::Linked(Rc::downgrade(linked)),
-        }
+    /// Stops the running session and returns its failures.
+    pub(crate) fn shutdown(&self) -> Value {
+        self.0.shutdown()
     }
-}
 
-impl WeakRustEditor {
-    pub(crate) fn upgrade(&self) -> Option<RustEditor> {
-        match self {
-            Self::Image(image) => image.upgrade().map(RustEditor::Image),
-            Self::Linked(linked) => linked.upgrade().map(RustEditor::Linked),
-        }
+    fn downgrade(&self) -> Weak<dyn LinkedEditors> {
+        Rc::downgrade(&self.0)
     }
 }
 
 thread_local! {
-    static BOUND: RefCell<BTreeMap<u64, WeakRustEditor>> = const { RefCell::new(BTreeMap::new()) };
+    static BOUND: RefCell<BTreeMap<u64, Weak<dyn LinkedEditors>>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// A Rust editor as a session hook holds it. The session is `Send`, so the
@@ -126,7 +87,8 @@ impl BoundRustEditor {
             return Err(RustEditorCallError::WrongThread);
         }
         let editor = BOUND
-            .with(|bound| bound.borrow().get(&self.token).and_then(WeakRustEditor::upgrade))
+            .with(|bound| bound.borrow().get(&self.token).and_then(Weak::upgrade))
+            .map(RustEditor)
             .ok_or(RustEditorCallError::Unloaded)?;
         let _detached = super::live_host::DetachedHostScope::enter();
         editor.call(operation, arguments)

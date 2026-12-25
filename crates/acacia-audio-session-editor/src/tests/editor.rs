@@ -17,8 +17,9 @@ use acacia_editor_rs::ui::{
     UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
     UIPropertyId, UIValue,
 };
-use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
-use acacia_script_rs::script::editor::menu_item;
+use acacia_editor_rs::{
+    EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json, menu_item,
+};
 
 /// The plugin the declarations of the including crate's tests belong to.
 const PLUGIN: &str = env!("CARGO_CRATE_NAME");
@@ -187,7 +188,6 @@ impl Editor {
                 Ok(json!(drain_events(&drained)))
             }
             HostRequest::Presentation { operation, .. } => presented.borrow_mut().answer(operation),
-            HostRequest::PluginFunction { .. } => Err("This editor links no other plugin".into()),
         });
         let linked = LinkedEditorSession::default();
         let failures = linked

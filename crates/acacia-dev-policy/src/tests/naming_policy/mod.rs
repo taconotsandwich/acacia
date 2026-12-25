@@ -481,7 +481,7 @@ pub use acacia_physics2d::script::script
     assert!(!entries.iter().any(|e| e.member_name == "internal_system"));
     assert!(!entries.iter().any(|e| e.member_name == "INTERNAL_LIMIT"));
 
-    assert_eq!(target_assembly_for_crate("acacia-editor-rs"), "Acacia.Editor");
+    assert_eq!(target_assembly_for_crate("acacia-editor-host"), "Acacia.Editor");
     assert_eq!(target_assembly_for_crate("acacia-test"), "Acacia.Testing");
     assert_eq!(target_assembly_for_crate("acacia-physics2d"), "Acacia.Engine");
 }

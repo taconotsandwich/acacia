@@ -10,10 +10,10 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns the game-facing surface, one explicit `pub use` per item: `script`
   re-exports the lifecycle traits, `ScriptCtx` and its handles, `Behavior`,
-  `Profiler`, `NodeId` and the macros; `script::editor` holds the editor
-  attributes (`plugin` only). A script names an editor icon by its string,
-  as C# does, so `EditorIcons` is in `__private` only, for the default
-  icon the derive output names.
+  `Profiler`, `NodeId` and the macros (`plugin` only). The editor
+  attributes are `acacia-editor-rs`'s, as the editor is not game code. A
+  script names an editor icon by its string, as C# does, so `EditorIcons`
+  is in `__private` only, for the default icon the derive output names.
 - Owns `#[doc(hidden)] __private`, the one module the derive output names
   (`acacia-script-rs-derive`, `acacia-net-derive`): the record types, the
   thunk and slot helpers, the linkme slices and `linkme` itself, re-exported
@@ -26,7 +26,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `script` (`src/script.rs`) | What game code names: traits, context types, macros, `editor` attributes |
+| `script` (`src/script.rs`) | What game code names: traits, context types, macros |
 | `__private` (`src/lib.rs`) | What expansions name; `plugin` only |
 | `tests/` | `plugin`, `integration`, `data_only`, `behavior_plugin` test binaries over the macros, `plugin` also over `ScriptHarness`; `scripting_diagnostics`, a `trybuild` suite over `tests/fixtures/scripting/` |
 
@@ -83,5 +83,4 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - Macros `script`, `data`, `script_methods`, `serializable`, `options`,
-  `inspector_attribute` through `script`, and the editor attributes through
-  `script::editor`.
+  `inspector_attribute` through `script`.

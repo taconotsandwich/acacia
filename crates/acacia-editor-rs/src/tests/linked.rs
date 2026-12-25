@@ -24,7 +24,6 @@ fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Resul
         }
         HostRequest::ClaimToken => Ok(json!(1_u64 << 63)),
         HostRequest::Presentation { .. } => Err("No presentation in this test".into()),
-        HostRequest::PluginFunction { .. } => Err("No plugins in this test".into()),
     })
 }
 
@@ -154,14 +153,6 @@ fn linked_declarations_cover_only_the_chosen_plugins() {
             "{kind}: {entries:?}"
         );
     }
-    let image: Value = serde_json::from_str(&crate::declarations().unwrap()).unwrap();
-    assert!(
-        image["componentEditors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|entry| entry["level"] == "project")
-    );
 }
 
 #[acacia_script_host::export::linkme::distributed_slice(crate::__private::EDITOR_PACKAGE_ASSETS)]

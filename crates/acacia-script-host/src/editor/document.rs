@@ -1,8 +1,7 @@
 use super::{
-    EDITOR_DECLARATIONS, EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor,
-    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem,
-    EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut, EditorToolDescriptor,
-    EditorWindowDescriptor,
+    EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor, EditorComponentType,
+    EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation,
+    EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut, EditorToolDescriptor, EditorWindowDescriptor,
 };
 
 use acacia_script_manifest::editor::{
@@ -14,12 +13,6 @@ use acacia_script_manifest::editor::{
     ShortcutDeclaration,
 };
 use alloc::borrow::Cow;
-
-/// Render the editor extensions linked into this project image: a project's
-/// own, at the project level.
-pub fn editor_declarations_json() -> Result<String, serde_json::Error> {
-    declarations_json(&EDITOR_DECLARATIONS, DeclarationLevel::Project)
-}
 
 /// Encode `entries`, declared at `level`, as the startup declaration document.
 pub fn declarations_json(entries: &[EditorDeclaration], level: DeclarationLevel) -> Result<String, serde_json::Error> {
@@ -328,3 +321,7 @@ fn component_of(component: &EditorComponentType) -> ComponentTypeDeclaration {
 fn strings_of(values: &[&'static str]) -> Vec<String> {
     values.iter().map(|value| value.to_string()).collect()
 }
+
+#[cfg(test)]
+#[path = "../tests/editor/document.rs"]
+mod tests;

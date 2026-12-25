@@ -122,38 +122,18 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let project = tempfile::tempdir().unwrap();
-    let plugin = project.path().join("plugin");
-    let script_api = plugin.join("script-api");
-    std::fs::create_dir_all(plugin.join("src")).unwrap();
-    std::fs::create_dir_all(script_api.join("src")).unwrap();
-    std::fs::create_dir_all(script_api.join("script-rs/src")).unwrap();
-    std::fs::write(script_api.join("script-rs/src/lib.rs"), "").unwrap();
-    std::fs::write(
-        script_api.join("script-rs/Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
-    )
-    .unwrap();
-    std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
-    std::fs::write(script_api.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[project]\nname = \"rebuildable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nfixture = { path = \"plugin\", importers = false }\n",
-    ).unwrap();
-    std::fs::write(
-        plugin.join("Cargo.toml"),
-        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = { path = \"script-api\", features = [\"script\"] }\n",
-    ).unwrap();
-    std::fs::write(
-        script_api.join("Cargo.toml"),
-        "[package]\nname = \"acacia\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\
-         [dependencies]\nacacia-script-rs = { path = \"script-rs\", optional = true }\n\
-         [features]\nscript = [\"dep:acacia-script-rs\"]\n",
+        "[project]\nname = \"rebuildable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
-    let images = acacia_project::native_plugins::play_image::image_root(project.path());
-    std::fs::create_dir_all(&images).unwrap();
-    std::fs::write(images.join("current.json"), "invalid cached publication").unwrap();
+    // Two script projects and no `entry_assembly` leave the project's editor
+    // assembly unresolved. The import that opening runs resolves it too, so
+    // the second project appears only once the editor is prepared.
+    let scripts = project.path().join("assets/scripts/csharp");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(scripts.join("First.csproj"), "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
+    let ambiguous = scripts.join("Second.csproj");
 
     let prepared = prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none());
@@ -161,6 +141,7 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
         Path::new(prepared.session.project_path()),
         project.path().canonicalize().unwrap()
     );
+    std::fs::write(&ambiguous, "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
     let services = services_for_session(prepared.session);
     services.initialize_extensions(false, &|_| {}).unwrap();
     assert!(services.managed_editor().borrow().windows.is_empty());
@@ -176,7 +157,10 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
             })
     );
     services.shutdown_with_host();
-    let services = services_for_session(prepare_editor(project.path(), true, None, &|_| {}).unwrap().session);
+    std::fs::remove_file(&ambiguous).unwrap();
+    let prepared = prepare_editor(project.path(), true, None, &|_| {}).unwrap();
+    std::fs::write(&ambiguous, "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
+    let services = services_for_session(prepared.session);
     assert!(services.initialize_extensions(true, &|_| {}).is_err());
 }
 

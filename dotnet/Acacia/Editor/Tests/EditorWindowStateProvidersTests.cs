@@ -18,11 +18,10 @@ public sealed class EditorWindowStateProvidersTests : IDisposable
             Directory.Delete(_directory, recursive: true);
     }
 
-    [Theory]
-    [InlineData("Rust")]
-    [InlineData("Linked")]
-    public void Managed_reads_ignore_native_entries_and_writes_preserve_them_with_independent_keys(string provider)
+    [Fact]
+    public void Managed_reads_ignore_native_entries_and_writes_preserve_them_with_independent_keys()
     {
+        const string provider = "Linked";
         Directory.CreateDirectory(_directory);
         string file = Path.Combine(_directory, "window-state.bin");
         byte[] payload = new byte[] { 7, 42 };

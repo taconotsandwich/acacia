@@ -1,7 +1,9 @@
 use super::*;
 use std::path::Path;
 
-pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
+/// The project's attribute and game crates, its turret document, and unless
+/// `linked` runs the fixture package editor's drawer, the C# drawer's build.
+pub(super) fn build(linked: bool) -> [tempfile::TempDir; 2] {
     let project = tempfile::tempdir().unwrap();
     let build = tempfile::tempdir().unwrap();
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(1).unwrap();
@@ -17,29 +19,7 @@ pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
     acacia_project::cargo_workspace::write_default(project.path(), &["attributes", "game"]).unwrap();
     fixture::build_rust_project_metadata(project.path()).unwrap();
     fixture::refresh_native_script_manifest(project.path()).unwrap();
-    if rust {
-        let editor = project.path().join("editor");
-        std::fs::create_dir_all(editor.join("src")).unwrap();
-        std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"native-drawers\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{path = {:?}}}\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
-        std::fs::write(editor.join("src/lib.rs"), include_str!("drawer.rs")).unwrap();
-        let manifest = project.path().join("acacia.toml");
-        let text =
-            std::fs::read_to_string(&manifest)
-                .unwrap()
-                .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
-                + "\n[editor_plugins]\ndrawers = {path = \"editor\"}\n";
-        std::fs::write(manifest, text).unwrap();
-        acacia_project::cargo_workspace::write_default(project.path(), &["attributes", "game", "editor"]).unwrap();
-        acacia_editor::project::run_build_scripts_blocking(
-            &acacia_editor::project::BuildScriptsParams {
-                project_dir: project.path().into(),
-                role: acacia_asset::RuntimeRole::Client,
-            },
-            &acacia_editor::project::BuildCancelHandle::new(),
-            |_| {},
-        )
-        .unwrap();
-    } else {
+    if !linked {
         let csproj = fixture::fixture_project(&fixture::managed_editor_dir())
             .lines()
             .filter(|line| !line.contains("<Analyzer "))

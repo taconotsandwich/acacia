@@ -42,7 +42,7 @@ fn row(key: impl Into<UICollectionKey>, label: &str) -> UICollectionRecord {
     UICollectionRecord::new(key, vec![UICollectionField::new("label", label)])
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Presentation Writes")]
+#[crate::menu_item("Tests/Presentation Writes")]
 fn writes() {
     let outcome = (|| {
         let doc = document();
@@ -85,7 +85,7 @@ fn writes() {
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Presentation Refusals")]
+#[crate::menu_item("Tests/Presentation Refusals")]
 fn refusals() {
     let outcome = (|| {
         let doc = document();
@@ -102,7 +102,7 @@ fn refusals() {
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Presentation Bad Arguments")]
+#[crate::menu_item("Tests/Presentation Bad Arguments")]
 fn bad_arguments() {
     let outcome = (|| {
         let doc = document();
@@ -143,7 +143,7 @@ fn bad_arguments() {
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Presentation Unmounted")]
+#[crate::menu_item("Tests/Presentation Unmounted")]
 fn unmounted() {
     let outcome = (|| {
         let doc = document();

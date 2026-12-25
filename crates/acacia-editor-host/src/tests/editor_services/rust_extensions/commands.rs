@@ -1,39 +1,13 @@
 use super::*;
 
 #[test]
-fn rust_menu_shortcut_and_validation_use_the_live_command_path() {
+fn package_editor_menus_shortcuts_and_validators_use_the_live_command_path() {
     crate::initialize_editor_registry();
-    use std::io::Write;
-    let fixture = Fixture::new();
-    writeln!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        r#"
-#[menu_item("Fixture/Broken")]
-fn broken() {{}}
-#[menu_item("Fixture/Broken", validate = true)]
-fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
-"#
-    )
-    .unwrap();
-    fixture.build();
-    let mut state = acacia_editor::state::EditorState::default();
-    state.set_project("rust-editor", fixture.project.path().display().to_string(), "ready");
-    state.new_world("assets/worlds/main.acacia");
-    let services =
-        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
+    let fixture = Fixture::new(&["commands"]);
+    let services = fixture.services();
+    fixture.install(&services);
     {
         let _host = services.extension_scope();
-        let loaded = crate::managed_editor::load_project_startup_declarations(
-            fixture.project.path(),
-            None,
-            None,
-            None,
-            &Default::default(),
-            &|| services.retire_rust_editor_for_reload(),
-            &crate::managed_editor::NativeLibraries::new,
-        )
-        .unwrap();
-        services.install_extensions(loaded).unwrap();
         services.deliver_editor_events();
     }
     let selected = "menu:Fixture/Rust Selection";
@@ -176,7 +150,7 @@ fn a_provider_whose_validators_cannot_be_read_disables_only_its_own_commands() {
         managed.disable(&["menu:Managed/Run"]);
         super::super::ExtensionEditorCode {
             managed: Some(Rc::new(managed)),
-            rust: vec![RustEditor::Linked(Rc::new(LinkedValidators(linked)))],
+            rust: vec![RustEditor::linked(Rc::new(LinkedValidators(linked)))],
             invocations: declarations.invocations.clone(),
             native: Default::default(),
             session: Rc::downgrade(&session),

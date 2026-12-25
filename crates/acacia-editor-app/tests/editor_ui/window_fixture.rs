@@ -1,6 +1,7 @@
-//! A project whose editor plugin registers one window, built for the backend
-//! a test names, so the same assertions can hold a CoreClr window and a Rust
-//! window to the same behavior.
+//! A project whose editor plugin registers one window, loaded for the
+//! backend a test names with the window open in the editor, so the same
+//! assertions can hold a CoreClr window and a linked package editor window to
+//! the same behavior.
 
 use super::*;
 use acacia_core::Entity;
@@ -13,18 +14,17 @@ use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 #[derive(Clone, Copy)]
 pub(super) enum Backend {
     CoreClr,
-    Rust,
+    /// `acacia-package-editor-fixture`, which this binary links.
+    Linked,
 }
 
-/// One window's document and its two plugin sources.
+/// One window's document and its C# plugin source. The linked backend runs
+/// the window the fixture package editor declares under the same id.
 pub(super) struct WindowPlugin<'a> {
     pub window: &'static str,
     pub document_path: &'a str,
     pub document: &'a str,
     pub managed_source: &'a str,
-    pub rust_source: &'a str,
-    /// Engine crates the Rust plugin uses beyond the editor surface.
-    pub rust_dependencies: &'a [&'a str],
 }
 
 /// The running editor on the plugin's project, with its window's document
@@ -76,8 +76,8 @@ impl WindowEditor {
     }
 }
 
-/// Build the plugin for `backend`, load it, and open its window. `landmark`
-/// is an element only that window's document has.
+/// Load the plugin for `backend`, building the C# one, and open its window.
+/// `landmark` is an element only that window's document has.
 pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, landmark: &str) -> WindowEditor {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
@@ -103,39 +103,33 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = match backend {
-        Backend::CoreClr => Some(build_fixture_assembly(
-            &managed_editor_dir(),
-            build.path(),
-            &[("FixtureWindow.cs", plugin.managed_source)],
-        )),
-        Backend::Rust => {
-            let _managed_editor = managed_editor_dir();
-            write_rust_plugin(project.path(), plugin);
-            acacia_editor::project::run_build_scripts_blocking(
-                &acacia_editor::project::BuildScriptsParams {
-                    project_dir: project.path().into(),
-                    role: acacia_asset::RuntimeRole::Client,
-                },
-                &acacia_editor::project::BuildCancelHandle::new(),
-                |_| {},
-            )
-            .unwrap();
-            None
+    let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
+    let (mut app, thread, entity) = match backend {
+        Backend::CoreClr => {
+            let assembly = build_fixture_assembly(
+                &managed_editor_dir(),
+                build.path(),
+                &[("FixtureWindow.cs", plugin.managed_source)],
+            );
+            let (app, thread, entity) = service_fixture_with(session);
+            thread
+                .handle()
+                .with_services(move |services| {
+                    services
+                        .reload_extensions(Some(&assembly))
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap()
+                .unwrap();
+            (app, thread, entity)
+        }
+        Backend::Linked => {
+            let (app, thread, entity) = linked_service_fixture_with(session);
+            install_fixture_editor(&thread, project.path());
+            (app, thread, entity)
         }
     };
-    let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
-    let (mut app, thread, entity) = service_fixture_with(session);
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(assembly.as_deref())
-                .map(|_| ())
-                .map_err(|error| error.to_string())
-        })
-        .unwrap()
-        .unwrap();
     run_until_idle(&mut app);
     open_window(&mut app, &thread, plugin.window);
     let view = app
@@ -164,33 +158,6 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
         project,
         _build: build,
     }
-}
-
-fn write_rust_plugin(project: &std::path::Path, plugin: &WindowPlugin<'_>) {
-    let editor = project.join("editor");
-    std::fs::create_dir_all(editor.join("src")).unwrap();
-    acacia_project::cargo_workspace::write_default(project, &["editor"]).unwrap();
-    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(1)
-        .unwrap();
-    let mut manifest = String::from(
-        "[package]\nname = \"rust-window-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\n",
-    );
-    for dependency in ["acacia-editor-rs", "acacia-script-rs"]
-        .iter()
-        .chain(plugin.rust_dependencies)
-    {
-        manifest += &format!("{dependency} = {{ path = {:?} }}\n", crates.join(dependency));
-    }
-    std::fs::write(editor.join("Cargo.toml"), manifest).unwrap();
-    std::fs::write(editor.join("src/lib.rs"), plugin.rust_source).unwrap();
-    let path = project.join("acacia.toml");
-    let contents = std::fs::read_to_string(&path)
-        .unwrap()
-        .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
-        + "\n[editor_plugins]\nfixture = { path = \"editor\" }\n";
-    std::fs::write(path, contents).unwrap();
 }
 
 /// Open the window in the leaf that shows the viewport, the way choosing it

@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `importer_dependencies`, `prebuilt_library` | Dependency checks for native importers and editor plugins; name and image checks for prebuilt libraries |
 | `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter`; `NativeImporterExport`, the manifest of an `#[asset_importer]` plugin, with a fresh importer per request |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
-| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts and, with `native-importer`, `#[asset_importer]`; the editor service table stays C-only (`acacia_plugin.h`), as Rust editor plugins use `acacia::editor` |
+| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts and, with `native-importer`, `#[asset_importer]`; the editor service table stays C-only (`acacia_plugin.h`), as the editor's typed API is C# |
 
 `src/lib.rs` holds `export_plugin!`, `dylib_filename`, `is_engine_import_name` and, with `native-importer`,
 `__private` (`acacia::__private::plugin`): what `#[asset_importer]` expands to, the raw importer ABI and codec.

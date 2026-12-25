@@ -27,7 +27,7 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
-        .install_extensions(loaded("rust.command", ExtensionProvider::Rust))
+        .install_extensions(loaded("rust.command", ExtensionProvider::Linked))
         .unwrap();
     let error = services.execute_extension_command("rust.command").unwrap_err();
     assert!(
@@ -63,7 +63,7 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
     let mut collision = loaded("shared", ExtensionProvider::CoreClr);
     let error = collision
         .append(
-            loaded("shared", ExtensionProvider::Rust),
+            loaded("shared", ExtensionProvider::Linked),
             "managed editor",
             "Rust editor",
         )
@@ -125,7 +125,7 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
                 ],
                 ..Default::default()
             },
-            ExtensionProvider::Rust,
+            ExtensionProvider::Linked,
         ))
         .unwrap();
     let asset = AssetEntry::new("id", "palette.acaciadata", "data", "assets/palette.acaciadata");
@@ -156,7 +156,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
                 }],
                 ..Default::default()
             },
-            ExtensionProvider::Rust,
+            ExtensionProvider::Linked,
         ))
         .unwrap();
     services.dock().borrow_mut().open_or_select_panel("rust.window");

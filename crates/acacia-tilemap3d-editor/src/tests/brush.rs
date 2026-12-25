@@ -3,8 +3,7 @@ use std::{
     rc::Rc,
 };
 
-use acacia_editor_rs::{EditorContextError, EditorPluginSession};
-use acacia_script_rs::script::editor::menu_item;
+use acacia_editor_rs::{EditorContextError, EditorPluginSession, menu_item};
 
 use super::*;
 

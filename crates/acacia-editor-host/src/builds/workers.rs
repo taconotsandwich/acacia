@@ -173,18 +173,7 @@ fn build_role_plugins(
         (error, RuntimeRole::Client) => NativePluginBuildFailure::Message(error.to_string()),
         (error, RuntimeRole::Server) => NativePluginBuildFailure::Message(format!("the server build failed: {error}")),
     })?;
-    if role == RuntimeRole::Server {
-        return Ok(artifacts.len());
-    }
-    let image =
-        acacia_project::native_plugins::editor_image::build(project_dir, manifest, &is_cancelled).map_err(|error| {
-            if cancel.is_cancelled() {
-                NativePluginBuildFailure::Cancelled
-            } else {
-                NativePluginBuildFailure::Message(error.to_string())
-            }
-        })?;
-    Ok(artifacts.len() + usize::from(image.is_some()))
+    Ok(artifacts.len())
 }
 
 /// A cancellation kept distinct from an ordinary failure, so the drain can retire

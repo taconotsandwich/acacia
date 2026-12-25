@@ -89,7 +89,6 @@ pub struct EditorServices {
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
     native_plugins: RefCell<native_plugins::NativePlugins>,
-    rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
     /// The package editors linked into the editor, run for the project; an
     /// editor that links none has none.
     linked_editor: Option<Rc<dyn acacia_editor_rs::LinkedEditors>>,
@@ -226,7 +225,6 @@ impl EditorServices {
             extension_invocations: RefCell::default(),
             pending_extension_reload: RefCell::default(),
             native_plugins: RefCell::default(),
-            rust_editor: RefCell::default(),
             linked_editor: None,
             linked_plugins: RefCell::default(),
             rust_window_reload: RefCell::default(),

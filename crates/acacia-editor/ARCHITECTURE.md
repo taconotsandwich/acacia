@@ -100,7 +100,7 @@ Package: `acacia-editor`. Zone: tooling.
    assembly list (read by `read_metadata_assembly_list`) and metadata folder `acacia-paths` names.
    The editor, its managed importer loader (`pin_managed_importers`; without a usable list a project
    opens without them) and App-host project test builds read the client's; a server's build changes
-   no editor state, builds no editor plugin and no script with `ACACIA_EDITOR` or `Acacia.Editor`.
+   no editor state and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one

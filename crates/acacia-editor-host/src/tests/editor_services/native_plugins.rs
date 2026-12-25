@@ -14,8 +14,6 @@ use super::*;
 
 #[path = "native_plugins/managed.rs"]
 mod managed;
-#[path = "native_plugins/rust_image.rs"]
-mod rust_image;
 
 /// The fixture plugin's `acacia.test_probe` service.
 #[repr(C)]
@@ -401,13 +399,13 @@ fn a_command_that_clashes_with_editor_code_is_reported_and_left_out() {
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             document,
-            ExtensionProvider::Rust,
+            ExtensionProvider::Linked,
         ))
         .unwrap();
 
     assert_eq!(
         services.extension_invocations.borrow().command("fixture.native.ping"),
-        Ok(ExtensionProvider::Rust)
+        Ok(ExtensionProvider::Linked)
     );
     let console = native_plugin_console(&services);
     assert_eq!(console.len(), 1, "{console:?}");

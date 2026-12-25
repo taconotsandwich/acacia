@@ -189,9 +189,6 @@ pub enum EditorProjectError {
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
 
-    #[error("Rust editor build failed: {0}")]
-    RustEditorBuildFailed(String),
-
     #[error("Rust script build failed: {0}")]
     RustScriptBuildFailed(String),
 

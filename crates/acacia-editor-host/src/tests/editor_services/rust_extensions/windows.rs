@@ -1,28 +1,10 @@
 use super::*;
 use crate::document_workflow::SaveDecision;
-use std::{
-    io::Write,
-    time::{Duration, Instant},
-};
-
-pub(super) fn source(fixture: &Fixture, revision: &str) {
-    fixture.write_source(revision);
-    let extra = include_str!("../rust_window_fixture.rs").replace(
-        "__CONTROL_PATH__",
-        &format!("{:?}", fixture.project.path().join("window-control")),
-    );
-    writeln!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        "{extra}"
-    )
-    .unwrap();
-}
+use std::time::{Duration, Instant};
 
 #[test]
-fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() {
-    let fixture = Fixture::new();
-    source(&fixture, "first");
-    let first_image = fixture.build();
+fn package_editor_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() {
+    let fixture = Fixture::new(&[]);
     let control = fixture.project.path().join("window-control");
     let services = fixture.services();
     fixture.install(&services);
@@ -42,29 +24,6 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     services.sync_extension_windows();
     services.dock().borrow_mut().dock_floating_panel("fixture.window");
     services.sync_extension_windows();
-    assert_eq!(
-        services.extension_window_content("fixture.window").unwrap().instance,
-        first.instance
-    );
-    assert_eq!(fixture.calls(), initial);
-    let sidecar = std::fs::read(&first_image.declarations).unwrap();
-    std::fs::write(&first_image.declarations, "invalid declarations").unwrap();
-    {
-        let _scope = services.extension_scope();
-        assert!(
-            crate::managed_editor::load_project_startup_declarations(
-                fixture.project.path(),
-                None,
-                None,
-                None,
-                &Default::default(),
-                &|| panic!("invalid declarations retired the window"),
-                &crate::managed_editor::NativeLibraries::new,
-            )
-            .is_err()
-        );
-    }
-    std::fs::write(&first_image.declarations, sidecar).unwrap();
     assert_eq!(
         services.extension_window_content("fixture.window").unwrap().instance,
         first.instance
@@ -140,16 +99,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     services.sync_extension_windows();
     let before_reload = fixture.calls().len();
     let old_instance = services.extension_window_content("fixture.window").unwrap().instance;
-    std::fs::write(&fixture.source, "not valid Rust").unwrap();
-    let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
-    assert!(editor_image::build(fixture.project.path(), &manifest, &|| false).is_err());
-    assert_eq!(
-        services.extension_window_content("fixture.window").unwrap().instance,
-        old_instance
-    );
-    assert_eq!(fixture.calls().len(), before_reload);
-    source(&fixture, "second");
-    fixture.build();
+    fixture.revise("second");
     std::fs::write(&control, "capture").unwrap();
     {
         let _scope = services.extension_scope();
@@ -158,7 +108,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             None,
             None,
             None,
-            &Default::default(),
+            &fixture.linked(&services),
             &|| services.retire_rust_editor_for_reload(),
             &crate::managed_editor::NativeLibraries::new,
         );
@@ -211,30 +161,11 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     );
 }
 
-/// A window that only opens in a native window of its own, so a failed
-/// native window leaves it no dock home to fall back to.
-const FLOATING_WINDOW: &str = r#"
-#[derive(Default)]
-struct Floating;
-#[editor_window(id = "fixture.floating", title = "Floating Window", dock = "Floating")]
-impl EditorWindow for Floating {
-    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        record("floating.disable");
-        Ok(())
-    }
-}
-"#;
-
+/// The fixture's `fixture.floating` only opens in a native window of its
+/// own, so a failed native window leaves it no dock home to fall back to.
 #[test]
-fn a_rust_window_whose_native_window_fails_to_open_is_retired() {
-    let fixture = Fixture::new();
-    source(&fixture, "first");
-    writeln!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        "{FLOATING_WINDOW}"
-    )
-    .unwrap();
-    fixture.build();
+fn a_package_editor_window_whose_native_window_fails_to_open_is_retired() {
+    let fixture = Fixture::new(&[]);
     let services = fixture.services();
     fixture.install(&services);
     services.dock().borrow_mut().open_or_select_panel("fixture.floating");

@@ -99,14 +99,6 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 }
 
 #[test]
-fn the_emitted_document_round_trips_through_the_shared_decode_path() {
-    assert_eq!(
-        parse_declarations(&rust_fixture::document_json()).unwrap(),
-        rust_fixture::declarations()
-    );
-}
-
-#[test]
 fn the_emitted_document_carries_the_managed_field_names() {
     let json = rust_fixture::document_json();
 

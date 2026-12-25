@@ -1,10 +1,10 @@
 use std::cell::Cell;
 
-use acacia_script_host::editor::document::editor_declarations_json;
 use serde_json::{Value, json};
 
 use crate::{
-    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorPluginSession, asset_preview_provider,
+    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorPluginSession, LinkedEditorSession,
+    LinkedEditors, asset_preview_provider,
 };
 
 thread_local! {
@@ -181,7 +181,9 @@ fn the_session_makes_a_provider_once_and_drops_it_as_it_stops() {
 
 #[test]
 fn the_attribute_declares_the_data_types_and_extensions() {
-    let document: Value = serde_json::from_str(&editor_declarations_json().unwrap()).unwrap();
+    let document = LinkedEditorSession::default()
+        .declarations(&["acacia_editor_rs".to_owned()].into())
+        .unwrap();
     let providers = document["assetPreviewProviders"].as_array().unwrap();
     let provider = providers
         .iter()

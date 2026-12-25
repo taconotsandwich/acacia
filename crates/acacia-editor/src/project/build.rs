@@ -230,18 +230,6 @@ fn build_scripts(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
-    if *role == RuntimeRole::Client
-        && !manifest.resolve_engine_packages()?.contains("acacia-script-cs")
-        && !manifest.editor_plugins.is_empty()
-    {
-        build_editor_plugins(project_dir, &manifest, cancel)?;
-        return script_build_outcome(
-            project_dir,
-            acacia_project::native_plugins::editor_image::image_root(project_dir),
-            None,
-            "Rust editor plugins",
-        );
-    }
     require_csharp_scripting_package(&manifest)?;
     // On every build, not only when scaffolding a csproj: a pin an older
     // engine wrote must move to this engine's SDK before `dotnet` reads it.
@@ -320,10 +308,7 @@ fn build_scripts(
         run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, &tools, cancel)?;
 
     match role {
-        RuntimeRole::Client => {
-            build_editor_plugins(project_dir, &manifest, cancel)?;
-            script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")
-        }
+        RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts"),
         RuntimeRole::Server => Ok(BuildOutcome {
             info_message: format!("The server's C# scripts built to {}.", output_dir.display()),
             output_dir,
@@ -375,22 +360,6 @@ pub(super) fn editor_script_build_args(
         args.push(msbuild_property_arg("AcaciaPackageScriptProjects", &joined).into());
     }
     args
-}
-
-fn build_editor_plugins(
-    project_dir: &std::path::Path,
-    manifest: &ProjectManifest,
-    cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
-    acacia_project::native_plugins::editor_image::build(project_dir, manifest, &|| cancel.is_cancelled())
-        .map(|_| ())
-        .map_err(|error| {
-            if cancel.is_cancelled() {
-                EditorProjectError::BuildCancelled
-            } else {
-                EditorProjectError::RustEditorBuildFailed(error.to_string())
-            }
-        })
 }
 
 /// The outcome of a client's build, with the metadata the editor loads from

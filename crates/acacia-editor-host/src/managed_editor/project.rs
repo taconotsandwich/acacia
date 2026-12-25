@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use super::{
     DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-    ManagedEditorLoadError, RustDeclarationProducer, RustEditor,
+    ManagedEditorLoadError, RustEditor,
 };
 
 /// The linked package editor plugins an extension load runs, and what they
@@ -54,11 +54,11 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
     declarations
 }
 
-/// Load one complete startup set: the managed declarations, those of the
-/// `linked` package editor plugins and the project's Rust declarations. Rust
-/// artifacts are validated before asking the managed host to reload, and
-/// callers install the result only on success. `replace_native_plugins` runs
-/// once between the old code stopping and the new code starting.
+/// Load one complete startup set: the managed declarations and those of the
+/// `linked` package editor plugins. Callers install the result only on
+/// success. `retire_rust` stops the running package editors once the managed
+/// candidate composes with theirs, and `replace_native_plugins` runs once
+/// between the old code stopping and the new code starting.
 pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
@@ -73,31 +73,10 @@ pub fn load_project_startup_declarations(
         .map(|paths| super::EditorWindowStateLocation::for_project(paths, project_root))
         .transpose()?;
     let saved_state = window_state.as_mut().map(|location| {
-        let state = super::read_rust_window_state(location, ExtensionProvider::Rust.state_name());
+        let state = super::read_rust_window_state(location, ExtensionProvider::Linked.state_name());
         location.ignore_saved_state = state.is_err();
         state
     });
-    let mut rust = match RustDeclarationProducer::for_project(project_root)? {
-        Some(producer) => producer.startup_declarations(None, None, &[], &|_| Ok(()))?,
-        None => ManagedEditorDeclarations::default(),
-    };
-    let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
-        .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-    if let Some(image) = &rust_image {
-        let editor =
-            RustDeclarationProducer::new(image.declarations.clone())
-                .startup_declarations(None, None, &[], &|_| Ok(()))?;
-        // SAFETY: The separate editor builder publishes this image and its
-        // generated C ABI. Validate its document before retiring old code.
-        let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }?;
-        let actual = executable.call("declarations", serde_json::Value::Null, None)?;
-        let actual: ManagedEditorDeclarations =
-            serde_json::from_value(actual).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        if actual != editor {
-            return Err(ManagedEditorLoadError::DeclarationArtifactMismatch);
-        }
-        rust.append(editor, "Rust game metadata", "Rust editor code")?;
-    }
     let retired = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
     let replace_native = || {
@@ -117,7 +96,6 @@ pub fn load_project_startup_declarations(
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
-                    composed.append(rust.clone(), "managed and package editors", "Rust editor")?;
                     if !retired.replace(true) {
                         retire_rust()?;
                     }
@@ -130,12 +108,6 @@ pub fn load_project_startup_declarations(
         None => LoadedEditorDeclarations::default(),
     };
     declarations.append(linked, "managed editor", "package editors")?;
-    declarations.append(
-        LoadedEditorDeclarations::from_provider(rust, ExtensionProvider::Rust),
-        "managed and package editors",
-        "Rust editor",
-    )?;
-    declarations.rust_image = rust_image;
     declarations.window_state = saved_state;
     if !retired.replace(true) {
         retire_rust()?;

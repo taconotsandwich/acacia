@@ -25,11 +25,11 @@ fn levelled(component_type: &str, level: DeclarationLevel, provider: ExtensionPr
 #[test]
 fn the_higher_level_routes_a_component_editor_and_drawer_in_either_order() {
     use DeclarationLevel::{Engine, Package, Project};
-    use ExtensionProvider::{CoreClr, Linked, Rust};
+    use ExtensionProvider::{CoreClr, Linked};
     for (low, high) in [
         ((Engine, CoreClr), (Package, Linked)),
-        ((Package, Linked), (Project, Rust)),
-        ((Package, CoreClr), (Project, Rust)),
+        ((Package, Linked), (Project, CoreClr)),
+        ((Package, CoreClr), (Project, Linked)),
     ] {
         for high_first in [false, true] {
             let (first, second) = if high_first { (high, low) } else { (low, high) };
@@ -91,20 +91,20 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
             windows: vec![window("rust")],
             ..Default::default()
         },
-        ExtensionProvider::Rust,
+        ExtensionProvider::Linked,
     )
     .invocations;
     routes
-        .register_windows(&[window("rust.runtime")], ExtensionProvider::Rust)
+        .register_windows(&[window("rust.runtime")], ExtensionProvider::Linked)
         .unwrap();
     assert!(!routes.uses_coreclr());
-    assert_eq!(routes.window("rust.runtime"), Ok(ExtensionProvider::Rust));
+    assert_eq!(routes.window("rust.runtime"), Ok(ExtensionProvider::Linked));
     routes
         .register_windows(&[window("managed")], ExtensionProvider::CoreClr)
         .unwrap();
     assert!(routes.uses_coreclr());
     assert_eq!(routes.window("managed"), Ok(ExtensionProvider::CoreClr));
-    assert_eq!(routes.window("rust"), Ok(ExtensionProvider::Rust));
+    assert_eq!(routes.window("rust"), Ok(ExtensionProvider::Linked));
     let before = routes.clone();
     assert!(
         routes
@@ -114,7 +114,7 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
     assert_eq!(routes, before);
     assert!(
         routes
-            .register_windows(&[window("another"), window("managed")], ExtensionProvider::Rust)
+            .register_windows(&[window("another"), window("managed")], ExtensionProvider::Linked)
             .is_err()
     );
     assert_eq!(routes, before);
@@ -140,21 +140,21 @@ fn merged_declarations_retain_their_invocation_provider() {
     let mut loaded = declarations("managed", ExtensionProvider::CoreClr);
     loaded
         .append(
-            declarations("rust", ExtensionProvider::Rust),
+            declarations("rust", ExtensionProvider::Linked),
             "managed editor",
             "Rust editor",
         )
         .unwrap();
     assert_eq!(loaded.invocations.command("managed"), Ok(ExtensionProvider::CoreClr));
-    assert_eq!(loaded.invocations.command("rust"), Ok(ExtensionProvider::Rust));
+    assert_eq!(loaded.invocations.command("rust"), Ok(ExtensionProvider::Linked));
     assert!(loaded.invocations.command("absent").is_err());
 }
 
 #[test]
 fn conflicting_providers_cannot_dispatch_by_load_order() {
     for (first, second) in [
-        (ExtensionProvider::CoreClr, ExtensionProvider::Rust),
-        (ExtensionProvider::Rust, ExtensionProvider::CoreClr),
+        (ExtensionProvider::CoreClr, ExtensionProvider::Linked),
+        (ExtensionProvider::Linked, ExtensionProvider::CoreClr),
     ] {
         let mut loaded = declarations("shared", first);
         let error = loaded
@@ -184,8 +184,8 @@ fn duplicate_settings_paths_keep_the_first_in_one_provider_and_reject_cross_prov
         keywords: vec![],
     };
     for (first, second) in [
-        (ExtensionProvider::Rust, ExtensionProvider::CoreClr),
-        (ExtensionProvider::CoreClr, ExtensionProvider::Rust),
+        (ExtensionProvider::Linked, ExtensionProvider::CoreClr),
+        (ExtensionProvider::CoreClr, ExtensionProvider::Linked),
     ] {
         let document = || ManagedEditorDeclarations {
             settings_pages: vec![page()],
@@ -226,7 +226,7 @@ fn only_managed_component_editors_run_their_hooks() {
     let mut loaded = editors("managed", ExtensionProvider::CoreClr);
     loaded
         .append(
-            editors("rust", ExtensionProvider::Rust),
+            editors("rust", ExtensionProvider::Linked),
             "managed editor",
             "Rust editor",
         )
@@ -257,7 +257,7 @@ fn only_managed_field_drawers_draw() {
     let mut loaded = drawers("managed", ExtensionProvider::CoreClr);
     loaded
         .append(
-            drawers("rust", ExtensionProvider::Rust),
+            drawers("rust", ExtensionProvider::Linked),
             "managed editor",
             "Rust editor",
         )
@@ -380,7 +380,7 @@ fn graph_extension_invocations_route_by_provider_and_reject_cross_provider_dupli
     let mut loaded = graph_decls("managed.graph", ExtensionProvider::CoreClr);
     loaded
         .append(
-            graph_decls("rust.graph", ExtensionProvider::Rust),
+            graph_decls("rust.graph", ExtensionProvider::Linked),
             "managed editor",
             "Rust editor",
         )
@@ -393,21 +393,21 @@ fn graph_extension_invocations_route_by_provider_and_reject_cross_provider_dupli
     assert_eq!(
         loaded
             .invocations
-            .graph_live_adapters(&[ExtensionProvider::Rust])
+            .graph_live_adapters(&[ExtensionProvider::Linked])
             .collect::<Vec<_>>(),
         [
             ("managed.graph", ExtensionProvider::CoreClr),
-            ("rust.graph", ExtensionProvider::Rust),
+            ("rust.graph", ExtensionProvider::Linked),
         ]
     );
     assert_eq!(
         loaded
             .invocations
-            .graph_node_preview_providers(&[ExtensionProvider::Rust])
+            .graph_node_preview_providers(&[ExtensionProvider::Linked])
             .collect::<Vec<_>>(),
         [
             ("managed.graph", ExtensionProvider::CoreClr),
-            ("rust.graph", ExtensionProvider::Rust),
+            ("rust.graph", ExtensionProvider::Linked),
         ]
     );
 

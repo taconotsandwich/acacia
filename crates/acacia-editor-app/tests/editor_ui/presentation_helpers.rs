@@ -1,6 +1,7 @@
-//! The presentation helpers of a CoreClr window and a Rust window do the same
-//! thing to the same document: both windows run the same writes in response to
-//! the same clicks, and the same assertions read the mounted document back.
+//! The presentation helpers of a CoreClr window and a linked package editor
+//! window do the same thing to the same document: both windows run the same
+//! writes in response to the same clicks, and the same assertions read the
+//! mounted document back.
 
 use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
@@ -15,8 +16,6 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document_path: "assets/editor/Probe.html",
     document: include_str!("presentation_helpers/Probe.html"),
     managed_source: include_str!("presentation_helpers/probe_window.cs"),
-    rust_source: include_str!("presentation_helpers/probe_window.rs"),
-    rust_dependencies: &[],
 };
 
 #[test]
@@ -25,8 +24,8 @@ fn managed_window_presentation_helpers_change_the_mounted_document() {
 }
 
 #[test]
-fn rust_window_presentation_helpers_change_the_mounted_document() {
-    presentation_helpers(Backend::Rust);
+fn linked_window_presentation_helpers_change_the_mounted_document() {
+    presentation_helpers(Backend::Linked);
 }
 
 fn rows(editor: &WindowEditor) -> Vec<(UISelectionKey, String)> {

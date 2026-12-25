@@ -32,13 +32,13 @@ impl ComponentEditor for Retiring {
         Err("fixture disable failed".into())
     }
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Inspector Presentation")]
+#[crate::menu_item("Tests/Inspector Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
         DOCUMENT.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().document().unwrap().unwrap()))
     });
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Inspector Remounted")]
+#[crate::menu_item("Tests/Inspector Remounted")]
 fn remounted_presentation() {
     DOCUMENT.with(|held| {
         assert!(matches!(
@@ -47,7 +47,7 @@ fn remounted_presentation() {
         ))
     });
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Inspector Retired")]
+#[crate::menu_item("Tests/Inspector Retired")]
 fn retired_gui() {
     KEPT.with(|kept| {
         assert!(matches!(

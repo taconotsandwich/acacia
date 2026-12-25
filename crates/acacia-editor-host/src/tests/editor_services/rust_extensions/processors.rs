@@ -29,8 +29,8 @@ fn noting_builds(calls: &Arc<Mutex<Vec<Value>>>) -> Arc<dyn crate::builds::Route
 }
 
 #[test]
-fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
-    let fixture = Fixture::new();
+fn package_editor_processors_build_route_and_events_share_the_real_host_pipeline() {
+    let fixture = Fixture::new(&["processors"]);
     let manifest = fixture.project.path().join("acacia.toml");
     let contents = std::fs::read_to_string(&manifest).unwrap().replace(
         "enabled = []",
@@ -38,13 +38,6 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     );
     std::fs::write(manifest, contents).unwrap();
     let control = fixture.project.path().join("control");
-    let extra = include_str!("../rust_processor_fixture.rs").replace("__CONTROL_PATH__", &format!("{control:?}"));
-    writeln!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        "{extra}"
-    )
-    .unwrap();
-    fixture.build();
     let services = fixture.services();
     let calls = Arc::new(Mutex::new(Vec::new()));
     services.background.set_route_runner(noting_builds(&calls));

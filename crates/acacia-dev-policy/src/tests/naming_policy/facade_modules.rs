@@ -16,8 +16,8 @@ pub mod rendering3d {
 }
 
 pub mod editor {
-    pub mod windows {
-        pub use acacia_editor_rs::script::{EditorWindow, nested::WindowHandle};
+    pub mod assets {
+        pub use acacia_asset::script::{Importer, nested::ImporterMetadata};
     }
 }
 
@@ -48,7 +48,7 @@ fn facade_uses_separate_whole_modules_from_items_listed_by_name() {
         uses.listed,
         BTreeMap::from([
             ("acacia_app".to_owned(), names(&["ColorSpace"])),
-            ("acacia_editor_rs".to_owned(), names(&["EditorWindow", "WindowHandle"])),
+            ("acacia_asset".to_owned(), names(&["Importer", "ImporterMetadata"])),
             ("acacia_render3d".to_owned(), names(&["Camera3D", "MeshRenderer"])),
         ])
     );
@@ -63,7 +63,7 @@ fn an_item_a_by_name_list_leaves_out_is_a_violation() {
             "acacia-render3d",
             &["Camera3D", "MaterialId", "MeshRenderer", "ProjectionType"],
         ),
-        script_crate("acacia-editor-rs", &["EditorWindow", "WindowHandle"]),
+        script_crate("acacia-asset", &["Importer", "ImporterMetadata"]),
     ];
     let violations = check(&uses, &BTreeMap::new(), &crates);
     let subjects: Vec<&str> = violations.iter().map(|violation| violation.subject.as_str()).collect();
@@ -73,7 +73,7 @@ fn an_item_a_by_name_list_leaves_out_is_a_violation() {
             "acacia-render3d::script::MaterialId",
             "acacia-render3d::script::ProjectionType"
         ],
-        "a whole module (acacia-app) carries its items; a full list (acacia-editor-rs) passes"
+        "a whole module (acacia-app) carries its items; a full list (acacia-asset) passes"
     );
 }
 

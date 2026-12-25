@@ -43,7 +43,7 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
     let root = acacia_paths::project_cache_dir(&project).join("play");
     let directory = root.join("images/fixture");
     std::fs::create_dir_all(&directory).unwrap();
-    for name in ["project-play", "scripts.json", "editor-declarations.json"] {
+    for name in ["project-play", "scripts.json"] {
         std::fs::write(directory.join(name), "{}").unwrap();
     }
     let manifest = ProjectManifest::load(&project).unwrap();
@@ -51,7 +51,6 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
         "input_fingerprint": ProjectPlayImage::fingerprint(&manifest).unwrap(),
         "executable": directory.join("project-play"),
         "manifest": directory.join("scripts.json"),
-        "editor_declarations": directory.join("editor-declarations.json"),
         "project_root": project,
         "script_crates": [plugin],
         "engine_source": {"root": engine, "identity": identity('a')}

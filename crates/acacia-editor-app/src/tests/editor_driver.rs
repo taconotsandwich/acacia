@@ -265,11 +265,32 @@ pub fn service_fixture_in(
     fixture_from(service_thread(session, dock))
 }
 
+/// [`service_fixture_with`] whose services can run the package editors this
+/// binary links, in the editor's process as the shell's services do.
+pub fn linked_service_fixture_with(
+    session: acacia_editor::session::EditorSession,
+) -> (App, SessionThread, acacia_core::Entity) {
+    fixture_from(spawn_service_thread(
+        session,
+        acacia_editor::dock::controller::DockState::new(),
+        true,
+    ))
+}
+
 /// A session thread over live services for `session` whose dock is `dock`,
-/// as the shell starts it.
+/// as the shell starts it, apart from the package editors it links: these
+/// services run none.
 pub fn service_thread(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
+) -> SessionThread {
+    spawn_service_thread(session, dock, false)
+}
+
+fn spawn_service_thread(
+    session: acacia_editor::session::EditorSession,
+    dock: acacia_editor::dock::controller::DockState,
+    linked: bool,
 ) -> SessionThread {
     crate::initialize_editor_registry();
     use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
@@ -286,6 +307,13 @@ pub fn service_thread(
                 thumbnails: create_headless_world_view(1, 1),
             }),
             logs,
+        })
+        .map(|services| {
+            if linked {
+                services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
+            } else {
+                services
+            }
         })
         .map_err(Into::into)
     })

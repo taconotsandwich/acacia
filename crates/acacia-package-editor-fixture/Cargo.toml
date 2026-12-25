@@ -10,9 +10,11 @@ publish = false
 ignored = ["acacia-script-rs"]
 
 # A package editor crate for the editor's tests: it embeds UI documents the
-# way an engine package's editor does.
+# way an engine package's editor does, and its curve window samples curves
+# the way the animation runtime does.
 
 [dependencies]
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 

@@ -19,7 +19,7 @@ struct Runtime<T> {
 struct Reserved;
 impl EditorWindow for Reserved {}
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Reserved Window Id")]
+#[crate::menu_item("Tests/Reserved Window Id")]
 fn reserved_window_id() {
     EditorWindowRegistry::register(
         EditorWindowDeclaration {
@@ -79,7 +79,7 @@ impl<T: 'static> EditorWindow for Runtime<T> {
     }
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Runtime Window")]
+#[crate::menu_item("Tests/Runtime Window")]
 fn runtime_window() {
     register_runtime(EditorWindowInstances::Single);
     let first = EditorWindows::open::<Runtime<u8>>().unwrap();
@@ -109,7 +109,7 @@ fn register_runtime(instances: EditorWindowInstances) {
     .unwrap();
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Runtime Multiple")]
+#[crate::menu_item("Tests/Runtime Multiple")]
 fn runtime_multiple() {
     register_runtime(EditorWindowInstances::Multiple);
     let first = EditorWindows::open::<Runtime<u8>>().unwrap();
@@ -198,13 +198,13 @@ impl EditorWindow for Retained {
         Ok(())
     }
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Remember Presentation")]
+#[crate::menu_item("Tests/Remember Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
         DOCUMENT.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().document().unwrap().unwrap()))
     });
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Stale Presentation")]
+#[crate::menu_item("Tests/Stale Presentation")]
 fn stale_presentation() {
     DOCUMENT.with(|held| {
         assert!(matches!(
@@ -213,7 +213,7 @@ fn stale_presentation() {
         ))
     });
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Retired Gui")]
+#[crate::menu_item("Tests/Retired Gui")]
 fn check_retired_gui() {
     KEPT.with(|kept| assert!(kept.borrow().as_ref().unwrap().request_repaint().is_err()));
 }
@@ -305,15 +305,15 @@ impl EditorWindow for Presence {
 fn presence() -> Result<Option<crate::Document>, crate::EditorGuiError> {
     PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().document())
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Presence Unmounted")]
+#[crate::menu_item("Tests/Presence Unmounted")]
 fn presence_unmounted() {
     assert!(presence().unwrap().is_none());
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Presence Mounted")]
+#[crate::menu_item("Tests/Presence Mounted")]
 fn presence_mounted() {
     assert!(presence().unwrap().is_some());
 }
-#[acacia_script_rs::script::editor::menu_item("Tests/Presence Retired")]
+#[crate::menu_item("Tests/Presence Retired")]
 fn presence_retired() {
     assert!(presence().is_err());
 }
@@ -433,7 +433,7 @@ fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
     session.call("windowRetire", &json!("asset.window")).unwrap();
 }
 
-#[acacia_script_rs::script::editor::menu_item("Tests/Record Open Windows")]
+#[crate::menu_item("Tests/Record Open Windows")]
 fn record_open_windows() {
     let open = crate::EditorWindowRegistry::get_open_windows().unwrap();
     OPENED_ASSETS.with_borrow_mut(|log| log.push(("open".to_owned(), open.join(","))));

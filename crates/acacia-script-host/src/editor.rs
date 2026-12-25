@@ -3,14 +3,14 @@
 //! A project's plugin crate declares its editor surface the way it declares
 //! scripts: as plain `'static` data appended to a linkme distributed slice.
 //! [`EDITOR_DECLARATIONS`] is the editor twin of
-//! [`crate::export::SCRIPT_RECORD_BUILDERS`]. The image's renderer exports
-//! the declarations as the same document the C# editor emits.
+//! [`crate::export::SCRIPT_RECORD_BUILDERS`]. The std-only `document`
+//! renderer turns the declarations into the same document the C# editor
+//! emits.
 //!
 //! Declarations remain plain data, available without std or editor engine
 //! dependencies. The optional std renderer owns JSON translation. Attributes
 //! also emit executable registrations in [`EDITOR_CALLBACKS`]; these run only
-//! in an editor-only image, through acacia-editor-rs's session context. A game's
-//! Play image supplies metadata, never executable editor callbacks.
+//! in the editor, through acacia-editor-rs's session context.
 //!
 //! A declaration is one `static` element of the slice. `linkme` is re-exported
 //! under [`crate::export::linkme`] so the plugin needs no dependency of its

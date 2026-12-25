@@ -31,7 +31,7 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), NativeFixtureBu
         &|| false,
     )?;
     // Exercise the metadata half of the generated project image; no world or
-    // render backend is needed to export declarations from a rebuilt plugin.
+    // render backend is needed to emit a rebuilt plugin's script manifest.
     let source = image_root(project).join("source");
     let cargo_file = source.join("Cargo.toml");
     let mut cargo: toml::Value = toml::from_str(&std::fs::read_to_string(&cargo_file).unwrap()).unwrap();
@@ -43,12 +43,11 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), NativeFixtureBu
         source.join("src/main.rs"),
         r#"
 extern crate project_script_0;
-use acacia_play_child::{Command, emit_editor_declarations, emit_script_manifests};
+use acacia_play_child::{Command, emit_script_manifests};
 fn main() {
     match Command::parse(std::env::args_os().skip(1)).unwrap() {
         Command::EmitScriptManifests(path) => emit_script_manifests(&path).unwrap(),
-        Command::EmitEditorDeclarations(path) => emit_editor_declarations(&path).unwrap(),
-        Command::Serve | Command::ProjectTests => panic!("the declaration fixture has no play backend"),
+        Command::Serve | Command::ProjectTests => panic!("the metadata fixture has no play backend"),
     }
 }
 "#,

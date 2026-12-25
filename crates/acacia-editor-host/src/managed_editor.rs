@@ -41,8 +41,6 @@ mod project;
 pub use invocations::{ExtensionInvocations, ExtensionLookupError, ExtensionProvider, LoadedEditorDeclarations};
 pub use node_creation::create_node_from_declaration;
 pub mod rust_editor;
-#[path = "managed_editor/rust_producer.rs"]
-mod rust_producer;
 pub use rust_editor::{RustEditor, RustEditorCallError};
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
@@ -60,7 +58,6 @@ pub use project::{
     LinkedDeclarations, apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
     load_builtin_editor_declarations, load_project_editor_declarations, load_project_startup_declarations,
 };
-pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{
     BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn, StartupTickFn,
@@ -119,11 +116,7 @@ pub enum ManagedEditorLoadError {
     #[error(transparent)]
     LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
     #[error(transparent)]
-    EditorImage(#[from] acacia_editor_rs::EditorImageError),
-    #[error(transparent)]
     RustEditorCall(#[from] RustEditorCallError),
-    #[error("The Rust editor image does not match its declaration artifact")]
-    DeclarationArtifactMismatch,
     #[error("project editor declarations could not be loaded: {0}")]
     Project(String),
     #[error(transparent)]

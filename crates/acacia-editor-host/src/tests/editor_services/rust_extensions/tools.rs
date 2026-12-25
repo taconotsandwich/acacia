@@ -8,17 +8,6 @@ use acacia_editor::{
     state::{BuiltinTool, NodeDimension, ToolId},
 };
 use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerButton, ToolShape};
-use std::io::Write;
-
-fn source(fixture: &Fixture, revision: &str) {
-    fixture.write_source(revision);
-    write!(
-        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
-        "{}",
-        include_str!("../rust_tool_fixture.rs")
-    )
-    .unwrap();
-}
 
 fn pointer(services: &std::rc::Rc<EditorServices>, phase: WorldPointerPhase) {
     assert!(
@@ -40,10 +29,8 @@ fn activate(services: &std::rc::Rc<EditorServices>, id: &str) {
 }
 
 #[test]
-fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
-    let fixture = Fixture::new();
-    source(&fixture, "first");
-    fixture.build();
+fn package_editor_tools_run_in_the_viewport_and_retire_before_reload() {
+    let fixture = Fixture::new(&["tools"]);
     let services = fixture.services();
     services
         .session()
@@ -155,8 +142,7 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     assert!(fixture.calls().iter().any(|call| call == "first:camera:deactivated"));
 
     activate(&services, "fixture.paint");
-    source(&fixture, "second");
-    fixture.build();
+    fixture.revise("second");
     fixture.install(&services);
     assert_eq!(services.session().borrow().active_tool().as_str(), "fixture.paint");
     assert!(services.sync_active_tool());

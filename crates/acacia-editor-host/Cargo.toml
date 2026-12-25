@@ -28,7 +28,7 @@ benchmarks = [
 [dependencies]
 acacia-editor-test-support = { path = "../acacia-editor-test-support", optional = true }
 sha2.workspace = true
-acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
@@ -99,7 +99,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }
 # Tests run linked package editors as the editor app does.
-acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 acacia-window = { path = "../acacia-window" }

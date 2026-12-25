@@ -1,85 +1,54 @@
-//! One preview provider in the running editor through each backend: built from
-//! source, loaded, and asked through the same calls the running editor makes.
+//! One preview provider in the running editor through each backend: loaded,
+//! and asked through the same calls the running editor makes. The C#
+//! provider is built from source; the package editor one is
+//! `acacia-package-editor-fixture`'s, linked into this test binary.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::MutexGuard;
 
+use crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN;
 use crate::managed_editor::{
     ExtensionProvider,
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
-use acacia_editor::project::{BuildCancelHandle, BuildScriptsParams};
 
 use super::*;
 
 #[derive(Clone, Copy)]
 enum Backend {
     CoreClr,
-    Rust,
+    Linked,
 }
 
 /// A project whose editor code declares the provider, with its code loaded.
 struct ProviderFixture {
     services: Rc<EditorServices>,
+    /// The C# provider's assembly; `None` runs the package editor.
     assembly: Option<PathBuf>,
+    project: tempfile::TempDir,
     log: PathBuf,
     _build: tempfile::TempDir,
-    _project: tempfile::TempDir,
-    _lock: MutexGuard<'static, ()>,
+    _lock: Option<MutexGuard<'static, ()>>,
 }
 
 impl ProviderFixture {
     fn new(backend: Backend) -> Self {
         crate::initialize_editor_registry();
-        let lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        // Loading a project runs the managed declaration producer on either
-        // backend, so both need the managed editor.
-        let managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         let build = tempfile::tempdir().unwrap();
-        let log = project.path().join("calls.txt");
-        let log_path = format!("{log:?}");
-        let mut manifest = "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n".to_owned();
-        let assembly = match backend {
+        let (assembly, log, lock) = match backend {
             Backend::CoreClr => {
-                let source = include_str!("provider_fixture.cs").replace("__LOG_PATH__", &log_path);
-                Some(build_fixture_assembly(
-                    &managed_editor,
-                    build.path(),
-                    &[("SwatchPreview.cs", &source)],
-                ))
+                let lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+                let log = project.path().join("calls.txt");
+                let source = include_str!("provider_fixture.cs").replace("__LOG_PATH__", &format!("{log:?}"));
+                let assembly =
+                    build_fixture_assembly(&managed_editor_dir(), build.path(), &[("SwatchPreview.cs", &source)]);
+                (Some(assembly), log, Some(lock))
             }
-            Backend::Rust => {
-                manifest = manifest.replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1);
-                manifest.push_str("[editor_plugins]\nfixture = { path = \"editor\" }\n");
-                let plugin = project.path().join("editor");
-                std::fs::create_dir_all(plugin.join("src")).unwrap();
-                let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-                std::fs::write(plugin.join("Cargo.toml"), format!(
-                    "[package]\nname = \"rust-preview-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
-                    crates.join("acacia-script-rs"), crates.join("acacia-editor-rs"),
-                )).unwrap();
-                acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
-                std::fs::write(
-                    plugin.join("src/lib.rs"),
-                    include_str!("provider_fixture.rs").replace("__LOG_PATH__", &log_path),
-                )
-                .unwrap();
-                None
-            }
+            Backend::Linked => (None, project.path().join("previews.txt"), None),
         };
+        let manifest = "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n";
         std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
-        if assembly.is_none() {
-            acacia_editor::project::run_build_scripts_blocking(
-                &BuildScriptsParams {
-                    project_dir: project.path().to_owned(),
-                    role: acacia_asset::RuntimeRole::Client,
-                },
-                &BuildCancelHandle::new(),
-                |_| {},
-            )
-            .unwrap();
-        }
 
         let mut state = EditorState::default();
         state.set_project("previews", project.path().display().to_string(), "ready");
@@ -100,9 +69,9 @@ impl ProviderFixture {
         let fixture = Self {
             services,
             assembly,
+            project,
             log,
             _build: build,
-            _project: project,
             _lock: lock,
         };
         fixture.reload();
@@ -110,10 +79,19 @@ impl ProviderFixture {
     }
 
     fn reload(&self) {
-        self.services
-            .reload_extensions(self.assembly.as_deref())
-            .unwrap()
-            .expect("no build is running, so the reload is not put off");
+        match &self.assembly {
+            Some(assembly) => {
+                self.services
+                    .reload_extensions(Some(assembly))
+                    .unwrap()
+                    .expect("no build is running, so the reload is not put off");
+            }
+            None => crate::editor_services::fixture::install_linked_editors(
+                &self.services,
+                self.project.path(),
+                &[FIXTURE_PLUGIN],
+            ),
+        }
     }
 
     /// What the provider's code was asked since the last time, and forget it.
@@ -289,7 +267,7 @@ fn the_provider_routes_to_its_backend(fixture: &ProviderFixture, backend: Backen
         invocations.asset_preview_provider("fixture.preview"),
         Ok(match backend {
             Backend::CoreClr => ExtensionProvider::CoreClr,
-            Backend::Rust => ExtensionProvider::Rust,
+            Backend::Linked => ExtensionProvider::Linked,
         })
     );
     assert!(invocations.asset_preview_provider("unknown").is_err());
@@ -313,6 +291,6 @@ fn a_managed_provider_follows_the_editor() {
 }
 
 #[test]
-fn a_rust_provider_follows_the_editor() {
-    the_provider_follows_the_editor(Backend::Rust);
+fn a_package_editor_provider_follows_the_editor() {
+    the_provider_follows_the_editor(Backend::Linked);
 }

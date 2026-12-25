@@ -37,7 +37,7 @@ pub(super) fn install(app: &mut App, thread: &SessionThread, shortcut: &'static 
                         }],
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)
@@ -153,7 +153,7 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
                             .collect(),
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)
@@ -244,7 +244,7 @@ fn declared_shortcuts_replace_builtin_chords_and_report_once() {
                             .collect(),
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)

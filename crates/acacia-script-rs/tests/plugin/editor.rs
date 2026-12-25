@@ -1,7 +1,8 @@
 //! The editor declaration attributes: each hook, `#[menu_item]`,
 //! `#[shortcut]`, `#[draw_gizmo]`, `#[overlay]` and `#[settings_page]` lands
 //! in the editor declaration slice as the data a hand-written declaration
-//! would be.
+//! would be. The attributes are not part of the script API, which games
+//! name, so the test names the derive crate that defines them.
 
 use acacia_script_host::{
     editor::EDITOR_DECLARATIONS, editor::EditorAssetAction, editor::EditorCommand, editor::EditorDeclaration,
@@ -9,11 +10,10 @@ use acacia_script_host::{
     editor::EditorNodeCreation, editor::EditorOverlayDescriptor, editor::EditorSettingsPage, editor::EditorShortcut,
     editor::GizmoTarget, editor::GizmoType,
 };
-use acacia_script_rs::script::{
-    editor::draw_gizmo, editor::editor_window, editor::menu_item, editor::on_code_deinitializing,
-    editor::on_code_initializing, editor::on_code_loaded, editor::on_code_unloading, editor::on_entering_edit_mode,
-    editor::on_exiting_edit_mode, editor::on_exiting_play_mode, editor::overlay, editor::settings_page,
-    editor::shortcut,
+use acacia_script_rs_derive::{
+    draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
+    shortcut,
 };
 
 use super::crate_name;

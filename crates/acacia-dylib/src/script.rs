@@ -1,9 +1,8 @@
 //! Script-facing API: what a game crate needs to export C functions beside
 //! its scripts and run code when the engine loads it, and, with
 //! `native-importer`, `#[asset_importer]`, which makes an importer plugin of
-//! an `Importer`. A Rust editor plugin reaches the editor through the typed
-//! `acacia::editor` API; the raw editor service table stays in
-//! `acacia_plugin.h` for C and C++ plugins.
+//! an `Importer`. The editor's typed API is C#; the raw editor service table
+//! stays in `acacia_plugin.h` for C and C++ plugins.
 
 pub use crate::PLUGIN_OK;
 pub use crate::PluginExport;

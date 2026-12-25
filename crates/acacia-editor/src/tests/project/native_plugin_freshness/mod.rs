@@ -87,10 +87,8 @@ fn publish_image(project: &Path, role: RuntimeRole, modified: SystemTime) -> (Pr
     let root = role_image_root(project, role);
     let executable = root.join("images/fixture/project-play");
     let metadata = root.join("images/fixture/scripts.json");
-    let editor_declarations = root.join("images/fixture/editor-declarations.json");
     write_at(&executable, "fixture", modified);
     write_at(&metadata, "{}", modified);
-    write_at(&editor_declarations, "{}", modified);
     let manifest = ProjectManifest::load(project).unwrap();
     let plugins = resolve_native_plugins_for_target(project, &manifest, TARGET_TRIPLE, role, None, &|| false).unwrap();
     let image = ProjectPlayImage {
@@ -103,7 +101,6 @@ fn publish_image(project: &Path, role: RuntimeRole, modified: SystemTime) -> (Pr
         },
         executable,
         manifest: metadata,
-        editor_declarations,
         project_root: project.to_path_buf(),
         script_crates: plugins
             .into_iter()

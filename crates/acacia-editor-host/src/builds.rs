@@ -543,7 +543,7 @@ fn roles_with_scripts(session: &EditorSession, roles: BuildRoles, native_changed
     let project = Path::new(session.project_path());
     BuildRoles {
         client: roles.client && (native_changed || project::project_builds_scripts(project).unwrap_or(true)),
-        server: roles.server && (native_changed || project::project_builds_server_scripts(project).unwrap_or(true)),
+        server: roles.server && (native_changed || project::project_builds_scripts(project).unwrap_or(true)),
     }
 }
 

@@ -56,12 +56,10 @@ fn build_rust_scripts(
                 EditorProjectError::RustScriptBuildFailed(error.to_string())
             }
         })?;
-    let (more_scripts, info_message) = match role {
-        RuntimeRole::Client => (project::project_builds_scripts(project_dir)?, "Rust scripts built."),
-        RuntimeRole::Server => (
-            project::project_builds_server_scripts(project_dir)?,
-            "The server's Rust scripts built.",
-        ),
+    let more_scripts = project::project_builds_scripts(project_dir)?;
+    let info_message = match role {
+        RuntimeRole::Client => "Rust scripts built.",
+        RuntimeRole::Server => "The server's Rust scripts built.",
     };
     Ok((!more_scripts).then(|| BuildOutcome {
         output_dir: acacia_project::native_plugins::play_image::role_image_root(project_dir, *role),

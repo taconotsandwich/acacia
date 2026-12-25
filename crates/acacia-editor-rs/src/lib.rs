@@ -19,9 +19,9 @@ mod panels;
 #[cfg(feature = "plugin")]
 pub use acacia_core::Aabb3D;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::script::{editor::component_editor, editor::custom_field_drawer, editor::field_drawer};
+pub use acacia_script_rs_derive::{component_editor, custom_field_drawer, field_drawer};
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::script::{editor::overlay, editor::settings_page};
+pub use acacia_script_rs_derive::{overlay, settings_page};
 pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
@@ -38,9 +38,9 @@ mod window;
 mod window_state;
 pub use acacia_script_manifest::editor::EditorWindowOpens;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::script::editor::editor_window;
-#[cfg(feature = "plugin")]
 pub use acacia_script_rs::script::serializable;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs_derive::editor_window;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
@@ -61,7 +61,7 @@ mod gizmos;
 #[cfg(feature = "plugin")]
 pub use acacia_script_host::editor::GizmoType;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::script::editor::draw_gizmo;
+pub use acacia_script_rs_derive::draw_gizmo;
 #[cfg(feature = "plugin")]
 pub use build::BuildProcessorError;
 pub use build::{
@@ -83,9 +83,7 @@ pub use assets::{AssetPostprocessor, AssetPostprocessorError};
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::script::{
-    editor::asset_postprocessor, editor::asset_preview_provider, editor::build_processor, editor::editor_tool,
-};
+pub use acacia_script_rs_derive::{asset_postprocessor, asset_preview_provider, build_processor, editor_tool};
 #[cfg(feature = "graph")]
 mod graph_schemas;
 #[cfg(feature = "graph")]
@@ -93,7 +91,12 @@ mod graphs;
 pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
-pub use acacia_script_rs::script::editor::{graph_live_adapter, graph_node_preview_provider, graph_schema};
+pub use acacia_script_rs_derive::{graph_live_adapter, graph_node_preview_provider, graph_schema};
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs_derive::{
+    menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading, on_entering_edit_mode,
+    on_exiting_edit_mode, on_exiting_play_mode, shortcut,
+};
 pub use context::{EditorContext, EditorContextError, EditorEvent, EditorEventError, EditorEvents};
 #[cfg(feature = "graph")]
 pub use graphs::{
@@ -110,37 +113,6 @@ pub use tool::{
 pub use viewport::SnapSettings;
 
 pub mod native;
-
-#[cfg(feature = "host")]
-mod host;
-#[cfg(feature = "host")]
-pub use host::{EditorHostCallback, EditorImageError, LoadedEditorImage};
-
-/// Why collecting an editor image's static declarations failed.
-#[cfg(feature = "plugin")]
-#[derive(Debug, thiserror::Error)]
-pub enum EditorDeclarationsError {
-    #[error("An editor image cannot contain game script callbacks")]
-    ContainsGameScriptCallbacks,
-    #[error("{0}")]
-    MultiEditCallbackPanicked(String),
-    #[error("{0}")]
-    Encode(#[source] serde_json::Error),
-}
-
-#[cfg(feature = "plugin")]
-pub fn declarations() -> Result<String, EditorDeclarationsError> {
-    if !acacia_script_host::export::SCRIPT_RECORD_BUILDERS.is_empty() {
-        return Err(EditorDeclarationsError::ContainsGameScriptCallbacks);
-    }
-    let mut document = acacia_script_host::editor::document::declarations_from(
-        &acacia_script_host::editor::EDITOR_DECLARATIONS,
-        acacia_script_manifest::editor::DeclarationLevel::Project,
-    );
-    inspectors::apply_multi_edit_declarations(&mut document, |_| true)
-        .map_err(|panic| EditorDeclarationsError::MultiEditCallbackPanicked(panic.0))?;
-    serde_json::to_string(&document).map_err(EditorDeclarationsError::Encode)
-}
 
 mod session_error;
 pub use session_error::{EditorGuiError, EditorSessionError, LinkedEditorError, PackageAssetError};
@@ -217,7 +189,6 @@ pub mod __private {
 }
 
 pub mod engine;
-pub mod script;
 
 #[cfg(all(test, feature = "plugin"))]
 extern crate self as acacia_editor_rs;
@@ -257,10 +228,6 @@ mod inspector_multi_tests;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/field_drawer_diagnostics.rs"]
 mod field_drawer_diagnostics;
-
-#[cfg(all(test, feature = "plugin"))]
-#[path = "tests/native_exports.rs"]
-mod native_export_tests;
 
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/persistence.rs"]

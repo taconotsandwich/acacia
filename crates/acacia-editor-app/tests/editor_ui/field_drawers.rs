@@ -8,8 +8,10 @@ use acacia_editor_host::managed_editor::fixture;
 #[path = "field_drawers/project.rs"]
 mod project;
 
+/// The drawer `acacia-package-editor-fixture` declares for the project's
+/// `drawer_attributes::RangeSlider`.
 #[test]
-fn rust_drawer_draws_a_rust_field_through_its_attribute_key() {
+fn linked_drawer_draws_a_rust_field_through_its_attribute_key() {
     draw(true);
 }
 #[test]
@@ -17,10 +19,10 @@ fn csharp_drawer_draws_a_rust_field_through_the_same_attribute_key() {
     draw(false);
 }
 
-fn draw(rust: bool) {
+fn draw(linked: bool) {
     crate::initialize_editor_registry();
     let _turn = managed_session_turn();
-    let dirs = project::build(rust);
+    let dirs = project::build(linked);
     let project = dirs[0].path();
     let mut state = EditorState::default();
     state.set_project("Native drawer", project.display().to_string(), "Loaded");
@@ -30,24 +32,33 @@ fn draw(rust: bool) {
     assert!(session.reload_native_script_behaviors().is_success());
     let result = session.attach_script_to_node("turret", "drawer_game::Turret");
     assert!(result.is_success(), "{result:?}");
-    let (mut app, thread, entity) = service_fixture_with(session);
-    let assembly = (!rust).then(|| {
-        dirs[1]
+    let (mut app, thread, entity) = if linked {
+        let (app, thread, entity) = linked_service_fixture_with(session);
+        install_fixture_editor(&thread, project);
+        thread
+            .handle()
+            .with_services(|services| services.sync_component_editor_guis())
+            .unwrap();
+        (app, thread, entity)
+    } else {
+        let (app, thread, entity) = service_fixture_with(session);
+        let assembly = dirs[1]
             .path()
-            .join(format!("bin/Debug/net10.0/{}.dll", fixture::FIXTURE_ASSEMBLY))
-    });
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(assembly.as_deref())
-                .map(|_| ())
-                .map_err(|error| error.to_string())?;
-            services.sync_component_editor_guis();
-            Ok::<_, String>(())
-        })
-        .unwrap()
-        .unwrap();
+            .join(format!("bin/Debug/net10.0/{}.dll", fixture::FIXTURE_ASSEMBLY));
+        thread
+            .handle()
+            .with_services(move |services| {
+                services
+                    .reload_extensions(Some(&assembly))
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())?;
+                services.sync_component_editor_guis();
+                Ok::<_, String>(())
+            })
+            .unwrap()
+            .unwrap();
+        (app, thread, entity)
+    };
     run_until_idle(&mut app);
     let diagnostics = thread
         .handle()

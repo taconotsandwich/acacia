@@ -32,22 +32,6 @@ fn the_emit_option_emits_and_does_not_serve() {
 }
 
 #[test]
-fn editor_declarations_are_exported_without_starting_play() {
-    let dir = tempfile::tempdir().unwrap();
-    let artifact = dir.path().join("editor-declarations.json");
-    execute(
-        [
-            OsString::from(crate::EMIT_EDITOR_DECLARATIONS),
-            artifact.clone().into_os_string(),
-        ],
-        || panic!("metadata must not start Play"),
-    )
-    .unwrap();
-    let json = std::fs::read_to_string(artifact).unwrap();
-    acacia_script_manifest::editor::parse_declarations(&json).unwrap();
-}
-
-#[test]
 fn a_rejected_command_line_fails_without_touching_the_backend() {
     let message = execute(["--nope"], || panic!("invalid arguments must not start Play"))
         .expect_err("an unknown option must fail");

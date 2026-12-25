@@ -2,7 +2,8 @@
 //! `#[menu_item]`, `#[shortcut]` and `#[draw_gizmo]`.
 //!
 //! Attributes emit one declaration and its executable registration. Function
-//! pointers stay in the editor image; hosts consume only declaration JSON.
+//! pointers stay in the binary that links the crate; the editor reads only
+//! the declarations, as JSON.
 
 use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;

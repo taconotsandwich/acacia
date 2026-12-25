@@ -27,7 +27,7 @@ fn declare(app: &mut App, thread: &SessionThread, chord: &'static str) {
                         }],
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)

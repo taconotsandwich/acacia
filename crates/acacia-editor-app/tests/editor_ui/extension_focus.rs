@@ -250,7 +250,7 @@ fn native_menu_accelerators_follow_the_focused_declared_binding() {
                         ],
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)

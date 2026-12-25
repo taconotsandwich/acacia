@@ -362,7 +362,7 @@ enum GizmoFieldsError {
 
 #[derive(Debug, thiserror::Error)]
 enum GizmoCollectError {
-    #[error("The gizmo drawer is not declared in this editor image")]
+    #[error("The gizmo drawer is not declared in this editor session")]
     NotDeclared,
     #[error("The gizmo drawer has no executable callback")]
     MissingCallback,

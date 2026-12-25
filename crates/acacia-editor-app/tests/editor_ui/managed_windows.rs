@@ -34,7 +34,19 @@ const OTHER_ASSET: &str = "assets/editor/Other.acaciadata";
 #[derive(Clone, Copy)]
 enum Backend {
     CoreClr,
-    Rust,
+    /// The palette `acacia-package-editor-fixture` declares.
+    Linked,
+}
+
+impl Backend {
+    /// The windows the backend's plugin declares besides the palette: the C#
+    /// plugin declares the palette alone, the fixture package editor five more.
+    fn other_windows(self) -> usize {
+        match self {
+            Self::CoreClr => 0,
+            Self::Linked => 5,
+        }
+    }
 }
 
 /// An editor on a project whose editor plugin registers the palette
@@ -70,57 +82,33 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
     }
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = match backend {
-        Backend::CoreClr => Some(build_fixture_assembly(
-            &managed_editor_dir(),
-            build.path(),
-            &[("PaletteWindow.cs", PALETTE_WINDOW)],
-        )),
-        Backend::Rust => {
-            let _managed_editor = managed_editor_dir();
-            let editor = project.path().join("editor");
-            std::fs::create_dir_all(editor.join("src")).unwrap();
-            let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .ancestors()
-                .nth(1)
+    let session = EditorSession::from_state(editor);
+    let (mut app, thread, entity) = match backend {
+        Backend::CoreClr => {
+            let assembly = build_fixture_assembly(
+                &managed_editor_dir(),
+                build.path(),
+                &[("PaletteWindow.cs", PALETTE_WINDOW)],
+            );
+            let (app, thread, entity) = service_fixture_with(session);
+            thread
+                .handle()
+                .with_services(move |services| {
+                    services
+                        .reload_extensions(Some(&assembly))
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap()
                 .unwrap();
-            std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-palette\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
-            std::fs::write(
-                editor.join("src/lib.rs"),
-                include_str!("managed_windows/palette_window.rs"),
-            )
-            .unwrap();
-            acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
-            let manifest = project.path().join("acacia.toml");
-            let contents =
-                std::fs::read_to_string(&manifest)
-                    .unwrap()
-                    .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
-                    + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
-            std::fs::write(manifest, contents).unwrap();
-            acacia_editor::project::run_build_scripts_blocking(
-                &acacia_editor::project::BuildScriptsParams {
-                    project_dir: project.path().into(),
-                    role: acacia_asset::RuntimeRole::Client,
-                },
-                &acacia_editor::project::BuildCancelHandle::new(),
-                |_| {},
-            )
-            .unwrap();
-            None
+            (app, thread, entity)
+        }
+        Backend::Linked => {
+            let (app, thread, entity) = linked_service_fixture_with(session);
+            install_fixture_editor(&thread, project.path());
+            (app, thread, entity)
         }
     };
-    let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(assembly.as_deref())
-                .map(|_| ())
-                .map_err(|error| error.to_string())
-        })
-        .unwrap()
-        .unwrap();
     run_until_idle(&mut app);
     ([project, build], app, thread, entity)
 }
@@ -180,8 +168,8 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
 }
 
 #[test]
-fn rust_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
-    window_document_in_the_same_frame(Backend::Rust);
+fn linked_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
+    window_document_in_the_same_frame(Backend::Linked);
 }
 
 fn window_document_in_the_same_frame(backend: Backend) {
@@ -288,15 +276,20 @@ fn window_document_in_the_same_frame(backend: Backend) {
     );
 
     let assembly = dirs[1].path().join("bin/Debug/net10.0/acacia_editor_host_fixture.dll");
+    let project = dirs[0].path().to_owned();
     let declarations = thread
         .handle()
         .with_services(move |services| {
-            services
-                .reload_extensions(match backend {
-                    Backend::CoreClr => Some(assembly.as_path()),
-                    Backend::Rust => None,
-                })
-                .unwrap();
+            match backend {
+                Backend::CoreClr => {
+                    services.reload_extensions(Some(assembly.as_path())).unwrap();
+                }
+                Backend::Linked => acacia_editor_host::editor_services::fixture::install_linked_editors(
+                    services,
+                    &project,
+                    &[FIXTURE_PLUGIN],
+                ),
+            }
             services.sync_extension_windows();
             EditorDeclarationSnapshot::from_services(services)
         })
@@ -335,7 +328,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
     .unwrap();
     let apply_center = [apply.x + apply.width.get() / 2.0, apply.y + apply.height.get() / 2.0];
     drop(store);
-    if matches!(backend, Backend::Rust) {
+    if matches!(backend, Backend::Linked) {
         pointer_frame(&mut app, apply_center, true);
         pointer_frame(&mut app, apply_center, false);
         assert_eq!(
@@ -355,17 +348,18 @@ fn window_document_in_the_same_frame(backend: Backend) {
         .handle()
         .with_services(|services| EditorDeclarationSnapshot::from_services(services))
         .unwrap();
+    let palettes = declarations
+        .windows
+        .iter()
+        .filter(|view| view.declaration_id == PALETTE)
+        .count();
+    assert_eq!(palettes, 2, "a window opened by an action reaches its dock panel");
     assert_eq!(
-        declarations.windows.len(),
-        2,
-        "a window opened by an action reaches its dock panel"
+        declarations.windows.len() - palettes,
+        backend.other_windows(),
+        "the action opens no window but the palette"
     );
-    assert!(
-        declarations
-            .windows
-            .iter()
-            .all(|view| view.declaration_id == PALETTE && view.error.is_none())
-    );
+    assert!(declarations.windows.iter().all(|view| view.error.is_none()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -397,8 +391,8 @@ fn managed_window_opens_the_asset_it_declares() {
 }
 
 #[test]
-fn rust_window_opens_the_asset_it_declares() {
-    window_opens_the_asset_it_declares(Backend::Rust);
+fn linked_window_opens_the_asset_it_declares() {
+    window_opens_the_asset_it_declares(Backend::Linked);
 }
 
 fn window_opens_the_asset_it_declares(backend: Backend) {

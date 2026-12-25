@@ -88,6 +88,17 @@ impl EditorServices {
         strict: bool,
         progress: StartupProgress,
     ) -> Result<(), super::ExtensionServiceError> {
+        self.initialize_extensions_with(strict, progress, &|| self.linked_declarations())
+    }
+
+    /// [`Self::initialize_extensions`] with the package editors `linked`
+    /// declares running, in place of those the project's packages pick.
+    pub(crate) fn initialize_extensions_with(
+        self: &Rc<Self>,
+        strict: bool,
+        progress: StartupProgress,
+        linked: &dyn Fn() -> Result<crate::managed_editor::LinkedDeclarations, ManagedEditorLoadError>,
+    ) -> Result<(), super::ExtensionServiceError> {
         let _host = self.extension_scope();
         let phase = |done, label: &str| {
             progress(StartupEvent::Item {
@@ -102,7 +113,7 @@ impl EditorServices {
         });
         phase(0, "editor declarations");
         let user_paths = self.dock.borrow().user_paths().cloned();
-        let loaded = self.linked_declarations().and_then(|linked| match self.project_root() {
+        let loaded = linked().and_then(|linked| match self.project_root() {
             Some(project) => load_project_editor_declarations(
                 &project,
                 None,
@@ -203,7 +214,6 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
-        let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()
@@ -215,7 +225,7 @@ impl EditorServices {
         self.session
             .borrow_mut()
             .replace_custom_operation_commands(custom_operations);
-        let rust = self.installed_rust_editors(rust_image.as_ref(), &loaded.linked_plugins);
+        let rust = self.installed_rust_editors(&loaded.linked_plugins);
         let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded, &rust);
         if !result.is_success() {
             return Err(super::ExtensionServiceError::ComponentEditors(result.message));
@@ -260,7 +270,7 @@ impl EditorServices {
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
-        self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
+        self.replace_rust_editor(&loaded.linked_plugins, loaded.window_state);
         self.install_extension_hooks();
         self.install_asset_preview_providers();
         self.connect_extension_events();

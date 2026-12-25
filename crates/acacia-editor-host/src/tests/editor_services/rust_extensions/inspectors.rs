@@ -5,7 +5,7 @@ use acacia_editor::{
     state::{Node, NodeDimension, ScriptBehaviorEntry},
 };
 
-const TURRET: &str = "script://GameAssembly/Game.Turret";
+const SENTRY: &str = "script://GameAssembly/Game.Sentry";
 
 fn count(session: &EditorSession, name: &str) -> Option<i64> {
     session
@@ -14,7 +14,7 @@ fn count(session: &EditorSession, name: &str) -> Option<i64> {
         .iter()
         .find(|node| node.id == "a")?
         .scripts
-        .get("Game.Turret")?
+        .get("Game.Sentry")?
         .get(name)?
         .as_integer()
 }
@@ -31,17 +31,14 @@ fn edit(session: &mut EditorSession, value: &str) -> acacia_editor::session::Edi
 }
 
 #[test]
-fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_atomic_undo() {
+fn package_editor_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_atomic_undo() {
     crate::initialize_editor_registry();
-    let fixture = Fixture::new();
-    let source = include_str!("../rust_inspector_fixture.rs");
-    std::fs::write(&fixture.source, source).unwrap();
-    fixture.build();
+    let fixture = Fixture::new(&[]);
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_project("Turret", fixture.project.path().display().to_string(), "Loaded");
+    state.set_project("Sentry", fixture.project.path().display().to_string(), "Loaded");
     {
-        let mut turret = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
-        turret.descriptor.fields = [("Count", 1), ("Doubled", 2)]
+        let mut sentry = ScriptBehaviorEntry::managed("Game.Sentry", "Sentry", 1, 0, NodeDimension::General).unwrap();
+        sentry.descriptor.fields = [("Count", 1), ("Doubled", 2)]
             .into_iter()
             .map(|(name, value)| {
                 let mut field = acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::I32);
@@ -49,7 +46,7 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
                 field
             })
             .collect();
-        state.set_script_behavior_manifest(vec![turret], None);
+        state.set_script_behavior_manifest(vec![sentry], None);
         state.set_nodes(vec![Node::new("a", "A")]);
         state.select_node("a");
     }
@@ -57,7 +54,7 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
     fixture.install(&services);
     {
         let mut session = services.session().borrow_mut();
-        assert!(session.attach_script_to_node("a", "Game.Turret").is_success());
+        assert!(session.attach_script_to_node("a", "Game.Sentry").is_success());
         assert_eq!(count(&session, "Count"), Some(5));
         assert!(session.undo().is_success());
         assert_eq!(count(&session, "Count"), None);
@@ -85,7 +82,7 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
             session
                 .component_editor_sections()
                 .iter()
-                .any(|section| section.component_type == TURRET)
+                .any(|section| section.component_type == SENTRY)
         );
     }
     services.shutdown_with_host();

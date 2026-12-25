@@ -84,7 +84,7 @@ internal sealed class EditorWindowStateStore
         for (int index = 0; index < count; index++)
         {
             string provider = reader.ReadString();
-            if (provider is not ("CoreClr" or "Rust" or "Linked"))
+            if (provider is not ("CoreClr" or "Linked"))
                 throw new InvalidDataException("Unknown window state provider.");
             string id = reader.ReadString();
             string declaration = reader.ReadString();

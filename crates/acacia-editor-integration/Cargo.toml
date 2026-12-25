@@ -531,7 +531,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 acacia-editor-app = { path = "../acacia-editor-app", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
-acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-environment-editor = { path = "../acacia-environment-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }

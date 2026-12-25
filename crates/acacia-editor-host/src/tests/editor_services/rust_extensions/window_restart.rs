@@ -8,25 +8,30 @@ fn services(fixture: &Fixture, paths: &AcaciaPaths) -> std::rc::Rc<EditorService
     services
 }
 
+/// The editor's startup, with the fixture package editor running.
+fn initialize(fixture: &Fixture, services: &std::rc::Rc<EditorServices>) {
+    services
+        .initialize_extensions_with(true, &|_| {}, &|| Ok(fixture.linked(services)))
+        .unwrap();
+}
+
 #[test]
-fn rust_window_fields_survive_restart_before_initialization_and_enable() {
+fn package_editor_window_fields_survive_restart_before_initialization_and_enable() {
     restart(false);
 }
 
 #[test]
-fn rust_window_extra_instance_placement_survives_restart() {
+fn package_editor_window_extra_instance_placement_survives_restart() {
     restart(true);
 }
 
 fn restart(placement: bool) {
-    let fixture = Fixture::new();
-    windows::source(&fixture, "first");
-    fixture.build();
+    let fixture = Fixture::new(&[]);
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let first = services(&fixture, &paths);
-    first.initialize_extensions(true, &|_| {}).unwrap();
+    initialize(&fixture, &first);
     first.dock().borrow_mut().open_or_select_panel("fixture.window");
     first.sync_extension_windows();
     first.execute_extension_command("menu:Fixture/New Window").unwrap();
@@ -39,14 +44,14 @@ fn restart(placement: bool) {
     first.sync_extension_windows();
     first
         .call_rust_editor(
-            crate::managed_editor::ExtensionProvider::Rust,
+            crate::managed_editor::ExtensionProvider::Linked,
             "windowUpdate",
             serde_json::json!(0),
         )
         .unwrap();
     first
         .call_rust_editor(
-            crate::managed_editor::ExtensionProvider::Rust,
+            crate::managed_editor::ExtensionProvider::Linked,
             "windowUpdate",
             serde_json::json!(25),
         )
@@ -58,12 +63,12 @@ fn restart(placement: bool) {
         crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
     assert!(
         std::path::Path::new(&location.file).is_file(),
-        "Rust windows were not persisted"
+        "package editor windows were not persisted"
     );
     std::fs::write(fixture.project.path().join("window-control"), "startup-open").unwrap();
     let start = fixture.calls().len();
     let second = services(&fixture, &paths);
-    second.initialize_extensions(true, &|_| {}).unwrap();
+    initialize(&fixture, &second);
     second.sync_extension_windows();
     let calls = fixture.calls();
     let restarted = &calls[start..];
@@ -84,16 +89,14 @@ fn restart(placement: bool) {
 }
 
 #[test]
-fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_report() {
-    let fixture = Fixture::new();
-    windows::source(&fixture, "first");
-    fixture.build();
+fn corrupt_or_unsupported_package_editor_window_state_is_dropped_once_with_one_console_report() {
+    let fixture = Fixture::new(&[]);
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let location =
         crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
     let file = std::path::Path::new(&location.file);
-    crate::managed_editor::write_rust_window_state(&location, "Rust", &serde_json::json!({"windows": []})).unwrap();
+    crate::managed_editor::write_rust_window_state(&location, "Linked", &serde_json::json!({"windows": []})).unwrap();
     let mut unsupported_version = std::fs::read(file).unwrap();
     let version = u16::from_le_bytes(unsupported_version[4..6].try_into().unwrap());
     unsupported_version[4..6].copy_from_slice(&(version + 1).to_le_bytes());
@@ -116,7 +119,7 @@ fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_rep
         assert!(
             session
                 .call_rust_editor(
-                    crate::managed_editor::ExtensionProvider::Rust,
+                    crate::managed_editor::ExtensionProvider::Linked,
                     "windowSnapshot",
                     serde_json::Value::Null
                 )
@@ -132,9 +135,7 @@ fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_rep
 #[test]
 fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     use tracing_subscriber::layer::SubscriberExt;
-    let fixture = Fixture::new();
-    windows::source(&fixture, "first");
-    fixture.build();
+    let fixture = Fixture::new(&[]);
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
@@ -148,7 +149,7 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     let mut logs = crate::logs::LogService::new(receiver);
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     let _subscriber = acacia_tracing_test_support::set_subscriber(subscriber);
-    session.initialize_extensions(true, &|_| {}).unwrap();
+    initialize(&fixture, &session);
     logs.drain_into(&mut session.session().borrow_mut(), 1024);
     let snapshot = session.session().borrow().snapshot();
     let reports: Vec<_> = snapshot

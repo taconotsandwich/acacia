@@ -14,7 +14,6 @@ use acacia_engine_packages::{CargoFeatureContext, generated_cargo_features_for_c
 /// Only crates that target `Acacia.Editor` or `Acacia.Testing` need explicit
 /// entries; every other crate maps to `Acacia.Engine`.
 const TARGET_ASSEMBLY_MAP: &[(&str, &str)] = &[
-    ("acacia-editor-rs", "Acacia.Editor"),
     ("acacia-editor", "Acacia.Editor"),
     ("acacia-editor-host", "Acacia.Editor"),
     ("acacia-test", "Acacia.Testing"),
@@ -39,7 +38,6 @@ const RUNTIME_CAPABILITY_FEATURES: &[&str] = &[
 const FACADE_CAPABILITY_FEATURES: &[&str] = &[
     "std",
     "script",
-    "editor",
     "editor-assets",
     "profiler",
     "dimension-2d",

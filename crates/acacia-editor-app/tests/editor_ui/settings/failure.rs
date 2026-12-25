@@ -1,7 +1,9 @@
 use super::*;
 
+/// The fixture package editor's `Preferences/Broken` page fails to build its
+/// GUI.
 #[test]
-fn failed_rust_settings_gui_deactivates_and_reports_once_per_showing() {
+fn failed_linked_settings_gui_deactivates_and_reports_once_per_showing() {
     let _turn = managed_session_turn();
     let PagesEditor {
         _dirs,
