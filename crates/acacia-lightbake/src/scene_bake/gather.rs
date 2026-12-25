@@ -200,9 +200,9 @@ fn pbr(material: &PbrMaterial) -> BakeMaterial {
     }
 }
 
-/// The channels of a light's color, which are linear light.
+/// A light's sRGB color as linear light.
 fn light_color(color: acacia_core::Color) -> Vec3 {
-    Vec3::new(color.r, color.g, color.b)
+    color.to_linear().truncate()
 }
 
 fn rgb(color: acacia_core::Color) -> Vec3 {

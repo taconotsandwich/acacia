@@ -161,8 +161,7 @@ pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Optio
         };
         // The light travels along its +Z.
         let direction = -(transform.rotation() * Vec3::Z).normalize();
-        let color = light.color();
-        let color = Vec3::new(color.r, color.g, color.b).max(Vec3::ZERO);
+        let color = light.color().to_linear().truncate().max(Vec3::ZERO);
         let illuminance = color * light.intensity().max(0.0) * pre_exposure;
         if !direction.is_finite() || !illuminance.is_finite() {
             return;

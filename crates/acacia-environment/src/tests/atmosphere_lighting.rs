@@ -73,6 +73,66 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     assert_eq!(primary(&mut world), Vec3::ZERO);
 }
 
+/// The light the renderer shades the ground with, from the world's one
+/// directional light: its color times its intensity, as uploaded.
+fn ground_light(world: &mut World, gpu: &acacia_gpu::GpuDevice) -> Vec3 {
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch};
+    use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight};
+    use acacia_material::{GpuLight3D, LightBuffer3D, prepare_lights};
+    world.register_component::<PointLight3D>("PointLight3D");
+    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<RectLight>("RectLight");
+    world.register_component::<DiscLight>("DiscLight");
+    let mut buffers = BufferStore::new();
+    let lights = LightBuffer3D::new(gpu, &mut buffers, &mut BindGroupStore::new());
+    let buffer = lights.buffer;
+    world.insert_resource(buffers);
+    world.insert_resource(lights);
+    world.insert_resource(FrameUploadBatch::new());
+    let mut system = prepare_lights.into_system();
+    system.initialize(world);
+    system.run(world);
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    uploads.submit(gpu).expect("the lights upload");
+    assert_eq!(world.resource::<LightBuffer3D>().count, 1);
+    let buffers = world.resource::<BufferStore>();
+    let end = 16 + std::mem::size_of::<GpuLight3D>() as u64;
+    let bytes = pollster::block_on(gpu.read_buffer(buffers.get(buffer).unwrap(), 16..end, None))
+        .expect("the uploaded light reads back");
+    let [r, g, b, intensity] = bytemuck::pod_read_unaligned::<GpuLight3D>(&bytes).color_intensity;
+    Vec3::new(r, g, b) * intensity
+}
+
+#[test]
+fn a_tinted_sun_lights_the_sky_and_the_ground_alike() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    // The linear light of sRGB 1, 0.5 and 0.25, and of white.
+    for (color, light) in [
+        (Vec3::new(1.0, 0.5, 0.25), Vec3::new(1.0, 0.214_041_14, 0.050_876_09)),
+        (Vec3::ONE, Vec3::ONE),
+    ] {
+        let (mut world, _, entity) = scene();
+        let mut sun = world.get_component_mut::<DirectionalLight3D>(entity).unwrap();
+        sun.set_color(acacia_core::Color::new(color.x, color.y, color.z, 1.0))
+            .unwrap();
+        sun.set_intensity(1000.0).unwrap();
+        let expected = light * 1000.0;
+        let sky = sky_view::atmosphere_lights(&world, 1.0)[0].illuminance();
+        assert!(
+            sky.abs_diff_eq(expected, 1e-3),
+            "a sun of color {color} lights the sky with {sky}, expected {expected}"
+        );
+        assert_eq!(
+            ground_light(&mut world, &gpu),
+            sky,
+            "a sun of color {color} lights the ground as the sky"
+        );
+    }
+}
+
 #[test]
 fn missing_atmosphere_or_camera_clears_the_previous_outputs_tint() {
     let (mut world, _, _) = scene();

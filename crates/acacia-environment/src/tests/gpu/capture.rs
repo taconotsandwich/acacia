@@ -15,7 +15,7 @@ use acacia_render3d::skybox::Skybox;
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Quat, Vec3};
 
-use super::sky_view::{set_output, spawn_light, sun, towards};
+use super::sky_view::{linear, set_output, spawn_light, sun, towards};
 use super::{BUILD, CAPTURE, atmosphere, read_table, read_texture, reference, render, render_with, worst_error};
 use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE};
 use crate::environment_capture::EnvironmentCapture;
@@ -243,8 +243,8 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
         &view,
         radius,
         [
-            GpuSkyLight::new(sun_towards, sun_color * 100_000.0),
-            GpuSkyLight::new(moon_towards, moon_color * 50.0),
+            GpuSkyLight::new(sun_towards, linear(sun_color) * 100_000.0),
+            GpuSkyLight::new(moon_towards, linear(moon_color) * 50.0),
         ],
     );
     check_sky(&app, gpu, &view);

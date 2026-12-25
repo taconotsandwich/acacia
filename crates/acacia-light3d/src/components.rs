@@ -60,7 +60,7 @@ impl DirectionalLight3D {
         self
     }
 
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
@@ -191,7 +191,7 @@ impl Default for PointLight3D {
 }
 
 impl PointLight3D {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
@@ -345,7 +345,7 @@ impl Default for SpotLight {
 }
 
 impl SpotLight {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }

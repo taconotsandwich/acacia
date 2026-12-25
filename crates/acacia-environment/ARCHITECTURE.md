@@ -91,7 +91,8 @@ With `runtime-render`, in `PreRender`:
    atmosphere there. A cloud coverage outside 0 to 1 is ignored.
 4. `prepare_atmosphere_lighting` computes the sun's
    `AtmosphereTransmittance` with the CPU model, so lights need no GPU
-   readback and keep their authored units.
+   readback and keep their authored units. The sky decodes a light's
+   sRGB color to linear light, as the light table of the ground does.
 5. The tables rebuild only when the medium changes, by a generation
    counter. Every GPU cache resets when the device changes.
 6. Clouds draw only for an output whose `EnvironmentEffects` include

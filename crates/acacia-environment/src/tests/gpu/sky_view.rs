@@ -69,6 +69,11 @@ pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32
         .unwrap()
 }
 
+/// The linear light of a light's `color`.
+pub(super) fn linear(color: Vec3) -> Vec3 {
+    Color::new(color.x, color.y, color.z, 1.0).to_linear().truncate()
+}
+
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a
 /// view that draws a sky.
 pub(super) fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f32) {
@@ -219,7 +224,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
         &app,
         ground_radius,
         [
-            GpuSkyLight::new(sun_towards, sun_color * 100_000.0 * 1.0e-4),
+            GpuSkyLight::new(sun_towards, linear(sun_color) * 100_000.0 * 1.0e-4),
             GpuSkyLight::default(),
         ],
     );
@@ -263,8 +268,8 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
         &app,
         high_radius,
         [
-            GpuSkyLight::new(sun_towards, sun_color * 100_000.0 * 0.02),
-            GpuSkyLight::new(moon_towards, moon_color * 50.0 * 0.02),
+            GpuSkyLight::new(sun_towards, linear(sun_color) * 100_000.0 * 0.02),
+            GpuSkyLight::new(moon_towards, linear(moon_color) * 50.0 * 0.02),
         ],
     );
     check_table(&app, gpu, &table, &view, "at 20 km, at sunset, two lights");
