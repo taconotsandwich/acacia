@@ -152,6 +152,7 @@ pub(super) fn restyle_surface_readers(
         return;
     };
     restyle_reduced_motion_readers(world, &nodes, previous.reduced_motion, media.reduced_motion);
+    restyle_text_scale_readers(world, &nodes, previous.text_scale, media.text_scale);
     let readers: Vec<Entity> = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);
@@ -231,6 +232,26 @@ fn restyle_reduced_motion_readers(world: &mut World, nodes: &[Entity], previous:
         };
         if (!style.computed.animation_name.is_empty() || acacia_ui_style::declares_movement(&style.computed))
             && let Some(mut layout) = layouts.get_mut(entity)
+        {
+            layout.mark(DirtyFlags::STYLE_DIRTY);
+        }
+    }
+}
+
+/// Mark every node for restyling once the text scale moved: the root's font
+/// size starts from it and `font-size: initial` stands for it anywhere, and
+/// it moves only when the reader or a script asks. A layout that already
+/// carries the marks is read and left alone, since writing it would mark its
+/// row changed for nothing.
+fn restyle_text_scale_readers(world: &mut World, nodes: &[Entity], previous: f32, current: f32) {
+    if previous == current {
+        return;
+    }
+    let marks = DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY;
+    let mut layouts = world.component_view_mut::<UILayoutState>();
+    for &entity in nodes {
+        if let Some(mut layout) = layouts.get_mut(entity)
+            && !layout.dirty.contains(marks)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }

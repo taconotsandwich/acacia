@@ -122,6 +122,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         }
         self.pointer_conventions.refresh(event_loop);
+        self.refresh_system_preferences(event_loop);
         report_application_lifecycle(&mut self.app.world, |lifecycle| lifecycle.set_suspended(false));
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
@@ -327,6 +328,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 // had focus meanwhile.
                 if focused {
                     self.pointer_conventions.refresh(event_loop);
+                    self.refresh_system_preferences(event_loop);
                 }
                 #[cfg(all(target_os = "linux", feature = "x11"))]
                 if focused && let Some(labels) = &self.key_labels {

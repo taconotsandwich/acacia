@@ -12,3 +12,5 @@ pub use crate::UICanvas;
 pub use crate::UICanvasMount;
 pub use crate::UIDrawItem;
 pub use crate::UIImage;
+pub use crate::UIMediaPreferences;
+pub use crate::UIMediaPreferencesError;

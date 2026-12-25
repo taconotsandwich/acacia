@@ -169,6 +169,17 @@ pub struct PlayerSettings {
     pub web_render_scale_mode: WebRenderScaleMode,
     pub web_fixed_render_scale: f64,
     pub web_max_render_scale: f64,
+    /// How many times its initial size UI text starts at where the reader's
+    /// system setting is not followed or not reported.
+    pub default_text_scale: f32,
+    /// Whether UI text follows the text size the reader set for every app.
+    pub follow_system_text_scale: bool,
+    /// Whether UI motion starts reduced where the reader's system setting is
+    /// not followed or not reported.
+    pub default_reduced_motion: bool,
+    /// Whether UI motion follows the reader's system-wide reduced-motion
+    /// setting.
+    pub follow_system_reduced_motion: bool,
 }
 
 impl Default for PlayerSettings {
@@ -195,6 +206,10 @@ impl Default for PlayerSettings {
             web_render_scale_mode: WebRenderScaleMode::DevicePixelRatio,
             web_fixed_render_scale: 1.0,
             web_max_render_scale: 2.0,
+            default_text_scale: 1.0,
+            follow_system_text_scale: true,
+            default_reduced_motion: false,
+            follow_system_reduced_motion: true,
         }
     }
 }
@@ -208,7 +223,7 @@ impl SettingsProvider for PlayerSettings {
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let config: Self = from_value(Value::Table(table.clone()))?;
-        config.validate_web_scaling()
+        config.validate_web_scaling()?.validate_text_scale()
     }
 
     fn prepare_apply(self, world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
@@ -487,6 +502,52 @@ impl AuthoringSettingsProvider for PlayerSettings {
                         },
                     ],
                 },
+                SettingsSection {
+                    title: "Accessibility".to_string(),
+                    fields: vec![
+                        SettingsFieldDef {
+                            key: "default_text_scale".to_string(),
+                            label: "Default Text Scale".to_string(),
+                            field_type: SettingsFieldType::Float,
+                            tooltip: Some(
+                                "Times its initial size UI text starts at; rem and em sizes follow it, px sizes do not"
+                                    .to_string(),
+                            ),
+                            range: Some(SettingsRange { min: 0.5, max: 4.0 }),
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "follow_system_text_scale".to_string(),
+                            label: "Follow System Text Size".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some(
+                                "Use the text size the player set for every app where the platform reports one"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "default_reduced_motion".to_string(),
+                            label: "Default Reduced Motion".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Start UI motion reduced, as prefers-reduced-motion: reduce".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "follow_system_reduced_motion".to_string(),
+                            label: "Follow System Reduced Motion".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some(
+                                "Use the player's system-wide reduced-motion setting where the platform reports one"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                    ],
+                },
             ],
         }
     }
@@ -503,6 +564,16 @@ impl PlayerSettings {
         if !self.web_max_render_scale.is_finite() || self.web_max_render_scale <= 0.0 {
             return Err(SettingsError::InvalidValue {
                 field: "web_max_render_scale".to_string(),
+                message: "must be a positive finite number".to_string(),
+            });
+        }
+        Ok(self)
+    }
+
+    fn validate_text_scale(self) -> Result<Self, SettingsError> {
+        if !self.default_text_scale.is_finite() || self.default_text_scale <= 0.0 {
+            return Err(SettingsError::InvalidValue {
+                field: "default_text_scale".to_string(),
                 message: "must be a positive finite number".to_string(),
             });
         }

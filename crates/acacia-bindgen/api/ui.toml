@@ -1209,3 +1209,51 @@ params = [
     { name = "out_changed", type = "*mut u8", web_single_value = true },
 ]
 doc = "Replace the encoded draw item list of a canvas element."
+
+# ---------------------------------------------------------------------------
+# Media preferences
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_media_preferences_get_text_scale"
+returns = "StatusCode"
+params = [
+    { name = "out_scale", type = "*mut f32" },
+]
+doc = "Write the text scale UI text is shown at to out_scale."
+
+[[functions]]
+name = "acacia_ui_media_preferences_set_text_scale"
+returns = "StatusCode"
+params = [
+    { name = "scale", type = "f32" },
+]
+doc = "Show UI text at scale times its initial size until reset; scale must be finite and above zero."
+
+[[functions]]
+name = "acacia_ui_media_preferences_reset_text_scale"
+returns = "StatusCode"
+params = []
+doc = "Drop the text scale a script set."
+
+[[functions]]
+name = "acacia_ui_media_preferences_get_reduced_motion"
+returns = "StatusCode"
+params = [
+    { name = "out_reduced", type = "*mut u8" },
+]
+doc = "Write 1 to out_reduced while UI motion is reduced, else 0."
+
+[[functions]]
+name = "acacia_ui_media_preferences_set_reduced_motion"
+returns = "StatusCode"
+params = [
+    { name = "reduced", type = "u8" },
+]
+doc = "Reduce UI motion while reduced is not 0, else not, until reset."
+
+[[functions]]
+name = "acacia_ui_media_preferences_reset_reduced_motion"
+returns = "StatusCode"
+params = []
+doc = "Drop the reduced motion a script set."

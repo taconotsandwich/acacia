@@ -39,6 +39,7 @@ use {
     acacia_ui_input::ui_event_dispatch_system,
     acacia_ui_input::ui_input_prompt_sync_system,
     acacia_ui_input::ui_input_system,
+    acacia_ui_mount::UIMediaPreferences,
     acacia_ui_mount::UITextEditQueue,
     acacia_ui_mount::systems::UIFrameContext,
     acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
@@ -57,6 +58,7 @@ use {
     acacia_ui_mount::systems::text::ui_text_shaping_system,
     acacia_ui_mount::systems::ui_frame_context_system,
     acacia_ui_mount::systems::ui_selection_actions_flush_system,
+    acacia_ui_mount::ui_media_preferences_system,
 };
 
 pub struct UIPlugin;
@@ -130,6 +132,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(acacia_render::SortLayers::defaults());
     }
     app.add_resource(UIFrameContext::default());
+    if app.world.get_resource::<UIMediaPreferences>().is_none() {
+        app.add_resource(UIMediaPreferences::default());
+    }
     if app.world.get_resource::<UITextEditQueue>().is_none() {
         app.add_resource(UITextEditQueue::default());
     }
@@ -233,6 +238,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         UI_EARLY_INPUT_SET,
         ui_selection_actions_flush_system,
     );
+    // The reader's settings and the project's defaults reach the preferences
+    // before scripts run, so a script reads this frame's value.
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_media_preferences_system);
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_frame_context_system);
     // What a platform accessibility client asked for happened while the
     // previous frame was on screen, so it is applied before this frame's

@@ -20,6 +20,7 @@ mod menu;
 mod native;
 mod player;
 mod preparation;
+mod system_preferences;
 mod text;
 mod text_claims;
 mod writes;
@@ -57,6 +58,7 @@ pub use menu::{
 };
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
+pub use system_preferences::SystemPreferences;
 pub use text::{WindowComposition, WindowTextEvent};
 pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, claim_text_input};
 pub use writes::WindowError;

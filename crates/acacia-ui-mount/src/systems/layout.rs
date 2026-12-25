@@ -4,9 +4,10 @@ use acacia_ui_layout::DirtyFlags;
 
 use crate::containers;
 use crate::ecs_dom::{UIWorldViews, collect_pre_order};
+use crate::media_preferences::UIMediaPreferences;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
-use super::style::{UIMediaPreferences, media_for_canvas};
+use super::style::media_for_canvas;
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod anchors;

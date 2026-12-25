@@ -10,7 +10,8 @@ mod structure;
 mod user_agent;
 pub use blockify::blockify_display;
 use helpers::{
-    custom_environment, font_unit_metrics, stops_text_decoration_propagation, svg_presentation_declarations,
+    custom_environment, font_unit_metrics, root_start, stops_text_decoration_propagation,
+    svg_presentation_declarations, takes_initial_font_size,
 };
 use layers::LayerRankTable;
 pub use structure::{StructuralMatches, structural_matches};
@@ -607,7 +608,7 @@ fn cascade_with_container(
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
     matched.sort_by_key(MatchedDeclaration::weight);
 
-    let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
+    let mut style = parent_style.map_or_else(|| root_start(scope.media), ComputedStyle::inherited_from);
     let mut diagnostics = Vec::new();
     let initial_winners = winning_declarations(&matched, Direction::Ltr, None, None);
 
@@ -704,6 +705,9 @@ fn cascade_with_container(
             &mut dependencies,
             &mut diagnostics,
         );
+        if takes_initial_font_size(matched[index].value, &environment, parent_style.is_none()) {
+            style.font_size = scope.media.initial_font_size();
+        }
     }
     context.font_size = style.font_size;
     if parent_style.is_none() {

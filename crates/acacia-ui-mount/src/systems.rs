@@ -131,7 +131,7 @@ pub use popup::{ui_popup_placement_system, ui_popup_state_system};
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
 use style::resolve_styles_for_canvas;
-pub use style::{UIMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
+pub use style::{ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
 pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 

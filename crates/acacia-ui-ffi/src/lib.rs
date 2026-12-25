@@ -92,6 +92,14 @@ pub use element_interaction::{
     acacia_ui_element_show_modal, acacia_ui_element_show_popover, acacia_ui_element_toggle_popover,
 };
 
+#[path = "ui/media_preferences.rs"]
+mod media_preferences;
+pub use media_preferences::{
+    acacia_ui_media_preferences_get_reduced_motion, acacia_ui_media_preferences_get_text_scale,
+    acacia_ui_media_preferences_reset_reduced_motion, acacia_ui_media_preferences_reset_text_scale,
+    acacia_ui_media_preferences_set_reduced_motion, acacia_ui_media_preferences_set_text_scale,
+};
+
 #[path = "ui/binding_collection.rs"]
 mod binding_collection;
 pub use binding_collection::{
@@ -225,6 +233,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_collection_find_item,
         acacia_ui_collection_focus_item,
         acacia_ui_draw_replace,
+        acacia_ui_media_preferences_get_text_scale,
+        acacia_ui_media_preferences_set_text_scale,
+        acacia_ui_media_preferences_reset_text_scale,
+        acacia_ui_media_preferences_get_reduced_motion,
+        acacia_ui_media_preferences_set_reduced_motion,
+        acacia_ui_media_preferences_reset_reduced_motion,
     ],
 }
 

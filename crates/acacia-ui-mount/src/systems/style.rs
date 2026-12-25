@@ -7,13 +7,13 @@ pub(crate) use restyle::restyle_font_metric_readers;
 pub(crate) use structure::restyle_structural_readers;
 
 use acacia_core::{ClockId, Entity};
-use acacia_ecs::{Resource, World};
+use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    ColorScheme, ComputedStyle, Display, HoverKind, MediaEnvironment, OverflowAxes, PointerPrecision, Position,
-    PseudoElement, PseudoState, StyleContext, StyleResolver, Viewport, any_rule_targets, damage_between,
+    ComputedStyle, Display, MediaEnvironment, OverflowAxes, Position, PseudoElement, PseudoState, StyleContext,
+    StyleResolver, Viewport, any_rule_targets, damage_between,
 };
 
 use motion::{collect_transition_candidates, compile_animation_inputs, record_element_motion};
@@ -25,23 +25,8 @@ use crate::components::{SelectionStyle, UIComputedStyle, UIElement, UILayoutStat
 use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
 use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order, ui_children};
+use crate::media_preferences::UIMediaPreferences;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
-
-/// What the surface reports about how a document is being read, beyond the box
-/// it is laid out in.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct UIMediaPreferences {
-    /// What the reader points with.
-    pub pointer: PointerPrecision,
-    /// Whether the reader can hover.
-    pub hover: HoverKind,
-    /// Whether the reader asked for less motion.
-    pub reduced_motion: bool,
-    /// The reader's preferred color scheme.
-    pub color_scheme: ColorScheme,
-}
-
-impl Resource for UIMediaPreferences {}
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
@@ -199,7 +184,7 @@ pub(crate) fn begin_motion_batches(
             batches.push(CanvasMotionBatch {
                 canvas,
                 clock: state.clock,
-                reduced_motion: preferences.reduced_motion,
+                reduced_motion: preferences.reduced_motion(),
                 active_transition_elements: std::mem::take(&mut active_tr),
                 elements: Vec::new(),
             });
@@ -288,12 +273,13 @@ pub(crate) fn media_for_canvas(
         safe_area: frame_context.window_safe_area(state.target_window),
         keyboard_inset_bottom: frame_context.window_keyboard_inset(state.target_window),
         resolution: frame_context.window_scale(state.target_window),
-        pointer: preferences.pointer,
-        hover: preferences.hover,
-        reduced_motion: preferences.reduced_motion,
+        pointer: preferences.state.pointer,
+        hover: preferences.state.hover,
+        reduced_motion: preferences.reduced_motion(),
         color_scheme: frame_context
             .window_color_scheme(state.target_window)
-            .unwrap_or(preferences.color_scheme),
+            .unwrap_or(preferences.state.color_scheme),
+        text_scale: preferences.text_scale(),
     }
 }
 

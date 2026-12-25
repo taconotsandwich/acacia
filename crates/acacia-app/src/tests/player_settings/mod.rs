@@ -24,6 +24,10 @@ fn default_values() {
     assert_eq!(config.web_render_scale_mode, WebRenderScaleMode::DevicePixelRatio);
     assert_eq!(config.web_fixed_render_scale, 1.0);
     assert_eq!(config.web_max_render_scale, 2.0);
+    assert_eq!(config.default_text_scale, 1.0);
+    assert!(config.follow_system_text_scale);
+    assert!(!config.default_reduced_motion);
+    assert!(config.follow_system_reduced_motion);
 }
 
 #[test]
@@ -79,6 +83,10 @@ fn settings_provider_from_value_table_full() {
         web_render_scale_mode: WebRenderScaleMode::Capped,
         web_fixed_render_scale: 1.5,
         web_max_render_scale: 1.75,
+        default_text_scale: 1.25,
+        follow_system_text_scale: false,
+        default_reduced_motion: true,
+        follow_system_reduced_motion: false,
     };
     let table = config.to_value_table().unwrap();
     let restored = PlayerSettings::from_value_table(&table).unwrap();
@@ -103,6 +111,31 @@ fn settings_provider_from_value_table_partial() {
     assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
     assert_eq!(config.frame_render_mode, FrameRenderMode::Continuous);
     assert_eq!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Browser);
+}
+
+#[test]
+fn a_default_text_scale_that_is_no_positive_number_is_refused() {
+    let scaled = |scale: f64| {
+        let mut table = Table::new();
+        table.insert("default_text_scale".to_string(), Value::Float(scale));
+        PlayerSettings::from_value_table(&table)
+    };
+    for scale in [0.0, -1.0] {
+        let error = scaled(scale).expect_err("the scale is refused");
+        assert!(
+            matches!(&error, SettingsError::InvalidValue { field, .. } if field == "default_text_scale"),
+            "a default text scale of {scale}: {error:?}"
+        );
+    }
+    for scale in [f64::INFINITY, f64::NAN] {
+        assert!(scaled(scale).is_err(), "a default text scale of {scale} is no value");
+    }
+    let mut table = Table::new();
+    table.insert("default_text_scale".to_string(), Value::Float(0.5));
+    assert_eq!(
+        PlayerSettings::from_value_table(&table).unwrap().default_text_scale,
+        0.5
+    );
 }
 
 #[test]
@@ -159,6 +192,10 @@ fn settings_provider_round_trip() {
         web_render_scale_mode: WebRenderScaleMode::Fixed,
         web_fixed_render_scale: 2.0,
         web_max_render_scale: 3.0,
+        default_text_scale: 2.0,
+        follow_system_text_scale: true,
+        default_reduced_motion: true,
+        follow_system_reduced_motion: false,
     };
     let table = config.to_value_table().unwrap();
     let restored = PlayerSettings::from_value_table(&table).unwrap();

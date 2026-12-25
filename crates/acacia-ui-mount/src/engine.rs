@@ -1,14 +1,17 @@
-//! Engine-internal DOM constructors and shell helpers excluded from `script`.
+//! Engine-internal DOM constructors, shell helpers and media preference
+//! state excluded from `script`.
 
 use std::time::Duration;
 
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldAccess};
 use acacia_ui_api::{DomRect, UICommandError};
+use acacia_ui_style::{ColorScheme, HoverKind, PointerPrecision};
 use glam::Vec2;
 
 use crate::dom::api::{Document, Element, PushDomOp};
 use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
+use crate::media_preferences::{UIMediaPreferences, UIMediaPreferencesError, positive_finite};
 use crate::presentation::{check, presentation_number, set_presentation_number};
 
 /// Construct a direct [`Document`] over exclusive `&mut World` access.
@@ -95,4 +98,106 @@ pub fn request_update_after(document: &Document<'_>, delay: Duration) {
             }
         }
     });
+}
+
+/// The engine side of [`UIMediaPreferences`]: what the surface reports of
+/// the reader's pointer, hover and color scheme, and the layers the reader's
+/// text scale and reduced motion resolve through.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UIMediaPreferencesState {
+    /// What the reader points with.
+    pub pointer: PointerPrecision,
+    /// Whether the reader can hover.
+    pub hover: HoverKind,
+    /// The reader's preferred color scheme where no window reports one.
+    pub color_scheme: ColorScheme,
+    /// How many times its initial size text is shown at.
+    pub text_scale: MediaPreference<f32>,
+    /// Whether motion is reduced.
+    pub reduced_motion: MediaPreference<bool>,
+}
+
+impl Default for UIMediaPreferencesState {
+    /// A fine pointer that hovers, a light scheme, text at its initial size
+    /// and motion as authored, each following the reader's system setting.
+    fn default() -> Self {
+        Self {
+            pointer: PointerPrecision::default(),
+            hover: HoverKind::default(),
+            color_scheme: ColorScheme::default(),
+            text_scale: MediaPreference::following_system(1.0),
+            reduced_motion: MediaPreference::following_system(false),
+        }
+    }
+}
+
+impl UIMediaPreferencesState {
+    /// The engine state `preferences` holds.
+    pub fn of(preferences: &UIMediaPreferences) -> &Self {
+        &preferences.state
+    }
+
+    /// The engine state `preferences` holds, to change.
+    pub fn of_mut(preferences: &mut UIMediaPreferences) -> &mut Self {
+        &mut preferences.state
+    }
+}
+
+/// One of the reader's preferences, in the layers it resolves through.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MediaPreference<T> {
+    /// What a script set, which decides until it is reset.
+    pub chosen: Option<T>,
+    /// What the reader set for every app, where the platform reports it.
+    pub system: Option<T>,
+    /// Whether the project follows `system`.
+    pub follow_system: bool,
+    /// The project's default.
+    pub default: T,
+}
+
+impl<T: Copy> MediaPreference<T> {
+    /// A preference no script set, following the reader's system setting
+    /// over `default`.
+    pub fn following_system(default: T) -> Self {
+        Self {
+            chosen: None,
+            system: None,
+            follow_system: true,
+            default,
+        }
+    }
+
+    /// What a script set, else the system setting the project follows, else
+    /// the project's default.
+    pub fn value(&self) -> T {
+        self.chosen
+            .or(self.system.filter(|_| self.follow_system))
+            .unwrap_or(self.default)
+    }
+}
+
+/// The text scale `scale` sets, when it is a finite number above zero.
+pub fn check_set_text_scale(_current: &UIMediaPreferences, scale: f32) -> Result<f32, UIMediaPreferencesError> {
+    positive_finite(scale).ok_or(UIMediaPreferencesError::TextScaleOutOfRange)
+}
+
+/// Set the text scale a script chose, which [`check_set_text_scale`] passed.
+pub fn apply_set_text_scale(target: &mut UIMediaPreferences, scale: f32) {
+    target.state.text_scale.chosen = Some(scale);
+}
+
+/// Drop the text scale a script chose.
+pub fn apply_reset_text_scale(target: &mut UIMediaPreferences) {
+    target.state.text_scale.chosen = None;
+}
+
+/// Set whether a script chose reduced motion.
+pub fn apply_set_reduced_motion(target: &mut UIMediaPreferences, reduced: bool) {
+    target.state.reduced_motion.chosen = Some(reduced);
+}
+
+/// Drop the reduced motion a script chose.
+pub fn apply_reset_reduced_motion(target: &mut UIMediaPreferences) {
+    target.state.reduced_motion.chosen = None;
 }

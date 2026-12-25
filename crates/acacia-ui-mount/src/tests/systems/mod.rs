@@ -18,6 +18,7 @@ mod inline_shaping;
 mod inline_spans;
 pub(super) mod keyed;
 mod layout_check;
+mod media_preferences;
 mod modal_cover;
 mod pooled_copies;
 mod selector_direction;

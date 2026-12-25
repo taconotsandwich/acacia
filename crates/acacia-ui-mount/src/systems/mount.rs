@@ -9,12 +9,13 @@ use acacia_window::WindowId;
 
 use crate::canvas::UICanvasMount;
 use crate::ecs_dom::UIWorldViews;
+use crate::media_preferences::UIMediaPreferences;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 use super::UIFrameContext;
 use super::coordinates::{absolute_node_coordinates, content_rect};
 use super::layout::{canvas_layout_size, canvas_size, canvas_window_placement};
-use super::style::{CanvasMotionBatch, UIMediaPreferences, media_for_canvas, resolve_styles_with_motion};
+use super::style::{CanvasMotionBatch, media_for_canvas, resolve_styles_with_motion};
 
 /// What a mounted canvas knows of its mount.
 #[derive(Clone, Copy, Debug, PartialEq)]

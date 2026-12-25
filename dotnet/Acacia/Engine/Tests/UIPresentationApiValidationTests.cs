@@ -64,4 +64,14 @@ public class UIPresentationApiValidationTests
     {
         Assert.ThrowsAny<ArgumentException>(() => UIActionId.FromName(action!));
     }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NaN)]
+    public void TextScaleRejectsNoFiniteNumberAboveZeroBeforeNativeCall(float scale)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => UIMediaPreferences.TextScale = scale);
+    }
 }
