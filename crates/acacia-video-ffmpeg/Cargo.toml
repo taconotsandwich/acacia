@@ -28,6 +28,11 @@ ffmpeg-next = { version = "9", default-features = false, features = [
     "software-scaling",
 ] }
 
+[build-dependencies]
+# Which FFmpeg the bindings describe: `ffmpeg-sys-next` finds it the same way,
+# and tells its dependents the version of libavcodec only.
+pkg-config = "=0.3.34"
+
 [dev-dependencies]
 # A place to write transcoded artifacts that cleans itself up. The transcoder
 # writes a container, and a container is written to a path -- the muxer takes

@@ -90,7 +90,8 @@ fn run() -> Result<(), RunError> {
     };
     match profile_set {
         ProfileSet::CheckedIn => {
-            ffmpeg_next::init().map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
+            acacia_video_ffmpeg::init_ffmpeg()
+                .map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
         }
         ProfileSet::Large => {
             large_fixture_support().map_err(RunError::Unavailable)?;
@@ -136,7 +137,7 @@ fn run() -> Result<(), RunError> {
 }
 
 fn large_fixture_support() -> Result<(), String> {
-    ffmpeg_next::init().map_err(|error| format!("FFmpeg initialization failed for --large: {error}"))?;
+    acacia_video_ffmpeg::init_ffmpeg().map_err(|error| format!("FFmpeg initialization failed for --large: {error}"))?;
     if ffmpeg_next::encoder::find_by_name("libsvtav1").is_none() {
         return Err("the FFmpeg build has no libsvtav1 encoder required by --large".to_owned());
     }

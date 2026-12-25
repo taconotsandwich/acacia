@@ -25,6 +25,7 @@ Package: `acacia-video`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
+| `build.rs` | On Linux, links each FFmpeg library by its versioned file name (invariant 11) |
 | `src/lib.rs` | The public entry points, `check_deadline`, error wording per stream |
 | `decoder` | `FfmpegDecoder`: libswscale to `YUV420P`, timing through `FrameTimeline`, seek by decoding forward, colour mapping and the HDR refusal |
 | `decoder::source` | `FfmpegSource`: a path for any `VideoSource`, spooled to a temporary file when it has none; `init_ffmpeg` |
@@ -98,12 +99,21 @@ interrupt are checked between packets.
    libavcodec's default, outside the engine's `DecodeBudget`.
 9. A zero-byte source is `VideoError::Empty` on every entry point, byte
    or path.
+10. `init_ffmpeg` runs before any decoder, encoder or probe opens, the
+    fixture generator's too, and refuses an FFmpeg library whose major
+    version is not the one the bindings were generated from: they read its
+    structures at fixed offsets.
+11. On Linux `build.rs` asks for `libavcodec.so.<major>` and its siblings,
+    the major versions pkg-config reports. `ffmpeg-sys-next` asks for
+    `-lavcodec`, which any library folder earlier on the search path could
+    answer with another FFmpeg. With `FFMPEG_DIR` set the bindings do not
+    come from pkg-config, so nothing is added and invariant 10 judges.
 
 ## Dependencies
 
 - `acacia-video` with default features off; `ffmpeg-next` with `codec`,
   `format`, `software-resampling` and `software-scaling`; `uuid` names
-  spooled files.
+  spooled files; `pkg-config` serves `build.rs`.
 - Must not be reachable from `acacia`, `acacia-runtime` or
   `acacia-runtime-cdylib`: `just deps copyleft` (`quality.engine-copyleft`)
   runs cargo-deny with `.config/deny-player.toml` over those roots, which

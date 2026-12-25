@@ -1,6 +1,25 @@
 use super::*;
 
+use super::source::require_bound_major;
 use crate::tests::{MP4, WEBM, WEBM_FRAMES};
+
+/// FFmpeg packs a version as major, minor and micro in one number, and only
+/// the major one moves the fields the bindings read.
+#[test]
+fn an_ffmpeg_of_another_major_version_is_refused_with_both_versions_named() {
+    let packed = |major: u32, minor: u32, micro: u32| major << 16 | minor << 8 | micro;
+
+    assert_eq!(require_bound_major("libavcodec", packed(63, 0, 0), 63), Ok(()));
+    assert_eq!(require_bound_major("libavcodec", packed(63, 255, 255), 63), Ok(()));
+    for loaded in [packed(62, 255, 255), packed(64, 0, 0)] {
+        let refusal = require_bound_major("libavcodec", loaded, 63).expect_err("another major version");
+        let major = loaded >> 16;
+        assert_eq!(
+            refusal,
+            format!("this program loaded libavcodec {major}, but its FFmpeg bindings are for libavcodec 63")
+        );
+    }
+}
 
 /// The planes have to describe the frame's whole extent: luma one sample per
 /// pixel, chroma one per 2x2 block, every row reachable at its own stride.
