@@ -32,6 +32,11 @@ name = "game_frame"
 path = "examples/game_frame.rs"
 required-features = ["game-frame"]
 
+[[example]]
+name = "game_memory"
+path = "examples/game_memory.rs"
+required-features = ["game-memory"]
+
 [features]
 default = []
 dimension-2d = [
@@ -54,15 +59,13 @@ gpu-timings = [
     "acacia-rendering",
     "acacia-render/profiler-gpu",
 ]
-# A player of 2D and 3D games, animated ones among them, with its profiler, for
-# `examples/game_frame.rs`: the runtime capabilities a project's build turns on
-# by default, less those only a window or input uses. The Linux display
-# backends stay, since winit does not compile without one.
-game-frame = [
-    "gpu-timings",
+# A player of 2D and 3D games, animated ones among them, for the examples that
+# measure whole games: the runtime capabilities a project's build turns on by
+# default, less those only a window or input uses and the parallel systems. The
+# Linux display backends stay, since winit does not compile without one.
+game-player = [
     "acacia-rendering2d",
     "acacia-rendering3d",
-    "dep:acacia-profiler",
     "dep:acacia-runtime",
     "acacia-runtime/acacia-animation3d",
     "acacia-runtime/acacia-rendering2d",
@@ -73,10 +76,35 @@ game-frame = [
     "acacia-runtime/linux-wayland",
     "acacia-runtime/linux-x11",
     "acacia-runtime/lockfree-handles",
-    "acacia-runtime/parallel",
-    "acacia-runtime/profiler-gpu",
     "acacia-runtime/runtime-codecs",
     "acacia-runtime/submit-validation",
+]
+# The player with its profiler, for `examples/game_frame.rs`.
+game-frame = [
+    "game-player",
+    "gpu-timings",
+    "dep:acacia-profiler",
+    "acacia-runtime/parallel",
+    "acacia-runtime/profiler-gpu",
+]
+# The player with the packages most games add, for `examples/game_memory.rs`.
+game-memory = [
+    "game-player",
+    "acacia-runtime/acacia-animation2d",
+    "acacia-runtime/acacia-audio",
+    "acacia-runtime/acacia-environment3d",
+    "acacia-runtime/acacia-input",
+    "acacia-runtime/acacia-lighting2d",
+    "acacia-runtime/acacia-navigation2d",
+    "acacia-runtime/acacia-navigation3d",
+    "acacia-runtime/acacia-particles2d",
+    "acacia-runtime/acacia-particles3d",
+    "acacia-runtime/acacia-physics2d",
+    "acacia-runtime/acacia-physics3d",
+    "acacia-runtime/acacia-tilemap",
+    "acacia-runtime/acacia-tweening",
+    "acacia-runtime/acacia-ui",
+    "acacia-runtime/input-maps",
 ]
 acacia-rendering = [
     "dep:acacia-gizmos",

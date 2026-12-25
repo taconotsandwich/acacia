@@ -2,6 +2,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::ptr;
 
+mod process;
+pub use process::{Heap, ProcessCountingAllocator};
+
 pub struct ThreadCountingAllocator;
 
 thread_local! {

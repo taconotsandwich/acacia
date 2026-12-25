@@ -14,9 +14,10 @@ and shader scene integration suites.
   scenes, package shader corpus coverage, Metal shader library generation, and
   shader variant selection, and host the combined render-pass GPU/CPU benchmark
   (`render_pass_costs`).
-- Measure whole frames of an offscreen player (`game_frame`). A player needs a
-  baked shader library, and the `*-shader-aot` crates that bake one are out of
-  `acacia-runtime`'s package reach.
+- Measure whole frames of an offscreen player (`game_frame`), and the memory a
+  player holds and its frames allocate (`game_memory`). A player that draws
+  needs a baked shader library, and the `*-shader-aot` crates that bake one are
+  out of `acacia-runtime`'s package reach.
 
 ## Layout
 
@@ -46,10 +47,15 @@ and shader scene integration suites.
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
   `acacia-particles3d`, `acacia-tilemap`, `acacia-animation3d`, `acacia-cloth`)
   plus shared scene harness reused by `shader_scenes::render_pass_scenes`.
-- `examples/game_frame.rs`, `examples/game_frame/worlds.rs`: `game-frame`
-  benchmark (`game-frame` feature) and the worlds it draws through
-  `acacia_runtime::PlayerComposition`. It includes `package_shaders.rs` by
-  `#[path]` to bake its shader library in its `prepare` step.
+- `examples/game_frame/player.rs` and `worlds.rs`: the player both game
+  benchmarks run, assembled through `acacia_runtime::PlayerComposition`, and
+  its worlds. `player.rs` includes `package_shaders.rs` by `#[path]` to bake
+  the shader library of a `prepare` step.
+- `examples/game_frame.rs`: the `game-frame` benchmark (`game-frame` feature).
+- `examples/game_memory.rs`: the `game-memory` and `game-memory-drawn`
+  benchmarks (`game-memory` feature), counted by the
+  `ProcessCountingAllocator` of `acacia-benchmark-support`. Each case is a
+  process of its own.
 
 ## Key types
 
@@ -61,6 +67,9 @@ and shader scene integration suites.
 - External shader test fixture modules (`capture_outputs`, `hdr_readback`,
   `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
   are included via `#[path]` in `tests/integration/main.rs`.
+- `game-memory` leaves out `acacia-runtime/parallel`: how many blocks the
+  parallel schedule allocates depends on how its threads meet, so the counts
+  would not repeat.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
 - `tests/integration/shader_scenes/render_pass_scenes.rs` and
   `benches/render_pass_costs.rs` share the single scene harness at
@@ -73,9 +82,10 @@ and shader scene integration suites.
 - All engine-package domain and `*-shader-aot` crates are optional
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
-  `benches/render_pass_costs.rs` and `examples/game_frame.rs`.
-- The `game-frame` feature alone turns on `acacia-runtime`, without its
-  defaults, and `acacia-profiler`.
+  `benches/render_pass_costs.rs` and the examples.
+- The `game-player` feature, which `game-frame` and `game-memory` share, alone
+  turns on `acacia-runtime`, without its defaults. `game-frame` adds
+  `acacia-profiler`, `game-memory` the packages of its larger games.
 
 ## Testing
 
@@ -91,7 +101,7 @@ and shader scene integration suites.
   `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
   runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.
 - `formal.reachability.benchmark-workloads` (`.config/just/verify/formal.just`)
-  type-checks `benches/render_pass_costs.rs` and `examples/game_frame.rs` under
+  type-checks `benches/render_pass_costs.rs` and the examples under
   `--all-features`.
 - Individual feature slices run via
   `cargo test --locked -p acacia-render-integration --test integration --features ...`
@@ -101,4 +111,5 @@ and shader scene integration suites.
 
 - Integration harness: `tests/integration/main.rs`.
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
-  `benchmarks.toml`) and `examples/game_frame.rs` (`game-frame`).
+  `benchmarks.toml`), `examples/game_frame.rs` (`game-frame`) and
+  `examples/game_memory.rs` (`game-memory`, `game-memory-drawn`).
