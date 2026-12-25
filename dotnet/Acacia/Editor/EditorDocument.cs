@@ -9,16 +9,10 @@ namespace Acacia.Editor;
 /// </summary>
 public sealed class EditorDocument
 {
-    private readonly EditorGui? _gui;
+    private readonly EditorGui _gui;
     private readonly Document _inner;
     private readonly long _mountGeneration;
     private readonly UIDocumentInstanceId _documentInstance;
-
-    internal EditorDocument(Entity canvas, UIDocumentInstanceId documentInstance = default)
-    {
-        _inner = new Document(canvas);
-        _documentInstance = documentInstance;
-    }
 
     internal EditorDocument(
         EditorGui gui,
@@ -33,7 +27,7 @@ public sealed class EditorDocument
         _documentInstance = documentInstance;
     }
 
-    internal void EnsureCurrent() => _gui?.EnsureCurrent(_mountGeneration);
+    internal void EnsureCurrent() => _gui.EnsureCurrent(_mountGeneration);
 
     private Document Current()
     {
@@ -44,8 +38,8 @@ public sealed class EditorDocument
     /// <summary>Canvas entity this document addresses.</summary>
     public Entity Canvas => _inner.Canvas;
 
-    /// <summary>Whether this document's mount is still live; false after a remount without throwing.</summary>
-    public bool IsMounted => (_gui is null || _gui.IsCurrent(_mountGeneration)) && _inner.IsMounted;
+    /// <summary>Whether this document's mount is still live; false after a remount or unmount without throwing.</summary>
+    public bool IsMounted => _gui.IsCurrent(_mountGeneration);
 
     /// <summary>Identity of the mounted document instance this handle belongs to.</summary>
     public UIDocumentInstanceId DocumentInstance => _documentInstance;

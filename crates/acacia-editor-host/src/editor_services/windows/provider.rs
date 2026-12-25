@@ -135,7 +135,7 @@ impl EditorServices {
                 })
                 .map(|(id, canvas)| (id.clone(), *canvas))
                 .collect();
-            if canvases.is_empty() {
+            if canvases.is_empty() && provider != ExtensionProvider::CoreClr {
                 continue;
             }
             match provider {

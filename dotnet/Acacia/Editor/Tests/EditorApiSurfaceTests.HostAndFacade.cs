@@ -19,7 +19,7 @@ public sealed partial class EditorApiSurfaceTests
     public void Open_ReturnsTheOpenInstanceOrOpensOne()
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
+        var host = new NativeEditorHost(transport, () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             var created = 0;
@@ -50,7 +50,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void OpenNew_OpensIndependentInstancesWhenThePolicyAllows()
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             EditorWindowRegistry.Register(

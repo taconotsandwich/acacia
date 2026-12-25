@@ -9,7 +9,7 @@ namespace Acacia.Editor;
 internal sealed partial class ManagedEditorWindowHost
 {
     private static long _nextCloseRequest;
-    private readonly Action? _onWrite;
+    private readonly Action _onWrite;
     private readonly Dictionary<string, ManagedWindowRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> _openWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClosedEditorWindow> _retirementWindows = new(StringComparer.Ordinal);
@@ -17,7 +17,8 @@ internal sealed partial class ManagedEditorWindowHost
     private string? _focusedWindow;
     private bool _retiring;
 
-    internal ManagedEditorWindowHost(Action? onWrite = null) => _onWrite = onWrite;
+    internal ManagedEditorWindowHost(Action onWrite) =>
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
 
     internal void BeginRetirement()
     {
@@ -126,25 +127,32 @@ internal sealed partial class ManagedEditorWindowHost
 
     internal void Present(
         IReadOnlyDictionary<string, ulong> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
-        IReadOnlyDictionary<string, ulong>? instances = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events,
+        IReadOnlyDictionary<string, ulong> instances
     )
     {
-        foreach (var (id, canvas) in canvases)
+        ArgumentNullException.ThrowIfNull(canvases);
+        ArgumentNullException.ThrowIfNull(instances);
+        foreach (var (id, open) in _openWindows.ToArray())
         {
-            if (!_openWindows.TryGetValue(id, out var open))
+            if (!_openWindows.TryGetValue(id, out var current) || !ReferenceEquals(current, open))
                 continue;
+            if (!canvases.TryGetValue(id, out var canvas))
+            {
+                open.Session.Unmount();
+                continue;
+            }
             string key = canvas.ToString(CultureInfo.InvariantCulture);
             WireUIEvent[]? canvasEvents = null;
             events?.TryGetValue(key, out canvasEvents);
             ulong documentInstance = 0;
-            instances?.TryGetValue(key, out documentInstance);
+            instances.TryGetValue(key, out documentInstance);
             using var callback = EditorSessionContext.Running(open.Callback);
             open.Session.PresentAndDispatch(
                 canvas,
                 canvasEvents,
                 Owner(id, open),
-                () => _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open),
+                () => _openWindows.TryGetValue(id, out var latest) && ReferenceEquals(latest, open),
                 documentInstance
             );
         }
@@ -207,7 +215,7 @@ internal sealed partial class ManagedEditorWindowHost
 
         _registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
         NormalizeInitialization(_registrations[descriptor.Id]);
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>
@@ -369,7 +377,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()), _onWrite);
         _openWindows[id] = open;
-        _onWrite?.Invoke();
+        _onWrite();
         if (!_initializing)
             Enable(id, open);
     }
@@ -418,7 +426,7 @@ internal sealed partial class ManagedEditorWindowHost
             if (ReferenceEquals(open.Window, window))
             {
                 open.Repaints++;
-                _onWrite?.Invoke();
+                _onWrite();
             }
         }
         return EditorHostResponse.Success();
@@ -458,7 +466,7 @@ internal sealed partial class ManagedEditorWindowHost
             title,
             string.IsNullOrWhiteSpace(message) ? "Save your changes before closing?" : message
         );
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     internal void CompleteClose(string id, ulong instance, ulong request, string decision)
@@ -475,7 +483,7 @@ internal sealed partial class ManagedEditorWindowHost
         if (decision == "cancel")
         {
             open.PendingClose = null;
-            _onWrite?.Invoke();
+            _onWrite();
             return;
         }
         try
@@ -504,7 +512,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!_openWindows.Remove(id, out var open))
             return;
-        _onWrite?.Invoke();
+        _onWrite();
         if (_retiring)
             _retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
         if (_initializing)
@@ -546,7 +554,7 @@ internal sealed partial class ManagedEditorWindowHost
         );
     }
 
-    private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate, Action? onWrite)
+    private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate, Action onWrite)
     {
         public bool Enabled { get; set; }
         public EditorWindowClosePrompt? PendingClose { get; set; }

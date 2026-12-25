@@ -188,4 +188,22 @@ impl EditorServices {
         self.refresh_settings_page();
         result
     }
+
+    pub(crate) fn unmount_extension_settings(self: &Rc<Self>) -> Result<(), String> {
+        let Some(page) = self.settings_page() else {
+            return Ok(());
+        };
+        let _scope = self.extension_scope();
+        let provider = self
+            .extension_invocations
+            .borrow()
+            .settings_page(&page.path)
+            .map_err(|error| error.to_string())?;
+        if provider == ExtensionProvider::CoreClr {
+            managed_editor::present_settings_page(0, acacia_core::Entity::PLACEHOLDER)
+                .map_err(|error| error.to_string())?;
+            self.refresh_settings_page();
+        }
+        Ok(())
+    }
 }

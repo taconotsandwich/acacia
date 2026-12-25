@@ -5,23 +5,26 @@ fn present_surfaces(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
     overlays: &OverlayCanvasMap,
     settings_page: Option<(u64, acacia_core::Entity)>,
+    mounts_changed: bool,
 ) {
     let Some(services) = state.services() else {
         return;
     };
-    if !canvases.is_empty()
+    if (!canvases.is_empty() || mounts_changed)
         && let Err(error) = services.present_extension_windows(canvases)
     {
         tracing::error!(%error, "editor window presentation failed");
     }
-    if !overlays.is_empty()
+    if (!overlays.is_empty() || mounts_changed)
         && let Err(error) = services.present_extension_overlays(overlays)
     {
         tracing::error!(%error, "editor overlay presentation failed");
     }
-    if let Some((instance, canvas)) = settings_page
-        && let Err(error) = services.present_extension_settings(instance, canvas)
-    {
+    if let Some((instance, canvas)) = settings_page {
+        if let Err(error) = services.present_extension_settings(instance, canvas) {
+            tracing::error!(%error, "editor settings page presentation failed");
+        }
+    } else if mounts_changed && let Err(error) = services.unmount_extension_settings() {
         tracing::error!(%error, "editor settings page presentation failed");
     }
 }
@@ -47,7 +50,7 @@ impl super::SessionHandle {
                 if let Some(forward) = forward {
                     presentation.receive(forward);
                 }
-                present_surfaces(state, &canvases, &overlays, settings_page);
+                present_surfaces(state, &canvases, &overlays, settings_page, false);
                 let mut batches = feed.take_presentation();
                 batches.extend(presentation.take());
                 let _ = taken.send(batches);
@@ -70,7 +73,7 @@ impl super::SessionHandle {
         let _ = self.queue_state(move |state| {
             if let Some(presentation) = state.presentation() {
                 presentation.receive(forward);
-                present_surfaces(state, &canvases, &overlays, settings_page);
+                present_surfaces(state, &canvases, &overlays, settings_page, true);
             }
             acacia_editor_protocol::EditorHostResponse::success(None)
         });

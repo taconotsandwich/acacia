@@ -15,18 +15,18 @@ internal sealed partial class ComponentEditorRegistry
 {
     private readonly IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> _entries;
     private readonly IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> _drawers;
-    private readonly Action? _onWrite;
+    private readonly Action _onWrite;
     private readonly Dictionary<string, ComponentEditor> _created = new(StringComparer.Ordinal);
 
     private ComponentEditorRegistry(
         IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries,
         IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers,
-        Action? onWrite
+        Action onWrite
     )
     {
         _entries = entries;
         _drawers = drawers;
-        _onWrite = onWrite;
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
     }
 
     /// <summary>
@@ -37,7 +37,7 @@ internal sealed partial class ComponentEditorRegistry
     public static ComponentEditorRegistry Create(
         IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)> editors,
         IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)> drawers,
-        Action? onWrite = null
+        Action onWrite
     ) =>
         new(
             Choose(
@@ -220,14 +220,22 @@ internal sealed partial class ComponentEditorRegistry
     /// </summary>
     public void Present(
         IReadOnlyDictionary<string, ulong> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
-        IReadOnlyDictionary<string, ulong>? instances = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events,
+        IReadOnlyDictionary<string, ulong> instances
     )
     {
-        foreach (var (id, canvas) in canvases)
+        ArgumentNullException.ThrowIfNull(canvases);
+        ArgumentNullException.ThrowIfNull(instances);
+        foreach (var (id, open) in _shown.ToArray())
         {
-            if (!_shown.TryGetValue(id, out var open))
+            if (!_shown.TryGetValue(id, out var current) || !ReferenceEquals(current, open))
             {
+                continue;
+            }
+
+            if (!canvases.TryGetValue(id, out var canvas))
+            {
+                open.Session.Unmount();
                 continue;
             }
 
@@ -235,12 +243,12 @@ internal sealed partial class ComponentEditorRegistry
             WireUIEvent[]? canvasEvents = null;
             events?.TryGetValue(key, out canvasEvents);
             ulong documentInstance = 0;
-            instances?.TryGetValue(key, out documentInstance);
+            instances.TryGetValue(key, out documentInstance);
             open.Session.PresentAndDispatch(
                 canvas,
                 canvasEvents,
                 EditorSurfaceSession.Owner($"The inspector GUI of '{id}'", open.DeclaredBy),
-                () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open),
+                () => _shown.TryGetValue(id, out var latest) && ReferenceEquals(latest, open),
                 documentInstance
             );
         }

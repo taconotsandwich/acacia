@@ -11,6 +11,7 @@ internal static class ProjectTestEditorHost
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
         var host = new NativeEditorHost(
             new CallbackEditorHostTransport(() => (delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>)callback),
+            () => { },
             presentWindows: false
         );
         var bridge = new EditorHostBridge(host);

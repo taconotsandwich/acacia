@@ -11,14 +11,14 @@ public class EditorGui
 {
     private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
-    private readonly Action? _onWrite;
+    private readonly Action _onWrite;
     private EditorDocument? _document;
     private long _mountGeneration;
 
-    internal EditorGui(Action repaint, Action? onWrite = null)
+    internal EditorGui(Action repaint, Action onWrite)
     {
-        _repaint = repaint;
-        _onWrite = onWrite;
+        _repaint = repaint ?? throw new ArgumentNullException(nameof(repaint));
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
     }
 
     /// <summary>Raised when this surface binds to a mounted canvas document.</summary>
@@ -30,7 +30,7 @@ public class EditorGui
     internal string? DocumentPath { get; private set; }
 
     /// <summary>Whether this surface is bound to a mounted canvas document.</summary>
-    public bool IsMounted => _document is not null;
+    public bool IsMounted => _document is { IsMounted: true };
 
     /// <summary>The DOM document of this surface's mounted canvas.</summary>
     /// <exception cref="InvalidOperationException">The surface is not mounted yet.</exception>
@@ -98,7 +98,7 @@ public class EditorGui
         }
 
         DocumentPath = documentPath;
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private static bool IsRelativeDocumentPath(string path) =>

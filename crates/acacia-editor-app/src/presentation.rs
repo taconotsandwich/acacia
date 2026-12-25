@@ -543,10 +543,8 @@ pub(crate) fn forward_placements(world: &mut World) {
             overlays,
             settings_page,
         } = MountedCanvases::of(world);
-        if !windows.is_empty() || !overlays.is_empty() || settings_page.is_some() {
-            session.present_mounts(Box::new(forward), windows, overlays, settings_page);
-            return;
-        }
+        session.present_mounts(Box::new(forward), windows, overlays, settings_page);
+        return;
     }
     session.pass_on_presentation(Box::new(forward));
 }
@@ -618,11 +616,15 @@ pub fn forward_presentation(world: &mut World) {
     let Some(session) = world.get_resource::<SessionHandle>().as_deref().cloned() else {
         return;
     };
+    let mounts_changed = forward.as_ref().is_some_and(EditorDomForward::mounts_changed);
     let raises_nothing = canvases.is_empty()
         && overlays.is_empty()
         && settings_page.is_none()
         && forward.as_ref().is_none_or(|forward| forward.events().is_empty());
     match forward {
+        Some(forward) if raises_nothing && mounts_changed => {
+            session.present_mounts(Box::new(forward), canvases, overlays, settings_page);
+        }
         Some(forward) if raises_nothing => session.pass_on_presentation(Box::new(forward)),
         forward => {
             if let Some(ops) = session.present(

@@ -19,7 +19,7 @@ public sealed class EditorReportTests
     public void A_failing_action_handler_is_reported_with_its_window_and_the_batch_still_runs()
     {
         const ulong canvas = (1UL << 32) | 7UL;
-        var host = new NativeEditorHost(new NullTransport());
+        var host = new NativeEditorHost(new NullTransport(), () => { });
         using var reports = new EditorReportCapture();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -39,7 +39,8 @@ public sealed class EditorReportTests
                         new WireUIEvent(1, 2, []),
                         Click(canvas, "next", sequence: 3),
                     ],
-                }
+                },
+                new Dictionary<string, ulong> { [canvas.ToString(CultureInfo.InvariantCulture)] = 1 }
             );
 
             Assert.Equal(new[] { "after:apply", "next" }, window.Handled);
@@ -65,7 +66,7 @@ public sealed class EditorReportTests
     public void A_failing_mounted_handler_is_reported_with_its_owner_and_later_handlers_still_run()
     {
         const ulong canvas = (1UL << 32) | 9UL;
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         var session = new EditorSurfaceSession(gui);
         EditorDocument? seen = null;
         gui.Mounted += _ => ThrowFromExtension("the mounted handler cannot run");
@@ -235,7 +236,7 @@ public sealed class EditorReportTests
     public void A_failing_command_is_reported_with_its_stack_and_fails_with_its_message()
     {
         const string id = "acacia.tests.failing-command";
-        var host = new NativeEditorHost(new NullTransport());
+        var host = new NativeEditorHost(new NullTransport(), () => { });
         using var reports = new EditorReportCapture();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {

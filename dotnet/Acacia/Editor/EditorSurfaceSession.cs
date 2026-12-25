@@ -25,6 +25,17 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         return $"{surface} ({declaredBy.FullName ?? declaredBy.Name} in extension '{extension}')";
     }
 
+    /// <summary>Unmounts this surface when its canvas or document is no longer mounted.</summary>
+    internal void Unmount()
+    {
+        if (Canvas != 0 || DocumentInstance != 0)
+        {
+            Canvas = 0;
+            DocumentInstance = 0;
+            Gui.Unmount();
+        }
+    }
+
     /// <summary>
     /// Binds the surface to <paramref name="canvas"/> and runs its handlers for <paramref name="events"/> while
     /// <paramref name="isCurrent"/> holds. Binding, reading an event and each handler fail on their own: the failure
@@ -35,17 +46,12 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         IReadOnlyList<WireUIEvent>? events,
         string owner,
         Func<bool> isCurrent,
-        ulong documentInstance = 0
+        ulong documentInstance
     )
     {
         if (documentInstance == 0)
         {
-            if (Canvas != 0 || DocumentInstance != 0)
-            {
-                Canvas = 0;
-                DocumentInstance = 0;
-                Gui.Unmount();
-            }
+            Unmount();
         }
         else if (Canvas != canvas || DocumentInstance != documentInstance)
         {

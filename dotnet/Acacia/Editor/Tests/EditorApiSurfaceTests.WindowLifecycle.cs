@@ -10,7 +10,7 @@ public sealed partial class EditorApiSurfaceTests
     [InlineData(RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY)]
     public void WindowHost_RefusesRoutesItDoesNotOwn(string api)
     {
-        var host = new ManagedEditorWindowHost();
+        var host = new ManagedEditorWindowHost(() => { });
         var handled = host.TryDispatch(
             new EditorHostRequest(api, new Dictionary<string, object?>(), ExpectedResultType: null),
             out var response
@@ -36,7 +36,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void OpenWindows_ReceiveSelectionChangesFromEditorEvents()
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             EditorWindowRegistry.Register(
@@ -55,7 +55,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void VisibilityAndFocus_ChangeOnceAndIgnoreAnotherWindowsStaleClear()
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             EditorWindowRegistry.Register(

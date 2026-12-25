@@ -15,12 +15,13 @@ internal sealed class NativeEditorHost : IEditorHost
 
     public NativeEditorHost(
         IEditorHostTransport transport,
+        Action onWrite,
         bool presentWindows = true,
-        EditorSessionContext? context = null,
-        Action? onWrite = null
+        EditorSessionContext? context = null
     )
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+        ArgumentNullException.ThrowIfNull(onWrite);
         _presentWindows = presentWindows;
         _context = context ?? new EditorSessionContext();
         _editorDeclarations = new ManagedEditorDeclarationHost(onWrite);

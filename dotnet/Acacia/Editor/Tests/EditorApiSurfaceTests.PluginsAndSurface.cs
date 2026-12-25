@@ -42,7 +42,7 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_BacksManagedEditorDeclarations()
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
+        var host = new NativeEditorHost(transport, () => { });
         var commandRan = false;
         AssetActionContext? assetAction = null;
 
@@ -145,7 +145,7 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_RejectsInvalidManagedEditorDeclarations()
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
+        var host = new NativeEditorHost(transport, () => { });
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -265,7 +265,7 @@ public sealed partial class EditorApiSurfaceTests
             "/tmp/acacia-player"
         );
 
-        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
+        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
         {
             var report = BuildPipeline.Build(
                 profile,
@@ -423,7 +423,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void AssetPreviewProviderRegistry_RejectsABlankDataType()
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             Assert.Throws<ArgumentException>(() =>

@@ -61,8 +61,8 @@ internal static partial class EditorPluginBootstrap
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
-                context: new EditorSessionContext(_startupWake, _startupSession),
-                onWrite: NotifyManagedWrite
+                NotifyManagedWrite,
+                context: new EditorSessionContext(_startupWake, _startupSession)
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
@@ -88,7 +88,7 @@ internal static partial class EditorPluginBootstrap
 
         /// <summary>The settings pages this session declares and the one Project Settings shows.</summary>
         internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } =
-            new(Array.Empty<SettingsPageEntry>());
+            new(Array.Empty<SettingsPageEntry>(), () => { });
 
         internal EditorToolHost Tools { get; } = new();
 
@@ -373,7 +373,7 @@ internal static partial class EditorPluginBootstrap
                 _windowTypes = Array.Empty<EditorWindowEntry>();
                 _gizmos = Array.Empty<GizmoDrawerEntry>();
                 _settingsPages = Array.Empty<SettingsPageEntry>();
-                SettingsPages = new ManagedEditorSettingsPageHost(_settingsPages);
+                SettingsPages = new ManagedEditorSettingsPageHost(_settingsPages, () => { });
                 _toolEntries = Array.Empty<EditorToolEntry>();
                 _validators = Array.Empty<EditorMenuValidatorEntry>();
                 _windowShortcuts = Array.Empty<EditorShortcutEntry>();
@@ -541,8 +541,8 @@ internal static partial class EditorPluginBootstrap
         /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>
         internal void Present(
             IReadOnlyDictionary<string, ulong> canvases,
-            IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
-            IReadOnlyDictionary<string, ulong>? instances = null
+            IReadOnlyDictionary<string, WireUIEvent[]>? events,
+            IReadOnlyDictionary<string, ulong> instances
         )
         {
             _host.Windows.Present(canvases, events, instances);

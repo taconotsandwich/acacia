@@ -55,7 +55,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         "light-bulb",
     };
 
-    private readonly Action? _onWrite;
+    private readonly Action _onWrite;
     private readonly Dictionary<string, CommandRegistration> _commands = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MenuItemDescriptor> _menuItemsByPath = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ShortcutBinding> _shortcutsByCommand = new(StringComparer.Ordinal);
@@ -70,7 +70,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         StringComparer.Ordinal
     );
 
-    internal ManagedEditorDeclarationHost(Action? onWrite = null) => _onWrite = onWrite;
+    internal ManagedEditorDeclarationHost(Action onWrite) =>
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -130,7 +131,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("command", descriptor.Id);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private EditorHostResponse ExecuteCommand(EditorHostRequest request)
@@ -197,7 +198,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("menu item", descriptor.Path);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
@@ -229,7 +230,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
         _shortcutsByCommand[shortcut.CommandId] = shortcut;
         _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
@@ -244,7 +245,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("node creation entry", descriptor.Id);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private IReadOnlyList<NodeCreationDescriptor> CreateEntries() =>
@@ -262,7 +263,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("editor tool", descriptor.Id);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private IReadOnlyList<EditorToolDescriptor> Tools() =>
@@ -278,7 +279,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("asset action", descriptor.Id);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
@@ -317,7 +318,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             throw Duplicate("asset preview provider", descriptor.Id);
         }
 
-        _onWrite?.Invoke();
+        _onWrite();
     }
 
     internal AssetPreviewProvider? PreviewProvider(string id) =>

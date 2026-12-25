@@ -14,7 +14,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorWindow_CreateGui_LoadsTheDocumentItsOpenWindowPresents()
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
+        var host = new NativeEditorHost(transport, () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
@@ -37,7 +37,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorGui_RequestRepaint_CountsForItsOpenWindowInTheManagedHost()
     {
         var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
+        var host = new NativeEditorHost(transport, () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
@@ -59,7 +59,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorGui_Actions_ReachTheHandlersOfTheirAuthoredIdInOrder()
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
@@ -78,7 +78,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorGui_Load_AcceptsOnlyProjectRelativeDocuments()
     {
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
 
         foreach (
             var path in new[]
@@ -108,7 +108,7 @@ public sealed partial class EditorApiSurfaceTests
     [InlineData("package://acacia-tilemap3d/Editor/Palette.html")]
     public void EditorGui_Load_PresentsEmbeddedPackageDocuments(string document)
     {
-        var host = new NativeEditorHost(new RecordingTransport());
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             RegisterGuiWindow();
@@ -131,7 +131,7 @@ public sealed partial class EditorApiSurfaceTests
     [InlineData("package://acacia-terrain/Editor\\Point.html")]
     public void EditorGui_Load_RejectsInvalidPackagePathsWithoutReplacingTheDocument(string document)
     {
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         gui.Load("Editor/Palette.html");
 
         Assert.Throws<ArgumentException>(() => gui.Load(document));
@@ -302,7 +302,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         const ulong canvas1 = (1UL << 32) | 1UL;
         const ulong canvas2 = (1UL << 32) | 2UL;
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         var session = new EditorSurfaceSession(gui);
         session.PresentAndDispatch(canvas1, events: null, "test", () => true, documentInstance: 10);
         var first = gui.Document;
@@ -321,7 +321,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorDocument_Mounted_FiresOncePerDocumentAndSkipsInstanceZero()
     {
         const ulong canvas = (1UL << 32) | 1UL;
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         var session = new EditorSurfaceSession(gui);
         var mounted = new List<EditorDocument>();
         gui.Mounted += mounted.Add;
@@ -335,6 +335,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Single(mounted);
         Assert.True(gui.IsMounted);
         var first = gui.Document;
+        Assert.True(first.IsMounted);
         Assert.Same(mounted[0], first);
         Assert.Equal(new UIDocumentInstanceId(10), first.DocumentInstance);
         var element = new EditorElement(first, new Element(new Entity(canvas), new Entity((1UL << 32) | 5UL)));
@@ -361,6 +362,61 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(new UIDocumentInstanceId(11), second.DocumentInstance);
         var error = Assert.Throws<InvalidOperationException>(() => second.GetElement(default));
         Assert.Contains("remounted", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EditorGui_IsMounted_AgreesWithDocument_WhenSurfaceUnmounts()
+    {
+        const ulong canvas = (1UL << 32) | 3UL;
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            RegisterGuiWindow();
+            EditorWindows.Open<GuiWindow>();
+            var gui = GuiWindow.Last!.Gui!;
+            Assert.False(gui.IsMounted);
+
+            host.Windows.Present(
+                new Dictionary<string, ulong> { [GuiWindowId] = canvas },
+                events: null,
+                new Dictionary<string, ulong> { [canvas.ToString()] = 10 }
+            );
+            var doc = gui.Document;
+            Assert.True(gui.IsMounted);
+            Assert.True(doc.IsMounted);
+
+            host.Windows.Present(
+                new Dictionary<string, ulong>(),
+                events: null,
+                new Dictionary<string, ulong>()
+            );
+            Assert.False(gui.IsMounted);
+            Assert.False(doc.IsMounted);
+            Assert.Throws<InvalidOperationException>(() => _ = gui.Document);
+            var error = Assert.Throws<InvalidOperationException>(() => doc.GetElement(default));
+            Assert.Contains("remounted", error.Message, StringComparison.OrdinalIgnoreCase);
+            EditorWindowRegistry.Close(GuiWindowId);
+        }
+    }
+
+    [Fact]
+    public void PresentPayloads_RefuseMissingDocumentInstances()
+    {
+        Assert.Throws<System.Text.Json.JsonException>(() =>
+            EditorPluginBootstrap.DecodePresentWindows("""{"canvases":{"w":1}}""")
+        );
+        Assert.Throws<ArgumentException>(() =>
+            EditorPluginBootstrap.DecodePresentWindows("""{"canvases":{"w":1},"instances":null}""")
+        );
+        Assert.Throws<System.Text.Json.JsonException>(() =>
+            EditorPluginBootstrap.DecodePresentOverlays("""{"canvases":{"world":{"o":1}}}""")
+        );
+        Assert.Throws<ArgumentException>(() =>
+            EditorPluginBootstrap.DecodePresentOverlays("""{"canvases":{"world":{"o":1}},"instances":null}""")
+        );
+        Assert.Throws<System.Text.Json.JsonException>(() =>
+            EditorPluginBootstrap.DecodePresentSettingsPage("""{"instance":1,"canvas":2}""")
+        );
     }
 
     private static void AssertRemounted(EditorDocument doc, EditorElement element)

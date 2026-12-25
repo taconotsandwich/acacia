@@ -10,7 +10,7 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorSettingsPageHost
 {
-    private readonly Action? _onWrite;
+    private readonly Action _onWrite;
     private readonly Dictionary<string, Func<SettingsPage>> _factories = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SettingsPage> _pages = new(StringComparer.Ordinal);
     private ShownPage? _shown;
@@ -18,9 +18,9 @@ internal sealed class ManagedEditorSettingsPageHost
     /// <summary>
     /// The pages of <paramref name="entries"/>; the first one declared under a path is the one shown.
     /// </summary>
-    internal ManagedEditorSettingsPageHost(IEnumerable<SettingsPageEntry> entries, Action? onWrite = null)
+    internal ManagedEditorSettingsPageHost(IEnumerable<SettingsPageEntry> entries, Action onWrite)
     {
-        _onWrite = onWrite;
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         foreach (var entry in entries)
         {
             _factories.TryAdd(entry.Descriptor.Path, entry.Create);
@@ -78,11 +78,22 @@ internal sealed class ManagedEditorSettingsPageHost
     internal void Present(
         ulong instance,
         ulong canvas,
-        IReadOnlyList<WireUIEvent>? events = null,
-        ulong documentInstance = 0
+        IReadOnlyList<WireUIEvent>? events,
+        ulong documentInstance
     )
     {
-        if (_shown is not { } entry || entry.Instance != instance)
+        if (_shown is not { } entry)
+        {
+            return;
+        }
+
+        if (instance == 0)
+        {
+            entry.Session.Unmount();
+            return;
+        }
+
+        if (entry.Instance != instance)
         {
             return;
         }
@@ -154,7 +165,7 @@ internal sealed class ManagedEditorSettingsPageHost
 
     private sealed class ShownPage
     {
-        public ShownPage(string path, SettingsPage page, Action? onWrite)
+        public ShownPage(string path, SettingsPage page, Action onWrite)
         {
             Path = path;
             Page = page;
@@ -163,7 +174,7 @@ internal sealed class ManagedEditorSettingsPageHost
                     () =>
                     {
                         Repaints++;
-                        onWrite?.Invoke();
+                        onWrite();
                     },
                     onWrite
                 )
