@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 #[cfg(feature = "compute")]
 use crate::api::Buffer;
 use crate::device::GpuDevice;
-use crate::render_texture::RenderTexture;
+use crate::render_texture::RenderTextureEntry;
 
 use super::TextureCopy;
 use super::registry::{ReadbackEntry, ReadbackStatus, poll_pending_request};
@@ -28,7 +28,7 @@ impl GpuReadbackRequest {
     /// A readback of `source`'s color texture, or `None` when `source` has
     /// no GPU backing texture, has zero dimensions, uses MSAA
     /// (`sample_count != 1`), or cannot submit the copy.
-    pub(crate) fn of_render_texture(source: &RenderTexture) -> Option<Self> {
+    pub(crate) fn of_render_texture(source: &RenderTextureEntry) -> Option<Self> {
         if source.width == 0
             || source.height == 0
             || source.state.sample_count != 1

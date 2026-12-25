@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool,
+    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool,
     TextureStore,
 };
 use acacia_render::{
@@ -64,7 +64,7 @@ struct ScenePipeline(Arc<GpuPipeline>);
 impl Resource for ScenePipeline {}
 
 struct CaptureTarget {
-    handle: Handle<RenderTexture>,
+    handle: Handle<RenderTextureEntry>,
     texture: GpuTextureId,
     viewport: CameraViewport,
 }

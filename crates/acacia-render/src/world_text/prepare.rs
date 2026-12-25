@@ -171,7 +171,7 @@ fn world_text_raster_scale(world: &World, entity: Entity, ppu: f32, world_size: 
     let (width, height) = match view.target_texture {
         Some(bits) => {
             let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
-            let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> = acacia_rhi::Handle::from_bits(bits)?;
+            let handle: acacia_rhi::Handle<acacia_gpu::RenderTextureEntry> = acacia_rhi::Handle::from_bits(bits)?;
             let target = targets.get(handle)?;
             (target.width, target.height)
         }

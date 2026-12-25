@@ -224,7 +224,7 @@ fn camera_target_format(world: &World) -> Option<acacia_rhi::TextureFormat> {
     let bits = world
         .get_resource::<acacia_render::CurrentRenderCamera>()?
         .target_texture?;
-    let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> =
+    let handle: acacia_rhi::Handle<acacia_gpu::RenderTextureEntry> =
         acacia_rhi::Handle::from_bits(bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
     let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
     targets

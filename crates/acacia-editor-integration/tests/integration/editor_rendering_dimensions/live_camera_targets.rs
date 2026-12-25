@@ -5,7 +5,7 @@ use acacia_editor_runtime::{
     RuntimePlayBackend,
     test_support::{enter_with, two_root_world, write_test_manifest},
 };
-use acacia_gpu::{RenderTexture, RenderTextureRegistry};
+use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeData, file::SerializedReferenceTable};
 use acacia_render::render_texture_asset::RenderTextureAsset;
@@ -87,7 +87,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
             } else {
                 assert_ne!(bits, 0);
                 // The handle came from this world's render texture registry.
-                let target: acacia_rhi::Handle<RenderTexture> = acacia_rhi::Handle::from_bits(bits).unwrap();
+                let target: acacia_rhi::Handle<RenderTextureEntry> = acacia_rhi::Handle::from_bits(bits).unwrap();
                 let registry = world.resource::<RenderTextureRegistry>();
                 let target = registry.get(target).unwrap();
                 assert_eq!((target.width, target.height), (96, 64));

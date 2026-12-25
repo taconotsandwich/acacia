@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace` and the presentation mode for a window's `PresentMode`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
-| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureError`), and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
+| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`); internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer`, `dropped_handles` | With `compute`: `ComputeShaderRegistry` (parameter writes, `check_kernel`, `load_package`), `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`; `request_readback` into a `GpuReadbackRequest`), and the `DroppedHandles` list of each; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (`groups` checks fixed counts; or indirect), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`), `request_render_texture_readback`, and RHI/u8/depth/storage format conversions |
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `GpuPlugin` (`try_build`, `insert_device`), `GpuComputePlugin`, `GpuDevice::new_with_config`.
-- `script`: opt-in script surface (`RuntimeTexture`, `RenderTexture`, `TextureFormat`, `TextureFilterMode`, `ComputeBufferType`, `GpuReadbackRequest`).
+- `script`: opt-in script surface (`TextureFormat`, `TextureFilterMode`, `ComputeBufferType`, `GpuReadbackRequest`).

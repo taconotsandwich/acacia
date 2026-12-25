@@ -178,7 +178,7 @@ impl StorageDispatch {
     }
 
     /// Binds a new 4x4 render texture of `format` to `name`.
-    fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RenderTexture> {
+    fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RenderTextureEntry> {
         let texture = self.render_textures.create(4, 4, format).unwrap();
         assert!(
             self.shaders
@@ -208,7 +208,7 @@ impl StorageDispatch {
         execute_compute_dispatches(&mut queue, &mut self.shaders, &mut self.compute_buffers, &mut context)
     }
 
-    fn color_texture(&self, texture: Handle<crate::RenderTexture>) -> Option<crate::GpuTextureId> {
+    fn color_texture(&self, texture: Handle<crate::RenderTextureEntry>) -> Option<crate::GpuTextureId> {
         crate::engine::RenderTextureState::of(self.render_textures.get(texture).unwrap()).color_texture
     }
 

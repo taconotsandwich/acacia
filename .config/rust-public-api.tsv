@@ -4868,14 +4868,6 @@ acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	SquareOutline	unit	script
 acacia-gpu	Acacia.Engine	enum	ComputeBufferType			script
 acacia-gpu	Acacia.Engine	enum	TextureFilterMode			script
 acacia-gpu	Acacia.Engine	enum	TextureFormat			script
-acacia-gpu	Acacia.Engine	field	RenderTexture	format		script
-acacia-gpu	Acacia.Engine	field	RenderTexture	height		script
-acacia-gpu	Acacia.Engine	field	RenderTexture	width		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	filter_mode		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	format		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	height		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	width		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self	script
@@ -4884,8 +4876,6 @@ acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
 acacia-gpu	Acacia.Engine	struct	GpuReadbackRequest			script
-acacia-gpu	Acacia.Engine	struct	RenderTexture			script
-acacia-gpu	Acacia.Engine	struct	RuntimeTexture			script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Default	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	IndirectArguments	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Raw	unit	script

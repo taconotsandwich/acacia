@@ -171,7 +171,7 @@ fn handle_bits_roundtrip() {
         .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
         .unwrap();
     let bits = h.value();
-    let h2: Handle<RuntimeTexture> = Handle::from_bits(bits).unwrap();
+    let h2: Handle<RuntimeTextureEntry> = Handle::from_bits(bits).unwrap();
     assert!(reg.get(h2).is_some());
 }
 

@@ -2,7 +2,7 @@ use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use acacia_gpu::readback::{ReadbackEntry, ReadbackRegistry};
-use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
+use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -330,7 +330,8 @@ pub extern "C" fn acacia_readback_request_texture(
         }
 
         match with_world_mut(|world| {
-            let rt_h: Handle<RenderTexture> = Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
+            let rt_h: Handle<RenderTextureEntry> =
+                Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
             let (bpp, byte_length) = {
                 let Some(rt_reg) = world.get_resource::<RenderTextureRegistry>() else {
                     set_last_error("GPU texture readback requires RenderTextureRegistry resource");

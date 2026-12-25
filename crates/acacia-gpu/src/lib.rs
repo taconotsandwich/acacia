@@ -81,9 +81,9 @@ pub use readback::{
     GpuReadbackRequest, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus, read_exchange_nv12,
     read_texture_rgba8, read_texture_rgba8_into,
 };
-pub use render_texture::{RenderTexture, RenderTextureRegistry, RenderTextureTarget};
+pub use render_texture::{RenderTextureEntry, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
-pub use runtime_texture::{RuntimeTexture, RuntimeTextureRegistry, TextureFilterMode};
+pub use runtime_texture::{RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureRegistry, TextureFilterMode};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
     BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure,

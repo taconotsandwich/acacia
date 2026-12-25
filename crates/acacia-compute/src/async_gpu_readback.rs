@@ -1,5 +1,5 @@
 use acacia_gpu::engine::request_render_texture_readback;
-use acacia_gpu::{BufferStore, ComputeBufferRegistry, GpuDevice, GpuReadbackRequest, RenderTexture};
+use acacia_gpu::{BufferStore, ComputeBufferRegistry, GpuDevice, GpuReadbackRequest, RenderTextureEntry};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -53,7 +53,7 @@ impl AsyncGpuReadback {
     /// Request a readback of `source`'s color texture. `None` when `source`
     /// has no GPU backing texture, has zero dimensions, uses MSAA, or cannot
     /// submit the copy.
-    pub fn request_texture(source: &RenderTexture) -> Option<GpuReadbackRequest> {
+    pub fn request_texture(source: &RenderTextureEntry) -> Option<GpuReadbackRequest> {
         request_render_texture_readback(source)
     }
 }

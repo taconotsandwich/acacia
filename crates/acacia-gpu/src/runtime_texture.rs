@@ -20,8 +20,8 @@ pub enum TextureFilterMode {
     Trilinear = 2,
 }
 
-/// A CPU-side runtime texture with an optional GPU backing texture.
-pub struct RuntimeTexture {
+/// A CPU-side runtime texture entry with an optional GPU backing texture.
+pub struct RuntimeTextureEntry {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -51,7 +51,7 @@ pub enum RuntimeTextureError {
 
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
 pub struct RuntimeTextureRegistry {
-    textures: SlotMap<RuntimeTexture>,
+    textures: SlotMap<RuntimeTextureEntry>,
 }
 
 impl Resource for RuntimeTextureRegistry {}
@@ -77,7 +77,7 @@ impl RuntimeTextureRegistry {
         height: u32,
         format: TextureFormat,
         limits: &GraphicsLimits,
-    ) -> Result<Handle<RuntimeTexture>, RuntimeTextureError> {
+    ) -> Result<Handle<RuntimeTextureEntry>, RuntimeTextureError> {
         if width == 0 || height == 0 {
             return Err(RuntimeTextureError::ZeroSize { width, height });
         }
@@ -97,7 +97,7 @@ impl RuntimeTextureRegistry {
             .try_reserve_exact(bytes)
             .map_err(|_| RuntimeTextureError::Allocation { width, height, bytes })?;
         cpu_buffer.resize(bytes, 0);
-        let tex = RuntimeTexture {
+        let tex = RuntimeTextureEntry {
             width,
             height,
             format,
@@ -116,7 +116,7 @@ impl RuntimeTextureRegistry {
     ///
     /// Returns `false` for GPU-backed textures. Use
     /// [`Self::destroy_with_gpu_texture`] when a `TextureStore` is available.
-    pub fn destroy(&mut self, handle: Handle<RuntimeTexture>) -> bool {
+    pub fn destroy(&mut self, handle: Handle<RuntimeTextureEntry>) -> bool {
         let Ok(texture) = self.textures.get(handle) else {
             return false;
         };
@@ -127,7 +127,11 @@ impl RuntimeTextureRegistry {
     }
 
     /// Destroy a runtime texture and its GPU backing texture, if any.
-    pub fn destroy_with_gpu_texture(&mut self, handle: Handle<RuntimeTexture>, textures: &mut TextureStore) -> bool {
+    pub fn destroy_with_gpu_texture(
+        &mut self,
+        handle: Handle<RuntimeTextureEntry>,
+        textures: &mut TextureStore,
+    ) -> bool {
         let Ok(texture) = self.textures.remove(handle) else {
             return false;
         };
@@ -138,12 +142,12 @@ impl RuntimeTextureRegistry {
     }
 
     /// Get an immutable reference to a runtime texture.
-    pub fn get(&self, handle: Handle<RuntimeTexture>) -> Option<&RuntimeTexture> {
+    pub fn get(&self, handle: Handle<RuntimeTextureEntry>) -> Option<&RuntimeTextureEntry> {
         self.textures.get(handle).ok()
     }
 
     /// Get a mutable reference to a runtime texture.
-    pub fn get_mut(&mut self, handle: Handle<RuntimeTexture>) -> Option<&mut RuntimeTexture> {
+    pub fn get_mut(&mut self, handle: Handle<RuntimeTextureEntry>) -> Option<&mut RuntimeTextureEntry> {
         self.textures.get_mut(handle).ok()
     }
 
@@ -153,7 +157,7 @@ impl RuntimeTextureRegistry {
     #[allow(clippy::too_many_arguments)]
     pub fn set_pixel(
         &mut self,
-        handle: Handle<RuntimeTexture>,
+        handle: Handle<RuntimeTextureEntry>,
         x: u32,
         y: u32,
         r: f32,
@@ -179,7 +183,7 @@ impl RuntimeTextureRegistry {
 
     /// Get a single pixel from the CPU buffer. Returns `None` if the handle is
     /// invalid or coordinates are out of bounds.
-    pub fn get_pixel(&self, handle: Handle<RuntimeTexture>, x: u32, y: u32) -> Option<[f32; 4]> {
+    pub fn get_pixel(&self, handle: Handle<RuntimeTextureEntry>, x: u32, y: u32) -> Option<[f32; 4]> {
         let tex = self.textures.get(handle).ok()?;
         if x >= tex.width || y >= tex.height || !tex.format.supports_runtime_texture() {
             return None;
@@ -191,7 +195,7 @@ impl RuntimeTextureRegistry {
 
     /// Replace the entire CPU buffer with raw pixel data. The data length must
     /// match `width * height * bytes_per_pixel`.
-    pub fn set_pixels(&mut self, handle: Handle<RuntimeTexture>, data: &[u8]) -> bool {
+    pub fn set_pixels(&mut self, handle: Handle<RuntimeTextureEntry>, data: &[u8]) -> bool {
         let tex = match self.textures.get_mut(handle) {
             Ok(t) => t,
             Err(_) => return false,
@@ -206,7 +210,7 @@ impl RuntimeTextureRegistry {
     }
 
     /// Get a reference to the raw CPU pixel buffer.
-    pub fn get_pixels(&self, handle: Handle<RuntimeTexture>) -> Option<&[u8]> {
+    pub fn get_pixels(&self, handle: Handle<RuntimeTextureEntry>) -> Option<&[u8]> {
         let tex = self.textures.get(handle).ok()?;
         Some(&tex.state.cpu_buffer)
     }
@@ -217,7 +221,7 @@ impl RuntimeTextureRegistry {
     /// device can undercut, and the store panics on a size it refuses.
     pub fn ensure_gpu_texture(
         &mut self,
-        handle: Handle<RuntimeTexture>,
+        handle: Handle<RuntimeTextureEntry>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
     ) -> Option<GpuTextureId> {

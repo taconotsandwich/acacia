@@ -7,11 +7,11 @@ use acacia_rhi::TextureFormat as RhiTextureFormat;
 use crate::compute_buffer::ComputeBufferType;
 use crate::handle::GpuTextureId;
 use crate::readback::GpuReadbackRequest;
-use crate::render_texture::RenderTexture;
-use crate::runtime_texture::{RuntimeTexture, TextureFilterMode};
+use crate::render_texture::RenderTextureEntry;
+use crate::runtime_texture::{RuntimeTextureEntry, TextureFilterMode};
 use crate::texture_format::TextureFormat;
 
-/// Engine-only backing state for a [`RenderTexture`].
+/// Engine-only backing state for a [`RenderTextureEntry`].
 pub struct RenderTextureState {
     pub sample_count: u32,
     pub color_texture: Option<GpuTextureId>,
@@ -20,11 +20,11 @@ pub struct RenderTextureState {
 }
 
 impl RenderTextureState {
-    pub fn of(texture: &RenderTexture) -> &Self {
+    pub fn of(texture: &RenderTextureEntry) -> &Self {
         &texture.state
     }
 
-    pub fn of_mut(texture: &mut RenderTexture) -> &mut Self {
+    pub fn of_mut(texture: &mut RenderTextureEntry) -> &mut Self {
         &mut texture.state
     }
 }
@@ -33,11 +33,11 @@ impl RenderTextureState {
 /// for the script `AsyncGpuReadback`. `None` when `source` has no GPU
 /// backing texture, has zero dimensions, uses MSAA (`sample_count != 1`), or
 /// cannot submit the copy.
-pub fn request_render_texture_readback(source: &RenderTexture) -> Option<GpuReadbackRequest> {
+pub fn request_render_texture_readback(source: &RenderTextureEntry) -> Option<GpuReadbackRequest> {
     GpuReadbackRequest::of_render_texture(source)
 }
 
-/// Engine-only CPU/GPU backing state for a [`RuntimeTexture`].
+/// Engine-only CPU/GPU backing state for a [`RuntimeTextureEntry`].
 pub struct RuntimeTextureState {
     pub cpu_buffer: Vec<u8>,
     pub gpu_dirty: bool,
@@ -45,11 +45,11 @@ pub struct RuntimeTextureState {
 }
 
 impl RuntimeTextureState {
-    pub fn of(texture: &RuntimeTexture) -> &Self {
+    pub fn of(texture: &RuntimeTextureEntry) -> &Self {
         &texture.state
     }
 
-    pub fn of_mut(texture: &mut RuntimeTexture) -> &mut Self {
+    pub fn of_mut(texture: &mut RuntimeTextureEntry) -> &mut Self {
         &mut texture.state
     }
 }

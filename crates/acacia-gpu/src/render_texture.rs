@@ -12,8 +12,8 @@ use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
-/// A render target texture for offscreen rendering.
-pub struct RenderTexture {
+/// A render target texture entry for offscreen rendering.
+pub struct RenderTextureEntry {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -32,7 +32,7 @@ pub struct RenderTextureTarget {
 
 /// Registry for render textures, backed by a generational slot map.
 pub struct RenderTextureRegistry {
-    targets: SlotMap<RenderTexture>,
+    targets: SlotMap<RenderTextureEntry>,
 }
 
 impl Resource for RenderTextureRegistry {}
@@ -47,7 +47,7 @@ impl RenderTextureRegistry {
     /// Create a new render texture. Returns `None` if width or height is zero,
     /// a side is past [`GraphicsLimits::default`], which every device holds,
     /// or the format is not supported for render textures.
-    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTexture>> {
+    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTextureEntry>> {
         self.insert(
             width,
             height,
@@ -57,11 +57,17 @@ impl RenderTextureRegistry {
     }
 
     /// Create a render texture whose sides are at most `limit` texels.
-    fn insert(&mut self, width: u32, height: u32, format: TextureFormat, limit: u32) -> Option<Handle<RenderTexture>> {
+    fn insert(
+        &mut self,
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+        limit: u32,
+    ) -> Option<Handle<RenderTextureEntry>> {
         if width == 0 || height == 0 || width > limit || height > limit || !format.supports_render_texture() {
             return None;
         }
-        let rt = RenderTexture {
+        let rt = RenderTextureEntry {
             width,
             height,
             format,
@@ -85,7 +91,7 @@ impl RenderTextureRegistry {
         format: TextureFormat,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<Handle<RenderTexture>> {
+    ) -> Option<Handle<RenderTextureEntry>> {
         let handle = self.insert(width, height, format, gpu.limits().max_texture_dimension_2d)?;
         if self.ensure_gpu_target(handle, gpu, textures).is_none() {
             let _ = self.targets.remove(handle);
@@ -98,7 +104,7 @@ impl RenderTextureRegistry {
     ///
     /// Returns `false` for GPU-backed render textures. Use
     /// [`Self::destroy_with_gpu_textures`] when a `TextureStore` is available.
-    pub fn destroy(&mut self, handle: Handle<RenderTexture>) -> bool {
+    pub fn destroy(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
         let Ok(rt) = self.targets.get(handle) else {
             return false;
         };
@@ -109,7 +115,11 @@ impl RenderTextureRegistry {
     }
 
     /// Destroy a render texture and its GPU backing textures, if any.
-    pub fn destroy_with_gpu_textures(&mut self, handle: Handle<RenderTexture>, textures: &mut TextureStore) -> bool {
+    pub fn destroy_with_gpu_textures(
+        &mut self,
+        handle: Handle<RenderTextureEntry>,
+        textures: &mut TextureStore,
+    ) -> bool {
         let Ok(rt) = self.targets.remove(handle) else {
             return false;
         };
@@ -127,7 +137,7 @@ impl RenderTextureRegistry {
     /// it refuses.
     pub fn ensure_gpu_target(
         &mut self,
-        handle: Handle<RenderTexture>,
+        handle: Handle<RenderTextureEntry>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
     ) -> Option<RenderTextureTarget> {
@@ -183,13 +193,13 @@ impl RenderTextureRegistry {
     }
 
     /// Get an immutable reference to a render texture.
-    pub fn get(&self, handle: Handle<RenderTexture>) -> Option<&RenderTexture> {
+    pub fn get(&self, handle: Handle<RenderTextureEntry>) -> Option<&RenderTextureEntry> {
         self.targets.get(handle).ok()
     }
 
     /// Get a mutable reference to a render texture.
     #[allow(dead_code)]
-    pub fn get_mut(&mut self, handle: Handle<RenderTexture>) -> Option<&mut RenderTexture> {
+    pub fn get_mut(&mut self, handle: Handle<RenderTextureEntry>) -> Option<&mut RenderTextureEntry> {
         self.targets.get_mut(handle).ok()
     }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RenderTexture,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RenderTextureEntry,
     RenderTextureRegistry, SamplerCache, TexturePool, TextureStore,
 };
 
@@ -967,7 +967,7 @@ fn resolve_output_target(
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let handle: acacia_rhi::Handle<RenderTexture> =
+    let handle: acacia_rhi::Handle<RenderTextureEntry> =
         acacia_rhi::Handle::from_bits(handle_bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
     let target = render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
     if target.is_none() {
