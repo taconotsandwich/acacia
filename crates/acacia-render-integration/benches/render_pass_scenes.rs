@@ -58,7 +58,7 @@ pub(crate) const HEIGHT: u32 = 1080;
 pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
 
 /// The front of the wall the lit scenes look at.
-const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
+pub(crate) const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The library the scenes draw with, compiled once per process.
 const REGISTRIES: [CrateRegistry; 10] = [
@@ -147,7 +147,7 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
     entity
 }
 
-fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTransform3D) {
+pub(crate) fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTransform3D) {
     let material = add_material(app, material);
     spawn_mesh(app, loaded(cube_mesh()), material, transform);
 }
@@ -207,12 +207,12 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     (app, camera)
 }
 
-fn white() -> PbrMaterial {
+pub(crate) fn white() -> PbrMaterial {
     PbrMaterial::default().with_base_color(acacia_core::Color::WHITE)
 }
 
 /// [`base_app`] looking at the white wall's [`FACE`] from 12 units in front.
-fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     let (mut app, camera) = base_app(gpu, target);
     spawn_box(
         &mut app,

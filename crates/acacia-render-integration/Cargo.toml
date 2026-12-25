@@ -27,6 +27,42 @@ required-features = [
     "acacia-cloth",
 ]
 
+[[bench]]
+name = "frame_cpu"
+path = "benches/frame_cpu.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
+name = "lighting_costs"
+path = "benches/lighting_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
+name = "post_effects"
+path = "benches/post_effects.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
 [[example]]
 name = "game_frame"
 path = "examples/game_frame.rs"
@@ -277,6 +313,7 @@ wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-node = { path = "../acacia-node", default-features = false }
 criterion.workspace = true
 
 [lints]

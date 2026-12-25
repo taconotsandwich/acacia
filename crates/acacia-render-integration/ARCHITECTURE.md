@@ -14,6 +14,10 @@ and shader scene integration suites.
   scenes, package shader corpus coverage, Metal shader library generation, and
   shader variant selection, and host the combined render-pass GPU/CPU benchmark
   (`render_pass_costs`).
+- Measure what each post-processing effect costs the GPU (`post_effects`).
+- Measure what lights, their shadow maps, probes and the sky cost the GPU
+  (`lighting_costs`).
+- Count what the CPU does to prepare lights and draw objects (`frame_cpu`).
 - Measure whole frames of an offscreen player (`game_frame`). A player needs a
   baked shader library, and the `*-shader-aot` crates that bake one are out of
   `acacia-runtime`'s package reach.
@@ -49,6 +53,15 @@ and shader scene integration suites.
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
   `acacia-particles3d`, `acacia-tilemap`, `acacia-animation3d`, `acacia-cloth`)
   plus shared scene harness reused by `shader_scenes::render_pass_scenes`.
+- `benches/post_effects.rs`: `post-effects`, the passes of each effect and the
+  whole frame without and with the usual ones. `benches/frame_room.rs` is the
+  room it draws and the check of its picture, `benches/frame_device.rs` its
+  device and `prepare` step.
+- `benches/lighting_costs.rs`: `lighting-costs`, the lighting of the same room
+  by point and spot lights, probe volumes, reflection probes and the sky.
+- `benches/frame_cpu.rs`: `render3d-frame-cpu`, the instructions of
+  `prepare_lights` and of whole frames of objects that share a material or
+  override it.
 - `examples/game_frame.rs`, `examples/game_frame/worlds.rs`: `game-frame`
   benchmark (`game-frame` feature) and the worlds it draws through
   `acacia_runtime::PlayerComposition`. It includes `package_shaders.rs` by
@@ -68,6 +81,9 @@ and shader scene integration suites.
 - `tests/integration/shader_scenes/render_pass_scenes.rs` and
   `benches/render_pass_costs.rs` share the single scene harness at
   `benches/render_pass_scenes.rs` (including `particle_scene`).
+- A benchmark of `frame_room` compares its picture with the same frame without
+  what it times before it reports a time: a pass can be in the frame and draw
+  nothing.
 
 ## Dependencies
 
@@ -76,7 +92,8 @@ and shader scene integration suites.
 - All engine-package domain and `*-shader-aot` crates are optional
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
-  `benches/render_pass_costs.rs` and `examples/game_frame.rs`.
+  the benchmarks and `examples/game_frame.rs`, and `acacia-node` for the scene
+  nodes `lighting_costs` bakes probes for.
 - The `game-frame` and `acacia-compute` features turn on `acacia-runtime`,
   without its defaults; `game-frame` alone turns on `acacia-profiler`.
 
@@ -94,7 +111,7 @@ and shader scene integration suites.
   `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
   runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.
 - `formal.reachability.benchmark-workloads` (`.config/just/verify/formal.just`)
-  type-checks `benches/render_pass_costs.rs` and `examples/game_frame.rs` under
+  type-checks the benchmarks and `examples/game_frame.rs` under
   `--all-features`.
 - Individual feature slices run via
   `cargo test --locked -p acacia-render-integration --test integration --features ...`
@@ -104,4 +121,6 @@ and shader scene integration suites.
 
 - Integration harness: `tests/integration/main.rs`.
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
-  `benchmarks.toml`) and `examples/game_frame.rs` (`game-frame`).
+  `benchmarks.toml`), `benches/post_effects.rs` (`post-effects`),
+  `benches/lighting_costs.rs` (`lighting-costs`), `benches/frame_cpu.rs`
+  (`render3d-frame-cpu`) and `examples/game_frame.rs` (`game-frame`).
