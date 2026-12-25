@@ -350,9 +350,9 @@ fn a_reload_cuts_off_a_menu_item_that_never_settles_and_names_it_in_the_console(
     let reports: Vec<_> = session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.source == "editor extensions")
-        .map(|entry| (entry.level, entry.message))
+        .map(|entry| (entry.level, entry.message.clone()))
         .collect();
     let [(level, message)] = reports.as_slice() else {
         panic!("one cut-off report, not {reports:?}");

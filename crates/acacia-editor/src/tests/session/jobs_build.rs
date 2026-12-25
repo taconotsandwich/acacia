@@ -198,13 +198,13 @@ fn broken_descriptor_report_is_emitted_once_across_rebuilds() {
     let messages = session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| {
             entry.source == "scripting"
                 && entry.level == crate::state::ConsoleLevel::Error
                 && entry.message.contains("descriptor_manifest.json")
         })
-        .map(|entry| entry.message)
+        .map(|entry| entry.message.clone())
         .collect::<Vec<_>>();
     assert_eq!(messages.len(), 1);
     assert!(messages[0].contains(reason));

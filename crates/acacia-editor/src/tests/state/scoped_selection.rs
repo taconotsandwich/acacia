@@ -29,8 +29,9 @@ fn open_scopes_forget_runtime_selections_without_losing_their_edits() {
     let warnings = state
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.message.contains("no longer exists"))
+        .cloned()
         .collect::<Vec<_>>();
     assert!(warnings.is_empty(), "{warnings:?}");
 }

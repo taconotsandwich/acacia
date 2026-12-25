@@ -235,7 +235,7 @@ fn creating_a_graph_from_a_template_is_one_undo_step() {
         session
             .snapshot()
             .console_entries
-            .into_iter()
+            .iter()
             .filter(|entry| entry.level != acacia_editor::state::ConsoleLevel::Info)
             .count()
     };

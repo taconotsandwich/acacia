@@ -206,7 +206,7 @@ fn an_import_built_on_a_publish_the_history_does_not_know_records_no_step() {
         .borrow()
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .any(|entry| entry.level == ConsoleLevel::Warn && entry.message.contains("The import left no undo step"));
     assert!(warned, "the console says the import left no undo step");
     fixture.background.shutdown();

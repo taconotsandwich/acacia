@@ -549,8 +549,9 @@ fn selection_history_off_a_runtime_node_is_refused_in_play_and_scrubbed_on_stop(
     let warnings = session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.message.contains("no longer exists"))
+        .cloned()
         .collect::<Vec<_>>();
     assert!(warnings.is_empty(), "{warnings:?}");
 }

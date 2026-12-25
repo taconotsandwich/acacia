@@ -263,8 +263,8 @@ fn console(session: &EditorSession) -> Vec<String> {
     session
         .snapshot()
         .console_entries
-        .into_iter()
-        .map(|entry| entry.message)
+        .iter()
+        .map(|entry| entry.message.clone())
         .collect()
 }
 
