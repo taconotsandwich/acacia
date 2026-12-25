@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use acacia_app::App;
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::ManagedCoreClrRuntimeResource;
+use super::{ManagedCoreClrRuntimeResource, ManagedScriptRetrySnapshot};
 
 pub(crate) struct ManagedWebRuntimeResource;
 
@@ -13,9 +13,41 @@ static MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED: AtomicBool = AtomicBool::new(fals
 static NEXT_MANAGED_PLAY_OWNER: AtomicU64 = AtomicU64::new(1);
 static ACTIVE_MANAGED_PLAY_OWNER: AtomicU64 = AtomicU64::new(0);
 
-pub(crate) struct ManagedPlaySessionOwner(pub(crate) u64);
+/// The play session a world owns.
+pub(crate) struct ManagedPlaySessionOwner {
+    pub(super) id: u64,
+    /// The scripts a failed setup or reload saved, for the teardown that ends
+    /// the live ones to put back. A refused teardown ends none, so they wait
+    /// here until one runs.
+    #[cfg(not(target_arch = "wasm32"))]
+    retry_snapshot: Option<ManagedScriptRetrySnapshot>,
+}
 
 impl acacia_ecs::Resource for ManagedPlaySessionOwner {}
+
+impl ManagedPlaySessionOwner {
+    pub(crate) fn new(id: u64) -> Self {
+        Self {
+            id,
+            #[cfg(not(target_arch = "wasm32"))]
+            retry_snapshot: None,
+        }
+    }
+}
+
+/// Has the next teardown that runs put `snapshot` back once it has ended the
+/// live scripts.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn hold_retry_snapshot(world: &mut acacia_ecs::World, snapshot: &ManagedScriptRetrySnapshot) {
+    if let Some(mut session) = world.get_resource_mut::<ManagedPlaySessionOwner>() {
+        session.retry_snapshot = Some(snapshot.clone());
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn held_retry_snapshot(world: &acacia_ecs::World) -> Option<ManagedScriptRetrySnapshot> {
+    world.get_resource::<ManagedPlaySessionOwner>()?.retry_snapshot.clone()
+}
 
 struct PackagedManagedPlayShutdownRegistered;
 
@@ -55,6 +87,14 @@ pub(crate) fn activate_managed_play_generation(
     scope: &mut acacia_script_cs::ffi::world_ptr::WorldScope,
 ) -> Result<(), BeginGenerationError> {
     invoke_managed_play_begin_generation(scope)?;
+    // A reload that starts a generation has ended the scripts an earlier failure
+    // saved, and carries on with their state.
+    #[cfg(not(target_arch = "wasm32"))]
+    scope.with_mut(|world| {
+        if let Some(mut session) = world.get_resource_mut::<ManagedPlaySessionOwner>() {
+            session.retry_snapshot = None;
+        }
+    });
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
     Ok(())
 }
@@ -91,7 +131,7 @@ pub(in crate::managed_scripts) fn validate_managed_play_owner(
     let owner = world
         .get_resource::<ManagedPlaySessionOwner>()
         .ok_or(ManagedPlayOwnerError::NoSessionOwned)?
-        .0;
+        .id;
     if ACTIVE_MANAGED_PLAY_OWNER.load(Ordering::SeqCst) != owner {
         return Err(ManagedPlayOwnerError::StaleSession);
     }

@@ -57,13 +57,11 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
    author chooses that query, so `inspect.connect` is only a path on the page's own host, never another machine.
 3. Native plugins load before C# scripts: managed startup code can call a
    plugin, and a plugin can refuse to run before any game code starts.
-4. An unplaceable script warns and stays pending; only integrity failures
-   are fatal. `route_pending_scripts` routes Rust then C# (`Unroutable` only
-   when all fail as missing); attach reruns at `PostRender` or
+4. An unplaceable script warns and stays pending; only integrity failures are fatal. `route_pending_scripts`
+   routes Rust then C# (`Unroutable` only when all fail as missing); attach reruns at `PostRender` or
    `end_unrendered_frame`.
-5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the
-   `scripts` directory beside the data directory, else NativeAOT; staged
-   files neither can load fail boot.
+5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the `scripts` directory beside the data
+   directory, else NativeAOT; staged files neither can load fail boot.
 6. CoreCLR starts once per process, and one play session at a time owns it through a `CoreClrPlayLease`
    checked against its thread. Assembly load, reload and shutdown bind the live world through `world_ptr`,
    including shutdown's unregistering of gameplay zone schemas.
@@ -84,7 +82,9 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
 12. Managed play's administrative reset, on every exit and reload path, first removes every managed UI
     listener slot (under `acacia-ui`), then runs the package resets, and only then does C#'s play exit free
     the GC handles it holds: no slot outlives the handle it owns. A host starts managed play in boot order:
-    `load_managed_play`, its world, then `attach_managed_play`.
+    `load_managed_play`, its world, then `attach_managed_play`. A teardown refused before its first step leaves the
+    session and its live scripts as they are, to be tried again. The session holds the scripts that a failed setup
+    or reload saved, and a teardown that runs puts them back as placeholders.
 13. A scene never waits on a data asset: the data store the boot pre-cache fills is its one owner, and no
     loader serves it. The collector in `scene_assets` leaves out references to registered data types.
 14. `build_app` and `boot_web_app` print published launch values as the last end-of-frame system and, for what is

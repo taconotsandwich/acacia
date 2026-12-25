@@ -8,6 +8,11 @@ use super::session::{
     validate_managed_play_owner,
 };
 
+/// Ends the play session `world` owns and returns how many scripts it ended.
+///
+/// A teardown refused before its first step leaves the session and its live
+/// scripts as they are, to be tried again. One that ran leaves no live script,
+/// even when it failed, and puts back the scripts a failed setup or reload saved.
 pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, super::ManagedPlayError> {
     validate_managed_play_owner(world, "tear down managed play").map_err(super::ManagedPlayError::InvalidPlayOwner)?;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world)
@@ -18,6 +23,10 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, sup
         return Err(super::ManagedPlayError::PoisonedTeardownDuringActiveDispatch);
     }
     begin_managed_play_shutdown(world).map_err(super::ManagedPlayError::BeginShutdown)?;
+    // The session keeps its own copy: when the sequence fails the session goes on,
+    // and its next teardown removes these placeholders too.
+    #[cfg(not(target_arch = "wasm32"))]
+    let retry_snapshot = super::session::held_retry_snapshot(world);
     let outcome = if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
         teardown_poisoned_managed_play(world)
     } else {
@@ -42,6 +51,10 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, sup
             },
         )
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(retry_snapshot) = retry_snapshot {
+        retry_snapshot.restore(world);
+    }
     outcome.map_err(super::ManagedPlayError::ShutdownSequence)
 }
 

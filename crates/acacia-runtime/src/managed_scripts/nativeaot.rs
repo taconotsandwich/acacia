@@ -19,7 +19,8 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
         .map_err(|error| format!("failed to validate NativeAOT scripts: {error}"))?;
     let owner = super::play::begin_managed_play_session()
         .map_err(|error| format!("failed to begin NativeAOT managed play session: {error}"))?;
-    app.world.insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    app.world
+        .insert_resource(super::play::ManagedPlaySessionOwner::new(owner));
     super::play::register_packaged_managed_play_shutdown(app);
 
     let play_dispatcher = runtime.play_dispatcher();
