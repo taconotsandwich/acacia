@@ -2729,6 +2729,7 @@ dependencies = [
 name = "acacia-engine-identity"
 version = "0.1.0"
 dependencies = [
+ "acacia-paths",
  "serde",
  "serde_json",
  "tempfile",

@@ -68,7 +68,7 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
 }
 
 #[test]
-fn an_install_carries_its_dotnet_sdk_and_a_tree_has_its_caches_beside_it() {
+fn an_install_carries_its_build_tools_and_a_tree_has_its_caches_beside_it() {
     let app = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
     assert_eq!(
         app.dotnet_toolchain_dir(),
@@ -81,6 +81,7 @@ fn an_install_carries_its_dotnet_sdk_and_a_tree_has_its_caches_beside_it() {
         tree.dotnet_toolchain_dir(),
         Path::new("/A/acacia/application/lib/dotnet-toolchain")
     );
+    assert_eq!(tree.nasm_dir(), Path::new("/A/acacia/application/lib/nasm"));
     assert_eq!(tree.cache_dir(), Some(PathBuf::from("/A/acacia/engine-cache")));
 }
 

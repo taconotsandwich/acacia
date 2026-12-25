@@ -96,6 +96,42 @@ fn invalid_pins_report_the_source_path() {
     }
 }
 
+#[test]
+fn a_build_assembles_with_the_shipped_nasm_unless_another_is_named() {
+    let temp = tempfile::tempdir().unwrap();
+    let shipped = temp.path().join("nasm");
+    let named = |command: &Command| -> Vec<(OsString, Option<OsString>)> {
+        command
+            .get_envs()
+            .map(|(key, value)| (key.into(), value.map(OsString::from)))
+            .collect()
+    };
+
+    // An install for another processor has no such file.
+    for absent in [None, Some(shipped.clone())] {
+        let mut command = Command::new("cargo");
+        use_nasm_with_environment(&mut command, absent, false);
+        assert_eq!(named(&command), []);
+    }
+
+    fs::write(&shipped, "").unwrap();
+    let mut command = Command::new("cargo");
+    use_nasm_with_environment(&mut command, Some(shipped.clone()), false);
+    assert_eq!(
+        named(&command),
+        [("NASM".into(), Some(shipped.clone().into_os_string()))]
+    );
+
+    let mut inherited = Command::new("cargo");
+    use_nasm_with_environment(&mut inherited, Some(shipped.clone()), true);
+    assert_eq!(named(&inherited), []);
+
+    let mut own = Command::new("cargo");
+    own.env("NASM", "/own/nasm");
+    use_nasm_with_environment(&mut own, Some(shipped), false);
+    assert_eq!(named(&own), [("NASM".into(), Some("/own/nasm".into()))]);
+}
+
 /// A `bin` directory under `root` holding an empty stand-in for `cargo`.
 fn cargo_bin(root: &Path) -> PathBuf {
     let bin = root.join("bin");

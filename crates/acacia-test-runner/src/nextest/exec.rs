@@ -332,6 +332,7 @@ pub(super) fn nextest_subcommand(
         .current_dir(workspace_root)
         .env("CARGO_TERM_COLOR", "never");
     acacia_engine_identity::toolchain::link_system_libraries(&mut command);
+    acacia_engine_identity::toolchain::use_shipped_nasm(&mut command);
     acacia_paths::pipeline_cache::share_directory(&mut command);
     command
 }

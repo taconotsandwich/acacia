@@ -111,7 +111,7 @@ Package: none. Zone: tooling.
   writes), `acacia-file-lock`, `acacia-web-bundle-server` (page server, headless
   browser, console), `acacia-download` (nextest archives), `acacia-paths`
   (install layout, project-relative check), `acacia-engine-identity` (libraries
-  of a `cargo` run), `acacia-app` (`TestingSettings`); optional `acacia-asset`,
+  and nasm of a `cargo` run), `acacia-app` (`TestingSettings`); optional `acacia-asset`,
   `acacia-build`, `acacia-import`, `acacia-project`, `acacia-run` (a plan's
   other games), `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and `acacia-target-device-runner`.

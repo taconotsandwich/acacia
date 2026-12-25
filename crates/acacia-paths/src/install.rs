@@ -123,6 +123,13 @@ impl Bundle {
         self.root.join("lib/dotnet-toolchain")
     }
 
+    /// The program `nasm` and its `LICENSE` in an x86-64 Linux install, whose
+    /// games run it when they build the AV1 decoder. Other installs have none:
+    /// the decoder's assembly for their processors goes to the C compiler.
+    pub fn nasm_dir(&self) -> PathBuf {
+        self.root.join("lib/nasm")
+    }
+
     /// Where an installer puts the caches of this install: beside a prefix
     /// tree, whose files an update replaces, so that removing the two leaves
     /// nothing the engine downloaded or compiled. `None` for a macOS app,

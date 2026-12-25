@@ -16,7 +16,7 @@ Package: `acacia-core`. Zone: runtime.
 - With `capture`: reads the identity from an engine checkout or an
   exported source stamp, passes it to child builds and checks that it did
   not change during a build; points child `cargo` runs at the engine's
-  Rust toolchain and at the operating system's libraries.
+  Rust toolchain, the operating system's libraries and the install's nasm.
 - The runtime path is `no_std` with `alloc` and depends on no workspace
   crate.
 
@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/lib.rs` | The constants, `compiled`, `report_runtime` |
 | `identity` | `EngineBuildIdentity`, `EngineIdentityError`: validation, serde, `Display` |
 | `capture` (`capture`) | `CaptureError`, `from_source`, `from_source_with`, `rerun_inputs`, `read`, `write`, `configure`, `require_unchanged` |
-| `toolchain` (`capture`) | `ToolchainError`; `pin`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `link_system_libraries`; `configure`, both of them for a `cargo` command that compiles engine crates; `path_with_cargo` |
+| `toolchain` (`capture`) | `ToolchainError`; `pin`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `link_system_libraries`; `use_shipped_nasm`; `configure`, all three for a `cargo` command that compiles engine crates; `path_with_cargo` |
 | `build.rs` | Compiles `identity` and `capture` itself and emits the `ACACIA_ENGINE_*` variables |
 
 ## Key types
@@ -71,8 +71,8 @@ Package: `acacia-core`. Zone: runtime.
    script every time while a watched path is missing. No wall-clock value
    enters the stamp.
 4. `capture` and `toolchain` exist only with the `capture` feature, so
-   runtime builds never compile them or their `serde_json` and `toml`
-   dependencies.
+   runtime builds never compile them or their `acacia-paths`, `serde_json`
+   and `toml` dependencies.
 5. A game build needs no development packages of the operating system.
    `alsa-sys` and `libudev-sys` ask `pkg-config` for theirs in a build
    script; on a Linux host `link_system_libraries` gives cargo that
@@ -81,10 +81,15 @@ Package: `acacia-core`. Zone: runtime.
    Linux desktop has. A new engine crate that links a system library this
    way gets a row in `LINUX_SYSTEM_LIBRARIES`. Cross builds keep the build
    scripts.
+6. A game with video needs no nasm on `PATH`. The build script of the AV1
+   decoder runs the program `NASM` names, and `use_shipped_nasm` names the
+   one the running tool's install carries (`Bundle::nasm_dir`). A `NASM` of
+   the caller or the command wins, and tools outside an install change
+   nothing.
 
 ## Dependencies
 
-- No workspace crates. External: `serde`, `thiserror` and `tracing`
+- No workspace crate, but `acacia-paths` with `capture`. External: `serde`, `thiserror` and `tracing`
   without `std`, except that `capture` turns it on in `thiserror`;
   `serde_json` and `toml` with `capture` and in `build.rs`.
 - Runtime dependents: `acacia-boot`, `acacia-runtime`, `acacia-loader`.
@@ -104,7 +109,7 @@ Package: `acacia-core`. Zone: runtime.
 - `src/tests/`: identity validation, serde and the installed-artifact
   case in `mod.rs`; `capture` builds temporary Git repositories and
   worktrees; `toolchain` covers the toolchain pin, the system library
-  settings and `PATH` repair;
+  settings, the shipped nasm and `PATH` repair;
   `diagnostics` checks the `report_runtime` log lines.
 - `breadth.acacia-engine-identity` runs with `--features capture`.
 
@@ -113,5 +118,6 @@ Package: `acacia-core`. Zone: runtime.
 - `compiled` and `report_runtime` for the runtime.
 - `capture::from_source`, `capture::configure`, `capture::write`,
   `capture::require_unchanged` and `toolchain::configure` for build
-  tooling; `toolchain::link_system_libraries` for a `cargo` run that keeps
-  the project's own toolchain, the Cargo tests of `acacia-test-runner`.
+  tooling; `toolchain::link_system_libraries` and
+  `toolchain::use_shipped_nasm` for a `cargo` run that keeps the project's
+  own toolchain, the Cargo tests of `acacia-test-runner`.

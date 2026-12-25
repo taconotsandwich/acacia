@@ -7,6 +7,8 @@ use std::{
     vec::Vec,
 };
 
+use acacia_paths::install::InstallLayout;
+
 /// Why reading or applying the engine's `rust-toolchain.toml` pin failed.
 #[derive(Debug, thiserror::Error)]
 pub enum ToolchainError {
@@ -26,10 +28,16 @@ pub enum ToolchainError {
 /// come only with development packages.
 const LINUX_SYSTEM_LIBRARIES: [(&str, &str); 2] = [("alsa", "libasound.so.2"), ("libudev", "libudev.so.1")];
 
+/// The variable that names the assembler to the build script of the AV1
+/// decoder, which otherwise looks for `nasm` on `PATH`.
+const NASM_ENV: &str = "NASM";
+
 /// Readies a `cargo` command that compiles engine crates: it runs the [pinned
-/// toolchain](pin) and [links the system libraries](link_system_libraries).
+/// toolchain](pin), [links the system libraries](link_system_libraries) and
+/// [assembles with the install's nasm](use_shipped_nasm).
 pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), ToolchainError> {
     link_system_libraries(command);
+    use_shipped_nasm(command);
     pin(command, engine_root)
 }
 
@@ -47,6 +55,24 @@ pub fn pin(command: &mut Command, engine_root: &Path) -> Result<(), ToolchainErr
 pub fn link_system_libraries(command: &mut Command) {
     for setting in system_library_settings(std::env::consts::OS, std::env::consts::ARCH) {
         command.arg("--config").arg(setting);
+    }
+}
+
+/// Makes a `cargo` command assemble engine crates with the nasm that the
+/// install of the running tool carries, unless the caller's environment or
+/// the command names one. An install without one leaves the command to `PATH`.
+pub fn use_shipped_nasm(command: &mut Command) {
+    let shipped =
+        InstallLayout::current().and_then(|layout| layout.bundle().map(|bundle| bundle.nasm_dir().join("nasm")));
+    use_nasm_with_environment(command, shipped, std::env::var_os(NASM_ENV).is_some());
+}
+
+fn use_nasm_with_environment(command: &mut Command, shipped: Option<PathBuf>, inherited: bool) {
+    if inherited || command.get_envs().any(|(key, _)| key == OsStr::new(NASM_ENV)) {
+        return;
+    }
+    if let Some(nasm) = shipped.filter(|nasm| nasm.is_file()) {
+        command.env(NASM_ENV, nasm);
     }
 }
 
