@@ -35,12 +35,13 @@ use crate::managed_scripts::test_support::{enter_managed_play_test, write_test_d
 use crate::pending_scripts::script_type_id_from_name;
 use crate::{ManagedPlayReloadError, ManagedPlayShutdownError, ManagedScriptDetachError};
 
-const ENABLED: &str = "Game.Enabled";
-const DISABLED: &str = "Game.Disabled";
-const WITHOUT_FACTORY: &str = "Game.WithoutFactory";
+pub(super) const ENABLED: &str = "Game.Enabled";
+pub(super) const DISABLED: &str = "Game.Disabled";
+pub(super) const WITHOUT_FACTORY: &str = "Game.WithoutFactory";
 
 /// Each script a scene authors, with its `Speed` and its enabled flag.
-const AUTHORED: [(&str, i32, bool); 3] = [(ENABLED, 3, true), (DISABLED, 4, false), (WITHOUT_FACTORY, 5, true)];
+pub(super) const AUTHORED: [(&str, i32, bool); 3] =
+    [(ENABLED, 3, true), (DISABLED, 4, false), (WITHOUT_FACTORY, 5, false)];
 
 const CALLBACKS: CallbackMask = CallbackMask(CallbackMask::CB_ON_DISABLE | CallbackMask::CB_DESTROY);
 
@@ -155,7 +156,7 @@ fn ended_once() -> Vec<(&'static str, u64)> {
 }
 
 /// Starts a play session whose C# side has a factory for each of `factories`.
-fn start_play(world: &mut World, factories: &[&'static str]) {
+pub(super) fn start_play(world: &mut World, factories: &[&'static str]) {
     start_test_generation(world);
     {
         let mut play = world.resource_mut::<ManagedPlayDispatcher>();
@@ -166,7 +167,11 @@ fn start_play(world: &mut World, factories: &[&'static str]) {
     world.insert_resource(ScriptDispatchScope::new(
         acacia_script_cs::systems::run_script_dispatch_scope_dyn,
     ));
+    load_assembly(world, factories);
+}
 
+/// Gives the C# side a factory for each of `factories`, and for no other script.
+pub(super) fn load_assembly(world: &mut World, factories: &[&'static str]) {
     let mut script_types = ScriptTypeMap::new();
     let mut layouts = Vec::new();
     for script in factories {
@@ -207,7 +212,7 @@ fn start_play(world: &mut World, factories: &[&'static str]) {
 }
 
 /// Spawns a node with the first `count` scripts of [`AUTHORED`].
-fn author_scripts(world: &mut World, count: usize) -> Entity {
+pub(super) fn author_scripts(world: &mut World, count: usize) -> Entity {
     let mut pending = PendingScriptFields::default();
     for (script, speed, enabled) in &AUTHORED[..count] {
         let fields =
@@ -233,7 +238,7 @@ fn pending_scripts(world: &World, entity: Entity) -> Vec<String> {
     names
 }
 
-fn handle(world: &World, entity: Entity, script: &str) -> Option<u64> {
+pub(super) fn handle(world: &World, entity: Entity, script: &str) -> Option<u64> {
     world
         .resource::<ManagedScriptStore>()
         .get(entity, type_id(script))
@@ -241,7 +246,7 @@ fn handle(world: &World, entity: Entity, script: &str) -> Option<u64> {
 }
 
 /// The `Speed` and the enabled flag the world holds for `script`.
-fn stored(world: &World, entity: Entity, script: &str) -> (i32, bool) {
+pub(super) fn stored(world: &World, entity: Entity, script: &str) -> (i32, bool) {
     let store = world.resource::<ManagedScriptStore>();
     let entry = store.get(entity, type_id(script)).expect("the script has storage");
     (
@@ -327,10 +332,13 @@ fn a_failed_play_start_keeps_its_scripts_live_until_the_retried_teardown_ends_th
         let mut app = App::new();
         register_packaged_managed_play_shutdown(&mut app);
         let entity = author_scripts(&mut app.world, AUTHORED.len());
-        start_play(&mut app.world, &[ENABLED, DISABLED]);
+        start_play(&mut app.world, &[ENABLED, DISABLED, WITHOUT_FACTORY]);
+        app.world
+            .resource_mut::<ScriptTypeMap>()
+            .set_required_components(type_id(WITHOUT_FACTORY), vec![type_id("Game.NotRegistered")]);
         set_begin_exit_status(43);
 
-        let error = attach_managed_play(&mut app).expect_err("one script has no factory");
+        let error = attach_managed_play(&mut app).expect_err("one script requires a type that is not there");
 
         assert!(
             error.to_string().contains("managed play cleanup also failed"),

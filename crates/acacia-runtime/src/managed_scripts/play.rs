@@ -35,6 +35,8 @@ pub(crate) use session::{
 #[cfg(not(target_arch = "wasm32"))]
 use crate::coreclr_host::{claim_coreclr_play_session, shared_coreclr_engine_bridge_dll, shared_coreclr_host};
 #[cfg(not(target_arch = "wasm32"))]
+use crate::pending_script_diagnostics::report_changed_diagnostic;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::pending_scripts::attach_pending_managed_scripts_report;
 #[cfg(not(target_arch = "wasm32"))]
 use cleanup::finish_initialized_managed_setup;
@@ -146,7 +148,8 @@ pub fn load_managed_play(
 }
 
 /// Attach the C# scripts authored in `app`'s loaded world, in a Play session
-/// [`load_managed_play`] started. `Awake` and `OnEnable` run here.
+/// [`load_managed_play`] started. `Awake` and `OnEnable` run here. A script whose
+/// type the assembly lacks warns and stays pending.
 ///
 /// A failure ends the managed session, as a failed load does.
 #[cfg(not(target_arch = "wasm32"))]
@@ -155,19 +158,12 @@ pub fn attach_managed_play(app: &mut App) -> Result<(), acacia_script_cs::hostin
         .map_err(|error| acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string()))?;
     run_managed_setup_step(app, |app| {
         let attach = attach_pending_managed_scripts_report(&mut app.world);
-        if attach.failed > 0 {
-            let detail = if attach.failed_details.is_empty() {
-                attach.attempted_names.join(", ")
-            } else {
-                attach.failed_details.join("; ")
-            };
+        if let Some(failure) = attach.failure() {
             return Err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
-                format!(
-                    "failed to attach {}/{} authored managed script(s): {}",
-                    attach.failed, attach.attempted, detail
-                ),
+                failure,
             ));
         }
+        report_changed_diagnostic(&mut app.world, attach.waiting_diagnostic());
         acacia_script_cs::reconcile_managed_lifecycle_graph(app);
         Ok(())
     })

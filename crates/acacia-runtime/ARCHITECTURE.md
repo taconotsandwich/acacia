@@ -57,9 +57,9 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
    author chooses that query, so `inspect.connect` is only a path on the page's own host, never another machine.
 3. Native plugins load before C# scripts: managed startup code can call a
    plugin, and a plugin can refuse to run before any game code starts.
-4. An unplaceable script warns and stays pending; only integrity failures are fatal. `route_pending_scripts`
-   routes Rust then C# (`Unroutable` only when all fail as missing); attach reruns at `PostRender` or
-   `end_unrendered_frame`.
+4. An unplaceable script warns once and stays pending, at play start, in a reload and in a frame alike: the attach
+   report counts it as `waiting`, and only integrity failures (`failed`) are fatal. `route_pending_scripts` routes
+   Rust then C#; attach reruns at `PostRender` or `end_unrendered_frame`.
 5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the `scripts` directory beside the data
    directory, else NativeAOT; staged files neither can load fail boot.
 6. CoreCLR starts once per process, and one play session at a time owns it through a `CoreClrPlayLease`

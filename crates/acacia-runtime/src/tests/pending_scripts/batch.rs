@@ -431,7 +431,7 @@ fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
     let report = attach_pending_managed_scripts_report(&mut world);
 
     assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
-    assert_eq!(report.missing_scripts, 0);
+    assert_eq!(report.waiting, Vec::<String>::new());
     assert!(
         report.failed_details[0].contains("acacia.component.Missing"),
         "{:?}",

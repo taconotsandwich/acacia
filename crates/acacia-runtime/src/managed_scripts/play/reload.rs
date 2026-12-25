@@ -16,6 +16,7 @@ use super::{
     ManagedScriptRetrySnapshot, attach_pending_managed_scripts_report, teardown_managed_play,
 };
 
+use crate::pending_script_diagnostics::report_changed_diagnostic;
 use crate::pending_scripts::entries::{PendingScriptRecordKey, consume_pending_script_records};
 use acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
 use acacia_scripting_core::ScriptReloadMode;
@@ -192,6 +193,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                     failed: attach.failed,
                 });
             }
+            report_changed_diagnostic(world, attach.waiting_diagnostic());
 
             let deserialize =
                 // SAFETY: `serialized_ptr` and `serialized_len` are what `SerializeAll` wrote
