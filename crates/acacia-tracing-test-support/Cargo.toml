@@ -1,0 +1,12 @@
+[package]
+name = "acacia-tracing-test-support"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[dependencies]
+tracing.workspace = true
+
+[lints]
+workspace = true

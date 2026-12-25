@@ -14,7 +14,7 @@ fn dropping_a_root_guard_finalizes_its_events() {
         is_root: true,
         finalized: false,
     };
-    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
+    acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(layer), || {
         let _span = tracing::info_span!("finalized_on_drop").entered();
     });
     drop(guard);
@@ -32,7 +32,7 @@ fn trace_duration_is_measured_in_microseconds() {
     let output = dir.path().join("duration.trace.json");
     let layer = TraceWriterLayer::new(output.clone(), 0);
     let started = Instant::now() - Duration::from_secs(1);
-    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
+    acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(layer), || {
         let span = tracing::info_span!("known_start");
         span.with_subscriber(|(id, dispatch)| {
             let registry = dispatch.downcast_ref::<Registry>().unwrap();

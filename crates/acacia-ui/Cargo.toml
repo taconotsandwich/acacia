@@ -55,6 +55,7 @@ acacia-window = { path = "../acacia-window" }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-curve = { path = "../acacia-curve" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }

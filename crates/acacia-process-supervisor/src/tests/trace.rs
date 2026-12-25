@@ -20,7 +20,7 @@ fn trace_writer_layer_emits_chrome_duration_events_and_finalizes() {
     let layer = TraceWriterLayer::new(trace_path.clone(), epoch_ns);
     let subscriber = tracing_subscriber::registry().with(layer);
 
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         let outer = tracing::info_span!(target: "acacia::test", "outer_span", stage = "compile", count = 3u64);
         let _outer_guard = outer.enter();
         thread::sleep(Duration::from_millis(2));

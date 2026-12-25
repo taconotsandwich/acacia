@@ -282,6 +282,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-tilemap"
         | "acacia-tilemap2d-ffi"
         | "acacia-tilemap3d-ffi"
+        | "acacia-tracing-test-support"
         | "acacia-tree"
         | "acacia-tween"
         | "acacia-tween-ffi"

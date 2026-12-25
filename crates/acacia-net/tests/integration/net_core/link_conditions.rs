@@ -1,7 +1,7 @@
 //! The link conditions a session simulates because its launch values say so.
 
 use std::io::{self, Write};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use super::Numbered;
 use super::support::*;
@@ -67,19 +67,8 @@ impl Write for LogOutput {
     }
 }
 
-/// A subscriber that takes nothing and outlives every capture of this binary.
-///
-/// `tracing` decides once whether a log line is on, when a thread first
-/// reaches it. While one subscriber exists it asks only that thread's own, so
-/// a test on a thread that captures nothing turns the line off for the thread
-/// that does. Beside a second subscriber it asks every one, and each thread's
-/// own decides at each event. It is no thread's default and no global one, so
-/// no event reaches it.
-static IDLE_SUBSCRIBER: OnceLock<tracing::Dispatch> = OnceLock::new();
-
 /// What this thread logs during `action`.
 fn log_of(action: impl FnOnce()) -> String {
-    IDLE_SUBSCRIBER.get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default()));
     let output = LogOutput::default();
     let writer = output.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -87,7 +76,7 @@ fn log_of(action: impl FnOnce()) -> String {
         .with_ansi(false)
         .with_writer(move || writer.clone())
         .finish();
-    tracing::subscriber::with_default(subscriber, action);
+    acacia_tracing_test_support::with_subscriber(subscriber, action);
     let bytes = output.0.lock().unwrap().clone();
     String::from_utf8(bytes).unwrap()
 }

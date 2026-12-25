@@ -41,6 +41,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }

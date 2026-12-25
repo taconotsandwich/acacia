@@ -201,7 +201,7 @@ fn queue_failure(reason: &'static str) {
 fn a_queued_failure_is_logged_unless_a_status_scope_takes_it() {
     let mut world = setup();
     let logged = LoggedErrors::default();
-    tracing::subscriber::with_default(logged.clone(), || {
+    acacia_tracing_test_support::with_subscriber(logged.clone(), || {
         queue_failure("the first reason");
         push_world_command(|_| {});
         queue_failure("the second reason");

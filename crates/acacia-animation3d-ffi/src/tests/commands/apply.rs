@@ -30,7 +30,7 @@ fn rejected_deferred_ragdoll_transition_emits_error_log() {
     let dead = world.spawn();
     world.despawn(dead);
     let errors = Arc::new(AtomicUsize::new(0));
-    tracing::subscriber::with_default(ErrorCounter(errors.clone()), || {
+    acacia_tracing_test_support::with_subscriber(ErrorCounter(errors.clone()), || {
         apply(
             &mut world,
             AnimationCommand::TransitionRagdoll {

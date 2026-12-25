@@ -24,6 +24,7 @@ acacia-value = { path = "../acacia-value", optional = true }
 glam = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 # The tests load pose clips and montages through the bytes an import writes.
 acacia-binary = { path = "../acacia-binary" }
 # The tests catalog the assets they load through a TOML catalog.

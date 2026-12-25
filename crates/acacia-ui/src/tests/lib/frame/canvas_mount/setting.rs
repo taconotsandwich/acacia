@@ -156,7 +156,7 @@ impl Diagnostics {
     fn capture() -> (Self, tracing::subscriber::DefaultGuard) {
         let diagnostics = Self::default();
         let writer = diagnostics.clone();
-        let guard = tracing::subscriber::set_default(
+        let guard = acacia_tracing_test_support::set_subscriber(
             tracing_subscriber::fmt()
                 .without_time()
                 .with_ansi(false)

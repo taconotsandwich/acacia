@@ -64,6 +64,7 @@ xxhash-rust.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-derive = { path = "../acacia-derive" }
 pollster.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

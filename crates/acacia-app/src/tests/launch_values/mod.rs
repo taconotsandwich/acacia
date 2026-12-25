@@ -245,7 +245,7 @@ fn read_env_skips_names_and_values_that_are_not_utf8() {
     set(&mut values, "inspect.token", "kept");
     let events = Events::default();
 
-    tracing::subscriber::with_default(events.clone(), || {
+    acacia_tracing_test_support::with_subscriber(events.clone(), || {
         LaunchValuesState::of_mut(&mut values).read_env([
             (not_utf8("ACACIA_NET_LISTEN"), OsString::from("name")),
             (OsString::from("PATH"), not_utf8("/bin")),

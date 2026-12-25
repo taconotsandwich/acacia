@@ -294,7 +294,7 @@ mod authored_material_gpu_tests {
         let subscriber = WarningCapture {
             warnings: Arc::clone(&warnings),
         };
-        let result = tracing::subscriber::with_default(subscriber, operation);
+        let result = acacia_tracing_test_support::with_subscriber(subscriber, operation);
         let captured = warnings.lock().expect("warning capture lock poisoned").clone();
         (result, captured)
     }

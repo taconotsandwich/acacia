@@ -44,7 +44,7 @@ impl tracing::Subscriber for Logged {
 /// The messages `run` logs at `level`.
 pub(crate) fn logged(level: tracing::Level, run: impl FnOnce()) -> Vec<String> {
     LOGGED.with_borrow_mut(Vec::clear);
-    tracing::subscriber::with_default(Logged, run);
+    acacia_tracing_test_support::with_subscriber(Logged, run);
     LOGGED
         .with_borrow_mut(std::mem::take)
         .into_iter()

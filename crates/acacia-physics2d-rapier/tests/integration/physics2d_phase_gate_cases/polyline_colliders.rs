@@ -109,7 +109,7 @@ fn self_intersecting_polygon_is_skipped_with_a_warning() {
         .with_max_level(tracing::Level::WARN)
         .with_writer(move || WarningWriter(output.clone()))
         .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let _guard = acacia_tracing_test_support::set_subscriber(subscriber);
 
     let mut backend = RapierBackend2D::new();
     let bowtie = Entity::new(1, 0);

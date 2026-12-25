@@ -53,6 +53,7 @@ unicode-bidi = { workspace = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

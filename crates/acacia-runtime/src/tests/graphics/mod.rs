@@ -141,7 +141,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for InfoLines {
 /// The INFO lines `action` logs.
 fn info_lines(action: impl FnOnce()) -> Vec<String> {
     let lines = InfoLines::default();
-    tracing::subscriber::with_default(tracing_subscriber::registry().with(lines.clone()), action);
+    acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(lines.clone()), action);
     lines.0.lock().unwrap().clone()
 }
 

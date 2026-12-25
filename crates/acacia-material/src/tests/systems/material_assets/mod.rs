@@ -20,7 +20,7 @@ use bytemuck::Zeroable;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
-use tracing::subscriber::{DefaultGuard, set_default};
+use tracing::subscriber::DefaultGuard;
 use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -85,7 +85,7 @@ impl<S: Subscriber> Layer<S> for WarnCapture {
 fn install_warn_capture() -> (WarnCapture, DefaultGuard) {
     let capture = WarnCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
-    let guard = set_default(subscriber);
+    let guard = acacia_tracing_test_support::set_subscriber(subscriber);
     (capture, guard)
 }
 

@@ -185,7 +185,7 @@ fn a_plugin_logs_through_the_host() {
         .finish();
     let mut registry = FunctionRegistry::new();
 
-    let _library = tracing::subscriber::with_default(subscriber, || {
+    let _library = acacia_tracing_test_support::with_subscriber(subscriber, || {
         // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted
         // `export_plugin!` code.
         unsafe { registry.load(&fixture.dylib) }.expect("load should succeed")

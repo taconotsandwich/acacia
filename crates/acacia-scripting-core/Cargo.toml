@@ -63,6 +63,7 @@ tracing = { workspace = true, optional = true }
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 

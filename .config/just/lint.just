@@ -274,6 +274,7 @@ _lint-runtime *args:
         -p acacia-tilemap2d-import \
         -p acacia-tilemap3d-ffi \
         -p acacia-tilemap3d-import \
+        -p acacia-tracing-test-support \
         -p acacia-tree \
         -p acacia-tween \
         -p acacia-tween-ffi \

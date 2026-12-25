@@ -374,7 +374,7 @@ fn headless_services_capture_tracing_warnings_for_console_queries() {
     use tracing_subscriber::layer::SubscriberExt;
 
     let subscriber = tracing_subscriber::registry().with(crate::logs::console_tracing_layer());
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         let services = Rc::new(EditorServices::headless(EditorSession::new()).unwrap());
         services.deliver_editor_events();
         let host = acacia_editor::host::EditorHost::new();

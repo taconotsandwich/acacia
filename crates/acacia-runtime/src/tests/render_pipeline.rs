@@ -152,7 +152,7 @@ fn the_renderer_device_puts_vulkan_video_ahead_of_the_software_decoder() {
         .with_max_level(tracing::Level::WARN)
         .with_writer(move || writer.clone())
         .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         let late_once = Once::new();
         plugins::base::install_video_backends_once(&late_once, &video_config, backend);
     });

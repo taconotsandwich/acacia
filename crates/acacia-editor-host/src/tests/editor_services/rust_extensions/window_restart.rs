@@ -147,7 +147,7 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     let (sender, receiver) = acacia_console::LogCollector::channel();
     let mut logs = crate::logs::LogService::new(receiver);
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
-    let _subscriber = tracing::subscriber::set_default(subscriber);
+    let _subscriber = acacia_tracing_test_support::set_subscriber(subscriber);
     session.initialize_extensions(true, &|_| {}).unwrap();
     logs.drain_into(&mut session.session().borrow_mut(), 1024);
     let snapshot = session.session().borrow().snapshot();

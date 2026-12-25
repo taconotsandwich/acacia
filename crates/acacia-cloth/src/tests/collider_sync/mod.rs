@@ -416,7 +416,7 @@ fn warnings_per_tick(world: &mut World, ticks: usize, between: impl Fn(&mut Worl
         .with_max_level(tracing::Level::WARN)
         .with_writer(move || WarningWriter(output.clone()))
         .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         (0..ticks)
             .map(|tick| {
                 between(world, tick);

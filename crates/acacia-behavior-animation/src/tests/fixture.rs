@@ -92,7 +92,7 @@ pub(super) struct Scene {
 impl Scene {
     pub(super) fn new() -> Self {
         let failures = Arc::new(Mutex::new(Vec::new()));
-        let log = tracing::subscriber::set_default(FailureLog(failures.clone()));
+        let log = acacia_tracing_test_support::set_subscriber(FailureLog(failures.clone()));
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         #[cfg(feature = "animation2d")]

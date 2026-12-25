@@ -185,7 +185,7 @@ fn an_image_a_script_sets_every_frame_is_reported_once() {
         let mut reports_of = |texture: u64| {
             let reports = Reports::default();
             let subscriber = tracing_subscriber::registry().with(reports.clone());
-            tracing::subscriber::with_default(subscriber, || {
+            acacia_tracing_test_support::with_subscriber(subscriber, || {
                 for _ in 0..3 {
                     let image = texture_bytes(TextureRefParts::Render(texture));
                     assert_eq!(set(canvas, element, image), StatusCode::Ok);

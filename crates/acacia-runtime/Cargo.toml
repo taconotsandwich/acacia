@@ -841,6 +841,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 crossbeam-channel.workspace = true

@@ -93,7 +93,7 @@ fn a_profile_beyond_the_last_slot_scatters_no_light() {
     let late = AssetId::new();
     let warnings = WarnCount::default();
     let subscriber = tracing_subscriber::registry().with(warnings.clone());
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         assert_eq!(table.insert(late, profile(0.001)), 0);
         assert_eq!(table.insert(late, profile(0.001)), 0);
     });

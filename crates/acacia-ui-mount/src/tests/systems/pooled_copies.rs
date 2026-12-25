@@ -7,7 +7,6 @@ use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UI
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_style::LengthPercentageAuto;
 use tracing::field::{Field, Visit};
-use tracing::subscriber::set_default;
 use tracing::{Event, Level, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -69,7 +68,7 @@ fn capture_css_warnings<R>(run: impl FnOnce() -> R) -> (R, Vec<String>) {
         messages: Arc::clone(&buffer.messages),
     };
     let subscriber = tracing_subscriber::registry().with(layer);
-    let _guard = set_default(subscriber);
+    let _guard = acacia_tracing_test_support::set_subscriber(subscriber);
     let result = run();
     let warnings = buffer.messages.lock().unwrap().clone();
     (result, warnings)

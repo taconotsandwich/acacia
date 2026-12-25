@@ -329,7 +329,7 @@ fn a_reload_cuts_off_a_menu_item_that_never_settles_and_names_it_in_the_console(
 
     let (sender, logs) = acacia_console::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         producer
             .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .expect("the reload goes on once the grace has passed");

@@ -127,7 +127,7 @@ fn reports_from_the_editor_code_reach_the_editor_console() {
 
     let (sender, logs) = acacia_console::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         let warning = "The previous editor code is still loaded after a reload.";
         // SAFETY: `warning` is a `&'static str`, so `as_ptr()` points to `warning.len()`
         // initialized UTF-8 bytes that outlive the call, and that length fits in `i32`.
