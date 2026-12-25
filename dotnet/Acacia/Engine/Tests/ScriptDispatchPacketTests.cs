@@ -52,8 +52,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
             Assert.Equal(1, received);
             // A once delivery leaves the handle to the slot that owns it.
-            Assert.Same(faultingListener, MarshalHelper.GetTarget<UI.UIListener>(faulting));
-            Assert.Same(nextListener, MarshalHelper.GetTarget<UI.UIListener>(next));
+            Assert.Same(faultingListener, MarshalHelper.GetTarget(faulting));
+            Assert.Same(nextListener, MarshalHelper.GetTarget(next));
         }
         finally
         {
@@ -233,8 +233,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
 
-            Assert.Null(MarshalHelper.GetTarget<object>(released));
-            Assert.Same(keptTarget, MarshalHelper.GetTarget<object>(kept));
+            Assert.Null(MarshalHelper.GetTarget(released));
+            Assert.Same(keptTarget, MarshalHelper.GetTarget(kept));
         }
         finally
         {
@@ -258,7 +258,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             );
             Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(withContext));
 
-            Assert.Same(target, MarshalHelper.GetTarget<object>(held));
+            Assert.Same(target, MarshalHelper.GetTarget(held));
         }
         finally
         {

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using Acacia.Engine.Physics3D;
 using Xunit;
 
@@ -299,6 +301,60 @@ public sealed partial class ScriptDispatchPacketTests
             foreach (ulong handle in handles)
                 MarshalHelper.Free(handle);
         }
+    }
+
+    [Fact]
+    public void UpdatePhaseAllocatesTheSameAfterAnAssemblyUnloads()
+    {
+        // The runtime keeps the results of casts to a type parameter in one table and drops it when
+        // it unloads an assembly, as a script reload does. The next such cast allocates a table as
+        // large as the dropped one, so a frame that made one would cost more right after an unload.
+        const int warmFrames = 8;
+        const int collections = 4;
+        var handles = new ulong[16];
+        try
+        {
+            for (int index = 0; index < handles.Length; index++)
+                handles[index] = MarshalHelper.Alloc(new DispatchPacketUpdateStressScript());
+            var packets = new byte[warmFrames + 1 + collections][];
+            for (int frame = 0; frame < packets.Length; frame++)
+                packets[frame] = BuildUpdatePhase(handles);
+            for (int frame = 0; frame < warmFrames; frame++)
+                Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packets[frame]));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Invoke(packets[warmFrames]);
+            long steady = GC.GetAllocatedBytesForCurrentThread() - before;
+            WeakReference unloaded = LoadAndDropCollectibleAssembly();
+            for (int frame = warmFrames + 1; frame < packets.Length; frame++)
+            {
+                GC.Collect();
+                // The assembly unloads on the finalizer thread.
+                GC.WaitForPendingFinalizers();
+                before = GC.GetAllocatedBytesForCurrentThread();
+                Invoke(packets[frame]);
+                long afterCollection = GC.GetAllocatedBytesForCurrentThread() - before;
+
+                Assert.Equal(steady, afterCollection);
+            }
+            Assert.False(unloaded.IsAlive);
+        }
+        finally
+        {
+            foreach (ulong handle in handles)
+                MarshalHelper.Free(handle);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference LoadAndDropCollectibleAssembly()
+    {
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName($"AcaciaUnloadedAssembly{Guid.NewGuid():N}"),
+            AssemblyBuilderAccess.RunAndCollect
+        );
+        Type type = assembly.DefineDynamicModule("Main").DefineType("Unloaded", TypeAttributes.Public).CreateType();
+        return new WeakReference(type);
     }
 
     [Fact]

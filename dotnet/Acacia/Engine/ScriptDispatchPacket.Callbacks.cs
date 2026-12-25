@@ -281,10 +281,7 @@ internal static partial class ScriptDispatchPacket
                 throw new InvalidDataException("Invalid UI listener delivery.");
             // The handle names the delegate the listener's slot owns; native
             // code releases it when the slot drops, never during its call.
-            if (
-                (outcome & UI.UIEvent.Immediate) != 0
-                || MarshalHelper.GetTarget<UI.UIListener>(handle) is not { } listener
-            )
+            if ((outcome & UI.UIEvent.Immediate) != 0 || MarshalHelper.GetTarget(handle) is not UI.UIListener listener)
                 continue;
             evt.BeginDispatch(passive != 0, outcome);
             Exception? fatal = InvokeManagedEntry("UI event listener", 0, () => listener(evt));
