@@ -8,7 +8,7 @@ use acacia_paths::project_relative::{existing_project_relative_file, writable_pr
 
 use crate::state::{AssetEntry, EditorState};
 
-use super::asset_lifecycle::register_project_source_asset;
+use super::asset_lifecycle::{canonical_source_asset_type, register_project_source_asset};
 use super::journal::take_back_files;
 use super::paths::{
     apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
@@ -171,8 +171,8 @@ pub fn register_project_asset(
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
-    let type_name = acacia_asset::asset_type_for_path(&relative_path);
-    let store = publish_registered_asset(service, &project_dir, &relative_path, type_name)?;
+    let type_name = canonical_source_asset_type(&project_dir.join(&relative_path), &relative_path)?;
+    let store = publish_registered_asset(service, &project_dir, &relative_path, &type_name)?;
     show_registered_asset(service, state, &project_dir, &store, &relative_path);
     Ok(())
 }

@@ -572,3 +572,51 @@ fn project_assets_report_import_lifecycle_state() {
         .unwrap();
     assert_eq!(missing.lifecycle_state, AssetLifecycleState::SourceMissing);
 }
+
+#[test]
+fn register_project_asset_reads_acaciadata_type_header_immediately() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/data/enemy.acaciadata"),
+        "type = \"game.enemy\"\nlives = 3\n",
+    )
+    .unwrap();
+
+    register_project_asset(&service, &mut state, "assets/data/enemy.acaciadata").unwrap();
+
+    let registry = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .registry()
+        .clone();
+    assert_eq!(
+        registry
+            .lookup_by_path("assets/data/enemy.acaciadata")
+            .unwrap()
+            .type_name(),
+        "game.enemy"
+    );
+    let entry = state
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/data/enemy.acaciadata")
+        .unwrap()
+        .clone();
+    assert_eq!(entry.kind, "game.enemy");
+    assert_eq!(entry.data_type_name.as_deref(), Some("game.enemy"));
+
+    std::fs::write(project_dir.join("assets/data/untyped.acaciadata"), "lives = 3\n").unwrap();
+    let error = register_project_asset(&service, &mut state, "assets/data/untyped.acaciadata").unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            EditorProjectError::InvalidDataAssetTypeHeader(path) if path == "assets/data/untyped.acaciadata"
+        ),
+        "{error}"
+    );
+}
