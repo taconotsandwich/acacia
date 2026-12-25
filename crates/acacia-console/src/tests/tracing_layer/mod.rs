@@ -83,7 +83,7 @@ fn an_event_reaches_the_console_with_its_fields_after_its_message() {
     let (sender, logs) = crate::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(ConsoleTracingLayer::new(sender));
     let error = std::io::Error::other("the disk is gone");
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         tracing::error!(target: "acacia_test", %error, attempt = 2, "the read failed");
         tracing::warn!(target: "acacia_test", path = "assets/a.png", cursor = 4, oldest = 9);
         tracing::warn!(target: "acacia_test", { log.target = "wgpu" }, "bridged from log");

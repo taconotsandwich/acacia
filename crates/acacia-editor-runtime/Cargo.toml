@@ -89,6 +89,7 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }

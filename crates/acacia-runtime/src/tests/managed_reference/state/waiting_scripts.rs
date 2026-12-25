@@ -101,7 +101,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Diagnostics {
 fn with_diagnostics<T>(action: impl FnOnce() -> T) -> (T, Vec<String>) {
     let diagnostics = Diagnostics::default();
     let subscriber = tracing_subscriber::registry().with(diagnostics.clone());
-    let result = tracing::subscriber::with_default(subscriber, action);
+    let result = acacia_tracing_test_support::with_subscriber(subscriber, action);
     let diagnostics = diagnostics.0.lock().unwrap().clone();
     (result, diagnostics)
 }

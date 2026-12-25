@@ -85,6 +85,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"] }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

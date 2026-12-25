@@ -122,6 +122,7 @@ toml = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-paths = { path = "../acacia-paths" }

@@ -250,9 +250,10 @@ fn a_launch_file_beats_the_environment_and_skips_a_malformed_line() {
     let file = "\n inspect.listen=127.0.0.1:9001 \r\nhunter2\ngame.mode=\nToken=hunter2\n\
                 game.name = Acacia\ngame.name= Acacia \nnet.listen=first\nnet.listen=last";
     let warnings = Warnings::default();
-    let values = tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings.clone()), || {
-        launch_file_values(environment, file)
-    });
+    let values =
+        acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(warnings.clone()), || {
+            launch_file_values(environment, file)
+        });
 
     assert_eq!(values.get("inspect.listen"), Some("127.0.0.1:9001"));
     assert_eq!(values.get("net.listen"), Some("last"));
@@ -267,9 +268,10 @@ fn a_launch_file_beats_the_environment_and_skips_a_malformed_line() {
 /// The keys and values `address` sets, and the warnings that reading it logs.
 fn from_page(address: &str, keys: &[&str]) -> (Vec<Option<String>>, Vec<String>) {
     let warnings = Warnings::default();
-    let values = tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings.clone()), || {
-        page_launch_values(address)
-    });
+    let values =
+        acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(warnings.clone()), || {
+            page_launch_values(address)
+        });
     let values = keys.iter().map(|key| values.get(key).map(str::to_owned)).collect();
     let warnings = warnings.0.lock().unwrap().clone();
     (values, warnings)
@@ -328,9 +330,10 @@ fn an_address_without_a_launch_key_sets_nothing_and_logs_nothing() {
         "http://localhost/?utm_source=mail&fbclid=%ZZ&server=here&Game.Value=1&game%2Evalue=1",
     ] {
         let warnings = Warnings::default();
-        let values = tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings.clone()), || {
-            page_launch_values(address)
-        });
+        let values =
+            acacia_tracing_test_support::with_subscriber(tracing_subscriber::registry().with(warnings.clone()), || {
+                page_launch_values(address)
+            });
         assert_eq!(
             format!("{values:?}"),
             format!("{:?}", LaunchValues::default()),

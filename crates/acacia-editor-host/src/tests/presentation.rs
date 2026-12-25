@@ -484,7 +484,7 @@ fn logged(level: LogLevel, run: impl FnOnce()) -> Vec<String> {
     use tracing_subscriber::layer::SubscriberExt;
     let (sender, logs) = acacia_console::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
-    tracing::subscriber::with_default(subscriber, run);
+    acacia_tracing_test_support::with_subscriber(subscriber, run);
     logs.drain(100)
         .into_iter()
         .filter(|entry| entry.level == level)

@@ -210,9 +210,10 @@ order = 0
     );
     let mut backend = RuntimePlayBackend::new(&[]);
     let lines = LogLines::default();
-    let enter =
-        tracing::subscriber::with_default(lines.clone(), || backend.enter(PlaySessionStart::new(&world, &project)))
-            .unwrap();
+    let enter = acacia_tracing_test_support::with_subscriber(lines.clone(), || {
+        backend.enter(PlaySessionStart::new(&world, &project))
+    })
+    .unwrap();
     // The scripts load before the world, so the load knows the script the node
     // names and the data asset type the script refers to.
     let lines = lines.0.lock().unwrap().clone();

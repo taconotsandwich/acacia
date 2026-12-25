@@ -11,7 +11,7 @@ use acacia_ui_core::node_document::{
 };
 use acacia_ui_style::{CssProperty, MediaEnvironment, Viewport, parse_stylesheet};
 use tracing::field::Field;
-use tracing::subscriber::{DefaultGuard, set_default};
+use tracing::subscriber::DefaultGuard;
 use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -150,7 +150,7 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
 fn capture_errors() -> (ErrorCapture, DefaultGuard) {
     let capture = ErrorCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
-    let guard = set_default(subscriber);
+    let guard = acacia_tracing_test_support::set_subscriber(subscriber);
     (capture, guard)
 }
 

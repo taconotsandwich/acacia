@@ -72,7 +72,7 @@ impl<S: tracing::Subscriber> Layer<S> for Logged {
 fn logged(run: impl FnOnce()) -> Vec<String> {
     let log = Logged::default();
     let subscriber = tracing_subscriber::registry().with(log.clone());
-    tracing::subscriber::with_default(subscriber, run);
+    acacia_tracing_test_support::with_subscriber(subscriber, run);
     log.0.lock().unwrap().clone()
 }
 

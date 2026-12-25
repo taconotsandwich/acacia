@@ -6,7 +6,7 @@ use tracing_subscriber::layer::SubscriberExt;
 fn late_subscriptions_capture_until_their_owner_is_dropped() {
     let subscriptions = ConsoleLogSubscriptions::default();
     let subscriber = tracing_subscriber::registry().with(ConsoleTracingLayer::subscribed(subscriptions.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         tracing::info!(target: "acacia_test", "before subscribing");
         let (sender, receiver) = LogCollector::channel();
         let guard = subscriptions.subscribe(sender);

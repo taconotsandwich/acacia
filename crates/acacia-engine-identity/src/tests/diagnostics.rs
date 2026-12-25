@@ -31,7 +31,7 @@ fn reports_binary_identity_and_diagnoses_content_from_another_build() {
         .with_writer(move || writer.clone())
         .finish();
     let foreign = EngineBuildIdentity::new("0.0.0".into(), "a".repeat(40), true).unwrap();
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         report_runtime(&compiled());
         report_runtime(&foreign);
     });

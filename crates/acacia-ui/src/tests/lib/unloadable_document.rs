@@ -9,7 +9,7 @@
 
 use std::sync::Mutex;
 use tracing::field::Field;
-use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::subscriber::DefaultGuard;
 use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
@@ -57,7 +57,7 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
 fn capture_mount_context() -> (ErrorCapture, DefaultGuard) {
     let capture = ErrorCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
-    let guard = set_default(subscriber);
+    let guard = acacia_tracing_test_support::set_subscriber(subscriber);
     (capture, guard)
 }
 

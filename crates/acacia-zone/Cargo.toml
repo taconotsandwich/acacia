@@ -37,6 +37,7 @@ serde.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 tracing-subscriber.workspace = true
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

@@ -85,7 +85,7 @@ fn capture_warnings(action: impl FnOnce()) -> Vec<CapturedDiagnostic> {
     let collector = DiagnosticCollector::default();
     let diagnostics = Arc::clone(&collector.diagnostics);
     let subscriber = tracing_subscriber::registry().with(collector);
-    tracing::subscriber::with_default(subscriber, action);
+    acacia_tracing_test_support::with_subscriber(subscriber, action);
     Arc::try_unwrap(diagnostics)
         .expect("diagnostic subscriber must release its collection")
         .into_inner()

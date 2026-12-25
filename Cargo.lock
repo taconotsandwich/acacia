@@ -281,6 +281,7 @@ dependencies = [
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-tracing-test-support",
  "acacia-value",
  "criterion",
  "glam 0.34.2",
@@ -342,6 +343,7 @@ dependencies = [
  "acacia-events",
  "acacia-paths",
  "acacia-profiler",
+ "acacia-tracing-test-support",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -1286,6 +1288,7 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-tracing-test-support",
  "acacia-value",
  "glam 0.34.2",
  "tracing",
@@ -1628,6 +1631,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-render3d",
+ "acacia-tracing-test-support",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "proptest",
@@ -1709,6 +1713,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-ecs",
+ "acacia-tracing-test-support",
  "compact_str",
  "crossbeam-channel",
  "serde",
@@ -1999,6 +2004,7 @@ dependencies = [
  "acacia-fs",
  "acacia-import-protocol",
  "acacia-script-rs-derive",
+ "acacia-tracing-test-support",
  "insta",
  "libloading 0.9.0",
  "linkme",
@@ -2320,6 +2326,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-tools",
  "acacia-spline",
+ "acacia-tracing-test-support",
  "acacia-ui-api",
  "acacia-ui-mount",
  "acacia-window",
@@ -2627,6 +2634,7 @@ dependencies = [
  "acacia-spline",
  "acacia-test",
  "acacia-test-host",
+ "acacia-tracing-test-support",
  "acacia-window",
  "base64 0.23.1",
  "glam 0.34.2",
@@ -2730,6 +2738,7 @@ dependencies = [
 name = "acacia-engine-identity"
 version = "0.1.0"
 dependencies = [
+ "acacia-tracing-test-support",
  "serde",
  "serde_json",
  "tempfile",
@@ -3680,6 +3689,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-rhi-wgpu",
  "acacia-shader",
+ "acacia-tracing-test-support",
  "acacia-value",
  "acacia-wgsl-minify",
  "acacia-zone",
@@ -3925,6 +3935,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
+ "acacia-tracing-test-support",
  "base64 0.23.1",
  "bytes",
  "criterion",
@@ -4347,6 +4358,7 @@ dependencies = [
  "acacia-physics-rapier",
  "acacia-physics2d",
  "acacia-scripting-core",
+ "acacia-tracing-test-support",
  "glam 0.34.2",
  "insta",
  "rapier2d",
@@ -4538,6 +4550,7 @@ name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
  "acacia-file-lock",
+ "acacia-tracing-test-support",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -4618,6 +4631,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-shader",
  "acacia-text",
+ "acacia-tracing-test-support",
  "acacia-value",
  "acacia-wgsl-minify",
  "acacia-zone",
@@ -4823,6 +4837,7 @@ dependencies = [
  "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tracing-test-support",
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-window",
@@ -5323,6 +5338,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-tilemap2d-ffi",
  "acacia-tilemap3d-ffi",
+ "acacia-tracing-test-support",
  "acacia-tree",
  "acacia-tween",
  "acacia-tween-ffi",
@@ -5543,6 +5559,7 @@ dependencies = [
  "acacia-loader",
  "acacia-script-fields",
  "acacia-script-time",
+ "acacia-tracing-test-support",
  "criterion",
  "dashmap",
  "glam 0.34.2",
@@ -6246,6 +6263,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-tracing-test-support"
+version = "0.1.0"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
 name = "acacia-tree"
 version = "0.1.0"
 dependencies = [
@@ -6389,6 +6413,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-text",
+ "acacia-tracing-test-support",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -6650,6 +6675,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-rhi",
  "acacia-text",
+ "acacia-tracing-test-support",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
@@ -7279,6 +7305,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-scripting-core",
+ "acacia-tracing-test-support",
  "criterion",
  "glam 0.34.2",
  "linkme",

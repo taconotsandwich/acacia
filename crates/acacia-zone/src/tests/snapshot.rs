@@ -505,7 +505,7 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
 fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnostics() {
     let logs = Arc::new(Mutex::new(Vec::new()));
     let subscriber = tracing_subscriber::registry().with(WarningSink(logs.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
         let (mut world, mix) = normalized_world();
         let profile = loaded(profile_of(
             &mix,

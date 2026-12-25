@@ -61,6 +61,7 @@ thiserror = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 proptest.workspace = true
 serde_json.workspace = true
