@@ -216,9 +216,7 @@ internal static partial class NativeEditorHostWire
             AssetSearchQuery typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
-                    ["text"] = typed.Text is { } text
-                        ? EditorHostWireValue.String(text)
-                        : EditorHostWireValue.Null(),
+                    ["text"] = typed.Text is { } text ? EditorHostWireValue.String(text) : EditorHostWireValue.Null(),
                     ["folder"] = typed.Folder is { } folder
                         ? EditorHostWireValue.String(folder)
                         : EditorHostWireValue.Null(),
