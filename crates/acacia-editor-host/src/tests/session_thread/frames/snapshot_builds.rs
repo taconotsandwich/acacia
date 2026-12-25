@@ -11,11 +11,33 @@ use acacia_inspection::{
 
 /// A connection whose game comes and goes on a thread of its own, the way a
 /// client that connects again in the background has it.
-struct Connection(Arc<Mutex<Option<PlaySessionId>>>);
+#[derive(Clone, Default)]
+struct Connection {
+    session: Arc<Mutex<Option<PlaySessionId>>>,
+    waker: Arc<Mutex<Option<Waker>>>,
+}
+
+impl Connection {
+    fn set(&self, next: Option<PlaySessionId>) {
+        *self.session.lock().unwrap() = next;
+        let waker = self.waker.lock().unwrap().clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
 
 impl InspectionTransport for Connection {
     fn session(&self) -> Option<PlaySessionId> {
-        *self.0.lock().unwrap()
+        *self.session.lock().unwrap()
+    }
+
+    fn set_waker(&self, waker: Waker) {
+        let has_session = self.session().is_some();
+        *self.waker.lock().unwrap() = Some(waker.clone());
+        if has_session {
+            waker.wake();
+        }
     }
 
     fn capture(&mut self, _: InspectionRequest) -> InspectionReply {
@@ -46,11 +68,11 @@ impl SessionDomain for InspectedGamePanel {
 fn a_tick_publishes_an_inspected_game_that_came_or_went_since_the_last() {
     let mut state = window_state();
     let services = state.services().unwrap().clone();
-    let game = Arc::new(Mutex::new(None));
+    let game = Connection::default();
     {
         let mut session = services.session().borrow_mut();
         session.domain_mut::<InspectedGamePanel>();
-        session.connect_remote_inspection_transport("127.0.0.1:46000", Connection(Arc::clone(&game)));
+        session.connect_remote_inspection_transport("127.0.0.1:46000", game.clone());
     }
     let snapshots = services.session().borrow().snapshot_handle();
     let start = Instant::now();
@@ -68,15 +90,15 @@ fn a_tick_publishes_an_inspected_game_that_came_or_went_since_the_last() {
     assert_eq!(none, None);
 
     let first = Some(PlaySessionId::fresh());
-    *game.lock().unwrap() = first;
+    game.set(first);
     assert_eq!(shown_after(3), (first, version + 1), "the game came");
     assert_eq!(shown_after(4), (first, version + 1), "it is still the same game");
 
     let second = Some(PlaySessionId::fresh());
-    *game.lock().unwrap() = second;
+    game.set(second);
     assert_eq!(shown_after(5), (second, version + 2), "another game took its place");
 
-    *game.lock().unwrap() = None;
+    game.set(None);
     let built = services.session().borrow().snapshot();
     assert_eq!(
         built.extensions.get::<InspectedGame>().unwrap().0,
@@ -85,6 +107,51 @@ fn a_tick_publishes_an_inspected_game_that_came_or_went_since_the_last() {
     );
     assert_eq!(shown_after(6), (None, version + 3), "the game went");
     assert_eq!(shown_after(7), (None, version + 3));
+}
+
+#[test]
+fn an_inspection_connection_wakes_the_session_thread_without_a_timer() {
+    let mut state = window_state();
+    let wakes = Arc::new(Wakes::default());
+    state.set_waker(Waker::from(Arc::clone(&wakes)));
+    let services = state.services().unwrap().clone();
+    let game = Connection::default();
+    {
+        let mut session = services.session().borrow_mut();
+        session.domain_mut::<InspectedGamePanel>();
+        session.connect_remote_inspection_transport("127.0.0.1:46000", game.clone());
+    }
+    let snapshots = services.session().borrow().snapshot_handle();
+    let start = Instant::now();
+    for millis in 0..3 {
+        let published = snapshots.read().snapshot;
+        let _host = state.managed_scope();
+        state.tick_at(&published, start + Duration::from_millis(millis));
+    }
+
+    let before = wakes.count();
+    let first = Some(PlaySessionId::fresh());
+    game.set(first);
+    assert_eq!(
+        wakes.count(),
+        before + 1,
+        "opening an inspection session wakes the resting session thread"
+    );
+
+    let published = snapshots.read().snapshot;
+    let _host = state.managed_scope();
+    state.tick_at(&published, start + Duration::from_millis(4));
+    assert_eq!(
+        snapshots.read().snapshot.extensions.get::<InspectedGame>().unwrap().0,
+        first
+    );
+
+    game.set(None);
+    assert_eq!(
+        wakes.count(),
+        before + 2,
+        "dropping an inspection session wakes the resting session thread"
+    );
 }
 
 #[test]

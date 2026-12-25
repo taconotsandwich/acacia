@@ -70,7 +70,7 @@ Package: `acacia-editor`. Zone: tooling.
    The socket (`SessionHandle::start_control`) takes only `list`, `run`, `observe`.
 2. A command's snapshot is published before its reply, so a later query sees it.
 3. The session thread owns every mutation and the final drop; with `run_frames` it ticks only after a message,
-   a wake through its inbox (logs, file events, wanted thumbnails, an off-thread close, queued C# editor work)
+   a wake through its inbox (logs, file events, thumbnails, close, C# editor work, remote inspection)
    or work a tick left due. It publishes when a step changed the session, in Play too; a shown change raises `revision`.
 4. Control connections run side by side, each answered in order, bounded in
    count and line length; a client that stops reading never pins shutdown.

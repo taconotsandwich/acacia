@@ -475,3 +475,59 @@ fn default_remote_connector_shares_live_tcp_session_across_profiler_and_play_rou
     server.shutdown();
     pump_handle.join().expect("join remote pump thread");
 }
+
+#[test]
+fn session_passes_its_waker_to_every_connected_remote_inspection_transport() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Wake, Waker};
+
+    struct Count(AtomicUsize);
+    impl Wake for Count {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    struct WakingTransport {
+        session: Arc<Mutex<Option<PlaySessionId>>>,
+        waker: Arc<Mutex<Option<Waker>>>,
+    }
+    impl InspectionTransport for WakingTransport {
+        fn session(&self) -> Option<PlaySessionId> {
+            *self.session.lock().unwrap()
+        }
+        fn set_waker(&self, waker: Waker) {
+            let active = self.session().is_some();
+            *self.waker.lock().unwrap() = Some(waker.clone());
+            if active {
+                waker.wake();
+            }
+        }
+    }
+
+    let count = Arc::new(Count(AtomicUsize::new(0)));
+    let mut session = EditorSession::default();
+    session.set_waker(Waker::from(Arc::clone(&count)));
+
+    let remote_session = Arc::new(Mutex::new(None));
+    let remote_waker = Arc::new(Mutex::new(None));
+    session.connect_remote_inspection_transport(
+        "127.0.0.1:45123",
+        WakingTransport {
+            session: Arc::clone(&remote_session),
+            waker: Arc::clone(&remote_waker),
+        },
+    );
+    assert!(remote_waker.lock().unwrap().is_some());
+    assert_eq!(count.0.load(Ordering::SeqCst), 0);
+
+    let first = PlaySessionId::fresh();
+    *remote_session.lock().unwrap() = Some(first);
+    remote_waker.lock().unwrap().as_ref().unwrap().wake_by_ref();
+    assert_eq!(count.0.load(Ordering::SeqCst), 1);
+
+    // Setting a new waker forwards it to the already-connected transport.
+    let next_count = Arc::new(Count(AtomicUsize::new(0)));
+    session.set_waker(Waker::from(Arc::clone(&next_count)));
+    assert_eq!(next_count.0.load(Ordering::SeqCst), 1);
+}
