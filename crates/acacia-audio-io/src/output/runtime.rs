@@ -71,6 +71,7 @@ pub(super) fn prepare(
         max_frames,
         channels,
     )?;
+    commands.set_waker(producer.wake.waker());
     let consumer = device::DeviceConsumer::new(
         consumer,
         acacia_audio_pcm::AudioPcmFormat {

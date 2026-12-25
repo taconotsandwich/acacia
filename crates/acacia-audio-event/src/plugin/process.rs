@@ -62,6 +62,9 @@ fn prepare_process_runtime(
             }
         };
         let (command_tx, command_rx) = runtime_channel(effective.command_queue_capacity);
+        if let Some(waker) = runtime.runtime_control.render_waker() {
+            command_tx.set_waker(waker);
+        }
         runtime.generation = runtime.runtime_control.begin_generation();
         runtime
             .runtime_control

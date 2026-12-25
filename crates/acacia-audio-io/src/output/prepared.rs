@@ -51,10 +51,6 @@ pub(super) struct PreparedConsumer {
     _queues: Arc<acacia_audio_core::memory::MemoryReservation>,
 }
 pub(super) struct RenderProducer {
-    #[cfg(any(
-        not(target_arch = "wasm32"),
-        all(feature = "web-worklet", target_feature = "atomics")
-    ))]
     pub(super) wake: super::worker::RenderWake,
     activated: bool,
     mixer: MixerEngine,
@@ -126,10 +122,6 @@ impl RenderProducer {
         };
         let generation = control.current_generation();
         let producer = Self {
-            #[cfg(any(
-                not(target_arch = "wasm32"),
-                all(feature = "web-worklet", target_feature = "atomics")
-            ))]
             wake,
             activated: false,
             mixer,
@@ -157,8 +149,18 @@ impl RenderProducer {
         self.activated = true;
     }
 
+    #[cfg(test)]
+    pub(in crate::output) fn master_volume(&self) -> f32 {
+        self.mixer.master_volume
+    }
+
     pub(super) fn publish_output(&mut self, output: &Arc<super::OutputAccess>) {
         self.activate();
+        let waker = self.wake.waker();
+        self.control.set_render_waker(waker.clone());
+        self.control.updates.set_waker(waker.clone());
+        self.clock.set_waker(Some(waker));
+        crate::session::Session::for_clock(&self.clock).set_render_wake(Some(self.wake.downgrade()));
         self.control.set_render_resources(self.resources.clone());
         self.control.set_output_access(output);
         if !self.clock.manual_output() {
@@ -166,7 +168,7 @@ impl RenderProducer {
         }
     }
 
-    fn drain(&mut self) -> usize {
+    fn drain(&mut self) -> (usize, bool) {
         let consumed = self.clock.current_samples();
         if self.generation != self.control.current_generation() {
             self.delivery.retire(consumed);
@@ -219,12 +221,17 @@ impl RenderProducer {
         Ok(true)
     }
 
-    pub(super) fn pump(&mut self) {
+    pub(super) fn pump(&mut self) -> super::mode::PumpWait {
         // Candidates may warm their own DSP/PCM, but only the installed output
         // may consume runtime updates or publish onto the inherited clock.
-        if self.activated {
-            self.drain();
-        }
+        let (applied, blocked_on_reclaim) = if self.activated { self.drain() } else { (0, false) };
+        let next_wait = if blocked_on_reclaim {
+            super::mode::PumpWait::Backoff
+        } else if applied >= super::MAX_COMMANDS_PER_PUMP {
+            super::mode::PumpWait::Immediate
+        } else {
+            super::mode::PumpWait::Indefinite
+        };
         let callback_frames = self.counters.requested_frames.load(Ordering::Relaxed);
         let block_frames = callback_frames.clamp(1, self.max_frames);
         let target_blocks = callback_frames
@@ -233,7 +240,7 @@ impl RenderProducer {
             .clamp(1, self.ready.buffer().capacity());
         if self.clock.is_paused() {
             self.report_latency();
-            return;
+            return next_wait;
         }
         for _ in 0..target_blocks {
             if self.ready.buffer().capacity() - self.ready.slots() >= target_blocks {
@@ -249,6 +256,7 @@ impl RenderProducer {
             }
         }
         self.report_latency();
+        next_wait
     }
 
     fn report_latency(&self) {
@@ -344,6 +352,8 @@ impl Drop for RenderProducer {
     fn drop(&mut self) {
         self.delivery.retire(self.clock.current_samples());
         if self.activated {
+            self.clock.set_waker(None);
+            crate::session::Session::for_clock(&self.clock).set_render_wake(None);
             self.clock.set_output_latency_frames(0);
             self.mixer.reset_runtime_generation();
         }
@@ -391,10 +401,12 @@ impl PreparedConsumer {
     }
 
     pub(super) fn request_frames(&self, frames: usize, device_frames: usize) {
-        self.counters
-            .requested_frames
-            .store(frames.max(self.min_frames), Ordering::Relaxed);
+        let requested = frames.max(self.min_frames);
+        let previous = self.counters.requested_frames.swap(requested, Ordering::Relaxed);
         self.counters.device_frames.store(device_frames, Ordering::Relaxed);
+        if requested > previous {
+            self.wake.notify();
+        }
     }
 
     pub(super) fn set_host_delay(&self, delay: std::time::Duration) {

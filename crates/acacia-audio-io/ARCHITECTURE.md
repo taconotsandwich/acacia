@@ -59,8 +59,9 @@ Package: `acacia-audio`. Zone: runtime.
 2. The device callback takes ready blocks from `PreparedConsumer`,
    converts them in `OutputCursor`, returns spent blocks, wakes the
    worker and advances the public `DspClock`.
-3. The worker drains runtime commands and updates, synchronizes the
-   runtime generation, renders, and reports output latency to the clock.
+3. The worker parks without a timer and wakes on spent blocks, larger
+   callbacks, queued commands or mailbox updates, generation, clock or
+   session flips, and leaving manual mode, then renders and reports latency.
 4. A device error or session change bumps the device epoch; the owner
    rebuilds the stream (`RecoveredOutput`) or switches it, retiring the
    failed callback before its replacement advances the clock.

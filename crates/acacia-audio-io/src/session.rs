@@ -44,6 +44,7 @@ pub struct Session {
     state: AtomicU8,
     capture_epoch: Arc<AtomicU64>,
     device_epoch: AtomicU64,
+    render_wake: Mutex<Option<crate::output::worker::WeakRenderWake>>,
     #[cfg(feature = "test-support")]
     pub inner: Mutex<Inner>,
     #[cfg(not(feature = "test-support"))]
@@ -112,6 +113,30 @@ pub struct Inner {
 }
 
 impl Session {
+    pub(crate) fn set_render_wake(&self, wake: Option<crate::output::worker::WeakRenderWake>) {
+        *self
+            .render_wake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = wake;
+    }
+
+    #[cfg(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        any(test, feature = "test-support")
+    ))]
+    fn notify_render(&self) {
+        let wake = self
+            .render_wake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if let Some(wake) = wake {
+            wake.notify();
+        }
+    }
+
     #[cfg(target_os = "ios")]
     pub(crate) fn processing_changed(&self) {
         Self::wake(&mut self.inner.lock().unwrap());
@@ -240,6 +265,7 @@ impl Session {
             self.capture_epoch.fetch_add(1, Ordering::Release);
         }
         self.state.store(state as u8, Ordering::Release);
+        self.notify_render();
         // Retain the latest transitions even if an app has stopped running frames.
         if inner.notices.len() == acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES {
             inner.notices.pop_front();

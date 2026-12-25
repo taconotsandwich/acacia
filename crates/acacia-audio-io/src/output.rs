@@ -60,7 +60,7 @@ mod selection;
 pub mod worker;
 
 #[cfg(not(feature = "test-support"))]
-mod worker;
+pub(crate) mod worker;
 use worker::RenderWorker;
 #[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]
 pub(crate) use worker::configure_render_thread;
@@ -334,11 +334,13 @@ fn drain_runtime_commands(
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
     pending_command: &mut Option<RuntimeAudioCommand>,
-) -> usize {
+) -> (usize, bool) {
     let mut applied = 0;
+    let mut blocked_on_reclaim = false;
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
     for _ in 0..MAX_COMMANDS_PER_PUMP {
         if !mixer.can_accept_command() {
+            blocked_on_reclaim = true;
             break;
         }
         if let Some(update) = runtime_control.updates.take() {
@@ -360,12 +362,13 @@ fn drain_runtime_commands(
                 generation: queued.generation,
                 command,
             });
+            blocked_on_reclaim = true;
             break;
         }
         applied += 1;
     }
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
-    applied
+    (applied, blocked_on_reclaim)
 }
 
 impl AudioOutputStream {

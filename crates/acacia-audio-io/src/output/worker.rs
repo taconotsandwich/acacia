@@ -6,8 +6,9 @@ use std::sync::Arc;
 pub mod wake;
 
 #[cfg(not(feature = "test-support"))]
-mod wake;
+pub(crate) mod wake;
 pub(super) use wake::RenderWake;
+pub(crate) use wake::WeakRenderWake;
 
 #[cfg(target_os = "macos")]
 pub(crate) fn configure_render_thread() -> Result<(), i32> {
@@ -15,6 +16,12 @@ pub(crate) fn configure_render_thread() -> Result<(), i32> {
     let status = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
     if status == 0 { Ok(()) } else { Err(status) }
 }
+
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "web-worklet", target_feature = "atomics")
+))]
+const RECLAIM_BACKOFF: std::time::Duration = std::time::Duration::from_millis(2);
 
 #[cfg(any(
     not(target_arch = "wasm32"),
@@ -28,9 +35,11 @@ fn run(output: &OutputAccess, control: &control::WorkerControl, wake: &RenderWak
         if control.stopped.load(std::sync::atomic::Ordering::Acquire) {
             break;
         }
-        output.pump();
-        // Poll control changes while suspended; buffer returns wake playback.
-        wake.wait(observed, std::time::Duration::from_millis(1));
+        match output.pump() {
+            super::mode::PumpWait::Immediate => {}
+            super::mode::PumpWait::Backoff => wake.wait(observed, RECLAIM_BACKOFF),
+            super::mode::PumpWait::Indefinite => wake.wait_indefinitely(observed),
+        }
     }
 }
 
@@ -147,7 +156,9 @@ impl RenderWorker {
         output.pump();
         // The non-threaded WebAudio host and its producer share the main thread.
         // Its device callback still only consumes prepared PCM.
-        let pump = Closure::<dyn FnMut()>::new(move || output.pump());
+        let pump = Closure::<dyn FnMut()>::new(move || {
+            let _ = output.pump();
+        });
         let timer = window
             .set_interval_with_callback_and_timeout_and_arguments_0(pump.as_ref().unchecked_ref(), 1)
             .map_err(|error| {

@@ -39,3 +39,106 @@ fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
     drop(control);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mode() {
+    use acacia_audio_mixer::{
+        command::AudioCommand,
+        mixer::graph::{BusGraph, config::PreparedConfig},
+        state::RuntimeAudioCommand,
+    };
+    use std::time::{Duration, Instant};
+
+    fn wait_for(message: &str, mut predicate: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_millis(300);
+        while Instant::now() < deadline {
+            if predicate() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(predicate(), "{message}");
+    }
+
+    let control = crate::runtime_control::AudioRuntimeControl::new(Default::default());
+    let generation = control.begin_generation();
+    let config = AudioMixerSettings {
+        output_mode: AudioOutputMode::Manual,
+        physical_voices: 2,
+        virtual_voices: 4,
+        buffer_size: 8,
+        ..Default::default()
+    };
+    let (stream, resources) =
+        super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
+    resources.clock.set_paused(true);
+    let wake = stream.access.producer.lock().unwrap().wake.clone();
+    let worker = RenderWorker::start(stream.access.clone()).unwrap();
+
+    // Leaving manual mode wakes the worker once; while paused it must then rest
+    // indefinitely without a 1 ms poll timer.
+    let before_leave = wake.snapshot();
+    stream.access.leave_manual();
+    assert_ne!(wake.snapshot(), before_leave);
+    wait_for("leaving manual mode did not wake the render worker", || {
+        resources.clock.output_latency_frames() == 8
+    });
+    let parked = wake.snapshot();
+    std::thread::sleep(Duration::from_millis(40));
+    assert_eq!(wake.snapshot(), parked, "idle render worker must not poll on a timer");
+
+    // Sending a command on the initial queue wakes the parked worker while paused.
+    resources
+        .commands
+        .try_send(RuntimeAudioCommand {
+            generation,
+            command: AudioCommand::SetMasterVolume { volume: 0.25 },
+        })
+        .unwrap();
+    wait_for("queued command did not wake the parked render worker", || {
+        (stream.access.producer.lock().unwrap().master_volume() - 0.25).abs() < f32::EPSILON
+    });
+    assert_eq!(resources.clock.output_latency_frames(), 8);
+
+    // Unpausing the clock wakes the worker to prepare blocks ahead of playback.
+    resources.clock.set_paused(false);
+    wait_for("resuming clock did not wake the render worker to render blocks", || {
+        resources.clock.output_latency_frames() == 24
+    });
+
+    // Replacing the runtime queue through RuntimeMailbox wakes the worker, and
+    // attaching control.render_waker() lets the new sender wake it too.
+    let limits = control.render_resources().unwrap().limits;
+    let mut prepared_config = PreparedConfig::new(&config, &control.memory).unwrap();
+    prepared_config.set_sample_rate(resources.clock.sample_rate());
+    let graph = BusGraph::from_config(&prepared_config, &limits, &control.memory).unwrap();
+    let (next_tx, next_rx) = crate::output::runtime_channel(8);
+    next_tx.set_waker(control.render_waker().expect("published render waker"));
+    let next_generation = control.begin_generation();
+    control.updates.publish(next_generation, next_rx, graph);
+    next_tx
+        .try_send(RuntimeAudioCommand {
+            generation: next_generation,
+            command: AudioCommand::SetMasterVolume { volume: 0.5 },
+        })
+        .unwrap();
+    wait_for(
+        "runtime update and replacement sender did not wake the render worker",
+        || (stream.access.producer.lock().unwrap().master_volume() - 0.5).abs() < f32::EPSILON,
+    );
+
+    // Retiring the generation wakes the worker so active state resets at once.
+    control.retire(next_generation);
+    wait_for("retiring generation did not wake the render worker", || {
+        (stream.access.producer.lock().unwrap().master_volume() - 1.0).abs() < f32::EPSILON
+    });
+
+    // Platform session suspension and resumption also wake the worker.
+    let session = crate::session::Session::for_clock(&resources.clock);
+    let before_session = wake.snapshot();
+    session.interrupted(crate::session::AudioSessionReason::Interruption);
+    assert_ne!(wake.snapshot(), before_session);
+
+    drop(worker);
+    drop(stream);
+}
