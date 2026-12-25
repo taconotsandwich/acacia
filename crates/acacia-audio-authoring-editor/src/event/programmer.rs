@@ -246,9 +246,10 @@ impl AuditionWorker {
         })
     }
 
-    /// The latest of what the thread has said since the last asking.
+    /// The oldest state the thread has said that no asking has had yet. A state
+    /// that lasted no longer than the time between two askings is still told.
     pub(super) fn report(&self) -> Option<AuditionState> {
-        self.reports.try_iter().last()
+        self.reports.try_recv().ok()
     }
 
     /// End the audition, and whether its thread is gone.

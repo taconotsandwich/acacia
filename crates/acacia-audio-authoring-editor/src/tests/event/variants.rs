@@ -369,3 +369,22 @@ fn an_audition_the_game_takes_over_ends_by_itself() {
     );
     assert!(worker.end());
 }
+
+/// A panel asks ten times a second, so a short clip can be over before it asks
+/// again: it still hears what happened, one state at a time.
+#[test]
+fn a_panel_that_asks_late_hears_every_state_in_order() {
+    let folder = tempfile::tempdir().unwrap();
+    let playing = Arc::new(AtomicBool::new(false));
+    let worker = AuditionWorker::spawn(plan(Some(sound_file(&folder, 480))), playing.clone()).unwrap();
+    acacia_benchmark_support::wait_until("the audition's thread did not end", None, || {
+        (Arc::strong_count(&playing) == 1).then_some(())
+    });
+
+    let heard: Vec<_> = std::iter::from_fn(|| worker.report()).collect();
+
+    assert!(
+        heard.ends_with(&[AuditionState::Playing, AuditionState::Ended]),
+        "{heard:?}"
+    );
+}
