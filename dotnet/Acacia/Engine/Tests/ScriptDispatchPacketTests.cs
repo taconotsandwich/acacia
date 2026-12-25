@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using Xunit;
@@ -300,6 +301,45 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         for (int i = 0; i < handles.Length; i++)
             BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(CanonicalEntryOffset + 8 * i), handles[i]);
         return packet;
+    }
+
+    [Fact]
+    public void EventDrainAllocatesTheSameAfterTheSharedPoolLosesItsArrays()
+    {
+        if (!NativeFfiFixture.IsAvailable("events.drain", "acacia_events_drain"))
+            return;
+        for (int frame = 0; frame < 8; frame++)
+            EngineEventDispatcher.DrainAndDispatchAll();
+        long steady = MeasureEventDrainAllocation();
+
+        EmptySharedPool<FfiEngineEvent>();
+        EmptySharedPool<byte>();
+
+        Assert.Equal(steady, MeasureEventDrainAllocation());
+    }
+
+    /// <summary>
+    /// Leaves the shared pool as a collection does when it finds memory short: with no array to
+    /// hand out. An array rented and never returned is gone, and a rent that allocates took the last.
+    /// </summary>
+    internal static void EmptySharedPool<T>()
+    {
+        for (int length = 16; length <= 4096; length *= 2)
+        {
+            long before;
+            do
+            {
+                before = GC.GetAllocatedBytesForCurrentThread();
+                _ = ArrayPool<T>.Shared.Rent(length);
+            } while (GC.GetAllocatedBytesForCurrentThread() == before);
+        }
+    }
+
+    private static long MeasureEventDrainAllocation()
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        EngineEventDispatcher.DrainAndDispatchAll();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [Fact]

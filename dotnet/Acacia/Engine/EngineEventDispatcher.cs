@@ -17,6 +17,16 @@ internal static class EngineEventDispatcher
     private const int DefaultEventCapacity = 256;
     private const int DefaultArenaCapacity = 4096;
 
+    // A handler can drain again while its own drain holds a buffer of the same size.
+    private const int MaxNestedDrains = 8;
+
+    // The shared pool hands its arrays back to the runtime when a garbage collection finds memory
+    // under pressure, so the next frame's drain would allocate both buffers. These pools keep what
+    // they have handed out for as long as the process runs. The arena one names its limit because
+    // a frame's payloads can pass the 1 MiB a pool keeps by default.
+    private static readonly ArrayPool<FfiEngineEvent> EventPool = ArrayPool<FfiEngineEvent>.Create();
+    private static readonly ArrayPool<byte> ArenaPool = ArrayPool<byte>.Create(Array.MaxLength, MaxNestedDrains);
+
     private struct DispatchContext
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
@@ -124,8 +134,8 @@ internal static class EngineEventDispatcher
         ref DispatchContext context
     )
     {
-        FfiEngineEvent[] events = ArrayPool<FfiEngineEvent>.Shared.Rent(DefaultEventCapacity);
-        byte[] arena = ArrayPool<byte>.Shared.Rent(DefaultArenaCapacity);
+        FfiEngineEvent[] events = EventPool.Rent(DefaultEventCapacity);
+        byte[] arena = ArenaPool.Rent(DefaultArenaCapacity);
         try
         {
             while (true)
@@ -188,10 +198,10 @@ internal static class EngineEventDispatcher
                 {
                     int neededEvents = Math.Max(events.Length * 2, (int)Math.Min(info.TotalAvailable, int.MaxValue));
                     int neededArena = Math.Max(arena.Length * 2, (int)Math.Min(info.ArenaWritten, int.MaxValue));
-                    ArrayPool<FfiEngineEvent>.Shared.Return(events);
-                    ArrayPool<byte>.Shared.Return(arena);
-                    events = ArrayPool<FfiEngineEvent>.Shared.Rent(neededEvents);
-                    arena = ArrayPool<byte>.Shared.Rent(neededArena);
+                    EventPool.Return(events);
+                    ArenaPool.Return(arena);
+                    events = EventPool.Rent(neededEvents);
+                    arena = ArenaPool.Rent(neededArena);
                     continue;
                 }
 
@@ -212,8 +222,8 @@ internal static class EngineEventDispatcher
         }
         finally
         {
-            ArrayPool<FfiEngineEvent>.Shared.Return(events);
-            ArrayPool<byte>.Shared.Return(arena);
+            EventPool.Return(events);
+            ArenaPool.Return(arena);
         }
     }
 
