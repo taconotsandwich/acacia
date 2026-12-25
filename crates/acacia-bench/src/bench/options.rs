@@ -45,13 +45,14 @@ impl BenchOptions {
         let parsed = acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)
             .map_err(|error| error.to_string())?;
         if !parsed.help {
-            if action != "run" && (parsed.repeat.is_some() || parsed.quiet) {
+            let measures = matches!(action, "run" | "record" | "gate");
+            if !measures && (parsed.repeat.is_some() || parsed.quiet) {
                 return Err(format!("bench {action} does not use run options"));
             }
-            if !matches!(action, "run" | "compare") && parsed.baseline.is_some() {
+            if !measures && action != "compare" && parsed.baseline.is_some() {
                 return Err(format!("bench {action} does not use --baseline"));
             }
-            if !matches!(action, "build" | "run") && parsed.engine_profile.is_some() {
+            if !measures && action != "build" && parsed.engine_profile.is_some() {
                 return Err(format!("bench {action} does not use --engine-profile"));
             }
             if action == "check" && parsed.set.is_some() {
@@ -62,11 +63,15 @@ impl BenchOptions {
         if parsed.set_baseline && action != "compare" {
             return Err("--set-baseline is only valid with bench compare".to_owned());
         }
-        if reason.is_some() && !parsed.set_baseline {
-            return Err("--reason requires --set-baseline".to_owned());
+        let saves = parsed.set_baseline || action == "record";
+        if reason.is_some() && !saves {
+            return Err("--reason requires --set-baseline or bench record".to_owned());
         }
-        if parsed.set_baseline && reason.as_deref().is_none_or(str::is_empty) && !parsed.help {
-            return Err("--set-baseline requires a nonempty --reason".to_owned());
+        if saves && reason.as_deref().is_none_or(str::is_empty) && !parsed.help {
+            return Err("saving a baseline requires a nonempty --reason".to_owned());
+        }
+        if matches!(action, "record" | "gate" | "compare") && parsed.baseline.is_none() && !parsed.help {
+            return Err(format!("bench {action} requires --baseline NAME"));
         }
         Ok(Self {
             set: parsed.set.unwrap_or_else(|| "all".to_owned()),

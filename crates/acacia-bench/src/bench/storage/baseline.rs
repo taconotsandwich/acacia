@@ -1,5 +1,6 @@
 //! Baselines are deliberate snapshots, promoted with
-//! `just bench compare [SET|TARGET] --baseline NAME --set-baseline --reason TEXT`.
+//! `just bench compare [SET|TARGET] --baseline NAME --set-baseline --reason TEXT`,
+//! or measured and promoted at once with `just bench record`.
 //! Promotion reads the namespace's latest run; it requires a nonempty reason,
 //! at least one completed measurement, sample-to-target identities, and a source
 //! digest matching the current worktree. The digest includes the worktree path,
@@ -27,7 +28,7 @@
 
 use super::*;
 
-pub(super) fn set_baseline(home: &Path, path: &Path, mut run: Run, reason: &str) -> Result<bool, String> {
+pub(super) fn set_baseline(home: &Path, path: &Path, mut run: Run, reason: &str) -> Result<(), String> {
     if reason.trim().is_empty() {
         return Err("baseline reason must not be empty".into());
     }
@@ -120,7 +121,7 @@ pub(super) fn set_baseline(home: &Path, path: &Path, mut run: Run, reason: &str)
                 .into(),
         );
     }
-    Ok(false)
+    Ok(())
 }
 
 pub(in crate::bench) fn missing_reason(run: &Run, sample: &Sample) -> String {

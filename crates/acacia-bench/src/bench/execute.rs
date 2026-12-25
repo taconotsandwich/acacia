@@ -143,7 +143,11 @@ fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command
     // server for every object it loads. A benchmark never reaches the network.
     command.env_remove("DEBUGINFOD_URLS");
     command.args(["--tool=callgrind", "--instr-atstart=no", "--error-exitcode=3"]);
-    if target.runner == Runner::DotnetCallgrind {
+    // Valgrind runs one thread at a time. Left to the host, the order in which
+    // they get their turn, and with it how long an idle worker polls, depends
+    // on what else the host runs; taking turns, it does not.
+    command.arg("--fair-sched=yes");
+    if target.runner == Runner::DotnetCallgrind || target.tools.contains_key("dotnet") {
         // With W^X the .NET runtime patches code through a second, file-backed
         // mapping. Valgrind only checks file-backed code for self-modification
         // with --smc-check=all; without it a run can execute stale code.

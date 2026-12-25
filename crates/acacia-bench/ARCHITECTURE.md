@@ -24,10 +24,10 @@ Package: none. Zone: dev.
 | Module | Responsibility |
 |---|---|
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `RegistryError`, `TargetValidationError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
-| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show`, `functions` and `compare` commands and help |
+| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show`, `functions`, `compare`, `record` and `gate` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
-| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
+| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate; `counted.rs` measures counted cases side by side |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
 | `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
 | `src/bench/functions.rs` | The instructions each function of a counted case holds, read from the Callgrind output its run keeps |
@@ -67,6 +67,9 @@ conclusive samples. A selection without its own baseline of the name uses
 the newest one another selection recorded for its targets, narrowed to
 them, and names the file: a baseline of `instructions` judges a run of
 one target.
+`record` is `run` and a promotion in one command, `gate` is `run` and
+`compare`: it refuses to start without a baseline and fails when it could
+judge no sample, so a gate that passes has compared something.
 
 ## Invariants and decisions
 
@@ -85,23 +88,30 @@ one target.
    and absolute bounds always apply. Inconclusive commands exit 3.
 6. Retention follows published references, not age or run count.
    The recorded environment leaves out how many programs a build or check
-   starts at once, which changes no built program and no count: a run
-   started by `just check` compares with a baseline recorded by hand.
+   starts at once, which changes no built program and no count: runs
+   built under different limits compare.
 7. Instruction runners always build with the Callgrind shim of
    `acacia-benchmark-support`; without it every instruction measurement
    fails.
    Every `valgrind` process the runner starts has `DEBUGINFOD_URLS`
    removed, so a measurement never reaches a debuginfod server.
-   A managed workload under Valgrind gets a fixed `DOTNET_GCRegionRange`:
+   A workload that runs .NET under Valgrind, a managed one or a target
+   that names the tool `dotnet`, gets a fixed `DOTNET_GCRegionRange`:
    the .NET collector otherwise reserves address space by the machine's
    memory, more than Valgrind can hand out on a large machine.
+   A count repeats under any load: threads take turns (`--fair-sched=yes`),
+   and run names have one length, since that of its path moves a program's heap.
+   Counted cases run side by side, one per core within the free memory of
+   the host (`counted::width`). Targets that need a probed device, and all
+   timed ones, run one case at a time.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
    of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`
    (`core`) when none is passed, and record their enabled package list in
    the artifact fingerprint so `compare` rejects cross-profile baselines.
    A target whose `required-features` closure needs a package the profile
-   lacks is refused and names it. Custom profiles use the schema owned by
+   lacks is unavailable, as on a host without its capability, and the
+   reason names the package. Custom profiles use the schema owned by
    `acacia-engine-packages`.
 
 ## Dependencies
@@ -126,7 +136,7 @@ one target.
   cross-profile baseline refusal, separate processes sharing inputs
   without pruning an active namespace, and the `all` set against
   baselines with noisy timing limits and the values `run`, `show` and
-  `compare` print, with
+  `compare` print, and a gate against a recorded baseline, with
   `tests/fixtures/command-workload.py` as a command workload.
 - Steps: `fast.dev-tests-bench`. No breadth step
   (`NAMED_STEP_PACKAGES`).
@@ -134,6 +144,6 @@ one target.
 ## Entry points
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
-  `build`, `run`, `show`, `functions`, `compare`.
+  `build`, `run`, `show`, `functions`, `compare`, `record`, `gate`.
 - Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
   `registry::BENCHMARK_MANIFEST_SCHEMA`.

@@ -26,7 +26,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
     let path = home.join("runs/context-set.json");
     let baseline: Run = storage::read(&path).unwrap();
     assert!(
-        !storage::compare_run(
+        storage::judge_run(
             &home,
             &options.set,
             &baseline.artifact.provenance,
@@ -35,6 +35,8 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
             storage::ComparisonGate::All,
         )
         .unwrap()
+        .inconclusive
+            == 0
     );
 
     let target = &mut selection.targets[0];
@@ -102,7 +104,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
         "the independent target must run both candidate and reference twice"
     );
     assert!(
-        storage::compare_run(
+        storage::judge_run(
             &home,
             &options.set,
             &run.artifact.provenance,
@@ -111,6 +113,8 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
             storage::ComparisonGate::All,
         )
         .unwrap()
+        .inconclusive
+            > 0
     );
 }
 

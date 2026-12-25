@@ -270,6 +270,14 @@ runner="cargo-instructions"
 package="fixture"
 bench="fixture"
 cases=["native.case"]
+[[targets]]
+id="host"
+sets=["fixture"]
+runner="cargo-callgrind"
+package="fixture"
+bench="host"
+cases=["host.case"]
+tools={"dotnet"=["--info"]}
 "#,
     )
     .unwrap();
@@ -280,6 +288,11 @@ cases=["native.case"]
             .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
     };
     let managed = heap_range("managed").expect("managed callgrind fixes the collector's heap range");
+    assert_eq!(
+        heap_range("host").as_ref(),
+        Some(&managed),
+        "a Rust program that hosts .NET"
+    );
     let digits = managed
         .strip_prefix("0x")
         .expect("the runtime reads the range as hexadecimal");
@@ -309,6 +322,25 @@ cases=["native.case"]
             .any(|(name, value)| name == "DEBUGINFOD_URLS" && value.is_none()),
         "valgrind must run with DEBUGINFOD_URLS removed from its environment"
     );
+}
+
+#[test]
+fn callgrind_gives_the_threads_of_a_program_turns() {
+    let registry = crate::test_support::registry(
+        r#"
+sets=["fixture"]
+[[targets]]
+id="native"
+sets=["fixture"]
+runner="cargo-instructions"
+package="fixture"
+bench="fixture"
+cases=["native.case"]
+"#,
+    )
+    .unwrap();
+    let command = callgrind(&registry.targets["native"], Path::new("raw"), Path::new("program"));
+    assert!(command.get_args().any(|argument| argument == "--fair-sched=yes"));
 }
 
 #[test]

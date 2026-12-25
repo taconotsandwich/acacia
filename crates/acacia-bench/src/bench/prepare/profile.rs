@@ -55,14 +55,13 @@ pub(in crate::bench) fn resolve_requested(
     })
 }
 
-/// Resolves the scoped host context and enabled packages for `target`: the
-/// selected packages, which must hold every package `target` requires.
-///
-/// Returns `None` when `target`'s package has no engine-package-scoped `default` feature.
-pub(in crate::bench) fn resolve_target(
+/// Why `target` cannot be built at `selected`: the packages it requires that
+/// the profile lacks. `None` when the profile holds them all, or when
+/// `target`'s package has no engine-package-scoped `default` feature.
+pub(in crate::bench) fn missing_packages(
     target: &BenchmarkTarget,
     selected: &SelectedEngineProfile,
-) -> Result<Option<TargetCargoProfile>, String> {
+) -> Result<Option<String>, String> {
     let Some(context) = scoped_host_context(target) else {
         return Ok(None);
     };
@@ -72,19 +71,28 @@ pub(in crate::bench) fn resolve_target(
         .filter(|id| !selected.packages.contains(id))
         .cloned()
         .collect::<Vec<_>>();
-    if !missing.is_empty() {
-        return Err(format!(
-            "{}: engine profile '{}'{} lacks required packages: {}; name them in --engine-profile",
-            target.id,
+    Ok((!missing.is_empty()).then(|| {
+        format!(
+            "engine profile '{}'{} lacks required packages: {}; name them in --engine-profile",
             selected.selector,
             if selected.default { " (default)" } else { "" },
             missing.join(", ")
-        ));
-    }
-    Ok(Some(TargetCargoProfile {
+        )
+    }))
+}
+
+/// The scoped host context `target` is built in and the packages it enables,
+/// all those of `selected`.
+///
+/// Returns `None` when `target`'s package has no engine-package-scoped `default` feature.
+pub(in crate::bench) fn resolve_target(
+    target: &BenchmarkTarget,
+    selected: &SelectedEngineProfile,
+) -> Option<TargetCargoProfile> {
+    scoped_host_context(target).map(|context| TargetCargoProfile {
         context,
         packages: selected.packages.clone(),
-    }))
+    })
 }
 
 /// Builds `--no-default-features` and `--features` arguments for a Cargo benchmark target.

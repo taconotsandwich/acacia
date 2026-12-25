@@ -102,14 +102,20 @@ fn build_target(
     selected_profile: &profile::SelectedEngineProfile,
     home: &Path,
 ) -> Result<Artifact, String> {
-    let mut target_profiles = BTreeMap::new();
+    let mut availability = BTreeMap::new();
     for target in &selection.targets {
-        if let Some(target_profile) = profile::resolve_target(target, selected_profile)? {
-            target_profiles.insert(target.id.clone(), target_profile);
+        if let Some(reason) = profile::missing_packages(target, selected_profile)? {
+            availability.insert(target.id.clone(), Some(reason));
         }
     }
-    let availability = super::capabilities::preflight(root, selection)?;
+    let covered = super::capabilities::available_selection(selection, &availability);
+    availability.extend(super::capabilities::preflight(root, &covered)?);
     let available = super::capabilities::available_selection(selection, &availability);
+    let target_profiles: BTreeMap<_, _> = available
+        .targets
+        .iter()
+        .filter_map(|target| Some((target.id.clone(), profile::resolve_target(target, selected_profile)?)))
+        .collect();
     let mut fingerprint = super::provenance::environment(root, &available)?;
     for target in &available.targets {
         if let Some(target_profile) = target_profiles.get(&target.id) {
@@ -514,7 +520,7 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
 #[path = "../tests/bench/prepare/workloads.rs"]
 mod tests;
 
-fn resolve_program(target: &BenchmarkTarget, executable: &str) -> Result<std::path::PathBuf, String> {
+pub(super) fn resolve_program(target: &BenchmarkTarget, executable: &str) -> Result<std::path::PathBuf, String> {
     if Path::new(executable).is_absolute() {
         Ok(Path::new(executable).to_path_buf())
     } else {

@@ -10,25 +10,13 @@ fn command(root: &Path, home: &Path, args: &[&str]) -> Command {
     command.current_dir(root).env("ACACIA_BENCH_HOME", home).args(args);
     command
 }
-fn invoke(root: &Path, home: &Path, args: &[&str]) -> Output {
+pub(super) fn invoke(root: &Path, home: &Path, args: &[&str]) -> Output {
     command(root, home, args).output().unwrap()
 }
-fn expected(output: &Output, code: i32) {
-    assert_eq!(
-        output.status.code(),
-        Some(code),
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-fn all_baselines_available_samples_and_enforces_noisy_timing_limits() {
-    let workspace = tempfile::tempdir().unwrap();
-    let storage = tempfile::tempdir().unwrap();
-    let root = workspace.path();
-    let home = storage.path();
+/// An empty Cargo workspace in a Git repository of its own.
+pub(super) fn workspace() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
     fs::create_dir(root.join("crates")).unwrap();
     fs::write(root.join("Cargo.toml"), "[workspace]\nmembers=[]\n").unwrap();
     assert!(
@@ -42,6 +30,24 @@ fn all_baselines_available_samples_and_enforces_noisy_timing_limits() {
             .unwrap()
             .success()
     );
+    directory
+}
+pub(super) fn expected(output: &Output, code: i32) {
+    assert_eq!(
+        output.status.code(),
+        Some(code),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn all_baselines_available_samples_and_enforces_noisy_timing_limits() {
+    let workspace = workspace();
+    let storage = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let home = storage.path();
     fs::write(
         root.join("workload.py"),
         r#"import json
@@ -246,23 +252,10 @@ capabilities=["absent-host"]
 #[cfg(unix)]
 #[test]
 fn dotnet_example_build_does_not_compile_callgrind_shim() {
-    let workspace = tempfile::tempdir().unwrap();
+    let workspace = workspace();
     let storage = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
     let root = workspace.path();
-    fs::create_dir_all(root.join("crates")).unwrap();
-    fs::write(root.join("Cargo.toml"), "[workspace]\nmembers=[]\n").unwrap();
-    assert!(
-        Command::new("git")
-            .args(["init", "--quiet"])
-            .arg(root)
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_INDEX_FILE")
-            .status()
-            .unwrap()
-            .success()
-    );
     fs::write(root.join("Managed.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"/>\n").unwrap();
     fs::write(root.join("Program.cs"), "[\"managed.case\"] = () => {};\n").unwrap();
     let registry = r#"sets=["managed-set"]

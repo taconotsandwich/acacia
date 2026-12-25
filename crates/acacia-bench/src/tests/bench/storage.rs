@@ -11,7 +11,7 @@ fn compare_all(
     name: &str,
     reason: Option<&str>,
 ) -> Result<bool, String> {
-    super::compare_run(home, selection, provenance, name, reason, ComparisonGate::All)
+    judge_run(home, selection, provenance, name, reason, ComparisonGate::All).map(|judged| judged.inconclusive > 0)
 }
 
 fn measurement() -> Sample {
@@ -562,3 +562,10 @@ mod values;
 
 #[path = "storage/shared.rs"]
 mod shared;
+
+#[test]
+fn every_process_names_its_runs_with_the_same_length() {
+    let short = identity_of(1_798_146_932_109_635_435, 1);
+    assert_eq!(short, "1798146932109635435-0000000001");
+    assert_eq!(short.len(), identity_of(1_798_146_932_109_635_435, u32::MAX).len());
+}

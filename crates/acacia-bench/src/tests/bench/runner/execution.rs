@@ -286,7 +286,7 @@ fn reference_uses_its_own_prepared_directory() {
     let mut options = BenchOptions::parse("run", vec!["paired".into(), "--repeat=1".into()]).unwrap();
     run_at(root.path(), &selection, &options, home).unwrap();
     let key = "paired";
-    storage::compare_run(
+    storage::judge_run(
         home,
         key,
         &super::super::super::provenance::source(root.path()).unwrap(),
@@ -408,7 +408,7 @@ fn paired_reference_keeps_its_saved_bounds_when_candidate_bounds_change() {
     let mut options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(directory.path(), &selection, &options, &home).unwrap());
     let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
-    storage::compare_run(
+    storage::judge_run(
         &home,
         "external-set",
         &run.artifact.provenance,
@@ -488,7 +488,7 @@ fn pre_measurement_environment_difference_skips_reference_and_disqualifies_singl
     let mut options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(root.path(), &selection, &options, &home).unwrap());
     let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
-    storage::compare_run(
+    storage::judge_run(
         &home,
         "external-set",
         &run.artifact.provenance,

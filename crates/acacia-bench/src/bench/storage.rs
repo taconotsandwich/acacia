@@ -169,14 +169,17 @@ fn validate_home(path: &Path) -> Result<PathBuf, String> {
 }
 
 pub(super) fn identity() -> String {
-    format!(
-        "{}-{}",
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock before epoch")
-            .as_nanos(),
-        std::process::id()
-    )
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock before epoch");
+    identity_of(now.as_nanos(), std::process::id())
+}
+
+/// As long for every `process`: a measured program lies under this name, and
+/// the length of its path alone moves its heap, and with it what an allocation
+/// costs.
+fn identity_of(nanoseconds: u128, process: u32) -> String {
+    format!("{nanoseconds}-{process:010}")
 }
 
 pub(super) fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
@@ -295,14 +298,53 @@ fn validate_sample_targets(run: &Run) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn compare_run(
+/// How many samples a comparison judged, and how many it could not.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Judged {
+    pub conclusive: usize,
+    pub inconclusive: usize,
+}
+
+impl Judged {
+    /// Fails a comparison that judged nothing: without a regression it would
+    /// pass, though it says nothing about the candidate.
+    pub(super) fn gate(&self) -> Result<(), String> {
+        println!("GATE judged={} not judged={}", self.conclusive, self.inconclusive);
+        if self.conclusive == 0 {
+            Err("no sample could be judged against the baseline; record it again on this machine".into())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// Fails when no baseline `name` holds any of `targets`, measured as `selection`.
+pub(super) fn require_baseline(
+    home: &Path,
+    selection: &str,
+    name: &str,
+    targets: &BTreeSet<String>,
+) -> Result<(), String> {
+    find_baseline(home, selection, name, targets)?
+        .map(|_| ())
+        .ok_or_else(|| {
+            format!(
+                "this machine has no baseline {name} of {selection}; record one with \
+             `just bench record {selection} --baseline {name} --reason '<commit and why>'`"
+            )
+        })
+}
+
+/// Judges the latest run of `selection` against the baseline `name`, or saves
+/// it as that baseline when a `reason` is given.
+pub(super) fn judge_run(
     home: &Path,
     selection: &str,
     provenance: &str,
     name: &str,
     reason: Option<&str>,
     gate: ComparisonGate,
-) -> Result<bool, String> {
+) -> Result<Judged, String> {
     let _reservation = retention::reserve(home)?;
     let mut run: Run = read(&home.join("runs").join(format!("{selection}.json")))?;
     if run.artifact.provenance != provenance {
@@ -313,7 +355,8 @@ pub(super) fn compare_run(
     }
     validate_sample_targets(&run)?;
     if let Some(reason) = reason {
-        return baseline::set_baseline(home, &baseline_path(home, selection, name), run, reason);
+        baseline::set_baseline(home, &baseline_path(home, selection, name), run, reason)?;
+        return Ok(Judged::default());
     }
     let targets = run.sample_targets.values().cloned().collect();
     let Some(baseline) = find_baseline(home, selection, name, &targets)? else {
@@ -334,7 +377,10 @@ pub(super) fn compare_run(
         return if failed {
             Err("benchmark workload failed or absolute limit breached".into())
         } else {
-            Ok(true)
+            Ok(Judged {
+                conclusive: 0,
+                inconclusive: run.samples.len(),
+            })
         };
     };
     validate_sample_targets(&baseline.run)?;
@@ -410,7 +456,10 @@ pub(super) fn compare_run(
         }
         .into())
     } else {
-        Ok(inconclusive > 0)
+        Ok(Judged {
+            conclusive: run.samples.len() - inconclusive,
+            inconclusive,
+        })
     }
 }
 
