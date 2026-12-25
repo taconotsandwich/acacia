@@ -23,7 +23,7 @@ ignore = [
 
 [licenses]
 version = 2
-private = { ignore = true }
+private = { ignore = false }
 allow = [
     "0BSD",
     "Apache-2.0",
@@ -43,14 +43,15 @@ allow = [
     "Unlicense",
     "Zlib",
 ]
-# The allowlist above is permissive-only by policy: nothing copyleft is added to
-# it. The two exceptions below are about the wrapper crates' own WTFPL licence,
-# not the FFmpeg libraries they bind -- cargo-deny cannot see a native library at
-# all. Keeping FFmpeg out of the shipped player is enforced separately, by
-# `just deps copyleft`, which checks each player root against .config/deny-player.toml.
-# These exceptions are editor-scope: they exist so the editor can probe,
-# validate, and transcode media, and they carry no implication that a game may
-# link FFmpeg.
+# This file checks the full workspace, workspace members included, so `allow`
+# carries `MPL-2.0` for Acacia's editor, launcher, CLI, importer, build, and
+# development crates alongside permissive licences; strong copyleft stays out.
+# What a game ships is checked separately by `just deps copyleft` against
+# `.config/deny-player.toml`, which denies `MPL-2.0` except for its explicit
+# third-party crate exceptions. The two exceptions below cover the FFmpeg
+# wrapper crates' own WTFPL licence for editor-scope media probing, validation,
+# and transcoding; keeping FFmpeg out of the player is enforced by
+# `.config/deny-player.toml`.
 exceptions = [
     { allow = ["WTFPL"], crate = "ffmpeg-next@9.0.0" },
     { allow = ["WTFPL"], crate = "ffmpeg-sys-next@9.0.1" },

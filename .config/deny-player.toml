@@ -5,8 +5,12 @@
 
 [licenses]
 version = 2
-private = { ignore = true }
-# deny.toml's permissive allowlist, without its editor-scope FFmpeg exceptions.
+# Check workspace members as well as third-party crates so every runtime crate
+# reaching a player root must carry an allowed permissive licence (MIT).
+private = { ignore = false }
+# Permissive-only allowlist. `MPL-2.0` is denied globally so neither an
+# `MPL-2.0` workspace crate nor an unreviewed `MPL-2.0` dependency can enter a
+# player graph.
 allow = [
     "0BSD",
     "Apache-2.0",
@@ -18,16 +22,33 @@ allow = [
     "CC0-1.0",
     "CDLA-Permissive-2.0",
     "ISC",
-    "LicenseRef-Slint-Royalty-free-2.0",
     "MIT",
     "MIT-0",
-    "MPL-2.0",
     "PDDL-1.0",
     "Unicode-3.0",
     "Unlicense",
     "Zlib",
 ]
 unused-allowed-license = "allow"
+unused-license-exception = "allow"
+exceptions = [
+    # Servo CSS parser and selector matching crates used by acacia-ui-style.
+    { allow = ["MPL-2.0"], crate = "cssparser@0.38.0" },
+    { allow = ["MPL-2.0"], crate = "cssparser-color@0.6.0" },
+    { allow = ["MPL-2.0"], crate = "cssparser-macros@0.7.1" },
+    { allow = ["MPL-2.0"], crate = "dtoa-short@0.3.5" },
+    { allow = ["MPL-2.0"], crate = "selectors@0.42.0" },
+    # Symphonia audio codecs and container demuxers used by acacia-audio-codec
+    # (FLAC and MP3) and acacia-video (ISOMP4 and MKV/WebM).
+    { allow = ["MPL-2.0"], crate = "symphonia@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-bundle-flac@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-bundle-mp3@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-common@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-core@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-isomp4@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-mkv@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-metadata@0.6.1" },
+]
 
 [bans]
 multiple-versions = "allow"
