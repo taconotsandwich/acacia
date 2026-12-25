@@ -118,9 +118,9 @@ fn check_blending(gpu: &GpuDevice) {
                 .get_component_mut::<ReflectionProbe>(blue_entity)
                 .unwrap();
             probe.set_influence(influence);
-            probe.set_size(Vec3::splat(4.0));
-            probe.set_radius(2.0);
-            probe.set_blend_distance(1.0);
+            probe.set_size(Vec3::splat(4.0)).unwrap();
+            probe.set_radius(2.0).unwrap();
+            probe.set_blend_distance(1.0).unwrap();
             near(
                 center(&mut scene),
                 (blue + green) * 0.5,
@@ -144,7 +144,8 @@ fn check_blending(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(blue_entity)
             .unwrap()
-            .set_center(Vec3::X * 10.0);
+            .set_center(Vec3::X * 10.0)
+            .unwrap();
         near(
             center(&mut scene),
             Vec3::ZERO,
@@ -171,7 +172,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         {
             let mut probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             probe.set_box_projection(false);
-            probe.set_blend_distance(0.0);
+            probe.set_blend_distance(0.0).unwrap();
         }
         let uncorrected = scene.render();
         let x = uncorrected.width * 5 / 6;

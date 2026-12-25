@@ -393,7 +393,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
 
     let light = app.world.spawn();
     app.world
-        .add_component(light, DirectionalLight3D::default().with_intensity(40_000.0));
+        .add_component(light, DirectionalLight3D::default().with_intensity(40_000.0).unwrap());
     app.world.add_component(
         light,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 4.0, 8.0), Quat::from_rotation_x(-0.35), Vec3::ONE),

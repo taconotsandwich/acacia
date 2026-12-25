@@ -2,6 +2,9 @@ use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::engine;
+use crate::error::Light3DError;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReflectionProbeMode {
     #[default]
@@ -133,56 +136,70 @@ impl ReflectionProbe {
         self.center
     }
 
-    pub fn set_center(&mut self, center: Vec3) {
-        self.center = center;
+    /// Set the local-space center. Refuses a non-finite component.
+    pub fn set_center(&mut self, center: Vec3) -> Result<(), Light3DError> {
+        let center = engine::check_set_reflection_probe_center(self, center)?;
+        engine::apply_set_reflection_probe_center(self, center);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_center(mut self, center: Vec3) -> Self {
-        self.center = center;
-        self
+    /// This probe with the given center.
+    pub fn with_center(mut self, center: Vec3) -> Result<Self, Light3DError> {
+        self.set_center(center)?;
+        Ok(self)
     }
 
     pub fn size(&self) -> Vec3 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec3) {
-        self.size = size;
+    /// Set the size in metres. Refuses a side that is not a finite value
+    /// above 0.
+    pub fn set_size(&mut self, size: Vec3) -> Result<(), Light3DError> {
+        let size = engine::check_set_reflection_probe_size(self, size)?;
+        engine::apply_set_reflection_probe_size(self, size);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_size(mut self, size: Vec3) -> Self {
-        self.size = size;
-        self
+    /// This probe with the given size.
+    pub fn with_size(mut self, size: Vec3) -> Result<Self, Light3DError> {
+        self.set_size(size)?;
+        Ok(self)
     }
 
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    pub fn set_radius(&mut self, radius: f32) {
-        self.radius = radius;
+    /// Set the radius in metres. Refuses anything but a finite value above 0.
+    pub fn set_radius(&mut self, radius: f32) -> Result<(), Light3DError> {
+        let radius = engine::check_set_reflection_probe_radius(self, radius)?;
+        engine::apply_set_reflection_probe_radius(self, radius);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
+    /// This probe with the given radius.
+    pub fn with_radius(mut self, radius: f32) -> Result<Self, Light3DError> {
+        self.set_radius(radius)?;
+        Ok(self)
     }
 
     pub fn blend_distance(&self) -> f32 {
         self.blend_distance
     }
 
-    pub fn set_blend_distance(&mut self, blend_distance: f32) {
-        self.blend_distance = blend_distance;
+    /// Set the blend distance in metres. Refuses a negative or
+    /// non-finite value.
+    pub fn set_blend_distance(&mut self, blend_distance: f32) -> Result<(), Light3DError> {
+        let blend_distance = engine::check_set_reflection_probe_blend_distance(self, blend_distance)?;
+        engine::apply_set_reflection_probe_blend_distance(self, blend_distance);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
-        self.blend_distance = blend_distance;
-        self
+    /// This probe with the given blend distance.
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Result<Self, Light3DError> {
+        self.set_blend_distance(blend_distance)?;
+        Ok(self)
     }
 
     pub fn box_projection(&self) -> bool {

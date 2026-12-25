@@ -418,25 +418,6 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Light3D_RejectsInvalidValuesBeforeNativeCall()
-    {
-        var directional = new DirectionalLight3D(TestEntity(11));
-        var point = new PointLight3D(TestEntity(12));
-        var spot = new SpotLight(TestEntity(13));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.Color = new Color(-0.01f, 1f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.Intensity = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => point.Range = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.AngularDiameter = 181f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.ShadowResolution = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => point.SourceRadius = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => spot.SourceRadius = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => spot.Color = new Color(1f, 1f, 1.01f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => spot.InnerAngle = float.PositiveInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => spot.OuterAngle = -0.01f);
-    }
-
-    [Fact]
     public void LineRenderer3D_RejectsInvalidValuesBeforeNativeCall()
     {
         var line = new LineRenderer(TestEntity(20));

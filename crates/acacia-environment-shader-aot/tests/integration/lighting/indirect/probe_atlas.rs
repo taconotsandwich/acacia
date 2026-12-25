@@ -14,7 +14,9 @@ fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeD
             (counts[1] - 1) as f32,
             (counts[2] - 1) as f32,
         ))
+        .unwrap()
         .with_spacing(1.0)
+        .unwrap()
         .with_priority(priority);
     let samples: Vec<_> = (0..counts.into_iter().product::<u32>())
         .map(|probe| {

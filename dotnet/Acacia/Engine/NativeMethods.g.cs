@@ -27586,6 +27586,30 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>The Light3DError the last light, probe or volume set on this thread was refused for, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light3d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_light3d_last_error_native();
+
+    internal static byte acacia_light3d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_light3d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_light3d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light3d_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read the DirectionalLight3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_directional_light3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -2336,6 +2336,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_light2d_last_error();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_light3d_last_error();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_lightmap_data_values();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer_get_position();
@@ -6772,6 +6774,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_layer_get_name as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_light2d_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_light3d_last_error as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_lightmap_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

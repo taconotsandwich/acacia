@@ -1,5 +1,6 @@
 use super::*;
 use crate::atmosphere_luts::GpuSkyLight;
+use acacia_core::Color;
 use acacia_render::{CameraSourceKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 
 fn frame(index: u64) -> CloudFrame {
@@ -560,8 +561,10 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
         light_entity,
         DirectionalLight3D::default()
             .with_atmosphere_light(AtmosphereLight::Primary)
-            .with_color(Vec3::new(1.0, 0.9, 0.8))
-            .with_intensity(100.0),
+            .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
+            .unwrap()
+            .with_intensity(100.0)
+            .unwrap(),
     );
     world.add_component(
         light_entity,

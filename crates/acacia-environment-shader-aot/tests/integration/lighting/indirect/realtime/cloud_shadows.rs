@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Color;
 use acacia_environment::VolumetricClouds;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::{AcaciaRenderer, FrameTarget};
@@ -36,8 +37,10 @@ fn qualify(gpu: &GpuDevice) {
             scene.spawn(
                 DirectionalLight3D::default()
                     .with_atmosphere_light(AtmosphereLight::Primary)
-                    .with_color(Vec3::Y)
+                    .with_color(Color::GREEN)
+                    .unwrap()
                     .with_intensity(1000.0)
+                    .unwrap()
                     .with_casts_shadows(false),
                 acacia_ecs::engine::world_transform_3d(
                     glam::Vec3::ZERO,

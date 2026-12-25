@@ -146,21 +146,21 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
                     angular_diameter: 181.0,
                     ..directional_data
                 },
-                "light angular diameter must not exceed 180 degrees",
+                "light angular diameter must be finite and in 0..=180 degrees",
             ),
             (
                 FfiDirectionalLight3D {
                     angular_diameter: f32::NAN,
                     ..directional_data
                 },
-                "light angular diameter must be finite and non-negative",
+                "light angular diameter must be finite and in 0..=180 degrees",
             ),
             (
                 FfiDirectionalLight3D {
                     color_r: f32::NAN,
                     ..directional_data
                 },
-                "light color red must be finite and in 0..=1",
+                "light color channels must be finite and in 0..=1",
             ),
         ] {
             assert_eq!(
@@ -221,14 +221,14 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
                     outer_angle: 0.5,
                     ..spot_data
                 },
-                "spot light inner angle must not exceed outer angle",
+                "spot light inner angle must not exceed its outer angle",
             ),
             (
                 FfiSpotLight3D {
                     outer_angle: std::f32::consts::PI + 0.1,
                     ..spot_data
                 },
-                "spot light outer angle must be finite and between 0 and PI radians",
+                "spot light angles must be finite and in 0..=PI radians",
             ),
             (
                 FfiSpotLight3D {
@@ -303,7 +303,7 @@ fn light_get_reports_a_missing_kind_a_null_out_a_dead_entity_and_no_world() {
 fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
     let mut world = setup_world();
     let entity = world.spawn();
-    world.add_component(entity, PointLight3D::default().with_intensity(1.0));
+    world.add_component(entity, PointLight3D::default().with_intensity(1.0).unwrap());
     enter_world(&mut world, |scope| {
         let written = FfiPointLight3D {
             intensity: 9.0,

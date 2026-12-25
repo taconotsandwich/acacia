@@ -1,6 +1,10 @@
+use acacia_core::Color;
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
+
+use crate::engine;
+use crate::error::Light3DError;
 
 /// The illuminance, in lux, an area light's range ends at: past it the
 /// light leaves no surface more. A default point light, 800 lm with a 20 m
@@ -22,46 +26,57 @@ pub struct RectLight {
 }
 
 impl RectLight {
-    pub fn color(&self) -> Vec3 {
-        self.color
+    /// The color, in linear light; alpha reads 1.
+    pub fn color(&self) -> Color {
+        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
-    pub fn set_color(&mut self, color: Vec3) {
-        self.color = color;
+    /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
+    pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
+        let color = engine::check_set_rect_light_color(self, color)?;
+        engine::apply_set_rect_light_color(self, color);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_color(mut self, color: Vec3) -> Self {
-        self.color = color;
-        self
+    /// This light with the given color.
+    pub fn with_color(mut self, color: Color) -> Result<Self, Light3DError> {
+        self.set_color(color)?;
+        Ok(self)
     }
 
     pub fn intensity(&self) -> f32 {
         self.intensity
     }
 
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
+    /// Set the intensity in lumens. Refuses a negative or non-finite value.
+    pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light3DError> {
+        let intensity = engine::check_set_rect_light_intensity(self, intensity)?;
+        engine::apply_set_rect_light_intensity(self, intensity);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_intensity(mut self, intensity: f32) -> Self {
-        self.intensity = intensity;
-        self
+    /// This light with the given intensity.
+    pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light3DError> {
+        self.set_intensity(intensity)?;
+        Ok(self)
     }
 
     pub fn size(&self) -> Vec2 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec2) {
-        self.size = size;
+    /// Set the size in metres. Refuses a side that is not a finite value
+    /// above 0.
+    pub fn set_size(&mut self, size: Vec2) -> Result<(), Light3DError> {
+        let size = engine::check_set_rect_light_size(self, size)?;
+        engine::apply_set_rect_light_size(self, size);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_size(mut self, size: Vec2) -> Self {
-        self.size = size;
-        self
+    /// This light with the given size.
+    pub fn with_size(mut self, size: Vec2) -> Result<Self, Light3DError> {
+        self.set_size(size)?;
+        Ok(self)
     }
 
     pub fn casts_shadows(&self) -> bool {
@@ -96,14 +111,17 @@ impl RectLight {
         self.shadow_resolution
     }
 
-    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) {
-        self.shadow_resolution = shadow_resolution;
+    /// Set the requested shadow map edge length in pixels. Refuses 0.
+    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) -> Result<(), Light3DError> {
+        let shadow_resolution = engine::check_set_rect_light_shadow_resolution(self, shadow_resolution)?;
+        engine::apply_set_rect_light_shadow_resolution(self, shadow_resolution);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Self {
-        self.shadow_resolution = shadow_resolution;
-        self
+    /// This light with the given shadow map edge length.
+    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Result<Self, Light3DError> {
+        self.set_shadow_resolution(shadow_resolution)?;
+        Ok(self)
     }
 
     /// Luminance in nits for a Lambertian emitter.
@@ -153,46 +171,56 @@ pub struct DiscLight {
 }
 
 impl DiscLight {
-    pub fn color(&self) -> Vec3 {
-        self.color
+    /// The color, in linear light; alpha reads 1.
+    pub fn color(&self) -> Color {
+        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
-    pub fn set_color(&mut self, color: Vec3) {
-        self.color = color;
+    /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
+    pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
+        let color = engine::check_set_disc_light_color(self, color)?;
+        engine::apply_set_disc_light_color(self, color);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_color(mut self, color: Vec3) -> Self {
-        self.color = color;
-        self
+    /// This light with the given color.
+    pub fn with_color(mut self, color: Color) -> Result<Self, Light3DError> {
+        self.set_color(color)?;
+        Ok(self)
     }
 
     pub fn intensity(&self) -> f32 {
         self.intensity
     }
 
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
+    /// Set the intensity in lumens. Refuses a negative or non-finite value.
+    pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light3DError> {
+        let intensity = engine::check_set_disc_light_intensity(self, intensity)?;
+        engine::apply_set_disc_light_intensity(self, intensity);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_intensity(mut self, intensity: f32) -> Self {
-        self.intensity = intensity;
-        self
+    /// This light with the given intensity.
+    pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light3DError> {
+        self.set_intensity(intensity)?;
+        Ok(self)
     }
 
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    pub fn set_radius(&mut self, radius: f32) {
-        self.radius = radius;
+    /// Set the radius in metres. Refuses anything but a finite value above 0.
+    pub fn set_radius(&mut self, radius: f32) -> Result<(), Light3DError> {
+        let radius = engine::check_set_disc_light_radius(self, radius)?;
+        engine::apply_set_disc_light_radius(self, radius);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
+    /// This light with the given radius.
+    pub fn with_radius(mut self, radius: f32) -> Result<Self, Light3DError> {
+        self.set_radius(radius)?;
+        Ok(self)
     }
 
     pub fn casts_shadows(&self) -> bool {
@@ -227,14 +255,17 @@ impl DiscLight {
         self.shadow_resolution
     }
 
-    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) {
-        self.shadow_resolution = shadow_resolution;
+    /// Set the requested shadow map edge length in pixels. Refuses 0.
+    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) -> Result<(), Light3DError> {
+        let shadow_resolution = engine::check_set_disc_light_shadow_resolution(self, shadow_resolution)?;
+        engine::apply_set_disc_light_shadow_resolution(self, shadow_resolution);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Self {
-        self.shadow_resolution = shadow_resolution;
-        self
+    /// This light with the given shadow map edge length.
+    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Result<Self, Light3DError> {
+        self.set_shadow_resolution(shadow_resolution)?;
+        Ok(self)
     }
 
     /// Luminance in nits for a Lambertian emitter.

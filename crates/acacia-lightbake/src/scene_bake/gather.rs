@@ -107,7 +107,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Directional {
             direction: global(world, entity).rotation() * Vec3::Z,
-            color: light.color(),
+            color: light_color(light.color()),
             illuminance: light.intensity(),
             angular_diameter: light.angular_diameter().to_radians(),
         });
@@ -115,7 +115,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Point {
             position: global(world, entity).position(),
-            color: light.color(),
+            color: light_color(light.color()),
             intensity: luminous_intensity(light.intensity(), -1.0),
             range: light.range(),
             radius: light.source_radius(),
@@ -127,7 +127,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
         lights.push(BakeLight::Spot {
             position: transform.position(),
             direction: transform.rotation() * Vec3::Z,
-            color: light.color(),
+            color: light_color(light.color()),
             intensity: luminous_intensity(light.intensity(), cos_outer),
             range: light.range(),
             cos_inner: light.inner_angle().cos(),
@@ -141,7 +141,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
             center: transform.position(),
             half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
             half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
-            color: light.color(),
+            color: light_color(light.color()),
             luminance: light.luminance(),
         });
     }
@@ -151,7 +151,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
             center: transform.position(),
             normal: transform.rotation() * Vec3::Z,
             radius: light.radius(),
-            color: light.color(),
+            color: light_color(light.color()),
             luminance: light.luminance(),
         });
     }
@@ -198,6 +198,11 @@ fn pbr(material: &PbrMaterial) -> BakeMaterial {
         },
         two_sided: material.double_sided(),
     }
+}
+
+/// The channels of a light's color, which are linear light.
+fn light_color(color: acacia_core::Color) -> Vec3 {
+    Vec3::new(color.r, color.g, color.b)
 }
 
 fn rgb(color: acacia_core::Color) -> Vec3 {

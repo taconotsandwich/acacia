@@ -307,7 +307,9 @@ fn lamp(app: &mut App) {
         lamp,
         PointLight3D::default()
             .with_intensity(200.0)
+            .unwrap()
             .with_range(15.0)
+            .unwrap()
             .with_casts_shadows(false),
     );
     app.world.add_component(
@@ -326,6 +328,7 @@ fn sun(app: &mut App) {
         sun,
         DirectionalLight3D::default()
             .with_intensity(2.0)
+            .unwrap()
             .with_casts_shadows(true),
     );
     app.world.add_component(

@@ -83,7 +83,7 @@ fn lit_view() -> (ViewportRenderer, Arc<Mutex<Vec<ViewportPalette>>>) {
     renderer
         .app
         .world
-        .add_component(lamp, PointLight3D::default().with_range(2.0));
+        .add_component(lamp, PointLight3D::default().with_range(2.0).unwrap());
     renderer.entity_to_node.insert(lamp, "lamp".to_owned());
     renderer.set_selection(&["lamp".to_owned()]);
     let seen = Arc::new(Mutex::new(Vec::new()));

@@ -2,47 +2,49 @@ use crate::ffi_types::FfiReflectionProbe;
 use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
-use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
-use acacia_light3d::engine::{self, Light3DWriteError};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice};
+use acacia_light3d::engine;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::with_alive_entity_mut;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+use super::record::{RecordError, set_record};
+
 const KEY: &str = "acacia.render3d.ReflectionProbe";
 const MISSING: &str = "entity has no ReflectionProbe";
 
-fn decode(data: FfiReflectionProbe) -> Result<ReflectionProbe, Light3DWriteError> {
+fn decode(data: &FfiReflectionProbe) -> Result<ReflectionProbe, RecordError> {
     let mode = match data.mode {
         FfiReflectionProbeMode::BAKED => ReflectionProbeMode::Baked,
         FfiReflectionProbeMode::REALTIME => ReflectionProbeMode::Realtime,
-        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
+        _ => return Err(RecordError::Undefined("invalid reflection probe mode")),
     };
     let update = match data.update {
         FfiReflectionProbeUpdate::ON_LOAD => ReflectionProbeUpdate::OnLoad,
         FfiReflectionProbeUpdate::EVERY_FRAME => ReflectionProbeUpdate::EveryFrame,
         FfiReflectionProbeUpdate::ON_DEMAND => ReflectionProbeUpdate::OnDemand,
-        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
+        _ => return Err(RecordError::Undefined("invalid reflection probe update")),
     };
     let influence = match data.influence {
         FfiReflectionProbeInfluence::BOX => ReflectionProbeInfluence::Box,
         FfiReflectionProbeInfluence::SPHERE => ReflectionProbeInfluence::Sphere,
-        _ => return Err(Light3DWriteError::InvalidReflectionProbe),
+        _ => return Err(RecordError::Undefined("invalid reflection probe influence")),
     };
     if data.time_sliced > 1 || data.box_projection > 1 {
-        return Err(Light3DWriteError::InvalidReflectionProbe);
+        return Err(RecordError::Undefined("reflection probe flags must be 0 or 1"));
     }
     Ok(ReflectionProbe::default()
         .with_mode(mode)
         .with_update(update)
         .with_time_sliced(data.time_sliced != 0)
         .with_influence(influence)
-        .with_center(glam::Vec3::new(data.center_x, data.center_y, data.center_z))
-        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))
-        .with_radius(data.radius)
-        .with_blend_distance(data.blend_distance)
+        .with_center(glam::Vec3::new(data.center_x, data.center_y, data.center_z))?
+        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))?
+        .with_radius(data.radius)?
+        .with_blend_distance(data.blend_distance)?
         .with_box_projection(data.box_projection != 0)
         .with_importance(data.importance)
         .with_culling_mask(data.culling_mask))
@@ -103,26 +105,7 @@ pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, FfiReflectionProbe>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let value = match required(data) {
-            Ok(data) => *data,
-            Err(err) => return report("data", err),
-        };
-        let probe = match decode(value) {
-            Ok(probe) => probe,
-            Err(err) => {
-                set_last_error(&err.to_string());
-                return StatusCode::InvalidArgument;
-            }
-        };
-        write_component(
-            entity.into(),
-            KEY,
-            MISSING,
-            |current| engine::check_replace_reflection_probe(current, probe),
-            engine::apply_replace_reflection_probe,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, KEY, MISSING, decode))
 }
 
 /// Queue one complete realtime probe capture through the existing reflection owner.

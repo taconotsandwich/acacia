@@ -1,13 +1,14 @@
 use crate::ffi_types::{
     FfiAtmosphereLight, FfiDirectionalLight3D, FfiDiscLight, FfiPointLight3D, FfiRectLight, FfiSpotLight3D,
 };
-use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_light3d::engine::{self, Light3DWriteError};
+use acacia_core::Color;
+use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
-use acacia_scripting_core::checked_write::{read_component, write_component};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::{Vec2, Vec3};
+use glam::Vec2;
+
+use super::record::{RecordError, set_record};
 
 const DIRECTIONAL_OVERLAY: &str = "acacia.light3d.directional";
 const DIRECTIONAL_MISSING: &str = "entity has no DirectionalLight3D component";
@@ -20,37 +21,37 @@ const RECT_MISSING: &str = "entity has no RectLight component";
 const DISC_OVERLAY: &str = "acacia.light3d.disc";
 const DISC_MISSING: &str = "entity has no DiscLight component";
 
-fn shadow_flags(casts_shadows: u8, contact_shadows: u8) -> Result<(bool, bool), Light3DWriteError> {
+fn shadow_flags(casts_shadows: u8, contact_shadows: u8) -> Result<(bool, bool), RecordError> {
     if casts_shadows > 1 || contact_shadows > 1 {
-        return Err(Light3DWriteError::InvalidShadowFlags);
+        return Err(RecordError::Undefined("light shadow flags must be 0 or 1"));
     }
     Ok((casts_shadows != 0, contact_shadows != 0))
 }
 
-fn decode_directional(data: &FfiDirectionalLight3D) -> Result<DirectionalLight3D, Light3DWriteError> {
+fn decode_directional(data: &FfiDirectionalLight3D) -> Result<DirectionalLight3D, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
     let atmosphere_light = match data.atmosphere_light {
         FfiAtmosphereLight::NONE => AtmosphereLight::None,
         FfiAtmosphereLight::PRIMARY => AtmosphereLight::Primary,
         FfiAtmosphereLight::SECONDARY => AtmosphereLight::Secondary,
-        _ => return Err(Light3DWriteError::InvalidAtmosphereLight),
+        _ => return Err(RecordError::Undefined("invalid atmosphere light role")),
     };
     Ok(DirectionalLight3D::default()
         .with_atmosphere_light(atmosphere_light)
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_angular_diameter(data.angular_diameter)
-        .with_shadow_resolution(data.shadow_resolution))
+        .with_angular_diameter(data.angular_diameter)?
+        .with_shadow_resolution(data.shadow_resolution)?)
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLight3D {
     let color = light.color();
     FfiDirectionalLight3D {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         angular_diameter: light.angular_diameter(),
         shadow_resolution: light.shadow_resolution(),
@@ -64,24 +65,24 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
     }
 }
 
-fn decode_point(data: &FfiPointLight3D) -> Result<PointLight3D, Light3DWriteError> {
+fn decode_point(data: &FfiPointLight3D) -> Result<PointLight3D, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
     Ok(PointLight3D::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
-        .with_range(data.range)
-        .with_source_radius(data.source_radius)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_range(data.range)?
+        .with_source_radius(data.source_radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution))
+        .with_shadow_resolution(data.shadow_resolution)?)
 }
 
 pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
     let color = light.color();
     FfiPointLight3D {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         range: light.range(),
         source_radius: light.source_radius(),
@@ -91,26 +92,29 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
     }
 }
 
-fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight, Light3DWriteError> {
+/// The builders refuse an inner angle above the outer one, so the record's
+/// outer angle is set while the inner one is 0.
+fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
     Ok(SpotLight::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
-        .with_range(data.range)
-        .with_inner_angle(data.inner_angle)
-        .with_outer_angle(data.outer_angle)
-        .with_source_radius(data.source_radius)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_range(data.range)?
+        .with_inner_angle(0.0)?
+        .with_outer_angle(data.outer_angle)?
+        .with_inner_angle(data.inner_angle)?
+        .with_source_radius(data.source_radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution))
+        .with_shadow_resolution(data.shadow_resolution)?)
 }
 
 pub(crate) fn encode_spot(light: &SpotLight) -> FfiSpotLight3D {
     let color = light.color();
     FfiSpotLight3D {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         range: light.range(),
         inner_angle: light.inner_angle(),
@@ -122,24 +126,24 @@ pub(crate) fn encode_spot(light: &SpotLight) -> FfiSpotLight3D {
     }
 }
 
-fn decode_rect(data: &FfiRectLight) -> Result<RectLight, Light3DWriteError> {
+fn decode_rect(data: &FfiRectLight) -> Result<RectLight, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
     Ok(RectLight::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
-        .with_size(Vec2::new(data.size_x, data.size_y))
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_size(Vec2::new(data.size_x, data.size_y))?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution))
+        .with_shadow_resolution(data.shadow_resolution)?)
 }
 
 pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
     let color = light.color();
     let size = light.size();
     FfiRectLight {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         size_x: size.x,
         size_y: size.y,
@@ -149,23 +153,23 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
     }
 }
 
-fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, Light3DWriteError> {
+fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
     Ok(DiscLight::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
-        .with_radius(data.radius)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_radius(data.radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution))
+        .with_shadow_resolution(data.shadow_resolution)?)
 }
 
 pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
     let color = light.color();
     FfiDiscLight {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         radius: light.radius(),
         shadow_resolution: light.shadow_resolution(),
@@ -198,41 +202,6 @@ where
     }
 }
 
-/// Decode `data` and replace the entity's existing component `C` with it
-/// through `check` and `apply`. A missing component fails with
-/// `ComponentNotFound` and nothing is added.
-fn set_light<C, T>(
-    entity: FfiEntity,
-    data: In<'_, T>,
-    overlay_key: &'static str,
-    missing: &str,
-    decode: impl FnOnce(&T) -> Result<C, Light3DWriteError>,
-    check: impl FnOnce(&C, C) -> Result<C, Light3DWriteError>,
-    apply: impl Fn(&mut C, C) + Send + Sync + 'static,
-) -> StatusCode
-where
-    C: acacia_ecs::Component + Clone + Send + Sync + 'static,
-{
-    let data = match required(data) {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    let next = match decode(data) {
-        Ok(next) => next,
-        Err(err) => {
-            set_last_error(&err.to_string());
-            return StatusCode::InvalidArgument;
-        }
-    };
-    write_component(
-        acacia_core::Entity::from(entity),
-        overlay_key,
-        missing,
-        |current| check(current, next),
-        apply,
-    )
-}
-
 /// Read the entity's [`DirectionalLight3D`] into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -253,14 +222,12 @@ pub extern "C" fn acacia_directional_light3d_get(entity: FfiEntity, out: Out<'_,
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_directional_light3d_set(entity: FfiEntity, data: In<'_, FfiDirectionalLight3D>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        set_light(
+        set_record(
             entity,
             data,
             DIRECTIONAL_OVERLAY,
             DIRECTIONAL_MISSING,
             decode_directional,
-            engine::check_replace_directional_light_3d,
-            engine::apply_replace_directional_light_3d,
         )
     })
 }
@@ -276,17 +243,7 @@ pub extern "C" fn acacia_point_light3d_get(entity: FfiEntity, out: Out<'_, FfiPo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_point_light3d_set(entity: FfiEntity, data: In<'_, FfiPointLight3D>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            POINT_OVERLAY,
-            POINT_MISSING,
-            decode_point,
-            engine::check_replace_point_light_3d,
-            engine::apply_replace_point_light_3d,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, POINT_OVERLAY, POINT_MISSING, decode_point))
 }
 
 /// Read the entity's [`SpotLight`] into `out`.
@@ -300,17 +257,7 @@ pub extern "C" fn acacia_spot_light3d_get(entity: FfiEntity, out: Out<'_, FfiSpo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_spot_light3d_set(entity: FfiEntity, data: In<'_, FfiSpotLight3D>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            SPOT_OVERLAY,
-            SPOT_MISSING,
-            decode_spot,
-            engine::check_replace_spot_light,
-            engine::apply_replace_spot_light,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, SPOT_OVERLAY, SPOT_MISSING, decode_spot))
 }
 
 /// Read the entity's [`RectLight`] into `out`.
@@ -324,17 +271,7 @@ pub extern "C" fn acacia_rect_light_get(entity: FfiEntity, out: Out<'_, FfiRectL
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rect_light_set(entity: FfiEntity, data: In<'_, FfiRectLight>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            RECT_OVERLAY,
-            RECT_MISSING,
-            decode_rect,
-            engine::check_replace_rect_light,
-            engine::apply_replace_rect_light,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, RECT_OVERLAY, RECT_MISSING, decode_rect))
 }
 
 /// Read the luminance the entity's [`RectLight`] derives from its power and
@@ -363,17 +300,7 @@ pub extern "C" fn acacia_disc_light_get(entity: FfiEntity, out: Out<'_, FfiDiscL
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_disc_light_set(entity: FfiEntity, data: In<'_, FfiDiscLight>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            DISC_OVERLAY,
-            DISC_MISSING,
-            decode_disc,
-            engine::check_replace_disc_light,
-            engine::apply_replace_disc_light,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, DISC_OVERLAY, DISC_MISSING, decode_disc))
 }
 
 /// Read the luminance the entity's [`DiscLight`] derives from its power and

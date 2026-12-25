@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{Color, Entity};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
@@ -63,8 +63,10 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
 pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32) -> DirectionalLight3D {
     DirectionalLight3D::default()
         .with_atmosphere_light(atmosphere_light)
-        .with_color(color)
+        .with_color(Color::new(color.x, color.y, color.z, 1.0))
+        .unwrap()
         .with_intensity(intensity)
+        .unwrap()
 }
 
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a

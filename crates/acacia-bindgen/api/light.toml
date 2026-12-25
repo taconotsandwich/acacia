@@ -9,6 +9,30 @@ public = true
 variants = ["None", "Primary", "Secondary"]
 
 [[types]]
+name = "Light3DError"
+namespace = "Acacia.Engine.Lighting3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "rendering3d"
+public = true
+variants = [
+    "ColorOutOfRange",
+    "IntensityOutOfRange",
+    "RangeOutOfRange",
+    "SourceRadiusOutOfRange",
+    "ShadowResolutionOutOfRange",
+    "AngularDiameterOutOfRange",
+    "SpotAngleOutOfRange",
+    "InnerAngleExceedsOuter",
+    "SizeOutOfRange",
+    "RadiusOutOfRange",
+    "CenterOutOfRange",
+    "BlendDistanceOutOfRange",
+    "SpacingOutOfRange",
+]
+
+[[types]]
 name = "DirectionalLight3D"
 kind = "struct"
 generate_ffi = true
@@ -103,6 +127,13 @@ fields = [
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
 ]
+
+[[functions]]
+name = "acacia_light3d_last_error"
+package = "acacia-rendering3d"
+returns = "u8"
+params = []
+doc = "The Light3DError the last light, probe or volume set on this thread was refused for, or 255 when there is none."
 
 [[functions]]
 name = "acacia_directional_light3d_get"

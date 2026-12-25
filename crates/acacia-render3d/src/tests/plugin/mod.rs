@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::SettingsProvider;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
@@ -9,7 +9,7 @@ use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 use uuid::Uuid;
 
 use crate::components::MaterialId;
@@ -120,34 +120,50 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         DirectionalLight3D::default()
             .with_atmosphere_light(acacia_light3d::AtmosphereLight::Primary)
-            .with_color(Vec3::new(1.0, 0.95, 0.9))
+            .with_color(Color::new(1.0, 0.95, 0.9, 1.0))
+            .unwrap()
             .with_intensity(2.0)
+            .unwrap()
             .with_casts_shadows(false)
             .with_contact_shadows(true)
             .with_angular_diameter(0.8)
-            .with_shadow_resolution(512),
+            .unwrap()
+            .with_shadow_resolution(512)
+            .unwrap(),
     );
     app.world.add_component(
         entity,
         PointLight3D::default()
-            .with_color(Vec3::new(0.2, 0.4, 1.0))
+            .with_color(Color::new(0.2, 0.4, 1.0, 1.0))
+            .unwrap()
             .with_intensity(500.0)
+            .unwrap()
             .with_range(12.0)
+            .unwrap()
             .with_source_radius(0.15)
+            .unwrap()
             .with_contact_shadows(true)
-            .with_shadow_resolution(256),
+            .with_shadow_resolution(256)
+            .unwrap(),
     );
     app.world.add_component(
         entity,
         SpotLight::default()
-            .with_color(Vec3::new(0.8, 0.9, 1.0))
+            .with_color(Color::new(0.8, 0.9, 1.0, 1.0))
+            .unwrap()
             .with_intensity(700.0)
+            .unwrap()
             .with_range(20.0)
+            .unwrap()
             .with_inner_angle(0.2)
+            .unwrap()
             .with_outer_angle(0.6)
+            .unwrap()
             .with_casts_shadows(false)
             .with_source_radius(0.25)
-            .with_shadow_resolution(128),
+            .unwrap()
+            .with_shadow_resolution(128)
+            .unwrap(),
     );
 
     app.world.set_component_enabled::<MeshRenderer>(entity, false);

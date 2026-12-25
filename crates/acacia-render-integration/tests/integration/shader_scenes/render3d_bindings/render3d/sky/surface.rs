@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
-use acacia_core::{AssetId, MaterialPipelineKind};
+use acacia_core::{AssetId, Color, MaterialPipelineKind};
 use acacia_ecs::WorldTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -153,8 +153,14 @@ impl SurfaceRenderer {
             entity,
             DirectionalLight3D::default()
                 .with_atmosphere_light(if reference { AtmosphereLight::None } else { scene.role })
-                .with_color(if reference { transmission } else { Vec3::ONE })
+                .with_color(if reference {
+                    Color::new(transmission.x, transmission.y, transmission.z, 1.0)
+                } else {
+                    Color::WHITE
+                })
+                .unwrap()
                 .with_intensity(10_000.0)
+                .unwrap()
                 .with_casts_shadows(false),
         );
         app.world.add_component(

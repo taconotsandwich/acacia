@@ -117,7 +117,9 @@ fn point_light_range_handle(
         },
         write: |world, entity, value| {
             if let Some(mut light) = world.get_component_mut::<PointLight3D>(entity) {
-                light.set_range(value);
+                light
+                    .set_range(value)
+                    .expect("the handle's range is one the light takes");
             }
         },
     })

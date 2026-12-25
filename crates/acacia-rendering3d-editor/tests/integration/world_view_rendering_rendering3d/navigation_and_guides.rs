@@ -153,7 +153,9 @@ fn rect_light_guide_outlines_the_light_at_its_size() {
         light_guide_pixels(|r, entity| {
             r.app.world.add_component(
                 entity,
-                acacia_light3d::RectLight::default().with_size(glam::Vec2::splat(size)),
+                acacia_light3d::RectLight::default()
+                    .with_size(glam::Vec2::splat(size))
+                    .unwrap(),
             )
         })
     };
@@ -170,9 +172,10 @@ fn disc_light_guide_outlines_the_light_at_its_radius() {
     crate::initialize_editor_registry();
     let disc = |radius: f32| {
         light_guide_pixels(|r, entity| {
-            r.app
-                .world
-                .add_component(entity, acacia_light3d::DiscLight::default().with_radius(radius))
+            r.app.world.add_component(
+                entity,
+                acacia_light3d::DiscLight::default().with_radius(radius).unwrap(),
+            )
         })
     };
     let (small, large) = (disc(0.2), disc(0.4));

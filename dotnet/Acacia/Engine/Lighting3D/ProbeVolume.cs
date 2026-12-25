@@ -28,7 +28,10 @@ public sealed partial class ProbeVolume : Component3D
     }
 
     private unsafe void WriteData(FfiProbeVolume data) =>
-        ThrowIfFailed(NativeMethods.acacia_probe_volume_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_probe_volume_set(Entity, (nint)(&data)),
+            "Native ProbeVolume call failed"
+        );
 
     public ProbeVolumeMode Mode
     {
@@ -52,9 +55,6 @@ public sealed partial class ProbeVolume : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequirePositive(value.X, nameof(value));
-            RuntimeReferenceGuards.RequirePositive(value.Y, nameof(value));
-            RuntimeReferenceGuards.RequirePositive(value.Z, nameof(value));
             var data = ReadData();
             data.SizeX = value.X;
             data.SizeY = value.Y;
@@ -69,7 +69,6 @@ public sealed partial class ProbeVolume : Component3D
         get => ReadData().Spacing;
         set
         {
-            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             var data = ReadData();
             data.Spacing = value;
             WriteData(data);
@@ -82,7 +81,6 @@ public sealed partial class ProbeVolume : Component3D
         get => ReadData().BlendDistance;
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             var data = ReadData();
             data.BlendDistance = value;
             WriteData(data);

@@ -1,25 +1,26 @@
 use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
-use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
-use acacia_light3d::engine::{self, Light3DWriteError};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice};
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+
+use super::record::{RecordError, set_record};
 
 const KEY: &str = "acacia.render3d.ProbeVolume";
 const MISSING: &str = "entity has no ProbeVolume";
 
-fn decode(data: FfiProbeVolume) -> Result<ProbeVolume, Light3DWriteError> {
+fn decode(data: &FfiProbeVolume) -> Result<ProbeVolume, RecordError> {
     let mode = match data.mode {
         FfiProbeVolumeMode::BAKED => ProbeVolumeMode::Baked,
-        _ => return Err(Light3DWriteError::InvalidProbeVolume),
+        _ => return Err(RecordError::Undefined("invalid probe volume mode")),
     };
     Ok(ProbeVolume::default()
         .with_mode(mode)
-        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))
-        .with_spacing(data.spacing)
-        .with_blend_distance(data.blend_distance)
+        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))?
+        .with_spacing(data.spacing)?
+        .with_blend_distance(data.blend_distance)?
         .with_priority(data.priority))
 }
 
@@ -61,26 +62,7 @@ pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiPro
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiProbeVolume>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let value = match required(data) {
-            Ok(data) => *data,
-            Err(err) => return report("data", err),
-        };
-        let volume = match decode(value) {
-            Ok(volume) => volume,
-            Err(err) => {
-                set_last_error(&err.to_string());
-                return StatusCode::InvalidArgument;
-            }
-        };
-        write_component(
-            entity.into(),
-            KEY,
-            MISSING,
-            |current| engine::check_replace_probe_volume(current, volume),
-            engine::apply_replace_probe_volume,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_record(entity, data, KEY, MISSING, decode))
 }
 
 /// # Safety

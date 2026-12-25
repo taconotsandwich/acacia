@@ -38,7 +38,9 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
         let expected_range = |data: &FfiRectLight| {
             RectLight::default()
                 .with_intensity(data.intensity)
+                .unwrap()
                 .with_size(glam::Vec2::new(data.size_x, data.size_y))
+                .unwrap()
                 .range()
         };
         assert_eq!(acacia_rect_light_set(entity.into(), Some(&data)), StatusCode::Ok);
@@ -53,14 +55,14 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
         for (invalid, message) in [
             (
                 FfiRectLight { size_x: 0.0, ..data },
-                "rect light width must be finite and positive",
+                "every side of a light's or probe's size must be finite and positive",
             ),
             (
                 FfiRectLight {
                     size_y: f32::NAN,
                     ..data
                 },
-                "rect light height must be finite and positive",
+                "every side of a light's or probe's size must be finite and positive",
             ),
             (
                 FfiRectLight {
@@ -132,7 +134,9 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
         let expected_range = |data: &FfiDiscLight| {
             DiscLight::default()
                 .with_intensity(data.intensity)
+                .unwrap()
                 .with_radius(data.radius)
+                .unwrap()
                 .range()
         };
         assert_eq!(acacia_disc_light_set(entity.into(), Some(&data)), StatusCode::Ok);
@@ -154,7 +158,7 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
             ),
             StatusCode::InvalidArgument
         );
-        assert_eq!(peek_last_error(), "disc light radius must be finite and positive");
+        assert_eq!(peek_last_error(), "radius must be finite and positive");
         enter_deferred();
         begin_script_overlay();
         let changed = FfiDiscLight {
@@ -166,7 +170,9 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
         let luminance = derived(acacia_disc_light_get_luminance, entity);
         let expected = DiscLight::default()
             .with_intensity(changed.intensity)
+            .unwrap()
             .with_radius(changed.radius)
+            .unwrap()
             .luminance();
         assert!(
             (luminance - expected).abs() < 1e-4,

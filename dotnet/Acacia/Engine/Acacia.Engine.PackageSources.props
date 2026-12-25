@@ -1800,6 +1800,7 @@
     <Compile Include="Rendering3D/CameraLens.cs" />
     <Compile Include="Rendering3D/EnvironmentEffects.cs" />
     <Compile Include="Enablement/Camera3D.g.cs" />
+    <Compile Include="Lighting3D/Light3DException.cs" />
     <Compile Include="Lighting3D/DirectionalLight3D.cs" />
     <Compile Include="Enablement/DirectionalLight3D.g.cs" />
     <Compile Include="Lighting3D/PointLight3D.cs" />

@@ -4,8 +4,8 @@ use super::*;
 fn each_kind_reads_and_writes_only_its_own_component() {
     let mut world = setup_world();
     let entity = world.spawn();
-    world.add_component(entity, PointLight3D::default().with_intensity(800.0));
-    world.add_component(entity, SpotLight::default().with_intensity(400.0));
+    world.add_component(entity, PointLight3D::default().with_intensity(800.0).unwrap());
+    world.add_component(entity, SpotLight::default().with_intensity(400.0).unwrap());
     enter_world(&mut world, |scope| {
         let mut spot_data = spot(entity.into());
         assert_eq!(spot_data.intensity, 400.0);

@@ -50,7 +50,7 @@ fn lamp(renderer: &mut ViewportRenderer, id: &str, position: Vec3, range: f32) -
     renderer
         .app
         .world
-        .add_component(entity, PointLight3D::default().with_range(range));
+        .add_component(entity, PointLight3D::default().with_range(range).unwrap());
     renderer.entity_to_node.insert(entity, id.to_owned());
     entity
 }

@@ -1,5 +1,6 @@
 //! Cloud extinction filters the primary sun, while local light is unchanged.
 
+use acacia_core::Color;
 use acacia_ecs::WorldTransform3D;
 use acacia_environment::VolumetricClouds;
 use acacia_gpu::GpuDevice;
@@ -70,8 +71,10 @@ fn qualify(gpu: &GpuDevice) {
         let sun = scene.spawn(
             DirectionalLight3D::default()
                 .with_atmosphere_light(AtmosphereLight::Primary)
-                .with_color(Vec3::Y)
+                .with_color(Color::GREEN)
+                .unwrap()
                 .with_intensity(1000.0)
+                .unwrap()
                 .with_casts_shadows(false),
             acacia_ecs::engine::world_transform_3d(
                 glam::Vec3::ZERO,
@@ -81,8 +84,10 @@ fn qualify(gpu: &GpuDevice) {
         );
         scene.spawn(
             PointLight3D::default()
-                .with_color(Vec3::Z)
+                .with_color(Color::BLUE)
+                .unwrap()
                 .with_intensity(1000.0)
+                .unwrap()
                 .with_casts_shadows(false),
             acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 2.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );

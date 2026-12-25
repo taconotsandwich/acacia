@@ -11,6 +11,23 @@ public enum AtmosphereLight : byte
     Secondary = 2,
 }
 
+public enum Light3DError : byte
+{
+    ColorOutOfRange = 0,
+    IntensityOutOfRange = 1,
+    RangeOutOfRange = 2,
+    SourceRadiusOutOfRange = 3,
+    ShadowResolutionOutOfRange = 4,
+    AngularDiameterOutOfRange = 5,
+    SpotAngleOutOfRange = 6,
+    InnerAngleExceedsOuter = 7,
+    SizeOutOfRange = 8,
+    RadiusOutOfRange = 9,
+    CenterOutOfRange = 10,
+    BlendDistanceOutOfRange = 11,
+    SpacingOutOfRange = 12,
+}
+
 public enum ProbeVolumeMode : byte
 {
     Baked = 0,

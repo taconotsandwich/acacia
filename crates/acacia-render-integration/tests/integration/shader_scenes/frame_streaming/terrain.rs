@@ -46,7 +46,9 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
             light,
             acacia_light3d::PointLight3D::default()
                 .with_intensity(80000.0)
+                .unwrap()
                 .with_range(1000.0)
+                .unwrap()
                 .with_casts_shadows(true),
         );
         app.world.add_component(

@@ -14,6 +14,7 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
             DirectionalLight3D::default()
                 .with_atmosphere_light(AtmosphereLight::Primary)
                 .with_intensity(intensity)
+                .unwrap()
                 .with_casts_shadows(true)
                 .with_contact_shadows(true),
         );

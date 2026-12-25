@@ -200,6 +200,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 entity,
                 DirectionalLight3D::default()
                     .with_intensity(intensity)
+                    .unwrap()
                     .with_casts_shadows(case.shadows)
                     .with_contact_shadows(case.contacts),
             );
@@ -210,10 +211,13 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 entity,
                 PointLight3D::default()
                     .with_intensity(intensity)
+                    .unwrap()
                     .with_range(8.0)
+                    .unwrap()
                     .with_casts_shadows(case.shadows)
                     .with_contact_shadows(case.contacts)
-                    .with_shadow_resolution(256),
+                    .with_shadow_resolution(256)
+                    .unwrap(),
             );
         }
         Light::Spot => {
@@ -222,12 +226,17 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 entity,
                 SpotLight::default()
                     .with_intensity(intensity)
+                    .unwrap()
                     .with_range(8.0)
+                    .unwrap()
                     .with_inner_angle(20.0_f32.to_radians())
+                    .unwrap()
                     .with_outer_angle(40.0_f32.to_radians())
+                    .unwrap()
                     .with_casts_shadows(case.shadows)
                     .with_contact_shadows(case.contacts)
-                    .with_shadow_resolution(256),
+                    .with_shadow_resolution(256)
+                    .unwrap(),
             );
         }
         Light::Rect => {
@@ -236,7 +245,9 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 entity,
                 RectLight::default()
                     .with_intensity(intensity)
+                    .unwrap()
                     .with_size(Vec2::ONE)
+                    .unwrap()
                     .with_casts_shadows(false)
                     .with_contact_shadows(false),
             );
@@ -247,7 +258,9 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 entity,
                 DiscLight::default()
                     .with_intensity(intensity)
+                    .unwrap()
                     .with_radius(0.5)
+                    .unwrap()
                     .with_casts_shadows(false)
                     .with_contact_shadows(false),
             );

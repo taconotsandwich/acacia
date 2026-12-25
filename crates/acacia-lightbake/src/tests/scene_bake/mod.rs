@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight, luminous_intensity,
@@ -217,17 +217,23 @@ fn lights_gather_in_the_renderers_units() {
     app.world.add_component(
         sun,
         DirectionalLight3D::default()
-            .with_color(Vec3::new(1.0, 0.9, 0.8))
+            .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
+            .unwrap()
             .with_intensity(1000.0)
-            .with_angular_diameter(0.5),
+            .unwrap()
+            .with_angular_diameter(0.5)
+            .unwrap(),
     );
     let lamp = spawn_at(&mut app, Vec3::new(1.0, 2.0, 3.0), Quat::IDENTITY, 2.0);
     app.world.add_component(
         lamp,
         PointLight3D::default()
             .with_intensity(4.0 * PI)
+            .unwrap()
             .with_range(10.0)
-            .with_source_radius(0.1),
+            .unwrap()
+            .with_source_radius(0.1)
+            .unwrap(),
     );
     let off = spawn_at(&mut app, Vec3::ZERO, Quat::IDENTITY, 1.0);
     app.world.add_component(off, PointLight3D::default());
@@ -237,22 +243,31 @@ fn lights_gather_in_the_renderers_units() {
         spot,
         SpotLight::default()
             .with_intensity(100.0)
+            .unwrap()
             .with_range(5.0)
+            .unwrap()
             .with_inner_angle(0.25)
-            .with_outer_angle(0.5),
+            .unwrap()
+            .with_outer_angle(0.5)
+            .unwrap(),
     );
     let turn = Quat::from_rotation_y(FRAC_PI_2);
     let panel = spawn_at(&mut app, Vec3::new(0.0, 3.0, 0.0), turn, 1.0);
     let rect = RectLight::default()
         .with_intensity(800.0)
-        .with_size(Vec2::new(2.0, 4.0));
+        .unwrap()
+        .with_size(Vec2::new(2.0, 4.0))
+        .unwrap();
     app.world.add_component(panel, rect.clone());
     let round = spawn_at(&mut app, Vec3::NEG_X, turn, 1.0);
-    let disc = DiscLight::default().with_intensity(300.0).with_radius(0.5);
+    let disc = DiscLight::default()
+        .with_intensity(300.0)
+        .unwrap()
+        .with_radius(0.5)
+        .unwrap();
     app.world.add_component(round, disc.clone());
 
     let spot_light = app.world.get_component::<SpotLight>(spot).unwrap().clone();
-    let point = app.world.get_component::<PointLight3D>(lamp).unwrap().clone();
     assert_eq!(
         gather_lights(&app.world),
         vec![
@@ -264,7 +279,7 @@ fn lights_gather_in_the_renderers_units() {
             },
             BakeLight::Point {
                 position: Vec3::new(1.0, 2.0, 3.0),
-                color: point.color(),
+                color: Vec3::ONE,
                 intensity: 1.0,
                 range: 10.0,
                 radius: 0.1,
@@ -272,7 +287,7 @@ fn lights_gather_in_the_renderers_units() {
             BakeLight::Spot {
                 position: Vec3::Y,
                 direction: down * Vec3::Z,
-                color: spot_light.color(),
+                color: Vec3::ONE,
                 intensity: luminous_intensity(100.0, 0.5_f32.cos()),
                 range: 5.0,
                 cos_inner: 0.25_f32.cos(),
@@ -283,14 +298,14 @@ fn lights_gather_in_the_renderers_units() {
                 center: Vec3::new(0.0, 3.0, 0.0),
                 half_u: turn * Vec3::X,
                 half_v: turn * Vec3::Y * 2.0,
-                color: rect.color(),
+                color: Vec3::ONE,
                 luminance: rect.luminance(),
             },
             BakeLight::Disc {
                 center: Vec3::NEG_X,
                 normal: turn * Vec3::Z,
                 radius: 0.5,
-                color: disc.color(),
+                color: Vec3::ONE,
                 luminance: disc.luminance(),
             },
         ]
@@ -306,7 +321,7 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
     assert_eq!(scene.triangle_count(), 2);
     let volume = VolumeToBake {
         node: Uuid::from_u128(7),
-        volume: ProbeVolume::default().with_size(Vec3::ONE),
+        volume: ProbeVolume::default().with_size(Vec3::ONE).unwrap(),
         position: Vec3::new(0.0, 1.5, 0.0),
         rotation: Quat::IDENTITY,
     };
@@ -360,7 +375,7 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
     closed_box(&mut scene, Vec3::new(1.0, -0.5, 1.0), 0.8, false);
     let volume = VolumeToBake {
         node: Uuid::from_u128(8),
-        volume: ProbeVolume::default().with_size(Vec3::new(4.0, 1.0, 1.0)),
+        volume: ProbeVolume::default().with_size(Vec3::new(4.0, 1.0, 1.0)).unwrap(),
         position: Vec3::new(0.0, 0.0, 1.5),
         rotation: Quat::IDENTITY,
     };
@@ -497,7 +512,11 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
     scene.environment = Vec3::splat(10.0);
     let volumes = [VolumeToBake {
         node: Uuid::from_u128(1),
-        volume: ProbeVolume::default().with_size(Vec3::ONE).with_spacing(1.0),
+        volume: ProbeVolume::default()
+            .with_size(Vec3::ONE)
+            .unwrap()
+            .with_spacing(1.0)
+            .unwrap(),
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
     }];

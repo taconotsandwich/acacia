@@ -22,7 +22,10 @@ public sealed partial class DirectionalLight3D : Component3D
 
     private unsafe void WriteData(FfiDirectionalLight3D data)
     {
-        ThrowIfFailed(NativeMethods.acacia_directional_light3d_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_directional_light3d_set(Entity, (nint)(&data)),
+            "Native DirectionalLight3D call failed"
+        );
     }
 
     public Color Color
@@ -37,10 +40,6 @@ public sealed partial class DirectionalLight3D : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(
-                new System.Numerics.Vector4(value.R, value.G, value.B, value.A),
-                nameof(value)
-            );
             unsafe
             {
                 FfiDirectionalLight3D data = ReadData();
@@ -64,7 +63,6 @@ public sealed partial class DirectionalLight3D : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiDirectionalLight3D data = ReadData();
@@ -125,8 +123,6 @@ public sealed partial class DirectionalLight3D : Component3D
         }
         set
         {
-            if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiDirectionalLight3D data = ReadData();
@@ -159,9 +155,6 @@ public sealed partial class DirectionalLight3D : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            if (value > 180f)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiDirectionalLight3D data = ReadData();

@@ -136,8 +136,11 @@ pub(super) fn local_shadow_scene(
             light,
             acacia_light3d::SpotLight::default()
                 .with_intensity(4000.0)
+                .unwrap()
                 .with_source_radius(source_radius)
+                .unwrap()
                 .with_range(40.0)
+                .unwrap()
                 .with_casts_shadows(true),
         );
     } else {
@@ -145,8 +148,11 @@ pub(super) fn local_shadow_scene(
             light,
             acacia_light3d::PointLight3D::default()
                 .with_intensity(4000.0)
+                .unwrap()
                 .with_source_radius(source_radius)
+                .unwrap()
                 .with_range(40.0)
+                .unwrap()
                 .with_casts_shadows(true),
         );
     }
@@ -219,7 +225,9 @@ fn directional_shadow_pixel(
             light,
             acacia_light3d::DirectionalLight3D::default()
                 .with_intensity(2.0)
+                .unwrap()
                 .with_angular_diameter(diameter)
+                .unwrap()
                 .with_casts_shadows(true),
         );
         app.world.add_component(

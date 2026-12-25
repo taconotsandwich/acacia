@@ -45,8 +45,11 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
 
         let volume = ProbeVolume::default()
             .with_size(Vec3::splat(8.0))
+            .unwrap()
             .with_spacing(8.0)
-            .with_blend_distance(0.0);
+            .unwrap()
+            .with_blend_distance(0.0)
+            .unwrap();
         let sample = ProbeVolumeSample {
             l0: Vec3::new(0.3, 0.8, 1.5),
             l1: [Vec3::ZERO, Vec3::ZERO, Vec3::new(0.1, -0.2, 0.5)],

@@ -22,7 +22,10 @@ public sealed partial class PointLight3D : Component3D
 
     private unsafe void WriteData(FfiPointLight3D data)
     {
-        ThrowIfFailed(NativeMethods.acacia_point_light3d_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_point_light3d_set(Entity, (nint)(&data)),
+            "Native PointLight3D call failed"
+        );
     }
 
     public Color Color
@@ -37,10 +40,6 @@ public sealed partial class PointLight3D : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(
-                new System.Numerics.Vector4(value.R, value.G, value.B, value.A),
-                nameof(value)
-            );
             unsafe
             {
                 FfiPointLight3D data = ReadData();
@@ -64,7 +63,6 @@ public sealed partial class PointLight3D : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiPointLight3D data = ReadData();
@@ -86,7 +84,6 @@ public sealed partial class PointLight3D : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiPointLight3D data = ReadData();
@@ -147,8 +144,6 @@ public sealed partial class PointLight3D : Component3D
         }
         set
         {
-            if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiPointLight3D data = ReadData();
@@ -169,7 +164,6 @@ public sealed partial class PointLight3D : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiPointLight3D data = ReadData();
