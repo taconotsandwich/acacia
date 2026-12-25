@@ -241,7 +241,11 @@ pub(crate) fn require_unregistered_source(state: &EditorState, path: &str) -> Re
 /// source as that is.
 pub(crate) fn require_stale_asset(service: &ProjectImportService, asset_id: &str) -> Result<(), EditorProjectError> {
     let id = parse_asset_id(asset_id)?;
-    if service.stale_assets()?.contains(&id) {
+    let mut transaction = service.begin()?;
+    if transaction.registry().lookup(id).is_none() {
+        return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
+    }
+    if transaction.stale_assets()?.contains(&id) {
         Ok(())
     } else {
         Err(UnappliedAssetEdit::NotStale(asset_id.to_string()).into())

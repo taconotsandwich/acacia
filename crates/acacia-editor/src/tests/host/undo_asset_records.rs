@@ -461,6 +461,20 @@ fn record_reimport_asset_imports_a_source_already_changed() {
     assert_eq!(import_of(&host), second);
 }
 
+/// Recording a reimport of an asset the project does not hold says so,
+/// rather than that its import is current.
+#[test]
+fn record_reimport_asset_refuses_an_asset_the_project_does_not_hold() {
+    let (_temp, _project_dir, mut host, _id) = project_with_notes();
+    let missing = "0123456789abcdef0123456789abcdef";
+    refused(
+        &mut host,
+        serde_json::json!({ "kind": "ReimportAsset", "label": "Reimport notes", "asset": missing }),
+        EditorHostErrorKind::Asset,
+        &format!("asset id '{missing}' was not found"),
+    );
+}
+
 /// A kind that is no operation kind is refused by name.
 #[test]
 fn record_refuses_a_kind_that_is_no_operation() {
