@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acacia_core::Entity;
 
 use crate::ecs_dom::UITreeView;
@@ -17,6 +19,16 @@ pub(crate) fn is_labelable(view: UITreeView<'_, '_>, idx: Entity) -> bool {
 /// The labelable control associated with a `<label>` element (`for="id"`, or
 /// the first labelable descendant when `for` is absent).
 pub fn labeled_control(view: UITreeView<'_, '_>, label: Entity) -> Option<Entity> {
+    resolve_labeled_control(view, label, |id| view.pre_order().find(|&idx| view.id(idx) == Some(id)))
+}
+
+/// [`labeled_control`], with `first_with_id` finding the first element in
+/// document order that has an id.
+fn resolve_labeled_control(
+    view: UITreeView<'_, '_>,
+    label: Entity,
+    first_with_id: impl FnOnce(&str) -> Option<Entity>,
+) -> Option<Entity> {
     if view.tag(label) != "label" {
         return None;
     }
@@ -24,7 +36,7 @@ pub fn labeled_control(view: UITreeView<'_, '_>, label: Entity) -> Option<Entity
         if target_id.is_empty() {
             return None;
         }
-        let target = view.pre_order().find(|&idx| view.id(idx) == Some(target_id))?;
+        let target = first_with_id(target_id)?;
         return is_labelable(view, target).then_some(target);
     }
     first_labelable_descendant(view, label)
@@ -41,21 +53,42 @@ fn first_labelable_descendant(view: UITreeView<'_, '_>, root: Entity) -> Option<
     None
 }
 
-/// Every displayed `<label>` in document order associated with `control`.
-pub fn labels_for_control(view: UITreeView<'_, '_>, control: Entity) -> Vec<Entity> {
-    if !is_labelable(view, control) {
-        return Vec::new();
-    }
-    view.pre_order()
-        .filter(|&idx| {
-            view.tag(idx) == "label"
+/// The displayed `<label>` elements of every control in a document.
+///
+/// One walk finds them all, so a reader that names every control does not
+/// walk the document for each.
+pub(crate) struct ControlLabels(HashMap<Entity, Vec<Entity>>);
+
+impl ControlLabels {
+    pub(crate) fn new(view: UITreeView<'_, '_>) -> Self {
+        let mut first_with_id = HashMap::new();
+        let mut shown = Vec::new();
+        for idx in view.pre_order() {
+            if let Some(id) = view.id(idx) {
+                first_with_id.entry(id).or_insert(idx);
+            }
+            if view.tag(idx) == "label"
                 && view.is_displayed(idx)
                 && panels::shown(view, idx)
                 && split::shown(view, idx)
                 && !is_aria_hidden(view, idx)
-                && labeled_control(view, idx) == Some(control)
-        })
-        .collect()
+            {
+                shown.push(idx);
+            }
+        }
+        let mut labels = HashMap::<Entity, Vec<Entity>>::new();
+        for label in shown {
+            if let Some(control) = resolve_labeled_control(view, label, |id| first_with_id.get(id).copied()) {
+                labels.entry(control).or_default().push(label);
+            }
+        }
+        Self(labels)
+    }
+
+    /// The labels of `control` in document order.
+    pub(crate) fn of(&self, control: Entity) -> &[Entity] {
+        self.0.get(&control).map_or(&[], Vec::as_slice)
+    }
 }
 
 fn is_aria_hidden(view: UITreeView<'_, '_>, idx: Entity) -> bool {

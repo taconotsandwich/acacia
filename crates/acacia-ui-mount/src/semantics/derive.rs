@@ -12,6 +12,7 @@ use super::{
 };
 use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
+use crate::systems::controls::label::ControlLabels;
 use crate::systems::controls::{
     ControlKind, control_kind, control_range, control_value, is_within_disabled_control, progress,
 };
@@ -27,7 +28,7 @@ impl MountedUIInstance {
         if !std::iter::successors(view.parent(root), |&node| view.parent(node))
             .any(|node| is_aria_hidden(view, node) || written_inert(view, node))
         {
-            visit(world, view, self, root, None, &mut nodes);
+            visit(world, view, self, &ControlLabels::new(view), root, None, &mut nodes);
         }
         tree_parents(world, view, self, &mut nodes);
         let included: Vec<_> = nodes.iter().map(|node| node.id).collect();
@@ -44,6 +45,7 @@ fn visit(
     world: &World,
     view: UITreeView<'_, '_>,
     instance: &MountedUIInstance,
+    labels: &ControlLabels,
     index: Entity,
     parent: Option<usize>,
     out: &mut Vec<UISemanticNode>,
@@ -64,7 +66,7 @@ fn visit(
     } else {
         let position = out.len();
         let parent_id = parent.map(|slot| out[slot].id);
-        out.push(node_for(world, view, instance, index, parent_id));
+        out.push(node_for(world, view, instance, labels, index, parent_id));
         if let Some(slot) = parent {
             let id = out[position].id;
             out[slot].children.push(id);
@@ -72,7 +74,7 @@ fn visit(
         Some(position)
     };
     for &child in view.children(index) {
-        visit(world, view, instance, child, included, out);
+        visit(world, view, instance, labels, child, included, out);
     }
 }
 
@@ -80,6 +82,7 @@ fn node_for(
     world: &World,
     view: UITreeView<'_, '_>,
     instance: &MountedUIInstance,
+    labels: &ControlLabels,
     index: Entity,
     parent: Option<Entity>,
 ) -> UISemanticNode {
@@ -97,7 +100,7 @@ fn node_for(
         id: index,
         node: index,
         role,
-        name: name_of(view, index, role),
+        name: name_of(view, labels, index, role),
         description: authored(view, index, DESCRIPTION_ATTRIBUTE),
         value: value_of(world, view, instance, index, role),
         state,
@@ -266,15 +269,15 @@ fn aria_bool(view: UITreeView<'_, '_>, index: Entity, name: &str) -> Option<bool
     }
 }
 
-fn name_of(view: UITreeView<'_, '_>, index: Entity, role: UISemanticRole) -> Option<String> {
+fn name_of(view: UITreeView<'_, '_>, labels: &ControlLabels, index: Entity, role: UISemanticRole) -> Option<String> {
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
         return Some(label);
     }
-    let associated_labels = crate::systems::controls::label::labels_for_control(view, index);
+    let associated_labels = labels.of(index);
     if !associated_labels.is_empty() {
         let combined = associated_labels
-            .into_iter()
-            .filter_map(|label| accessible_subtree_text(view, label, Some(index)))
+            .iter()
+            .filter_map(|&label| accessible_subtree_text(view, label, Some(index)))
             .collect::<Vec<_>>()
             .join(" ");
         let collapsed = collapse_whitespace(&combined);
