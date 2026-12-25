@@ -21,7 +21,7 @@ use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use glam::Vec2;
 
 use crate::aseprite::blend::{FrameCanvas, composite_frame_into, resolve_visible_layers};
-use crate::aseprite::{AsepriteFile, AsepriteSliceKey, parse_aseprite};
+use crate::aseprite::{AsepriteFile, AsepriteSliceKey, MAX_ASEPRITE_FRAMES, parse_aseprite};
 use crate::atlas_pack::{AtlasPackOptions, AtlasPackSprite, alpha_bounds_in_rect, crop_rgba_rect, pack_and_emit_atlas};
 
 pub const ASEPRITE_IMPORTER_ALGORITHM: &str = "aseprite-atex-imgio-binary-value-acaciadata";
@@ -33,6 +33,7 @@ const MAX_RETAINED_SPRITE_RGBA_BYTES: usize = 256 * 1024 * 1024;
 /// Upper bound on total sprites emitted by one Aseprite import across all
 /// slices and frames.
 const MAX_ASEPRITE_EMITTED_SPRITES: usize = 4_096;
+const _: () = assert!(MAX_ASEPRITE_FRAMES as usize <= MAX_ASEPRITE_EMITTED_SPRITES);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum AsepriteImportMode {
@@ -435,13 +436,6 @@ fn stream_sprites(
         ordered.sort_by_key(|(order, _)| *order);
         Ok(ordered.into_iter().map(|(_, sprite)| sprite).collect())
     } else {
-        if frame_count > MAX_ASEPRITE_EMITTED_SPRITES {
-            return Err(AssetRegistryError::Import(format!(
-                "Aseprite file '{}' emits {frame_count} frame sprites, exceeding limit \
-                 {MAX_ASEPRITE_EMITTED_SPRITES}",
-                source_path.display()
-            )));
-        }
         let single_slice = (file.slices.len() == 1).then(|| &file.slices[0]);
         let mut out = Vec::with_capacity(frame_count);
         for frame_idx in 0..frame_count {
