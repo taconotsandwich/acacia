@@ -58,7 +58,7 @@ fn every_plan_and_check_of_a_diff_run_gets_the_core_default() {
     .unwrap();
     fs::write(root.path().join("outcomes.json"), report([1, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "0").unwrap();
-    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let output = fake_cargo_run(&root, &["--base", "HEAD"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -133,7 +133,7 @@ fn a_diff_across_multiple_packages_passes_one_profile_to_every_plan_and_check() 
         r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}},"#,
         r#"{"id":"breadth.second","env":{}}],"left_out":[]}"#
     );
-    let output = fake_cargo_run_with_plan(path, &["diff", "--base", "HEAD"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["diff", "--base", "HEAD"], plan, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -172,7 +172,7 @@ fn the_package_scope_runs_at_the_core_default() {
     commit_all(root.path());
     fs::write(root.path().join("outcomes.json"), report([1, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "0").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], PASSING_PLAN, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], PASSING_PLAN, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -203,7 +203,7 @@ fn a_given_engine_profile_overrides_the_default_in_every_call() {
     fs::write(root.path().join("outcomes.json"), report([1, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "0").unwrap();
     let output = fake_cargo_run_with_plan(
-        root.path(),
+        &root,
         &["diff", "--base", "HEAD", "--engine-profile", "acacia-audio"],
         PASSING_PLAN,
         0,
@@ -239,7 +239,7 @@ fn a_given_engine_profile_overrides_the_default_in_every_call() {
     fs::write(root.path().join("outcomes.json"), report([1, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "0").unwrap();
     let output = fake_cargo_run_with_plan(
-        root.path(),
+        &root,
         &["package", "mutation-diff-fixture", "--engine-profile", "acacia-audio"],
         PASSING_PLAN,
         0,
@@ -271,17 +271,14 @@ fn a_given_engine_profile_overrides_the_default_in_every_call() {
     );
 
     let root = repository();
-    let output = run(
-        root.path(),
-        &["package", "mutation-diff-fixture", "--engine-profile", " "],
-    );
+    let output = run(&root, &["package", "mutation-diff-fixture", "--engine-profile", " "]);
     assert_failed_with("an empty profile", &output, "--engine-profile must not be empty");
 }
 
 #[test]
 fn a_sweep_runs_at_the_core_default_and_at_full_only_when_named() {
     let root = repository();
-    let output = fake_cargo_run(root.path(), &["sweep"]);
+    let output = fake_cargo_run(&root, &["sweep"]);
     assert_failed_with("recorded sweep", &output, "cargo mutants failed");
     assert_eq!(
         just_calls(root.path()),
@@ -298,7 +295,7 @@ fn a_sweep_runs_at_the_core_default_and_at_full_only_when_named() {
         profiles.join("full.toml"),
     )
     .unwrap();
-    let output = fake_cargo_run(root.path(), &["sweep", "--engine-profile", "full"]);
+    let output = fake_cargo_run(&root, &["sweep", "--engine-profile", "full"]);
     assert_failed_with("recorded sweep", &output, "cargo mutants failed");
     assert_eq!(
         just_calls(root.path()),
@@ -323,7 +320,7 @@ fn a_package_the_engine_profile_leaves_out_is_not_mutated() {
     );
     let root = repository();
     fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["--base", "HEAD"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["--base", "HEAD"], plan, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{stdout}");
     assert!(
@@ -338,7 +335,7 @@ fn a_package_the_engine_profile_leaves_out_is_not_mutated() {
     assert!(!root.path().join("mutants-args").exists());
 
     let root = repository();
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], plan, 0);
     assert_failed_with(
         "a package outside the profile",
         &output,

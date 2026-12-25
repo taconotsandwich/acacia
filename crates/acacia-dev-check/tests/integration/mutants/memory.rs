@@ -4,7 +4,7 @@ use super::*;
 fn each_test_process_runs_in_a_capped_scope_probed_once_before_the_baseline() {
     for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
         let root = repository();
-        let output = fake_cargo_run(root.path(), scope);
+        let output = fake_cargo_run(&root, scope);
         assert_failed_with(scope[0], &output, "cargo mutants failed");
         let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -42,7 +42,7 @@ fn each_test_process_runs_in_a_capped_scope_probed_once_before_the_baseline() {
 fn without_a_scope_a_run_is_bounded_by_its_cgroup_or_stops_before_its_baseline() {
     let root = repository();
     fs::write(root.path().join("no-scope"), "").unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
     if !cfg!(target_os = "linux") {
         assert!(!root.path().join("scope-args").exists());
@@ -62,7 +62,7 @@ fn a_run_whose_scope_stops_working_while_cargo_mutants_runs_is_refused() {
         if lose_scope {
             fs::write(root.path().join("lose-scope"), "").unwrap();
         }
-        fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"])
+        fake_cargo_run(&root, &["package", "mutation-diff-fixture"])
     };
     let kept = run(false);
     assert!(kept.status.success(), "{}", String::from_utf8_lossy(&kept.stderr));

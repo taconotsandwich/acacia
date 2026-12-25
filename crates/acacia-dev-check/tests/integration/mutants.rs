@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output},
 };
 
@@ -33,17 +33,49 @@ const SCOPE: [&str; 10] = [
     "MemorySwapMax=0",
 ];
 
-fn repository() -> tempfile::TempDir {
+/// A throwaway git checkout and the temporary root its mutation runs place
+/// feature-coverage source copies and diffs under, both in one temporary
+/// directory so nothing outlives the test, killed runs included.
+struct Repository {
+    _directory: tempfile::TempDir,
+    checkout: PathBuf,
+    temporary: PathBuf,
+}
+
+impl Repository {
+    fn empty() -> Self {
+        let directory = tempfile::Builder::new()
+            .prefix("mutation-workspace-")
+            .tempdir()
+            .unwrap();
+        let checkout = directory.path().join("mutation workspace");
+        let temporary = directory.path().join("temporary");
+        fs::create_dir(&checkout).unwrap();
+        fs::create_dir(&temporary).unwrap();
+        Self {
+            _directory: directory,
+            checkout,
+            temporary,
+        }
+    }
+
+    fn path(&self) -> &Path {
+        &self.checkout
+    }
+
+    fn temporary(&self) -> &Path {
+        &self.temporary
+    }
+}
+
+fn repository() -> Repository {
     repository_of("mutation-diff-fixture")
 }
 
 /// A git repository of one package, `package`, whose library is
 /// `source file.rs`.
-fn repository_of(package: &str) -> tempfile::TempDir {
-    let root = tempfile::Builder::new()
-        .prefix("mutation workspace ")
-        .tempdir()
-        .unwrap();
+fn repository_of(package: &str) -> Repository {
+    let root = Repository::empty();
     fs::write(
         root.path().join("Cargo.toml"),
         format!(
@@ -62,6 +94,9 @@ fn repository_of(package: &str) -> tempfile::TempDir {
     let output = Command::new(env!("CARGO"))
         .args(["generate-lockfile", "--offline"])
         .current_dir(root.path())
+        .env("TMPDIR", root.temporary())
+        .env("TEMP", root.temporary())
+        .env("TMP", root.temporary())
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -100,16 +135,25 @@ fn git(root: &Path, args: &[&str]) {
     );
 }
 
-fn run(root: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
-        .current_dir(root)
+fn gate_command(root: &Repository) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"));
+    command
+        .current_dir(root.path())
+        .env("TMPDIR", root.temporary())
+        .env("TEMP", root.temporary())
+        .env("TMP", root.temporary());
+    command
+}
+
+fn run(root: &Repository, args: &[&str]) -> Output {
+    gate_command(root)
         .args(["mutants", "--host-tiers", "host", "--cross-tiers", "web"])
         .args(args)
         .output()
         .unwrap()
 }
 
-fn fake_cargo_run(root: &Path, args: &[&str]) -> Output {
+fn fake_cargo_run(root: &Repository, args: &[&str]) -> Output {
     fake_cargo_run_with_plan(
         root,
         args,
@@ -118,13 +162,13 @@ fn fake_cargo_run(root: &Path, args: &[&str]) -> Output {
     )
 }
 
-fn fake_cargo_run_with_plan(root: &Path, args: &[&str], plan: &str, baseline_status: i32) -> Output {
+fn fake_cargo_run_with_plan(root: &Repository, args: &[&str], plan: &str, baseline_status: i32) -> Output {
     fake_tools_run(root, args, plan, baseline_status, true)
 }
 
 /// A run with fake cargo and just, like `fake_cargo_run`, and the host's
 /// own `systemd-run`.
-fn host_scope_run(root: &Path, args: &[&str]) -> Output {
+fn host_scope_run(root: &Repository, args: &[&str]) -> Output {
     fake_tools_run(
         root,
         args,
@@ -134,15 +178,15 @@ fn host_scope_run(root: &Path, args: &[&str]) -> Output {
     )
 }
 
-fn fake_tools_run(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Output {
+fn fake_tools_run(root: &Repository, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Output {
     fake_tools_command(root, args, plan, baseline_status, fake_scope)
         .output()
         .unwrap()
 }
 
-fn fake_tools_command(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Command {
-    let bin = root.join("tools");
-    fs::create_dir(&bin).unwrap();
+fn fake_tools_command(root: &Repository, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Command {
+    let bin = root.path().join("tools");
+    fs::create_dir_all(&bin).unwrap();
     acacia_process_supervisor::write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n".as_bytes())
         .expect("write the executable");
     acacia_process_supervisor::write_executable(
@@ -297,13 +341,12 @@ fi
     let real_path = std::env::var_os("PATH").unwrap();
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&real_path));
-    let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"));
+    let mut command = gate_command(root);
     command
-        .current_dir(root)
         .env("PATH", std::env::join_paths(paths).unwrap())
         .env("REAL_CARGO", env!("CARGO"))
         .env("REAL_PATH", real_path)
-        .env("MUTATION_CALLER", root.canonicalize().unwrap())
+        .env("MUTATION_CALLER", root.path().canonicalize().unwrap())
         .env("MUTATION_PLAN", plan)
         .env("MUTATION_CHECK_STATUS", baseline_status.to_string())
         .env("MUTATION_MISSED", ORIGINAL)
@@ -353,11 +396,11 @@ fn assert_failed_with(context: &str, output: &Output, message: &str) {
 #[test]
 fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
     let root = repository();
-    let output = run(root.path(), &[]);
+    let output = run(&root, &[]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "No changes to test.\n");
 
-    let output = run(root.path(), &["--base", "missing-branch"]);
+    let output = run(&root, &["--base", "missing-branch"]);
     assert_failed_with("unknown base", &output, "git merge-base failed");
 }
 
@@ -365,7 +408,7 @@ fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
 fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     let root = repository();
     fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
-    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let output = fake_cargo_run(&root, &["--base", "HEAD"]);
     assert_failed_with("failing cargo mutants", &output, "cargo mutants failed");
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
     let diff_path = fs::read_to_string(root.path().join("diff-path")).unwrap();
@@ -414,6 +457,12 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();
     assert_ne!(Path::new(copied.trim()), root.path());
+    assert!(
+        Path::new(copied.trim()).starts_with(root.temporary().canonicalize().unwrap()),
+        "mutation source {} left the fixture temporary root {}",
+        copied.trim(),
+        root.temporary().display()
+    );
     assert!(
         !Path::new(copied.trim()).exists(),
         "mutation source survived command failure"
@@ -470,21 +519,21 @@ fn report(counts: [u64; 4], mutants: &[(&str, &str)]) -> String {
 
 #[test]
 fn package_only_flags_are_refused_before_starting_tools() {
-    let root = tempfile::tempdir().unwrap();
+    let root = Repository::empty();
     for (args, message) in [
         (vec!["diff", "--test-package", "tests"], "--test-package is only valid"),
         (vec!["diff", "--shard", "0/8"], "--shard is only valid"),
     ] {
-        let output = run(root.path(), &args);
+        let output = run(&root, &args);
         assert_failed_with("package-only flag", &output, message);
     }
 }
 
 #[test]
 fn base_is_rejected_for_scopes_that_would_ignore_it() {
-    let root = tempfile::tempdir().unwrap();
+    let root = Repository::empty();
     for scope in ["render", "sweep"] {
-        let output = run(root.path(), &[scope, "--base", "main"]);
+        let output = run(&root, &[scope, "--base", "main"]);
         assert_failed_with(scope, &output, "--base is only valid");
     }
 }

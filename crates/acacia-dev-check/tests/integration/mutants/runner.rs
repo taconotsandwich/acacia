@@ -82,7 +82,7 @@ fn scope_failure() -> Option<String> {
 fn assert_documented_fallback(failure: &str) {
     eprintln!("no systemd user scope here ({failure}); asserting the documented fallback");
     let root = repository();
-    let output = host_scope_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = host_scope_run(&root, &["package", "mutation-diff-fixture"]);
     memory::assert_bounded_without_a_scope(root.path(), &output, "");
 }
 

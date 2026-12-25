@@ -1,9 +1,12 @@
 use super::*;
 
-fn listed(root: &Path, exclusions: &[String]) -> Vec<serde_json::Value> {
+fn listed(root: &Repository, exclusions: &[String]) -> Vec<serde_json::Value> {
     let mut command = Command::new(env!("CARGO"));
     command
-        .current_dir(root)
+        .current_dir(root.path())
+        .env("TMPDIR", root.temporary())
+        .env("TEMP", root.temporary())
+        .env("TMP", root.temporary())
         .args(["mutants", "--config", "mutants.toml", "--list", "--json"]);
     for path in exclusions {
         command.args(["--exclude", path]);
@@ -29,11 +32,11 @@ fn a_parent_path_module_is_excluded_only_when_the_build_never_compiles_it() {
         .unwrap();
         fs::write(root.path().join("x/y.rs"), "pub fn value() -> bool { true }\n").unwrap();
         git(root.path(), &["add", "."]);
-        let mutants = listed(root.path(), &[]);
+        let mutants = listed(&root, &[]);
         let alias = "a/../x/y.rs";
         assert!(mutants.iter().any(|mutant| mutant["file"] == alias), "{mutants:?}");
         fs::write(root.path().join("listed.json"), serde_json::to_vec(&mutants).unwrap()).unwrap();
-        let output = fake_cargo_run(root.path(), &["sweep"]);
+        let output = fake_cargo_run(&root, &["sweep"]);
         assert_failed_with("recorded parent path scope", &output, "cargo mutants failed");
         let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
         let excluded: Vec<String> = args
@@ -49,7 +52,7 @@ fn a_parent_path_module_is_excluded_only_when_the_build_never_compiles_it() {
             vec![alias, "unused.rs", "x/y.rs"]
         };
         assert_eq!(excluded, expected);
-        let remaining = listed(root.path(), &excluded);
+        let remaining = listed(&root, &excluded);
         assert_eq!(
             remaining.iter().any(|mutant| mutant["file"] == alias),
             compiled,
@@ -77,7 +80,7 @@ fn an_included_production_source_stops_the_run_until_the_unlisted_file_names_it(
             .unwrap();
         }
         git(root.path(), &["add", "."]);
-        let output = fake_cargo_run(root.path(), &["sweep"]);
+        let output = fake_cargo_run(&root, &["sweep"]);
         if named {
             assert_failed_with("named include", &output, "cargo mutants failed");
             assert!(root.path().join("mutants-args").is_file());
