@@ -108,3 +108,31 @@ fn session_error_reports_only_what_the_platform_session_reports() {
     assert_eq!(clock.session_error().as_deref(), Some("device lost"));
     assert_eq!(clock.session_state(), crate::AudioSessionState::Unavailable);
 }
+
+#[test]
+fn clock_waker_fires_only_when_pause_or_manual_mode_changes() {
+    struct Count(std::sync::atomic::AtomicUsize);
+    impl std::task::Wake for Count {
+        fn wake(self: std::sync::Arc<Self>) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    let clock = DspClock::new(48_000);
+    let wakes = std::sync::Arc::new(Count(std::sync::atomic::AtomicUsize::new(0)));
+    clock.set_waker(Some(std::task::Waker::from(std::sync::Arc::clone(&wakes))));
+
+    clock.set_paused(false);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+    clock.set_paused(true);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    clock.set_paused(true);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    clock.set_paused(false);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+    clock.render_clock().set_manual_output(true);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 3);
+}
