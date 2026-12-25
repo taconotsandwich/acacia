@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadResult};
-use acacia_node::{NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node};
-use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ManagedScriptStore};
+use acacia_node::{NodeFile, save_world_node};
+use acacia_scripting_core::ManagedScriptStore;
 
 use super::session::PlaySession;
 
@@ -22,8 +22,8 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         &snapshot_entities,
     )
     .map_err(|err| PlayError::backend(format!("script reload snapshot failed: {err}")))?;
-    let staged = stage_reload_pending_script_fields(&mut session.app.world, &snapshot)?;
-    if live_script_count > 0 && staged == 0 {
+    let script_count = count_managed_scripts(&snapshot);
+    if live_script_count > 0 && script_count == 0 {
         return Err(PlayError::backend(
             "script reload found live script instances but no audited script field snapshot",
         ));
@@ -32,6 +32,9 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
     // The reloaded scripts start over and ask for their cursor again, so
     // what the old ones asked of the game's window does not outlive them.
     super::session_extension::before_script_reload(session);
+    // The runtime records each script it detaches for the attach that follows.
+    // A record made here would outlive a refused reload, and the attach pass
+    // fails on a record of a script that is live.
     let report = match session.app.reload_managed() {
         Ok(report) => report,
         Err(error) => {
@@ -41,10 +44,10 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
             return Err(PlayError::backend(format!("script reload failed: {error}")));
         }
     };
-    if report.detached_scripts > 0 && report.reattached_scripts != staged {
+    if report.detached_scripts > 0 && report.reattached_scripts != script_count {
         return Err(PlayError::backend(format!(
             "script reload reattached {}/{} staged scripts after detaching {} live scripts",
-            report.reattached_scripts, staged, report.detached_scripts
+            report.reattached_scripts, script_count, report.detached_scripts
         )));
     }
     session.entities = snapshot_entities;
@@ -84,58 +87,15 @@ fn count_live_managed_script_slots(world: &World) -> usize {
     store.iter().filter(|(_, _, entry)| entry.slot().gc_handle != 0).count()
 }
 
-fn stage_reload_pending_script_fields(world: &mut World, snapshot: &NodeFile) -> Result<usize, PlayError> {
-    let mut staged = 0usize;
-    for node in &snapshot.nodes {
-        if node.scripts.is_empty() {
-            continue;
-        }
-        let Some(entity) = world.lookup_by_id(node.id) else {
-            continue;
-        };
-
-        let mut scripts = Vec::with_capacity(node.scripts.len());
-        for (script_name, value) in &node.scripts {
-            if acacia_node::is_native_script_name(script_name) {
-                continue;
-            }
-            let (bytes, enabled) = match value.as_table() {
-                Some(script_table) => {
-                    let fields = component_fields_without_metadata(script_table);
-                    let bytes = acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
-                        PlayError::backend(format!(
-                            "reload fields for script '{script_name}' cannot be encoded: {error}"
-                        ))
-                    })?;
-                    (bytes, component_table_enabled(script_table))
-                }
-                None => {
-                    return Err(PlayError::backend(format!(
-                        "reload fields for script '{script_name}' are not a table"
-                    )));
-                }
-            };
-            scripts.push((script_name.clone(), bytes, enabled));
-            staged += 1;
-        }
-
-        if scripts.is_empty() {
-            continue;
-        }
-        PendingScriptFields::register(world);
-        if let Some(mut existing) = world.get_component_mut::<PendingScriptFields>(entity) {
-            for (script_name, bytes, enabled) in scripts {
-                existing.insert_authored_fields_with_enabled(script_name, bytes, enabled);
-            }
-        } else {
-            let mut pending = PendingScriptFields::default();
-            for (script_name, bytes, enabled) in scripts {
-                pending.insert_authored_fields_with_enabled(script_name, bytes, enabled);
-            }
-            world.add_component(entity, pending);
-        }
-    }
-    Ok(staged)
+/// How many managed scripts `snapshot` holds: live ones, and those that wait
+/// to be attached.
+fn count_managed_scripts(snapshot: &NodeFile) -> usize {
+    snapshot
+        .nodes
+        .iter()
+        .flat_map(|node| node.scripts.keys())
+        .filter(|name| !acacia_node::is_native_script_name(name))
+        .count()
 }
 
 #[cfg(test)]

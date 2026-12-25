@@ -80,10 +80,10 @@ Package: `acacia-editor`. Zone: tooling.
    scripts. A world is checked against the script names and data asset types the
    loaded scripts register. `acacia_runtime::launch_values` orders a given launch
    value before the process environment; `[launch]` of the project comes last.
-5. Each tick runs through `update_guarded`: a panicking script ends the
-   session with a reason instead of taking the editor down.
-6. Built C# scripts load into a fresh collectible managed context, which
-   is released on Stop.
+5. Each tick runs through `update_guarded`: a panicking script ends the session with a reason instead of
+   taking the editor down. The runtime alone records the scripts a reload detaches, so a refused reload
+   leaves the game running with the scripts it had.
+6. Built C# scripts load into a fresh collectible managed context, which is released on Stop.
 7. In-process native play is opt-in (`native-play`), because only it
    puts the script ABI and `acacia-script-host` in the dependency closure;
    the play child enables it.
