@@ -10,8 +10,9 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Parses a one-option command line (`Command`): no arguments serves play
-  mode on stdin and stdout; `--emit-script-manifests` and
-  `--project-tests` select the other jobs.
+  mode on stdin and stdout, which on Unix the session takes for itself, so
+  what a script prints goes to standard error; `--emit-script-manifests`
+  and `--project-tests` select the other jobs.
 - Renders the `#[script]` and `#[data]` records linked into this image as
   the canonical `ScriptManifestJson` document (`emit_script_manifests`).
 - Serves play mode: decodes each request, runs it against the backend

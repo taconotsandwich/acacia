@@ -7,7 +7,7 @@ use acacia_editor_play::{
 };
 
 /// A Rust script that publishes the value it was given and writes a line to
-/// stderr as it starts.
+/// stdout and to stderr as it starts.
 pub(crate) const RUST_PROBE: &str = r#"
 #[script]
 #[derive(Clone, Default)]
@@ -17,6 +17,7 @@ impl acacia::script::Start for LaunchProbe {
         let mut values = cx.resource_mut::<acacia::app::LaunchValues>().unwrap();
         let given = values.get("net.connect").unwrap_or("none").to_owned();
         values.publish("rust.read", given).unwrap();
+        println!("a Rust line on stdout");
         eprintln!("a Rust line on stderr");
     }
 }
@@ -30,6 +31,7 @@ public sealed partial class ManagedLaunchProbe : AcaciaScript3D, IStart {
     public void Start() {
         LaunchValues.Publish("csharp.read", LaunchValues.TryGet("net.connect", out string given) ? given : "none");
         Debug.LogWarning("a C# warning");
+        System.Console.WriteLine("a C# line on stdout");
         System.Console.Error.WriteLine("a C# line on stderr");
     }
 }
@@ -54,14 +56,17 @@ pub(crate) fn assert_both_probes_read(said: &PlayStepResult, value: &str) {
     assert_eq!(warnings.count(), 1, "{:?}", said.logs);
 }
 
-/// The lines of both children, without the warnings they sent as logs. The Rust
+/// The lines of both children, without the warnings they sent as logs. A line a
+/// script writes to stdout is one of stderr: only answers go to stdout. The Rust
 /// probe starts once in each child. The C# one starts once more, in the first
 /// child, where a reload of the C# scripts alone starts them over.
 pub(crate) fn assert_stderr_has_each_line_once(logs: &[PlayLog]) {
     let count = |line: &str| logs.iter().filter(|log| log.message == line).count();
-    assert_eq!(count("a Rust line on stderr"), 1, "{logs:?}");
-    assert_eq!(count("a rebuilt Rust line on stderr"), 1, "{logs:?}");
-    assert_eq!(count("a C# line on stderr"), 3, "{logs:?}");
+    for stream in ["stdout", "stderr"] {
+        assert_eq!(count(&format!("a Rust line on {stream}")), 1, "{logs:?}");
+        assert_eq!(count(&format!("a rebuilt Rust line on {stream}")), 1, "{logs:?}");
+        assert_eq!(count(&format!("a C# line on {stream}")), 3, "{logs:?}");
+    }
     assert!(!logs.iter().any(|log| log.message.contains("a C# warning")), "{logs:?}");
 }
 

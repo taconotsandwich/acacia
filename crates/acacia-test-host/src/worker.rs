@@ -10,8 +10,17 @@ pub enum WorkerServeError {
     IO(#[source] io::Error),
 }
 
+/// Serve `worker` over this process's own stdin and stdout. On Unix it has both
+/// to itself: what a test prints goes to standard error, and what it reads is at
+/// its end.
 pub fn serve_stdio(worker: &mut dyn ProjectTestWorker) -> Result<(), WorkerServeError> {
-    serve(std::io::stdin().lock(), std::io::stdout().lock(), worker).map_err(WorkerServeError::IO)
+    #[cfg(unix)]
+    let (stdin, stdout) = acacia_process_supervisor::take_stdin()
+        .and_then(|stdin| Ok((stdin, acacia_process_supervisor::take_stdout()?)))
+        .map_err(WorkerServeError::IO)?;
+    #[cfg(not(unix))]
+    let (stdin, stdout) = (io::stdin(), io::stdout());
+    serve(io::BufReader::new(stdin), io::BufWriter::new(stdout), worker).map_err(WorkerServeError::IO)
 }
 
 pub fn serve(mut reader: impl BufRead, mut writer: impl Write, worker: &mut dyn ProjectTestWorker) -> io::Result<()> {

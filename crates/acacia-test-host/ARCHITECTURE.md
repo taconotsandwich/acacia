@@ -68,8 +68,9 @@ listens on loopback TCP instead of stdio.
    `RemoteEvidence` cannot escape its two roots.
 3. The TCP transport accepts one connection within 15 seconds and then
    stops listening.
-4. Standard output holds responses only. A launch value a session publishes
-   stays in its world for the test to read.
+4. Standard output holds responses only: on Unix `serve_stdio` takes both
+   streams, and what a test prints goes to standard error. A launch value a
+   session publishes stays in its world for the test to read.
 5. A worker that loses its client still calls `shutdown_test_worker`, so a
    broken pipe never leaks a running world.
 6. `ExpectVisible` and pre-input visibility checks read `acacia-ui-mount`'s
@@ -83,7 +84,8 @@ listens on loopback TCP instead of stdio.
 
 - `acacia-test` (protocol), `acacia-app`, `acacia-ecs`,
   `acacia-script-host`, `acacia-core`, `acacia-binary`, `acacia-console`,
-  `thiserror`;
+  `thiserror`; on Unix `acacia-process-supervisor` (`take_stdin`,
+  `take_stdout`);
   optionally `acacia-runtime` (with `project-tests`), `acacia-script-cs`
   (its log collector), `acacia-gpu`, `acacia-render`, `acacia-window`,
   `acacia-input`, `acacia-ui-mount`, `acacia-ui-api`, `wasm-bindgen`.

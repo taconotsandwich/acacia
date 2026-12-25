@@ -570,7 +570,7 @@ fn clean(node: DockNode) -> Option<DockNode> {
 
 /// Scale a split's child weights to sum to 1.0, falling back to equal shares
 /// when every weight is non-positive.
-fn renormalize(children: &mut [DockChild]) {
+pub(super) fn renormalize(children: &mut [DockChild]) {
     let total: f32 = children.iter().map(|c| c.weight).sum();
     if total > f32::EPSILON {
         for child in children.iter_mut() {

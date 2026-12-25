@@ -5963,6 +5963,7 @@ dependencies = [
  "acacia-events",
  "acacia-gpu",
  "acacia-input",
+ "acacia-process-supervisor",
  "acacia-render",
  "acacia-runtime",
  "acacia-script-cs",
