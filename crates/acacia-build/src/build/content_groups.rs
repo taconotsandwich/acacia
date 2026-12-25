@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_asset::AssetRegistry;
 use acacia_core::{AssetId, PackCompression};
+use acacia_engine_packages::{NODE_ASSET_TYPE, RoleAssetType, RoleAssetTypes};
 use acacia_import::{AuthoringComponents, authoring_components};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::{BinaryCatalog, Catalog};
@@ -9,7 +10,7 @@ use acacia_project::manifest::BuildReleaseSection;
 
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
-use super::role_asset_types::{RoleAssetType, RoleAssetTypes, filter_nodes_for_role};
+use super::role_nodes::filter_nodes_for_role;
 use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
@@ -22,11 +23,6 @@ use crate::platform::BuildProfile;
 mod input_validation;
 
 const CATALOG_STAGING_SCHEMA: u32 = 0;
-
-/// Catalog type name the node importer stamps on imported `.acacia` outputs.
-/// Their staged bytes are validated before grouping; every other type passes
-/// through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
-const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
 pub(super) fn parse_compression(
     group_name: &str,
@@ -78,7 +74,7 @@ pub(super) fn step_validate_input_maps(ctx: &BuildContext) -> Result<(), BuildEr
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
     let registry = output_index.registry().clone();
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
-    let role_types = RoleAssetTypes::new(ctx);
+    let role_types = RoleAssetTypes::new(&ctx.engine_packages, ctx.role.is_server());
     let mut not_packed = role_excluded_asset_ids(&role_types, &registry, &output_index, &editor_only)?;
     not_packed.extend(&editor_only);
     input_validation::validate_input_assets(ctx, &output_index, &not_packed)
@@ -106,7 +102,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     // runtime content. Exclude them from every group, including any project
     // label that explicitly names them.
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
-    let role_types = RoleAssetTypes::new(ctx);
+    let role_types = RoleAssetTypes::new(&ctx.engine_packages, ctx.role.is_server());
     let role_excluded = role_excluded_asset_ids(&role_types, &registry, &output_index, &editor_only)?;
     report_role_excluded(ctx, &registry, &role_excluded);
 
@@ -362,7 +358,7 @@ fn unrequested_asset_ids(
         .all_entries()
         .iter()
         .filter(|entry| is_packed(entry.id()))
-        .partition(|entry| role_types.drops(NODE_TYPE_NAME, entry.type_name()));
+        .partition(|entry| role_types.drops_dependency(NODE_ASSET_TYPE, entry.type_name()));
     let mut unrequested: HashSet<AssetId> = dropped_by_nodes.iter().map(|entry| entry.id()).collect();
     if unrequested.is_empty() {
         return unrequested;
@@ -372,7 +368,8 @@ fn unrequested_asset_ids(
             let Some(requested) = registry.lookup(dependency) else {
                 continue;
             };
-            if !role_types.drops(entry.type_name(), requested.type_name()) && unrequested.remove(&dependency) {
+            if !role_types.drops_dependency(entry.type_name(), requested.type_name()) && unrequested.remove(&dependency)
+            {
                 requesting.push(requested);
             }
         }
@@ -400,12 +397,9 @@ fn report_role_excluded(ctx: &BuildContext, registry: &AssetRegistry, excluded: 
     );
 }
 
-/// The dependencies a packed asset keeps. A server leaves out the ones its
-/// packages declare their loaders never ask for ([`RoleAssetTypes::drops`]). A
-/// node asset also drops its edges to assets the role leaves out: the
-/// components that carried them are stripped from a server's nodes. Any other
-/// asset's loader asks for its dependencies, so an edge to an asset the role
-/// leaves out fails the build.
+/// The dependencies a packed asset keeps: all but those the role does without
+/// ([`RoleAssetTypes::drops_dependency`]). The asset's loader asks for the
+/// others, so one the role leaves out fails the build.
 fn role_dependencies(
     ctx: &BuildContext,
     role_types: &RoleAssetTypes,
@@ -421,12 +415,10 @@ fn role_dependencies(
             kept.push(dependency);
             continue;
         };
-        if role_types.drops(asset_type, entry.type_name()) {
+        if role_types.drops_dependency(asset_type, entry.type_name()) {
             continue;
         }
-        if !role_excluded.contains(&dependency) {
-            kept.push(dependency);
-        } else if asset_type != NODE_TYPE_NAME {
+        if role_excluded.contains(&dependency) {
             return Err(ContentGroupBuildError::RoleExcludedDependency {
                 asset: asset_path.to_owned(),
                 asset_type: asset_type.to_owned(),
@@ -436,6 +428,7 @@ fn role_dependencies(
             }
             .into());
         }
+        kept.push(dependency);
     }
     Ok(kept)
 }
@@ -481,7 +474,7 @@ fn staged_node_data(
     type_name: &str,
     data: Vec<u8>,
 ) -> Result<Vec<u8>, BuildError> {
-    if type_name != NODE_TYPE_NAME {
+    if type_name != NODE_ASSET_TYPE {
         return Ok(data);
     }
     let node_file =
@@ -582,7 +575,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError
 /// No entry of the encoded catalog may have a type the role's runtime does not
 /// load: its loader would fail with `NoLoader` on first use.
 fn ensure_catalog_types_are_loaded_by_role(ctx: &BuildContext, catalog_bytes: &[u8]) -> Result<(), BuildError> {
-    let role_types = RoleAssetTypes::new(ctx);
+    let role_types = RoleAssetTypes::new(&ctx.engine_packages, ctx.role.is_server());
     let path = ctx.paths.data_dir().join("catalog.bin");
     let catalog = BinaryCatalog::from_bytes(catalog_bytes)
         .map_err(|source| ContentGroupBuildError::DecodePackedCatalog { path, source })?;

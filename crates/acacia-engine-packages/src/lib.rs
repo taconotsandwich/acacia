@@ -15,6 +15,7 @@ pub mod package_ffi_links;
 mod platform;
 mod profiles;
 mod resolution;
+mod role_asset_types;
 
 pub use catalog::{
     BundleArtifact, DroppedDependencies, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog,
@@ -54,6 +55,7 @@ pub use resolution::{
     EDITOR_CORE_PACKAGE, EnginePackageError, PackageResolutionContext, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages,
     resolve_editor_engine_packages, resolve_engine_packages, resolve_engine_packages_for_context,
 };
+pub use role_asset_types::{NODE_ASSET_TYPE, RoleAssetType, RoleAssetTypes};
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]
