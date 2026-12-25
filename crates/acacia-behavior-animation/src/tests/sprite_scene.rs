@@ -7,7 +7,7 @@ use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetServer;
 
-use super::fixture::Scene;
+use super::fixture::{FRAME, Scene};
 use super::sprite_clip;
 
 /// Adds the sprite runtime and the loader of the clips the tests make.
@@ -71,4 +71,14 @@ impl Scene {
             animator.query_playback(handle).result
         })
     }
+}
+
+/// A scene with a sprite animator on a new entity, playing a clip of
+/// `frames` frames that each show for one frame.
+pub(super) fn animated(frames: u32) -> (Scene, Entity, AssetId) {
+    let mut scene = Scene::new();
+    let entity = scene.spawn();
+    let clip = scene.sprite_clip(frames, FRAME);
+    scene.sprite_animator(entity, clip);
+    (scene, entity, clip)
 }

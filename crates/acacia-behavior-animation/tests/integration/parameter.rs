@@ -7,18 +7,11 @@ use acacia_behavior::LayerStatus;
 use acacia_core::AssetId;
 use glam::Vec3;
 
-use super::fixture::{Brain, Scene, Value};
-use super::pose_scene::PoseRig;
-use super::{fire_trigger, set_bool, set_float, set_int, set_vector3};
+use super::fixture::{Brain, FRAME, Scene, Value};
+use super::pose_scene::{PoseRig, rigged};
+use super::tasks::{fire_trigger, set_bool, set_float, set_int, set_vector3};
 
 const WHILE_RUNNING: Value = Value::Choice("WhileRunning");
-
-fn rigged() -> (Scene, PoseRig) {
-    let mut scene = Scene::new();
-    let entity = scene.spawn();
-    let rig = PoseRig::new(&mut scene, entity);
-    (scene, rig)
-}
 
 fn get<R>(scene: &Scene, rig: &PoseRig, read: impl FnOnce(&Animator3D) -> Option<R>) -> R {
     scene.read(rig.entity, read).expect("the graph declares the parameter")
@@ -151,7 +144,7 @@ fn a_fired_trigger_is_set_for_the_next_evaluation_only() {
     assert_eq!(brain.tick(&mut scene), LayerStatus::Success);
     assert!(trigger_set(&scene, &rig));
 
-    scene.step(super::fixture::FRAME);
+    scene.step(FRAME);
     assert!(!trigger_set(&scene, &rig));
 }
 

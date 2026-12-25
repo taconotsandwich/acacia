@@ -167,7 +167,7 @@ animation-scheduling-feedback-after-managed:
 [private, group("animation")]
 [metadata("id=animation.scheduling.feedback.managed-observes", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
 animation-scheduling-feedback-managed-observes:
-    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::sprite::observing_the_finish_sees_the_frame_it_happens_on -- --exact
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --test integration sprite::observing_the_finish_sees_the_frame_it_happens_on -- --exact
 
 # Animation scheduling: repeated redraws advance nothing
 [private, group("animation")]
@@ -413,7 +413,7 @@ animation-native-managed-owner-gone-managed-pose-stop:
 [private, group("animation")]
 [metadata("id=animation.native-managed.owner-gone.managed-target", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
 animation-native-managed-owner-gone-managed-target:
-    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::playback::a_target_destroyed_mid_play_fails_and_exits_cleanly -- --exact
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --test integration playback::a_target_destroyed_mid_play_fails_and_exits_cleanly -- --exact
 
 # Animation assets: a sprite clip records what it depends on
 [private, group("animation")]
@@ -425,13 +425,13 @@ animation-assets-references-clip-dependencies:
 [private, group("animation")]
 [metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation2d")]
 animation-assets-references-managed-binding:
-    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --lib tests::binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation2d --test integration binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
 
 # Animation assets: an unknown montage is refused when a graph binds
 [private, group("animation")]
 [metadata("id=animation.assets.references.managed-binding-pose", "timeout=1800", "host=any", "kind=libtest", "packages=acacia-animation3d")]
 animation-assets-references-managed-binding-pose:
-    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation3d --lib tests::binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
+    cargo test --locked -p acacia-behavior-animation --no-default-features --features animation3d --test integration binding::an_asset_nothing_knows_is_refused_at_binding -- --exact
 
 # Animation assets: a clip with mismatched durations is rejected
 [private, group("animation")]

@@ -4,17 +4,18 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_behavior::BehaviorPlugin;
 use acacia_behavior::engine::NativeTaskSet;
+use acacia_behavior_animation::{BehaviorAnimationPlugin, task_types};
 use acacia_core::AssetId;
 
 use super::fixture::{Node, Scene, Task, Value, bind, graph};
-use crate::BehaviorAnimationPlugin;
 #[cfg(feature = "animation3d")]
-use crate::parameter::{FIRE_TRIGGER, SET_BOOL, SET_FLOAT, SET_INT, SET_VECTOR3};
-use crate::playback::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
-#[cfg(feature = "animation3d")]
-use crate::pose::{OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
+use super::tasks::{
+    FIRE_TRIGGER, OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE, SET_BOOL, SET_FLOAT,
+    SET_INT, SET_VECTOR3,
+};
 #[cfg(feature = "animation2d")]
-use crate::sprite::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP};
+use super::tasks::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, play_sprite};
+use super::tasks::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 
 const SHARED: [&str; 2] = [STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
 #[cfg(feature = "animation2d")]
@@ -46,7 +47,7 @@ fn ids() -> Vec<&'static str> {
 
 /// The ids of the task types of a project that enables `packages`.
 fn ids_with(packages: &[&str]) -> Vec<String> {
-    crate::task_types(|package| packages.contains(&package))
+    task_types(|package| packages.contains(&package))
         .iter()
         .map(|task_type| task_type.id().to_string())
         .collect()
@@ -60,47 +61,6 @@ fn refusal(scene: &Scene, task: Task) -> String {
 
 fn refused(detail: &str) -> String {
     format!("Behavior graph cannot bind its engine tasks. {detail}")
-}
-
-#[test]
-fn the_shared_task_ids_are_stable() {
-    assert_eq!(
-        SHARED,
-        ["acacia.animation.stop-playback", "acacia.animation.wait-for-playback"]
-    );
-}
-
-#[cfg(feature = "animation2d")]
-#[test]
-fn the_sprite_task_ids_are_stable() {
-    assert_eq!(
-        SPRITE,
-        [
-            "acacia.animation2d.observe-finished",
-            "acacia.animation2d.observe-frame",
-            "acacia.animation2d.play-sprite-clip",
-        ]
-    );
-}
-
-#[cfg(feature = "animation3d")]
-#[test]
-fn the_pose_task_ids_are_stable() {
-    assert_eq!(
-        POSE,
-        [
-            "acacia.animation3d.observe-montage-slot",
-            "acacia.animation3d.observe-tag",
-            "acacia.animation3d.play-montage",
-            "acacia.animation3d.play-state",
-            "acacia.animation3d.queue-state",
-            "acacia.animation3d.set-bool",
-            "acacia.animation3d.set-int",
-            "acacia.animation3d.set-float",
-            "acacia.animation3d.set-vector3",
-            "acacia.animation3d.fire-trigger",
-        ]
-    );
 }
 
 #[test]
@@ -316,7 +276,7 @@ fn a_configured_task_binds() {
     let mut scene = Scene::new();
     let clip = scene.sprite_clip(2, 0.25);
 
-    let root = Node::Task(super::play_sprite(clip, 1).with("Speed", Value::Float(2.0)));
+    let root = Node::Task(play_sprite(clip, 1).with("Speed", Value::Float(2.0)));
 
     assert!(bind(&scene, &graph(&root)).is_ok());
 }

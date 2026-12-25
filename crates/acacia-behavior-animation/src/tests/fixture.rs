@@ -3,20 +3,17 @@
 //! a script host does: each evaluation's writes are deferred, applied after
 //! it, and then the app steps one frame.
 
+#![allow(dead_code, reason = "the unit tests and the integration tests each use a part of it")]
+
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins, Time};
-use acacia_behavior::engine::{
-    NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType, TaskCommand, TaskWorld,
-    behavior_graph_from_runtime_bytes,
-};
-use acacia_behavior::script::BehaviorTaskField;
+use acacia_behavior::engine::{NativeTaskSet, TaskCommand, TaskWorld, behavior_graph_from_runtime_bytes};
 use acacia_behavior::{
     AbortPolicy, BEHAVIOR_GRAPH_VERSION, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorVm,
     BtNodeKind, ExitCause, LayerStatus, ParallelPolicy, VmError, VmYield,
 };
-use acacia_core::playback::PlaybackResult;
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::{Component, MutRef, WorldAccess};
 use acacia_loader::AssetServer;
@@ -25,16 +22,15 @@ use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber::DefaultGuard;
 use tracing::{Event, Level, Metadata, Subscriber};
 
-use super::assets;
-use crate::BehaviorAnimationPlugin;
-use crate::playback::{TaskPlayback, keyed};
+use super::{BehaviorAnimationPlugin, assets};
 
 /// What one brain evaluation covers, and how far the app steps after it.
 pub(super) const FRAME: f32 = 0.25;
 /// The playback key the tests name.
 pub(super) const KEY: u32 = 1;
 
-const PROBE: &str = "acacia.test.key";
+/// The crate whose failures the scene keeps, as its log targets name it.
+const LOG_TARGET: &str = "acacia_behavior_animation";
 
 /// One failure an animation task logged.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,7 +56,8 @@ impl Visit for Failure {
     }
 }
 
-/// Keeps every error this crate logs on the thread it is the default on.
+/// Keeps every error the animation tasks log on the thread it is the default
+/// on.
 struct FailureLog(Arc<Mutex<Vec<Failure>>>);
 
 impl Subscriber for FailureLog {
@@ -74,7 +71,7 @@ impl Subscriber for FailureLog {
     fn record_follows_from(&self, _: &Id, _: &Id) {}
     fn event(&self, event: &Event<'_>) {
         let metadata = event.metadata();
-        if *metadata.level() == Level::ERROR && metadata.target().starts_with(env!("CARGO_CRATE_NAME")) {
+        if *metadata.level() == Level::ERROR && metadata.target().starts_with(LOG_TARGET) {
             let mut failure = Failure::default();
             event.record(&mut failure);
             self.0.lock().expect("the failure log").push(failure);
@@ -82,36 +79,6 @@ impl Subscriber for FailureLog {
     }
     fn enter(&self, _: &Id) {}
     fn exit(&self, _: &Id) {}
-}
-
-/// What a key held when the probe read it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct KeyState {
-    pub(super) current: Option<TaskPlayback>,
-    pub(super) last: PlaybackResult,
-    pub(super) held_by_task: bool,
-}
-
-/// What the key probe read, on the brain's owner.
-#[derive(Clone, Debug, Default, PartialEq, Eq, acacia_ecs::Component)]
-struct KeyLog(Vec<KeyState>);
-
-/// Reads the playback under its key, as a later task would, and succeeds.
-struct KeyProbe(u32);
-
-impl NativeTask for KeyProbe {
-    fn tick(&mut self, context: &mut NativeTaskContext<'_, '_>) -> LayerStatus {
-        let world = context.world();
-        let owner = context.owner();
-        let keyed = keyed(context.state_mut(), self.0);
-        let state = KeyState {
-            last: keyed.read(world),
-            current: keyed.current,
-            held_by_task: keyed.held_by_task,
-        };
-        world.write::<KeyLog>(owner, move |log| log.0.push(state));
-        LayerStatus::Success
-    }
 }
 
 /// An app with the animation runtimes of the build and every animation task
@@ -134,19 +101,6 @@ impl Scene {
         app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         app.add_plugin(BehaviorPlugin);
         app.add_plugin(BehaviorAnimationPlugin::new(|_| true));
-        app.world.register_component::<KeyLog>("KeyLog");
-        app.world
-            .resource_mut::<NativeTaskSet>()
-            .register(
-                NativeTaskType::of_configured(
-                    PROBE,
-                    &[BehaviorTaskField::identifier("Key", true, 0)],
-                    |reader| reader.identifier("Key"),
-                    |key| KeyProbe(*key),
-                )
-                .expect("the probe declares"),
-            )
-            .expect("the probe registers");
         app.run_once();
         Self {
             app,
@@ -391,7 +345,7 @@ pub(super) fn bind(
 /// One brain on an owner, run the way a script host runs one.
 pub(super) struct Brain {
     pub(super) owner: Entity,
-    instance: BehaviorInstance,
+    pub(super) instance: BehaviorInstance,
     /// How every task activation that ended did.
     pub(super) exits: Vec<ExitCause>,
 }
@@ -400,9 +354,6 @@ impl Brain {
     pub(super) fn new(scene: &mut Scene, owner: Entity, root: impl Into<Node>) -> Self {
         let graph = graph(&root.into());
         let tasks = bind(scene, &graph).expect("the graph binds");
-        if scene.app.world.get_component::<KeyLog>(owner).is_none() {
-            scene.app.world.add_component(owner, KeyLog::default());
-        }
         let instance = BehaviorInstance::new(BehaviorOwner::new(owner, 1, 1), BehaviorVm::new(graph)).with_tasks(tasks);
         Self {
             owner,
@@ -417,7 +368,6 @@ impl Brain {
         self.instance.bind_target(target, entity);
     }
 
-    #[cfg(feature = "animation2d")]
     pub(super) fn unbind_target(&mut self, target: u32) {
         let target = std::num::NonZeroU32::new(target).expect("a bound target is not the owner");
         self.instance.unbind_target(target);
@@ -425,7 +375,7 @@ impl Brain {
 
     /// Runs `operation` and every event it raises with the tasks' writes
     /// deferred, then applies the writes. The status it ends with.
-    fn evaluate(
+    pub(super) fn evaluate(
         &mut self,
         scene: &mut Scene,
         operation: impl FnOnce(&mut BehaviorInstance) -> Result<VmYield, VmError>,
@@ -477,7 +427,6 @@ impl Brain {
     }
 
     /// Frames until `reached` holds, and the status of the last.
-    #[cfg(feature = "animation3d")]
     pub(super) fn run_until(&mut self, scene: &mut Scene, reached: impl Fn(&Scene) -> bool) -> LayerStatus {
         let mut status = LayerStatus::Running;
         for _ in 0..100 {
@@ -494,27 +443,6 @@ impl Brain {
         self.evaluate(scene, |instance| instance.vm_mut().begin_stop(ExitCause::Cancelled));
         scene.step(0.0);
     }
-
-    /// What `key` holds once nothing runs, read by a task of a graph the
-    /// brain swaps to, which shares the brain's task state.
-    pub(super) fn key(&mut self, scene: &mut Scene, key: u32) -> KeyState {
-        assert!(
-            self.instance.vm().inspect().tasks.is_empty(),
-            "a key is read once nothing runs"
-        );
-        let probe = graph(&Task::new(PROBE).with("Key", Value::Id(key)).into());
-        let tasks = bind(scene, &probe).expect("the probe binds");
-        self.evaluate(scene, |instance| instance.begin_swap(probe, false, tasks));
-        self.evaluate(scene, |instance| instance.vm_mut().begin_tick(0.0));
-        scene.read(self.owner, |log: &KeyLog| {
-            *log.0.last().expect("the probe read the key")
-        })
-    }
-}
-
-/// The key's last result once nothing runs.
-pub(super) fn last_result(scene: &mut Scene, brain: &mut Brain, key: u32) -> PlaybackResult {
-    brain.key(scene, key).last
 }
 
 /// Shared names for a task's choice members.

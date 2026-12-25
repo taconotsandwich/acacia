@@ -103,11 +103,15 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: graphs of task nodes, bound against the types the plugin
-  registers, run on an app with the animation runtimes, writes deferred
-  and applied as a script host does. `binding` covers ids, the packages
-  that own them and refused configurations, `playback`, `sprite`, `pose`
+- `tests/integration/`: graphs of task nodes, bound against the types the
+  plugin registers, run on an app with the animation runtimes, writes
+  deferred and applied as a script host does. `binding` covers the packages
+  that own a task and refused configurations, `playback`, `sprite`, `pose`
   and `parameter` each task's behaviour, and `catalog` the palette listing.
+- `src/tests/`: what a playback key holds after a task (`playback`,
+  `sprite`, `pose`), which `key` reads from the crate's private state, and
+  the task ids (`ids`). It also holds the scene and the task nodes that
+  the integration tests mount from there.
 - `behavior_authored` in `acacia-editor-integration` mounts `assets` and
   `sprite_clip` and runs the sprite play under a C# `AgentBrain`
   (`coreclr.editor-behavior-authored`): its playback is released when the

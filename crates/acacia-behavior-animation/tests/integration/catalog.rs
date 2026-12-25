@@ -2,14 +2,15 @@
 //! behavior catalog the editor builds.
 
 use acacia_behavior::authoring::{BehaviorTaskCatalog, BehaviorTaskClaim, BehaviorTaskFieldKind, TaskCatalogEntry};
+use acacia_behavior_animation::task_types;
 
-use crate::parameter::SET_FLOAT;
-use crate::playback::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
-use crate::pose::{OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
-use crate::sprite::{OBSERVE_FRAME, PLAY_SPRITE_CLIP};
+use super::tasks::{
+    OBSERVE_FRAME, OBSERVE_TAG, PLAY_MONTAGE, PLAY_SPRITE_CLIP, PLAY_STATE, QUEUE_STATE, SET_FLOAT, STOP_PLAYBACK,
+    WAIT_FOR_PLAYBACK,
+};
 
 fn catalog() -> BehaviorTaskCatalog {
-    BehaviorTaskCatalog::absent().with_native_tasks(&crate::task_types(|_| true))
+    BehaviorTaskCatalog::absent().with_native_tasks(&task_types(|_| true))
 }
 
 fn task(catalog: &BehaviorTaskCatalog, id: &str) -> TaskCatalogEntry {
@@ -33,7 +34,7 @@ fn every_task_type_is_listed_in_the_animation_category() {
     let catalog = catalog();
 
     assert!(catalog.problems().is_empty(), "{:?}", catalog.problems());
-    assert_eq!(catalog.tasks().len(), crate::task_types(|_| true).len());
+    assert_eq!(catalog.tasks().len(), task_types(|_| true).len());
     for entry in catalog.tasks() {
         assert_eq!(entry.category.as_deref(), Some("Animation"), "{}", entry.id);
         assert!(entry.tooltip.is_some(), "{}", entry.id);
