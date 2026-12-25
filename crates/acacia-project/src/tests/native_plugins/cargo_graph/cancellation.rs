@@ -1,7 +1,6 @@
 use super::*;
-use acacia_process_supervisor::{ProcessRunErrorKind, run_captured};
+use acacia_process_supervisor::{ProcessRunErrorKind, run_captured, write_executable};
 use std::{
-    os::unix::fs::PermissionsExt,
     path::Path,
     process::Command,
     time::{Duration, Instant},
@@ -39,17 +38,17 @@ fn pending_cargo_tree_is_canceled_or_times_out_with_complete_cleanup() {
     assert!(metadata.status.success());
     std::fs::write(directory.path().join("metadata.json"), metadata.stdout).unwrap();
     let tool = directory.path().join("cargo-fixture");
-    std::fs::write(
+    write_executable(
         &tool,
         r#"#!/bin/sh
 if [ "$1" = metadata ]; then cat "$ACACIA_RESOLVER_FIXTURE/metadata.json"; exit 0; fi
 sleep 30 &
 printf started > "$ACACIA_RESOLVER_FIXTURE/tree-started"
 wait
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
     for mode in ["cancel", "deadline"] {
         let marker = directory.path().join("tree-started");
         if marker.exists() {

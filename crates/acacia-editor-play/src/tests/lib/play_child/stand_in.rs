@@ -3,7 +3,6 @@
 //! what it was asked.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use acacia_asset::RuntimeRole;
 use acacia_node::{NodeRole, UnloadedComponent};
@@ -90,17 +89,7 @@ impl StandIn {
             }
         };
         let image = Image(program.parent().expect("image folder").to_path_buf());
-        // Another process writes the program: this one starts children on other
-        // threads, which would hold a program open for writing that it is about
-        // to run.
-        let source = image.0.join("peer.sh");
-        std::fs::write(&source, PEER).expect("peer script");
-        let written = Command::new("/bin/sh")
-            .args(["-c", "cat \"$1\" > \"$2\" && chmod 755 \"$2\"", "sh"])
-            .args([&source, &program])
-            .status()
-            .expect("write the program");
-        assert!(written.success());
+        acacia_process_supervisor::write_executable(&program, PEER.as_bytes()).expect("write the program");
         image.answer("Enter", &entry(role, PlayStepResult::default()));
         image.answer("Step", &Response::Step(Ok(PlayStepResult::default())));
         image.answer("Poll", &Response::Progress(Ok(PlayProgress::default())));

@@ -98,7 +98,8 @@ Package: none. Zone: dev.
   `acacia-validation` (catalog, projection and inventory types),
   `acacia-dev-fixtures` (`Fixture::named` build arguments for
   reachability), `acacia-dev-support` (workspace paths, `dev_tools` pins,
-  `kani_setup`, process helpers).
+  `kani_setup`, process helpers). In tests, `acacia-process-supervisor`
+  (`write_executable` for the fake Cargo they run).
 - Listed in `TOOLS`, so `ci_tools_do_not_link_engine_crates`
   (`dependency_contract`) keeps engine crates out of its closure.
 - Dependents: none; the justfile and the verify recipes run its binary.

@@ -1,10 +1,7 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 
 fn executable(path: &Path, source: &str) {
-    fs::write(path, source).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(path, source.as_bytes()).unwrap();
 }
 
 fn generators_catalog() -> Catalog {

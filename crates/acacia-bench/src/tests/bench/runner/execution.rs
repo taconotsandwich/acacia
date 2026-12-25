@@ -371,7 +371,7 @@ fn executable_permission_changes_refresh_a_preparation_that_could_not_start() {
     let home = home_path.as_path();
     let script = root.path().join("workload.py");
     let text = fs::read_to_string(&script).unwrap();
-    fs::write(&script, format!("#!/usr/bin/env python3\n{text}")).unwrap();
+    acacia_process_supervisor::write_executable(&script, format!("#!/usr/bin/env python3\n{text}").as_bytes()).unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o644)).unwrap();
     target.build = None;
     target.command = Some(vec!["{output}/workload.py".into(), "run".into()]);

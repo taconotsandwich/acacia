@@ -1,11 +1,11 @@
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
     sync::OnceLock,
 };
 
+use acacia_process_supervisor::write_executable;
 use serde_json::Value;
 
 /// Builds the profiler's dev-check into this test target's own scratch folder.
@@ -75,8 +75,7 @@ impl Workspace {
 
     fn script(&self, body: &str) -> PathBuf {
         let script = self.path("recipe");
-        fs::write(&script, format!("#!/bin/sh\n{body}")).unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        write_executable(&script, format!("#!/bin/sh\n{body}").as_bytes()).unwrap();
         script
     }
 
@@ -231,7 +230,7 @@ fn counts_server_compiles_of_units_a_client_in_the_run_asked_for_toward_its_step
         // host load; only the unit on its command line ties it to the client.
         fs::create_dir(workspace.path("bin")).unwrap();
         let ps = workspace.path("bin/ps");
-        fs::write(
+        write_executable(
             &ps,
             format!(
                 r#"#!/bin/sh
@@ -244,10 +243,10 @@ printf '%s\n' \
     "900000002 1 1 00:00 sccache --server" \
     "900000003 900000002 1 00:02 rustc --crate-name demo {unit}"
 "#
-            ),
+            )
+            .as_bytes(),
         )
         .unwrap();
-        fs::set_permissions(ps, fs::Permissions::from_mode(0o755)).unwrap();
         let script = workspace.script(
             r#"printf '%s\n' "$PPID" > "$ACACIA_PROFILE/runner"
 printf '%s\t%s\n' "$$" demo.step >> "$ACACIA_PROFILE/workers"

@@ -5,6 +5,8 @@ use std::{
     process::Command,
 };
 
+use acacia_process_supervisor::write_executable;
+
 #[test]
 fn runner_parses_lf_jq_output_and_crlf_test_reports() {
     let temp = tempfile::tempdir().unwrap();
@@ -64,17 +66,17 @@ fn install_check_mode_fakes(root: &Path) -> (PathBuf, PathBuf) {
     let bin = root.join("preflight-bin");
     fs::create_dir(&bin).unwrap();
     let cargo = bin.join("cargo");
-    fs::write(
+    write_executable(
         &cargo,
         r#"#!/usr/bin/env bash
 jq -cn --arg executable "$LINE_ENDINGS_CHECKER" '{reason:"compiler-artifact",target:{name:"acacia-dev-check",kind:["bin"]},executable:$executable}'
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    make_executable(&cargo);
 
     let checker = bin.join("acacia-dev-check");
-    fs::write(
+    write_executable(
         &checker,
         r#"#!/usr/bin/env bash
 if [ "$1" = check ] && [ "$2" = environment ]; then
@@ -82,10 +84,10 @@ if [ "$1" = check ] && [ "$2" = environment ]; then
 else
     exit 2
 fi
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    make_executable(&checker);
     (bin, checker)
 }
 
@@ -95,18 +97,6 @@ fn prepend_path(directory: &Path) -> OsString {
     )
     .unwrap()
 }
-
-#[cfg(unix)]
-fn make_executable(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-
-    let mut permissions = fs::metadata(path).unwrap().permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(path, permissions).unwrap();
-}
-
-#[cfg(not(unix))]
-fn make_executable(_: &Path) {}
 
 fn runner_command(justfile: &Path) -> Command {
     let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/run-steps");

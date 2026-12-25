@@ -98,7 +98,11 @@ fn qemu_builds_from_its_source_with_the_pinned_inputs() {
         assert_success(&fixture.run(host, &check));
 
         // A matching receipt still needs a program that runs.
-        fs::write(prefix.join("bin/qemu-system-aarch64"), "#!/bin/sh\nexit 1\n").unwrap();
+        acacia_process_supervisor::write_executable(
+            &prefix.join("bin/qemu-system-aarch64"),
+            "#!/bin/sh\nexit 1\n".as_bytes(),
+        )
+        .unwrap();
         let broken = fixture.run(host, &check);
         assert_eq!(broken.status.code(), Some(1), "{host}");
         assert!(

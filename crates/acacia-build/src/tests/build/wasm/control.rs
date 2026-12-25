@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::RuntimeRole;
-use acacia_process_supervisor::ProcessRunErrorKind;
+use acacia_process_supervisor::{ProcessRunErrorKind, write_executable};
 use std::{
-    os::unix::fs::PermissionsExt,
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
@@ -32,8 +31,7 @@ fn fixture() -> (tempfile::TempDir, BuildContext, PathBuf) {
 
 fn tool(root: &Path, source: &str) -> PathBuf {
     let path = root.join("bin").join(wasm_bindgen_binary_name());
-    std::fs::write(&path, format!("#!/bin/sh\n{source}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    write_executable(&path, format!("#!/bin/sh\n{source}\n").as_bytes()).unwrap();
     path
 }
 

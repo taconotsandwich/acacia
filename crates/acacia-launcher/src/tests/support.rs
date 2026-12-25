@@ -107,20 +107,10 @@ pub(crate) fn exited_pid() -> u32 {
 }
 
 /// Put a shell script in the place of `tool` in `dir`.
-///
-/// `install` writes the executable: a file this process itself has open for
-/// writing while another test starts a process cannot be run.
 #[cfg(unix)]
 pub(crate) fn fake_tool(dir: &Path, tool: Tool, script: &str) -> PathBuf {
     let path = dir.join(tool.file_name());
-    let source = path.with_extension("sh");
-    fs::write(&source, format!("#!/bin/sh\n{script}\n")).unwrap();
-    let installed = Command::new("install")
-        .args(["-m", "755"])
-        .args([&source, &path])
-        .status()
-        .unwrap();
-    assert!(installed.success());
+    acacia_process_supervisor::write_executable(&path, format!("#!/bin/sh\n{script}\n").as_bytes()).unwrap();
     path
 }
 

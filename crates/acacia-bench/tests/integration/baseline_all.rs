@@ -246,7 +246,6 @@ capabilities=["absent-host"]
 #[cfg(unix)]
 #[test]
 fn dotnet_example_build_does_not_compile_callgrind_shim() {
-    use std::os::unix::fs::PermissionsExt;
     let workspace = tempfile::tempdir().unwrap();
     let storage = tempfile::tempdir().unwrap();
     let bin = tempfile::tempdir().unwrap();
@@ -278,7 +277,7 @@ metric="nanoseconds"
     let registry = crate::test_support::registry_text(registry).unwrap();
     fs::write(root.join("benchmarks.toml"), registry).unwrap();
     let dotnet = bin.path().join("dotnet");
-    fs::write(
+    acacia_process_supervisor::write_executable(
         &dotnet,
         concat!(
             "#!/bin/sh\n",
@@ -291,10 +290,10 @@ metric="nanoseconds"
             "mkdir -p \"$out\"\n",
             ": > \"$out/Managed\"\n",
             "chmod +x \"$out/Managed\"\n",
-        ),
+        )
+        .as_bytes(),
     )
     .unwrap();
-    fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
     let mut paths = vec![bin.path().to_path_buf()];
     if let Some(existing) = std::env::var_os("PATH") {
         paths.extend(std::env::split_paths(&existing));

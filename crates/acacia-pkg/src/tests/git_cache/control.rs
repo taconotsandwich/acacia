@@ -1,7 +1,6 @@
 use super::*;
-use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind};
+use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind, write_executable};
 use std::{
-    os::unix::fs::PermissionsExt,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -75,12 +74,11 @@ fn interrupted_fetch_reaps_transport_and_preserves_cached_revision() {
     let cloned = cache.ensure_cloned("test-pkg", url).unwrap();
     let expected = run_git(&cloned, &["-c", "safe.bareRepository=all", "rev-parse", "HEAD"]);
     let ssh = dir.path().join("stalled-ssh");
-    std::fs::write(
+    write_executable(
         &ssh,
-        "#!/bin/sh\necho $$ > \"$0.pid\"\nsleep 30 &\necho $! > \"$0.child\"\nwait\n",
+        "#!/bin/sh\necho $$ > \"$0.pid\"\nsleep 30 &\necho $! > \"$0.child\"\nwait\n".as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
     run_git(
         &cloned,
         &[

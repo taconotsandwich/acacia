@@ -36,13 +36,11 @@ fn artifact_commands_reject_positional_arguments() {
 #[cfg(unix)]
 #[test]
 fn validate_wasm_bindgen_distinguishes_non_zero_exit_from_version_mismatch() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     let directory = tempfile::tempdir().unwrap();
     let script = directory.path().join("wasm-bindgen");
 
-    fs::write(&script, b"#!/bin/sh\necho 'wasm-bindgen 0.2.126'\n").unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(&script, b"#!/bin/sh\necho 'wasm-bindgen 0.2.126'\n".as_slice())
+        .unwrap();
     assert!(validate_wasm_bindgen(&script, "0.2.126").is_ok());
 
     let mismatch = validate_wasm_bindgen(&script, "0.2.127");
@@ -58,7 +56,8 @@ fn validate_wasm_bindgen_distinguishes_non_zero_exit_from_version_mismatch() {
     assert_eq!(stdout, "wasm-bindgen 0.2.126\n");
     assert!(stderr.is_empty());
 
-    fs::write(&script, b"#!/bin/sh\necho 'broken binary' >&2\nexit 7\n").unwrap();
+    acacia_process_supervisor::write_executable(&script, b"#!/bin/sh\necho 'broken binary' >&2\nexit 7\n".as_slice())
+        .unwrap();
     let failed = validate_wasm_bindgen(&script, "0.2.126");
     let Err(WasmBindgenError::VersionNonZeroExit { status, stderr }) = failed else {
         panic!("expected VersionNonZeroExit, got {failed:?}");

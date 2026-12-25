@@ -257,8 +257,6 @@ fn packages_are_compared_by_their_entries() {
 #[cfg(unix)]
 #[test]
 fn packing_replaces_the_feed_package_only_when_its_entries_differ() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj");
     std::fs::create_dir_all(project.parent().unwrap()).unwrap();
@@ -269,8 +267,7 @@ fn packing_replaces_the_feed_package_only_when_its_entries_differ() {
     let script = "#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\n\
                   [ ! -f next.nupkg ] || cp next.nupkg \"$2/Acacia.Sdk.0.1.0.nupkg\"\n";
     let program = dir.path().join("dotnet-root/dotnet");
-    std::fs::write(&program, script).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(&program, script.as_bytes()).unwrap();
     let feed = dir.path().join("target/dotnet/nuget");
     let staging = dir.path().join("target/dotnet/nuget-staging");
     let published = feed.join("Acacia.Sdk.0.1.0.nupkg");

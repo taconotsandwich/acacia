@@ -1,10 +1,7 @@
 use super::*;
 use crate::ImportPreparationControl;
-use acacia_process_supervisor::ProcessRunErrorKind;
-use std::{
-    os::unix::fs::PermissionsExt,
-    sync::atomic::{AtomicBool, Ordering},
-};
+use acacia_process_supervisor::{ProcessRunErrorKind, write_executable};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 fn initialization() -> WorkerInitialization {
     WorkerInitialization::new(
@@ -20,12 +17,11 @@ fn initialization() -> WorkerInitialization {
 fn build_control_interrupts_a_worker_that_never_sends_hello() {
     let directory = tempfile::tempdir().unwrap();
     let executable = directory.path().join("stalled-worker");
-    std::fs::write(
+    write_executable(
         &executable,
-        "#!/bin/sh\nsleep 30 &\nprintf '%s' \"$!\" > \"$0.child\"\nprintf '%s' \"$$\" > \"$0.pid\"\nwait\n",
+        "#!/bin/sh\nsleep 30 &\nprintf '%s' \"$!\" > \"$0.child\"\nprintf '%s' \"$$\" > \"$0.pid\"\nwait\n".as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
     for cancel in [false, true] {
         let marker = executable.with_extension("pid");
         let descendant = executable.with_extension("child");

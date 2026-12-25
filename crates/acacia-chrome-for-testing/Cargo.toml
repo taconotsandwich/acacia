@@ -6,6 +6,7 @@ license = "MPL-2.0"
 publish = false
 
 [dev-dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 tempfile.workspace = true
 
 [lints]

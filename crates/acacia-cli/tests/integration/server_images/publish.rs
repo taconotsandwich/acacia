@@ -42,8 +42,6 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
 #[cfg(unix)]
 #[test]
 fn publishing_verifies_the_push_digest_before_marking_an_image_passed() {
-    use std::os::unix::fs::PermissionsExt;
-
     let workspace = workspace_root();
     let staging = support::staging_directory("image-publish-digest");
     let input = staging.path().join("input.json");
@@ -63,8 +61,7 @@ fn publishing_verifies_the_push_digest_before_marking_an_image_passed() {
     .unwrap();
     for engine in ["podman", "docker"] {
         let executable = staging.path().join(engine);
-        fs::write(&executable, PUBLISH_ENGINE_FIXTURE).unwrap();
-        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+        acacia_process_supervisor::write_executable(&executable, PUBLISH_ENGINE_FIXTURE.as_bytes()).unwrap();
         for mode in ["verified", "unavailable", "wrong-image"] {
             fs::write(&pulls, "").unwrap();
             let result = Command::new(workspace.join("containers/server/publish-images"))

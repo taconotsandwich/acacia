@@ -263,13 +263,11 @@ fn ios_sim_boots_launches_observes_logs_and_cleans_up() {
 
 #[cfg(unix)]
 fn install_fake_tools(root: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt as _;
-
     let tools = root.join("tools");
     fs::create_dir(&tools).unwrap();
 
     let adb = tools.join("adb");
-    fs::write(
+    acacia_process_supervisor::write_executable(
         &adb,
         r#"#!/bin/sh
 set -eu
@@ -335,13 +333,13 @@ shell)
     ;;
 *) exit 2 ;;
 esac
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    fs::set_permissions(&adb, fs::Permissions::from_mode(0o755)).unwrap();
 
     let xcrun = tools.join("xcrun");
-    fs::write(
+    acacia_process_supervisor::write_executable(
         &xcrun,
         r#"#!/bin/sh
 set -eu
@@ -385,10 +383,10 @@ shutdown)
     ;;
 *) exit 2 ;;
 esac
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    fs::set_permissions(&xcrun, fs::Permissions::from_mode(0o755)).unwrap();
 
     tools
 }

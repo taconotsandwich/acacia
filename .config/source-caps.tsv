@@ -214,7 +214,7 @@ crates/acacia-cli/tests/integration/editor_sessions.rs	-	1
 crates/acacia-cli/tests/integration/mcp.rs	-	1
 crates/acacia-cli/tests/integration/mcp/http_access.rs	-	1
 crates/acacia-cli/tests/integration/mcp/support.rs	-	2
-crates/acacia-cli/tests/integration/project_test_process.rs	-	2
+crates/acacia-cli/tests/integration/project_test_process.rs	-	1
 crates/acacia-cli/tests/integration/server_images/browser.rs	-	1
 crates/acacia-cli/tests/product_harness/http.rs	-	1
 crates/acacia-cloth/src/tests/authored_ledger/mod.rs	-	4
@@ -437,7 +437,6 @@ crates/acacia-import/src/tests/action_cache/http_audit.rs	-	1
 crates/acacia-import/src/tests/plugin/mod.rs	-	1
 crates/acacia-import/src/tests/project_catalog/mod.rs	-	1
 crates/acacia-import/src/tests/project_service/mod.rs	-	1
-crates/acacia-import/src/tests/worker/supervisor.rs	-	1
 crates/acacia-import/src/worker/process/protocol.rs	-	1
 crates/acacia-import/src/worker/process_error.rs	-	1
 crates/acacia-import/src/worker/runtime/coordinator_input.rs	-	1
@@ -502,7 +501,7 @@ crates/acacia-project/src/tests/native_plugins/editor_image/shared_build.rs	-	1
 crates/acacia-project/src/tests/native_plugins/editor_native.rs	-	3
 crates/acacia-project/src/tests/native_plugins/engine_source.rs	-	3
 crates/acacia-project/src/tests/native_plugins/mod.rs	-	4
-crates/acacia-project/src/tests/native_plugins/play_image.rs	-	3
+crates/acacia-project/src/tests/native_plugins/play_image.rs	-	2
 crates/acacia-project/src/tests/native_plugins/play_image_audio.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_backends.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_packages.rs	-	2

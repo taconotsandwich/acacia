@@ -77,7 +77,8 @@ fn valgrind_builds_from_its_source_and_upgrades_headers_only_installs() {
         assert_success(&fixture.run(host, &check));
 
         // A matching receipt still needs a program that runs.
-        fs::write(prefix.join("bin/valgrind"), "#!/bin/sh\nexit 1\n").unwrap();
+        acacia_process_supervisor::write_executable(&prefix.join("bin/valgrind"), "#!/bin/sh\nexit 1\n".as_bytes())
+            .unwrap();
         let broken = fixture.run(host, &check);
         assert_eq!(broken.status.code(), Some(1), "{host}");
         assert!(

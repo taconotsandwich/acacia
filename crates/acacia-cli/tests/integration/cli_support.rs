@@ -59,16 +59,14 @@ pub(super) fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn
 /// `started` in `directory`, then outlast any test.
 #[cfg(unix)]
 pub(super) fn tools_that_never_end(directory: &Path) -> OsString {
-    use std::os::unix::fs::PermissionsExt;
-
     for tool in ["cargo", "rustc"] {
         let tool = directory.join(tool);
-        fs::write(
+        acacia_process_supervisor::write_executable(
             &tool,
-            "#!/bin/sh\necho $$ > \"${0%/*}/part\"\nmv \"${0%/*}/part\" \"${0%/*}/started\"\nexec /bin/sleep 60\n",
+            "#!/bin/sh\necho $$ > \"${0%/*}/part\"\nmv \"${0%/*}/part\" \"${0%/*}/started\"\nexec /bin/sleep 60\n"
+                .as_bytes(),
         )
         .unwrap();
-        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let inherited = std::env::var_os("PATH").unwrap();
     std::env::join_paths(std::iter::once(directory.to_path_buf()).chain(std::env::split_paths(&inherited))).unwrap()

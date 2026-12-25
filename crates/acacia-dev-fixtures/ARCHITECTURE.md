@@ -81,7 +81,8 @@ Package: none. Zone: dev.
   and staging in `cli-workloads`), `serde_json`, `sha2`, `tempfile`,
   `thiserror`, `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
   `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
-  `acacia-benchmark-support`.
+  `acacia-benchmark-support`. In tests, `acacia-process-supervisor`
+  (`write_executable` for the fake tools they run).
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
   `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build
   arguments), `acacia-dev-inspect` (builds `PLAY_CHILD` and `IMPORT_WORKER`).
