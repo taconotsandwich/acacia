@@ -207,3 +207,34 @@ fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
         "a gizmo line behind the cube must be occluded (got {behind_yellow} yellow pixels)"
     );
 }
+
+#[test]
+fn filled_gizmo_box_with_negative_size_is_visible() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(64, 64);
+    if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
+        return;
+    }
+    r.set_extension_gizmos(vec![GizmoShape::Box {
+        center: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        size: [-0.5, -0.5, -0.5],
+        color: [0.0, 1.0, 0.0, 1.0],
+    }]);
+    let pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let green = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[1] > 180 && px[0] < 80 && px[2] < 80)
+        .count();
+    assert!(
+        green > 50,
+        "a filled gizmo box with negative size must not be culled (got {green} green pixels)"
+    );
+}

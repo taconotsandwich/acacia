@@ -152,18 +152,6 @@ fn check_non_negative(shape: &'static str, field: &'static str, value: f32) -> R
     }
 }
 
-fn check_non_negative_slice(
-    shape: &'static str,
-    field: &'static str,
-    values: &[f32],
-) -> Result<(), ShapeValidationError> {
-    if values.iter().all(|value| value.is_finite() && *value >= 0.0) {
-        Ok(())
-    } else {
-        Err(ShapeValidationError::NegativeValue { shape, field })
-    }
-}
-
 /// A shape the active editor tool draws for one frame, in world space, with
 /// straight RGBA colours in 0..1. Overlay shapes draw over the frame; the others
 /// and meshes are depth-tested against the 3D world. Screen shapes keep their
@@ -425,7 +413,7 @@ impl ToolShape {
                 if let Some(rotation) = rotation {
                     check_non_zero("wireBox", "rotation", rotation)?;
                 }
-                check_non_negative_slice("wireBox", "size", size)?;
+                check_finite("wireBox", "size", size)?;
                 check_finite("wireBox", "color", color)
             }
             Self::WireSphere {
@@ -487,7 +475,7 @@ impl GizmoShape {
             }
             Self::WireCube { center, size, color } => {
                 check_finite("wireCube", "center", center)?;
-                check_non_negative_slice("wireCube", "size", size)?;
+                check_finite("wireCube", "size", size)?;
                 check_finite("wireCube", "color", color)
             }
             Self::WireBox {
@@ -498,7 +486,7 @@ impl GizmoShape {
             } => {
                 check_finite("wireBox", "center", center)?;
                 check_non_zero("wireBox", "rotation", rotation)?;
-                check_non_negative_slice("wireBox", "size", size)?;
+                check_finite("wireBox", "size", size)?;
                 check_finite("wireBox", "color", color)
             }
             Self::WireSphere { center, radius, color } => {
@@ -525,7 +513,7 @@ impl GizmoShape {
             } => {
                 check_finite("wireRect", "center", center)?;
                 check_non_zero("wireRect", "rotation", rotation)?;
-                check_non_negative_slice("wireRect", "size", size)?;
+                check_finite("wireRect", "size", size)?;
                 check_finite("wireRect", "color", color)
             }
             Self::Point { position, color } => {
@@ -540,7 +528,7 @@ impl GizmoShape {
             } => {
                 check_finite("box", "center", center)?;
                 check_non_zero("box", "rotation", rotation)?;
-                check_non_negative_slice("box", "size", size)?;
+                check_finite("box", "size", size)?;
                 check_finite("box", "color", color)
             }
             Self::Sphere { center, radius, color } => {

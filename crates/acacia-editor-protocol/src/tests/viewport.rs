@@ -70,6 +70,18 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
     assert_eq!(
         ToolShape::WireBox {
             center: [0.0; 3],
+            rotation: None,
+            size: [-1.0, 2.0, -3.0],
+            color: [1.0; 4],
+            overlay: false,
+        }
+        .validate(),
+        Ok(()),
+        "negative finite box sizes match flipped nodes"
+    );
+    assert_eq!(
+        ToolShape::WireBox {
+            center: [0.0; 3],
             rotation: Some([0.0; 4]),
             size: [1.0; 3],
             color: [1.0; 4],
@@ -137,6 +149,45 @@ fn gizmo_shape_validation_checks_vectors_sizes_marker_shapes_and_unknown_fields(
         .validate(),
         Ok(()),
         "negative arc sweep is valid"
+    );
+    for shape in [
+        GizmoShape::WireCube {
+            center: [0.0; 3],
+            size: [-1.0, 2.0, -3.0],
+            color: [1.0; 4],
+        },
+        GizmoShape::WireBox {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            size: [-1.0, 2.0, -3.0],
+            color: [1.0; 4],
+        },
+        GizmoShape::WireRect {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            size: [-1.0, 2.0],
+            color: [1.0; 4],
+        },
+        GizmoShape::Box {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            size: [-1.0, 2.0, -3.0],
+            color: [1.0; 4],
+        },
+    ] {
+        assert_eq!(shape.validate(), Ok(()), "negative finite size must pass: {shape:?}");
+    }
+    assert_eq!(
+        GizmoShape::WireCube {
+            center: [0.0; 3],
+            size: [f32::INFINITY, 1.0, 1.0],
+            color: [1.0; 4],
+        }
+        .validate(),
+        Err(ShapeValidationError::NonFinite {
+            shape: "wireCube",
+            field: "size",
+        })
     );
     assert_eq!(
         GizmoShape::Line {
