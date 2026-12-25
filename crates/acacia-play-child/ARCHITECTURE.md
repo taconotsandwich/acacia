@@ -106,7 +106,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
 - `editor-project-tests`: implies `project-tests` and turns on
   `acacia-editor-runtime/editor-project-tests` and
   `acacia-rendering3d-editor?/project-tests` for `TestHost::Editor` cases.
-- `test-support`, `benchmarks`: test doubles and benchmark workloads.
+- `test-support`, `benchmarks`: test doubles and benchmark workloads, the
+  latter with the runtime's `hot-reload`.
 
 ## Testing
 
@@ -143,4 +144,6 @@ The Play input extension forwards a text-bearing key as one IPC request.
   `IpcPlayBackend`.
 - `main` in a generated project image, and `run` with a backend of the
   caller's choosing.
-- The `play-pacing` and `inspection_latency` examples.
+- The `play-pacing` and `inspection_latency` examples, and the
+  `script_reload` benchmark, whose modules `benches/support/` builds. It
+  includes `acacia-render-integration`'s `counted.rs` via `#[path]`.

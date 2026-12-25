@@ -543,6 +543,7 @@ _lint-editor *args:
         --features acacia-editor-integration/acacia-video \
         --features acacia-editor-integration/acacia-water \
         --features acacia-editor-integration/acacia-window \
+        --features acacia-play-child/benchmarks \
         --features acacia-play-child/play-backend \
         --features acacia-world-view-integration/acacia-rendering \
         --features acacia-world-view-integration/acacia-rendering2d \
