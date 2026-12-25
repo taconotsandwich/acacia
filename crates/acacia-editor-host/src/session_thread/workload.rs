@@ -41,9 +41,7 @@ fn spawn_session() -> SessionThread {
 pub(crate) fn queue_mutating_route(handle: &SessionHandle, route: &'static str) -> Receiver<SessionReply> {
     let (reply, received) = mpsc::channel();
     handle
-        .commands
-        .lock()
-        .unwrap()
+        .inbox
         .send(SessionMessage::Run(
             Box::new(move |state| state.dispatch(EditorHostRequest::new(route))),
             reply,

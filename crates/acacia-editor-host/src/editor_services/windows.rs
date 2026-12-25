@@ -117,6 +117,11 @@ impl EditorServices {
             .map(|(_, id)| id.clone())
     }
 
+    /// Whether an extension window shows, so that its update may fall due.
+    pub(super) fn extension_windows_shown(&self) -> bool {
+        !self.extension_windows.borrow().visible.is_empty()
+    }
+
     pub(crate) fn update_extension_windows(self: &Rc<Self>, now: Instant) -> bool {
         if self.extension_windows.borrow().visible.is_empty() {
             return false;

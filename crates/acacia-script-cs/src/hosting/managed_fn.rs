@@ -44,13 +44,15 @@ managed_fn! {
     // Play-mode result release.
     unsafe extern "C" fn(*mut u8),
     // Editor live-host binding: the dispatch, report, plugin error and plugin
-    // signature check callbacks.
+    // signature check callbacks, and the session wake call with the session
+    // it is made for.
     unsafe extern "C" fn(unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32),
     unsafe extern "C" fn(unsafe extern "C" fn(i32, *const u8, i32)),
     unsafe extern "C" fn(extern "C" fn() -> *const u8),
     unsafe extern "C" fn(
         unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32,
     ),
+    unsafe extern "C" fn(extern "C" fn(u64), u64),
     // Error and handler readers that copy into a caller buffer.
     unsafe extern "C" fn(*mut u8, i32) -> i32,
     unsafe extern "C" fn(*mut u8, i32, i32) -> i32,

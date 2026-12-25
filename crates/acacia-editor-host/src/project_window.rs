@@ -129,6 +129,11 @@ impl ProjectWindowCoordinator {
         reap_finished_children(&mut self.children.borrow_mut(), &mut self.failures.borrow_mut())
     }
 
+    /// Whether a start of another editor has not been seen to its end.
+    pub(crate) fn starting(&self) -> bool {
+        !self.children.borrow().is_empty()
+    }
+
     /// What the starts that ended unwell said, once, each with the project's name.
     pub fn take_start_failures(&self) -> Vec<String> {
         std::mem::take(&mut self.failures.borrow_mut())

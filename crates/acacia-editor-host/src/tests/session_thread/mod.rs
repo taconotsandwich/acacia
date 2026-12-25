@@ -55,6 +55,7 @@ mod services;
 mod slow_command;
 mod submit;
 mod thumbnails;
+mod wakes;
 
 /// The handle's whole reason to exist: it can be moved to, and shared with,
 /// other threads while mutations remain serialized on the session thread.

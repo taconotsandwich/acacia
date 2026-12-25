@@ -169,6 +169,12 @@ impl BuildService {
         self.active.is_some()
     }
 
+    /// Whether a build is under way, or one that ended waits for the next
+    /// poll to hand it over.
+    pub(crate) fn has_work(&self) -> bool {
+        self.active.is_some() || self.play_build_failed || !self.player_builds.is_empty()
+    }
+
     /// Build the C# scripts of each of `roles` that has any, in one job.
     /// `native_changed` builds the Rust scripts of each role first.
     pub fn start_scripts(

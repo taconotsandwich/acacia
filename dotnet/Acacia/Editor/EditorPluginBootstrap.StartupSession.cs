@@ -55,7 +55,10 @@ internal static partial class EditorPluginBootstrap
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             _projectIdentity = paths.State?.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
-            _host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
+            _host = new NativeEditorHost(
+                new CallbackEditorHostTransport(StartupHostCallback),
+                context: new EditorSessionContext(_startupWake, _startupWakeSession)
+            );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
             Routes = new RouteRegistry(Array.Empty<RouteEntry>(), _host.Context);

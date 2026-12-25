@@ -56,14 +56,19 @@ impl SessionHandle {
 
     /// The reply to an invocation request any thread can answer.
     pub(super) fn answer_off_thread(&self, request: &EditorHostRequest) -> Option<EditorHostResponse> {
-        crate::agentic::answer_off_thread(self.board.as_ref()?, &self.read().snapshot, request)
+        let board = self.board.as_ref()?;
+        let response = crate::agentic::answer_off_thread(board, &self.read().snapshot, request)?;
+        // The session thread hands a request to close to the frontend at its
+        // next tick.
+        if board.window_close_waits() {
+            self.inbox.rouse();
+        }
+        Some(response)
     }
 
     fn post_control(&self, request: QueuedRequest) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (reply, _) = mpsc::channel();
-        self.commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.inbox
             .send(SessionMessage::Run(
                 Box::new(move |state| {
                     request.execute(|line| {

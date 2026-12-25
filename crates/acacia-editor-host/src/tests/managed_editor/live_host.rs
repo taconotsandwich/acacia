@@ -161,3 +161,78 @@ fn reports_from_the_editor_code_reach_the_editor_console() {
         ]
     );
 }
+
+/// Counts the times it was woken.
+#[derive(Default)]
+struct Wakes(std::sync::atomic::AtomicUsize);
+
+impl std::task::Wake for Wakes {
+    fn wake(self: std::sync::Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+impl Wakes {
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+#[test]
+fn the_wake_call_wakes_the_thread_its_token_names_and_no_other() {
+    let wakes = std::sync::Arc::new(Wakes::default());
+    set_session_waker(Waker::from(wakes.clone()));
+    let own = session_token();
+    let other = std::thread::spawn(session_token).join().unwrap();
+    assert_ne!(own, other, "each thread has a token of its own");
+    assert_eq!(session_token(), own, "a thread keeps its token");
+
+    wake_session(own);
+    wake_session(own);
+    assert_eq!(wakes.count(), 2, "every call wakes");
+
+    wake_session(other);
+    wake_session(0);
+    assert_eq!(wakes.count(), 2, "a thread that set no waker is not woken");
+}
+
+#[test]
+fn a_waker_set_again_takes_the_place_of_the_threads_last() {
+    let first = std::sync::Arc::new(Wakes::default());
+    let second = std::sync::Arc::new(Wakes::default());
+    set_session_waker(Waker::from(first.clone()));
+
+    set_session_waker(Waker::from(second.clone()));
+    wake_session(session_token());
+
+    assert_eq!((first.count(), second.count()), (0, 1));
+    assert_eq!(
+        std::sync::Arc::strong_count(&first),
+        1,
+        "the replaced waker was dropped"
+    );
+}
+
+#[test]
+fn a_thread_that_ended_takes_its_waker_with_it() {
+    let wakes = std::sync::Arc::new(Wakes::default());
+    let waker = Waker::from(wakes.clone());
+    let token = std::thread::spawn(move || {
+        set_session_waker(waker);
+        let token = session_token();
+        wake_session(token);
+        token
+    })
+    .join()
+    .unwrap();
+    assert_eq!(wakes.count(), 1);
+
+    wake_session(token);
+
+    assert_eq!(wakes.count(), 1);
+    assert_eq!(
+        std::sync::Arc::strong_count(&wakes),
+        1,
+        "the waker went with the thread"
+    );
+}

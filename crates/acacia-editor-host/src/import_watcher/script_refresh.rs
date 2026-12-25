@@ -67,6 +67,11 @@ impl ScriptRefresh {
         }
     }
 
+    /// When the sources are next read for changes.
+    pub(crate) fn due(&self, now: Instant) -> Instant {
+        self.scanned_at.map_or(now, |last| last + SCAN_INTERVAL)
+    }
+
     pub(crate) fn ready(&self, now: Instant) -> bool {
         self.changed_at
             .is_some_and(|last| now.saturating_duration_since(last) >= SAVE_DEBOUNCE)

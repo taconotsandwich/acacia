@@ -25,11 +25,18 @@
 //! A frontend that draws only when something changes hands the thread an
 //! interval and a waker through [`SessionHandle::run_frames`]. From then on the
 //! thread also advances the visible surfaces and background work on its own,
-//! once per interval, between messages. Whenever a tick or a message changes
-//! something the panels show -- the snapshot, the dock, or the state a tick
-//! reports -- the thread raises [`SessionHandle::revision`] and wakes it; a
-//! tick that only made surface images just wakes it. What a tick made waits
-//! in [`SessionHandle::take_frame`]. Ticks that change nothing wake nobody.
+//! between messages: a tick while the session has work, no more often than
+//! once per interval. A tick follows each served message and each wake, and
+//! each tick says when the session next has work of its own: at once while
+//! something is under way, at a time when only a timer runs. A session at
+//! rest blocks on its inbox. What becomes ready for it on another thread --
+//! a log entry, a settled file change, thumbnails the frontend named -- wakes
+//! it through the inbox, as one message until the thread takes it. Whenever a
+//! tick or a message changes something the panels show -- the snapshot, the
+//! dock, or the state a tick reports -- the thread raises
+//! [`SessionHandle::revision`] and wakes the frontend; a tick that only made
+//! surface images just wakes it. What a tick made waits in
+//! [`SessionHandle::take_frame`]. Ticks that change nothing wake nobody.
 //! After a tick the thread also makes the asset thumbnails the frontend named
 //! in [`SessionHandle::thumbnails`], which answers without waiting for it.
 //!
@@ -40,9 +47,10 @@
 //! [`SessionThreadError::Panicked`]. Queries keep answering from the last
 //! snapshot the session published, which outlives the thread.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::task::Waker;
+use std::task::{Wake, Waker};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -122,7 +130,63 @@ enum SessionMessage {
     /// frontend is woken once it ran.
     Submit(Box<dyn FnOnce(&mut SessionState) + Send>),
     Frames(Duration, Waker),
+    /// Something became ready for the session on another thread.
+    Wake,
     Stop,
+}
+
+/// The one channel into the session thread, which every handle shares. It is
+/// also the thread's waker: what becomes ready for the session on another
+/// thread reaches it as a message, like everything else.
+#[derive(Debug)]
+struct Inbox {
+    messages: Mutex<Sender<SessionMessage>>,
+    /// Whether a [`SessionMessage::Wake`] the thread has not taken waits in
+    /// the channel.
+    woken: AtomicBool,
+}
+
+impl Inbox {
+    fn new(messages: Sender<SessionMessage>) -> Self {
+        Self {
+            messages: Mutex::new(messages),
+            woken: AtomicBool::new(false),
+        }
+    }
+
+    /// Queue `message` for the session thread. It comes back once the thread
+    /// is gone.
+    fn send(&self, message: SessionMessage) -> Result<(), mpsc::SendError<SessionMessage>> {
+        self.messages
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(message)
+    }
+
+    /// Have the session thread tick for what became ready for it. One wake
+    /// stands for all that is ready until the thread takes it, so a source
+    /// that wakes often costs the thread one message.
+    fn rouse(&self) {
+        if !self.woken.swap(true, Ordering::SeqCst) {
+            let _ = self.send(SessionMessage::Wake);
+        }
+    }
+
+    /// The thread took the wake. It ticks for it from here on, so what
+    /// becomes ready after this wakes it again.
+    fn taken(&self) {
+        self.woken.swap(false, Ordering::SeqCst);
+    }
+}
+
+impl Wake for Inbox {
+    fn wake(self: Arc<Self>) {
+        self.rouse();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.rouse();
+    }
 }
 
 /// A cloneable, thread-safe way to reach one editor session.
@@ -134,7 +198,7 @@ pub struct SessionHandle {
     queries: SnapshotQueryRouter,
     /// Where a session with services shows its invocations to any thread.
     board: Option<Arc<crate::agentic::Board>>,
-    commands: Arc<Mutex<Sender<SessionMessage>>>,
+    inbox: Arc<Inbox>,
     feed: Arc<SessionFeed>,
     #[cfg(feature = "test-support")]
     command_observers: Arc<Mutex<Vec<Sender<acacia_editor::session::EditorCommandResult>>>>,
@@ -251,14 +315,12 @@ impl SessionHandle {
     }
 
     /// Have the session thread advance the visible surfaces and background
-    /// work every `interval` from now on, and wake `waker` whenever that, or
-    /// anything a caller sent, changed what the frontend shows.
+    /// work from now on, and wake `waker` whenever that, or anything a caller
+    /// sent, changed what the frontend shows. The thread ticks while the
+    /// session has work, no more often than every `interval`, and blocks
+    /// while it has none.
     pub fn run_frames(&self, interval: Duration, waker: Waker) {
-        let _ = self
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Frames(interval, waker));
+        let _ = self.inbox.send(SessionMessage::Frames(interval, waker));
     }
 
     /// What the session thread made since the frontend last took a frame,
@@ -322,11 +384,7 @@ impl SessionHandle {
         F: FnOnce(&mut SessionState) -> EditorHostResponse + Send + 'static,
     {
         let (reply, replies) = mpsc::channel();
-        self.commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Run(Box::new(job), reply))
-            .ok()?;
+        self.inbox.send(SessionMessage::Run(Box::new(job), reply)).ok()?;
         Some(replies)
     }
 
@@ -338,11 +396,7 @@ impl SessionHandle {
     }
 
     fn stop(&self) {
-        let _ = self
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(SessionMessage::Stop);
+        let _ = self.inbox.send(SessionMessage::Stop);
     }
 }
 
@@ -385,12 +439,14 @@ impl SessionThread {
         F: FnOnce() -> Result<SessionState, Box<dyn std::error::Error + Send + Sync>> + Send + 'static,
     {
         let (commands, messages) = mpsc::channel();
+        let inbox = Arc::new(Inbox::new(commands));
+        let wakes = inbox.clone();
         let (ready, started) = mpsc::channel();
         let feed = Arc::new(SessionFeed::default());
         let served = feed.clone();
         let thread = std::thread::Builder::new()
             .name(SESSION_THREAD_NAME.to_string())
-            .spawn(move || serve(constructor, ready, messages, served))?;
+            .spawn(move || serve(constructor, ready, messages, served, wakes))?;
         let Ok(started) = started.recv() else {
             // The only way the handshake fails is an unwind in `constructor`.
             let _ = thread.join();
@@ -407,7 +463,7 @@ impl SessionThread {
             handle: SessionHandle {
                 queries: SnapshotQueryRouter::new(snapshots),
                 board,
-                commands: Arc::new(Mutex::new(commands)),
+                inbox,
                 feed,
                 #[cfg(feature = "test-support")]
                 command_observers: Default::default(),
@@ -452,6 +508,7 @@ fn serve<F>(
     ready: Sender<Result<SessionReady, Box<dyn std::error::Error + Send + Sync>>>,
     messages: Receiver<SessionMessage>,
     feed: Arc<SessionFeed>,
+    inbox: Arc<Inbox>,
 ) where
     F: FnOnce() -> Result<SessionState, Box<dyn std::error::Error + Send + Sync>>,
 {
@@ -464,6 +521,7 @@ fn serve<F>(
     };
     let snapshots = session.with_session(|session| session.snapshot_handle());
     let mut pump = Pump::new(feed, snapshots.clone());
+    session.set_waker(Waker::from(inbox.clone()));
     let mut stopping = false;
     // Sampled here too, so a client's first read already has the state to start
     // from. Only this thread samples: another could publish an older snapshot
@@ -517,6 +575,9 @@ fn serve<F>(
                         let _managed_host = session.managed_scope();
                         session.deliver_editor_events();
                         pump.served(session.dock_view());
+                        // A run's step may have left the session work only
+                        // a tick does.
+                        pump.ask_tick();
                     }
                     continue;
                 }
@@ -534,6 +595,8 @@ fn serve<F>(
                 // The caller hears back only once the frontend was told, so a
                 // revision read after the reply already covers this message.
                 pump.served(session.dock_view());
+                // The message may have left the session work only a tick does.
+                pump.ask_tick();
                 // A dropped reply channel means the caller gave up; the session
                 // keeps the effect either way, exactly as an in-thread dispatch
                 // would.
@@ -546,8 +609,15 @@ fn serve<F>(
                     session.deliver_editor_events();
                 }
                 pump.submitted(session.dock_view());
+                pump.ask_tick();
             }
             Some(SessionMessage::Frames(interval, waker)) => pump.run_frames(interval, waker),
+            Some(SessionMessage::Wake) => {
+                // Taken before the tick that looks at what is ready, so
+                // nothing that becomes ready during that tick goes unseen.
+                inbox.taken();
+                pump.ask_tick();
+            }
             Some(SessionMessage::Stop) | None => {
                 if let Some(services) = session.services() {
                     services.agentic_jobs.borrow_mut().cancel_all();

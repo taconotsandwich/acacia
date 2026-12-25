@@ -27,6 +27,14 @@ use crate::world_view::WorldView;
 
 const FILE_REREAD_INTERVAL: Duration = Duration::from_millis(400);
 
+/// The earlier of two times work is due at, where `None` is never.
+pub(crate) fn sooner(first: Option<Instant>, second: Option<Instant>) -> Option<Instant> {
+    match (first, second) {
+        (Some(first), Some(second)) => Some(first.min(second)),
+        (first, second) => first.or(second),
+    }
+}
+
 struct BackgroundWorkState {
     logs: LogService,
     builds: BuildService,
@@ -40,6 +48,26 @@ struct BackgroundWorkState {
     last_file_reread: Instant,
     model_thumbnails: ModelThumbnails,
     project_windows: Rc<ProjectWindowCoordinator>,
+}
+
+impl BackgroundWorkState {
+    /// When this work next needs a tick that nothing wakes the session for:
+    /// at once while a worker is under way or a job waits for a tick to move
+    /// it, else when a file it follows is next read. A log entry and a
+    /// settled change under the assets wake the session themselves, and a
+    /// lighting bake under way reports its job in the hints of every tick.
+    fn due(&self, now: Instant) -> Option<Instant> {
+        let waiting = self.builds.has_work()
+            || self.navigation.has_work()
+            || self.import_watcher.as_ref().is_some_and(ImportWatcher::has_work)
+            || self.project_windows.starting();
+        if waiting {
+            return Some(now);
+        }
+        let reread = self.last_file_reread + FILE_REREAD_INTERVAL;
+        let files = reread.min(self.script_refresh.due(now));
+        sooner(Some(files), self.model_thumbnails.due(now))
+    }
 }
 
 pub struct BackgroundWorkCoordinator {
@@ -416,6 +444,20 @@ impl BackgroundWorkCoordinator {
         vec![EditorRefreshHint::Console]
     }
 
+    /// Wake `waker` for what reaches this work from other threads with
+    /// nothing under way to wait for: a log entry, and a change under the
+    /// assets once it has settled.
+    pub(crate) fn set_waker(&self, waker: std::task::Waker) {
+        let mut owner = self.state.borrow_mut();
+        let Some(state) = owner.as_mut() else {
+            return;
+        };
+        state.logs.set_waker(waker.clone());
+        if let Some(watcher) = state.import_watcher.as_mut() {
+            watcher.set_waker(waker);
+        }
+    }
+
     pub(crate) fn drain_logs(&self, session: &mut EditorSession) -> usize {
         let mut owner = self.state.borrow_mut();
         let Some(state) = owner.as_mut() else {
@@ -546,6 +588,13 @@ impl BackgroundWorkCoordinator {
         }
         update.imported_assets = asset_changes;
         update
+    }
+
+    /// When this work next needs a tick that nothing wakes the session for,
+    /// asked once a tick and what completes it are through. `None` once the
+    /// coordinator shut down.
+    pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
+        self.state.borrow().as_ref().and_then(|state| state.due(now))
     }
 
     pub fn shutdown(&self) -> Vec<crate::builds::PlayerBuildReport> {

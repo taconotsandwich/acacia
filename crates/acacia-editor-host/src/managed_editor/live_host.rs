@@ -1,7 +1,13 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     path::Path,
     rc::{Rc, Weak},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
+    task::Waker,
 };
 
 use crate::{editor_services::EditorServices, render_coordinator::tick::EditorSurfaceMetrics};
@@ -105,6 +111,60 @@ impl Drop for DetachedHostScope {
     }
 }
 
+/// The wakers of the session threads that tick C# editor code, by the token
+/// each thread hands the code it loads.
+static SESSION_WAKERS: Mutex<BTreeMap<u64, Waker>> = Mutex::new(BTreeMap::new());
+
+fn session_wakers() -> MutexGuard<'static, BTreeMap<u64, Waker>> {
+    SESSION_WAKERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The number that names this thread to the C# editor code it loads. The
+/// thread's waker goes with it when the thread ends.
+struct SessionToken(u64);
+
+impl SessionToken {
+    fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+impl Drop for SessionToken {
+    fn drop(&mut self) {
+        // Taken out first, so the waker is dropped with the map unlocked.
+        let waker = session_wakers().remove(&self.0);
+        drop(waker);
+    }
+}
+
+thread_local! {
+    static SESSION_TOKEN: SessionToken = SessionToken::new();
+}
+
+fn session_token() -> u64 {
+    SESSION_TOKEN.with(|token| token.0)
+}
+
+/// Have C# editor code this thread loads wake `waker` when it queues work
+/// for the thread's next tick, so the thread need not tick to look for some.
+pub(crate) fn set_session_waker(waker: Waker) {
+    let token = session_token();
+    let replaced = session_wakers().insert(token, waker);
+    drop(replaced);
+}
+
+/// The call C# editor code makes, from any thread, when it queued work for
+/// the next tick of the session thread `session` names. A thread that set no
+/// waker, or that ended, is not woken.
+extern "C" fn wake_session(session: u64) {
+    // The waker is copied out, so the wake runs with the map unlocked.
+    let waker = session_wakers().get(&session).cloned();
+    if let Some(waker) = waker {
+        waker.wake();
+    }
+}
+
 /// The host dispatch callback the managed editor host calls.
 type HostDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 /// The report callback the managed editor reports call.
@@ -113,6 +173,8 @@ type HostReportFn = unsafe extern "C" fn(i32, *const u8, i32);
 /// editor does not export the engine's symbols.
 type PluginLastErrorFn = extern "C" fn() -> *const u8;
 type PluginCheckExportFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
+/// The call the managed session context makes when it queued work for a tick.
+type SessionWakeFn = extern "C" fn(u64);
 
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
@@ -126,6 +188,14 @@ pub(super) fn bind(
     // SAFETY: `dispatch` is the callback the managed host calls, with the
     // signature the binding declares.
     unsafe { bind(dispatch) };
+    // SAFETY: `EditorPluginBootstrap.BindStartupWake` takes the wake call as a
+    // `delegate* unmanaged[Cdecl]` of exactly this signature, and the session
+    // it is called with.
+    let bind_wake: unsafe extern "C" fn(SessionWakeFn, u64) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupWake") }?;
+    // SAFETY: `wake_session` is the call the managed session context makes,
+    // with the signature the binding declares; it takes any number.
+    unsafe { bind_wake(wake_session, session_token()) };
     // SAFETY: `EditorPluginBootstrap.BindStartupReports` takes the report
     // callback as a `delegate* unmanaged[Cdecl]` of exactly this signature.
     let bind_reports: unsafe extern "C" fn(HostReportFn) =

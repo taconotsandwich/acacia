@@ -1,5 +1,6 @@
-//! C# editor code that awaits resumes on the session thread, at a tick, and
-//! posted work a tick leaves due has the next tick come at once.
+//! C# editor code that awaits resumes on the session thread, at a tick,
+//! posted work a tick leaves due has the next tick come at once, and loaded
+//! code keeps the session ticking only while it has work for a tick.
 
 use super::*;
 use crate::managed_editor::{
@@ -112,4 +113,82 @@ fn a_tick_that_leaves_editor_code_work_due_has_the_next_tick_due_at_once() {
 
     pump.ticked(tick(frame()), None);
     assert!(!pump.tick_due(), "once that work ran the interval applies again");
+}
+
+/// Menu items that add and remove an `EditorApplication.Update` handler, and
+/// one that posts an item to the editor thread.
+const QUEUING_SOURCE: &str = r#"
+using Acacia.Editor;
+
+public static class Queuing
+{
+    private static void Update() { }
+
+    [MenuItem("Fixture/Subscribe")]
+    private static void Subscribe() => EditorApplication.Update += Update;
+
+    [MenuItem("Fixture/Unsubscribe")]
+    private static void Unsubscribe() => EditorApplication.Update -= Update;
+
+    [MenuItem("Fixture/Post")]
+    private static void Post() => System.Threading.SynchronizationContext.Current!.Post(_ => { }, null);
+}
+"#;
+
+#[test]
+fn editor_code_keeps_the_session_ticking_only_while_it_has_work_for_a_tick() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let fixture = tempfile::tempdir().unwrap();
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("Queuing.cs", QUEUING_SOURCE)]);
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = rest::live_state(&temp);
+    let services = state.services().unwrap().clone();
+    let declarations = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            declarations,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    let snapshots = rest::published_by(&state);
+    // A served message publishes what it changed before the next tick.
+    let run = |command: &str| {
+        services.execute_extension_command(command).unwrap();
+        services.session().borrow().publish_snapshot();
+    };
+    let (rested, at) = rest::tick_to_rest(&mut state, &snapshots, Instant::now());
+    assert_eq!(
+        rested.editor_code,
+        EditorCodeTick::default(),
+        "loaded code with nothing queued leaves the session at rest"
+    );
+
+    run("menu:Fixture/Subscribe");
+    let mut now = at + TICK;
+    for _ in 0..3 {
+        let tick = state.tick_at(&snapshots.read().snapshot, now).unwrap();
+        assert!(tick.editor_code.updates_subscribed);
+        assert_eq!(tick.due, Some(now), "an update handler runs at every tick");
+        now += TICK;
+    }
+    run("menu:Fixture/Unsubscribe");
+    let (rested, at) = rest::tick_to_rest(&mut state, &snapshots, now);
+    assert!(!rested.editor_code.updates_subscribed);
+
+    run("menu:Fixture/Post");
+    let now = at + TICK;
+    let ran = state.tick_at(&snapshots.read().snapshot, now).unwrap();
+    assert!(ran.editor_code.ran, "the posted item ran");
+    assert_eq!(
+        ran.due,
+        Some(now),
+        "a tick in which the code ran is followed by another"
+    );
+    let (rested, _) = rest::tick_to_rest(&mut state, &snapshots, now + TICK);
+    assert!(
+        !rested.editor_code.ran,
+        "the session came to rest on a tick that ran no code"
+    );
 }

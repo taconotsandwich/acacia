@@ -534,6 +534,39 @@ fn request_background_capture_drives_unmeasured_world_viewport_surface() {
 }
 
 #[test]
+fn frames_asked_since_the_last_drive_are_told_until_a_drive_has_seen_them() {
+    let render = render();
+    let mut session = free_size_session(Backend::default());
+    let dock = DockState::new();
+    assert!(!render.frames_asked_since_drive(), "nobody asked for a frame");
+
+    render.request_viewport(1);
+    assert!(render.frames_asked_since_drive());
+    // The viewport is not measured, so the drive leaves the frame asked for.
+    let unmeasured = tick(&render, &mut session, &dock);
+    assert!(!unmeasured.surfaces.renderer_advanced);
+    assert!(!render.frames_asked_since_drive(), "the drive saw what was asked");
+
+    render.request_background_capture();
+    assert!(render.frames_asked_since_drive());
+    let captured = tick(&render, &mut session, &dock);
+    assert!(captured.surfaces.renderer_advanced);
+    assert!(!render.frames_asked_since_drive());
+}
+
+#[test]
+fn a_coordinator_without_renderers_still_takes_note_of_the_frames_asked() {
+    let render = RenderCoordinator::new(None, VIEWPORT_SETTLE_FRAME_REQUESTS);
+    let mut session = free_size_session(Backend::default());
+    let dock = DockState::new();
+    assert!(render.frames_asked_since_drive(), "its first frames are asked for");
+
+    tick(&render, &mut session, &dock);
+
+    assert!(!render.frames_asked_since_drive());
+}
+
+#[test]
 fn set_viewport_gizmo_pivot_forwards_pivot_mode_to_the_viewport() {
     use acacia_core::GizmoPivotMode;
     use std::rc::Rc;

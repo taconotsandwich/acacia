@@ -12,6 +12,11 @@
 //! revision: they have to be drawn, but the panels around them show nothing
 //! new. A tick that changed nothing wakes nobody, so an idle editor stays
 //! idle.
+//!
+//! A tick is due when a message was served, when something woke the thread,
+//! and when the last tick said the session has work of its own: at once
+//! while something is under way, at a time when only a timer runs. With none
+//! of those the thread waits for its next message, however long that takes.
 
 use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -102,11 +107,15 @@ impl fmt::Debug for SessionFeed {
     }
 }
 
-/// When the frontend wants the session to advance without being asked.
+/// How the session advances for a frontend without being asked.
 struct Frames {
+    /// The least time from one tick to the next.
     interval: Duration,
     waker: Waker,
-    due: Instant,
+    /// When the next tick is due; `None` while nothing asks for one.
+    due: Option<Instant>,
+    /// The earliest the next tick may run: one interval after the last.
+    earliest: Instant,
 }
 
 /// The session thread's side of the feed.
@@ -138,39 +147,55 @@ impl Pump {
         }
     }
 
-    /// Tick every `interval` from now on, and wake `waker` whenever a tick or
-    /// a served message changed something the frontend shows.
+    /// Tick from now on whenever the session has work, no more often than
+    /// every `interval`, and wake `waker` whenever a tick or a served message
+    /// changed something the frontend shows.
     pub(super) fn run_frames(&mut self, interval: Duration, waker: Waker) {
+        let now = Instant::now();
         self.frames = Some(Frames {
             interval,
             waker,
-            due: Instant::now(),
+            due: Some(now),
+            earliest: now,
         });
     }
 
+    /// Have a tick come for what a served message, or whatever woke the
+    /// thread, left the session to do: now, or once one interval has passed
+    /// since the last tick.
+    pub(super) fn ask_tick(&mut self) {
+        if let Some(frames) = &mut self.frames {
+            let at = frames.earliest.max(Instant::now());
+            frames.due = Some(frames.due.map_or(at, |due| due.min(at)));
+        }
+    }
+
     /// How long the thread may wait for a message before the next tick falls
-    /// due; `None` while it does not tick at all.
+    /// due; `None` while no tick is due at all.
     pub(super) fn until_tick(&self) -> Option<Duration> {
-        self.frames
-            .as_ref()
-            .map(|frames| frames.due.saturating_duration_since(Instant::now()))
+        let due = self.frames.as_ref()?.due?;
+        Some(due.saturating_duration_since(Instant::now()))
     }
 
     pub(super) fn tick_due(&self) -> bool {
         self.until_tick().is_some_and(|wait| wait.is_zero())
     }
 
-    /// Take in what one tick made, and the dock it left. A tick that ran late
-    /// does not make the next ones hurry to catch up, but one that left C#
-    /// editor code's posted work due has the next tick due at once.
+    /// Take in what one tick made, and the dock it left. The next tick is
+    /// due when this one said the session has work, one interval on at the
+    /// soonest: a tick that ran late does not make the next ones hurry to
+    /// catch up. One that left C# editor code's posted work due has the next
+    /// tick due at once.
     pub(super) fn ticked(&mut self, tick: Option<Tick>, dock: Option<DockView>) {
         let work_due = tick.as_ref().is_some_and(|tick| tick.editor_code.work_due);
+        let left = tick.as_ref().and_then(|tick| tick.due);
         if let Some(frames) = &mut self.frames {
             let now = Instant::now();
+            frames.earliest = (frames.due.unwrap_or(now) + frames.interval).max(now);
             frames.due = if work_due {
-                now
+                Some(now)
             } else {
-                (frames.due + frames.interval).max(now)
+                left.map(|at| at.max(frames.earliest))
             };
         }
         let mut news = self.shown_changed(dock);
@@ -180,6 +205,7 @@ impl Pump {
             refreshed,
             windows_updated,
             editor_code: _,
+            due: _,
         }) = tick
         {
             let facts = frame.facts();

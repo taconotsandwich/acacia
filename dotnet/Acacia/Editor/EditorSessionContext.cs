@@ -8,9 +8,11 @@ namespace Acacia.Editor;
 /// runs with it current, so what the callback awaits resumes on it: the
 /// session thread runs the posted work at its next tick, with the bridge and
 /// plugin context the work captured. Each tick also runs the calls the code
-/// delayed to it and the update handlers the code added. When the code is to
-/// unload, <see cref="Stop"/> cancels <see cref="Stopping"/> and gives the
-/// work a grace period to end; <see cref="Close"/> then drops what is left.
+/// delayed to it and the update handlers the code added. A host that ticks
+/// only while there is work is told of each of these as it is queued. When
+/// the code is to unload, <see cref="Stop"/> cancels <see cref="Stopping"/>
+/// and gives the work a grace period to end; <see cref="Close"/> then drops
+/// what is left.
 /// </summary>
 internal sealed class EditorSessionContext : SynchronizationContext
 {
@@ -32,6 +34,23 @@ internal sealed class EditorSessionContext : SynchronizationContext
     private readonly Dictionary<string, int> _operations = new(StringComparer.Ordinal);
     private int _pendingOperations;
     private volatile bool _closed;
+
+    // The host's call for a tick and the session thread it names; null when
+    // the host ticks without being asked.
+    private readonly unsafe delegate* unmanaged[Cdecl]<ulong, void> _wake;
+    private readonly ulong _session;
+
+    public EditorSessionContext() { }
+
+    /// <summary>
+    /// A context that calls <paramref name="wake"/> with
+    /// <paramref name="session"/> each time work is queued for the next tick.
+    /// </summary>
+    public unsafe EditorSessionContext(delegate* unmanaged[Cdecl]<ulong, void> wake, ulong session)
+    {
+        _wake = wake;
+        _session = session;
+    }
 
     /// <summary>Cancelled when the session's code begins to unload, so the work it started can end first.</summary>
     public CancellationToken Stopping => _stopping.Token;
@@ -59,6 +78,8 @@ internal sealed class EditorSessionContext : SynchronizationContext
         _ready.Enqueue((d, state));
         if (_closed)
             _ready.Clear();
+        else
+            Wake();
     }
 
     public override void Send(SendOrPostCallback d, object? state)
@@ -108,8 +129,11 @@ internal sealed class EditorSessionContext : SynchronizationContext
     }
 
     /// <summary>Run <paramref name="handler"/> at every tick from the next one on.</summary>
-    public void AddUpdate(Action handler) =>
+    public void AddUpdate(Action handler)
+    {
         _updates.Add((handler, $"EditorApplication.Update handler {Name(handler)}"));
+        Wake();
+    }
 
     /// <summary>Stop running the latest added <paramref name="handler"/> equal to this one.</summary>
     public void RemoveUpdate(Action handler)
@@ -120,8 +144,11 @@ internal sealed class EditorSessionContext : SynchronizationContext
     }
 
     /// <summary>Run <paramref name="callback"/> once, at the next tick.</summary>
-    public void Delay(Action callback) =>
+    public void Delay(Action callback)
+    {
         _delayed.Add((callback, $"EditorApplication.DelayCall callback {Name(callback)}"));
+        Wake();
+    }
 
     /// <summary>Run <paramref name="action"/> with this context current.</summary>
     public void Run(Action action)
@@ -239,6 +266,14 @@ internal sealed class EditorSessionContext : SynchronizationContext
     }
 
     private static string RunningCallback => CallbackName.Value ?? "an editor callback";
+
+    // Have the host tick for what was just queued. The host counts one call
+    // for all that waits, so every queued item makes it.
+    private unsafe void Wake()
+    {
+        if (!_closed && _wake is not null)
+            _wake(_session);
+    }
 
     private bool Settled()
     {

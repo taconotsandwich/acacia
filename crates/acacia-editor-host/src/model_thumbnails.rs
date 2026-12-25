@@ -181,6 +181,25 @@ impl ModelThumbnails {
             .map_or_else(Vec::new, |renderer| renderer.take_failed_loads())
     }
 
+    /// When the next poll has work: at once while a capture is under way or
+    /// a model waits for one, else at the next look for models that have no
+    /// thumbnail. `None` while nothing here can draw one.
+    pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
+        let renderer = self.renderer.as_deref()?;
+        self.world?;
+        if !renderer.gpu_ready() {
+            return None;
+        }
+        if self.queue.in_flight.is_some() || !self.queue.pending.is_empty() {
+            return Some(now);
+        }
+        Some(
+            self.queue
+                .last_rescan
+                .map_or(now, |last| last + THUMBNAIL_RESCAN_INTERVAL),
+        )
+    }
+
     pub fn poll(&mut self, session: &EditorSession) -> ThumbnailUpdate {
         let Self {
             renderer,

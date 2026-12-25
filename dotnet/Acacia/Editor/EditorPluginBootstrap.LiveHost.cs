@@ -38,6 +38,25 @@ internal static partial class EditorPluginBootstrap
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> StartupHostCallback() =>
         _startupHostCallback;
 
+    [ThreadStatic]
+    private static unsafe delegate* unmanaged[Cdecl]<ulong, void> _startupWake;
+
+    [ThreadStatic]
+    private static ulong _startupWakeSession;
+
+    /// <summary>
+    /// Bind the call that has the host tick the session thread
+    /// <paramref name="session"/> names. The session this thread loads next
+    /// makes it, from any thread, each time its code queues work for the
+    /// session's next tick, so the host need not tick to look for some.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupWake))]
+    public static unsafe void BindStartupWake(delegate* unmanaged[Cdecl]<ulong, void> wake, ulong session)
+    {
+        _startupWake = wake;
+        _startupWakeSession = session;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
     public static unsafe void BindStartupReports(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
         EditorReports.Bind(callback);

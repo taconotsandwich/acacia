@@ -79,6 +79,11 @@ impl Board {
         self.headless() && self.close_requested.load(Ordering::Relaxed)
     }
 
+    /// Whether a request for the editor's window to close waits to be taken.
+    pub(crate) fn window_close_waits(&self) -> bool {
+        !self.headless() && self.close_requested.load(Ordering::Relaxed)
+    }
+
     /// Whether the editor's window was asked to close since the last call.
     pub(crate) fn take_window_close(&self) -> bool {
         !self.headless() && self.close_requested.swap(false, Ordering::Relaxed)

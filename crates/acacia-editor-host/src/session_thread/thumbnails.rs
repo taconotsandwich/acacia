@@ -61,16 +61,24 @@ impl ThumbnailShelf {
 impl SessionHandle {
     /// The thumbnails the session made so far of the assets in `wanted`.
     ///
-    /// Never waits for the session thread. It makes what is newly wanted
-    /// after its next tick, and wakes the frontend once they came out
-    /// different, so only a frontend that runs frames gets any.
+    /// Never waits for the session thread, which it wakes when `wanted`
+    /// names something else than last time. The thread makes those after its
+    /// next tick, and wakes the frontend once they came out different, so
+    /// only a frontend that runs frames gets any.
     pub fn thumbnails(&self, wanted: &WantedThumbnails) -> Arc<AssetThumbnails> {
-        let mut shelved = self.feed.thumbnails.shelved();
-        if shelved.wanted != *wanted {
-            shelved.wanted.clone_from(wanted);
-            shelved.asked += 1;
+        let (made, newly_wanted) = {
+            let mut shelved = self.feed.thumbnails.shelved();
+            let newly_wanted = shelved.wanted != *wanted;
+            if newly_wanted {
+                shelved.wanted.clone_from(wanted);
+                shelved.asked += 1;
+            }
+            (shelved.made.clone(), newly_wanted)
+        };
+        if newly_wanted {
+            self.inbox.rouse();
         }
-        shelved.made.clone()
+        made
     }
 }
 

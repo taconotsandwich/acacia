@@ -84,6 +84,9 @@ impl ImportWatcher {
         );
         match result {
             Ok(Some((watcher, paths))) => {
+                if let Some(waker) = &self.waker {
+                    watcher.set_waker(waker.clone());
+                }
                 self.watcher = watcher;
                 self.absorb_paths(paths);
                 record_refresh(

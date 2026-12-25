@@ -19,6 +19,7 @@ mod editor_code;
 pub(crate) mod files;
 #[cfg(unix)]
 mod play_failure;
+mod rest;
 mod snapshot_builds;
 mod window_updates;
 
@@ -277,6 +278,7 @@ fn tick(frame: SessionFrame) -> Option<Tick> {
         refreshed: false,
         windows_updated: false,
         editor_code: Default::default(),
+        due: None,
     })
 }
 

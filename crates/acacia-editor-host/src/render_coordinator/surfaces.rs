@@ -137,6 +137,7 @@ impl RenderCoordinator {
             game_view,
         }) = views.as_mut()
         else {
+            state.driven_requests = state.requests();
             return VisibleSurfaceTick::default();
         };
         let world = drive_world_viewport_surface(
@@ -165,6 +166,7 @@ impl RenderCoordinator {
             game_view_measured,
             timeline_scrub.is_active(),
         );
+        state.driven_requests = state.requests();
         VisibleSurfaceTick {
             world_frame: world.frame,
             viewport_view_mode: world.view_mode,
