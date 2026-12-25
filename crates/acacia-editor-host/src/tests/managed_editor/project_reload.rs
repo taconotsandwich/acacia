@@ -152,6 +152,87 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
 }
 
+fn unload_write_window_source(marker: &Path, generation: &str, unload_value: Option<&str>) -> String {
+    let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    let unload_write = match unload_value {
+        Some(value) => format!("if (UnloadWindow.Current is not null) UnloadWindow.Current.Kept = \"{value}\";"),
+        None => String::new(),
+    };
+    format!(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+public static class UnloadWriteFixture
+{{
+    internal static void Log(string message) =>
+        System.IO.File.AppendAllText({marker}, "{generation}:" + message + "\n");
+
+    [OnCodeUnloading]
+    private static void Unloading()
+    {{
+        {unload_write}
+        Log("unloading");
+    }}
+
+    [OnCodeInitializing]
+    private static void Initializing() =>
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor("fixture.reload.unload-write", "Unload Write", "Fixture", DockArea.Right),
+            () => new UnloadWindow());
+}}
+
+public sealed class UnloadWindow : EditorWindow
+{{
+    internal static UnloadWindow? Current;
+    public string Kept = "fresh";
+
+    public override void OnEnable()
+    {{
+        Current = this;
+        UnloadWriteFixture.Log("enable " + Kept);
+    }}
+
+    protected override void CreateGui(EditorGui gui) => Kept = "{generation}";
+}}
+"#
+    )
+}
+
+#[test]
+fn restored_windows_see_fields_written_by_unload_hooks() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("order.txt");
+    let assembly = build_fixture_assembly(
+        &dotnet,
+        fixture.path(),
+        &unload_write_window_source(&marker, "first", Some("written-in-unloading")),
+    );
+    let producer = CoreClrDeclarationProducer;
+    producer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    open_window("fixture.reload.unload-write").unwrap();
+    assert_eq!(drain(&marker), "first:enable fresh\n");
+
+    write(
+        &fixture.path().join("FixturePlugin.cs"),
+        &unload_write_window_source(&marker, "next", None),
+    );
+    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
+    producer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    assert_eq!(
+        drain(&marker),
+        "first:unloading\nnext:enable written-in-unloading\n"
+    );
+
+    shutdown_startup_session().unwrap();
+}
+
 /// A menu item that never finishes: it yields to the editor forever and
 /// logs each turn to `marker`.
 fn endless_menu_item_source(marker: &Path) -> String {

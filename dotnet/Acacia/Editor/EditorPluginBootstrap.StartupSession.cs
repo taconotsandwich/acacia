@@ -263,11 +263,11 @@ internal static partial class EditorPluginBootstrap
         /// Run the unload side of a reload: cancel
         /// <see cref="EditorApplication.Stopping"/> and give the work the code
         /// started its grace period to end, then <c>[OnCodeDeinitializing]</c>,
-        /// disable the tools, close windows and component sections, capture
-        /// window fields, destroy overlays and deactivate settings pages, then
-        /// <c>[OnCodeUnloading]</c>, cut off the work still pending, reporting
-        /// it to <paramref name="warn"/>, and unload the assemblies.
-        /// Returns the captured windows for the next session.
+        /// disable the tools, close windows and component sections, destroy
+        /// overlays and deactivate settings pages, run
+        /// <c>[OnCodeUnloading]</c>, capture window fields, cut off the work
+        /// still pending, reporting it to <paramref name="warn"/>, and unload
+        /// the assemblies. Returns the captured windows for the next session.
         /// </summary>
         public IReadOnlyList<EditorWindowState> Stop(Action<string> warn) => Retire(capture: true, warn);
 
@@ -313,13 +313,6 @@ internal static partial class EditorPluginBootstrap
                         Tools.Disable();
                         var closed = _host.Windows.CloseAll();
                         ComponentEditors.Close();
-                        if (capture)
-                        {
-                            captured = closed
-                                .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
-                                .ToArray();
-                            WriteWindowState(captured);
-                        }
 
                         foreach (var viewport in _host.Overlays.OpenViewports)
                         {
@@ -343,6 +336,14 @@ internal static partial class EditorPluginBootstrap
                         }
 
                         RunHooks(EditorHook.CodeUnloading);
+
+                        if (capture)
+                        {
+                            captured = closed
+                                .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
+                                .ToArray();
+                            WriteWindowState(captured);
+                        }
                     });
                 }
             }
