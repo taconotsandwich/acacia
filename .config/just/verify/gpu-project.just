@@ -200,6 +200,15 @@ gpu-rendering-ffi-readback:
 gpu-runtime-present:
     cargo test -p acacia-rendering-editor --no-default-features --features runtime --test integration --locked -- runtime_present:: --nocapture
 
+# Play of imported UI documents.
+[private, group("gpu"), group("gpu-runtime")]
+[metadata("id=gpu.runtime-ui", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-runtime-ui:
+    cargo test -p acacia-ui-editor --no-default-features --features host,runtime --test integration --locked -- runtime_ui:: --nocapture
+
 # editor environment3d World View GPU contracts
 [private, group("gpu")]
 [metadata("id=gpu.environment3d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

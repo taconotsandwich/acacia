@@ -6636,6 +6636,7 @@ dependencies = [
  "acacia-editor-test-support",
  "acacia-editor-theme",
  "acacia-editor-ui",
+ "acacia-gpu-test-support",
  "acacia-import",
  "acacia-inspection",
  "acacia-loader",

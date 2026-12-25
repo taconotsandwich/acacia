@@ -7,6 +7,7 @@ use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
+use acacia_gpu_test_support::{linked_gpu, play_project_on_linked_gpu};
 use acacia_node::{NodeFile, create_node, save_world_node};
 use std::path::Path;
 use std::sync::Arc;
@@ -90,6 +91,16 @@ pub(super) fn publish_ui_document(project: &Path, id: AssetId, markup: &str) {
     write.commit().unwrap();
 }
 
+/// A project with the UI package, whose Play draws on the adapter under test,
+/// or `None` on a machine without one when the run lets a GPU test pass there.
+fn ui_project() -> Option<tempfile::TempDir> {
+    linked_gpu()?;
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    play_project_on_linked_gpu(project.path());
+    Some(project)
+}
+
 fn hud(element: &str) -> String {
     format!("<!doctype html><html><body><div id=\"{element}\">Score</div></body></html>")
 }
@@ -141,8 +152,9 @@ fn step_until_shown(backend: &mut RuntimePlayBackend, element: &str) {
 #[test]
 fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
     crate::initialize_editor_registry();
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let Some(project) = ui_project() else {
+        return;
+    };
     let id = AssetId::new();
     publish_ui_document(project.path(), id, &hud("first"));
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -194,8 +206,9 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
 #[test]
 fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     crate::initialize_editor_registry();
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let Some(project) = ui_project() else {
+        return;
+    };
     let asset_id = AssetId::new();
     let markup = "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>";
     publish_ui_document(project.path(), asset_id, markup);
