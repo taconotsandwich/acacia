@@ -4,7 +4,7 @@ The launcher's native UI script: it turns the launcher document's actions,
 keys and menus into `LauncherState` changes and publishes the state back
 to the document's bindings and collections.
 
-Package: none. Zone: tooling.
+Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
