@@ -193,9 +193,9 @@ pub struct TrailRenderer {
     pub(crate) start_width: f32,
     /// Width at the oldest (fading) end of the trail.
     pub(crate) end_width: f32,
-    /// RGBA color at the newest end.
+    /// Color at the newest end, in sRGB.
     pub(crate) start_color: Color,
-    /// RGBA color at the oldest end.
+    /// Color at the oldest end, in sRGB.
     pub(crate) end_color: Color,
     /// Number of smoothing subdivisions at corners.
     pub(crate) corner_vertices: u32,
@@ -547,13 +547,8 @@ impl TrailRenderer {
             RibbonShape {
                 start_width: self.end_width,
                 end_width: self.start_width,
-                start_color: [self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
-                end_color: [
-                    self.start_color.r,
-                    self.start_color.g,
-                    self.start_color.b,
-                    self.start_color.a,
-                ],
+                start_color: self.end_color.to_linear().to_array(),
+                end_color: self.start_color.to_linear().to_array(),
                 transform_z: transform_z_axis,
                 alignment: self.alignment,
                 texture_mode: self.texture_mode,

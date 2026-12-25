@@ -90,7 +90,7 @@ public sealed class LineRenderer : Renderer3D
         }
     }
 
-    /// <summary>Set the RGBA color at the start of the line.</summary>
+    /// <summary>Set the color at the start of the line, in sRGB.</summary>
     public Color StartColor
     {
         set =>
@@ -99,7 +99,7 @@ public sealed class LineRenderer : Renderer3D
             );
     }
 
-    /// <summary>Set the RGBA color at the end of the line.</summary>
+    /// <summary>Set the color at the end of the line, in sRGB.</summary>
     public Color EndColor
     {
         set =>

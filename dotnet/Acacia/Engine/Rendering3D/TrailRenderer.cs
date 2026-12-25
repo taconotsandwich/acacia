@@ -53,7 +53,7 @@ public sealed class TrailRenderer : Renderer3D
         }
     }
 
-    /// <summary>Set the RGBA color at the newest end of the trail.</summary>
+    /// <summary>Set the color at the newest end of the trail, in sRGB.</summary>
     public Color StartColor
     {
         set =>
@@ -62,7 +62,7 @@ public sealed class TrailRenderer : Renderer3D
             );
     }
 
-    /// <summary>Set the RGBA color at the oldest end of the trail.</summary>
+    /// <summary>Set the color at the oldest end of the trail, in sRGB.</summary>
     public Color EndColor
     {
         set =>

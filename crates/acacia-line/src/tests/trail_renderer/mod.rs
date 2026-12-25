@@ -330,7 +330,7 @@ fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
     let mut trail = TrailRenderer {
         start_width: 2.0,
         end_width: 0.5,
-        start_color: acacia_core::Color::RED,
+        start_color: acacia_core::Color::new(1.0, 0.5, 0.25, 1.0),
         end_color: acacia_core::Color::new(0.0, 0.0, 1.0, 0.25),
         ..Default::default()
     };
@@ -345,24 +345,14 @@ fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
     assert_eq!(points.len(), 3);
     assert!((points[0].width - 0.5).abs() < 1e-5);
     assert!((points[2].width - 2.0).abs() < 1e-5);
-    assert_eq!(
-        points[0].color,
-        [
-            trail.end_color.r,
-            trail.end_color.g,
-            trail.end_color.b,
-            trail.end_color.a
-        ]
-    );
-    assert_eq!(
-        points[2].color,
-        [
-            trail.start_color.r,
-            trail.start_color.g,
-            trail.start_color.b,
-            trail.start_color.a,
-        ]
-    );
+    // The linear light of the sRGB colors; the alpha as it stands.
+    for (point, light) in [
+        (points[0], glam::Vec4::new(0.0, 0.0, 1.0, 0.25)),
+        (points[2], glam::Vec4::new(1.0, 0.214_041_14, 0.050_876_09, 1.0)),
+    ] {
+        let drawn = glam::Vec4::from_array(point.color);
+        assert!(drawn.abs_diff_eq(light, 1e-6), "{drawn}");
+    }
 }
 
 #[test]
