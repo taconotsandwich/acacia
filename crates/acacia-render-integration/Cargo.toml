@@ -33,6 +33,12 @@ required-features = [
     "acacia-cloth",
 ]
 
+[[bench]]
+name = "startup"
+path = "benches/startup.rs"
+harness = false
+required-features = ["game-frame"]
+
 [[example]]
 name = "game_frame"
 path = "examples/game_frame.rs"
@@ -61,7 +67,8 @@ gpu-timings = [
     "acacia-render/profiler-gpu",
 ]
 # A player of 2D and 3D games, animated ones among them, with its profiler, for
-# `examples/game_frame.rs` and `benches/asset_loading.rs`: the runtime capabilities a project's build turns on
+# `examples/game_frame.rs`, `benches/asset_loading.rs` and
+# `benches/startup.rs`: the runtime capabilities a project's build turns on
 # by default, less those only a window or input uses. The Linux display
 # backends stay, since winit does not compile without one.
 game-frame = [
