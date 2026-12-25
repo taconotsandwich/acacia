@@ -119,7 +119,9 @@ pub struct RenderGraphDrawMeshInvocation<'a> {
 pub struct RenderGraphComputeInvocation<'a> {
     pub desc: &'a ComputeDispatchDesc,
     pub texture_reads: &'a [VirtualResourceId],
-    pub texture_writes: &'a [VirtualResourceId],
+    /// The pass's storage texture writes, each with the name of its graph
+    /// texture.
+    pub texture_writes: &'a [(String, VirtualResourceId)],
     pub buffer_reads: &'a [VirtualResourceId],
     pub buffer_writes: &'a [VirtualResourceId],
     pub globals: &'a PassGlobals,

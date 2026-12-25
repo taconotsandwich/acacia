@@ -297,6 +297,125 @@ fn main() {
     assert!(error.to_string().contains("unsupported binding 0"));
 }
 
+/// Builds a project compute shader whose binding 2 is `declaration`, a
+/// storage texture the kernel writes.
+fn build_storage_texture_project(
+    declaration: &str,
+    store: &str,
+) -> Result<(ShaderLibrary, Vec<BuiltProjectShader>), ShaderLibraryBuildError> {
+    let project = [ProjectShaderSource {
+        library_key: "project://storage".to_string(),
+        virtual_path: "assets/shaders/storage.wgsl".to_string(),
+        source: format!(
+            r#"@group(0) @binding(2) var image: {declaration};
+
+@compute @workgroup_size(8, 8, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
+    {store}
+}}
+"#
+        ),
+    }];
+    build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
+}
+
+fn storage_texture_project_error(declaration: &str, store: &str) -> String {
+    build_storage_texture_project(declaration, store)
+        .err()
+        .expect("the storage texture must be refused")
+        .to_string()
+}
+
+const STORE_COLOR: &str = "textureStore(image, vec2<i32>(id.xy), vec4<f32>(1.0));";
+
+#[test]
+fn project_compute_reflects_write_only_storage_texture_formats() {
+    let formats = [
+        ("rgba8unorm", acacia_gpu::TextureFormat::Rgba8Unorm),
+        ("rgba16float", acacia_gpu::TextureFormat::Rgba16Float),
+        ("r32float", acacia_gpu::TextureFormat::R32Float),
+        ("rgba32float", acacia_gpu::TextureFormat::Rgba32Float),
+    ];
+    for (wgsl_format, format) in formats {
+        let declaration = format!("texture_storage_2d<{wgsl_format}, write>");
+        let (_, built) = build_storage_texture_project(&declaration, STORE_COLOR).unwrap();
+        let asset = built[0].asset.as_ref().unwrap();
+        let metadata = acacia_shader::engine::shader_compute(asset).unwrap();
+        assert_eq!(metadata.kernels()[0].bindings, vec![2]);
+        assert_eq!(
+            metadata.storage_textures(),
+            [acacia_gpu::ComputeStorageTextureLayout {
+                name: "image".to_string(),
+                binding: 2,
+                format,
+            }],
+            "{wgsl_format}"
+        );
+        assert!(metadata.textures().is_empty());
+
+        let encoded = acacia_shader::engine::encode_shader(asset).unwrap();
+        assert_eq!(acacia_shader::engine::decode_shader(&encoded).unwrap(), *asset);
+    }
+}
+
+#[test]
+fn project_compute_refuses_storage_textures_it_cannot_only_write() {
+    let read_write = storage_texture_project_error("texture_storage_2d<r32float, read_write>", STORE_COLOR);
+    let read = storage_texture_project_error(
+        "texture_storage_2d<r32float, read>",
+        "_ = textureLoad(image, vec2<i32>(id.xy));",
+    );
+
+    for error in [read_write, read] {
+        assert!(
+            error.contains(
+                "project compute shader 'project://storage' storage texture 'image' at binding 2 is not write-only"
+            ),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn project_compute_refuses_storage_texture_formats_without_storage_use() {
+    let formats = [
+        ("rg11b10ufloat", "Rg11B10Ufloat"),
+        ("rg8unorm", "Rg8Unorm"),
+        ("r8unorm", "R8Unorm"),
+        ("rg16float", "Rg16Float"),
+    ];
+    for (wgsl_format, format) in formats {
+        let error = storage_texture_project_error(&format!("texture_storage_2d<{wgsl_format}, write>"), STORE_COLOR);
+        assert!(
+            error.contains(&format!(
+                "compute storage texture 'image' has format {format}, which not every backend"
+            )),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn project_compute_refuses_storage_texture_formats_without_a_texture_format() {
+    let error = storage_texture_project_error(
+        "texture_storage_2d<r32uint, write>",
+        "textureStore(image, vec2<i32>(id.xy), vec4<u32>(1u));",
+    );
+    assert!(
+        error.contains("storage texture 'image' at binding 2 has format R32Uint"),
+        "{error}"
+    );
+}
+
+#[test]
+fn project_compute_refuses_storage_texture_arrays() {
+    let error = storage_texture_project_error(
+        "texture_storage_2d_array<r32float, write>",
+        "textureStore(image, vec2<i32>(id.xy), 0, vec4<f32>(1.0));",
+    );
+    assert!(error.contains("unsupported binding 2"), "{error}");
+}
+
 #[test]
 #[cfg(target_os = "macos")]
 fn project_root_joins_the_shared_engine_metal_library() {

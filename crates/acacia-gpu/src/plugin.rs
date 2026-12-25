@@ -93,6 +93,7 @@ impl Plugin for GpuComputePlugin {
                 && app.world.get_resource::<BufferStore>().is_some()
                 && app.world.get_resource::<TextureStore>().is_some()
                 && app.world.get_resource::<RuntimeTextureRegistry>().is_some()
+                && app.world.get_resource::<RenderTextureRegistry>().is_some()
                 && app.world.get_resource::<PipelineCache>().is_some(),
             "GpuComputePlugin requires the stores installed by GpuPlugin"
         );
@@ -155,6 +156,7 @@ type ComputeDispatchSystemParams<'w> = (
     ResMut<'w, BufferStore>,
     ResMut<'w, TextureStore>,
     ResMut<'w, RuntimeTextureRegistry>,
+    ResMut<'w, RenderTextureRegistry>,
     ResMut<'w, PipelineCache>,
 );
 
@@ -171,6 +173,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         buffer_store,
         texture_store,
         runtime_textures,
+        render_textures,
         pipeline_cache,
     ) = params;
     let mut queue = queue;
@@ -180,6 +183,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
     let mut buffer_store = buffer_store;
     let mut texture_store = texture_store;
     let mut runtime_textures = runtime_textures;
+    let mut render_textures = render_textures;
     let mut pipeline_cache = pipeline_cache;
     let mut context = ComputeDispatchContext {
         gpu: &gpu,
@@ -188,6 +192,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };

@@ -1,8 +1,7 @@
 # acacia-gpu
 
-The engine's GPU layer over `acacia-rhi`: it opens a device on a backend
-the build links, wraps RHI handles in shared objects with a wgpu-shaped
-API, and provides the ECS resources renderers share.
+The engine's GPU layer over `acacia-rhi`: it opens a device on a backend the build links, wraps RHI
+handles in shared objects with a wgpu-shaped API, and provides the ECS resources renderers share.
 
 Package: `acacia-rendering`. Zone: runtime.
 
@@ -58,9 +57,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. Submitting: a `CommandEncoder` records; `finish` gives a `CommandBuffer`. `submit` sends one packet,
    `submit_ordered` several in one `OrderedSubmission`. A frame marked by
    `schedule_present_with_submission` presents in the first submission that references its texture.
-3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects
-   idle for three frames; `flush_frame_uploads_system` submits the
-   `FrameUploadBatch` in `Phase::Render`.
+3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects idle for three frames;
+   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`.
 4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
    exchange sampling starts one lazy `gpu-submission-completions` waiter.
 
@@ -77,11 +75,9 @@ Package: `acacia-rendering`. Zone: runtime.
    On wasm32 compilation runs inline.
 4. A `PipelineCache` serves the first device it is used with and refuses
    any other. Bind group layouts are shared by their sorted entries.
-5. A write to a buffer no submission uses lands in place in host-visible
-   memory; any other write is staged behind the frames still reading.
-   `FrameSlots` and `StreamedBuffer` hand each frame a copy the GPU is done
-   with. A backend that does not track buffer use reports every buffer
-   busy, so slots grow to their limit.
+5. A write to a buffer no submission uses lands in place in host-visible memory; any other write is staged
+   behind the frames still reading. `FrameSlots` and `StreamedBuffer` hand each frame a copy the GPU is done
+   with. A backend that does not track buffer use reports every buffer busy, so slots grow to their limit.
 6. `FrameUploadBatch` keeps each destination buffer alive until it
    submits, and consumes its writes even when validation fails.
 7. Texture exchange: `texture_exchange_over` builds `ExchangeView::TwoPlane`
@@ -107,6 +103,10 @@ Package: `acacia-rendering`. Zone: runtime.
     `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
     a byte size past `usize`, a side past the given `GraphicsLimits` or pixels the allocator refuses.
     Render textures check sides too, and neither registry makes a GPU texture past the device's limit.
+15. A compute storage texture binding is write-only and 2D, of a format every backend stores to
+    (`texture_format_supports_storage`); it takes a single-sample texture of exactly that format. The
+    direct path binds the render texture `set_storage_texture_binding` names; the graph path binds the
+    pass's texture write named after the binding, else that render texture, never a write by position.
 
 ## Dependencies
 

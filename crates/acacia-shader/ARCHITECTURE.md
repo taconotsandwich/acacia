@@ -26,7 +26,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `ShaderPlugin` and the public surface |
-| `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` and its `SHADER_ASSET_VERSION` |
+| `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` (the key and, with `compute`, kernels, uniforms, buffers, sampled and storage textures) and its `SHADER_ASSET_VERSION` |
 | `engine`, `src/script.rs` | Building and reading a `Shader` (`new_shader`, `shader_key`, `shader_compute`, `shader_compute_package`, `encode_shader`, `decode_shader`); the script re-export of `Shader` |
 | `variant_cache`, `target_pipelines` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache`; `TargetPipelines`, `PipelineBatch` |
 | `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |

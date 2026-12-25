@@ -1,8 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
 
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
-    ComputeUniformField, ComputeUniformLayout, ShaderEntryPoint, ShaderOverride,
+    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeStorageTextureLayout,
+    ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout, ShaderEntryPoint, ShaderOverride, TextureFormat,
 };
 use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderStages, TextureSampleClass};
 use acacia_shader::Shader;
@@ -138,6 +138,15 @@ pub enum VariantPrepareError {
     UnnamedUniformField { block: String },
     #[error("project compute shader '{shader}' uses unsupported texture scalar kind {kind:?}")]
     UnsupportedComputeTextureScalar { shader: String, kind: naga::ScalarKind },
+    #[error("project compute shader '{shader}' storage texture '{name}' at binding {binding} is not write-only")]
+    ComputeStorageTextureNotWriteOnly { shader: String, name: String, binding: u32 },
+    #[error("project compute shader '{shader}' storage texture '{name}' at binding {binding} has format {format:?}")]
+    UnsupportedComputeStorageTextureFormat {
+        shader: String,
+        name: String,
+        binding: u32,
+        format: naga::StorageFormat,
+    },
     #[error("project compute shader '{shader}' uses unsupported binding {binding} ({detail})")]
     UnsupportedComputeBinding {
         shader: String,
@@ -326,6 +335,7 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
     let mut storage_buffers = Vec::new();
     let mut uniform_buffers = Vec::new();
     let mut textures = Vec::new();
+    let mut storage_textures = Vec::new();
     let mut uniform_size = 0usize;
     for (binding, variable) in bound {
         let name = variable
@@ -391,6 +401,35 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
                     sample_type,
                 });
             }
+            (
+                naga::TypeInner::Image {
+                    dim: naga::ImageDimension::D2,
+                    arrayed: false,
+                    class: naga::ImageClass::Storage { format, access },
+                },
+                naga::AddressSpace::Handle,
+            ) => {
+                if *access != naga::StorageAccess::STORE {
+                    return Err(VariantPrepareError::ComputeStorageTextureNotWriteOnly {
+                        shader: variant.key.shader.clone(),
+                        name,
+                        binding: binding.binding,
+                    });
+                }
+                let Some(texture_format) = storage_texture_format(*format) else {
+                    return Err(VariantPrepareError::UnsupportedComputeStorageTextureFormat {
+                        shader: variant.key.shader.clone(),
+                        name,
+                        binding: binding.binding,
+                        format: *format,
+                    });
+                };
+                storage_textures.push(ComputeStorageTextureLayout {
+                    name,
+                    binding: binding.binding,
+                    format: texture_format,
+                });
+            }
             (inner, space) => {
                 return Err(VariantPrepareError::UnsupportedComputeBinding {
                     shader: variant.key.shader.clone(),
@@ -407,10 +446,27 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
         storage_buffers,
         uniform_buffers,
         textures,
+        storage_textures,
         uniform_size,
     )
     .map(Some)
     .map_err(VariantPrepareError::from)
+}
+
+/// The [`TextureFormat`] of a WGSL storage texture format. Which of them a
+/// storage binding takes is `ComputeShaderMetadata`'s rule.
+fn storage_texture_format(format: naga::StorageFormat) -> Option<TextureFormat> {
+    match format {
+        naga::StorageFormat::Rgba8Unorm => Some(TextureFormat::Rgba8Unorm),
+        naga::StorageFormat::Rgba16Float => Some(TextureFormat::Rgba16Float),
+        naga::StorageFormat::R32Float => Some(TextureFormat::R32Float),
+        naga::StorageFormat::Rgba32Float => Some(TextureFormat::Rgba32Float),
+        naga::StorageFormat::Rg11b10Ufloat => Some(TextureFormat::Rg11B10Ufloat),
+        naga::StorageFormat::Rg8Unorm => Some(TextureFormat::Rg8Unorm),
+        naga::StorageFormat::R8Unorm => Some(TextureFormat::R8Unorm),
+        naga::StorageFormat::Rg16Float => Some(TextureFormat::Rg16Float),
+        _ => None,
+    }
 }
 
 fn reflect_uniform_fields(

@@ -20,6 +20,8 @@ use crate::render_graph::{
 use crate::resource::{ResourceSizing, VirtualResourceDesc};
 use crate::script_feature::AcaciaRenderCamera;
 
+mod compute_writes;
+
 fn graph_with_frame_output() -> crate::RenderGraph {
     let mut rhi = RhiRenderGraph::new(128, 64);
     rhi.import_texture("swapchain", GpuTextureId::PLACEHOLDER);

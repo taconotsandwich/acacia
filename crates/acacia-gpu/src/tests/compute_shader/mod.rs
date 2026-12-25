@@ -1,9 +1,10 @@
 use super::dispatch::{
-    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, PendingDispatch, check_indirect_arguments,
-    execute_compute_dispatches,
+    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, GraphComputeOverrides, PendingDispatch,
+    check_indirect_arguments, execute_compute_dispatches, record_compute_dispatch_into_pass,
 };
 use super::*;
 use crate::compute_buffer::ComputeBufferRegistry;
+use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_texture::RuntimeTextureRegistry;
 use crate::{SamplerCache, TextureStore};
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
@@ -78,6 +79,7 @@ fn baked_compute_package(
         storage_buffers,
         uniform_buffers,
         textures,
+        Vec::new(),
         uniform_size,
     )
     .unwrap();
@@ -94,3 +96,4 @@ fn kernel(name: &str, workgroup_size: [u32; 3], bindings: &[u32]) -> ComputeKern
 
 include!("dispatch.rs");
 include!("registry.rs");
+include!("storage_texture.rs");

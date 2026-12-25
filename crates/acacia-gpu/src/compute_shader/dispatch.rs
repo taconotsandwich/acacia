@@ -2,7 +2,8 @@ use acacia_ecs::Resource;
 
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, Handle,
-    ShaderStages, TextureSampleClass, TextureSampleType, TextureViewDimension,
+    ShaderStages, StorageTextureAccess, TextureFormat as RhiTextureFormat, TextureSampleClass, TextureSampleType,
+    TextureViewDimension,
 };
 
 use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor};
@@ -10,15 +11,19 @@ use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 use crate::device::GpuDevice;
+use crate::engine::{RenderTextureState, texture_format_to_rhi};
 use crate::handle::{
     GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
 };
 use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
+use crate::render_texture::{RenderTexture, RenderTextureRegistry};
 use crate::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 use crate::{SamplerCache, TextureStore};
 
-use super::{ComputeDispatchError, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry};
+use super::{
+    ComputeDispatchError, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry, ComputeStorageTextureLayout,
+};
 
 /// A pending compute dispatch recorded by FFI, consumed by the render system.
 #[derive(Debug, Clone)]
@@ -118,6 +123,7 @@ pub struct ComputeDispatchContext<'a> {
     pub buffer_store: &'a mut BufferStore,
     pub texture_store: &'a mut TextureStore,
     pub runtime_textures: &'a mut RuntimeTextureRegistry,
+    pub render_textures: &'a mut RenderTextureRegistry,
     pub sampler_cache: &'a SamplerCache,
     pub pipeline_cache: &'a mut PipelineCache,
 }
@@ -148,15 +154,7 @@ fn execute_single_dispatch(
     compute_buffers: &mut ComputeBufferRegistry,
     context: &mut ComputeDispatchContext<'_>,
 ) -> Result<(), ComputeDispatchError> {
-    let plan = build_dispatch_plan(
-        dispatch,
-        shaders,
-        compute_buffers,
-        context.gpu,
-        context.buffer_store,
-        context.texture_store,
-        context.runtime_textures,
-    )?;
+    let plan = build_dispatch_plan(dispatch, shaders, compute_buffers, context)?;
 
     let layout_handle = if plan.has_bindings() {
         Some(match plan.bind_group_layout {
@@ -282,11 +280,19 @@ struct DispatchPlan {
     storage_buffers: Vec<ResolvedStorageBuffer>,
     uniform_buffers: Vec<ResolvedUniformBuffer>,
     textures: Vec<ResolvedTexture>,
+    storage_textures: Vec<ResolvedStorageTexture>,
 }
 
 impl DispatchPlan {
     fn has_bindings(&self) -> bool {
-        !self.storage_buffers.is_empty() || !self.uniform_buffers.is_empty() || !self.textures.is_empty()
+        !self.storage_buffers.is_empty()
+            || !self.uniform_buffers.is_empty()
+            || !self.textures.is_empty()
+            || !self.storage_textures.is_empty()
+    }
+
+    fn binding_count(&self) -> usize {
+        self.storage_buffers.len() + self.uniform_buffers.len() + self.textures.len() + self.storage_textures.len()
     }
 }
 
@@ -308,15 +314,23 @@ struct ResolvedTexture {
     texture: GpuTextureId,
 }
 
+struct ResolvedStorageTexture {
+    binding: u32,
+    format: RhiTextureFormat,
+    texture: GpuTextureId,
+}
+
 fn build_dispatch_plan(
     dispatch: &PendingDispatch,
     shaders: &mut ComputeShaderRegistry,
     compute_buffers: &mut ComputeBufferRegistry,
-    gpu: &GpuDevice,
-    buffer_store: &mut BufferStore,
-    texture_store: &mut TextureStore,
-    runtime_textures: &mut RuntimeTextureRegistry,
+    context: &mut ComputeDispatchContext<'_>,
 ) -> Result<DispatchPlan, ComputeDispatchError> {
+    let gpu = context.gpu;
+    let buffer_store = &mut *context.buffer_store;
+    let texture_store = &mut *context.texture_store;
+    let runtime_textures = &mut *context.runtime_textures;
+    let render_textures = &mut *context.render_textures;
     let entry = shaders
         .get_mut(dispatch.shader_handle)
         .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
@@ -403,6 +417,27 @@ fn build_dispatch_plan(
         });
     }
 
+    let active_storage_texture_layouts = entry
+        .storage_texture_layouts
+        .iter()
+        .filter(|layout| active_bindings.contains(&layout.binding));
+    let mut storage_textures = Vec::new();
+    for layout in active_storage_texture_layouts {
+        let handle = storage_texture_binding(entry, layout)?;
+        let invalid = || ComputeDispatchError::InvalidStorageTextureHandle {
+            name: layout.name.clone(),
+        };
+        check_storage_render_texture(layout, render_textures.get(handle).ok_or_else(invalid)?)?;
+        let target = render_textures
+            .ensure_gpu_target(handle, gpu, texture_store)
+            .ok_or_else(invalid)?;
+        storage_textures.push(ResolvedStorageTexture {
+            binding: layout.binding,
+            format: texture_format_to_rhi(layout.format),
+            texture: target.color_texture,
+        });
+    }
+
     Ok(DispatchPlan {
         module,
         kernel_name,
@@ -411,7 +446,67 @@ fn build_dispatch_plan(
         storage_buffers,
         uniform_buffers,
         textures,
+        storage_textures,
     })
+}
+
+/// The render texture the script bound to the storage texture binding `layout`.
+fn storage_texture_binding(
+    entry: &ComputeShaderEntry,
+    layout: &ComputeStorageTextureLayout,
+) -> Result<Handle<RenderTexture>, ComputeDispatchError> {
+    let bits = entry.storage_texture_bindings.get(&layout.name).ok_or_else(|| {
+        ComputeDispatchError::MissingStorageTextureBinding {
+            name: layout.name.clone(),
+        }
+    })?;
+    Handle::from_bits(*bits).ok_or_else(|| ComputeDispatchError::InvalidStorageTextureHandle {
+        name: layout.name.clone(),
+    })
+}
+
+/// Checks that `texture` can be bound to the storage texture binding
+/// `layout`: single sample, and of the format the shader declares.
+fn check_storage_render_texture(
+    layout: &ComputeStorageTextureLayout,
+    texture: &RenderTexture,
+) -> Result<(), ComputeDispatchError> {
+    if RenderTextureState::of(texture).sample_count != 1 {
+        return Err(ComputeDispatchError::MultisampledStorageTexture {
+            name: layout.name.clone(),
+        });
+    }
+    check_storage_format(layout, texture_format_to_rhi(texture.format))
+}
+
+/// Checks that a texture of `found` format can be bound to the storage
+/// texture binding `layout`, which binds exactly the format it declares.
+fn check_storage_format(
+    layout: &ComputeStorageTextureLayout,
+    found: RhiTextureFormat,
+) -> Result<(), ComputeDispatchError> {
+    let expected = texture_format_to_rhi(layout.format);
+    if found != expected {
+        return Err(ComputeDispatchError::StorageTextureFormatMismatch {
+            name: layout.name.clone(),
+            expected,
+            found,
+        });
+    }
+    Ok(())
+}
+
+fn storage_texture_layout_entry(binding: u32, format: RhiTextureFormat) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::COMPUTE,
+        ty: BindingType::StorageTexture {
+            access: StorageTextureAccess::WriteOnly,
+            format,
+            view_dimension: TextureViewDimension::D2,
+        },
+        count: None,
+    }
 }
 
 fn ensure_uniform_buffer(
@@ -449,7 +544,7 @@ fn create_compute_bind_group_layout(
     gpu: &GpuDevice,
     plan: &DispatchPlan,
 ) -> Result<GpuBindGroupLayoutId, ComputeDispatchError> {
-    let mut entries = Vec::with_capacity(plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len());
+    let mut entries = Vec::with_capacity(plan.binding_count());
     for uniform in &plan.uniform_buffers {
         entries.push(BindGroupLayoutEntry {
             binding: uniform.binding,
@@ -488,6 +583,9 @@ fn create_compute_bind_group_layout(
             count: None,
         });
     }
+    for storage in &plan.storage_textures {
+        entries.push(storage_texture_layout_entry(storage.binding, storage.format));
+    }
     entries.sort_by_key(|entry| entry.binding);
     ensure_unique_bindings(entries.iter().map(|entry| entry.binding))?;
     Ok(bind_groups.create_layout(
@@ -505,7 +603,7 @@ fn create_compute_bind_group(
     texture_store: &TextureStore,
     sampler_cache: &SamplerCache,
 ) -> Result<GpuBindGroupId, ComputeDispatchError> {
-    let mut entries = Vec::with_capacity(plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len());
+    let mut entries = Vec::with_capacity(plan.binding_count());
     for uniform in &plan.uniform_buffers {
         entries.push(CachedBindGroupEntry::Buffer {
             binding: uniform.binding,
@@ -518,11 +616,17 @@ fn create_compute_bind_group(
             handle: storage.buffer,
         });
     }
-    for texture in &plan.textures {
-        entries.push(CachedBindGroupEntry::TextureView {
-            binding: texture.binding,
-            handle: texture.texture,
-        });
+    for (binding, handle) in plan
+        .textures
+        .iter()
+        .map(|texture| (texture.binding, texture.texture))
+        .chain(
+            plan.storage_textures
+                .iter()
+                .map(|storage| (storage.binding, storage.texture)),
+        )
+    {
+        entries.push(CachedBindGroupEntry::TextureView { binding, handle });
     }
     entries.sort_by_key(|entry| match entry {
         CachedBindGroupEntry::Buffer { binding, .. }
@@ -566,7 +670,9 @@ fn ensure_unique_bindings(bindings: impl Iterator<Item = u32>) -> Result<(), Com
 pub struct GraphComputeOverrides<'a> {
     pub buffers: &'a [(String, &'a crate::api::Buffer)],
     pub textures: &'a [(String, &'a crate::api::TextureView)],
-    pub storage_textures: &'a [(String, &'a crate::api::TextureView, acacia_rhi::TextureFormat)],
+    /// The pass's texture writes, each named after its graph texture: a
+    /// write binds the storage texture binding of the same name.
+    pub storage_textures: &'a [(String, &'a crate::api::TextureView, RhiTextureFormat)],
     pub floats: &'a [(String, f32)],
     pub vectors: &'a [(String, [f32; 4])],
     pub matrices: &'a [(String, [[f32; 4]; 4])],
@@ -574,7 +680,9 @@ pub struct GraphComputeOverrides<'a> {
 
 /// Record a compute shader dispatch directly into an active render-graph
 /// [`crate::api::ComputePass`], resolving graph buffers, graph textures,
-/// pass globals, and fallback shader bindings.
+/// pass globals, and fallback shader bindings. Each storage texture binding
+/// takes the graph write of its name, else the render texture the shader's
+/// storage texture binding names.
 #[expect(
     clippy::too_many_arguments,
     reason = "bridges compute shader registry and active render-graph pass resources"
@@ -588,6 +696,7 @@ pub fn record_compute_dispatch_into_pass(
     buffer_store: &BufferStore,
     texture_store: &TextureStore,
     runtime_textures: Option<&RuntimeTextureRegistry>,
+    render_textures: Option<&RenderTextureRegistry>,
     shader_handle: ComputeShaderHandle,
     kernel_name: &str,
     groups: [u32; 3],
@@ -754,24 +863,40 @@ pub fn record_compute_dispatch_into_pass(
             count: None,
         });
     }
-    // Bind any declared storage textures on unbound active slots if the shader uses them.
+    // Resolve storage textures (graph write named after the binding -> RenderTextureRegistry).
     let mut resolved_storage_textures: Vec<(u32, &crate::api::TextureView)> = Vec::new();
-    let mut storage_tex_iter = overrides.storage_textures.iter();
-    for &binding in active_bindings {
-        let already_bound = layout_entries.iter().any(|e| e.binding == binding);
-        if !already_bound && let Some((_, view, format)) = storage_tex_iter.next() {
-            layout_entries.push(BindGroupLayoutEntry {
-                binding,
-                visibility: ShaderStages::COMPUTE,
-                ty: BindingType::StorageTexture {
-                    access: acacia_rhi::StorageTextureAccess::WriteOnly,
-                    format: *format,
-                    view_dimension: TextureViewDimension::D2,
-                },
-                count: None,
-            });
-            resolved_storage_textures.push((binding, *view));
-        }
+    for layout in entry
+        .storage_texture_layouts
+        .iter()
+        .filter(|layout| active_bindings.contains(&layout.binding))
+    {
+        let view = match overrides
+            .storage_textures
+            .iter()
+            .find(|(name, ..)| name == &layout.name)
+        {
+            Some(&(_, view, format)) => {
+                check_storage_format(layout, format)?;
+                view
+            }
+            None => {
+                let handle = storage_texture_binding(entry, layout)?;
+                let invalid = || ComputeDispatchError::InvalidStorageTextureHandle {
+                    name: layout.name.clone(),
+                };
+                let texture = render_textures
+                    .and_then(|textures| textures.get(handle))
+                    .ok_or_else(invalid)?;
+                check_storage_render_texture(layout, texture)?;
+                let color_texture = RenderTextureState::of(texture).color_texture.ok_or_else(invalid)?;
+                texture_store.view(color_texture).map_err(|_| invalid())?
+            }
+        };
+        layout_entries.push(storage_texture_layout_entry(
+            layout.binding,
+            texture_format_to_rhi(layout.format),
+        ));
+        resolved_storage_textures.push((layout.binding, view));
     }
 
     layout_entries.sort_by_key(|entry| entry.binding);

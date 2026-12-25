@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/emit/backends.rs` | Fixed naga options: `parse_and_validate`, `resolve_overrides`, `emit_msl`, `assign_msl_resource_slots`, `emit_spirv` |
 | `src/emit/vulkan_spirv.rs`, `src/emit/spirv/` | `legalize`: the SPIR-V rewrites Vulkan requires |
 | `package` | `build_shader_library`, `build_player_shader_library`, `compile_prepared_variant`, `shader_asset_for_variant`, `compiler_fingerprint`, `metal_toolchain_fingerprint`, `ShaderLibraryBuildError`, `BuiltProjectShader` |
-| `src/package/metadata.rs` | `prepare_variant`, `PreparedVariant`, `EntryMetadata`, `VariantPrepareError`: entry points and interface digest |
+| `src/package/metadata.rs` | `prepare_variant`, `PreparedVariant`, `EntryMetadata`, `VariantPrepareError`: entry points, interface digest and a project compute shader's reflected `ComputeShaderMetadata`, whose 2D storage textures must be write-only |
 | `src/package/ash.rs`, `src/package/metal.rs` | SPIR-V per variant; linked `.metallib`, `MetalEmitError`, and toolchain probe through `xcrun` |
 | `project` | `ProjectShaderSource`, `ProjectShaderError`, `preprocess_project_shader`, `compose_project_shader`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
 

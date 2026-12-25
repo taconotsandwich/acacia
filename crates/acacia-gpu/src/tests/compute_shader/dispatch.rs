@@ -107,6 +107,7 @@ fn execute_dispatch_binds_runtime_texture() {
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -155,6 +156,7 @@ fn execute_dispatch_binds_runtime_texture() {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -191,6 +193,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -242,6 +245,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -266,6 +270,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -317,6 +322,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -341,6 +347,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -386,6 +393,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -460,6 +468,7 @@ fn indirect_dispatch_reads_its_workgroup_counts_from_the_arguments_buffer() {
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -512,6 +521,7 @@ fn indirect_dispatch_reads_its_workgroup_counts_from_the_arguments_buffer() {
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
@@ -546,6 +556,7 @@ fn indirect_dispatch_of_a_destroyed_arguments_buffer_fails_and_keeps_the_rest_qu
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
     let mut runtime_textures = RuntimeTextureRegistry::new();
+    let mut render_textures = RenderTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -594,6 +605,7 @@ fn indirect_dispatch_of_a_destroyed_arguments_buffer_fails_and_keeps_the_rest_qu
         buffer_store: &mut buffer_store,
         texture_store: &mut texture_store,
         runtime_textures: &mut runtime_textures,
+        render_textures: &mut render_textures,
         sampler_cache: &sampler_cache,
         pipeline_cache: &mut pipeline_cache,
     };
