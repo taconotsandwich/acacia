@@ -219,12 +219,7 @@ field_value!(i64, read_i64, I64, |v| Value::Integer(*v));
 field_value!(u8, read_u8, U8, |v| Value::Integer(i64::from(*v)));
 field_value!(u16, read_u16, U16, |v| Value::Integer(i64::from(*v)));
 field_value!(u32, read_u32, U32, |v| Value::Integer(i64::from(*v)));
-// A u64 above i64::MAX cannot ride the Integer variant; its reader accepts a
-// decimal string for exactly that range, so the encoder emits one there.
-field_value!(u64, read_u64, U64, |v| match i64::try_from(*v) {
-    Ok(n) => Value::Integer(n),
-    Err(_) => Value::String(v.to_string()),
-});
+field_value!(u64, read_u64, U64, |v| Value::from_u64(*v));
 field_value!(f32, read_f32, F32, |v| Value::Float(f64::from(*v)));
 field_value!(f64, read_f64, F64, |v| Value::Float(*v));
 field_value!(char, read_char, Char, |v| Value::String(v.to_string()));

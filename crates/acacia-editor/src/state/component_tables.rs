@@ -107,6 +107,7 @@ fn descriptor_value_to_toml_inner(
         serde_json::Value::Number(value) => value
             .as_i64()
             .map(acacia_binary::Value::Integer)
+            .or_else(|| value.as_u64().map(acacia_binary::Value::from_u64))
             .or_else(|| value.as_f64().map(acacia_binary::Value::Float)),
         serde_json::Value::String(value) => Some(acacia_binary::Value::String(value.clone())),
         serde_json::Value::Array(values) => Some(acacia_binary::Value::Array(

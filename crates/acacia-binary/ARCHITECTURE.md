@@ -33,7 +33,9 @@ Package: none. Zone: runtime.
 
 ## Key types
 
-- `Value`: one node of the tree; the `as_*` accessors and `get` read it.
+- `Value`: one node of the tree; the `as_*` accessors and `get` read it,
+  and `from_u64`/`as_u64` share the exact full-range `u64` encoding
+  (`Integer` up to `i64::MAX`, decimal `String` above).
 - `BinaryError`: `Deserialize` for a short or malformed buffer,
   `Serialize` for a rejected value, `Length` for a length that does not
   fit its prefix.

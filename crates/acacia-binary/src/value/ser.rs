@@ -1,5 +1,4 @@
 use alloc::borrow::ToOwned;
-use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -95,9 +94,7 @@ impl Serializer for ValueSerializer {
     }
 
     fn serialize_u64(self, value: u64) -> Result<Self::Ok, Self::Error> {
-        let value = i64::try_from(value)
-            .map_err(|_| ValueError::message(format!("integer {value} exceeds the Acacia value range")))?;
-        self.serialize_i64(value)
+        Ok(Some(Value::from_u64(value)))
     }
 
     fn serialize_f32(self, value: f32) -> Result<Self::Ok, Self::Error> {

@@ -56,16 +56,7 @@ pub(crate) fn parse_component_field_value(
         FieldType::U8 => parse_integer_in(0..=i64::from(u8::MAX), value, component, field),
         FieldType::U16 => parse_integer_in(0..=i64::from(u16::MAX), value, component, field),
         FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
-        FieldType::U64 => {
-            let parsed = value
-                .trim()
-                .parse::<u64>()
-                .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
-            let signed = i64::try_from(parsed).map_err(|_| {
-                invalid_component_input(component, field, value, "value exceeds supported integer range")
-            })?;
-            Ok(acacia_binary::Value::Integer(signed))
-        }
+        FieldType::U64 => parse_u64(value, component, field),
         FieldType::F32 | FieldType::F64 => value
             .trim()
             .parse::<f64>()
@@ -127,6 +118,20 @@ pub(crate) fn parse_component_field_value(
         FieldType::Table { .. } | FieldType::Array { .. } | FieldType::Bytes | FieldType::Custom { .. } => Err(
             invalid_component_input(component, field, value, "this field type cannot be edited inline yet"),
         ),
+    }
+}
+
+fn parse_u64(value: &str, component: &str, field: &str) -> Result<acacia_binary::Value, EditorStateError> {
+    let trimmed = value.trim();
+    match trimmed.parse::<u64>() {
+        Ok(parsed) => Ok(acacia_binary::Value::from_u64(parsed)),
+        Err(_) if is_whole_number_text(trimmed) => Err(invalid_component_input(
+            component,
+            field,
+            value,
+            format!("expected a whole number from 0 to {}", u64::MAX),
+        )),
+        Err(err) => Err(invalid_component_input(component, field, value, err.to_string())),
     }
 }
 

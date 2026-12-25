@@ -96,6 +96,24 @@ impl FieldRange {
                     Value::Integer(value.clamp(low as i64, high as i64))
                 }
             }
+            Value::String(_) if self.whole && value.as_u64().is_some() => {
+                let parsed = value.as_u64().expect("checked above");
+                let (low, high) = (self.min.ceil(), self.max.floor());
+                if low > high {
+                    value
+                } else {
+                    let clamp_bound = |bound: f64| {
+                        if bound <= 0.0 {
+                            0
+                        } else if bound >= u64::MAX as f64 {
+                            u64::MAX
+                        } else {
+                            bound as u64
+                        }
+                    };
+                    Value::from_u64(parsed.clamp(clamp_bound(low), clamp_bound(high)))
+                }
+            }
             value => value,
         }
     }

@@ -25,9 +25,19 @@ pub(crate) fn raw_number_field(
     stored: Option<&acacia_binary::Value>,
     default: Option<&DescriptorValue>,
 ) -> String {
-    let default = default.and_then(|default| match default.0.as_i64() {
-        Some(number) => Some(acacia_binary::Value::Integer(number)),
-        None => default.0.as_f64().map(acacia_binary::Value::Float),
+    let default = default.and_then(|default| {
+        default
+            .0
+            .as_i64()
+            .map(acacia_binary::Value::Integer)
+            .or_else(|| default.0.as_u64().map(acacia_binary::Value::from_u64))
+            .or_else(|| default.0.as_f64().map(acacia_binary::Value::Float))
+            .or_else(|| {
+                default
+                    .0
+                    .as_str()
+                    .map(|text| acacia_binary::Value::String(text.to_string()))
+            })
     });
     stored
         .or(default.as_ref())
@@ -43,6 +53,7 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
     match (ty, value) {
         (FieldType::F32, Value::Float(number)) => (*number as f32).to_string(),
         (FieldType::F64, Value::Float(number)) => number.to_string(),
+        (FieldType::U64, value) => value.as_u64().map(|number| number.to_string()).unwrap_or_default(),
         (
             FieldType::F32
             | FieldType::F64
@@ -52,8 +63,7 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
             | FieldType::I64
             | FieldType::U8
             | FieldType::U16
-            | FieldType::U32
-            | FieldType::U64,
+            | FieldType::U32,
             Value::Integer(number),
         ) => number.to_string(),
         _ => String::new(),

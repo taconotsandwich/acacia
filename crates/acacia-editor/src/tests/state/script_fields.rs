@@ -558,3 +558,90 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     assert_eq!(table.get("Enabled"), Some(&acacia_binary::Value::Boolean(true)));
     assert_eq!(table.get("Hidden"), None);
 }
+
+#[test]
+fn u64_fields_are_exact_across_their_whole_range_in_scripts_and_components() {
+    let above_i64 = (i64::MAX as u64 + 1).to_string();
+    let max_u64 = u64::MAX.to_string();
+
+    let mut script_seed = acacia_api_desc::field_descriptor!("Seed", "Seed", FieldType::U64);
+    script_seed.default_value = Some(DescriptorValue::new(serde_json::json!(u64::MAX)));
+    let mut ranged = acacia_api_desc::field_descriptor!("Capped", "Capped", FieldType::U64);
+    ranged.attributes.push(acacia_api_desc::FieldAttribute {
+        name: "Range".to_string(),
+        arguments: serde_json::json!({ "min": 0.0, "max": 100.0 }),
+    });
+    let (mut state, node_id) = world_with_field_script("Game.Seeder", vec![script_seed, ranged]);
+
+    let mut comp_desc = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.U64Comp").unwrap(),
+        "U64Comp",
+        "U64 Comp",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    let mut comp_seed = acacia_api_desc::field_descriptor!("Seed", "Seed", FieldType::U64);
+    comp_seed.default_value = Some(DescriptorValue::new(serde_json::json!(max_u64)));
+    comp_desc.fields.push(comp_seed);
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(comp_desc);
+    state.set_component_manifest(manifest);
+
+    state.attach_script_to_node(&node_id, "Game.Seeder").unwrap();
+    state.attach_component_to_node(&node_id, "U64Comp").unwrap();
+    state.select_node(&node_id);
+
+    let snapshot = state.snapshot();
+    let seed_row = snapshot
+        .inspector_sections
+        .iter()
+        .flat_map(|section| &section.fields)
+        .find(|field| field.component == "Game.Seeder" && field.field_key == "Seed")
+        .expect("script Seed row");
+    assert_eq!(seed_row.value, max_u64);
+    assert_eq!(seed_row.raw_value, max_u64);
+
+    let comp_row = snapshot
+        .inspector_sections
+        .iter()
+        .flat_map(|section| &section.fields)
+        .find(|field| field.component == "U64Comp" && field.field_key == "Seed")
+        .expect("component Seed row");
+    assert_eq!(comp_row.value, max_u64);
+    assert_eq!(comp_row.raw_value, max_u64);
+
+    state
+        .set_selected_node_script_field("Game.Seeder", "Seed", &above_i64)
+        .unwrap();
+    state
+        .set_selected_node_script_field("Game.Seeder", "Capped", &max_u64)
+        .unwrap();
+    state
+        .set_selected_node_component_field("U64Comp", "Seed", &above_i64)
+        .unwrap();
+
+    for bad in ["-1", "18446744073709551616"] {
+        let err = state
+            .set_selected_node_script_field("Game.Seeder", "Seed", bad)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("from 0 to 18446744073709551615"), "{bad}: {err}");
+    }
+
+    let node_file = state.to_node_file().unwrap();
+    let toml = acacia_node::save::to_toml_string(&node_file).unwrap();
+    let parsed = acacia_node::parse_node_file(&toml).unwrap();
+    assert_eq!(
+        parsed.nodes[0].scripts["Game.Seeder"]["Seed"],
+        acacia_binary::Value::String(above_i64.clone())
+    );
+    assert_eq!(
+        parsed.nodes[0].scripts["Game.Seeder"]["Capped"],
+        acacia_binary::Value::Integer(100)
+    );
+    assert_eq!(
+        parsed.nodes[0].components["U64Comp"]["Seed"],
+        acacia_binary::Value::String(above_i64)
+    );
+}

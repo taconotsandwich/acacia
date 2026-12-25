@@ -136,6 +136,28 @@ impl Value {
         }
     }
 
+    /// Encode a `u64` in the value tree: values up to `i64::MAX` use
+    /// [`Self::Integer`], and values above `i64::MAX` use their exact decimal
+    /// [`Self::String`].
+    #[must_use]
+    pub fn from_u64(value: u64) -> Self {
+        match i64::try_from(value) {
+            Ok(value) => Self::Integer(value),
+            Err(_) => Self::String(value.to_string()),
+        }
+    }
+
+    /// Decode a `u64` written by [`Self::from_u64`], accepting non-negative
+    /// integers and ASCII-trimmed decimal strings.
+    #[must_use]
+    pub fn as_u64(&self) -> Option<u64> {
+        match self {
+            Self::Integer(value) => u64::try_from(*value).ok(),
+            Self::String(value) => value.trim_ascii().parse::<u64>().ok(),
+            _ => None,
+        }
+    }
+
     #[must_use]
     pub const fn as_float(&self) -> Option<f64> {
         match self {

@@ -331,6 +331,75 @@ fn narrow_integer_descriptor_fields_keep_their_exact_widths() {
     }
 }
 
+#[test]
+fn u64_component_fields_round_trip_above_i64_max() {
+    #[derive(Debug, Clone, PartialEq, crate::NodeComponent, acacia_ecs::Component)]
+    #[node_component(key = "acacia.test.U64Derived", category = Core)]
+    struct U64Derived {
+        #[node_component(rename = "Seed", default = u64::MAX)]
+        seed: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+    struct U64Serde {
+        seed: u64,
+    }
+    impl Default for U64Serde {
+        fn default() -> Self {
+            Self { seed: u64::MAX }
+        }
+    }
+
+    for sample in [0_u64, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX] {
+        let encoded = sample.encode_field();
+        if let Ok(signed) = i64::try_from(sample) {
+            assert_eq!(encoded, acacia_binary::Value::Integer(signed));
+        } else {
+            assert_eq!(encoded, acacia_binary::Value::String(sample.to_string()));
+        }
+        assert_eq!(u64::decode_field("U64Derived", "Seed", &encoded).unwrap(), sample);
+
+        let derived = U64Derived { seed: sample };
+        assert_eq!(
+            U64Derived::decode_component(&derived.encode_component()).unwrap(),
+            derived
+        );
+
+        let mut descriptor = desc::component_descriptor!(
+            desc::DescriptorKey::new("acacia.test.U64Serde").unwrap(),
+            "U64Serde",
+            "U64 Serde",
+            desc::ComponentCategory::Core,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Any,
+        );
+        descriptor
+            .fields
+            .push(desc::field_descriptor!("seed", "Seed", desc::FieldType::U64));
+        let serde_reg = NodeComponentDescriptor::serde_with_default::<U64Serde>("U64Serde", descriptor);
+        let mut world = World::new();
+        world.register_component::<U64Serde>("U64Serde");
+        let entity = world.spawn();
+        world.add_component(entity, U64Serde { seed: sample });
+        let serialized = (serde_reg.serialize_fn.as_ref().unwrap())(&world, entity)
+            .unwrap()
+            .unwrap();
+        let target = world.spawn();
+        (serde_reg.deserialize_fn)(&mut world, target, &serialized).unwrap();
+        assert_eq!(world.get_component::<U64Serde>(target).unwrap().seed, sample);
+    }
+
+    assert!(u64::decode_field("U64Derived", "Seed", &acacia_binary::Value::Integer(-1)).is_err());
+    assert!(
+        u64::decode_field(
+            "U64Derived",
+            "Seed",
+            &acacia_binary::Value::String("18446744073709551616".to_string())
+        )
+        .is_err()
+    );
+}
+
 struct ProbeAsset;
 
 impl acacia_core::Resource for ProbeAsset {}
