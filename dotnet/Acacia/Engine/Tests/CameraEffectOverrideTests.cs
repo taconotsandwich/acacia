@@ -13,12 +13,6 @@ public sealed class CameraEffectOverrideTests
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
-            using (var renderBatch = ZoneOverrideRegistry.BeginRegistration("acacia-rendering3d-test"))
-            {
-                using var c = renderBatch.Register<ContactShadowOverride>();
-                renderBatch.Commit();
-            }
-
             using var bloom = ZoneOverrideRegistry.Register<BloomOverride>();
             using var grading = ZoneOverrideRegistry.Register<ColorGradingOverride>();
             using var tonemap = ZoneOverrideRegistry.Register<TonemapOverride>();

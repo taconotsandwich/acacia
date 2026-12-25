@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 // A harness binds its scripts as the play session's owned handles, which the play mode
 // tests count across the process, so it runs with no other test beside it.
 [Collection(ScriptPacketDataPlaneCollection.Name)]
-public sealed class ScriptHarnessTests
+public sealed partial class ScriptHarnessTests
 {
     private const ushort AwakeBit = 1 << 0;
     private const ushort StartBit = 1 << 1;

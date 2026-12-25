@@ -5,33 +5,23 @@ use crate::{PlayerGraphics, RuntimeConfig};
 use super::{base, render};
 
 pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
+    base::add_platform_plugins_before_gpu(app, config);
+    add_platform_plugins_from_gpu(app, config, graphics);
+}
+
+/// The player's graphics device and every plugin that follows it.
+pub(crate) fn add_platform_plugins_from_gpu(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
+    if !add_gpu_plugin(app, config, graphics) {
+        return;
+    }
+    base::install_video_backends(app, config);
     #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
     if config.is_2d_only() {
-        add_2d_only_platform_plugins(app, config, graphics);
+        render::add_post_plugins(app, config);
+        super::packages::apply_runtime_config(app, config);
+        super::tail::add_2d_tail_plugins(app, config);
         return;
     }
-
-    add_standard_platform_plugins(app, config, graphics);
-}
-
-#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
-fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
-    base::add_platform_plugins_before_gpu(app, config);
-    if !add_gpu_plugin(app, config, graphics) {
-        return;
-    }
-    base::install_video_backends(app, config);
-    render::add_post_plugins(app, config);
-    super::packages::apply_runtime_config(app, config);
-    super::tail::add_2d_tail_plugins(app, config);
-}
-
-fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
-    base::add_platform_plugins_before_gpu(app, config);
-    if !add_gpu_plugin(app, config, graphics) {
-        return;
-    }
-    base::install_video_backends(app, config);
     render::add_platform_plugins_after_gpu(app, config);
 }
 
