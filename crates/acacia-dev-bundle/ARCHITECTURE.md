@@ -134,10 +134,10 @@ Package: none. Zone: dev.
   `tarball_has_versioned_dir_real_exec_files_and_no_symlinks` by exact name.
 - `tests/integration/installed_engine.rs` (Unix, ignored; run by
   `release.installed-engine-isolation` by exact name): exports the checkout
-  without `.git`, dev-installs a CLI-only bundle of its C#, Rust, audio and
-  input packages into a read-only prefix, deletes the export, and has the
-  installed CLI, in a cleared environment without `pkg-config`, build a C# and a
-  native-plugin sample for client and server. The payload must stay as it was,
+  without `.git`, dev-installs a CLI-only bundle of its C#, Rust, 3D animation,
+  audio and input packages into a read-only prefix, deletes the export, and has the
+  installed CLI, in a cleared environment without `pkg-config` or CMake, build a C# and
+  a native-plugin sample for client and server. The payload must stay as it was,
   the user's cache get no SDK, and nothing appear outside ACACIA_HOME,
   CARGO_HOME, rustup home, temporary directory and projects.
 

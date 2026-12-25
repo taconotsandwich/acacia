@@ -30,8 +30,9 @@ use acacia_project::{
 };
 
 /// The engine packages the two samples enable, and so the bundle's. Audio and
-/// input link the operating system's sound and device libraries.
-const SAMPLE_PACKAGES: &str = "acacia-audio,acacia-input,acacia-script-cs,acacia-script-rs";
+/// input link the operating system's sound and device libraries, and 3D
+/// animation compiles the C++ sources the bundle ships.
+const SAMPLE_PACKAGES: &str = "acacia-animation3d,acacia-audio,acacia-input,acacia-script-cs,acacia-script-rs";
 const SLOT: &str = "isolation";
 
 #[test]
@@ -64,7 +65,7 @@ fn an_installed_engine_builds_samples_without_a_checkout_or_stray_writes() {
         &csharp,
         "csharp",
         PackageScaffoldOptions {
-            engine_packages: ["acacia-audio", "acacia-input", "acacia-script-cs"]
+            engine_packages: ["acacia-animation3d", "acacia-audio", "acacia-input", "acacia-script-cs"]
                 .map(str::to_string)
                 .to_vec(),
             skip_git_init: true,
@@ -193,9 +194,9 @@ impl User {
     /// toolchain this test was built with, never a rustup proxy, and the
     /// system's tools. The sandbox may lie below a directory whose cargo
     /// configuration names a compiler wrapper; an empty `RUSTC_WRAPPER`
-    /// keeps every compile in that toolchain. `PKG_CONFIG` names no program,
-    /// so a build that needs a development package fails here as it does for
-    /// a user who has none.
+    /// keeps every compile in that toolchain. `PKG_CONFIG` and `CMAKE` name no
+    /// program, so a build that needs a development package or CMake fails
+    /// here as it does for a user who has none.
     fn command(&self, program: &Path) -> Command {
         let cargo = PathBuf::from(env::var_os("CARGO").expect("cargo names itself in CARGO for the tests it runs"));
         let toolchain = cargo.parent().expect("cargo lives in its toolchain's bin directory");
@@ -217,7 +218,8 @@ impl User {
             .env("RUSTUP_HOME", self.root.join("rustup"))
             .env("TMPDIR", self.root.join("tmp"))
             .env("RUSTC_WRAPPER", "")
-            .env("PKG_CONFIG", self.root.join("no-pkg-config"));
+            .env("PKG_CONFIG", self.root.join("no-pkg-config"))
+            .env("CMAKE", self.root.join("no-cmake"));
         command
     }
 }
