@@ -93,7 +93,8 @@ impl MaterialOverrides {
         )
     }
 
-    /// Draw `value` for the vec4 property `key` of `renderer`'s material.
+    /// Draw `value` for the vec4 property `key` of `renderer`'s material. The
+    /// shader reads it as it is.
     pub fn set_vec4(
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
@@ -109,7 +110,8 @@ impl MaterialOverrides {
         )
     }
 
-    /// Draw `value` for the color property `key` of `renderer`'s material.
+    /// Draw `value`, in sRGB, for the color property `key` of `renderer`'s
+    /// material. The shader reads it as linear light.
     pub fn set_color(
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,

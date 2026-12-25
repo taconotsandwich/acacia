@@ -165,7 +165,8 @@ impl AuthoredMaterialGpuStore {
         }
 
         self.destroy_material(material_id, buffers, bind_groups);
-        let uniform_bytes = bytemuck::cast_slice(asset.instance.uniform_words.as_slice());
+        let uniform_words = asset.shader.linear_uniform_words(&asset.instance.uniform_words);
+        let uniform_bytes = bytemuck::cast_slice(uniform_words.as_slice());
         if uniform_bytes.len() != asset.shader.uniform_size as usize {
             return Err(format!(
                 "material uniform payload is {} bytes, shader requires {}",

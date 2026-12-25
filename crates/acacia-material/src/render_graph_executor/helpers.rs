@@ -511,7 +511,7 @@ pub(super) fn create_single_texture_bg(
 
 /// The group of `asset` with the pass globals, the blit source and the tint
 /// over its values: those of `object` for a renderer that draws its own
-/// overrides, the material's otherwise.
+/// overrides, the material's otherwise. Globals and the tint are linear.
 #[expect(
     clippy::too_many_arguments,
     reason = "authored material bind group override resolves shader properties, globals, and optional blit source"
@@ -538,9 +538,8 @@ pub(super) fn resolve_authored_bind_group(
     let fallback_view = res.textures.view(defaults.white_texture).ok()?;
     let fallback_sampler = res.samplers.get(defaults.material_sampler).ok()?;
 
-    let mut uniform_words = object
-        .map_or(asset.instance.uniform_words.as_slice(), |object| object.words)
-        .to_vec();
+    let words = object.map_or(asset.instance.uniform_words.as_slice(), |object| object.words);
+    let mut uniform_words = asset.shader.linear_uniform_words(words);
     patch_authored_uniforms(&asset.shader.properties, &mut uniform_words, globals, blit_tint);
 
     let uniform_buffer = if asset.shader.uniform_size > 0 {

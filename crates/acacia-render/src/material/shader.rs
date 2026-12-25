@@ -1,3 +1,4 @@
+use acacia_core::color::srgb_to_linear;
 use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, FrontFace, Resource, TextureColorSpace};
 use acacia_rhi::ShaderStages;
 use acacia_shader::Shader;
@@ -82,6 +83,8 @@ pub enum MaterialPropertyKind {
     Vec2 = 1,
     Vec3 = 2,
     Vec4 = 3,
+    /// An sRGB color. The shader reads its red, green and blue as linear
+    /// light and its alpha as it is; numbers and vectors reach it as they are.
     Color = 4,
     Int = 5,
     #[serde(rename = "uint")]
@@ -338,6 +341,26 @@ pub struct MaterialShader {
     pub properties: Vec<MaterialProperty>,
     pub samplers: Vec<MaterialSampler>,
     pub passes: Vec<MaterialPass>,
+}
+
+impl MaterialShader {
+    /// The words a uniform buffer holds for `words`, the values of this
+    /// shader's properties: the red, green and blue of every sRGB color as
+    /// linear light, and every other word as it is.
+    pub fn linear_uniform_words(&self, words: &[u32]) -> Vec<u32> {
+        let mut linear = words.to_vec();
+        for property in &self.properties {
+            let offset = (property.offset / 4) as usize;
+            if property.kind == MaterialPropertyKind::Color
+                && let Some(channels) = linear.get_mut(offset..offset + 3)
+            {
+                for channel in channels {
+                    *channel = srgb_to_linear(f32::from_bits(*channel)).to_bits();
+                }
+            }
+        }
+        linear
+    }
 }
 
 impl Resource for MaterialShader {}

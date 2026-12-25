@@ -1,4 +1,5 @@
-use acacia_core::Color;
+use acacia_core::{AssetRef, Color};
+use acacia_rhi::ShaderStages;
 use acacia_value::Value;
 
 use super::*;
@@ -130,5 +131,45 @@ fn texture_default_value_is_nil_and_other_kinds_use_shape_defaults() {
         MaterialPropertyKind::Bool,
     ] {
         assert_eq!(kind.default_value(), Value::default_for(kind.shape()));
+    }
+}
+
+#[test]
+fn only_the_colors_of_a_shader_become_linear_light() {
+    let zero = Value::from_f32(0.0);
+    let shader = MaterialShader {
+        shader: AssetRef::new(acacia_core::AssetId::new()),
+        abi_digest: [0; 32],
+        interface_digest: [0; 32],
+        descriptor_digest: [0; 32],
+        uniform_size: 48,
+        uniform_visibility: ShaderStages::FRAGMENT,
+        properties: vec![
+            MaterialProperty::uniform("offset", MaterialPropertyKind::Vec4, 0, zero.clone()),
+            MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 16, zero.clone()),
+            MaterialProperty::uniform("gain", MaterialPropertyKind::Float, 32, zero.clone()),
+            // A descriptor from outside the buffer changes nothing.
+            MaterialProperty::uniform("beyond", MaterialPropertyKind::Color, 40, zero),
+        ],
+        samplers: Vec::new(),
+        passes: Vec::new(),
+    };
+    let half = Color::new(1.0, 0.5, 2.0, 0.5);
+    let words = |tint: Color| {
+        let vector = [0.5; 4];
+        let gain = [0.5; 4];
+        [vector, [tint.r, tint.g, tint.b, tint.a], gain]
+            .concat()
+            .into_iter()
+            .map(f32::to_bits)
+            .collect::<Vec<u32>>()
+    };
+    let light = half.to_linear();
+    assert_eq!(
+        shader.linear_uniform_words(&words(half)),
+        words(Color::new(light.x, light.y, light.z, 0.5))
+    );
+    for exact in [Color::WHITE, Color::BLACK] {
+        assert_eq!(shader.linear_uniform_words(&words(exact)), words(exact));
     }
 }

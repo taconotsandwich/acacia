@@ -21,8 +21,8 @@ use acacia_render::material::{
     MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader, MaterialTextureBinding,
 };
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph, RenderGraphContext, RenderPassEvent,
-    RendererListDesc,
+    AcaciaRenderFeature, AcaciaRenderer, BlitDesc, FrameTarget, GraphTextureDesc, RenderGraph, RenderGraphContext,
+    RenderPassEvent, RendererListDesc,
 };
 use acacia_render3d::engine::{
     MaterialBindingLayouts, MaterialOverrideValue, apply_clear_all, apply_set, check_set_texture, check_set_uniform,
@@ -57,7 +57,11 @@ const LEFT_EDGES: [f32; 3] = [4.0, 24.0, 44.0];
 /// The tag of a pass that only a project's own render graph draws.
 const CUSTOM_TAG: &str = "test_custom";
 
-/// A surface that multiplies its tint and gain with one texel of its texture.
+/// The pass of [`tinted_material`] that shades a blit.
+const BLIT_PASS: u32 = 1;
+
+/// A surface that multiplies its tint and gain with one texel of its texture,
+/// over a mesh or over the whole target.
 const TINTED_SURFACE: ShaderVariantSet = ShaderVariantSet {
     name: "test_tinted_authored_surface",
     root_path: "shaders/tests/tinted_authored.wgsl",
@@ -81,6 +85,13 @@ fn vs_main(
 ) -> @builtin(position) vec4<f32> {
     let model = instances[instance_index].model_matrix;
     return camera.view_proj * (model * vec4<f32>(position, 1.0));
+}
+
+@vertex
+fn vs_blit(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index & 2u) * 2 - 1);
+    return vec4<f32>(x, y, 0.0, 1.0);
 }
 
 @fragment
@@ -436,9 +447,52 @@ impl AcaciaRenderFeature for CustomPass {
 
 impl acacia_render::engine::NativeRenderFeature for CustomPass {}
 
-/// A material over [`TINTED_SURFACE`] drawn in the pass `tag`, with a blue
-/// tint, `gain` in every channel and no texture.
-fn tinted_material(tag: MaterialPassTag, gain: f32) -> AuthoredMaterialAsset {
+/// Blits a white texture over the scene, times `tint` and in `material`.
+struct TintedBlit {
+    tint: Color,
+    material: AssetId,
+    pass_index: u32,
+}
+
+impl AcaciaRenderFeature for TintedBlit {
+    fn id(&self) -> &'static str {
+        "test::tinted_blit"
+    }
+
+    fn name(&self) -> &str {
+        "Tinted blit"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, _: &RenderGraphContext<'_>) {
+        let color = graph.camera_color().unwrap();
+        let white = graph
+            .create_texture(GraphTextureDesc::new("test_white", TextureFormat::Rgba16Float))
+            .unwrap();
+        graph
+            .add_raster_pass("white", |pass| pass.write_color_cleared(white, Color::WHITE))
+            .unwrap();
+        graph
+            .add_raster_pass("tinted_blit", |pass| {
+                pass.blit(
+                    BlitDesc::new(white, color)
+                        .with_tint(self.tint)
+                        .with_material(self.material)
+                        .with_pass_index(self.pass_index),
+                )
+            })
+            .unwrap();
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for TintedBlit {}
+
+/// A material over [`TINTED_SURFACE`] drawn in the pass `tag`, with `tint`,
+/// `gain` in every channel and no texture. Its second pass is [`BLIT_PASS`].
+fn tinted_material(tag: MaterialPassTag, tint: [f32; 4], gain: f32) -> AuthoredMaterialAsset {
     let id = AssetId::new();
     let map = MaterialTextureBinding {
         binding: 1,
@@ -465,23 +519,28 @@ fn tinted_material(tag: MaterialPassTag, gain: f32) -> AuthoredMaterialAsset {
             visibility: map.visibility,
             state: Default::default(),
         }],
-        passes: vec![MaterialPass {
-            name: "tinted".to_string(),
+        passes: [
+            ("tinted", tag, "vs_main"),
+            ("blit", MaterialPassTag::new("test_blit"), "vs_blit"),
+        ]
+        .map(|(name, tag, vertex_entry)| MaterialPass {
+            name: name.to_string(),
             tag,
-            vertex_entry: "vs_main".to_string(),
+            vertex_entry: vertex_entry.to_string(),
             fragment_entry: Some("fs_main".to_string()),
             cull: MaterialCullMode::Back,
             front_face: FrontFace::Ccw,
             depth_compare: CompareFunction::LessEqual,
             depth_write: true,
             blend: MaterialBlendMode::Opaque,
-        }],
+        })
+        .to_vec(),
     };
     let instance = MaterialInstance {
         shader: AssetRef::new(id),
         shader_descriptor_digest: shader.descriptor_digest,
         value_digest: [6; 32],
-        uniform_words: [BLUE, [gain; 4]].concat().into_iter().map(f32::to_bits).collect(),
+        uniform_words: [tint, [gain; 4]].concat().into_iter().map(f32::to_bits).collect(),
         textures: vec![MaterialInstanceTexture {
             name: "map".to_string(),
             binding: map.binding,
@@ -499,14 +558,20 @@ fn tinted_material(tag: MaterialPassTag, gain: f32) -> AuthoredMaterialAsset {
     )
 }
 
-/// Draw three cubes in `material`: the first as the material is, the second
-/// with its tint overridden, the third with its tint and its texture.
-fn draw_project_overrides(scene: &mut Scene<'_>, material: AuthoredMaterialAsset, case: &str) {
+/// Add a project `material` to the scene.
+fn insert_project_material(scene: &mut Scene<'_>, material: AuthoredMaterialAsset) -> MaterialId {
     let world = &mut scene.app.world;
     // With a server the material sync keeps only the materials it catalogs.
     world.remove_resource::<acacia_loader::AssetServer>();
     let id = MaterialId(AssetId::new());
     world.resource_mut::<AuthoredMaterialStore>().insert(id, material);
+    id
+}
+
+/// Draw three cubes in `material`: the first as the material is, the second
+/// with its tint overridden, the third with its tint and its texture.
+fn draw_project_overrides(scene: &mut Scene<'_>, material: AuthoredMaterialAsset, case: &str) {
+    let id = insert_project_material(scene, material);
     let cubes = scene.cubes(UnlitMaterial::default());
     for cube in cubes {
         let world = &mut scene.app.world;
@@ -528,7 +593,11 @@ fn objects_that_share_a_project_material_draw_their_own_overrides() {
         return;
     };
     let mut scene = Scene::new(&gpu);
-    draw_project_overrides(&mut scene, tinted_material(MaterialPassTag::OPAQUE, 1.0), "opaque");
+    draw_project_overrides(
+        &mut scene,
+        tinted_material(MaterialPassTag::OPAQUE, BLUE, 1.0),
+        "opaque",
+    );
 }
 
 #[test]
@@ -541,7 +610,80 @@ fn a_projects_own_pass_draws_each_objects_overrides_under_its_pass_globals() {
         let mut scene = Scene::new(&gpu);
         let pass = Box::new(CustomPass { gain: pass_gain });
         scene.app.world.resource_mut::<AcaciaRenderer>().add_feature(pass);
-        let material = tinted_material(MaterialPassTag::new(CUSTOM_TAG), material_gain);
+        let material = tinted_material(MaterialPassTag::new(CUSTOM_TAG), BLUE, material_gain);
         draw_project_overrides(&mut scene, material, &format!("pass gain {pass_gain:?}"));
     }
+}
+
+#[test]
+fn a_project_shader_and_an_engine_material_of_one_color_draw_alike() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let tint = color(TINT);
+    let channels = [tint.r, tint.g, tint.b, tint.a];
+    // Drawn as an opaque, in the project's own pass, and there under a pass
+    // global, a plain vector that reaches the shader as it is.
+    let custom = MaterialPassTag::new(CUSTOM_TAG);
+    for (tag, material_gain, pass_gain) in [
+        (MaterialPassTag::OPAQUE, 1.0, None),
+        (custom.clone(), 1.0, None),
+        (custom, 0.0, Some(Vec4::ONE)),
+    ] {
+        let case = format!("{tag:?}, pass gain {pass_gain:?}");
+        let mut scene = Scene::new(&gpu);
+        let pass = Box::new(CustomPass { gain: pass_gain });
+        scene.app.world.resource_mut::<AcaciaRenderer>().add_feature(pass);
+        let cubes = scene.cubes(UnlitMaterial::default().with_base_color(tint));
+        for (cube, own) in [(cubes[1], channels), (cubes[2], [1.0; 4])] {
+            let material = tinted_material(tag.clone(), own, material_gain);
+            let id = insert_project_material(&mut scene, material);
+            let world = &mut scene.app.world;
+            world.get_component_mut::<MeshRenderer>(cube).unwrap().set_material(id);
+        }
+        scene.set_color(cubes[2], MaterialPropertyKey::new("tint"), channels);
+        let [engine, own, overridden] = scene.shown();
+        assert_eq!(own, engine, "{case}: the material's own color");
+        assert_eq!(overridden, engine, "{case}: an object's override");
+    }
+}
+
+#[test]
+fn a_blit_tint_is_the_same_linear_factor_in_every_material() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let tint = color(TINT);
+    let channels = [tint.r, tint.g, tint.b, tint.a];
+    let mut scene = Scene::new(&gpu);
+    scene.cubes(UnlitMaterial::default().with_base_color(tint));
+    let in_the_color = scene.shown()[0];
+    let mut scene = Scene::new(&gpu);
+    scene.cubes(UnlitMaterial::default().with_base_color(Color::from_linear(Vec4::from_array(channels))));
+    let in_the_linear_factor = scene.shown()[0];
+    assert_ne!(in_the_color, in_the_linear_factor);
+
+    let blit = |base: [f32; 4], tint: Color, project: bool| {
+        let mut scene = Scene::new(&gpu);
+        let (material, pass_index) = if project {
+            let material = tinted_material(MaterialPassTag::OPAQUE, base, 1.0);
+            (insert_project_material(&mut scene, material), BLIT_PASS)
+        } else {
+            let id = MaterialId(AssetId::new());
+            let [r, g, b, a] = base;
+            let material = UnlitMaterial::default().with_base_color(Color::new(r, g, b, a));
+            scene.app.world.resource_mut::<MaterialStore>().insert(id, material);
+            (id, 0)
+        };
+        let blit = Box::new(TintedBlit {
+            tint,
+            material: material.0,
+            pass_index,
+        });
+        scene.app.world.resource_mut::<AcaciaRenderer>().add_feature(blit);
+        scene.shown()[0]
+    };
+    assert_eq!(blit([1.0; 4], tint, false), in_the_linear_factor, "an Unlit material");
+    assert_eq!(blit([1.0; 4], tint, true), in_the_linear_factor, "a project material");
+    assert_eq!(blit(channels, Color::WHITE, false), in_the_color, "an Unlit color");
 }
