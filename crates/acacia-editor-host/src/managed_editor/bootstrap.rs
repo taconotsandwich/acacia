@@ -59,16 +59,17 @@ pub(super) fn coreclr_startup_declarations(
     window_state: Option<&super::EditorWindowStateLocation>,
     engine_packages: &[String],
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    before_stop: &dyn Fn(),
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(extra_plugin_assembly);
     paths.state = window_state.cloned();
     paths.engine_packages = engine_packages.to_vec();
-    coreclr_declarations(&paths, validate, after_stop)
+    coreclr_declarations(&paths, validate, before_stop, after_stop)
 }
 
 pub(super) fn coreclr_builtin_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()), &|| {
+    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()), &|| {}, &|| {
         Ok(NativeLibraries::new())
     })
 }
@@ -76,6 +77,7 @@ pub(super) fn coreclr_builtin_declarations() -> Result<ManagedEditorDeclarations
 pub(super) fn coreclr_declarations(
     plugin_paths: &EditorPluginPaths,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    before_stop: &dyn Fn(),
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE.lock().unwrap_or_else(|error| error.into_inner());
@@ -121,6 +123,7 @@ pub(super) fn coreclr_declarations(
         // commit or free below.
         let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
         validate(&candidate)?;
+        before_stop();
         let code = stop();
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {

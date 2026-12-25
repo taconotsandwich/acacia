@@ -143,6 +143,7 @@ impl DeclarationProducer for FixedJsonProducer {
         _window_state: Option<&super::EditorWindowStateLocation>,
         _engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+        _before_stop: &dyn Fn(),
         _after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let declarations = parse_declarations(self.0)?;

@@ -408,6 +408,7 @@ public static class Zeta
             engine_packages: Vec::new(),
         },
         &|_| Ok(()),
+        &|| {},
         &|| Ok(Default::default()),
     )
     .unwrap();
@@ -465,6 +466,7 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
             _: Option<&EditorWindowStateLocation>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn(),
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations {
@@ -501,6 +503,7 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
         None,
         None,
         &linked,
+        &|| {},
         &|| {
             retired.set(retired.get() + 1);
             Ok(())
@@ -547,6 +550,7 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
             _: Option<&EditorWindowStateLocation>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn(),
             after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations::default();

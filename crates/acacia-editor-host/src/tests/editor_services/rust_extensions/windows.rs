@@ -109,6 +109,7 @@ fn package_editor_windows_follow_mounts_prompts_events_intervals_and_reload_in_m
             None,
             None,
             &fixture.linked(&services),
+            &|| services.retire_asset_previews(),
             &|| services.retire_rust_editor_for_reload(),
             &crate::managed_editor::NativeLibraries::new,
         );

@@ -65,6 +65,7 @@ pub fn load_project_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
+    before_stop: &dyn Fn(),
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
     replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
@@ -101,6 +102,7 @@ pub fn load_project_startup_declarations(
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
                     Ok(())
                 },
+                before_stop,
                 &retire_and_replace,
             )?,
             ExtensionProvider::CoreClr,
@@ -109,6 +111,9 @@ pub fn load_project_startup_declarations(
     };
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
+    if !retired.get() {
+        before_stop();
+    }
     retire_and_replace()?;
     Ok(declarations)
 }
@@ -212,6 +217,7 @@ pub fn load_project_editor_declarations(
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
+    before_stop: &dyn Fn(),
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
     replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
@@ -228,6 +234,7 @@ pub fn load_project_editor_declarations(
         assembly.as_deref(),
         user_paths,
         linked,
+        before_stop,
         retire_rust,
         replace_native_plugins,
     )

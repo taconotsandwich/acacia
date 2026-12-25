@@ -180,6 +180,7 @@ impl Fixture {
             None,
             None,
             &linked,
+            &|| self.services.retire_asset_previews(),
             &|| self.services.retire_rust_editor_for_reload(),
             &crate::managed_editor::NativeLibraries::new,
         )
@@ -422,6 +423,7 @@ fn a_project_without_providers_never_reaches_extension_code() {
             None,
             None,
             &linked,
+            &|| fixture.services.retire_asset_previews(),
             &|| fixture.services.retire_rust_editor_for_reload(),
             &crate::managed_editor::NativeLibraries::new,
         )

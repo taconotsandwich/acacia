@@ -93,6 +93,7 @@ fn install(services: &Rc<EditorServices>, project: &std::path::Path, linked: &[&
         None,
         None,
         &linked,
+        &|| services.retire_asset_previews(),
         &|| services.retire_rust_editor_for_reload(),
         &crate::managed_editor::NativeLibraries::new,
     )

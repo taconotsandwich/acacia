@@ -119,6 +119,7 @@ impl EditorServices {
                 None,
                 user_paths.as_ref(),
                 &linked,
+                &|| self.retire_asset_previews(),
                 &|| self.retire_rust_editor_for_reload(),
                 &|| self.replace_native_plugins(),
             ),
@@ -202,6 +203,7 @@ impl EditorServices {
             assembly,
             user_paths.as_ref(),
             &linked,
+            &|| self.retire_asset_previews(),
             &|| {
                 managed_stopped.set(true);
                 self.retire_rust_editor_for_reload()

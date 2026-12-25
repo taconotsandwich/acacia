@@ -72,6 +72,7 @@ fn editor_csharp_imports_the_plugins_running_for_it() {
             Some(&assembly),
             None,
             &Default::default(),
+            &|| services.retire_asset_previews(),
             &|| services.retire_rust_editor_for_reload(),
             &|| services.replace_native_plugins(),
         )

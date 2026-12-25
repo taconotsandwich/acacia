@@ -55,6 +55,7 @@ pub fn install_linked_editors(services: &Rc<EditorServices>, project: &Path, lin
         None,
         None,
         &linked,
+        &|| services.retire_asset_previews(),
         &|| services.retire_rust_editor_for_reload(),
         &NativeLibraries::new,
     )
