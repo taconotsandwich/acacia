@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use crate::camera::ExposureMode;
 use crate::camera_source::CameraSourceKind;
+use crate::color_vision::{ColorVisionDeficiency, ColorVisionFilter, ColorVisionMode};
 use crate::config::{
     DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderTargetConfig,
     render_target_settings_from_config, renderer_integer, renderer_number,
@@ -25,6 +26,9 @@ pub use quality_level::AcaciaRenderQualityLevel;
 
 const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
 const QUALITY_LEVELS_KEY: &str = "quality_levels";
+const COLOR_VISION_DEFICIENCY_KEY: &str = "color_vision_deficiency";
+const COLOR_VISION_MODE_KEY: &str = "color_vision_mode";
+const COLOR_VISION_STRENGTH_KEY: &str = "color_vision_strength";
 
 /// Project-level graphics settings for default renderers and the global render target.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -42,6 +46,12 @@ pub struct AcaciaRenderPipelineAsset {
     /// Without any it always draws with these.
     #[serde(default)]
     pub quality_levels: Vec<AcaciaRenderQualityLevel>,
+    /// The color vision filter a game draws with where the world's
+    /// `ColorVision` leaves an option unset. A settings file stores it under
+    /// three keys of its own, which `from_value_table` and `to_value_table`
+    /// read and write.
+    #[serde(skip)]
+    pub color_vision: ColorVisionFilter,
 }
 
 fn invalid_value(field: &str, message: impl Into<String>) -> SettingsError {
@@ -116,6 +126,25 @@ fn enum_from_table<T: Copy>(table: &Table, key: &'static str, variants: &[T]) ->
         .get(index)
         .copied()
         .ok_or_else(|| invalid_value(key, format!("render pipeline {key} has unsupported value {index}")))
+}
+
+/// The color vision filter a settings file stores as the indices of its
+/// deficiency and mode and its strength; a file without them starts with
+/// the filter off.
+fn color_vision(table: &Table) -> Result<ColorVisionFilter, SettingsError> {
+    let strength = renderer_number(table, COLOR_VISION_STRENGTH_KEY, 1.0)
+        .map_err(|error| invalid_value(COLOR_VISION_STRENGTH_KEY, error.to_string()))?;
+    if !(0.0..=1.0).contains(&strength) {
+        return Err(invalid_value(
+            COLOR_VISION_STRENGTH_KEY,
+            format!("render pipeline {COLOR_VISION_STRENGTH_KEY} must be from 0 to 1, got {strength}"),
+        ));
+    }
+    Ok(ColorVisionFilter {
+        deficiency: enum_from_table(table, COLOR_VISION_DEFICIENCY_KEY, &ColorVisionDeficiency::ALL)?,
+        mode: enum_from_table(table, COLOR_VISION_MODE_KEY, &ColorVisionMode::ALL)?,
+        strength,
+    })
 }
 
 /// The exposure mode a settings file stores as its index in
@@ -201,6 +230,7 @@ impl SettingsProvider for AcaciaRenderPipelineAsset {
             default_camera3d_exposure_mode: exposure_mode(table)?,
             render_target: compile_render_target(table)?,
             quality_levels: quality_levels(table)?,
+            color_vision: color_vision(table)?,
         })
     }
 
@@ -266,6 +296,21 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
             "sample_count".to_string(),
             Value::Integer(i64::from(self.render_target.sample_count.unwrap_or(1))),
         );
+        table.insert(
+            COLOR_VISION_DEFICIENCY_KEY.to_string(),
+            Value::Integer(enum_ordinal(
+                Some(self.color_vision.deficiency),
+                &ColorVisionDeficiency::ALL,
+            )),
+        );
+        table.insert(
+            COLOR_VISION_MODE_KEY.to_string(),
+            Value::Integer(enum_ordinal(Some(self.color_vision.mode), &ColorVisionMode::ALL)),
+        );
+        table.insert(
+            COLOR_VISION_STRENGTH_KEY.to_string(),
+            Value::Float(f64::from(self.color_vision.strength)),
+        );
         if !self.quality_levels.is_empty() {
             for level in 0..self.quality_levels.len() {
                 resolved_render_target(&self.render_target_at(Some(level)))?;
@@ -320,6 +365,53 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
                         range: None,
                         variants: Some(ExposureMode::ALL.iter().map(|mode| mode.name().to_string()).collect()),
                     }],
+                },
+                SettingsSection {
+                    title: "Color Vision".to_string(),
+                    fields: vec![
+                        SettingsFieldDef {
+                            key: COLOR_VISION_MODE_KEY.to_string(),
+                            label: "Color Vision Filter".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "What the color vision filter does to the frame a game starts with, before its \
+                                 options change it."
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: Some(
+                                ColorVisionMode::ALL
+                                    .iter()
+                                    .map(|mode| mode.name().to_string())
+                                    .collect(),
+                            ),
+                        },
+                        SettingsFieldDef {
+                            key: COLOR_VISION_DEFICIENCY_KEY.to_string(),
+                            label: "Color Vision Deficiency".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("The deficiency the filter simulates or corrects for.".to_string()),
+                            range: None,
+                            variants: Some(
+                                ColorVisionDeficiency::ALL
+                                    .iter()
+                                    .map(|deficiency| deficiency.name().to_string())
+                                    .collect(),
+                            ),
+                        },
+                        SettingsFieldDef {
+                            key: COLOR_VISION_STRENGTH_KEY.to_string(),
+                            label: "Color Vision Strength".to_string(),
+                            field_type: SettingsFieldType::Float,
+                            tooltip: Some(
+                                "How strong the deficiency is, from 0 for normal color vision to 1 for none of \
+                                 the cone."
+                                    .to_string(),
+                            ),
+                            range: Some(SettingsRange { min: 0.0, max: 1.0 }),
+                            variants: None,
+                        },
+                    ],
                 },
                 SettingsSection {
                     title: "Render Target".to_string(),

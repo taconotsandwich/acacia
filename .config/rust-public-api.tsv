@@ -7985,6 +7985,8 @@ acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	High	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Low	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Medium	unit	script
 acacia-render	Acacia.Engine	const	CameraViewport	FULL		script
+acacia-render	Acacia.Engine	const	ColorVisionDeficiency	ALL		script
+acacia-render	Acacia.Engine	const	ColorVisionMode	ALL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	ALL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	CLOUDS		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	FOG		script
@@ -8012,12 +8014,15 @@ acacia-render	Acacia.Engine	const	RenderPassEvent	ALL		script
 acacia-render	Acacia.Engine	const	RenderTextureHandle	INVALID		script
 acacia-render	Acacia.Engine	const	RenderingPaths	ALL		script
 acacia-render	Acacia.Engine	const	RenderingPaths	NONE		script
+acacia-render	Acacia.Engine	data_enum	ColorVisionError			script
 acacia-render	Acacia.Engine	data_enum	GraphTextureSize			script
 acacia-render	Acacia.Engine	data_enum	GraphicsError			script
 acacia-render	Acacia.Engine	data_enum	RenderGraphError			script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
+acacia-render	Acacia.Engine	enum	ColorVisionDeficiency			script
+acacia-render	Acacia.Engine	enum	ColorVisionMode			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
 acacia-render	Acacia.Engine	enum	MsaaSampleCount			script
 acacia-render	Acacia.Engine	enum	PrimitiveTopology			script
@@ -8096,6 +8101,14 @@ acacia-render	Acacia.Engine	method	ClearDesc	depth	self|fallible	script
 acacia-render	Acacia.Engine	method	ClearDesc	new	assoc	script
 acacia-render	Acacia.Engine	method	ClearDesc	with_color	self	script
 acacia-render	Acacia.Engine	method	ClearDesc	with_depth	self	script
+acacia-render	Acacia.Engine	method	ColorVision	deficiency	self|fallible	script
+acacia-render	Acacia.Engine	method	ColorVision	mode	self|fallible	script
+acacia-render	Acacia.Engine	method	ColorVision	set_deficiency	self	script
+acacia-render	Acacia.Engine	method	ColorVision	set_mode	self	script
+acacia-render	Acacia.Engine	method	ColorVision	set_strength	self|fallible	script
+acacia-render	Acacia.Engine	method	ColorVision	strength	self|fallible	script
+acacia-render	Acacia.Engine	method	ColorVisionDeficiency	name	self	script
+acacia-render	Acacia.Engine	method	ColorVisionMode	name	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_x	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_y	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_z	self	script
@@ -8310,6 +8323,7 @@ acacia-render	Acacia.Engine	struct	BlurDesc			script
 acacia-render	Acacia.Engine	struct	CameraRenderOverrides			script
 acacia-render	Acacia.Engine	struct	CameraViewport		pub_fields=x,y,width,height	script
 acacia-render	Acacia.Engine	struct	ClearDesc			script
+acacia-render	Acacia.Engine	struct	ColorVision			script
 acacia-render	Acacia.Engine	struct	ComputeDispatchDesc			script
 acacia-render	Acacia.Engine	struct	ComputePassBuilder			script
 acacia-render	Acacia.Engine	struct	CullingParams			script
@@ -8345,6 +8359,13 @@ acacia-render	Acacia.Engine	variant	CameraRenderType	Base	unit	script
 acacia-render	Acacia.Engine	variant	CameraRenderType	Overlay	unit	script
 acacia-render	Acacia.Engine	variant	CameraSourceKind	Camera2D	unit	script
 acacia-render	Acacia.Engine	variant	CameraSourceKind	Camera3D	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionDeficiency	Deuteranopia	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionDeficiency	Protanopia	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionDeficiency	Tritanopia	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionError	InvalidStrength	data	script
+acacia-render	Acacia.Engine	variant	ColorVisionMode	Correct	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionMode	Off	unit	script
+acacia-render	Acacia.Engine	variant	ColorVisionMode	Simulate	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Automatic	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Fixed	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Physical	unit	script
@@ -8422,6 +8443,7 @@ acacia-render	Acacia.Engine	variant	RenderSortCriteria	None	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Deferred	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Forward	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	ForwardPlus	unit	script
+acacia-render	Acacia.Engine	variant_field	ColorVisionError::InvalidStrength	strength		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	height		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	width		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Matching	reference		script

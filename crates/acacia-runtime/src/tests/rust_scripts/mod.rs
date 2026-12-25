@@ -217,6 +217,18 @@ fn declared_scripts_can_read_the_screen_size_by_its_bare_type_name() {
     );
 }
 
+/// An options menu script sets the player's color vision filter through the
+/// `ColorVision` resource, named by its bare type name.
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn declared_scripts_can_set_the_color_vision_filter_by_its_bare_type_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve("ColorVision").map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_render::ColorVision>())
+    );
+}
+
 /// A script reads zone queries and binds its own override types through the
 /// `Zones` and `ZoneOverrideRegistry` resources, named by their bare type names.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

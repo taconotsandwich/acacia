@@ -52,7 +52,7 @@ Package: none. Zone: runtime.
   `compute` (`acacia-compute`'s `ComputeShader`/`ComputeBuffer`/`AsyncGpuReadback`, `Shader`, `ComputeBufferType`, `GpuReadbackRequest`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture (`Texture`, `TextureRef`, `TextureKind`, `RenderTextureAsset`), `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerMask`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
-  `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
+  `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes, `ColorVision`, its enums and `ColorVisionError`), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`, `SkinInfluences`, `SkinInfluencesError`, `MaterialId`, `ProjectionType`), `persistence` (save types,
   `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `acacia-window-script`'s `Window`,
   `WindowMode`, `PresentMode`, `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.

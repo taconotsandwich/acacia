@@ -1,5 +1,5 @@
 use super::*;
-use crate::{DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat};
+use crate::{ColorVision, DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat};
 use acacia_rhi::TextureFormat;
 
 #[test]
@@ -216,4 +216,121 @@ fn render_pipeline_settings_schema_offers_every_exposure_mode() {
         field.variants.as_deref(),
         Some(&["Fixed".to_string(), "Automatic".to_string(), "Physical".to_string()][..])
     );
+}
+
+#[test]
+fn color_vision_starts_off_unless_the_project_sets_it() {
+    let unset = AcaciaRenderPipelineAsset::from_value_table(&Table::new()).unwrap();
+    assert_eq!(unset.color_vision, ColorVisionFilter::default());
+
+    let table: Table = toml::from_str(
+        "type = \"AcaciaRenderPipelineAsset\"\ncolor_vision_deficiency = 2\ncolor_vision_mode = 1\n\
+         color_vision_strength = 0.5",
+    )
+    .unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_settings_table(&table).unwrap();
+    assert_eq!(
+        settings.color_vision,
+        ColorVisionFilter {
+            deficiency: ColorVisionDeficiency::Tritanopia,
+            mode: ColorVisionMode::Simulate,
+            strength: 0.5,
+        }
+    );
+
+    let serialized = settings.to_value_table().unwrap();
+    assert_eq!(
+        serialized.get("color_vision_deficiency").and_then(Value::as_integer),
+        Some(2)
+    );
+    assert_eq!(serialized.get("color_vision_mode").and_then(Value::as_integer), Some(1));
+    assert_eq!(
+        serialized.get("color_vision_strength").and_then(Value::as_float),
+        Some(0.5)
+    );
+    assert_eq!(
+        AcaciaRenderPipelineAsset::from_value_table(&serialized).unwrap(),
+        settings
+    );
+}
+
+#[test]
+fn applying_the_settings_again_keeps_the_players_color_vision_choice() {
+    let mut world = World::new();
+    let mut choice = ColorVision::default();
+    choice.set_mode(Some(ColorVisionMode::Correct));
+    world.insert_resource(choice);
+
+    for (deficiency, strength) in [(1, 0.5), (2, 0.25)] {
+        let table: Table = toml::from_str(&format!(
+            "type = \"AcaciaRenderPipelineAsset\"\ncolor_vision_deficiency = {deficiency}\n\
+             color_vision_mode = 1\ncolor_vision_strength = {strength}"
+        ))
+        .unwrap();
+        let settings = AcaciaRenderPipelineAsset::from_settings_table(&table).unwrap();
+        let authored = settings.color_vision;
+        let apply = settings.prepare_apply(&world).unwrap();
+        apply(&mut world);
+
+        assert_eq!(*world.resource::<ColorVision>(), choice);
+        assert_eq!(world.resource::<AcaciaRenderPipelineAsset>().color_vision, authored);
+        assert_eq!(
+            choice.over(authored),
+            ColorVisionFilter {
+                mode: ColorVisionMode::Correct,
+                ..authored
+            }
+        );
+    }
+}
+
+#[test]
+fn color_vision_settings_reject_values_outside_their_range() {
+    for (invalid, key) in [
+        ("color_vision_deficiency = 3", "color_vision_deficiency"),
+        ("color_vision_deficiency = -1", "color_vision_deficiency"),
+        ("color_vision_mode = 3", "color_vision_mode"),
+        ("color_vision_mode = \"Correct\"", "color_vision_mode"),
+        ("color_vision_strength = 1.5", "color_vision_strength"),
+        ("color_vision_strength = -0.5", "color_vision_strength"),
+        ("color_vision_strength = nan", "color_vision_strength"),
+    ] {
+        let table: Table = toml::from_str(invalid).unwrap();
+        let error = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap_err();
+        let SettingsError::InvalidValue { field, .. } = error else {
+            panic!("unexpected settings error for {invalid}: {error}");
+        };
+        assert_eq!(field, key, "{invalid}");
+    }
+}
+
+#[test]
+fn render_pipeline_settings_schema_offers_every_color_vision_choice() {
+    let schema = AcaciaRenderPipelineAsset::schema();
+    let field = |key: &str| {
+        schema
+            .sections
+            .iter()
+            .flat_map(|section| &section.fields)
+            .find(|field| field.key == key)
+            .cloned()
+            .unwrap_or_else(|| panic!("the schema has {key}"))
+    };
+    assert_eq!(
+        field("color_vision_mode").variants.as_deref(),
+        Some(&["Off".to_string(), "Simulate".to_string(), "Correct".to_string()][..])
+    );
+    assert_eq!(
+        field("color_vision_deficiency").variants.as_deref(),
+        Some(
+            &[
+                "Protanopia".to_string(),
+                "Deuteranopia".to_string(),
+                "Tritanopia".to_string()
+            ][..]
+        )
+    );
+    let strength = field("color_vision_strength");
+    assert_eq!(strength.field_type, SettingsFieldType::Float);
+    assert_eq!(strength.range, Some(SettingsRange { min: 0.0, max: 1.0 }));
 }

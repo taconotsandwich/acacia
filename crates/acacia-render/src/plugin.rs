@@ -83,6 +83,9 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<crate::Graphics>().is_none() {
             app.add_resource(crate::Graphics::default());
         }
+        if app.world.get_resource::<crate::ColorVision>().is_none() {
+            app.add_resource(crate::ColorVision::default());
+        }
         if app.world.get_resource::<crate::RegisteredScriptFeatures>().is_none() {
             app.add_resource(crate::RegisteredScriptFeatures::default());
         }

@@ -25,6 +25,10 @@ pub use crate::camera_overrides::{
     current_camera_render_overrides, setting_value_from_binary_value, setting_value_kind_from_u8,
     setting_value_kind_to_u8, setting_value_to_binary_value,
 };
+pub use crate::color_vision::{
+    apply_set_color_vision_deficiency, apply_set_color_vision_mode, apply_set_color_vision_strength,
+    check_set_color_vision_strength,
+};
 pub use crate::compile::{CompiledGraph, ResourceLifetime};
 pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use crate::culling::{

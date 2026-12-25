@@ -25,6 +25,26 @@ fn the_render_core_inserts_the_default_target_settings() {
 }
 
 #[test]
+fn the_render_core_gives_scripts_a_color_vision_choice_left_to_the_settings() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    assert_eq!(
+        *app.world.resource::<crate::ColorVision>(),
+        crate::ColorVision::default()
+    );
+}
+
+#[test]
+fn the_render_core_keeps_the_color_vision_choice_set_before_it() {
+    let mut choice = crate::ColorVision::default();
+    choice.set_mode(Some(crate::ColorVisionMode::Simulate));
+    let mut app = App::new();
+    app.add_resource(choice);
+    app.add_plugin(RenderCorePlugin);
+    assert_eq!(*app.world.resource::<crate::ColorVision>(), choice);
+}
+
+#[test]
 fn the_render_core_installs_screen_capture_and_keeps_a_readback_registry() {
     let mut readbacks = acacia_gpu::ReadbackRegistry::new();
     let earlier = readbacks.request_pending();
