@@ -157,6 +157,67 @@ public sealed class EditorCodeStoppingTests
         }
     }
 
+    [Fact]
+    public void A_failed_commit_unloads_the_half_started_session_and_preserves_windows()
+    {
+        var paths = EditorPluginPaths.None;
+        try
+        {
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            EditorPluginBootstrap.CommitPendingSession("{}");
+            var first = EditorPluginBootstrap.CurrentSessionForTesting()!;
+            first.Invoke(() =>
+            {
+                EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("tests.kept", "Kept", "Tests", DockArea.Right),
+                    () => new KeptWindow()
+                );
+                var window = EditorWindows.Open<KeptWindow>();
+                window.Kept = "saved";
+            });
+
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            var commitError = Assert.ThrowsAny<Exception>(() =>
+                RunOnOtherThread(() =>
+                {
+                    EditorPluginBootstrap.CommitPendingSession("{}");
+                    return 0;
+                })
+            );
+            Assert.IsType<EditorBridgeUnavailableException>(commitError);
+            Assert.Null(EditorPluginBootstrap.CurrentSessionForTesting());
+            Assert.Equal(0, EditorPluginBootstrap.TickCurrentSession());
+            EditorPluginBootstrap.FreePendingSession();
+
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            EditorPluginBootstrap.CommitPendingSession("{}");
+            var recovered = EditorPluginBootstrap.CurrentSessionForTesting()!;
+            var restored = string.Empty;
+            recovered.Invoke(() =>
+            {
+                EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("tests.kept", "Kept", "Tests", DockArea.Right),
+                    () => new KeptWindow()
+                );
+                var window = EditorWindows.Open<KeptWindow>();
+                restored = window.Kept;
+            });
+            Assert.Equal("saved", restored);
+        }
+        finally
+        {
+            EditorPluginBootstrap.ShutdownSessions();
+        }
+    }
+
+    private sealed class KeptWindow : EditorWindow
+    {
+        public string Kept = "fresh";
+    }
+
     private static int RunOnOtherThread(Func<int> action)
     {
         var result = int.MinValue;

@@ -163,6 +163,21 @@ impl EditorServices {
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
     ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
+        self.reload_extensions_with(
+            assembly,
+            crate::managed_editor::default_declaration_producer(),
+            &|| self.linked_declarations(),
+        )
+    }
+
+    /// [`Self::reload_extensions`] with explicit `managed` producer and
+    /// `linked` declarations, matching [`Self::initialize_extensions_with`].
+    pub(crate) fn reload_extensions_with(
+        self: &Rc<Self>,
+        assembly: Option<&std::path::Path>,
+        managed: &dyn crate::managed_editor::DeclarationProducer,
+        linked: &dyn Fn() -> Result<crate::managed_editor::LinkedDeclarations, ManagedEditorLoadError>,
+    ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
         self.agentic_jobs.borrow_mut().cancel_handlers();
         if self.extension_reload_blocked() {
             *self.pending_extension_reload.borrow_mut() = Some(crate::builds::EditorExtensionReload {
@@ -181,18 +196,71 @@ impl EditorServices {
             .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
         let _host = self.extension_scope();
         let user_paths = self.dock.borrow().user_paths().cloned();
-        let linked = self.linked_declarations()?;
-        let declarations = load_project_editor_declarations(
+        let linked = linked()?;
+        let managed_stopped = Cell::new(false);
+        let declarations = crate::managed_editor::load_project_startup_declarations(
             &project,
+            Some(managed),
             assembly,
             user_paths.as_ref(),
             &linked,
-            &|| self.retire_rust_editor_for_reload(),
+            &|| {
+                managed_stopped.set(true);
+                self.retire_rust_editor_for_reload()
+            },
             &|| self.replace_native_plugins(),
-        )?;
-        self.install_extensions(declarations)
-            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        Ok(Some(manifest))
+        )
+        .and_then(|declarations| {
+            self.install_extensions(declarations)
+                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))
+        });
+        match declarations {
+            Ok(()) => Ok(Some(manifest)),
+            Err(error) => {
+                if managed_stopped.get() {
+                    self.fall_back_to_builtin_extensions(&error);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn fall_back_to_builtin_extensions(&self, error: &ManagedEditorLoadError) {
+        self.retire_asset_previews();
+        self.render.set_extension_gizmos(None);
+        self.editor_events.disconnect();
+        self.shutdown_rust_editor();
+        self.rust_window_reload.borrow_mut().clear();
+        self.settings_pages.borrow_mut().reset_session();
+        self.session.borrow_mut().replace_custom_operation_commands(None);
+        self.stop_native_plugins();
+        let message = format!("Editor extensions fell back to built-in declarations after reload failed: {error}");
+        self.session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::error(message.clone(), "editor extensions"));
+        self.notifications
+            .borrow_mut()
+            .push(crate::notifications::EditorNotification {
+                kind: crate::notifications::NotificationKind::Error,
+                message,
+            });
+        if let Err(fallback_error) = load_builtin_editor_declarations(&Default::default())
+            .map_err(super::ExtensionServiceError::from)
+            .and_then(|declarations| self.install_extensions(declarations))
+        {
+            self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                format!("Built-in editor declarations are unavailable: {fallback_error}"),
+                "editor",
+            ));
+            *self.managed_editor.borrow_mut() = Default::default();
+            *self.extension_invocations.borrow_mut() = Default::default();
+            *self.extension_windows.borrow_mut() = Default::default();
+            self.viewport_overlays.borrow_mut().reset_session();
+            if self.extensions_active.replace(false) {
+                self.shutdown_managed_session();
+            }
+            self.session.borrow_mut().publish_snapshot();
+        }
     }
 
     fn extension_reload_blocked(&self) -> bool {
@@ -214,7 +282,6 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
-        self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");

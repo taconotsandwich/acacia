@@ -274,6 +274,9 @@ internal static partial class EditorPluginBootstrap
         /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
         public void Dispose() => Retire(capture: _stateStore is not null, EditorReports.Warn);
 
+        /// <summary>Unload a session whose start failed without overwriting saved window state.</summary>
+        internal void Abort() => Retire(capture: false, EditorReports.Warn);
+
         private IReadOnlyList<EditorWindowState> ReadWindowState()
         {
             try

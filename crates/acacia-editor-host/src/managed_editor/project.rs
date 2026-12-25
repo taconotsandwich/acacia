@@ -79,11 +79,14 @@ pub fn load_project_startup_declarations(
     });
     let retired = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
-    let replace_native = || {
+    let retire_and_replace = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
+        if !retired.replace(true) {
+            retire_rust()?;
+        }
         if replaced.replace(true) {
-            Default::default()
+            Ok(Default::default())
         } else {
-            replace_native_plugins()
+            Ok(replace_native_plugins())
         }
     };
     let mut declarations = match managed {
@@ -96,12 +99,9 @@ pub fn load_project_startup_declarations(
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
-                    if !retired.replace(true) {
-                        retire_rust()?;
-                    }
                     Ok(())
                 },
-                &replace_native,
+                &retire_and_replace,
             )?,
             ExtensionProvider::CoreClr,
         ),
@@ -109,10 +109,7 @@ pub fn load_project_startup_declarations(
     };
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
-    if !retired.replace(true) {
-        retire_rust()?;
-    }
-    replace_native();
+    retire_and_replace()?;
     Ok(declarations)
 }
 

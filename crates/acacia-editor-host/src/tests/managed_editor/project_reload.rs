@@ -411,7 +411,7 @@ public static class Zeta
             engine_packages: Vec::new(),
         },
         &|_| Ok(()),
-        &crate::managed_editor::NativeLibraries::new,
+        &|| Ok(Default::default()),
     )
     .unwrap();
 
@@ -448,4 +448,148 @@ public static class Zeta
         .collect();
     assert_eq!(listed, ran, "the document lists hooks in the order they run");
     shutdown_startup_session().unwrap();
+}
+
+#[test]
+fn candidate_validation_does_not_retire_linked_editors_before_stop() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"validate-pure\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let retired = std::cell::Cell::new(0usize);
+    struct StopFailsProducer;
+    impl DeclarationProducer for StopFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations {
+                commands: vec![CommandDeclaration {
+                    id: "candidate.command".into(),
+                    display_name: "Candidate".into(),
+                    category: "Test".into(),
+                    description: String::new(),
+                }],
+                ..Default::default()
+            };
+            validate(&candidate)?;
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "managed stop failed".into(),
+            })
+        }
+    }
+    let linked = LinkedDeclarations {
+        plugins: ["fixture".into()].into(),
+        document: ManagedEditorDeclarations {
+            commands: vec![CommandDeclaration {
+                id: "other.command".into(),
+                display_name: "Other".into(),
+                category: "Test".into(),
+                description: String::new(),
+            }],
+            ..Default::default()
+        },
+    };
+    let result = load_project_startup_declarations(
+        project.path(),
+        Some(&StopFailsProducer),
+        None,
+        None,
+        &linked,
+        &|| {
+            retired.set(retired.get() + 1);
+            Ok(())
+        },
+        &NativeLibraries::new,
+    );
+    assert!(result.is_err());
+    assert_eq!(retired.get(), 0, "validate must not retire linked editors before stop");
+}
+
+#[test]
+fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    managed_editor_dir();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"post-stop-fallback\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("post-stop-fallback", project.path().display().to_string(), "ready");
+    let services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
+    let linked_fixture = crate::managed_editor::LinkedDeclarations::of(
+        &acacia_editor_rs::LinkedEditorSession::default(),
+        [crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN.to_owned()].into(),
+    )
+    .unwrap();
+    crate::editor_services::fixture::install_linked_editors(
+        &services,
+        project.path(),
+        &[crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN],
+    );
+    assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
+    assert!(!services.managed_editor().borrow().commands.is_empty());
+
+    struct CommitFailsProducer;
+    impl DeclarationProducer for CommitFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            after_stop()?;
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "commit exploded".into(),
+            })
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &CommitFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("commit exploded"), "{err}");
+    assert!(services.rust_providers().is_empty());
+    assert!(
+        !services
+            .managed_editor()
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id.contains("Fixture"))
+    );
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error
+                && entry.message.contains("fell back to built-in declarations")
+                && entry.message.contains("commit exploded"))
+    );
+    let notifications = services.take_notifications();
+    assert_eq!(notifications.len(), 1);
+    assert_eq!(notifications[0].kind, crate::notifications::NotificationKind::Error);
+    assert!(notifications[0].message.contains("commit exploded"));
+    assert!(services.take_notifications().is_empty());
+    services.shutdown_with_host();
 }

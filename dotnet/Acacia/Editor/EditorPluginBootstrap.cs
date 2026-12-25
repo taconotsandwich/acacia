@@ -146,8 +146,6 @@ internal static partial class EditorPluginBootstrap
             FreeResultHandle();
             var pending = _pendingSession;
             _pendingSession = null;
-            _stoppedSession = null;
-            _stoppedWindows = null;
             pending?.Dispose();
         }
     }
@@ -174,17 +172,20 @@ internal static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = _startupSession;
-                _stoppedWindows = null;
-                try
+                if (previous is not null)
                 {
-                    // Stop waits out the grace period for work still ending,
-                    // then cuts off and reports what is left.
-                    _stoppedWindows = previous?.Stop(EditorReports.Warn);
-                }
-                finally
-                {
-                    _startupSession = null;
-                    _stoppedSession = previous;
+                    _stoppedWindows = null;
+                    try
+                    {
+                        // Stop waits out the grace period for work still ending,
+                        // then cuts off and reports what is left.
+                        _stoppedWindows = previous.Stop(EditorReports.Warn);
+                    }
+                    finally
+                    {
+                        _startupSession = null;
+                        _stoppedSession = previous;
+                    }
                 }
             }
 
@@ -251,9 +252,23 @@ internal static partial class EditorPluginBootstrap
             var windows = _stoppedWindows;
             _stoppedSession = null;
             _stoppedWindows = null;
-            PublishNativePlugins(librariesJson);
-            _startupSession = next;
-            next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
+            try
+            {
+                PublishNativePlugins(librariesJson);
+                _startupSession = next;
+                next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
+            }
+            catch
+            {
+                _startupSession = null;
+                // Keep the stopped session and its captured windows so the next
+                // reload that works can restore them.
+                _stoppedSession = previous;
+                _stoppedWindows = windows;
+                next.Abort();
+                WatchUnload(previous, EditorReports.Warn);
+                throw;
+            }
             WatchUnload(previous, EditorReports.Warn);
             return next.Declarations;
         }

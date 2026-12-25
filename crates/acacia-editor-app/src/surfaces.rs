@@ -136,6 +136,12 @@ fn receive(world: &mut World) {
         );
         platform.dialog_open = true;
     }
+    if !frame.notifications.is_empty() {
+        world
+            .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+            .notifications
+            .extend(frame.notifications);
+    }
     if frame.close_requested {
         world
             .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()

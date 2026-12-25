@@ -115,10 +115,15 @@ pub struct EditorServices {
     play_input: RefCell<Vec<Box<dyn crate::play_input::PlayInputPump>>>,
     /// Keeps headless tracing events flowing into this session's console until drop.
     _log_subscription: Option<acacia_console::ConsoleLogSubscription>,
+    notifications: RefCell<Vec<crate::notifications::EditorNotification>>,
     shut_down: Cell<bool>,
 }
 
 impl EditorServices {
+    pub fn take_notifications(&self) -> Vec<crate::notifications::EditorNotification> {
+        std::mem::take(&mut *self.notifications.borrow_mut())
+    }
+
     pub(crate) fn accepting_agentic(&self) -> bool {
         !self.agentic_stopping() && !self.extension_reload_pending()
     }
@@ -239,6 +244,7 @@ impl EditorServices {
             window_refresh_due: Cell::new(false),
             play_input: RefCell::default(),
             _log_subscription: None,
+            notifications: RefCell::default(),
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.
