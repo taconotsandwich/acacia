@@ -11,6 +11,11 @@ namespace Acacia.Engine;
 /// </summary>
 internal sealed class InputHandlerTable
 {
+    // The shared pool hands its arrays back to the runtime when a garbage collection finds memory
+    // under pressure, so the next fixed step or event would allocate its snapshot. This pool keeps
+    // what it has handed out for as long as the process runs.
+    private static readonly ArrayPool<InputHandler> SnapshotPool = ArrayPool<InputHandler>.Create();
+
     private readonly Dictionary<(int User, ulong Source, InputHandlerEvent Event), List<InputHandler>> _entries = new();
 
     private readonly List<InputHandler> _steps = new();
@@ -162,7 +167,7 @@ internal sealed class InputHandlerTable
         where TInvoker : struct, IInputHandlerInvoker
     {
         int count = list.Count;
-        InputHandler[] handlers = ArrayPool<InputHandler>.Shared.Rent(count);
+        InputHandler[] handlers = SnapshotPool.Rent(count);
         try
         {
             list.CopyTo(handlers);
@@ -199,7 +204,7 @@ internal sealed class InputHandlerTable
         }
         finally
         {
-            ArrayPool<InputHandler>.Shared.Return(handlers, clearArray: true);
+            SnapshotPool.Return(handlers, clearArray: true);
         }
     }
 

@@ -12,6 +12,8 @@ public sealed class InputHandlerOwnershipTests
 {
     private static readonly ulong JumpId = XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump"));
 
+    private const int SilentHandlers = 16;
+
     internal static InputAction<bool> Jump() =>
         new(Input.Input.PrimaryUser, JumpId, "Gameplay/Jump", InputTypes.Button);
 
@@ -138,6 +140,45 @@ public sealed class InputHandlerOwnershipTests
 
         Assert.Equal(1, whileEnabled);
         Assert.Equal(1, script.Starts);
+    }
+
+    [Fact]
+    public void DispatchAllocatesTheSameAfterTheSharedPoolLosesItsArrays()
+    {
+        var table = new InputHandlerTable();
+        for (int index = 0; index < SilentHandlers; index++)
+            table.Add(user: 0, JumpId, InputHandlerEvent.Started, new SilentHandler());
+        for (int frame = 0; frame < 8; frame++)
+            MeasureDispatchAllocation(table);
+        long steady = MeasureDispatchAllocation(table);
+
+        ScriptDispatchPacketTests.EmptySharedPool<InputHandler>();
+
+        Assert.Equal(steady, MeasureDispatchAllocation(table));
+    }
+
+    private static long MeasureDispatchAllocation(InputHandlerTable table)
+    {
+        var invoker = new CountingInvoker();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        table.Dispatch(user: 0, JumpId, InputHandlerEvent.Started, ref invoker);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(SilentHandlers, invoker.Invoked);
+        return allocated;
+    }
+
+    private sealed class SilentHandler() : InputHandler(Silent)
+    {
+        private static readonly Action Silent = static () => { };
+
+        internal override Delegate Delegate => Silent;
+    }
+
+    private struct CountingInvoker : IInputHandlerInvoker
+    {
+        internal int Invoked;
+
+        public void Invoke(InputHandler handler) => Invoked++;
     }
 
     private static void Press(NativeInputWorld world)
