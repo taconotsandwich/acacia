@@ -5969,6 +5969,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-build",
  "acacia-download",
+ "acacia-engine-identity",
  "acacia-file-lock",
  "acacia-gpu-test-support",
  "acacia-import",

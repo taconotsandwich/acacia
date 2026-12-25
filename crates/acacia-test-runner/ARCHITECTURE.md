@@ -59,13 +59,12 @@ Package: none. Zone: tooling.
    pinned nextest version within the run budget.
 2. Discovered ids must validate and be unique; the request selects
    cases, and an empty selection or an unknown requested id fails setup.
-3. Each case gets its own worker, spawned for the image's target. Discovery
-   and `TestHost::App` use the game test image; `TestHost::Editor` and
-   `TestHost::Player` each build theirs once per run, only for a selected
-   case. The App and Editor builds also build the plugin libraries the
-   image loads. Rust cases on Web and cases that `check_test` refuses fail
-   before that. A case with a plan starts its games first, and its worker
-   gets the launch values of the instance it replaces in its environment.
+3. Each case gets its own worker, spawned for the image's target. Discovery and
+   `TestHost::App` use the game test image; `TestHost::Editor` and `TestHost::Player`
+   build theirs once per run, only for a selected case. App and Editor builds also
+   build the plugin libraries the image loads. Rust cases on Web and cases that
+   `check_test` refuses fail before that. A case with a plan starts its games first;
+   its worker gets the launch values of the instance it replaces.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
    running tool, as `acacia build` finds it; a missing one fails only those
@@ -108,12 +107,12 @@ Package: none. Zone: tooling.
 
 - `acacia-test` (protocol and types), `acacia-validation` (catalogs),
   `acacia-process-supervisor` (channels, containment, cancellation, executable
-  writes), `acacia-file-lock`, `acacia-web-bundle-server` (the page server,
-  its headless browser and console), `acacia-download` (nextest archives),
-  `acacia-paths` (the installed tools' layout, the project-relative check),
-  `acacia-app` (`TestingSettings`); optional `acacia-asset`, `acacia-build`,
-  `acacia-import`, `acacia-project`, `acacia-run` (a plan's other games),
-  `acacia-gpu-test-support`.
+  writes), `acacia-file-lock`, `acacia-web-bundle-server` (page server, headless
+  browser, console), `acacia-download` (nextest archives), `acacia-paths`
+  (install layout, project-relative check), `acacia-engine-identity` (libraries
+  of a `cargo` run), `acacia-app` (`TestingSettings`); optional `acacia-asset`,
+  `acacia-build`, `acacia-import`, `acacia-project`, `acacia-run` (a plan's
+  other games), `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and `acacia-target-device-runner`.
 
 ## Features

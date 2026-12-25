@@ -58,6 +58,29 @@ fn missing_cache_directory_reports_unavailable() {
     assert!(error.to_string().contains(NEXTEST_PATH_ENV));
 }
 
+/// A game's Cargo tests build engine crates.
+#[cfg(feature = "build")]
+#[test]
+fn a_nextest_run_links_as_the_engine_does() {
+    let nextest = PinnedNextest {
+        executable: PathBuf::from("cargo-nextest"),
+        version: pinned_version().to_owned(),
+    };
+    let run = crate::nextest::exec::nextest_subcommand(
+        &nextest,
+        "run",
+        Path::new("/game/Cargo.toml"),
+        Path::new("/game"),
+        "game",
+    );
+    let mut engine = Command::new("cargo-nextest");
+    acacia_engine_identity::toolchain::link_system_libraries(&mut engine);
+
+    let arguments: Vec<_> = run.get_args().collect();
+    let linking: Vec<_> = engine.get_args().collect();
+    assert!(arguments.ends_with(&linking), "{arguments:?}");
+}
+
 #[cfg(unix)]
 mod unix {
     use std::io::{BufRead, BufReader, Write};

@@ -1,5 +1,6 @@
 use std::{
     collections::HashSet,
+    ffi::OsStr,
     io,
     path::{Path, PathBuf},
     process::Command,
@@ -148,8 +149,7 @@ pub fn build(
         ),
     )?;
     seed_cargo_lock(&engine, &source)?;
-    let mut metadata = command(&source, &engine)?;
-    metadata.args(["metadata", "--format-version", "1"]);
+    let mut metadata = command(&source, &engine, ["metadata", "--format-version", "1"])?;
     let output = run(&mut metadata, should_cancel)?;
     let graph: Metadata = serde_json::from_slice(&output)?;
     reject_game_dependencies(&project, manifest, &graph)?;
@@ -158,13 +158,14 @@ pub fn build(
         identity: acacia_engine_identity::capture::from_source(&engine)?,
     };
     let build_dir = super::shared_build::directory(&engine_source, &source, None, None, should_cancel)?;
-    let mut cargo = command(&source, &engine)?;
+    let target = root.join("target");
+    let mut cargo = command(
+        &source,
+        &engine,
+        [OsStr::new("build"), OsStr::new("--target-dir"), target.as_os_str()],
+    )?;
     acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
-    cargo
-        .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
-        .arg("build")
-        .arg("--target-dir")
-        .arg(root.join("target"));
+    cargo.env("CARGO_BUILD_BUILD_DIR", build_dir.path());
     run(&mut cargo, should_cancel)?;
     let image = EditorImage {
         library: generation.join(acacia_dylib::dylib_filename("acacia_project_editor_image")),
@@ -247,8 +248,7 @@ fn project_members(
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<Package>, EditorImageError> {
     crate::cargo_workspace::load(project)?;
-    let mut metadata = command(project, engine)?;
-    metadata.args(["metadata", "--format-version", "1", "--no-deps"]);
+    let mut metadata = command(project, engine, ["metadata", "--format-version", "1", "--no-deps"])?;
     let graph: Metadata = serde_json::from_slice(&run(&mut metadata, should_cancel)?)?;
     for (key, path, _) in plugin_identities(project, manifest)? {
         if !graph.packages.iter().any(|package| {
@@ -300,9 +300,16 @@ fn game_identities(project: &Path, manifest: &ProjectManifest) -> Result<Vec<Pat
     Ok(games)
 }
 
-fn command(source: &Path, engine: &Path) -> Result<Command, EditorImageError> {
+fn command(
+    source: &Path,
+    engine: &Path,
+    arguments: impl IntoIterator<Item = impl AsRef<OsStr>>,
+) -> Result<Command, EditorImageError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    command.current_dir(source).env_remove("CARGO_BUILD_TARGET");
+    command
+        .args(arguments)
+        .current_dir(source)
+        .env_remove("CARGO_BUILD_TARGET");
     apply_runtime_role(&mut command, RuntimeRole::Client);
     acacia_engine_identity::toolchain::configure(&mut command, engine)?;
     Ok(command)

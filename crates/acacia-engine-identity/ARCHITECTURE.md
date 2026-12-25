@@ -16,7 +16,7 @@ Package: `acacia-core`. Zone: runtime.
 - With `capture`: reads the identity from an engine checkout or an
   exported source stamp, passes it to child builds and checks that it did
   not change during a build; points child `cargo` runs at the engine's
-  Rust toolchain.
+  Rust toolchain and at the operating system's libraries.
 - The runtime path is `no_std` with `alloc` and depends on no workspace
   crate.
 
@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/lib.rs` | The constants, `compiled`, `report_runtime` |
 | `identity` | `EngineBuildIdentity`, `EngineIdentityError`: validation, serde, `Display` |
 | `capture` (`capture`) | `CaptureError`, `from_source`, `from_source_with`, `rerun_inputs`, `read`, `write`, `configure`, `require_unchanged` |
-| `toolchain` (`capture`) | `ToolchainError`, `configure`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `path_with_cargo` |
+| `toolchain` (`capture`) | `ToolchainError`; `pin`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `link_system_libraries`; `configure`, both of them for a `cargo` command that compiles engine crates; `path_with_cargo` |
 | `build.rs` | Compiles `identity` and `capture` itself and emits the `ACACIA_ENGINE_*` variables |
 
 ## Key types
@@ -73,6 +73,14 @@ Package: `acacia-core`. Zone: runtime.
 4. `capture` and `toolchain` exist only with the `capture` feature, so
    runtime builds never compile them or their `serde_json` and `toml`
    dependencies.
+5. A game build needs no development packages of the operating system.
+   `alsa-sys` and `libudev-sys` ask `pkg-config` for theirs in a build
+   script; on a Linux host `link_system_libraries` gives cargo that
+   script's answer for the host's own target (`target.<triple>.<links>`):
+   the library's file name, `libasound.so.2` or `libudev.so.1`, which every
+   Linux desktop has. A new engine crate that links a system library this
+   way gets a row in `LINUX_SYSTEM_LIBRARIES`. Cross builds keep the build
+   scripts.
 
 ## Dependencies
 
@@ -82,8 +90,8 @@ Package: `acacia-core`. Zone: runtime.
 - Runtime dependents: `acacia-boot`, `acacia-runtime`, `acacia-loader`.
   Tooling: `acacia-cli`, `acacia-editor`, `acacia-editor-runtime`,
   `acacia-launcher` and `acacia-launcher-ui`; with
-  `capture`, `acacia-build`, `acacia-project`, `acacia-dev-bundle`,
-  `acacia-dev-packages` and `acacia-dev-check`.
+  `capture`, `acacia-build`, `acacia-project`, `acacia-test-runner`,
+  `acacia-dev-bundle`, `acacia-dev-packages` and `acacia-dev-check`.
 
 ## Features
 
@@ -95,7 +103,8 @@ Package: `acacia-core`. Zone: runtime.
 
 - `src/tests/`: identity validation, serde and the installed-artifact
   case in `mod.rs`; `capture` builds temporary Git repositories and
-  worktrees; `toolchain` covers the toolchain pin and `PATH` repair;
+  worktrees; `toolchain` covers the toolchain pin, the system library
+  settings and `PATH` repair;
   `diagnostics` checks the `report_runtime` log lines.
 - `breadth.acacia-engine-identity` runs with `--features capture`.
 
@@ -104,4 +113,5 @@ Package: `acacia-core`. Zone: runtime.
 - `compiled` and `report_runtime` for the runtime.
 - `capture::from_source`, `capture::configure`, `capture::write`,
   `capture::require_unchanged` and `toolchain::configure` for build
-  tooling.
+  tooling; `toolchain::link_system_libraries` for a `cargo` run that keeps
+  the project's own toolchain, the Cargo tests of `acacia-test-runner`.
