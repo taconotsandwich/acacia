@@ -46,14 +46,18 @@ impl DiskPipelineCache {
         }
     }
 
-    /// The saved payload, or `None` when there is no valid one or another
-    /// process is saving. Every process of the user shares the lock, and one
-    /// that a busy disk stalls must not hold up the start of the others.
+    /// The saved payload, or `None` when there is no valid one.
+    ///
+    /// The shared lock tells a save that this file is open, since Windows
+    /// cannot replace an open file. A load does not wait for it: every process
+    /// of the user shares the lock, and one that a busy disk stalls must not
+    /// hold up the start of the others. While another process saves, the file
+    /// is the old record or the new one, each complete.
     pub fn load(&self) -> io::Result<Option<Vec<u8>>> {
         let lock = match File::open(self.path.parent().expect("cache has parent").join(".lock")) {
             Ok(file) => match FileLock::try_lock_shared(file) {
-                Ok(lock) => lock,
-                Err(TryLockError::WouldBlock(_)) => return Ok(None),
+                Ok(lock) => Some(lock),
+                Err(TryLockError::WouldBlock(_)) => None,
                 Err(TryLockError::IO(error)) => return Err(error),
             },
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),

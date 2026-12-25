@@ -80,11 +80,13 @@ fn bounds_old_versions_and_cleans_crashed_temporary_writes() {
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), DIRECTORY_FILES + 1);
 }
 
-/// Whether `result` saved the payload; the lock being held is the only failure.
+/// Whether `result` saved the payload. The cache being in use is the only
+/// failure; Windows also refuses to replace a file that a load has open.
 fn saved(result: io::Result<()>) -> bool {
     match result {
         Ok(()) => true,
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => false,
+        Err(error) if cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied => false,
         Err(error) => panic!("save the pipeline cache: {error}"),
     }
 }
@@ -92,6 +94,7 @@ fn saved(result: io::Result<()>) -> bool {
 #[test]
 fn concurrent_writers_and_readers_only_observe_complete_records() {
     let directory = tempfile::tempdir().unwrap();
+    store(directory.path()).save(&vec![8; 65536]).unwrap();
     let saves: usize = std::thread::scope(|scope| {
         let threads: Vec<_> = (0u8..8)
             .map(|value| {
@@ -101,10 +104,9 @@ fn concurrent_writers_and_readers_only_observe_complete_records() {
                     let mut saves = 0;
                     for _ in 0..8 {
                         saves += usize::from(saved(cache.save(&vec![value; 65536])));
-                        if let Some(bytes) = cache.load().unwrap() {
-                            assert_eq!(bytes.len(), 65536);
-                            assert!(bytes.iter().all(|byte| *byte == bytes[0]));
-                        }
+                        let bytes = cache.load().unwrap().unwrap();
+                        assert_eq!(bytes.len(), 65536);
+                        assert!(bytes.iter().all(|byte| *byte == bytes[0]));
                     }
                     saves
                 })
@@ -113,7 +115,6 @@ fn concurrent_writers_and_readers_only_observe_complete_records() {
         threads.into_iter().map(|thread| thread.join().unwrap()).sum()
     });
     assert!(saves > 0);
-    assert_eq!(store(directory.path()).load().unwrap().unwrap().len(), 65536);
 }
 
 #[test]
@@ -145,13 +146,26 @@ fn while_locked<T: Send>(lock: acacia_file_lock::FileLock, action: impl FnOnce()
 }
 
 #[test]
-fn a_load_during_another_process_save_is_a_miss() {
+fn a_load_during_another_process_save_reads_the_last_record() {
     let directory = tempfile::tempdir().unwrap();
     let cache = store(directory.path());
     cache.save(b"complete").unwrap();
     let writer = acacia_file_lock::FileLock::lock(directory_lock(directory.path())).unwrap();
+    assert_eq!(
+        while_locked(writer, || cache.load()).unwrap().as_deref(),
+        Some(b"complete".as_slice())
+    );
+}
+
+/// A load that does not wait can find that a save has just pruned its record.
+#[test]
+fn a_load_after_another_process_pruned_the_record_is_a_miss() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"complete").unwrap();
+    let writer = acacia_file_lock::FileLock::lock(directory_lock(directory.path())).unwrap();
+    fs::remove_file(&cache.path).unwrap();
     assert_eq!(while_locked(writer, || cache.load()).unwrap(), None);
-    assert_eq!(cache.load().unwrap().unwrap(), b"complete");
 }
 
 #[test]
