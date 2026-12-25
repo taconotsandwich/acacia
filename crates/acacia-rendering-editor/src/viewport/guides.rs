@@ -17,6 +17,7 @@ impl ViewportRenderer {
     $test_visibility fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
         let selection: Vec<Entity> = self.selected_entities().collect();
         let palette = self.palette();
+        let camera = self.gizmo_camera_view();
         if let (Some(rect), Some(view)) = (self.editor_2d_view_rect(), &self.view_2d) {
             if self.shows_gizmo(GizmoKind::Camera) {
                 for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
@@ -25,11 +26,10 @@ impl ViewportRenderer {
                 }
             }
         } else if let Some(view) = &self.view_3d {
-            let view_proj = self.editor_view_projection_3d();
-            let mut painter = super::extension_context::GuidePainter::new(self, marks);
-            view.draw_guides(&self.app.world, &selection, view_proj, &palette, &mut painter);
+            let mut painter = super::extension_context::GuidePainter::new(self, marks, &camera);
+            view.draw_guides(&self.app.world, &selection, camera.view_proj, &palette, &mut painter);
         }
-        let mut painter = super::extension_context::GuidePainter::new(self, marks);
+        let mut painter = super::extension_context::GuidePainter::new(self, marks, &camera);
         self.draw_extension_guides(&mut painter);
     }
 

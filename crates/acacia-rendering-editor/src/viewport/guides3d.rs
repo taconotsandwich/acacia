@@ -1,21 +1,17 @@
 use acacia_ecs::WorldTransform3D;
-use glam::{Mat4, Vec3};
+use acacia_gizmos::GizmoCameraView;
+use glam::Vec3;
 
 use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
-    /// The view-projection the scene view draws with.
-    pub(super) fn editor_view_projection_3d(&self) -> Mat4 {
-        self.gizmo_camera_view().view_proj
-    }
-
     pub(super) fn draw_canvas3d_rect(
         &self,
         marks: &mut OverlayMarks,
         transform: &WorldTransform3D,
         world_size: [f32; 2],
-        view_proj: Mat4,
+        camera: &GizmoCameraView,
         color: [u8; 4],
     ) {
         let half_w = world_size[0].max(0.0001) * 0.5;
@@ -28,7 +24,9 @@ impl ViewportRenderer {
         ];
         let points = local.map(|point| {
             let world = transform.position() + transform.rotation() * (point * transform.scale());
-            self.project_to_screen(world, view_proj)
+            camera
+                .world_to_screen(world)
+                .map(|screen| (screen.x.round() as i32, screen.y.round() as i32))
         });
         marks.projected_polyline(&points, color);
     }

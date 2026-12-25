@@ -339,15 +339,16 @@ fn extension_gizmos_queue_depth_tested_solids_markers_and_shapes_with_acacia_giz
     assert_eq!(point.markers[0].pos_size[3], SCRIPT_GIZMO_POINT_SIZE_PX * 2.0);
     assert_eq!(unpack_depth_mode_tag(point.markers[0].style_flags), 0);
 
-    for (name, expected_shape) in [
-        ("dot", GizmoMarkerShape::Dot),
-        ("circle", GizmoMarkerShape::Dot),
-        ("ring", GizmoMarkerShape::Ring),
-        ("diamond", GizmoMarkerShape::Diamond),
-        ("cross", GizmoMarkerShape::Cross),
-        ("square", GizmoMarkerShape::Square),
-        ("squareOutline", GizmoMarkerShape::SquareOutline),
-    ] {
+    for &name in &acacia_editor_protocol::viewport::GIZMO_MARKER_SHAPES {
+        let expected_shape = match name {
+            "dot" | "circle" => GizmoMarkerShape::Dot,
+            "ring" => GizmoMarkerShape::Ring,
+            "diamond" => GizmoMarkerShape::Diamond,
+            "cross" => GizmoMarkerShape::Cross,
+            "square" => GizmoMarkerShape::Square,
+            "squareOutline" => GizmoMarkerShape::SquareOutline,
+            other => panic!("GIZMO_MARKER_SHAPES entry '{other}' has no test mapping"),
+        };
         let batch = replay_one_gizmo_shape(
             1.5,
             GizmoShape::Marker {

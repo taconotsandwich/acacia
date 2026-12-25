@@ -118,7 +118,7 @@ impl WorldViewProjection for ViewportRenderer {
     }
 
     fn view_projection_3d(&self) -> Mat4 {
-        self.editor_view_projection_3d()
+        self.gizmo_camera_view().view_proj
     }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         self.screen_camera_authoring_preview_rect()
@@ -139,11 +139,35 @@ impl WorldViewProjection for ViewportRenderer {
 pub(super) struct GuidePainter<'a> {
     renderer: &'a ViewportRenderer,
     marks: &'a mut OverlayMarks,
+    camera: &'a acacia_gizmos::GizmoCameraView,
 }
 
 impl<'a> GuidePainter<'a> {
-    pub(super) fn new(renderer: &'a ViewportRenderer, marks: &'a mut OverlayMarks) -> Self {
-        Self { renderer, marks }
+    pub(super) fn new(
+        renderer: &'a ViewportRenderer,
+        marks: &'a mut OverlayMarks,
+        camera: &'a acacia_gizmos::GizmoCameraView,
+    ) -> Self {
+        Self {
+            renderer,
+            marks,
+            camera,
+        }
+    }
+
+    fn camera_for(&self, projection: Mat4) -> std::borrow::Cow<'_, acacia_gizmos::GizmoCameraView> {
+        if projection == self.camera.view_proj {
+            std::borrow::Cow::Borrowed(self.camera)
+        } else {
+            std::borrow::Cow::Owned(acacia_gizmos::GizmoCameraView::from_view_proj(
+                self.camera.position,
+                self.camera.forward,
+                self.camera.up,
+                projection,
+                self.camera.viewport_size,
+                self.camera.fov_y_rad,
+            ))
+        }
     }
 }
 
@@ -163,15 +187,19 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     }
 
     fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
+        let camera = self.camera_for(projection);
         self.renderer
-            .draw_canvas3d_rect(self.marks, transform, size.to_array(), projection, color);
+            .draw_canvas3d_rect(self.marks, transform, size.to_array(), &camera, color);
     }
 
     fn segment_3d(&mut self, from: Vec3, to: Vec3, projection: Mat4, color: [u8; 4]) {
-        if let (Some(from), Some(to)) = (
-            self.renderer.project_to_screen(from, projection),
-            self.renderer.project_to_screen(to, projection),
-        ) {
+        let camera = self.camera_for(projection);
+        let project = |world: Vec3| {
+            camera
+                .world_to_screen(world)
+                .map(|point| (point.x.round() as i32, point.y.round() as i32))
+        };
+        if let (Some(from), Some(to)) = (project(from), project(to)) {
             self.marks.line(from, to, color);
         }
     }
