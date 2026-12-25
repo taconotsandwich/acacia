@@ -19,6 +19,18 @@ const INITIAL_SIZE: u32 = 1024;
 const MAX_SIZE: u32 = 4096;
 const PADDING: u32 = 1;
 
+/// How a glyph's bitmap is rasterized into the shared [`GlyphAtlas`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum GlyphRasterMode {
+    /// Antialiased pixel-grid alpha coverage bitmap.
+    #[default]
+    Smooth,
+    /// Single-channel signed distance field at [`SDF_CANONICAL_RASTER_SIZE`].
+    Sdf,
+    /// Unhinted 1-bit (`0` or `255`) binary pixel-art coverage mask.
+    Pixel,
+}
+
 /// Identity of one rasterized glyph bitmap.
 ///
 /// The size in the key is the *physical* raster size -- the logical CSS font
@@ -46,9 +58,8 @@ pub struct GlyphKey {
     pub flags: cosmic_text::CacheKeyFlags,
     /// Physical stroke width in tenths of a pixel; zero is the filled glyph.
     pub stroke_tenths: u16,
-    /// Whether this entry holds a single-channel signed distance field rather
-    /// than a pixel-grid alpha coverage bitmap.
-    pub sdf: bool,
+    /// How this entry's mask is rasterized (smooth coverage, SDF, or 1-bit pixel).
+    pub raster_mode: GlyphRasterMode,
 }
 
 impl GlyphKey {
@@ -70,7 +81,7 @@ impl GlyphKey {
             font_weight,
             flags,
             stroke_tenths: 0,
-            sdf: false,
+            raster_mode: GlyphRasterMode::Smooth,
         }
     }
 
@@ -80,7 +91,16 @@ impl GlyphKey {
         Self {
             raster_size_tenths: (SDF_CANONICAL_RASTER_SIZE * 10.0) as u16,
             flags: self.flags | CacheKeyFlags::DISABLE_HINTING,
-            sdf: true,
+            raster_mode: GlyphRasterMode::Sdf,
+            ..self
+        }
+    }
+
+    /// Key the same glyph as an unhinted 1-bit binary pixel-art mask.
+    pub fn pixel(self) -> Self {
+        Self {
+            flags: self.flags | CacheKeyFlags::DISABLE_HINTING,
+            raster_mode: GlyphRasterMode::Pixel,
             ..self
         }
     }
@@ -202,6 +222,13 @@ fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph 
     }
 }
 
+/// Thresholds rasterized glyph coverage bytes at 128 into binary 0 or 255 ink.
+fn threshold_binary_coverage(data: &mut [u8]) {
+    for coverage in data {
+        *coverage = if *coverage >= 128 { u8::MAX } else { 0 };
+    }
+}
+
 /// Draws one glyph the way Cosmic Text's own swash cache does -- hinted unless
 /// asked not to be, at its subpixel bin, instanced to its weight on a variable
 /// face, slanted when the face has no slant of its own -- and emboldens it when
@@ -217,9 +244,11 @@ fn render_glyph(
     context: &mut ScaleContext,
     cache_key: CacheKey,
     stroke: f32,
-    sdf: bool,
+    mode: GlyphRasterMode,
     fallback: Option<GlyphFallback>,
 ) -> Option<RasterizedGlyph> {
+    let sdf = mode == GlyphRasterMode::Sdf;
+    let pixel = mode == GlyphRasterMode::Pixel;
     let face_weight = font_system.db().face(cache_key.font_id)?.weight;
     let font = font_system.get_font(cache_key.font_id, cache_key.font_weight)?;
     let face = font.as_swash();
@@ -238,13 +267,13 @@ fn render_glyph(
     let mut builder = context
         .builder(face)
         .size(raster_size)
-        .hint(!sdf && !cache_key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
+        .hint(!sdf && !pixel && !cache_key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
     if let Some(axis) = axis {
         let weight = f32::from(cache_key.font_weight.0).clamp(axis.min_value(), axis.max_value());
         builder = builder.normalized_coords(face.variations().normalized_coords([(wght, weight)]));
     }
     let mut scaler = builder.build();
-    let offset = if sdf {
+    let offset = if sdf || pixel {
         Vector::ZERO
     } else if cache_key.flags.contains(CacheKeyFlags::PIXEL_FONT) {
         Vector::new(cache_key.x_bin.as_float().round(), cache_key.y_bin.as_float().round())
@@ -288,6 +317,9 @@ fn render_glyph(
                 fallback,
             ));
         }
+        if pixel {
+            threshold_binary_coverage(&mut data);
+        }
         return Some(RasterizedGlyph {
             data,
             width: placement.width,
@@ -307,7 +339,11 @@ fn render_glyph(
             .transform(slant)
             .render(&mut fallback_scaler, cache_key.glyph_id)
         {
-            return normalize_image(image, base_size, fallback);
+            let mut glyph = normalize_image(image, base_size, fallback)?;
+            if pixel {
+                threshold_binary_coverage(&mut glyph.data);
+            }
+            return Some(glyph);
         }
     }
     None
@@ -511,7 +547,7 @@ impl GlyphAtlas {
             &mut self.scale_context,
             cache_key,
             stroke,
-            key.sdf,
+            key.raster_mode,
             None,
         ) {
             return image;
@@ -529,7 +565,7 @@ impl GlyphAtlas {
                 &mut self.scale_context,
                 notdef_key,
                 stroke,
-                key.sdf,
+                key.raster_mode,
                 Some(GlyphFallback::FontNotdef),
             )
             .filter(|image| image.width > 0 && image.height > 0)

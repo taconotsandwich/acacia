@@ -160,6 +160,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (364, "text-rendering", "geometricPrecision"),
     (365, "text-underline-offset", "4px"),
     (366, "text-decoration-skip-ink", "none"),
+    (367, "-webkit-font-smoothing", "none"),
     (380, "scroll-behavior", "smooth"),
     (381, "scroll-snap-type", "y mandatory"),
     (382, "scroll-snap-align", "center"),

@@ -558,10 +558,10 @@ fn sdf_glyph_generates_single_channel_distance_field_and_shares_canonical_cache(
     let g_small = &shaped_small.lines[0].glyphs[0];
     let g_large = &shaped_large.lines[0].glyphs[0];
 
-    let (sdf_key_small, sdf_cache_small) = g_small.raster_keys_with_mode(1.0, true);
-    let (sdf_key_large, _) = g_large.raster_keys_with_mode(2.0, true);
+    let (sdf_key_small, sdf_cache_small) = g_small.raster_keys_with_mode(1.0, crate::GlyphRasterMode::Sdf);
+    let (sdf_key_large, _) = g_large.raster_keys_with_mode(2.0, crate::GlyphRasterMode::Sdf);
     assert_eq!(sdf_key_small, sdf_key_large);
-    assert!(sdf_key_small.sdf);
+    assert_eq!(sdf_key_small.raster_mode, crate::GlyphRasterMode::Sdf);
 
     let region = atlas
         .get_or_insert(&mut font_system, sdf_key_small, sdf_cache_small)
@@ -587,7 +587,7 @@ fn sdf_glyph_generates_single_channel_distance_field_and_shares_canonical_cache(
         "SDF encodes contour edge and interior: max={max_val}"
     );
 
-    let (bitmap_key, bitmap_cache) = g_small.raster_keys_with_mode(1.0, false);
+    let (bitmap_key, bitmap_cache) = g_small.raster_keys_with_mode(1.0, crate::GlyphRasterMode::Smooth);
     assert_ne!(bitmap_key, sdf_key_small);
     let bitmap_region = atlas
         .get_or_insert(&mut font_system, bitmap_key, bitmap_cache)
@@ -596,7 +596,7 @@ fn sdf_glyph_generates_single_channel_distance_field_and_shares_canonical_cache(
     assert_eq!(atlas.glyph_count(), 2);
 
     let solid = shape(&mut font_system, "\u{2588}", 16.0, 20.0);
-    let (solid_key, solid_cache) = solid.lines[0].glyphs[0].raster_keys_with_mode(1.0, true);
+    let (solid_key, solid_cache) = solid.lines[0].glyphs[0].raster_keys_with_mode(1.0, crate::GlyphRasterMode::Sdf);
     let solid_region = atlas
         .get_or_insert(&mut font_system, solid_key, solid_cache)
         .expect("embedded font builds full-block SDF glyph");
@@ -652,5 +652,57 @@ fn bold_expands_counter_clockwise_outlines_too() {
     assert!(
         bold_width >= regular_width,
         "counter-clockwise outline must not narrow: {bold_width} against {regular_width}"
+    );
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn pixel_raster_mode_thresholds_to_binary_coverage_and_leaves_smooth_region_identical() {
+    let mut reference_fonts = FontSystem::new();
+    let mut reference_atlas = GlyphAtlas::new();
+    let reference_shaped = shape(&mut reference_fonts, "O", 20.0, 24.0);
+    let ref_glyph = &reference_shaped.lines[0].glyphs[0];
+    let (ref_smooth_key, ref_smooth_cache) = ref_glyph.raster_keys(1.0);
+    let ref_smooth_region = reference_atlas
+        .get_or_insert(&mut reference_fonts, ref_smooth_key, ref_smooth_cache)
+        .expect("rasterize reference smooth glyph");
+    let ref_smooth_bytes = read_region(&reference_atlas, ref_smooth_region);
+    assert!(
+        ref_smooth_bytes.iter().any(|&v| v > 0 && v < u8::MAX),
+        "smooth curved glyph must carry antialiased fractional edge coverage"
+    );
+
+    let mut shared_fonts = FontSystem::new();
+    let mut shared_atlas = GlyphAtlas::new();
+    let shaped = shape(&mut shared_fonts, "O", 20.0, 24.0);
+    let glyph = &shaped.lines[0].glyphs[0];
+
+    let (pixel_key, pixel_cache) = glyph.raster_keys_with_mode(1.0, crate::GlyphRasterMode::Pixel);
+    let (smooth_key, smooth_cache) = glyph.raster_keys_with_mode(1.0, crate::GlyphRasterMode::Smooth);
+    let (sdf_key, sdf_cache) = glyph.raster_keys_with_mode(1.0, crate::GlyphRasterMode::Sdf);
+    assert_ne!(pixel_key, smooth_key);
+    assert_ne!(pixel_key, sdf_key);
+    assert!(pixel_key.flags.contains(cosmic_text::CacheKeyFlags::DISABLE_HINTING));
+
+    let pixel_region = shared_atlas
+        .get_or_insert(&mut shared_fonts, pixel_key, pixel_cache)
+        .expect("rasterize pixel glyph");
+    let smooth_region = shared_atlas
+        .get_or_insert(&mut shared_fonts, smooth_key, smooth_cache)
+        .expect("rasterize smooth glyph alongside pixel glyph");
+    let _sdf_region = shared_atlas
+        .get_or_insert(&mut shared_fonts, sdf_key, sdf_cache)
+        .expect("rasterize sdf glyph alongside pixel and smooth glyphs");
+    assert_eq!(shared_atlas.glyph_count(), 3);
+
+    let pixel_bytes = read_region(&shared_atlas, pixel_region);
+    assert!(
+        pixel_bytes.contains(&u8::MAX) && pixel_bytes.iter().all(|&v| v == 0 || v == u8::MAX),
+        "Pixel raster mode must produce strictly binary 0/255 coverage"
+    );
+    assert_eq!(
+        read_region(&shared_atlas, smooth_region),
+        ref_smooth_bytes,
+        "coexisting Pixel and Sdf glyphs in one GlyphAtlas must leave Smooth glyph mask bytes identical"
     );
 }

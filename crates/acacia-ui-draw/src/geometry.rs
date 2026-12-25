@@ -361,6 +361,11 @@ pub(super) fn append_shaped_text(
     color: Color,
     selected: Option<&SelectedRun>,
 ) {
+    let text_sampler = if shaped.raster_mode == acacia_text::GlyphRasterMode::Pixel {
+        UIImageSampler::Pixelated
+    } else {
+        UIImageSampler::Smooth
+    };
     let text_offset_x = |line: &acacia_text::ShapedLine| match positioning {
         TextPositioning::Flow => line_text_offset_x(style.text_align, layout.width, shaped_line_width(line)),
         TextPositioning::Positioned => 0.0,
@@ -387,6 +392,7 @@ pub(super) fn append_shaped_text(
                 x: layout.x + text_offset_x(line) + x,
                 y: layout.y + y,
                 baseline: layout.y + line.y + y,
+                sampler: text_sampler,
             };
             push_line_shadow(geo, style, line, origin, shadow);
         }
@@ -404,6 +410,7 @@ pub(super) fn append_shaped_text(
                     x: layout.x + text_offset_x(line) + shadow.offset_x,
                     y: layout.y + shadow.offset_y,
                     baseline: layout.y + line.y + shadow.offset_y,
+                    sampler: text_sampler,
                 };
                 push_line_shadow(geo, style, line, origin, caster_color);
             }
@@ -437,6 +444,7 @@ pub(super) fn append_shaped_text(
             x: layout.x + text_offset_x,
             y: layout.y,
             baseline,
+            sampler: text_sampler,
         };
         let ink = Ink {
             color,
@@ -910,6 +918,7 @@ pub(super) fn replay_box_text_with_opacity(geo: &NodeGeometry, builder: &mut Dra
             t,
             geo.text_baselines.get(&index).copied(),
             geo.text_sdf_ranges.get(&index).copied().unwrap_or(0.0),
+            geo.text_samplers.get(&index).copied().unwrap_or_default(),
         );
         if active_effect.is_some_and(|cast| cast.glyphs.end == index + 1) {
             builder.pop_layer();

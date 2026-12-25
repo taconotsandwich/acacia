@@ -83,32 +83,88 @@ pub fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
         #speed { font-size: 14px; text-rendering: optimizeSpeed; }
         #legible { font-size: 14px; text-rendering: optimizeLegibility; }
         #geo { font-size: 14px; text-rendering: geometricPrecision; }
+        #antialiased { font-size: 14px; -webkit-font-smoothing: antialiased; }
+        #subpixel { font-size: 14px; -webkit-font-smoothing: subpixel-antialiased; }
+        #pixel { font-size: 14px; -webkit-font-smoothing: none; }
+        #geo_pixel { font-size: 14px; text-rendering: geometricPrecision; -webkit-font-smoothing: none; }
     </style></head><body>
-        <div id="auto">Ag</div><div id="speed">Ag</div><div id="legible">Ag</div><div id="geo">Ag</div>
+        <div id="auto">Ag</div><div id="speed">Ag</div><div id="legible">Ag</div>
+        <div id="geo">Ag</div><div id="antialiased">Ag</div><div id="subpixel">Ag</div>
+        <div id="pixel">Ag</div><div id="geo_pixel">Ag</div>
     </body></html>"#;
-    let (screen_world, screen_entity) = input_canvas(screen_small_doc, 200, 100);
-    let is_sdf = |world: &World, entity: acacia_core::Entity, selector: &str| {
+    let (screen_world, screen_entity) = input_canvas(screen_small_doc, 200, 180);
+    let mode_and_range = |world: &World, entity: acacia_core::Entity, selector: &str| {
         let el = node_index(world, entity, selector);
         let instance = canvas(world, entity);
         let views = crate::ecs_dom::UIWorldViews::new(world);
         let text_node = views.tree(&instance).direct_text_nodes(el).next().unwrap();
         let shape = instance.shaped_text(world, text_node).unwrap();
-        (shape.sdf, shape.lines[0].glyphs[0].sdf_px_range)
+        (shape.raster_mode, shape.lines[0].glyphs[0].sdf_px_range)
     };
-    assert_eq!(is_sdf(&screen_world, screen_entity, "#auto"), (false, 0.0));
-    assert_eq!(is_sdf(&screen_world, screen_entity, "#speed"), (false, 0.0));
-    assert_eq!(is_sdf(&screen_world, screen_entity, "#legible"), (false, 0.0));
-    let (geo_sdf, geo_range) = is_sdf(&screen_world, screen_entity, "#geo");
-    assert!(geo_sdf && geo_range > 0.0, "geometricPrecision must use SDF");
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#auto"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#speed"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#legible"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#antialiased"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#subpixel"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    let (geo_mode, geo_range) = mode_and_range(&screen_world, screen_entity, "#geo");
+    assert!(
+        geo_mode == acacia_text::GlyphRasterMode::Sdf && geo_range > 0.0,
+        "geometricPrecision must use SDF"
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#pixel"),
+        (acacia_text::GlyphRasterMode::Pixel, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&screen_world, screen_entity, "#geo_pixel"),
+        (acacia_text::GlyphRasterMode::Pixel, 0.0),
+        "-webkit-font-smoothing: none must win over text-rendering: geometricPrecision"
+    );
 
     let (world_space_world, entity) = input_canvas_with_mode(
         screen_small_doc,
         200,
-        100,
+        180,
         1.0,
         crate::canvas::RenderMode::WorldSpace,
     );
-    let (ws_auto, ws_range) = is_sdf(&world_space_world, entity, "#auto");
-    assert!(ws_auto && ws_range > 0.0, "WorldSpace canvas default text must use SDF");
-    assert_eq!(is_sdf(&world_space_world, entity, "#speed"), (false, 0.0));
+    let (ws_auto, ws_range) = mode_and_range(&world_space_world, entity, "#auto");
+    assert!(
+        ws_auto == acacia_text::GlyphRasterMode::Sdf && ws_range > 0.0,
+        "WorldSpace canvas default text must use SDF"
+    );
+    assert_eq!(
+        mode_and_range(&world_space_world, entity, "#antialiased"),
+        mode_and_range(&world_space_world, entity, "#subpixel"),
+        "subpixel-antialiased draws identically to antialiased"
+    );
+    assert_eq!(
+        mode_and_range(&world_space_world, entity, "#speed"),
+        (acacia_text::GlyphRasterMode::Smooth, 0.0)
+    );
+    assert_eq!(
+        mode_and_range(&world_space_world, entity, "#pixel"),
+        (acacia_text::GlyphRasterMode::Pixel, 0.0),
+        "-webkit-font-smoothing: none must win over WorldSpace default SDF"
+    );
+    assert_eq!(
+        mode_and_range(&world_space_world, entity, "#geo_pixel"),
+        (acacia_text::GlyphRasterMode::Pixel, 0.0),
+        "-webkit-font-smoothing: none must win over geometricPrecision on WorldSpace canvases"
+    );
 }

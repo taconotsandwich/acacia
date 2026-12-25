@@ -1,3 +1,5 @@
+use acacia_ui_api::UIImageSampler;
+
 use super::*;
 
 /// The grid batch `index` of `draw_list` lands on once its own transform is
@@ -77,6 +79,7 @@ pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UIDrawList,
         };
         match batch.kind {
             BatchKind::Text => {
+                let pixelated = batch.image_sampler == UIImageSampler::Pixelated;
                 let end = end.min(scratch.resolved_text_instances.len());
                 for (index, instance) in scratch
                     .resolved_text_instances
@@ -90,6 +93,10 @@ pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UIDrawList,
                     }
                     if let Some(&baseline) = draw_list.text_baselines.get(&index) {
                         instance.position[1] += baseline_offset(baseline);
+                    }
+                    if pixelated {
+                        let physical_x = instance.position[0] * grid.scale[0] + grid.offset[0];
+                        instance.position[0] += (physical_x.round() - physical_x) / grid.scale[0];
                     }
                 }
             }

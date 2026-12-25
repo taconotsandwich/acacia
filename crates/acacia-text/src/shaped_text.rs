@@ -1,7 +1,7 @@
 use crate::RangeClass;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::atlas::GlyphKey;
+use crate::atlas::{GlyphKey, GlyphRasterMode};
 use crate::decoration::DecorationRun;
 
 #[derive(Debug, Clone)]
@@ -12,8 +12,8 @@ pub struct ShapedText {
     /// Logical `-webkit-text-stroke-width` the glyphs' stroke quads were placed for;
     /// zero when no stroke was asked of this text.
     pub stroke_width: f32,
-    /// True when this text's glyphs were placed from SDF atlas regions.
-    pub sdf: bool,
+    /// How this text's glyphs were placed into the shared [`crate::GlyphAtlas`].
+    pub raster_mode: GlyphRasterMode,
     /// The classes of the ranges the text shaped with. A glyph or decoration
     /// run whose metadata is `i + 1` is drawn in `ranges[i]`; empty when the
     /// text has no ranges, metadata then being the caller's own.
@@ -140,25 +140,31 @@ impl ShapedGlyph {
     /// face to, and the flags that synthesize a slant -- is in the atlas key,
     /// so nothing else two glyphs disagree about can collide there.
     pub fn raster_keys(&self, target_scale: f32) -> (GlyphKey, cosmic_text::CacheKey) {
-        self.raster_keys_with_mode(target_scale, false)
+        self.raster_keys_with_mode(target_scale, GlyphRasterMode::Smooth)
     }
 
-    /// Atlas key plus rasterizer key for either a bitmap (`sdf == false`) or a
-    /// canonical SDF glyph (`sdf == true`).
-    pub fn raster_keys_with_mode(&self, target_scale: f32, sdf: bool) -> (GlyphKey, cosmic_text::CacheKey) {
-        let (raster_size, scale, flags) = if sdf {
-            (
+    /// Atlas key plus rasterizer key for `mode` (smooth bitmap, canonical SDF,
+    /// or 1-bit unhinted pixel mask).
+    pub fn raster_keys_with_mode(&self, target_scale: f32, mode: GlyphRasterMode) -> (GlyphKey, cosmic_text::CacheKey) {
+        let (raster_size, scale, flags) = match mode {
+            GlyphRasterMode::Sdf => (
                 crate::atlas::SDF_CANONICAL_RASTER_SIZE,
                 1.0,
                 self.cache_key_flags | cosmic_text::CacheKeyFlags::DISABLE_HINTING,
-            )
-        } else {
-            (self.font_size, target_scale, self.cache_key_flags)
+            ),
+            GlyphRasterMode::Pixel => (
+                self.font_size,
+                target_scale,
+                self.cache_key_flags | cosmic_text::CacheKeyFlags::DISABLE_HINTING,
+            ),
+            GlyphRasterMode::Smooth => (self.font_size, target_scale, self.cache_key_flags),
         };
-        let mut key = GlyphKey::new(self.font_id, self.glyph_id, raster_size, scale, self.font_weight, flags);
-        if sdf {
-            key = key.sdf();
-        }
+        let key = GlyphKey::new(self.font_id, self.glyph_id, raster_size, scale, self.font_weight, flags);
+        let key = match mode {
+            GlyphRasterMode::Smooth => key,
+            GlyphRasterMode::Sdf => key.sdf(),
+            GlyphRasterMode::Pixel => key.pixel(),
+        };
         let (cache_key, _, _) = cosmic_text::CacheKey::new(
             self.font_id,
             self.glyph_id,

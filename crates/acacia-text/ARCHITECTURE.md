@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `line_break`, `direction`, `ellipsis` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (`unicode-bidi`), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow` (uses `cosmic-text` `Ellipsize::End` for single-line single-span unemboldened text and `Elision` otherwise) |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from `cosmic-text` `DecorationSpan` metrics during shaping and font metrics for re-sliced lines; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
-| `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`, `glyph_atlas_frame_end_system`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
+| `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `GlyphRasterMode`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`, `glyph_atlas_frame_end_system`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
 | `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
 | `editing` | `apply_text_edit`, `TextFieldState`, `TextEditHistory`, `TextSelection`, `TextComposition`, clipboard, input filters, masking and word steps |
 | `error` | `TextError` |
@@ -48,7 +48,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `ShapedText`: lines of glyphs in logical pixels, each with its fonts' ascent and descent. A `ShapedGlyph` carries
   its source bytes, bidi level, layout position and, once placed, its fill and stroke quads.
 - `GlyphKey`: the identity of one atlas bitmap: glyph, face, physical raster size, weight, rasterizer flags, stroke
-  width and SDF mode.
+  width and `GlyphRasterMode` (`Smooth`, `Sdf`, `Pixel`).
 - `TextFieldState`: one field's selection, composition and history. It never holds the value; `apply` takes the
   current value and reports the next one, so a mounted DOM node, an inspector row and a test share it.
 - `FontMetricsSource`: a snapshot of a `FontSystem`'s faces, from `FontSystem::metrics_source`, that measures `ch`,

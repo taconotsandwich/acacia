@@ -331,12 +331,18 @@ impl DrawListBuilder {
         self.gradient_sources.push(gradient);
     }
 
-    pub(super) fn push_text(&mut self, text: UITextInstance) {
-        self.ensure_batch(BatchKind::Text);
+    pub(super) fn push_text(&mut self, text: UITextInstance, sampler: UIImageSampler) {
+        self.ensure_text_batch(sampler);
         self.draw_list.text_instances.push(text);
     }
 
-    pub(super) fn push_line_text_with_sdf(&mut self, text: UITextInstance, baseline: Option<f32>, sdf_px_range: f32) {
+    pub(super) fn push_line_text_with_sdf(
+        &mut self,
+        text: UITextInstance,
+        baseline: Option<f32>,
+        sdf_px_range: f32,
+        sampler: UIImageSampler,
+    ) {
         let index = self.draw_list.text_instances.len();
         if let Some(baseline) = baseline {
             self.draw_list.text_baselines.insert(index, baseline);
@@ -344,7 +350,7 @@ impl DrawListBuilder {
         if sdf_px_range > 0.0 {
             self.draw_list.text_sdf_ranges.insert(index, sdf_px_range);
         }
-        self.push_text(text);
+        self.push_text(text, sampler);
     }
 
     pub(super) fn push_line_rect(&mut self, rect: UIRectInstance, baseline: Option<f32>) {
@@ -414,6 +420,19 @@ impl DrawListBuilder {
         if kind != BatchKind::Image {
             self.current_image_source = None;
         }
+        if !matches!(kind, BatchKind::Image | BatchKind::Text) {
+            self.current_image_sampler = UIImageSampler::default();
+        }
+    }
+
+    pub(super) fn ensure_text_batch(&mut self, sampler: UIImageSampler) {
+        if self.current_batch_kind == Some(BatchKind::Text) && self.current_image_sampler == sampler {
+            return;
+        }
+        self.flush_active();
+        self.current_batch_kind = Some(BatchKind::Text);
+        self.current_image_source = None;
+        self.current_image_sampler = sampler;
     }
 
     /// Open an image batch bound to `source` sampled under `sampler`.
@@ -467,7 +486,7 @@ impl DrawListBuilder {
                 let count = end - self.text_batch_start;
                 let start = self.text_batch_start;
                 self.text_batch_start = end;
-                (start, count, None, sampler)
+                (start, count, None, self.current_image_sampler)
             }
             BatchKind::Gradient => {
                 let end = self.gradient_sources.len() as u32;

@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules, `@supports` (`supports.rs`); `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
-| `src/property.rs`, `src/property/` | typed property values and `registry` (`UIPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UIPropertyDescriptor`, including `-webkit-font-smoothing` at 367, `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` wrapping `selectors::parser::Selector` (`reads_style_attribute`, `SelectorVisitor` scans), `selectors::Element` matching over `DomAccess` (`matching.rs`, `NodeTokens` for `OpaqueElement`), `StateReach`, authored pseudo-classes (`:link`, `:any-link` match `a`/`area` with `href`), `:dir()` (`direction.rs`) and `:lang()` (`language.rs`) |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, `LayerRankTable` (`layers.rs`), structural matches, state reach, UA sheets (`user_agent.rs`, `engine_elements.css`), `resolve_owned_box`, `resolve_picker_part` |

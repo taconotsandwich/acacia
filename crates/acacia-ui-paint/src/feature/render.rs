@@ -169,7 +169,7 @@ pub(super) fn render_ui_batches(
                 let Some(ref bg0) = gpu_buffers.frame().text.bind_group else {
                     continue;
                 };
-                let Some(ref bg1) = gpu_buffers.text_atlas_bg else {
+                let Some(bg1) = gpu_buffers.text_atlas_bind_group(batch.image_sampler) else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(

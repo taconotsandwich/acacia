@@ -61,7 +61,7 @@ fn shape(lines: Vec<ShapedLine>) -> ShapedText {
         width,
         height,
         stroke_width: 0.0,
-        sdf: false,
+        raster_mode: crate::GlyphRasterMode::Smooth,
         ranges: Vec::new(),
     }
 }

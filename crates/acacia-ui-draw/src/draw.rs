@@ -12,10 +12,10 @@ use acacia_core::{Entity, Rect};
 use acacia_ecs::World;
 use acacia_text::FontMetrics;
 use acacia_text::{
-    FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper, populate_glyph_atlas,
-    refresh_glyph_uvs,
+    FontSystem, GlyphAtlas, GlyphRasterMode, PreparedText, ShapedText, TextAttributes, TextShaper,
+    populate_glyph_atlas, refresh_glyph_uvs,
 };
-use acacia_ui_api::UIDrawKind;
+use acacia_ui_api::{UIDrawKind, UIImageSampler};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
@@ -24,7 +24,7 @@ use super::path::{fill_path, stroke_path};
 use super::{NodeGeometry, UIDocumentStore, UITreeView, UIWorldViews, srgb_rgba};
 use acacia_ui_mount::components::UILayoutState;
 use acacia_ui_mount::presentation::{DrawShapes, UIDrawItem};
-use acacia_ui_mount::systems::text::use_sdf_text;
+use acacia_ui_mount::systems::text::resolve_glyph_raster_mode;
 
 /// Set the text of every draw list that is not yet set for the scale, the faces
 /// and the font it will be drawn with, place its glyphs, and then point every list's
@@ -61,14 +61,18 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
                 let Some(style) = views.styles.get(node).map(|s| &s.computed) else {
                     continue;
                 };
-                let use_sdf = use_sdf_text(render_mode, style.text_rendering);
+                let raster_mode = resolve_glyph_raster_mode(render_mode, style.text_rendering, style.font_smoothing);
                 let font = (style.font_family.as_str(), style.font_weight, style.line_height);
                 if list.shapes.as_ref().is_some_and(|shapes| {
                     shapes.scale == scale
                         && shapes.device_ratio == device_ratio
                         && shapes.faces == faces
                         && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
-                        && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
+                        && shapes
+                            .text
+                            .iter()
+                            .flatten()
+                            .all(|shaped| shaped.raster_mode == raster_mode)
                 }) {
                     continue;
                 }
@@ -78,7 +82,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
                     .map(|item| {
                         (item.kind == UIDrawKind::Text).then(|| {
                             let mut shaped = shape(fonts, style, item, device_ratio);
-                            shaped.sdf = use_sdf;
+                            shaped.raster_mode = raster_mode;
                             shaped
                         })
                     })
@@ -238,6 +242,9 @@ fn append_text(geometry: &mut NodeGeometry, shaped: &ShapedText, origin: [f32; 2
             geometry.text_baselines.insert(index, origin[1] + line.y);
             if glyph.sdf_px_range > 0.0 {
                 geometry.text_sdf_ranges.insert(index, glyph.sdf_px_range);
+            }
+            if shaped.raster_mode == GlyphRasterMode::Pixel {
+                geometry.text_samplers.insert(index, UIImageSampler::Pixelated);
             }
             geometry.text.push(UITextInstance {
                 position: [

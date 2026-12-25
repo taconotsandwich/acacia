@@ -468,7 +468,7 @@ impl LineResolver<'_, '_> {
                         width,
                         height,
                         stroke_width: 0.0,
-                        sdf: false,
+                        raster_mode: acacia_text::GlyphRasterMode::Smooth,
                         ranges,
                     },
                 )

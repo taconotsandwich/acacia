@@ -11,7 +11,7 @@ Package: `acacia-ui`. Zone: runtime.
 - Holds the frame records paint emits (`UIDrawList`, `ClipTree`,
   `UILayerTree`, instance types) and builds them with no device.
 - Owns the GPU side: pipelines, per-frame buffers, image textures, the
-  text atlas binding and the material cache, all filled by
+  smooth and pixelated text atlas bindings and the material cache, all filled by
   `ui_gpu_upload_system`.
 - Implements the UI render features and registers their descriptors
   and constructors for the authored `acacia::ui_overlay`, `acacia::ui_screen_camera` and
@@ -101,7 +101,7 @@ Package: `acacia-ui`. Zone: runtime.
 9. Upload puts box edges on device pixels: rect, gradient and fitted
    image edges go to the nearest pixel edge of their batch's grid
    (`whole_pixel_span`), so fractional boxes that meet share one pixel
-   edge; glyphs stay fractional and a line's rects take its baseline offset.
+   edge; glyphs stay fractional (pixelated text snaps x too) and a line's rects take its baseline offset.
 
 ## Dependencies
 
