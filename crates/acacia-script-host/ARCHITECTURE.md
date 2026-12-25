@@ -62,8 +62,8 @@ Package: `acacia-core`. Zone: runtime.
    type id)`; then the exclusive runner drives undeclared scripts.
 4. Despawn: the observer runs `OnDisable` and `OnDestroy` on the live
    instance, by ascending script type id, before the ECS drops the row,
-   then (with `ui`) removes its UI listeners, those `OnDestroy` added
-   included. `detach_native_script` takes the same path for one script.
+   then the packages' detach hooks for each, then (with `ui`) removes its UI
+   listeners. `detach_native_script` takes the same path for one script.
 
 ## Invariants and decisions
 

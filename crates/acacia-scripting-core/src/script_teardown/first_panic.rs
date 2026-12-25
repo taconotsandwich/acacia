@@ -1,5 +1,6 @@
-use std::any::Any;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use core::any::Any;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 pub type PanicPayload = Box<dyn Any + Send + 'static>;
 
