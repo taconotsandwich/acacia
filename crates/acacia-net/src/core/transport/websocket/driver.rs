@@ -157,12 +157,13 @@ async fn drive(
         client_data: Some(client_data),
     };
     if inbound
-        .try_send(Inbound {
+        .send_async(Inbound {
             event: TransportEvent::Connected { conn, addr: address },
             accepted: Some(peer),
             _bytes: None,
             _connection: None,
         })
+        .await
         .is_err()
     {
         return;
@@ -185,9 +186,11 @@ async fn drive(
                         let mut framed = bytes.clone();
                         let valid = try_decode_frame(&mut framed).is_ok_and(|frame| frame.is_some_and(|frame| frame.header.channel == ChannelKind::ReliableOrdered) && framed.is_empty());
                         if !valid { break DisconnectReason::Lost("WebSocket connection failed".into()); }
-                        let Some(reservation) = budget.try_reserve(bytes.len()) else { break DisconnectReason::Lost("WebSocket connection failed".into()); };
-                        let event = Inbound { event: TransportEvent::Received { conn, channel: ChannelKind::ReliableOrdered, bytes }, accepted: None, _bytes: Some(reservation), _connection: None };
-                        if inbound.try_send(event).is_err() { break DisconnectReason::Lost("WebSocket connection failed".into()); }
+                        let queued = tokio::select! {
+                            _ = stopped.changed() => break DisconnectReason::LocalClose,
+                            queued = queue_received(&inbound, &budget, conn, bytes) => queued,
+                        };
+                        if queued.is_none() { break DisconnectReason::Lost("WebSocket connection failed".into()); }
                     }
                     Some(Ok(Message::Ping(_))) => {
                         let flushed = tokio::select! {
@@ -224,4 +227,28 @@ async fn drive(
             _connection: Some(connection),
         })
         .await;
+}
+
+/// Queues a message for the engine, once it has taken enough of what all
+/// peers sent for this one to fit. The peer's socket is not read meanwhile,
+/// so a peer that sends faster than the engine takes is held back by its own
+/// connection.
+async fn queue_received(
+    inbound: &flume::Sender<Inbound>,
+    budget: &Arc<ByteBudget>,
+    conn: u64,
+    bytes: Bytes,
+) -> Option<()> {
+    let reservation = budget.reserve(bytes.len()).await?;
+    let received = Inbound {
+        event: TransportEvent::Received {
+            conn,
+            channel: ChannelKind::ReliableOrdered,
+            bytes,
+        },
+        accepted: None,
+        _bytes: Some(reservation),
+        _connection: None,
+    };
+    inbound.send_async(received).await.ok()
 }

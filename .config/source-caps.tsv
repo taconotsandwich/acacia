@@ -468,7 +468,7 @@ crates/acacia-navigation3d/tests/integration/stress_proptest.rs	-	2
 crates/acacia-net-derive/src/network_methods.rs	-	1
 crates/acacia-net/src/core/runtime/helpers.rs	-	1
 crates/acacia-net/src/core/transport/quic/driver.rs	-	2
-crates/acacia-net/src/core/transport/websocket/driver.rs	-	4
+crates/acacia-net/src/core/transport/websocket/driver.rs	-	1
 crates/acacia-net/src/replication/client/error.rs	-	1
 crates/acacia-net/src/replication/script/error.rs	-	1
 crates/acacia-net/src/replication/server/errors.rs	-	2

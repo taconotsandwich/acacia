@@ -216,6 +216,119 @@ fn malformed_application_frame_disconnects_without_delivering_payload() {
     assert!(matches!(queued.as_slice(), [TransportEvent::Disconnected { .. }]));
 }
 
+/// Sends `messages` from one peer to a server that is not polled, until they
+/// take all the room there is for messages the engine has not taken.
+fn flood(server: &mut WebSocketTransport, runtime: &Runtime, messages: &[Bytes]) -> (WebSocketStream<TcpStream>, u64) {
+    let (mut socket, conn) = authenticated(server, runtime);
+    runtime.block_on(async {
+        for message in messages {
+            socket.feed(Message::Binary(message.clone())).await.unwrap();
+        }
+        socket.flush().await.unwrap();
+    });
+    let queued = messages.len().min(INBOUND_QUEUE_CAPACITY);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while server.inbound.len() < queued {
+        assert!(Instant::now() < deadline, "{} messages queued", server.inbound.len());
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    (socket, conn)
+}
+
+fn assert_open(runtime: &Runtime, socket: &mut WebSocketStream<TcpStream>) {
+    let closed = runtime.block_on(async { tokio::time::timeout(Duration::from_millis(200), socket.next()).await });
+    assert!(closed.is_err(), "the server closed the connection: {closed:?}");
+}
+
+/// Polls until `count` messages arrived, from peers that all stay connected.
+fn receive(server: &mut WebSocketTransport, count: usize) -> Vec<(u64, Bytes)> {
+    let mut received = Vec::new();
+    while received.len() < count {
+        let events = events(server);
+        assert!(!events.is_empty(), "{} of {count} messages arrived", received.len());
+        received.extend(events.into_iter().map(|event| match event {
+            TransportEvent::Received { conn, bytes, .. } => (conn, bytes),
+            event => panic!("unexpected event {event:?}"),
+        }));
+    }
+    received
+}
+
+/// One peer takes all the room with `messages`, and another then sends one.
+fn assert_all_arrive(messages: &[Bytes]) {
+    let (mut server, _, runtime) = listener();
+    let (mut other, other_conn) = authenticated(&mut server, &runtime);
+    let (mut socket, conn) = flood(&mut server, &runtime, messages);
+
+    let message = frame(0, 2, b"other");
+    runtime.block_on(other.send(Message::Binary(message.clone()))).unwrap();
+    assert_open(&runtime, &mut other);
+    assert_open(&runtime, &mut socket);
+
+    let received = receive(&mut server, messages.len() + 1);
+    let from = |peer| {
+        received
+            .iter()
+            .filter(move |(conn, _)| *conn == peer)
+            .map(|(_, bytes)| bytes)
+    };
+    assert!(from(conn).eq(messages));
+    assert!(from(other_conn).eq([&message]));
+}
+
+#[test]
+fn a_peer_that_fills_the_queue_closes_no_connection() {
+    assert_all_arrive(&vec![frame(0, 1, b""); INBOUND_QUEUE_CAPACITY + 1]);
+}
+
+#[test]
+fn a_peer_that_fills_the_byte_budget_closes_no_connection() {
+    let payload = vec![0; MAX_TRANSPORT_FRAME_BYTES - frame(0, 1, b"").len()];
+    assert_all_arrive(&vec![
+        frame(0, 1, &payload);
+        INBOUND_BYTE_BUDGET / MAX_TRANSPORT_FRAME_BYTES
+    ]);
+}
+
+#[test]
+fn a_peer_joins_while_another_takes_all_the_room() {
+    let (mut server, _, runtime) = listener();
+    let messages = vec![frame(0, 1, b""); INBOUND_QUEUE_CAPACITY];
+    let (_socket, _) = flood(&mut server, &runtime, &messages);
+
+    let mut joining = runtime
+        .block_on(connect(server.local_addr(), "https://game.example"))
+        .unwrap();
+    runtime
+        .block_on(joining.send(Message::Binary(authentication(7))))
+        .unwrap();
+    assert_open(&runtime, &mut joining);
+
+    let mut arrived = Vec::new();
+    while arrived.len() <= messages.len() {
+        let events = events(&mut server);
+        assert!(!events.is_empty(), "{} events arrived", arrived.len());
+        arrived.extend(events);
+    }
+    assert!(matches!(arrived.last(), Some(TransportEvent::Connected { .. })));
+}
+
+#[test]
+fn a_peer_whose_message_waits_for_room_can_be_disconnected() {
+    let (mut server, _, runtime) = listener();
+    let messages = vec![frame(0, 1, b""); INBOUND_QUEUE_CAPACITY + 1];
+    let (mut socket, conn) = flood(&mut server, &runtime, &messages);
+    assert_open(&runtime, &mut socket);
+
+    server.disconnect(conn);
+    let closed = runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(2), socket.next())
+            .await
+            .unwrap()
+    });
+    assert!(matches!(closed, Some(Ok(Message::Close(_)))), "{closed:?}");
+}
+
 #[test]
 fn shutdown_releases_listener_inside_another_tokio_runtime() {
     let (server, _, runtime) = listener();

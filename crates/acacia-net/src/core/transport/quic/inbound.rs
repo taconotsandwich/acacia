@@ -119,6 +119,14 @@ impl QueuedInboundEvent {
         }
     }
 
+    pub(super) fn received(event: TransportEvent<QuicConnId>, reservation: InboundReservation) -> Self {
+        Self {
+            event,
+            _reservation: Some(reservation),
+            accepted: None,
+        }
+    }
+
     pub(super) fn accepted(
         conn: QuicConnId,
         addr: SocketAddr,
@@ -138,9 +146,8 @@ impl QueuedInboundEvent {
     }
 }
 
-/// Shared "last warned" timestamp per connection. Drivers and
-/// stream readers clone the `Arc` so all overflow logs against a single
-/// connection share a single rate-limit window.
+/// When a rate-limited warning was last logged. The tasks that share one
+/// clone the `Arc`.
 pub(super) type LastWarn = Arc<Mutex<Option<Instant>>>;
 
 pub(super) fn take_warning_slot(last_warn: &LastWarn, interval: std::time::Duration) -> bool {
@@ -173,7 +180,7 @@ fn warn_inbound_overflow(last_warn: &LastWarn, conn_id: QuicConnId, reason: &'st
             target: "acacia_net::transport",
             conn = conn_id,
             reason,
-            "inbound queue saturated, dropping frame"
+            "inbound queue saturated, dropping datagram"
         );
     }
 }
@@ -195,24 +202,7 @@ pub(super) fn try_send_received(
         warn_inbound_overflow(last_warn, conn_id, "byte budget exhausted");
         return true;
     };
-    try_send_received_reserved(tx, conn_id, last_warn, ev, reservation)
-}
-
-/// Stream path: the caller acquires the byte reservations from the frame
-/// length before allocating or reading the body. Queue failure drops the
-/// event and releases the reservations through RAII.
-pub(super) fn try_send_received_reserved(
-    tx: &FlumeSender<QueuedInboundEvent>,
-    conn_id: QuicConnId,
-    last_warn: &LastWarn,
-    ev: TransportEvent<QuicConnId>,
-    reservation: InboundReservation,
-) -> bool {
-    match tx.try_send(QueuedInboundEvent {
-        event: ev,
-        _reservation: Some(reservation),
-        accepted: None,
-    }) {
+    match tx.try_send(QueuedInboundEvent::received(ev, reservation)) {
         Ok(()) => true,
         Err(TrySendError::Disconnected(_)) => false,
         Err(TrySendError::Full(_)) => {
