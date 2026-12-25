@@ -376,7 +376,8 @@ impl AudioOutputStream {
     /// build a platform output stream. The mixer keeps its configured rate
     /// (or the inherited clock's rate) and converts at the device boundary.
     ///
-    /// The renderer prepares PCM on a worker (a main-thread timer on web).
+    /// The renderer prepares PCM on a worker (or wake-driven single-shot turns
+    /// on single-threaded web).
     /// The device callback copies prepared blocks and advances the public clock.
     pub(crate) fn open(
         config: &AudioMixerSettings,

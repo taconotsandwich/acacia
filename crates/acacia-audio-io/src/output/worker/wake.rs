@@ -11,6 +11,11 @@ struct WakeState {
     _reservation: acacia_audio_core::memory::MemoryReservation,
     #[cfg(not(target_arch = "wasm32"))]
     thread: OnceLock<Thread>,
+    #[cfg(all(
+        target_arch = "wasm32",
+        not(all(feature = "web-worklet", target_feature = "atomics"))
+    ))]
+    web_worker: std::sync::atomic::AtomicU64,
 }
 #[derive(Clone)]
 pub(crate) struct WeakRenderWake(std::sync::Weak<WakeState>);
@@ -48,6 +53,11 @@ impl RenderWake {
             sequence: AtomicI32::new(0),
             #[cfg(not(target_arch = "wasm32"))]
             thread: OnceLock::new(),
+            #[cfg(all(
+                target_arch = "wasm32",
+                not(all(feature = "web-worklet", target_feature = "atomics"))
+            ))]
+            web_worker: std::sync::atomic::AtomicU64::new(0),
             _reservation: reservation,
         })))
     }
@@ -76,6 +86,14 @@ impl RenderWake {
         std::task::Waker::from(Arc::new(self.downgrade()))
     }
 
+    #[cfg(all(
+        target_arch = "wasm32",
+        not(all(feature = "web-worklet", target_feature = "atomics"))
+    ))]
+    pub(in crate::output) fn set_web_worker(&self, id: u64) {
+        self.0.web_worker.store(id, Ordering::Release);
+    }
+
     pub(in crate::output) fn notify(&self) {
         self.0.sequence.fetch_add(1, Ordering::Release);
         #[cfg(not(target_arch = "wasm32"))]
@@ -87,6 +105,16 @@ impl RenderWake {
         // Notification does not wait or allocate on the audio callback thread.
         unsafe {
             core::arch::wasm32::memory_atomic_notify(self.0.sequence.as_ptr(), 1);
+        }
+        #[cfg(all(
+            target_arch = "wasm32",
+            not(all(feature = "web-worklet", target_feature = "atomics"))
+        ))]
+        {
+            let id = self.0.web_worker.load(Ordering::Acquire);
+            if id != 0 {
+                super::notify_web_worker(id);
+            }
         }
     }
 

@@ -118,6 +118,7 @@ impl OutputAccess {
         Ok(true)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn notify_wake(&self) {
         self.wake.notify();
     }

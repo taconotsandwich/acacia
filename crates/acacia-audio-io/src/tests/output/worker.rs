@@ -142,3 +142,40 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
     drop(worker);
     drop(stream);
 }
+
+#[test]
+fn main_thread_web_scheduler_coalesces_wakes_and_leaves_no_timer_when_idle() {
+    use crate::output::mode::PumpWait;
+
+    let mut scheduler = MainThreadScheduler::default();
+
+    // Initial pump that settles into Indefinite with no wake leaves no timer armed.
+    assert!(scheduler.begin_pump());
+    assert_eq!(scheduler.finish_pump(PumpWait::Indefinite), None);
+
+    // Repeated wakes before the single-shot timeout runs coalesce into one 0 ms timer.
+    assert_eq!(scheduler.on_wake(), Some(0));
+    assert_eq!(scheduler.on_wake(), None);
+    assert_eq!(scheduler.on_wake(), None);
+
+    // A wake arriving while pump() is running reschedules one immediate turn on finish.
+    assert!(scheduler.begin_pump());
+    assert_eq!(scheduler.on_wake(), None);
+    assert_eq!(
+        scheduler.finish_pump(PumpWait::Indefinite),
+        Some(0),
+        "a wake during pump must schedule another single-shot turn instead of going idle"
+    );
+
+    // Immediate and Backoff pump outcomes arm 0 ms and 2 ms single-shot timers.
+    assert!(scheduler.begin_pump());
+    assert_eq!(scheduler.finish_pump(PumpWait::Immediate), Some(0));
+    assert!(scheduler.begin_pump());
+    assert_eq!(scheduler.finish_pump(PumpWait::Backoff), Some(2));
+
+    // Stopping cancels a pending timer and ignores subsequent wakes.
+    assert!(scheduler.stop());
+    assert!(!scheduler.stop());
+    assert_eq!(scheduler.on_wake(), None);
+    assert!(!scheduler.begin_pump());
+}

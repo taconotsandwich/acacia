@@ -1,5 +1,5 @@
 use super::OutputAccess;
-#[cfg(not(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics")))]
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 #[cfg(feature = "test-support")]
@@ -130,56 +130,242 @@ pub mod shared;
 mod shared;
 #[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
 pub(super) use shared::RenderWorker;
-#[cfg(all(
-    target_arch = "wasm32",
-    not(all(feature = "web-worklet", target_feature = "atomics"))
+#[cfg(any(
+    test,
+    all(
+        target_arch = "wasm32",
+        not(all(feature = "web-worklet", target_feature = "atomics"))
+    )
 ))]
-pub(super) struct RenderWorker {
-    window: web_sys::Window,
-    timer: i32,
-    pump: Option<wasm_bindgen::closure::Closure<dyn FnMut()>>,
+#[derive(Debug, Default)]
+pub(in crate::output) struct MainThreadScheduler {
+    pending: bool,
+    running: bool,
+    woke_while_running: bool,
+    stopped: bool,
+}
+
+#[cfg(any(
+    test,
+    all(
+        target_arch = "wasm32",
+        not(all(feature = "web-worklet", target_feature = "atomics"))
+    )
+))]
+impl MainThreadScheduler {
+    const BACKOFF_MS: i32 = 2;
+
+    pub(in crate::output) fn on_wake(&mut self) -> Option<i32> {
+        if self.stopped {
+            return None;
+        }
+        if self.running {
+            self.woke_while_running = true;
+            return None;
+        }
+        if self.pending {
+            return None;
+        }
+        self.pending = true;
+        Some(0)
+    }
+
+    pub(in crate::output) fn begin_pump(&mut self) -> bool {
+        self.pending = false;
+        if self.stopped {
+            return false;
+        }
+        self.running = true;
+        self.woke_while_running = false;
+        true
+    }
+
+    pub(in crate::output) fn finish_pump(&mut self, wait: super::mode::PumpWait) -> Option<i32> {
+        self.running = false;
+        if self.stopped {
+            return None;
+        }
+        match wait {
+            super::mode::PumpWait::Immediate => {
+                self.pending = true;
+                Some(0)
+            }
+            super::mode::PumpWait::Backoff => {
+                self.pending = true;
+                Some(Self::BACKOFF_MS)
+            }
+            super::mode::PumpWait::Indefinite if self.woke_while_running => {
+                self.pending = true;
+                Some(0)
+            }
+            super::mode::PumpWait::Indefinite => None,
+        }
+    }
+
+    pub(in crate::output) fn stop(&mut self) -> bool {
+        self.stopped = true;
+        std::mem::replace(&mut self.pending, false)
+    }
 }
 
 #[cfg(all(
     target_arch = "wasm32",
     not(all(feature = "web-worklet", target_feature = "atomics"))
 ))]
-impl RenderWorker {
-    pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-        use wasm_bindgen::{JsCast, closure::Closure};
-        let window = web_sys::window().ok_or_else(|| {
-            cpal::Error::with_message(
-                cpal::ErrorKind::Other,
-                "audio renderer requires the browser main thread",
-            )
-        })?;
-        output.pump();
-        // The non-threaded WebAudio host and its producer share the main thread.
-        // Its device callback still only consumes prepared PCM.
-        let pump = Closure::<dyn FnMut()>::new(move || {
-            let _ = output.pump();
-        });
-        let timer = window
-            .set_interval_with_callback_and_timeout_and_arguments_0(pump.as_ref().unchecked_ref(), 1)
-            .map_err(|error| {
-                cpal::Error::with_message(cpal::ErrorKind::Other, format!("audio render timer: {error:?}"))
+mod main_thread_web {
+    use super::{MainThreadScheduler, OutputAccess, RenderWake};
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+    use std::rc::Rc;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use wasm_bindgen::{JsCast, closure::Closure};
+
+    thread_local! {
+        static WEB_WORKERS: RefCell<HashMap<u64, Rc<WebPump>>> = RefCell::new(HashMap::new());
+    }
+    static NEXT_WEB_WORKER: AtomicU64 = AtomicU64::new(1);
+
+    struct WebPump {
+        window: web_sys::Window,
+        output: Arc<OutputAccess>,
+        scheduler: RefCell<MainThreadScheduler>,
+        timer: Cell<Option<i32>>,
+        callback: RefCell<Option<Closure<dyn FnMut()>>>,
+    }
+
+    impl WebPump {
+        fn arm(&self, delay_ms: i32) -> Result<(), wasm_bindgen::JsValue> {
+            let borrow = self.callback.borrow();
+            let Some(callback) = borrow.as_ref() else {
+                return Ok(());
+            };
+            let handle = self
+                .window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(callback.as_ref().unchecked_ref(), delay_ms)?;
+            self.timer.set(Some(handle));
+            Ok(())
+        }
+
+        fn wake(&self) {
+            let next = self.scheduler.borrow_mut().on_wake();
+            if let Some(delay_ms) = next
+                && let Err(error) = self.arm(delay_ms)
+            {
+                web_sys::console::error_1(&format!("audio render timer failed: {error:?}").into());
+            }
+        }
+
+        fn run_once(&self) -> Result<(), wasm_bindgen::JsValue> {
+            self.timer.set(None);
+            if !self.scheduler.borrow_mut().begin_pump() {
+                return Ok(());
+            }
+            let wait = self.output.pump();
+            let next = self.scheduler.borrow_mut().finish_pump(wait);
+            if let Some(delay_ms) = next {
+                self.arm(delay_ms)?;
+            }
+            Ok(())
+        }
+    }
+
+    pub(in crate::output) fn notify_web_worker(id: u64) {
+        let pump = WEB_WORKERS.with_borrow(|workers| workers.get(&id).cloned());
+        if let Some(pump) = pump {
+            pump.wake();
+        }
+    }
+
+    pub(in crate::output) struct RenderWorker {
+        id: u64,
+        wake: RenderWake,
+        pump: Option<Rc<WebPump>>,
+    }
+
+    impl RenderWorker {
+        pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+            let window = web_sys::window().ok_or_else(|| {
+                cpal::Error::with_message(
+                    cpal::ErrorKind::Other,
+                    "audio renderer requires the browser main thread",
+                )
             })?;
-        Ok(Self {
-            window,
-            timer,
-            pump: Some(pump),
-        })
-    }
+            let wake = output.producer.lock().expect("new output renderer").wake.clone();
+            let id = NEXT_WEB_WORKER.fetch_add(1, Ordering::Relaxed);
+            let pump = Rc::new(WebPump {
+                window,
+                output,
+                scheduler: RefCell::new(MainThreadScheduler::default()),
+                timer: Cell::new(None),
+                callback: RefCell::new(None),
+            });
+            let weak = Rc::downgrade(&pump);
+            let callback = Closure::<dyn FnMut()>::new(move || {
+                if let Some(pump) = weak.upgrade()
+                    && let Err(error) = pump.run_once()
+                {
+                    web_sys::console::error_1(&format!("audio render timer failed: {error:?}").into());
+                }
+            });
+            *pump.callback.borrow_mut() = Some(callback);
+            WEB_WORKERS.with_borrow_mut(|workers| {
+                workers.insert(id, Rc::clone(&pump));
+            });
+            wake.set_web_worker(id);
+            // The non-threaded WebAudio host and its producer share the main thread.
+            // Its device callback still only consumes prepared PCM.
+            if let Err(error) = pump.run_once() {
+                let mut worker = Self {
+                    id,
+                    wake,
+                    pump: Some(pump),
+                };
+                worker.shutdown();
+                return Err(cpal::Error::with_message(
+                    cpal::ErrorKind::Other,
+                    format!("audio render timer: {error:?}"),
+                ));
+            }
+            Ok(Self {
+                id,
+                wake,
+                pump: Some(pump),
+            })
+        }
 
-    pub(super) fn has_failed(&self) -> bool {
-        false
-    }
+        pub(in crate::output) fn has_failed(&self) -> bool {
+            false
+        }
 
-    pub(super) fn shutdown(&mut self) {
-        self.window.clear_interval_with_handle(self.timer);
-        self.pump.take();
+        pub(in crate::output) fn shutdown(&mut self) {
+            self.wake.set_web_worker(0);
+            WEB_WORKERS.with_borrow_mut(|workers| {
+                workers.remove(&self.id);
+            });
+            if let Some(pump) = self.pump.take() {
+                let had_pending = pump.scheduler.borrow_mut().stop();
+                if let Some(timer) = pump.timer.take()
+                    && had_pending
+                {
+                    pump.window.clear_timeout_with_handle(timer);
+                }
+                pump.callback.borrow_mut().take();
+            }
+        }
     }
 }
+
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "web-worklet", target_feature = "atomics"))
+))]
+pub(super) use main_thread_web::RenderWorker;
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "web-worklet", target_feature = "atomics"))
+))]
+use main_thread_web::notify_web_worker;
 
 impl Drop for RenderWorker {
     fn drop(&mut self) {
