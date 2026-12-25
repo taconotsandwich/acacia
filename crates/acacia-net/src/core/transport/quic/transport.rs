@@ -31,7 +31,7 @@ pub struct QuicTransport {
     pub(super) endpoint: Endpoint,
     pub(super) inbound_rx: Receiver<QueuedInboundEvent>,
     pub(super) inbound_tx: FlumeSender<QueuedInboundEvent>,
-    pub(super) inbound_byte_budget: Arc<ByteBudget>,
+    pub(super) inbound_byte_budget: Arc<InboundBudget>,
     /// Per-connection send command channels.
     pub(super) senders: HashMap<QuicConnId, ConnectionSender>,
     /// Completion latches retained after nonblocking disconnect so transport
@@ -107,7 +107,7 @@ impl QuicTransport {
             Endpoint::server(server_cfg, addr).map_err(|e| TransportError::Backend(format!("endpoint: {e}")))?
         };
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
-        let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
+        let inbound_byte_budget = InboundBudget::new();
         let mut this = Self {
             runtime: Some(runtime),
             endpoint,
@@ -248,7 +248,7 @@ impl QuicTransport {
         };
         endpoint.set_default_client_config(client_cfg);
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
-        let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
+        let inbound_byte_budget = InboundBudget::new();
         Ok(Self {
             runtime: Some(runtime),
             endpoint,

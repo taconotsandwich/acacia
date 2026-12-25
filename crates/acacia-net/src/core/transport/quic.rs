@@ -122,15 +122,16 @@ use budget::{ConnectionSender, DriverCompletionGuard, SendCmd};
 use config::{
     ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES, AUTH_ACK_REJECTED, AUTH_PROTOCOL_MAGIC,
     AUTH_PROTOCOL_VERSION, AUTH_REQUEST_HEADER_BYTES, CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, FRAME_BODY_DEADLINE_BASE,
-    FRAME_BODY_MIN_BYTES_PER_SECOND, FRAME_DEADLINE_CLOSE_CODE, FRAME_DEADLINE_REASON, INBOUND_OVERFLOW_WARN_INTERVAL,
+    FRAME_BODY_MIN_BYTES_PER_SECOND, FRAME_DEADLINE_CLOSE_CODE, FRAME_DEADLINE_REASON, INBOUND_GUARANTEED_BYTE_BUDGET,
+    INBOUND_GUARANTEED_BYTES_PER_CONNECTION, INBOUND_OVERFLOW_WARN_INTERVAL, INBOUND_SHARED_BYTE_BUDGET,
     QuicTrustRoots, SERVER_BUSY_CLOSE_CODE, SERVER_BUSY_REASON, STREAM_RECEIVE_WINDOW,
 };
 use driver::drive_connection;
 #[cfg(test)]
 use driver::{FrameBodyError, frame_body_deadline, read_frame_body};
 use inbound::{
-    InboundReservation, LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received, try_send_received_reserved,
-    wait_for_shutdown,
+    ConnectionInboundBudget, InboundBudget, LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received,
+    try_send_received_reserved, wait_for_shutdown,
 };
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 use tls::make_client_config_insecure;
