@@ -78,7 +78,7 @@ pub enum ManagedReloadError {
 /// Perform a full reload cycle.
 /// Returns Ok(()) on success or a typed reload failure.
 pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), ManagedReloadError> {
-    // Step 1: Prepare (tells managed side to snapshot state)
+    // Step 1: Prepare (managed side loads the rebuilt assembly without running it)
     let rc = (callbacks.prepare_for_reload)();
     if rc != 0 {
         return Err(ManagedReloadError::PrepareForReload { code: rc });
@@ -93,7 +93,7 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), ManagedReloadError
         return Err(ManagedReloadError::SerializeAll { code: rc });
     }
 
-    // Step 3: Complete reload (managed side unloads old ALC, loads new assembly)
+    // Step 3: Complete reload (managed side unloads old ALC, starts the rebuilt assembly)
     let rc = (callbacks.complete_reload)();
     if rc != 0 {
         return Err(ManagedReloadError::CompleteReload { code: rc });

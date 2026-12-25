@@ -210,17 +210,14 @@ internal static partial class ReloadBridge
             return 1;
 
         // Compare old and new assembly metadata to decide reload mode.
-        var assembly = GameplayAssemblyLoader.LoadedAssembly;
-        if (assembly == null)
-            return 1;
-
-        var assemblyPath = assembly.Location;
-        if (string.IsNullOrEmpty(assemblyPath) || !System.IO.File.Exists(assemblyPath))
+        var assemblyPath = GameplayAssemblyLoader.AssemblyPath;
+        if (GameplayAssemblyLoader.LoadedAssembly == null || !System.IO.File.Exists(assemblyPath))
             return 1;
 
         try
         {
-            var newFingerprint = ComputeTypeFingerprint(assemblyPath);
+            using var peReader = new PEReader(System.IO.File.OpenRead(assemblyPath));
+            var newFingerprint = ComputeTypeFingerprint(peReader.GetMetadataReader());
             if (_lastTypeFingerprint == null)
             {
                 _lastTypeFingerprint = newFingerprint;
@@ -242,21 +239,11 @@ internal static partial class ReloadBridge
     /// Snapshot the current assembly's type fingerprint. Called after initial load
     /// and after each successful reload to establish the baseline for comparison.
     /// </summary>
-    internal static void SnapshotFingerprint()
+    internal static unsafe void SnapshotFingerprint()
     {
         var assembly = GameplayAssemblyLoader.LoadedAssembly;
-        if (assembly == null)
-            return;
-        var path = assembly.Location;
-        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
-            return;
-        try
-        {
-            _lastTypeFingerprint = ComputeTypeFingerprint(path);
-        }
-        catch
-        { /* leave fingerprint as-is */
-        }
+        if (assembly != null && assembly.TryGetRawMetadata(out byte* metadata, out int length))
+            _lastTypeFingerprint = ComputeTypeFingerprint(new MetadataReader(metadata, length));
     }
 
     private static void FreeSerializedSnapshotHandle()
@@ -269,17 +256,13 @@ internal static partial class ReloadBridge
     }
 
     /// <summary>
-    /// Read the PE metadata from an assembly file on disk and produce a deterministic
-    /// string fingerprint of all type definitions including their field names, field
-    /// types, base type, and implemented interfaces. Method bodies are NOT included,
-    /// so a method-body-only change produces the same fingerprint.
+    /// Produce a deterministic string fingerprint of all type definitions in an
+    /// assembly's metadata, including their field names, field types, base type, and
+    /// implemented interfaces. Method bodies are NOT included, so a method-body-only
+    /// change produces the same fingerprint.
     /// </summary>
-    private static string ComputeTypeFingerprint(string dllPath)
+    private static string ComputeTypeFingerprint(MetadataReader reader)
     {
-        using var stream = System.IO.File.OpenRead(dllPath);
-        using var peReader = new PEReader(stream);
-        var reader = peReader.GetMetadataReader();
-
         var sb = new System.Text.StringBuilder();
 
         foreach (var typeHandle in reader.TypeDefinitions)
@@ -337,22 +320,32 @@ internal static partial class ReloadBridge
         return handle.ToString() ?? string.Empty;
     }
 
-    /// <summary>Prepares for a full reload by cleaning up dead tracking references.</summary>
+    /// <summary>
+    /// Prepares for a full reload by loading the rebuilt gameplay assemblies, without running
+    /// them, and cleaning up dead tracking references. When this fails, the scripts that run
+    /// are as they were.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(PrepareForReload))]
     public static int PrepareForReload()
     {
         try
         {
+            ReportPlayLoadError(null);
+            GameplayAssemblyLoader.LoadRebuilt();
             ScriptSerializer.PrepareForReload();
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            ReportPlayLoadError(ex.ToString());
             return -1;
         }
     }
 
-    /// <summary>Completes a full reload by reloading gameplay assemblies and resetting serializer state.</summary>
+    /// <summary>
+    /// Completes a full reload by switching to the rebuilt gameplay assemblies and resetting
+    /// serializer state.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(CompleteReload))]
     public static int CompleteReload()
     {
@@ -364,8 +357,9 @@ internal static partial class ReloadBridge
             SnapshotFingerprint();
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            ReportPlayLoadError(ex.ToString());
             return -1;
         }
     }

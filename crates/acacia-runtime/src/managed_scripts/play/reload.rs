@@ -51,6 +51,7 @@ impl ManagedReloadIntent {
 
 pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, super::ManagedPlayError> {
     use acacia_script_cs::hosting::reload::ReloadCallbacks;
+    use acacia_script_cs::hosting::runtime::ScriptingError;
 
     let world = &mut app.world;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
@@ -89,6 +90,14 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         retry_snapshot.stage_existing_native(intent.entity, intent.script_type_name.clone(), intent.enabled);
     }
 
+    // The last step that leaves play as it is: from here on a failure ends it.
+    let prepare = (callbacks.prepare_for_reload)();
+    if prepare != 0 {
+        return Err(super::ManagedPlayError::ReloadStage(
+            ManagedPlayReloadError::PrepareFailed(super::managed_load_error(ScriptingError::LoadFailed(prepare))),
+        ));
+    }
+
     begin_managed_play_shutdown(world).map_err(super::ManagedPlayError::BeginShutdown)?;
     if let Err(error) = stop_native_play_services(world) {
         return Err(rollback_failed_managed_reload_preserving_retry(
@@ -100,15 +109,6 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
 
     let mut serialized_ptr: *mut u8 = std::ptr::null_mut();
     let mut serialized_len: i32 = 0;
-    let prepare = (callbacks.prepare_for_reload)();
-    if prepare != 0 {
-        return Err(fail_managed_reload(
-            world,
-            &callbacks,
-            &retry_snapshot,
-            ManagedPlayReloadError::PrepareFailed { code: prepare },
-        ));
-    }
     // SAFETY: `serialize_all` is `ReloadBridge.SerializeAll(byte**, int*)`, resolved above from the
     // `&'static` host runtime. Its two out-parameters are exclusive borrows of the live
     // `serialized_ptr` (`*mut u8`) and `serialized_len` (`i32`) locals, which it only writes.
@@ -149,7 +149,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())
                 .ok_or(ManagedPlayReloadError::CompleteWorldContextUnavailable)?;
             if complete != 0 {
-                return Err(ManagedPlayReloadError::CompleteFailed { code: complete });
+                return Err(ManagedPlayReloadError::CompleteFailed(super::managed_load_error(
+                    ScriptingError::LoadFailed(complete),
+                )));
             }
 
             let (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks) = {

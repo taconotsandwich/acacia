@@ -58,8 +58,9 @@ registers its enabled package FFI crates and adds `ScriptingPlugin`,
 which registers the FFI metrics inspection provider and builds
 the `acacia-scripting-ffi` plugin, then calls
 `reconcile_managed_lifecycle_graph` after each load or reload. A full
-reload snapshots script state, swaps the assembly, re-resolves the bridge
-pointers with `re_resolve_callbacks`, and restores the state.
+reload loads the rebuilt assembly without running it, snapshots script
+state, switches to the rebuilt code, re-resolves the bridge pointers with
+`re_resolve_callbacks`, and restores the state.
 
 ## Invariants and decisions
 
@@ -82,6 +83,11 @@ pointers with `re_resolve_callbacks`, and restores the state.
    starts: CoreCLR reads `DOTNET_MODIFIABLE_ASSEMBLIES` only from the
    process environment. Without it an edit reloads the whole assembly
    instead of applying a metadata update.
+   - The editor's Play loads the game and its libraries from bytes, since
+     CoreCLR shares one image between the loads of a path; their
+     `Assembly.Location` is empty. A player never reloads and loads by path.
+   - `prepare_for_reload` refuses a build that cannot be loaded, or whose
+     symbols are another build's, while the old code still runs.
 6. On iOS, NativeAOT binds the statically linked archive, since `dlopen`
    of an app-private library is unavailable there.
 7. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.

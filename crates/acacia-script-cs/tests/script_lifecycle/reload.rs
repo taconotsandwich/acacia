@@ -27,6 +27,45 @@ fn hot_reload_alc() {
     );
 }
 
+/// A player never reloads, so the game assembly it starts through
+/// `initialize_project_assembly` comes from its file, and `Assembly.Location`
+/// names that file to the game's code. In the editor's Play it is empty.
+#[test]
+fn a_player_loads_the_game_assembly_from_its_file() {
+    // A player's folder holds the build and the metadata paired with it.
+    let (built_dll, _) = build_and_get_paths();
+    let scripts = tempfile::tempdir().expect("scripts folder");
+    for folder in [staged_paths().output_dir.clone(), woven_metadata_dir(&built_dll)] {
+        for entry in std::fs::read_dir(folder).expect("read built scripts") {
+            let file = entry.expect("read built scripts").path();
+            if file.is_file() {
+                std::fs::copy(&file, scripts.path().join(file.file_name().expect("file name")))
+                    .expect("install script file");
+            }
+        }
+    }
+    let assembly_dll = scripts.path().join("ScriptTestAssembly.dll");
+    let (_serial, mut world) = setup_world_with_managed_dispatcher();
+
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        shared_host().initialize_project_assembly(&assembly_dll)
+    })
+    .expect("no world is bound")
+    .expect("start the game assembly as a player does");
+
+    // SAFETY: `IsLoadedFromItsFile` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, and the shared runtime stays loaded.
+    let is_loaded_from_its_file: extern "C" fn() -> i32 = unsafe {
+        shared_host().runtime().get_function_pointer(
+            &assembly_dll,
+            "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+            "IsLoadedFromItsFile",
+        )
+    }
+    .expect("IsLoadedFromItsFile");
+    assert_eq!(is_loaded_from_its_file(), 1);
+}
+
 /// NativeAOT parity: build with NativeAOT, load, initialize, and verify
 /// the resulting ScriptDispatcher has all expected callbacks populated.
 ///

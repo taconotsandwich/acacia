@@ -2913,6 +2913,7 @@ files = [
   "EngineAccessProbeScript.cs",
   "EntityFrameCacheTests.cs",
   "FfiMetricsTests.cs",
+  "GameplayAssemblyLoadContextTests.cs",
   "GeometryTests.cs",
   "InterfaceMisuseDiagnosticTests.cs",
   "LaunchValuesTests.cs",

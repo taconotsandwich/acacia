@@ -13,11 +13,15 @@ namespace Acacia.Engine;
 /// </summary>
 internal static partial class GameplayAssemblyLoader
 {
-    private static AssemblyLoadContext? _context;
+    private static GameplayAssemblyLoadContext? _context;
+    private static (GameplayAssemblyLoadContext Context, Assembly Game)? _rebuilt;
     private static string? _assemblyPath;
     private static Assembly? _loadedAssembly;
 
     internal static Assembly? LoadedAssembly => _loadedAssembly;
+
+    /// <summary>The file the gameplay assembly is loaded from. The assembly itself names none.</summary>
+    internal static string? AssemblyPath => _assemblyPath;
 
     internal static void Initialize(string assemblyPath)
     {
@@ -25,7 +29,7 @@ internal static partial class GameplayAssemblyLoader
         _assemblyPath = assemblyPath;
         try
         {
-            LoadGameplayAssembly(assemblyPath);
+            StartGameplayAssembly(assemblyPath, LoadBuild(assemblyPath, running: null));
             ReloadBridge.SnapshotFingerprint();
         }
         catch
@@ -39,10 +43,28 @@ internal static partial class GameplayAssemblyLoader
         }
     }
 
+    /// <summary>
+    /// Loads the rebuilt gameplay assembly beside the one that runs, for <see cref="Reload"/>
+    /// to switch to. None of its code runs yet, so a build that cannot be loaded changes
+    /// nothing in Play.
+    /// </summary>
+    internal static void LoadRebuilt()
+    {
+        if (_assemblyPath == null)
+            return;
+
+        DropRebuilt();
+        _rebuilt = LoadBuild(_assemblyPath, _context);
+    }
+
     internal static void Reload()
     {
         if (_assemblyPath == null)
             return;
+
+        (GameplayAssemblyLoadContext, Assembly) rebuilt = _rebuilt
+            ?? throw new InvalidOperationException("A reload loads the rebuilt gameplay assembly first.");
+        _rebuilt = null;
 
         // WARNING: Unloading the AssemblyLoadContext (ALC) destroys all static
         // fields declared in the gameplay assembly. Any state held in static
@@ -56,23 +78,66 @@ internal static partial class GameplayAssemblyLoader
         InputSession.End();
 #endif
         ReleaseGameplayAssembly();
-        LoadGameplayAssembly(_assemblyPath);
+        StartGameplayAssembly(_assemblyPath, rebuilt);
     }
 
     internal static void Shutdown()
     {
         if (_context != null)
             ZoneDeclarations.Unload();
+        DropRebuilt();
         ReleaseGameplayAssembly();
         DataBridge.ClearCache();
         _assemblyPath = null;
         ScriptRuntime.ClearFieldMapCandidatePaths();
     }
 
-    private static void LoadGameplayAssembly(string assemblyPath)
+    /// <summary>
+    /// Loads a whole build into a context of its own. A build may be writing its files, so for
+    /// a reload an assembly and the symbols beside it must be of one build. The game
+    /// <paramref name="running"/> holds may use a library that came with the symbols of
+    /// another build, and that library stays as it was.
+    /// </summary>
+    internal static (GameplayAssemblyLoadContext Context, Assembly Game) LoadBuild(
+        string assemblyPath,
+        GameplayAssemblyLoadContext? running
+    )
     {
+        var build = new GameplayAssemblyLoadContext(Path.GetFullPath(assemblyPath));
+        try
+        {
+            Assembly game = build.LoadGame();
+            foreach ((Guid module, string path) in build.MismatchedSymbols)
+            {
+                if (running is not null && !running.MismatchedSymbols.ContainsKey(module))
+                {
+                    throw new InvalidDataException(
+                        $"'{path}' and the symbols beside it are of different builds. Build the scripts again."
+                    );
+                }
+            }
+            return (build, game);
+        }
+        catch
+        {
+            build.Unload();
+            throw;
+        }
+    }
+
+    private static void DropRebuilt()
+    {
+        _rebuilt?.Context.Unload();
+        _rebuilt = null;
+    }
+
+    private static void StartGameplayAssembly(
+        string assemblyPath,
+        (GameplayAssemblyLoadContext Context, Assembly Game) build
+    )
+    {
+        (GameplayAssemblyLoadContext context, Assembly game) = build;
         AddAssemblyFieldMapPath(assemblyPath);
-        var context = new GameplayAssemblyLoadContext(assemblyPath);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         HttpTypeRegistry.BeginGameplayScope(context);
 #endif
@@ -85,8 +150,8 @@ internal static partial class GameplayAssemblyLoader
             GeneratedReferenceFactoryRegistration.RegisterAll();
             ScriptRuntime.ResetFieldMapLoadState();
             ScriptSerializer.ClearGeneratedBindings();
-            _loadedAssembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
-            RuntimeBootstrap.Run(_loadedAssembly);
+            _loadedAssembly = game;
+            RuntimeBootstrap.Run(game);
             DataBridge.RehydrateGameplayAssets();
         }
         catch (Exception loadFailure)
@@ -151,29 +216,20 @@ internal static partial class GameplayAssemblyLoader
         ScriptRuntime.AddFieldMapCandidatePath(Path.Combine(assemblyDirectory, "field_map.bin"));
     }
 
-    private sealed class GameplayAssemblyLoadContext : AssemblyLoadContext
+    internal sealed class GameplayAssemblyLoadContext : RebuiltCodeLoadContext
     {
-        private readonly AssemblyDependencyResolver _resolver;
+        private readonly string _path;
 
         internal GameplayAssemblyLoadContext(string assemblyPath)
-            : base("GameplayScripts", isCollectible: true)
+            : base("GameplayScripts", new[] { assemblyPath })
         {
-            _resolver = new AssemblyDependencyResolver(Path.GetFullPath(assemblyPath));
+            _path = assemblyPath;
         }
 
-        protected override Assembly? Load(AssemblyName assemblyName)
-        {
-            var hostOverride = ResolveHostAssemblyOverride(assemblyName);
-            if (hostOverride != null)
-                return hostOverride;
+        internal Assembly LoadGame() => LoadFile(_path);
 
-            Assembly? loadedAssembly = FindReusableLoadedAssembly(assemblyName);
-            if (loadedAssembly is not null)
-                return loadedAssembly;
-
-            var dependencyPath = _resolver.ResolveAssemblyToPath(assemblyName);
-            return dependencyPath == null ? null : LoadFromAssemblyPath(dependencyPath);
-        }
+        protected override Assembly? FindShared(AssemblyName assemblyName) =>
+            ResolveHostAssemblyOverride(assemblyName) ?? FindReusableLoadedAssembly(assemblyName);
     }
 
     internal static Assembly? ResolveHostAssemblyOverrideForTesting(AssemblyName assemblyName) =>

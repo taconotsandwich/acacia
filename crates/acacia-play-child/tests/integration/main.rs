@@ -298,18 +298,18 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
 "#,
     )
     .unwrap();
-    std::fs::write(
-        root.join("assets/scripts/csharp/ManagedLaunchProbe.cs"),
-        launch_values::MANAGED_PROBE,
-    )
-    .unwrap();
-    let params = acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
-    acacia_editor::project::run_build_scripts_blocking(
-        &params,
-        &acacia_editor::project::BuildCancelHandle::new(),
-        |_| {},
-    )
-    .unwrap();
+    let managed_probe = root.join("assets/scripts/csharp/ManagedLaunchProbe.cs");
+    std::fs::write(&managed_probe, launch_values::MANAGED_PROBE).unwrap();
+    let build_managed_scripts = || {
+        let params = acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
+        acacia_editor::project::run_build_scripts_blocking(
+            &params,
+            &acacia_editor::project::BuildCancelHandle::new(),
+            |_| {},
+        )
+        .unwrap();
+    };
+    build_managed_scripts();
     build_image(&root, RuntimeRole::Client);
     let world = acacia_node::parse_node_file(
         &world()
@@ -349,7 +349,14 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
         "the swap callback must complete Events.Swap before managed Update"
     );
 
-    // Only C# reloads here, so the Rust scripts' process and state stay as they are.
+    // Only C# reloads here, so the Rust scripts' process and state stay as they
+    // are. The C# probe writes the line of its new code as it starts over.
+    std::fs::write(
+        &managed_probe,
+        launch_values::MANAGED_PROBE.replace("a C# line", "a rebuilt C# line"),
+    )
+    .unwrap();
+    build_managed_scripts();
     let reload = backend.reload_scripts(&root).unwrap();
     assert!(
         !reload.message.contains("Restarted"),

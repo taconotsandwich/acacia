@@ -56,12 +56,14 @@ pub(crate) fn assert_both_probes_read(said: &PlayStepResult, value: &str) {
 
 /// The lines of both children, without the warnings they sent as logs. The Rust
 /// probe starts once in each child. The C# one starts once more, in the first
-/// child, where a reload of the C# scripts alone starts them over.
+/// child, where a reload of the C# scripts alone starts them over with the code
+/// that was built in between.
 pub(crate) fn assert_stderr_has_each_line_once(logs: &[PlayLog]) {
     let count = |line: &str| logs.iter().filter(|log| log.message == line).count();
     assert_eq!(count("a Rust line on stderr"), 1, "{logs:?}");
     assert_eq!(count("a rebuilt Rust line on stderr"), 1, "{logs:?}");
-    assert_eq!(count("a C# line on stderr"), 3, "{logs:?}");
+    assert_eq!(count("a C# line on stderr"), 1, "{logs:?}");
+    assert_eq!(count("a rebuilt C# line on stderr"), 2, "{logs:?}");
     assert!(!logs.iter().any(|log| log.message.contains("a C# warning")), "{logs:?}");
 }
 

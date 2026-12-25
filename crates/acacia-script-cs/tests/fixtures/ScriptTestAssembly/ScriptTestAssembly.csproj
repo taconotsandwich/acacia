@@ -18,6 +18,14 @@
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
+  <!-- An edit of the assembly between two reloads: the constant it is named for
+       picks what compiles, and it builds beside the unedited assembly. -->
+  <PropertyGroup Condition="'$(ScriptEdit)' != ''">
+    <DefineConstants>$(DefineConstants);$(ScriptEdit)</DefineConstants>
+    <OutputPath>$(BaseOutputPath)$(ScriptEdit)/</OutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(ScriptEdit)/</IntermediateOutputPath>
+    <CompilerGeneratedFilesOutputPath>$(IntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
+  </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
