@@ -105,7 +105,8 @@ Package: `acacia-persistence`. Zone: runtime.
    ends once the store is dropped and its queue is empty. On wasm32 there
    is no thread: operations stay queued, so the options saves of one frame
    merge into one write, and `flush` runs them in order on its caller,
-   stopping before the one that would start past its timeout.
+   stopping before the one that would start past its timeout. The timeout is
+   measured with `web_time::Instant`: `std`'s panics on wasm32.
 8. The worker also keeps the error of every failed async write and
    delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
    a failure whose task was dropped still reaches the owner's log.
@@ -124,8 +125,8 @@ Package: `acacia-persistence`. Zone: runtime.
   `validate_slot_name`, `PersistenceTypeSchema`, `Resource`),
   `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`),
   `acacia-tree` (`TreeObject`, `LoadMode`). External: `aes-gcm`, `hmac`,
-  `sha2`, `uuid` (nonces), `dirs`; `web-sys`, `js-sys` and `base64` on
-  wasm32.
+  `sha2`, `uuid` (nonces), `dirs`, `web-time`; `web-sys`, `js-sys` and
+  `base64` on wasm32.
 - Dependents, each through its `acacia-persistence` feature unless
   noted: `acacia-runtime`, the `acacia` facade (its `persistence` module
   re-exports the `acacia-core` types, not this crate), `acacia-build`
@@ -140,7 +141,8 @@ Package: `acacia-persistence`. Zone: runtime.
   trees in `testdata/serialization/persistence/`;
   `ACACIA_UPDATE_SERIALIZATION_FIXTURES` rewrites them.
 - Steps: `breadth.acacia-storage`; `fast.runtime-persistence-tests`
-  runs Rust script saves and options against a real store.
+  runs Rust script saves and options against a real store;
+  `web.project-tests-managed-saves` writes C# ones in a headless browser.
 
 ## Entry points
 

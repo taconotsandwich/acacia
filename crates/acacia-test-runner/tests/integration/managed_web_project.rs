@@ -1,9 +1,22 @@
+use std::path::Path;
+
 use acacia_test::{TestHost, TestLanguage, TestPresentation};
 use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 
 use crate::support::managed_project;
 use crate::support::project as project_support;
 use acacia_test_runner::stage_import_worker;
+
+/// Enable C# scripting, `packages` and the browser platform in the managed test project.
+fn enable_packages(project: &Path, packages: &[&str]) {
+    let manifest_path = project.join("acacia.toml");
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    let base = "enabled = [\"acacia-script-cs\", \"acacia-input\"]";
+    assert!(manifest.contains(base), "{manifest}");
+    let packages: String = packages.iter().map(|package| format!("\"{package}\", ")).collect();
+    let enabled = format!("enabled = [\"acacia-script-cs\", {packages}\"acacia-platform-web\"]");
+    std::fs::write(&manifest_path, manifest.replace(base, &enabled)).unwrap();
+}
 
 #[test]
 #[ignore = "publishes a browser-wasm managed project and executes it in a fresh headless browser"]
@@ -12,16 +25,7 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
         project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
-    let manifest_path = project.join("acacia.toml");
-    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
-    std::fs::write(
-        &manifest_path,
-        manifest.replace(
-            "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
-            "enabled = [\"acacia-script-cs\", \"acacia-input\", \"acacia-window\", \"acacia-platform-web\"]",
-        ),
-    )
-    .unwrap();
+    enable_packages(project, &["acacia-input", "acacia-window"]);
     acacia_gpu_test_support::play_project_on_linked_gpu(project);
     eprintln!("Managed browser qualification: {}", project.display());
     let runner = project_support::runner();
@@ -43,16 +47,7 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
         project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
-    let manifest_path = project.join("acacia.toml");
-    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
-    std::fs::write(
-        &manifest_path,
-        manifest.replace(
-            "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
-            "enabled = [\"acacia-script-cs\", \"acacia-input\", \"acacia-window\", \"acacia-platform-web\"]",
-        ),
-    )
-    .unwrap();
+    enable_packages(project, &["acacia-input", "acacia-window"]);
     for (relative, source) in [
         (
             "assets/scripts/csharp/Tests/ManagedCases.cs",
@@ -100,6 +95,51 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
 }
 
 #[test]
+#[ignore = "publishes a browser-wasm managed project and writes saves and options in a fresh headless browser"]
+fn managed_saves_and_options_are_written_in_the_browser_player() {
+    let temporary =
+        project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
+    let project = &temporary.project;
+    managed_project::create_project(project);
+    enable_packages(project, &["acacia-window", "acacia-persistence"]);
+    managed_project::write_files(
+        project,
+        &[
+            (
+                "assets/scripts/csharp/Tests/ManagedCases.cs",
+                include_str!("managed_web_project/ManagedSaveCase.cs"),
+            ),
+            // The project's own script reads the mouse, which needs `acacia-input`.
+            (
+                "assets/scripts/csharp/GameplayCounter.cs",
+                "public partial class GameplayCounter : Acacia.Engine.AcaciaScript;\n",
+            ),
+        ],
+    );
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
+    eprintln!("Managed browser save qualification: {}", project.display());
+    let runner = project_support::runner();
+    stage_import_worker();
+
+    let mut request = TestRunRequest::new(project);
+    request.host = Some(TestHost::Player);
+    request.target = TestTarget::Web;
+    let report = runner.run(&request, |_| {}).expect("write saves in the browser");
+    assert_eq!(report.results.len(), 1, "{report:#?}");
+    let result = &report.results[0];
+    assert!(result.passed(), "{result:#?}");
+    for (name, value) in [("saved_level", 7), ("saved_volume", 35)] {
+        assert!(
+            result
+                .observations
+                .iter()
+                .any(|entry| entry.name == name && entry.value == value),
+            "{name}: {result:#?}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "publishes a rendering3d browser Player and verifies live GPU frame evidence"]
 fn managed_camera_frames_are_captured_in_the_browser_player() {
     capture_camera_frames(false);
@@ -116,21 +156,12 @@ fn capture_camera_frames(two_dimensional: bool) {
         project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
-    let manifest_path = project.join("acacia.toml");
-    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
     let rendering = if two_dimensional {
         "acacia-rendering2d"
     } else {
         "acacia-rendering3d"
     };
-    std::fs::write(
-        &manifest_path,
-        manifest.replace(
-            "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
-            &format!("enabled = [\"acacia-script-cs\", \"acacia-input\", \"{rendering}\", \"acacia-window\", \"acacia-platform-web\"]"),
-        ),
-    )
-    .unwrap();
+    enable_packages(project, &["acacia-input", rendering, "acacia-window"]);
     // Replace shared inputs in place so another flavor can reset the same project.
     for (relative, source) in [
         (
@@ -150,8 +181,9 @@ fn capture_camera_frames(two_dimensional: bool) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let source = if two_dimensional {
             source
-                .replace("Cameras3D", "Cameras2D")
+                .replace("Rendering3D", "Rendering2D")
                 .replace("Camera3D", "Camera2D")
+                .replace(".ClearColor", ".BackgroundColor")
                 .replace("ClearColor", "Background")
                 .replace("dimension = \"3d\"", "dimension = \"2d\"")
                 .replace(
