@@ -101,7 +101,12 @@ impl ExtensionGizmos {
             match self.drawing.draw(*provider, &batch) {
                 Ok(result) => {
                     for shape in &result.shapes {
-                        push_shape(&mut frame, shape, &self.palette);
+                        match shape.validate() {
+                            Ok(()) => push_shape(&mut frame, shape, &self.palette),
+                            Err(error) => frame
+                                .errors
+                                .push(format!("Invalid gizmo shape from '{component}': {error}")),
+                        }
                     }
                     frame.errors.extend(result.errors);
                 }

@@ -35,11 +35,12 @@ fn a_wire_disc_is_a_closed_circle_facing_its_normal() {
     assert!(Vec3::from_array(first.from).distance(Vec3::from_array(last.to)) < 1e-5);
     assert!(frame.lines.iter().all(|line| line.rgba == [255, 0, 0, 255]));
 
-    let flat = drawn(json!({
+    let flat: GizmoShape = serde_json::from_value(json!({
         "kind": "wireDisc", "center": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 0.0],
         "radius": 1.0, "color": RED,
-    }));
-    assert!(flat.lines.is_empty(), "a disc with no normal draws nothing");
+    }))
+    .expect("deserialize zero-normal disc");
+    assert!(flat.validate().is_err(), "a disc with no normal must be rejected");
 }
 
 #[test]
