@@ -11,12 +11,14 @@ public class EditorGui
 {
     private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
+    private readonly Action? _onWrite;
     private EditorDocument? _document;
     private long _mountGeneration;
 
-    internal EditorGui(Action repaint)
+    internal EditorGui(Action repaint, Action? onWrite = null)
     {
         _repaint = repaint;
+        _onWrite = onWrite;
     }
 
     /// <summary>Raised when this surface binds to a mounted canvas document.</summary>
@@ -96,6 +98,7 @@ public class EditorGui
         }
 
         DocumentPath = documentPath;
+        _onWrite?.Invoke();
     }
 
     private static bool IsRelativeDocumentPath(string path) =>

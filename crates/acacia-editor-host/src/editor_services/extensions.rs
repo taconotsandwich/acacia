@@ -387,9 +387,10 @@ impl EditorServices {
     /// Run the C# editor code's work that is due this tick, in the host
     /// scope: its delayed calls, its update handlers and the awaits that
     /// resumed since the last one, on the session thread that owns the code.
-    /// Returns whether the session changed: a route the code called, or the
-    /// tick failing. Beside it comes what the tick left behind, which is
-    /// nothing when no C# code is loaded or the tick failed.
+    /// Returns whether the session changed: a route the code called, a
+    /// C#-served write signal, or the tick failing. Beside it comes what the
+    /// tick left behind, which is nothing when no C# code is loaded or the
+    /// tick failed.
     pub(crate) fn tick_editor_code(self: &Rc<Self>) -> (bool, EditorCodeTick) {
         if !self.uses_managed_extensions() {
             return (false, EditorCodeTick::default());
@@ -399,12 +400,15 @@ impl EditorServices {
             let _scope = self.extension_scope();
             crate::managed_editor::tick_session()
         };
+        let managed_refresh = self.take_managed_refresh();
         match tick {
-            Ok(tick) if !tick.ran => (false, tick),
             Ok(tick) => {
-                self.editor_events.invalidate_menu_state();
-                self.window_refresh_due.set(true);
-                (self.route_dispatches.get() != dispatches, tick)
+                let routed = self.route_dispatches.get() != dispatches;
+                if tick.ran || routed {
+                    self.editor_events.invalidate_menu_state();
+                    self.window_refresh_due.set(true);
+                }
+                (routed || managed_refresh, tick)
             }
             Err(error) => {
                 self.session.borrow_mut().push_console_entry(ConsoleEntry::error(

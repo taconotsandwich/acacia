@@ -435,7 +435,7 @@ fn retired(code: i32, read_error: impl FnOnce() -> String) -> Result<(), Managed
 /// What one tick of the C# editor code did and left behind.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct EditorCodeTick {
-    /// Some of the code's work ran.
+    /// A delayed call or posted item ran (update handlers are not counted).
     pub(crate) ran: bool,
     /// The code has an `EditorApplication.Update` handler, which has work at
     /// every tick.

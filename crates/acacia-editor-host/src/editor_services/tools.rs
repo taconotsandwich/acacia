@@ -154,7 +154,8 @@ impl EditorServices {
 
     /// Run the active tool's `OnDraw` when the world viewport is about to
     /// draw a frame, and show what it drew. Returns whether the session
-    /// changed: a route the tool called, or the tool failing.
+    /// changed: a route the tool called, a C#-served write signal, or the
+    /// tool failing.
     pub fn draw_extension_tool(self: &Rc<Self>) -> bool {
         let Some(id) = self.extension_tool.borrow().active.clone() else {
             return false;
@@ -171,7 +172,8 @@ impl EditorServices {
         match drawn {
             Ok(shapes) => {
                 self.set_tool_shapes(shapes);
-                self.route_dispatches.get() != dispatches
+                let managed_refresh = self.take_managed_refresh();
+                self.route_dispatches.get() != dispatches || managed_refresh
             }
             Err(error) => {
                 self.tool_failed(&id, "OnDraw", &error);

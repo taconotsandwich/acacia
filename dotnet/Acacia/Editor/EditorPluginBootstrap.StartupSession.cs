@@ -46,22 +46,33 @@ internal static partial class EditorPluginBootstrap
         private ManagedGraphExtensionHost _graphs = ManagedGraphExtensionHost.Empty;
         private Assembly[] _assemblies = Array.Empty<Assembly>();
         private readonly TimeSpan _cancelGrace;
+        private readonly unsafe delegate* unmanaged[Cdecl]<ulong, void> _refresh;
+        private readonly ulong _session;
         private bool _started;
 
         private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
             _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
+            _refresh = _startupRefresh;
+            _session = _startupSession;
             _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             _projectIdentity = paths.State?.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
-                context: new EditorSessionContext(_startupWake, _startupWakeSession)
+                context: new EditorSessionContext(_startupWake, _startupSession),
+                onWrite: NotifyManagedWrite
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
             Routes = new RouteRegistry(Array.Empty<RouteEntry>(), _host.Context);
+        }
+
+        private unsafe void NotifyManagedWrite()
+        {
+            if (_refresh is not null)
+                _refresh(_session);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
@@ -154,7 +165,10 @@ internal static partial class EditorPluginBootstrap
                     session._windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
                     session._gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
                     session._settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
-                    session.SettingsPages = new ManagedEditorSettingsPageHost(session._settingsPages);
+                    session.SettingsPages = new ManagedEditorSettingsPageHost(
+                        session._settingsPages,
+                        session.NotifyManagedWrite
+                    );
                     session._toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
                     session.Routes = new RouteRegistry(
                         tables.SelectMany(source => source.Table.Routes),
@@ -177,7 +191,8 @@ internal static partial class EditorPluginBootstrap
                         assembly.GetName().Name ?? assembly.FullName ?? string.Empty;
                     session.ComponentEditors = ComponentEditorRegistry.Create(
                         tables.Select(source => (source.Level, Name(source.Assembly), source.Table.ComponentEditors)),
-                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers))
+                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers)),
+                        session.NotifyManagedWrite
                     );
                     session.Declarations = CreateDeclarations(
                         session._assemblies,

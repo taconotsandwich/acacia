@@ -15,15 +15,18 @@ internal sealed partial class ComponentEditorRegistry
 {
     private readonly IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> _entries;
     private readonly IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> _drawers;
+    private readonly Action? _onWrite;
     private readonly Dictionary<string, ComponentEditor> _created = new(StringComparer.Ordinal);
 
     private ComponentEditorRegistry(
         IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries,
-        IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers
+        IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers,
+        Action? onWrite
     )
     {
         _entries = entries;
         _drawers = drawers;
+        _onWrite = onWrite;
     }
 
     /// <summary>
@@ -33,7 +36,8 @@ internal sealed partial class ComponentEditorRegistry
     /// </summary>
     public static ComponentEditorRegistry Create(
         IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)> editors,
-        IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)> drawers
+        IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)> drawers,
+        Action? onWrite = null
     ) =>
         new(
             Choose(
@@ -49,7 +53,8 @@ internal sealed partial class ComponentEditorRegistry
                 drawer => drawer.DrawerType,
                 "draw",
                 "one FieldDrawer per attribute type may be declared there."
-            )
+            ),
+            onWrite
         );
 
     /// <summary>
@@ -258,7 +263,7 @@ internal sealed partial class ComponentEditorRegistry
         }
 
         var nodes = section.Nodes.Select(id => new NodeRef(id)).ToArray();
-        var gui = new InspectorGui(nodes);
+        var gui = new InspectorGui(nodes, _onWrite);
         ComponentEditor? editor = null;
         try
         {
@@ -282,7 +287,7 @@ internal sealed partial class ComponentEditorRegistry
                 }
             }
 
-            var fallback = new InspectorGui(nodes);
+            var fallback = new InspectorGui(nodes, _onWrite);
             fallback.AddDefaultFields();
             return new ShownSection(section, fallback, null, null);
         }
@@ -290,7 +295,7 @@ internal sealed partial class ComponentEditorRegistry
 
     private ShownSection OpenField(ComponentEditorSection section, DrawnField field)
     {
-        var gui = new EditorGui(EditorApplication.RepaintAll);
+        var gui = new EditorGui(EditorApplication.RepaintAll, _onWrite);
         try
         {
             var handle = new FieldHandle(
@@ -309,7 +314,7 @@ internal sealed partial class ComponentEditorRegistry
             EditorReports.Error(
                 $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}"
             );
-            return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll), null, null);
+            return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll, _onWrite), null, null);
         }
     }
 

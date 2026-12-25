@@ -23,9 +23,9 @@ public sealed class EditorApplicationUpdateTests
         });
         Assert.Empty(calls);
 
-        Assert.Equal(2, session.Tick().Ran);
+        Assert.Equal(1, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update" }, calls);
-        Assert.Equal(2, session.Tick().Ran);
+        Assert.Equal(1, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update", "next", "update" }, calls);
 
         session.Invoke(() => EditorApplication.Update -= Update);
@@ -46,9 +46,9 @@ public sealed class EditorApplicationUpdateTests
             EditorApplication.Update += () => calls.Add("update");
         });
 
-        Assert.Equal(4, session.Tick().Ran);
-        Assert.Equal(new[] { "delayed", "update" }, calls);
         Assert.Equal(2, session.Tick().Ran);
+        Assert.Equal(new[] { "delayed", "update" }, calls);
+        Assert.Equal(0, session.Tick().Ran);
         Assert.Equal(new[] { "delayed", "update", "update" }, calls);
     }
 
@@ -84,7 +84,7 @@ public sealed class EditorApplicationUpdateTests
         Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
 
         context.AddUpdate(Update);
-        Assert.Equal(new EditorSessionContext.SessionTick(1, true, false), context.Tick());
+        Assert.Equal(new EditorSessionContext.SessionTick(0, true, false), context.Tick());
         context.RemoveUpdate(Update);
         Assert.Equal(new EditorSessionContext.SessionTick(0, false, false), context.Tick());
 
@@ -160,7 +160,7 @@ public sealed class EditorApplicationUpdateTests
         context.Delay(() => ran++);
         context.AddUpdate(() => ran++);
 
-        Assert.Equal(new EditorSessionContext.SessionTick(3, true, false), context.Tick());
+        Assert.Equal(new EditorSessionContext.SessionTick(2, true, false), context.Tick());
         Assert.Equal(3, ran);
     }
 

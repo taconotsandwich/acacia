@@ -11,8 +11,11 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorOverlayHost
 {
+    private readonly Action? _onWrite;
     private readonly SortedDictionary<string, OverlayRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> _viewports = new(StringComparer.Ordinal);
+
+    internal ManagedEditorOverlayHost(Action? onWrite = null) => _onWrite = onWrite;
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -58,7 +61,7 @@ internal sealed class ManagedEditorOverlayHost
                 var overlay = registration.Factory()
                     ?? throw new InvalidOperationException("its factory returned null");
                 overlay.Create(new Viewport(new ViewportId(viewport)));
-                entry = new LiveOverlay(id, overlay);
+                entry = new LiveOverlay(id, overlay, _onWrite);
                 overlay.BuildPanelContent(entry.Gui);
                 live.Add(entry);
             }
@@ -210,17 +213,28 @@ internal sealed class ManagedEditorOverlayHost
         {
             throw new ArgumentException($"An editor overlay is already registered with id '{descriptor.Id}'.");
         }
+
+        _onWrite?.Invoke();
     }
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);
 
     private sealed class LiveOverlay
     {
-        public LiveOverlay(string id, EditorOverlay overlay)
+        public LiveOverlay(string id, EditorOverlay overlay, Action? onWrite)
         {
             Id = id;
             Overlay = overlay;
-            Session = new EditorSurfaceSession(new EditorGui(() => Repaints++));
+            Session = new EditorSurfaceSession(
+                new EditorGui(
+                    () =>
+                    {
+                        Repaints++;
+                        onWrite?.Invoke();
+                    },
+                    onWrite
+                )
+            );
         }
 
         public string Id { get; }

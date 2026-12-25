@@ -236,3 +236,22 @@ fn a_thread_that_ended_takes_its_waker_with_it() {
         "the waker went with the thread"
     );
 }
+
+#[test]
+fn the_refresh_call_sets_the_threads_flag_and_wakes_it() {
+    let wakes = std::sync::Arc::new(Wakes::default());
+    set_session_waker(Waker::from(wakes.clone()));
+    let own = session_token();
+    let other = std::thread::spawn(session_token).join().unwrap();
+    let _ = take_managed_refresh();
+
+    refresh_session(other);
+    refresh_session(0);
+    assert!(!take_managed_refresh(), "other tokens do not mark this thread");
+    assert_eq!(wakes.count(), 0);
+
+    refresh_session(own);
+    assert_eq!(wakes.count(), 1, "refresh wakes the session thread");
+    assert!(take_managed_refresh(), "refresh sets the session flag");
+    assert!(!take_managed_refresh(), "taking the flag clears it");
+}
