@@ -104,10 +104,9 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 - Engine: `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-inspection`, `acacia-loader`, `acacia-binary`, `acacia-zone`,
   `acacia-node` (dimension features), `acacia-physics2d` and
-  `acacia-physics3d` (physics features), `acacia-dylib` (not wasm32);
-  `cpal`, with `midir`, `windows`, `web-sys` and `wasm-bindgen` by
-  target; `glam`, `serde`, `serde_json`, `uuid`, `crossbeam-channel`,
-  `thiserror`, `hound` (`wav`).
+  `acacia-physics3d` (physics features); `cpal`, with `js-sys`, `web-sys`,
+  `wasm-bindgen` and `wasm-bindgen-futures` on wasm32; `glam`, `serde`,
+  `serde_json`, `uuid`, `crossbeam-channel`, `thiserror`, `hound` (`wav`).
 - Dependents: `acacia-audio`, `acacia-audio-ffi`; `acacia-audio-import`
   in tests.
 

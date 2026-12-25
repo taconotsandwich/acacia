@@ -252,7 +252,6 @@ dependencies = [
  "acacia-audio-voice",
  "acacia-binary",
  "acacia-core",
- "acacia-dylib",
  "acacia-ecs",
  "acacia-events",
  "acacia-inspection",
@@ -262,7 +261,6 @@ dependencies = [
  "crossbeam-channel",
  "glam",
  "js-sys",
- "midir",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -270,8 +268,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows",
- "windows-core",
 ]
 
 [[package]]
