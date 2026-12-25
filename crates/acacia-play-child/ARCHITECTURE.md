@@ -10,7 +10,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Parses a one-option command line (`Command`): no arguments serves play
-  mode on stdin and stdout; `--emit-script-manifests`,
+  mode on stdin and stdout, which on Unix the session takes for itself, so
+  what a script prints goes to standard error; `--emit-script-manifests`,
   `--emit-editor-declarations` and `--project-tests` select the other
   jobs.
 - Renders the `#[script]` and `#[data]` records linked into this image as

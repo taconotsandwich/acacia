@@ -161,15 +161,21 @@ fn execute_command(command: Command, serve: impl FnOnce() -> Result<(), String>)
 }
 
 /// Serve `backend`, which plays `role`, over this process's own stdin and stdout.
+/// On Unix the session has both to itself: what the game prints goes to standard
+/// error, and what it reads is at its end.
 #[cfg(feature = "play-backend")]
 fn serve_stdio(backend: &mut dyn PlayModeBackend, role: RuntimeRole) -> Result<(), String> {
-    let stdin = std::io::BufReader::new(std::io::stdin());
-    let stdout = std::io::stdout();
+    #[cfg(unix)]
+    let (stdin, stdout) = acacia_process_supervisor::take_stdin()
+        .and_then(|stdin| Ok((stdin, acacia_process_supervisor::take_stdout()?)))
+        .map_err(|error| format!("taking the standard streams failed: {error}"))?;
+    #[cfg(not(unix))]
+    let (stdin, stdout) = (std::io::stdin(), std::io::stdout());
     // Without the channel, Play shows its frames through the ring's CPU copy.
     let frames = FrameHandleReceiver::from_env().unwrap_or_else(|error| {
         eprintln!("acacia-play-child: no frame handle channel: {error}");
         None
     });
-    crate::serve::run(stdin, stdout.lock(), backend, role, frames)
+    crate::serve::run(std::io::BufReader::new(stdin), stdout, backend, role, frames)
         .map_err(|error| format!("serving play mode failed: {error}"))
 }
