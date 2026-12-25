@@ -86,12 +86,12 @@ Package: none. Zone: runtime.
 6. `create_private_file` creates mode 0600 on Unix; on Windows the file is
    opened unshared until a protected DACL with only the current user's
    entry is in place.
-7. `DiskPipelineCache::load` returns `None` for any file whose magic, key,
-   length or SHA-256 does not match. `save` writes under an exclusive
-   `.lock` through a temporary file and atomic rename without `sync_all`
-   barriers (because corrupt or torn cache files are safely discarded on
-   load), prunes the oldest files to stay under 64 files and 128 MiB,
-   and refuses empty payloads and payloads over `MAX_PIPELINE_CACHE_BYTES`.
+7. `DiskPipelineCache` never waits for another process: `load` returns
+   `None` while one saves, and for a file whose magic, key, length or
+   SHA-256 does not match; `save` is `WouldBlock` while the `.lock` is
+   held, writes through a temporary file and atomic rename without
+   `sync_all`, prunes to 64 files and 128 MiB, oldest first, and refuses
+   empty payloads and payloads over `MAX_PIPELINE_CACHE_BYTES`.
 8. `engine_source_root` is the engine source a tool builds games
    against: an install's `Bundle::engine_source_dir`, or else the checkout
    the crate was compiled from (`CARGO_MANIFEST_DIR`). This is the one
