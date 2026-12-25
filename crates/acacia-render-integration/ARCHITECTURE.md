@@ -25,7 +25,8 @@ and shader scene integration suites.
   (`authored_merge`, `package_shaders`, `particle_dimensions`, `post2d_chain`,
   `post3d_chain`, `shader_library`, `shader_scenes`, `shader_selection`) and
   referencing external fixture modules from `acacia-shader-test-support`
-  (`capture_outputs`, `hdr_readback`, `lighting`, `uniform_sky`).
+  (`capture_outputs`, `compute_kernel`, `hdr_readback`, `lighting`,
+  `uniform_sky`).
 - `tests/integration/authored_merge/`: authored feature merge ordering tests.
 - `tests/integration/package_shaders.rs`: generated `ShaderRegistry` builder
   registering each enabled engine package's `*-shader-aot` crate
@@ -39,7 +40,9 @@ and shader scene integration suites.
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
   render-pass scene validation suites, among them which components an idle
-  frame of a still scene marks changed.
+  frame of a still scene marks changed. `compute_bridge` runs a project
+  compute shader in a graph pass through `acacia-runtime`'s compute bridge,
+  which binds the pass's texture writes by name.
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
@@ -58,8 +61,8 @@ and shader scene integration suites.
 ## Invariants and decisions
 
 - `default = []`: no optional package features activate by default.
-- External shader test fixture modules (`capture_outputs`, `hdr_readback`,
-  `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
+- External shader test fixture modules (`capture_outputs`, `compute_kernel`,
+  `hdr_readback`, `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
   are included via `#[path]` in `tests/integration/main.rs`.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
 - `tests/integration/shader_scenes/render_pass_scenes.rs` and
@@ -74,8 +77,8 @@ and shader scene integration suites.
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
   `benches/render_pass_costs.rs` and `examples/game_frame.rs`.
-- The `game-frame` feature alone turns on `acacia-runtime`, without its
-  defaults, and `acacia-profiler`.
+- The `game-frame` and `acacia-compute` features turn on `acacia-runtime`,
+  without its defaults; `game-frame` alone turns on `acacia-profiler`.
 
 ## Testing
 

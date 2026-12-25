@@ -4921,7 +4921,6 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-render",
  "acacia-rhi",
- "acacia-runtime",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-shader-groups",

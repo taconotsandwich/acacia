@@ -11,7 +11,7 @@ use acacia_render::engine::{RhiRenderGraph, unwrap_rhi_graph, wrap_rhi_graph};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureUsages};
 use acacia_runtime::compute_bridge::install_render_graph_compute_bridge;
 
-use super::{SIDE, compute_package, texels};
+use crate::compute_kernel::{SIDE, compute_package, texels};
 
 /// The bindings share a format, so a write given to the wrong one still
 /// dispatches and shows in the texels.
