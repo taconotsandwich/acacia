@@ -1,9 +1,7 @@
 use crate::project::UIAuthoringError;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_editor::project::asset_document::sources::{AssetSourceDescription, AssetSourceRewrite};
-use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, create_unimported_project_asset, normalize_asset_stem,
-};
+use acacia_editor::project::{AssetFilesystemOperation, create_unimported_project_asset, normalize_asset_stem};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
