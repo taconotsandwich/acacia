@@ -3,7 +3,7 @@
 The CPU mesh asset: the `Mesh` type and its binary payload, the canonical
 GPU vertex layout, primitive builders and LOD generation.
 
-Package: `acacia-rendering3d`. Zone: runtime.
+Package: `acacia-rendering3d`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Responsibilities
 

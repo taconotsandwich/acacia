@@ -7,7 +7,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io,
+    fmt, io,
     path::{Component, Path, PathBuf},
 };
 
@@ -101,6 +101,50 @@ impl Default for FeatureSelection {
             all_features: false,
             features: Vec::new(),
         }
+    }
+}
+
+/// A crate a command builds, or with `feature`, a feature on in it.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct Enabled {
+    pub(crate) crate_name: String,
+    pub(crate) feature: Option<String>,
+}
+
+impl fmt::Display for Enabled {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.feature {
+            Some(feature) => write!(f, "{}/{feature}", self.crate_name),
+            None => f.write_str(&self.crate_name),
+        }
+    }
+}
+
+/// Each crate and feature a command turns on, with what turned it on first:
+/// `None` for what the command itself asks for.
+#[derive(Debug)]
+pub(crate) struct EnabledBy(BTreeMap<Enabled, Option<Enabled>>);
+
+impl EnabledBy {
+    pub(crate) fn parts(&self) -> impl Iterator<Item = &Enabled> {
+        self.0.keys()
+    }
+
+    pub(crate) fn has_feature(&self, crate_name: &str, feature: &str) -> bool {
+        self.0.contains_key(&Enabled {
+            crate_name: crate_name.to_owned(),
+            feature: Some(feature.to_owned()),
+        })
+    }
+
+    /// What led to `part`, from what the command asks for to `part` itself.
+    pub(crate) fn path<'a>(&'a self, part: &'a Enabled) -> Vec<&'a Enabled> {
+        let mut path = vec![part];
+        while let Some(cause) = self.0.get(path[path.len() - 1]).and_then(Option::as_ref) {
+            path.push(cause);
+        }
+        path.reverse();
+        path
     }
 }
 
@@ -217,6 +261,7 @@ impl CargoWorkspace {
         dev_dependencies: bool,
     ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
         self.resolve(selected, selection, true, dev_dependencies, |_| false)
+            .map(Resolution::into_features)
     }
 
     /// The workspace crates linked into what `selected` builds with
@@ -231,6 +276,18 @@ impl CargoWorkspace {
         withheld: fn(&str) -> bool,
     ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
         self.resolve(selected, selection, false, false, withheld)
+            .map(Resolution::into_features)
+    }
+
+    /// What `selected` links with `selection`, over the edges
+    /// [`Self::linked_crates`] follows, with what turned each part on.
+    pub(crate) fn linked_by(
+        &self,
+        selected: &[&str],
+        selection: &FeatureSelection,
+    ) -> Result<EnabledBy, CargoWorkspaceError> {
+        self.resolve(selected, selection, false, false, |_| false)
+            .map(|resolution| EnabledBy(resolution.causes))
     }
 
     fn resolve(
@@ -240,7 +297,7 @@ impl CargoWorkspace {
         build_dependencies: bool,
         dev_dependencies: bool,
         withheld: fn(&str) -> bool,
-    ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
+    ) -> Result<Resolution<'_>, CargoWorkspaceError> {
         let mut selected_members = Vec::new();
         for name in selected {
             let (name, _) = self
@@ -264,6 +321,8 @@ impl CargoWorkspace {
             linked: BTreeSet::new(),
             on: BTreeSet::new(),
             waiting: BTreeMap::new(),
+            causes: BTreeMap::new(),
+            cause: None,
         };
         for name in &selected_members {
             resolution.compile(name)?;
@@ -284,11 +343,7 @@ impl CargoWorkspace {
         for feature in &selection.features {
             resolution.request(&selected_members, feature)?;
         }
-        Ok(resolution
-            .features
-            .into_iter()
-            .map(|(name, features)| (name.to_owned(), features))
-            .collect())
+        Ok(resolution)
     }
 
     /// The member an edge reaches, if it is a path edge to one.
@@ -343,6 +398,13 @@ enum Table {
     Dev,
 }
 
+/// A feature a `dependency?/feature` value names, and the part whose value it
+/// is.
+struct Waiting {
+    cause: Option<Enabled>,
+    feature: String,
+}
+
 struct Resolution<'a> {
     workspace: &'a CargoWorkspace,
     /// Whether build dependencies build with the crates that have them.
@@ -359,10 +421,32 @@ struct Resolution<'a> {
     on: BTreeSet<(&'a str, String)>,
     /// The features `dependency?/feature` values hold back until the
     /// dependency is on, by crate and dependency name.
-    waiting: BTreeMap<(&'a str, String), Vec<String>>,
+    waiting: BTreeMap<(&'a str, String), Vec<Waiting>>,
+    /// Each part on, with the part that turned it on first.
+    causes: BTreeMap<Enabled, Option<Enabled>>,
+    /// The part whose edges and values are being followed.
+    cause: Option<Enabled>,
 }
 
 impl<'a> Resolution<'a> {
+    fn into_features(self) -> BTreeMap<String, BTreeSet<String>> {
+        self.features
+            .into_iter()
+            .map(|(name, features)| (name.to_owned(), features))
+            .collect()
+    }
+
+    /// Records that `part` is on and makes it the cause of what follows. The
+    /// cause before it comes back, for the caller to restore.
+    fn follow(&mut self, crate_name: &str, feature: Option<&str>) -> Option<Enabled> {
+        let part = Enabled {
+            crate_name: crate_name.to_owned(),
+            feature: feature.map(str::to_owned),
+        };
+        self.causes.insert(part.clone(), self.cause.clone());
+        self.cause.replace(part)
+    }
+
     /// The tables of `name` that build.
     fn tables(&self, name: &'a str) -> Vec<(Table, &'a BTreeMap<String, CargoDependencyInfo>)> {
         let manifest = &self.workspace.members[name];
@@ -381,6 +465,7 @@ impl<'a> Resolution<'a> {
             return Ok(());
         }
         self.features.insert(name, BTreeSet::new());
+        let cause = self.follow(name, None);
         for (table, dependencies) in self.tables(name) {
             for (key, dependency) in dependencies {
                 if !dependency.optional {
@@ -388,6 +473,7 @@ impl<'a> Resolution<'a> {
                 }
             }
         }
+        self.cause = cause;
         Ok(())
     }
 
@@ -414,8 +500,10 @@ impl<'a> Resolution<'a> {
             }
         }
         let waiting = self.waiting.remove(&(name, key.to_owned())).unwrap_or_default();
-        for feature in waiting {
+        for Waiting { cause, feature } in waiting {
+            let current = std::mem::replace(&mut self.cause, cause);
             self.forward(name, key, &feature)?;
+            self.cause = current;
         }
         Ok(())
     }
@@ -462,15 +550,17 @@ impl<'a> Resolution<'a> {
         if !enabled.insert(feature.to_owned()) {
             return Ok(());
         }
+        let cause = self.follow(name, Some(feature));
         match manifest.features.get(feature) {
             Some(values) => {
                 for value in values {
                     self.value(name, value)?;
                 }
-                Ok(())
             }
-            None => self.activate(name, feature),
+            None => self.activate(name, feature)?,
         }
+        self.cause = cause;
+        Ok(())
     }
 
     /// One entry of a feature's list or of an edge's `features`, read in
@@ -486,10 +576,10 @@ impl<'a> Resolution<'a> {
             if self.on.contains(&(name, key.to_owned())) {
                 return self.forward(name, key, feature);
             }
-            self.waiting
-                .entry((name, key.to_owned()))
-                .or_default()
-                .push(feature.to_owned());
+            self.waiting.entry((name, key.to_owned())).or_default().push(Waiting {
+                cause: self.cause.clone(),
+                feature: feature.to_owned(),
+            });
             return Ok(());
         }
         // A strong `dependency/feature` turns the dependency on, and the

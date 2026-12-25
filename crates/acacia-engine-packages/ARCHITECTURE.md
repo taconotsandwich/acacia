@@ -39,7 +39,7 @@ Package: none. Zone: tooling.
 | `managed`, `managed_sources` | C# defines per package, the defines of a whole managed build (`managed_build_defines`: its package filter and a server's `ACACIA_SERVER`) and the editor engine assembly sniff; `ManagedSourceCatalog`, `ManagedSourceError` and the generated props; `src/managed_sources/props_check.rs` |
 | `editor_crate_links`, `package_ffi_links` | Generated `package_editors.rs` modules (including `LinkedPackageEditor` entries for `EditorApp`), `acacia-render-integration`'s `package_shaders.rs`, and `crates/acacia-runtime/src/package_ffi.rs` |
 | `platform` | `PLATFORM_BUILD_TARGETS` and `host_platform_package_id` |
-| `cargo_workspace` | `CargoWorkspace`, `CargoWorkspaceError`: the workspace manifest model, resolving features the way Cargo does without running it |
+| `cargo_workspace` | `CargoWorkspace`, `CargoWorkspaceError`: the workspace manifest model, resolving features the way Cargo does without running it, and what turned each one on |
 | `feature_sync` | `ENGINE_PACKAGE_FEATURE_CONTEXTS`, `FeatureSyncError`, the sync and contract reports; `src/feature_sync/contracts/` holds each contract |
 
 ## Key types
@@ -96,10 +96,10 @@ Package entries select input independently of settings authoring.
    its own features. Build dependencies are exempt
    because the workspace resolver keeps their features apart; the
    contract checks that the resolver is 2 or 3.
-6. Server runtime features are opt-in per package
-   (`server_runtime_features`), so a presentation package does not reach
-   a dedicated server; `managed-server-headlessness` checks the resolved
-   graphs. `settings_providers` names the settings keys a package's plugins register: builds
+6. Server runtime features are opt-in per package (`server_runtime_features`), so a presentation
+   package does not reach a dedicated server. `managed-server-headlessness` follows every forward of
+   them and refuses, with its path, a client feature or more of a client crate than its `asset-data`.
+   `settings_providers` names the settings keys a package's plugins register: builds
    and Play leave out a file none of the role's packages reads (`engine_packages_read_settings`).
    `asset_types` names those its loaders read, packed only for a role running such a package.
 7. `catalog_hash` covers the package catalog and the managed source

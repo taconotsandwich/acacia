@@ -134,7 +134,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
   `fast.runtime-plugin-dylib-scripts`.
 - Builds and lints: `fast.{,editor-}runtime-plugin-embedded-host`,
   `net.headless-native-sdk`, `isolation.runtime-{featureless,render3d}-build`,
-  `isolation.runtime-wasm-{featureless,window,<package>}-check`,
+  `isolation.runtime-wasm-{featureless,window,scripting,<package>}-check`,
   `isolation.runtime-wasm-{web,scaffold}-build`,
   `isolation.runtime-server-product-check`, `isolation.runtime-*-lint`.
 
