@@ -1,3 +1,4 @@
+use acacia_file_lock::{FileLock, TryLockError};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
@@ -40,9 +41,20 @@ impl DiskPipelineCache {
         }
     }
 
+    /// The saved payload, or `None` when there is no valid one.
+    ///
+    /// The shared lock tells a save that this file is open, since Windows
+    /// cannot replace an open file. A load does not wait for it: every process
+    /// of the user shares the lock, and one that a busy disk stalls must not
+    /// hold up the start of the others. While another process saves, the file
+    /// is the old record or the new one, each complete.
     pub fn load(&self) -> io::Result<Option<Vec<u8>>> {
         let lock = match File::open(self.path.parent().expect("cache has parent").join(".lock")) {
-            Ok(file) => acacia_file_lock::FileLock::lock_shared(file)?,
+            Ok(file) => match FileLock::try_lock_shared(file) {
+                Ok(lock) => Some(lock),
+                Err(TryLockError::WouldBlock(_)) => None,
+                Err(TryLockError::IO(error)) => return Err(error),
+            },
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
@@ -73,6 +85,8 @@ impl DiskPipelineCache {
         Ok(Some(payload.to_vec()))
     }
 
+    /// Replaces the saved payload. Fails with [`io::ErrorKind::WouldBlock`],
+    /// without waiting, while another process loads or saves.
     pub fn save(&self, payload: &[u8]) -> io::Result<()> {
         if payload.is_empty() || payload.len() > MAX_PIPELINE_CACHE_BYTES {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "pipeline cache size limit"));
@@ -87,7 +101,10 @@ impl DiskPipelineCache {
             options.mode(0o600);
         }
         let lock = options.open(directory.join(".lock"))?;
-        let _lock = acacia_file_lock::FileLock::lock(lock)?;
+        let _lock = FileLock::try_lock(lock).map_err(|error| match error {
+            TryLockError::WouldBlock(_) => io::ErrorKind::WouldBlock.into(),
+            TryLockError::IO(error) => error,
+        })?;
         self.prune((payload.len() + HEADER) as u64)?;
         let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
         temporary.write_all(MAGIC)?;

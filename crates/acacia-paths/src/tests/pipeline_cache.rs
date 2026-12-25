@@ -80,23 +80,41 @@ fn bounds_old_versions_and_cleans_crashed_temporary_writes() {
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), DIRECTORY_FILES + 1);
 }
 
+/// Whether `result` saved the payload. The cache being in use is the only
+/// failure; Windows also refuses to replace a file that a load has open.
+fn saved(result: io::Result<()>) -> bool {
+    match result {
+        Ok(()) => true,
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => false,
+        Err(error) if cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied => false,
+        Err(error) => panic!("save the pipeline cache: {error}"),
+    }
+}
+
 #[test]
 fn concurrent_writers_and_readers_only_observe_complete_records() {
     let directory = tempfile::tempdir().unwrap();
-    std::thread::scope(|scope| {
-        for value in 0u8..8 {
-            let directory = directory.path();
-            scope.spawn(move || {
-                let cache = store(directory);
-                for _ in 0..8 {
-                    cache.save(&vec![value; 65536]).unwrap();
-                    let bytes = cache.load().unwrap().unwrap();
-                    assert_eq!(bytes.len(), 65536);
-                    assert!(bytes.iter().all(|byte| *byte == bytes[0]));
-                }
-            });
-        }
+    store(directory.path()).save(&vec![8; 65536]).unwrap();
+    let saves: usize = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0u8..8)
+            .map(|value| {
+                let directory = directory.path();
+                scope.spawn(move || {
+                    let cache = store(directory);
+                    let mut saves = 0;
+                    for _ in 0..8 {
+                        saves += usize::from(saved(cache.save(&vec![value; 65536])));
+                        let bytes = cache.load().unwrap().unwrap();
+                        assert_eq!(bytes.len(), 65536);
+                        assert!(bytes.iter().all(|byte| *byte == bytes[0]));
+                    }
+                    saves
+                })
+            })
+            .collect();
+        threads.into_iter().map(|thread| thread.join().unwrap()).sum()
     });
+    assert!(saves > 0);
 }
 
 #[test]
@@ -107,37 +125,76 @@ fn loading_a_missing_cache_does_not_create_its_directory_or_lock() {
     assert!(!missing.exists());
 }
 
+fn directory_lock(directory: &Path) -> File {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(directory.join(".lock"))
+        .unwrap()
+}
+
+/// Runs `action` on a thread of its own while this one holds `lock`, and fails
+/// if it waits for the lock.
+fn while_locked<T: Send>(lock: acacia_file_lock::FileLock, action: impl FnOnce() -> T + Send) -> T {
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        scope.spawn(move || done.send(action()).unwrap());
+        let result = finished.recv_timeout(std::time::Duration::from_secs(5));
+        drop(lock);
+        result.expect("the cache waits for another process")
+    })
+}
+
 #[test]
-fn cache_reads_wait_for_the_publishers_directory_lock() {
+fn a_load_during_another_process_save_reads_the_last_record() {
     let directory = tempfile::tempdir().unwrap();
     let cache = store(directory.path());
     cache.save(b"complete").unwrap();
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(directory.path().join(".lock"))
-        .unwrap();
-    let writer = acacia_file_lock::FileLock::lock(file).unwrap();
-    let (started_tx, started_rx) = std::sync::mpsc::channel();
-    let (done_tx, done_rx) = std::sync::mpsc::channel();
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            started_tx.send(()).unwrap();
-            done_tx.send(cache.load()).unwrap();
-        });
-        let started = started_rx.recv_timeout(std::time::Duration::from_secs(2));
-        let before_unlock = done_rx.recv_timeout(std::time::Duration::from_millis(50));
-        drop(writer);
-        started.unwrap();
-        assert!(matches!(before_unlock, Err(std::sync::mpsc::RecvTimeoutError::Timeout)));
-        assert_eq!(
-            done_rx
-                .recv_timeout(std::time::Duration::from_secs(2))
-                .unwrap()
-                .unwrap(),
-            Some(b"complete".to_vec())
-        );
-    });
+    let writer = acacia_file_lock::FileLock::lock(directory_lock(directory.path())).unwrap();
+    assert_eq!(
+        while_locked(writer, || cache.load()).unwrap().as_deref(),
+        Some(b"complete".as_slice())
+    );
+}
+
+/// A load that does not wait can find that a save has just pruned its record.
+#[test]
+fn a_load_after_another_process_pruned_the_record_is_a_miss() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"complete").unwrap();
+    let writer = acacia_file_lock::FileLock::lock(directory_lock(directory.path())).unwrap();
+    fs::remove_file(&cache.path).unwrap();
+    assert_eq!(while_locked(writer, || cache.load()).unwrap(), None);
+}
+
+#[test]
+fn a_save_while_another_process_uses_the_cache_keeps_the_old_record() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"old").unwrap();
+    for lock in [
+        acacia_file_lock::FileLock::lock,
+        acacia_file_lock::FileLock::lock_shared,
+    ] {
+        let holder = lock(directory_lock(directory.path())).unwrap();
+        assert!(!saved(while_locked(holder, || cache.save(b"new"))));
+        assert_eq!(cache.load().unwrap().unwrap(), b"old");
+    }
+    cache.save(b"new").unwrap();
+    assert_eq!(cache.load().unwrap().unwrap(), b"new");
+}
+
+#[test]
+fn loads_of_several_processes_do_not_exclude_each_other() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"complete").unwrap();
+    let reader = acacia_file_lock::FileLock::lock_shared(directory_lock(directory.path())).unwrap();
+    assert_eq!(
+        while_locked(reader, || cache.load()).unwrap().as_deref(),
+        Some(b"complete".as_slice())
+    );
 }
 
 /// A zeroed payload maps the shared zero page until `load` copies it.
