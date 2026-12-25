@@ -11,6 +11,7 @@ use acacia_script_host::ctx::ScriptCtx;
 
 use super::events::FeedbackKind;
 use crate::blackboard::Blackboard;
+use crate::engine::NATIVE_TASK_PREFIX;
 use crate::typed_task::{
     AssetTypeLookup, BehaviorBindingProblem, BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError,
     TaskConfig, check_config, check_declaration,
@@ -117,7 +118,8 @@ pub struct BehaviorTaskType {
 }
 
 impl BehaviorTaskType {
-    /// Declares a task type without configuration.
+    /// Declares a task type without configuration. Identifiers under
+    /// `acacia.` are reserved for the engine's own tasks.
     pub fn of<T: BehaviorTask>(id: &str, create: fn() -> T) -> Result<Self, BehaviorTaskTypeError> {
         Self::declare(
             id,
@@ -153,6 +155,9 @@ impl BehaviorTaskType {
     }
 
     fn declare(id: &str, fields: &[BehaviorTaskField], bind: Bind) -> Result<Self, BehaviorTaskTypeError> {
+        if id.starts_with(NATIVE_TASK_PREFIX) {
+            return Err(BehaviorTaskTypeError::ReservedId(id.to_string()));
+        }
         check_declaration(id, fields)?;
         Ok(Self {
             id: id.to_string(),

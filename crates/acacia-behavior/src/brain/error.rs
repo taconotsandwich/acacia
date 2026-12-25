@@ -77,6 +77,8 @@ pub enum AgentBrainError {
     },
     #[error("the brain cannot start an operation from one of its own callbacks")]
     Dispatching,
+    #[error("the default target always means the behavior's owner")]
+    InvalidTarget,
     #[error("leaf '{0}' is bound more than once")]
     DuplicateLeaf(String),
     #[error(transparent)]

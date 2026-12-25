@@ -22,6 +22,6 @@ pub use crate::blackboard::{Blackboard, BlackboardKey};
 pub use crate::brain::{
     AgentBrain, AgentBrainError, BehaviorContractError, BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry,
     BehaviorTaskType, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LeafProvider, LeafTable,
-    StateChangedEventArgs, TaskExitEventArgs,
+    StateChangedEventArgs, TaskExitEventArgs, TaskTarget,
 };
 pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};

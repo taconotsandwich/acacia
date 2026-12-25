@@ -9,18 +9,21 @@ mod error;
 mod events;
 mod execution;
 mod leaves;
+mod target;
 mod task;
 
 #[cfg(all(test, feature = "graph-authoring"))]
 #[path = "../tests/brain/mod.rs"]
 mod tests;
 
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::ops::{Deref, DerefMut};
 use std::panic::resume_unwind;
 use std::sync::Arc;
 
 use acacia_app::Time;
-use acacia_core::AssetRef;
+use acacia_core::{AssetRef, Entity};
 use acacia_script_host::callbacks::{FixedUpdate, OnDestroy, OnDisable, OnEnable, Update};
 use acacia_script_host::ctx::ScriptCtx;
 
@@ -29,6 +32,7 @@ pub use events::{
     FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, StateChangedEventArgs, TaskExitEventArgs,
 };
 pub use leaves::{LeafProvider, LeafTable};
+pub use target::TaskTarget;
 pub use task::{BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry, BehaviorTaskType};
 
 use self::asset::load_graph;
@@ -79,6 +83,8 @@ pub struct AgentBrain<L> {
     pending_swap: Option<PendingSwap<L>>,
     stopped_by_disable: bool,
     dispatch: Dispatch,
+    /// What `bind_target` bound, for this execution and the ones after it.
+    targets: BTreeMap<NonZeroU32, Entity>,
 }
 
 struct Handlers<L> {
@@ -148,6 +154,7 @@ impl<L: Default> Default for AgentBrain<L> {
             pending_swap: None,
             stopped_by_disable: false,
             dispatch: Dispatch::default(),
+            targets: BTreeMap::new(),
         }
     }
 }
@@ -166,6 +173,7 @@ impl<L: Clone> Clone for AgentBrain<L> {
             pending_swap: None,
             stopped_by_disable: false,
             dispatch: Dispatch::default(),
+            targets: BTreeMap::new(),
         }
     }
 }
@@ -467,6 +475,9 @@ impl<L: LeafProvider> AgentBrain<L> {
     ) -> Result<(), AgentBrainError> {
         let execution = Execution::open(cx, &bound.asset, std::mem::take(&mut bound.engine_tasks));
         execution.configure_clock(self.clock, self.tick_interval, self.pause_policy)?;
+        for (&target, &entity) in &self.targets {
+            execution.bind_target(target, Some(entity));
+        }
         let previous_asset = self.runner.take().map(|runner| runner.active.asset);
         let new_asset = Arc::clone(&bound.asset);
         self.runner = Some(Runner {

@@ -680,6 +680,11 @@ fn a_task_type_needs_a_valid_identifier_distinct_fields_and_one_registration() {
             Err(BehaviorTaskTypeError::InvalidId(id.to_string()))
         );
     }
+    assert_eq!(
+        BehaviorTaskType::of("acacia.hold", idle_hold).map(|_| ()),
+        Err(BehaviorTaskTypeError::ReservedId("acacia.hold".to_string()))
+    );
+    assert!(BehaviorTaskType::of("acaciahold", idle_hold).is_ok());
     let twice = [
         BehaviorTaskField::int("Count", false, 0),
         BehaviorTaskField::bool("Count", false, false),

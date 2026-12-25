@@ -1,5 +1,8 @@
 //! What the brain of a Rust script runs on.
 
+use std::num::NonZeroU32;
+
+use acacia_core::Entity;
 use acacia_ecs::{Resource, WorldAccess};
 
 use super::{NativeTaskBindError, NativeTaskBindings, NativeTaskSet, TaskCommand, TaskWorld};
@@ -32,6 +35,7 @@ pub struct BehaviorSeam {
     pub(crate) configure_clock: fn(&BehaviorInstanceHandle, BehaviorClock, u32, PausePolicy) -> Result<(), VmError>,
     pub(crate) set_paused: fn(&BehaviorInstanceHandle, bool) -> Result<(), VmError>,
     pub(crate) post_feedback: fn(&BehaviorInstanceHandle, ExecutionId, BehaviorOutcome) -> Result<(), FeedbackRejected>,
+    pub(crate) bind_target: fn(&BehaviorInstanceHandle, NonZeroU32, Option<Entity>),
     pub(crate) state: fn(&BehaviorInstanceHandle) -> InstanceState,
     pub(crate) release: fn(BehaviorInstanceHandle),
 }
@@ -111,6 +115,7 @@ impl BehaviorSeam {
             configure_clock,
             set_paused,
             post_feedback: |handle, execution, outcome| handle.lock().vm_mut().post_feedback(execution, outcome),
+            bind_target,
             state,
             release: drop,
         }
@@ -204,6 +209,14 @@ fn set_paused(handle: &BehaviorInstanceHandle, paused: bool) -> Result<(), VmErr
     let mut instance = handle.lock();
     let vm = instance.vm_mut();
     if paused { vm.pause() } else { vm.resume() }
+}
+
+fn bind_target(handle: &BehaviorInstanceHandle, target: NonZeroU32, entity: Option<Entity>) {
+    let mut instance = handle.lock();
+    match entity {
+        Some(entity) => instance.bind_target(target, entity),
+        None => instance.unbind_target(target),
+    }
 }
 
 fn state(handle: &BehaviorInstanceHandle) -> InstanceState {

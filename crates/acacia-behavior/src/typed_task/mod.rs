@@ -66,6 +66,8 @@ impl BehaviorBindingProblem {
 pub enum BehaviorTaskTypeError {
     #[error("'{0}' is not a valid task type identifier")]
     InvalidId(String),
+    #[error("task type identifier '{0}' starts with 'acacia.', which is reserved for the engine's own tasks")]
+    ReservedId(String),
     #[error("task type '{task}' declares field '{field}' twice")]
     DuplicateField { task: String, field: String },
     #[error("task type '{0}' is already registered")]

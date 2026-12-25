@@ -1936,6 +1936,7 @@ acacia-behavior	Acacia.Engine	enum	PausePolicy			script
 acacia-behavior	Acacia.Engine	enum	RegionKind			script
 acacia-behavior	Acacia.Engine	enum	RootCompletion			script
 acacia-behavior	Acacia.Engine	method	AgentBrain	active_asset	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	bind_target	self|fallible	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	clock	self	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	configure_clock	self|fallible	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	current_state	self|fallible	script
@@ -1968,6 +1969,7 @@ acacia-behavior	Acacia.Engine	method	AgentBrain	stop	self|fallible	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	tick	self|fallible	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	tick_interval	self	script
 acacia-behavior	Acacia.Engine	method	AgentBrain	tick_phase	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	unbind_target	self|fallible	script
 acacia-behavior	Acacia.Engine	method	BehaviorContractError	asset	self	script
 acacia-behavior	Acacia.Engine	method	BehaviorContractError	brain_type	self	script
 acacia-behavior	Acacia.Engine	method	BehaviorGraph	target_brain	self|fallible	script
@@ -2035,6 +2037,8 @@ acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	execution	self	script
 acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	graph_revision	self	script
 acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	status	self	script
 acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	task	self	script
+acacia-behavior	Acacia.Engine	method	TaskTarget	new	assoc	script
+acacia-behavior	Acacia.Engine	method	TaskTarget	value	self	script
 acacia-behavior	Acacia.Engine	struct	AgentBrain			script
 acacia-behavior	Acacia.Engine	struct	BehaviorContractError			script
 acacia-behavior	Acacia.Engine	struct	BehaviorGraph			script
@@ -2052,6 +2056,7 @@ acacia-behavior	Acacia.Engine	struct	GraphChangedEventArgs			script
 acacia-behavior	Acacia.Engine	struct	LeafTable			script
 acacia-behavior	Acacia.Engine	struct	StateChangedEventArgs			script
 acacia-behavior	Acacia.Engine	struct	TaskExitEventArgs			script
+acacia-behavior	Acacia.Engine	struct	TaskTarget			script
 acacia-behavior	Acacia.Engine	trait	BehaviorTask			script
 acacia-behavior	Acacia.Engine	trait	LeafProvider			script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	Both	unit	script
@@ -2062,6 +2067,7 @@ acacia-behavior	Acacia.Engine	variant	AgentBrainError	Contract	data	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	Dispatching	unit	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	DuplicateLeaf	data	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	GraphUnavailable	data	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	InvalidTarget	unit	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	NoGraph	unit	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	TaskType	data	script
 acacia-behavior	Acacia.Engine	variant	AgentBrainError	Vm	data	script
@@ -2071,6 +2077,7 @@ acacia-behavior	Acacia.Engine	variant	BehaviorClock	Manual	unit	script
 acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	DuplicateField	data	script
 acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	DuplicateTaskType	data	script
 acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	InvalidId	data	script
+acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	ReservedId	data	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Condition	unit	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Cooldown	unit	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Guard	unit	script

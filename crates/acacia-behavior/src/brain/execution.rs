@@ -1,5 +1,8 @@
 //! A brain's hold on its execution, which lives in the host.
 
+use std::num::NonZeroU32;
+
+use acacia_core::Entity;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::engine::{host_resource, push_world_command, script_attachment, world_access};
 
@@ -97,6 +100,11 @@ impl Execution {
         outcome: BehaviorOutcome,
     ) -> Result<(), FeedbackRejected> {
         (self.seam.post_feedback)(self.handle(), execution, outcome)
+    }
+
+    /// Binds `target` to `entity` for the engine tasks, or unbinds it.
+    pub(super) fn bind_target(&self, target: NonZeroU32, entity: Option<Entity>) {
+        (self.seam.bind_target)(self.handle(), target, entity);
     }
 
     /// Ends the engine tasks still running and has the entity's set let go.

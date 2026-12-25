@@ -14,7 +14,7 @@ use acacia_script_host::engine::world_access;
 use super::*;
 use crate::authoring::BehaviorTaskCatalog;
 use crate::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
-use crate::script::{BehaviorClock, PausePolicy};
+use crate::script::{BehaviorClock, PausePolicy, TaskTarget};
 use crate::{BehaviorPlugin, BehaviorRuntimeSet};
 
 const WATCH: &str = "acacia.test.watch";
@@ -517,6 +517,98 @@ fn an_engine_task_that_reaches_for_its_own_brain_panics_and_frees_it() {
         "{message}"
     );
     assert_eq!(post.sentry(|brain, _| brain.phase()), ExecutionPhase::Active);
+}
+
+/// The target the watches below name.
+const RALLY: TaskTarget = TaskTarget::new(7);
+
+#[test]
+fn a_bound_target_reaches_the_engine_tasks_of_every_execution_and_graph() {
+    let mut post = Post::new("post", RALLY.value());
+    let flag = post.harness.spawn();
+    post.harness.attach(post.node, Sentry::default());
+    post.sentry(|brain, cx| {
+        brain.bind_target(RALLY, flag).expect("a named target binds");
+        brain
+            .set_graph(cx, AssetRef::new(FIRST), false)
+            .expect("the sentry binds its graph");
+    });
+    let entered = |label: &str| {
+        [
+            format!("enter for entity {} {label}", flag.index()),
+            format!("tick {label}"),
+        ]
+    };
+
+    assert!(post.update().is_empty());
+    assert_eq!(post.update(), entered("post"));
+
+    post.sentry(|brain, cx| brain.reset(cx).expect("the brain restarts"));
+    assert_eq!(post.journal.take(), ["exit Reset post"]);
+    assert!(post.update().is_empty());
+    assert_eq!(post.update(), entered("post"));
+
+    post.sentry(|brain, cx| {
+        brain
+            .set_graph(cx, AssetRef::new(SECOND), false)
+            .expect("the sentry binds the replacement");
+    });
+    assert_eq!(post.update(), ["exit Replaced post"]);
+    assert_eq!(post.update(), entered("gate"));
+
+    post.sentry(|brain, cx| {
+        brain.unbind_target(RALLY).expect("a named target unbinds");
+        brain.reset(cx).expect("the brain restarts");
+    });
+    post.update();
+    assert_eq!(post.update(), ["enter for nobody gate", "tick gate"]);
+
+    let node = post.node;
+    post.sentry(|brain, cx| {
+        brain.bind_target(RALLY, node).expect("a named target binds again");
+        brain.reset(cx).expect("the brain restarts");
+    });
+    post.update();
+    assert_eq!(post.update(), ["enter for its owner gate", "tick gate"]);
+}
+
+#[test]
+fn a_clone_of_a_brain_starts_without_its_targets_or_its_execution() {
+    let mut post = Post::manned("post", RALLY.value());
+    let node = post.node;
+    let copy = post.harness.spawn();
+    post.harness.attach(copy, Sentry::default());
+    let brain = post.sentry(|brain, _| {
+        brain.bind_target(RALLY, node).expect("a named target binds");
+        brain.clone()
+    });
+    post.harness.script::<Sentry, _>(copy, |sentry, _| sentry.brain = brain);
+
+    post.update();
+    let mut entered = post.update();
+    entered.sort();
+    assert_eq!(
+        entered,
+        [
+            "enter for its owner post",
+            "enter for nobody post",
+            "tick post",
+            "tick post"
+        ]
+    );
+}
+
+#[test]
+fn the_default_target_is_the_owner_and_cannot_be_bound() {
+    let mut brain = AgentBrain::<SentryLeaves>::default();
+    let anyone = acacia_ecs::World::new().spawn();
+    assert_eq!(TaskTarget::default(), TaskTarget::new(0));
+    for refused in [
+        brain.bind_target(TaskTarget::default(), anyone),
+        brain.unbind_target(TaskTarget::default()),
+    ] {
+        assert!(matches!(refused, Err(AgentBrainError::InvalidTarget)), "{refused:?}");
+    }
 }
 
 #[test]
