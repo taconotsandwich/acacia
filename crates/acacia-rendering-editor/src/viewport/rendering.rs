@@ -4,7 +4,7 @@ use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetError};
 
-use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_pose};
+use super::camera::{RenderSurface, editor_camera_3d_clear_color, perspective_pose};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportError, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::world_view::FrameOverrideError;
@@ -358,10 +358,12 @@ impl ViewportRenderer {
         }
     }
 
+    /// The sRGB color behind the 3D world: the background of the authored
+    /// 2D camera, or the canvas.
     fn editor_clear_color(&self) -> [f32; 4] {
         self.view_2d
             .as_ref()
             .and_then(|view| view.runtime_background(&self.app.world))
-            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
+            .unwrap_or_else(editor_camera_3d_clear_color)
     }
 }

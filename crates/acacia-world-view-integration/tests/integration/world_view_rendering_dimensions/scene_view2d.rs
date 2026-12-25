@@ -1,3 +1,4 @@
+use acacia_core::Color;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -11,9 +12,11 @@ use acacia_rendering_editor::viewport::test_support::scene_view2d::is_red;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::pixels_where;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
-use acacia_rendering_editor::viewport::test_support::scene_view2d::spawn_red_cube;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::spawn_unlit_cube;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::square_and_background;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::write_manifest;
+
+const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
 
 /// The 3D view draws the sprites its camera sees in the world, whatever an
 /// authored Camera2D sees.
@@ -60,7 +63,7 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     renderer.set_world(&camera_and_sprite_world(sprite_id)).unwrap();
     renderer.set_view_mode(ViewportViewMode::D2);
-    spawn_red_cube(&mut renderer, 0.32);
+    spawn_unlit_cube(&mut renderer, 0.32, RED);
 
     let pixels = renderer
         .capture_frame(
@@ -101,13 +104,48 @@ fn other_projects_draw_their_2d_layer_over_the_tone_map() {
     }
 }
 
+/// The 2D view shows an authored Camera2D background as the sRGB color it is.
+/// A mixed project clears its 3D camera to it, under the tone map, where a
+/// cube in the same color draws the same pixel.
+#[test]
+fn the_2d_view_shows_a_camera2d_background_in_its_color() {
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, over_blue)) = no_post_scene() else {
+        return;
+    };
+    let mut tinted = over_blue.clone();
+    *tinted
+        .nodes
+        .iter_mut()
+        .find_map(|node| node.components.get_mut("Camera2D"))
+        .unwrap() = toml::from_str(
+        "Zoom = 1.0\nBackgroundR = 0.8\nBackgroundG = 0.4\nBackgroundB = 0.2\nBackgroundA = 1.0\nPriority = 0",
+    )
+    .unwrap();
+    renderer.reload_world(&tinted).unwrap();
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(scene_pixel(&pixels, 8, 56), [204, 102, 51, 255]);
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    // The cube spans 16..48 each way.
+    spawn_unlit_cube(&mut renderer, 0.32, Color::new(0.8, 0.4, 0.2, 1.0));
+    renderer.reload_world(&over_blue).unwrap();
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let (cube, blue) = (scene_pixel(&pixels, 20, 44), scene_pixel(&pixels, 8, 56));
+    assert_ne!(cube, blue, "the cube draws over the background");
+    renderer.reload_world(&tinted).unwrap();
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(scene_pixel(&pixels, 8, 56), cube);
+}
+
 #[test]
 fn a_no_post_scene_view_switches_compositions_with_its_view_and_project() {
     crate::initialize_editor_registry();
     let Some((project, mut renderer, world)) = no_post_scene() else {
         return;
     };
-    spawn_red_cube(&mut renderer, 0.32);
+    spawn_unlit_cube(&mut renderer, 0.32, RED);
     let direct = |renderer: &mut ViewportRenderer| {
         let pixels = capture_scene(renderer, ViewportSurfaceKind::EditorWorld);
         assert_eq!(scene_pixel(&pixels, 48, 16), [0, 255, 0, 255]);

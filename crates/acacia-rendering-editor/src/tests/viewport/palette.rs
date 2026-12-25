@@ -21,7 +21,7 @@ use glam::Vec2;
 
 use super::*;
 use crate::viewport::box_select::MARQUEE_FILL_ALPHA;
-use crate::viewport::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface};
+use crate::viewport::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, editor_camera_3d_clear_color};
 use crate::viewport::drawing::{OverlayMarks, draw_editor_2d_grid};
 use crate::viewport::gizmo2d::{EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y, EDITOR_GIZMO_2D_Z};
 use crate::viewport::selection_outline::{HOVER_RING_ALPHA, SELECTED_RING_ALPHA};
@@ -117,6 +117,11 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
 
     // The canvas the editor cameras clear to.
     assert_eq!(EDITOR_CAMERA_CLEAR_COLOR, rgba_f32(palette.bg_canvas));
+    // The 3D camera decodes its color, and the grid that fades into the canvas
+    // draws the palette's numbers as linear light.
+    let [red, green, blue, alpha] = editor_camera_3d_clear_color();
+    let light = Color::new(red, green, blue, alpha).to_linear();
+    assert!(light.abs_diff_eq(rgba_f32(palette.bg_canvas).into(), 1e-6), "{light}");
 
     // The 2D grid: a minor line in the text color and the world's axes in
     // their axis colors, each read where no other line crosses it.

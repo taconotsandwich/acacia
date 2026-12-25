@@ -1,7 +1,7 @@
 //! The read-only markers a package preview shows in an isolated asset
 //! preview, drawn by the normal GPU mesh path.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::World;
 use acacia_editor::package::PreviewMarkers;
 use acacia_loader::Handle;
@@ -11,7 +11,7 @@ use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 /// The palette a [`PreviewMarker`](acacia_editor::package::PreviewMarker)'s
-/// colour indexes.
+/// colour indexes, as linear light.
 const COLORS: [[f32; 4]; 6] = [
     [0.18, 0.55, 0.95, 1.0],
     [0.95, 0.40, 0.16, 1.0],
@@ -32,11 +32,10 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         )))
     });
     if let Some(mut store) = world.get_resource_mut::<MaterialStore>() {
-        for (material, color) in materials.iter().zip(COLORS) {
+        for (material, light) in materials.iter().zip(COLORS) {
             store.insert(
                 *material,
-                UnlitMaterial::default()
-                    .with_base_color(acacia_core::Color::new(color[0], color[1], color[2], color[3])),
+                UnlitMaterial::default().with_base_color(Color::from_linear(light.into())),
             );
         }
     }
@@ -62,3 +61,7 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
     }
     spawned
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/preview_markers.rs"]
+mod tests;

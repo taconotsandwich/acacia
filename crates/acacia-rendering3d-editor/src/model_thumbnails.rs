@@ -10,9 +10,9 @@ use glam::{Quat, Vec3};
 const THUMBNAIL_CAMERA_YAW: f32 = -2.356_194_5; // -135 degrees
 const THUMBNAIL_CAMERA_PITCH: f32 = 0.615_479_7; // ~35.26 degrees
 const THUMBNAIL_CAMERA_FOV_DEG: f32 = 40.0;
-/// Neutral studio background so a model reads against it without matching a
-/// common base color.
-const THUMBNAIL_CLEAR_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
+/// Neutral studio background, in sRGB, so a model reads against it without
+/// matching a common base color.
+const THUMBNAIL_CLEAR_COLOR: [f32; 4] = [0.436_627_06, 0.449_203_88, 0.484_529_2, 1.0];
 
 /// A finite camera pose plus depth range that frames an axis-aligned bounds box.
 pub struct ThumbnailCameraFraming {

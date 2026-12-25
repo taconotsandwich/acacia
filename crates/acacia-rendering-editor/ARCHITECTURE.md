@@ -74,7 +74,7 @@ Package: `acacia-rendering`. Zone: tooling.
    outline, icons, light handles, 2D camera and 3D guides, orientation
    widget, box selection marquee and, via `WorldViewInfo::palette`, every
    extension. The 2D grid (`draw_editor_2d_grid`), CPU 2D gizmo fallback
-   (`EDITOR_GIZMO_2D_*`) and camera clear color (`EDITOR_CAMERA_CLEAR_COLOR`)
+   (`EDITOR_GIZMO_2D_*`) and clear color (`EDITOR_CAMERA_CLEAR_COLOR`, linear in the 3D view)
    read the theme's equal constants; `src/tests/viewport/palette.rs` checks every contributor.
 7. Overlay sizes are logical pixels. The gizmo camera carries the
    window's scale factor into `GizmoCameraView`, which scales the

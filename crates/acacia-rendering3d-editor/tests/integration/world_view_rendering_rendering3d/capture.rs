@@ -92,6 +92,25 @@ fn editor_frame_renders_only_the_editor_camera() {
     );
 }
 
+/// The canvas behind the world is its theme token taken as linear light, like
+/// the colors of the grid that fades into it, and shown through the view's
+/// tone map.
+#[test]
+fn the_canvas_has_the_color_the_grid_fades_into() {
+    crate::initialize_editor_registry();
+    let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
+    let pixels = renderer
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    assert_eq!(pixels[..3], [75, 78, 96]);
+}
+
 struct FailedRenderFeature {
     graph_failure: bool,
 }
