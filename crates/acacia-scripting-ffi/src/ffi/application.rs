@@ -2,16 +2,19 @@ use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use acacia_app::{AppExit, FrameDemand};
-use acacia_ffi_abi::{copy_exact, query_out_slice};
+use acacia_app::{AppExit, FrameDemand, PlayerSettings};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
+use acacia_scripting_core::checked_write::{read_resource, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::{StatusCode, report};
 
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
+const PLAYER_SETTINGS_OVERLAY: &str = "player_settings";
+const MISSING_PLAYER_SETTINGS: &str = "player settings resource is unavailable";
 
 /// Where the running process staged its native payload, for as long as a play
 /// session is live.
@@ -179,6 +182,40 @@ pub extern "C" fn acacia_application_request_render() -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_frame() -> StatusCode {
     acacia_ffi_abi::guard(|| frame_demand_status(FrameDemand::request_frame))
+}
+
+/// Read the most frames the player starts each second into `out`; zero or
+/// below is no cap.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_application_get_target_frame_rate(out: Out<'_, i32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        match read_resource::<PlayerSettings>(PLAYER_SETTINGS_OVERLAY, MISSING_PLAYER_SETTINGS) {
+            Ok(settings) => {
+                out.write(settings.target_frame_rate);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
+/// Cap the frames the player starts each second at `rate`; zero or below
+/// removes the cap.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_application_set_target_frame_rate(rate: i32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_resource::<PlayerSettings, i32, core::convert::Infallible>(
+            PLAYER_SETTINGS_OVERLAY,
+            MISSING_PLAYER_SETTINGS,
+            |_| Ok(rate),
+            |settings, rate| settings.target_frame_rate = rate,
+        )
+    })
 }
 
 fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {

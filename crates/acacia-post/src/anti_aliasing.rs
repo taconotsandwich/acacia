@@ -5,7 +5,7 @@
 //! compositing.
 
 use acacia_core::{SettingBlock, SettingSchema, SettingValue};
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
@@ -28,6 +28,37 @@ use crate::uniforms::AntiAliasingParamsGpu;
 pub enum AntiAliasingMode {
     None,
     Fxaa,
+}
+
+/// The anti-aliasing option a game sets at runtime, such as from its options
+/// menu, over the mode of each renderer's anti-aliasing feature. A mode left
+/// `None` is the renderer's; one that is set replaces it for every camera
+/// from the next frame drawn, under each camera's own overrides. It reaches
+/// only renderers whose anti-aliasing feature authors a mode other than
+/// `None`, since an inactive feature draws no pass, and it smooths only
+/// their `ldr` target before the composite: nothing a pass draws into the
+/// output itself is smoothed. The engine saves none of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AntiAliasing {
+    mode: Option<AntiAliasingMode>,
+}
+
+impl Resource for AntiAliasing {}
+
+impl AntiAliasing {
+    /// The anti-aliasing mode, or `None` for each renderer's.
+    pub fn mode(&self) -> Option<AntiAliasingMode> {
+        self.mode
+    }
+
+    /// Smooth edges with `mode`, or with each renderer's mode for `None`.
+    pub fn set_mode(&mut self, mode: Option<AntiAliasingMode>) {
+        crate::engine::apply_set_anti_aliasing_mode(self, mode);
+    }
+}
+
+pub(crate) fn set_anti_aliasing_mode(target: &mut AntiAliasing, mode: Option<AntiAliasingMode>) {
+    target.mode = mode;
 }
 
 /// Runtime settings for [`AcaciaAntiAliasingFeature`].
@@ -119,8 +150,14 @@ impl AcaciaAntiAliasingFeature {
         self.config.sharpness = finite_setting(sharpness, self.config.sharpness, 0.0, f32::MAX);
     }
 
+    /// The settings this feature draws the current view with: its own, the
+    /// world's [`AntiAliasing`] mode over them, and the camera's overrides
+    /// over those.
     pub(crate) fn view_config(&self, world: &World) -> AntiAliasingConfig {
         let mut base = self.config;
+        if let Some(mode) = world.get_resource::<AntiAliasing>().and_then(|options| options.mode()) {
+            base.mode = mode;
+        }
         if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world) {
             if let Some(SettingValue::Enum(mode)) = overrides.feature_setting(self.id(), "mode") {
                 base.mode = if *mode == 0 {

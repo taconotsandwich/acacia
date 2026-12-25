@@ -221,6 +221,7 @@ pub(crate) fn assemble_on(
     }
     if let Some(target_settings) = target_settings {
         world.insert_resource(target_settings);
+        crate::target_settings::fit_render_target_to_device(world);
     }
     let default_ids = defaults.iter().map(|(kind, default)| (*kind, default.id)).collect();
     if world.get_resource::<CameraRenderers>().is_none() {
@@ -301,7 +302,8 @@ fn level_render_target(
     let Some(asset) = world.get_resource::<AcaciaRenderPipelineAsset>() else {
         return Ok(None);
     };
-    render_target_settings_from_config(&asset.render_target_at(level)).map(Some)
+    let target = crate::graphics::with_graphics_options(world, asset.render_target_at(level));
+    render_target_settings_from_config(&target).map(Some)
 }
 
 /// Assemble the renderers again from what they were last assembled from

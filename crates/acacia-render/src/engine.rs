@@ -32,6 +32,10 @@ pub use crate::culling::{
 };
 pub use crate::feature::NativeRenderFeature;
 pub use crate::graph::RhiRenderGraph;
+pub use crate::graphics::{
+    apply_set_brightness, apply_set_msaa_sample_count, apply_set_render_scale, check_set_brightness,
+    check_set_render_scale,
+};
 pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
 pub use crate::pipeline_events::{
     RenderPipelineEventCallback, clear_render_pipeline_event_host, emit_render_pipeline_event,

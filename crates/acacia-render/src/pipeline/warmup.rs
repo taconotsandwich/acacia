@@ -73,13 +73,15 @@ impl AcaciaRenderer {
     }
 
     fn warm_plan(&self, world: &mut World) -> Result<(), crate::PipelineWarmupError> {
+        crate::target_settings::fit_render_target_to_device(world);
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|value| *value)
             .unwrap_or_default();
+        let max_dimension = crate::target_settings::device_max_dimension(world);
         let (width, height) = world
             .get_resource::<FrameTarget>()
-            .map(|target| settings.scaled_extent(target.width.max(1), target.height.max(1)))
+            .map(|target| settings.scaled_extent(target.width.max(1), target.height.max(1), max_dimension))
             .unwrap_or((1, 1));
         let mut graph = RhiRenderGraph::new(width, height);
         graph.set_sample_count(settings.sample_count());

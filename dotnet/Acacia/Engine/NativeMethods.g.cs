@@ -1684,6 +1684,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read the most frames the player starts each second; zero or below is no cap.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_get_target_frame_rate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_get_target_frame_rate_native(IntPtr @out);
+
+    internal static StatusCode acacia_application_get_target_frame_rate(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_get_target_frame_rate_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_get_target_frame_rate_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_get_target_frame_rate", __ffiStart);
+        }
+    }
+
+    /// <summary>Cap the frames the player starts each second at rate; zero or below removes the cap.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_set_target_frame_rate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_set_target_frame_rate_native(int rate);
+
+    internal static StatusCode acacia_application_set_target_frame_rate(int rate)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_set_target_frame_rate_native(rate);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_set_target_frame_rate_native(rate);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_set_target_frame_rate", __ffiStart);
+        }
+    }
+
 #if !ACACIA_BROWSER
     /// <summary>Copy the host native library directory path into out_buf as UTF-8, or return required length.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_native_library_directory")]
@@ -23544,6 +23588,194 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the render scale set for the cameras, or 0 when the render pipeline settings choose it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_render_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_get_render_scale_native(IntPtr @out);
+
+    internal static StatusCode acacia_graphics_get_render_scale(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_render_scale_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_render_scale_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_render_scale", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Draw the cameras at render_scale times their outputs' size, or at the render pipeline's scale for 0. A size past the device's widest texture is drawn lowered to it, keeping the aspect.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_render_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_set_render_scale_native(float render_scale);
+
+    internal static StatusCode acacia_graphics_set_render_scale(float render_scale)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_set_render_scale_native(render_scale);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_set_render_scale_native(render_scale);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_set_render_scale", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the multisample count set for the cameras, or 0 when the render pipeline settings choose it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_msaa_sample_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_get_msaa_sample_count_native(IntPtr @out);
+
+    internal static StatusCode acacia_graphics_get_msaa_sample_count(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_msaa_sample_count_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_msaa_sample_count_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_msaa_sample_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pipeline's count for 0. A count the device lacks is drawn as the highest it has below it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_msaa_sample_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_set_msaa_sample_count_native(uint msaa_sample_count);
+
+    internal static StatusCode acacia_graphics_set_msaa_sample_count(uint msaa_sample_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_set_msaa_sample_count_native(msaa_sample_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_set_msaa_sample_count_native(msaa_sample_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_set_msaa_sample_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the brightness the composite shows what it draws at; 1 shows it as drawn.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_brightness")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_get_brightness_native(IntPtr @out);
+
+    internal static StatusCode acacia_graphics_get_brightness(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_brightness_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_brightness_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_brightness", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Show what the composite draws at brightness: each colour it blits is raised to the power 1 / brightness.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_brightness")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_set_brightness_native(float brightness);
+
+    internal static StatusCode acacia_graphics_set_brightness(float brightness)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_set_brightness_native(brightness);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_set_brightness_native(brightness);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_set_brightness", __ffiStart);
+        }
+    }
+
+#endif
+    /// <summary>Read the anti-aliasing mode, None 0 or Fxaa 1, or -1 when each renderer's mode applies.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_anti_aliasing_get_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_anti_aliasing_get_mode_native(IntPtr @out);
+
+    internal static StatusCode acacia_anti_aliasing_get_mode(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_anti_aliasing_get_mode_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_anti_aliasing_get_mode_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_anti_aliasing_get_mode", __ffiStart);
+        }
+    }
+
+    /// <summary>Smooth edges with mode, None 0 or Fxaa 1, or with each renderer's mode for -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_anti_aliasing_set_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_anti_aliasing_set_mode_native(int mode);
+
+    internal static StatusCode acacia_anti_aliasing_set_mode(int mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_anti_aliasing_set_mode_native(mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_anti_aliasing_set_mode_native(mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_anti_aliasing_set_mode", __ffiStart);
+        }
+    }
+
     /// <summary>Get the parent of an entity. Returns a null entity if none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_parent")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -27685,6 +27917,198 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_disc_light_get_range", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the shadow quality, Low 0 to Ultra 3, or -1 when the renderer's applies.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_get_quality")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_get_quality_native(IntPtr @out);
+
+    internal static StatusCode acacia_shadows_get_quality(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_get_quality_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_get_quality_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_get_quality", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Draw shadows at quality, Low 0 to Ultra 3, or at the renderer's for -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_set_quality")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_set_quality_native(int quality);
+
+    internal static StatusCode acacia_shadows_set_quality(int quality)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_set_quality_native(quality);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_set_quality_native(quality);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_set_quality", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the shadow atlas size in texels, or 0 when the renderer's applies.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_get_atlas_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_get_atlas_size_native(IntPtr @out);
+
+    internal static StatusCode acacia_shadows_get_atlas_size(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_get_atlas_size_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_get_atlas_size_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_get_atlas_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0. A size past the device's widest texture is drawn at that width.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_set_atlas_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_set_atlas_size_native(uint atlas_size);
+
+    internal static StatusCode acacia_shadows_set_atlas_size(uint atlas_size)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_set_atlas_size_native(atlas_size);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_set_atlas_size_native(atlas_size);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_set_atlas_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the directional shadow cascade count, or 0 when the renderer's applies.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_get_cascade_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_get_cascade_count_native(IntPtr @out);
+
+    internal static StatusCode acacia_shadows_get_cascade_count(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_get_cascade_count_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_get_cascade_count_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_get_cascade_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Split the directional shadows into 1 to 4 cascades, or the renderer's for 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_set_cascade_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_set_cascade_count_native(uint cascade_count);
+
+    internal static StatusCode acacia_shadows_set_cascade_count(uint cascade_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_set_cascade_count_native(cascade_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_set_cascade_count_native(cascade_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_set_cascade_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the shadow filter, Hard 0, Pcf 1 or Pcss 2, or -1 when the renderer's applies.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_get_filter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_get_filter_native(IntPtr @out);
+
+    internal static StatusCode acacia_shadows_get_filter(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_get_filter_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_get_filter_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_get_filter", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Filter shadow maps with filter, Hard 0, Pcf 1 or Pcss 2, or with the renderer's for -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadows_set_filter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_shadows_set_filter_native(int filter);
+
+    internal static StatusCode acacia_shadows_set_filter(int filter)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shadows_set_filter_native(filter);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shadows_set_filter_native(filter);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadows_set_filter", __ffiStart);
         }
     }
 

@@ -102,7 +102,7 @@ pub(super) struct VisibleTarget {
 
 impl VisibleTarget {
     pub(super) fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
-        let (width, height) = settings.scaled_extent(64, 48);
+        let (width, height) = settings.scaled_extent(64, 48, gpu.limits().max_texture_dimension_2d);
         let descriptor = acacia_rhi::TextureDescriptor::new(
             acacia_rhi::Extent3d {
                 width,

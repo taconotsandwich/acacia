@@ -38,6 +38,20 @@ public class ApplicationApiTests
         }
     }
 
+    [Fact]
+    public void TargetFrameRate_IsAStaticReadWriteInt()
+    {
+        PropertyInfo? property = typeof(Application).GetProperty(
+            nameof(Application.TargetFrameRate),
+            BindingFlags.Public | BindingFlags.Static
+        );
+
+        Assert.NotNull(property);
+        Assert.Equal(typeof(int), property!.PropertyType);
+        Assert.True(property.CanRead);
+        Assert.True(property.CanWrite);
+    }
+
     [Theory]
     [InlineData(nameof(Application.NativeLibraryDirectory))]
     [InlineData(nameof(Application.NativeResourceDirectory))]

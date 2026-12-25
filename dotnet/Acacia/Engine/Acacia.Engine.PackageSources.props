@@ -1637,6 +1637,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Post/AcaciaAntiAliasingFeatureAsset.cs" />
+    <Compile Include="Post/AntiAliasing.cs" />
     <Compile Include="Post/AcaciaBloomFeatureAsset.cs" />
     <Compile Include="Post/AcaciaColorGradingFeatureAsset.cs" />
     <Compile Include="Post/AcaciaCompositeFeatureAsset.cs" />
@@ -1653,6 +1654,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Rendering/FontAsset.cs" />
+    <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/CameraRenderOverrides.cs" />
     <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
@@ -1783,7 +1785,6 @@
     <Compile Include="Rendering/DepthRenderTargetFormat.cs" />
     <Compile Include="Rendering/HdrRenderTargetFormat.cs" />
     <Compile Include="Rendering/LdrRenderTargetFormat.cs" />
-    <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs" />
     <Compile Include="Lighting3D/ShadowQuality.cs" />
   </ItemGroup>
@@ -1816,6 +1817,7 @@
     <Compile Include="Lighting3D/RectLight.cs" />
     <Compile Include="Enablement/RectLight.g.cs" />
     <Compile Include="Lighting3D/DiscLight.cs" />
+    <Compile Include="Lighting3D/Shadows.cs" />
     <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering3D/DiffusionProfileAsset.cs" />
     <Compile Include="Rendering3D/MaterialAsset.cs" />

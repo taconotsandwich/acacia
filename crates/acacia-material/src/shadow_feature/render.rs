@@ -281,10 +281,16 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaShadowFeature {
     /// The renderer applies the shadow settings to the world, where every
     /// shadow pass reads them; see `apply_shadow_settings`.
     fn settings_schema(&self) -> SettingSchema {
-        super::settings::settings_schema()
+        SettingSchema::clone(super::settings::settings_schema())
     }
 
     fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
         super::settings::shadow_config(settings).map(|_| ())
+    }
+
+    /// Each output reads its camera's shadow overrides when it is prepared;
+    /// see `output_shadow_config`.
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }

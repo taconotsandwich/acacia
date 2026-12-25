@@ -63,6 +63,7 @@ pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, ta
         graph,
         crate::engine::viewport_pixel_rect(CameraViewport::FULL, width, height),
         target_settings,
+        crate::target_settings::device_max_dimension(world),
     );
     graph.set_sample_count(1);
     graph.set_color_load();

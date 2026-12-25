@@ -18,7 +18,7 @@ use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
 use crate::graph::{ColorStart, RhiRenderGraph};
 use crate::pipeline::{AcaciaRenderer, CameraRenderers, OncePerFrameCover};
-use crate::target_settings::RenderTargetSettings;
+use crate::target_settings::{RenderTargetSettings, device_max_dimension};
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
 mod cameras;
@@ -286,7 +286,7 @@ impl RenderFrame<'_> {
             width: self.frame_target.width.max(1),
             height: self.frame_target.height.max(1),
         };
-        configure_graph_extents(&mut rhi, viewport, self.target_settings);
+        configure_graph_extents(&mut rhi, viewport, self.target_settings, device_max_dimension(world));
         rhi.set_sample_count(self.target_settings.sample_count());
         rhi.set_color_load();
         rhi.set_depth_clear(false);
@@ -399,7 +399,7 @@ impl RenderFrame<'_> {
         self.graph.clear();
         let viewport = crate::engine::viewport_pixel_rect(output.viewport, output_width.max(1), output_height.max(1));
         let settings = output_target_settings(self.target_settings, output.capture);
-        configure_graph_extents(self.graph, viewport, &settings);
+        configure_graph_extents(self.graph, viewport, &settings, device_max_dimension(world));
         self.graph.set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
         // the target to other cameras keeps the target's pixels, while the
@@ -718,16 +718,23 @@ pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) 
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-    Some(output_target_settings(&settings, output.capture).scaled_extent(viewport.width, viewport.height))
+    Some(output_target_settings(&settings, output.capture).scaled_extent(
+        viewport.width,
+        viewport.height,
+        device_max_dimension(world),
+    ))
 }
 
+/// Size `graph` for `viewport`: its output is the viewport, and the targets
+/// it draws are the viewport at the render scale, within `max_dimension`.
 pub(crate) fn configure_graph_extents(
     graph: &mut RhiRenderGraph,
     viewport: crate::camera::CameraViewportPixels,
     target_settings: &RenderTargetSettings,
+    max_dimension: u32,
 ) {
     graph.set_native_output_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-    let (render_width, render_height) = target_settings.scaled_extent(viewport.width, viewport.height);
+    let (render_width, render_height) = target_settings.scaled_extent(viewport.width, viewport.height, max_dimension);
     graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 

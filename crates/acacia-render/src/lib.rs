@@ -26,6 +26,7 @@ mod frame_views;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
 pub(crate) mod graph;
+mod graphics;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
@@ -108,6 +109,7 @@ pub use frame_views::{
 };
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
+pub use graphics::{Graphics, GraphicsError, MsaaSampleCount};
 #[cfg(feature = "immediate")]
 pub use immediate::{
     AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaSelectionOutlineFeature, ImmediateDrawGpu,
@@ -151,6 +153,9 @@ pub mod script;
 
 #[cfg(test)]
 use acacia_gpu as gpu;
+#[cfg(test)]
+#[path = "tests/test_logs.rs"]
+mod test_logs;
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../../acacia-gpu/src/tests/support/backend.rs"]

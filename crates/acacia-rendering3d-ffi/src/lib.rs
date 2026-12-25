@@ -12,6 +12,7 @@ mod registration;
 #[cfg(test)]
 #[path = "tests/render_pipeline/mod.rs"]
 mod render_pipeline_tests;
+pub mod shadows;
 #[cfg(feature = "test-fixtures")]
 mod tween_test_fixtures;
 #[cfg(feature = "test-fixtures")]
@@ -68,6 +69,11 @@ use mesh_renderer::{
     acacia_skinned_mesh_renderer_set_skin_matrices,
 };
 pub use registration::register;
+use shadows::{
+    acacia_shadows_get_atlas_size, acacia_shadows_get_cascade_count, acacia_shadows_get_filter,
+    acacia_shadows_get_quality, acacia_shadows_set_atlas_size, acacia_shadows_set_cascade_count,
+    acacia_shadows_set_filter, acacia_shadows_set_quality,
+};
 use trail_renderer::{
     acacia_trail_renderer_set_autodestruct, acacia_trail_renderer_set_emitting, acacia_trail_renderer_set_end_color,
     acacia_trail_renderer_set_end_width, acacia_trail_renderer_set_min_vertex_distance,
@@ -107,6 +113,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_disc_light_set,
         acacia_disc_light_get_luminance,
         acacia_disc_light_get_range,
+        acacia_shadows_get_quality,
+        acacia_shadows_set_quality,
+        acacia_shadows_get_atlas_size,
+        acacia_shadows_set_atlas_size,
+        acacia_shadows_get_cascade_count,
+        acacia_shadows_set_cascade_count,
+        acacia_shadows_get_filter,
+        acacia_shadows_set_filter,
         acacia_lightmap_data_values,
         acacia_probe_volume_get,
         acacia_probe_volume_set,

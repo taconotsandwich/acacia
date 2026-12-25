@@ -12,7 +12,7 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields, packet exchange and the script harness; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
-  decode), `FloatCurve` assets, layers, launch values, debug logging and profiler scopes. `acacia-spline-ffi` has splines.
+  decode), `FloatCurve` assets, layers, launch values, the application's play state, frame demand and frame-rate cap, debug logging and profiler scopes. `acacia-spline-ffi` has splines.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.

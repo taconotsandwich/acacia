@@ -1747,6 +1747,7 @@ files = [
 requirements = [["acacia-post"], ["acacia-rendering2d", "acacia-rendering3d"]]
 files = [
   "Post/AcaciaAntiAliasingFeatureAsset.cs",
+  "Post/AntiAliasing.cs",
   "Post/AcaciaBloomFeatureAsset.cs",
   "Post/AcaciaColorGradingFeatureAsset.cs",
   "Post/AcaciaCompositeFeatureAsset.cs",
@@ -1772,6 +1773,7 @@ files = [
 requirements = [["acacia-rendering"]]
 files = [
   "Rendering/FontAsset.cs",
+  "Rendering/MsaaSampleCount.cs",
   "Rendering/CameraRenderOverrides.cs",
   "Enablement/CameraRenderOverrides.g.cs",
   "Rendering/TextRenderer.cs",
@@ -1908,7 +1910,6 @@ files = [
   "Rendering/DepthRenderTargetFormat.cs",
   "Rendering/HdrRenderTargetFormat.cs",
   "Rendering/LdrRenderTargetFormat.cs",
-  "Rendering/MsaaSampleCount.cs",
   "Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs",
   "Lighting3D/ShadowQuality.cs",
 ]
@@ -1947,6 +1948,7 @@ files = [
   "Lighting3D/RectLight.cs",
   "Enablement/RectLight.g.cs",
   "Lighting3D/DiscLight.cs",
+  "Lighting3D/Shadows.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering3D/DiffusionProfileAsset.cs",
   "Rendering3D/MaterialAsset.cs",

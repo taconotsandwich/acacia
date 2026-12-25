@@ -31,6 +31,7 @@ mod scene_light_buffer;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
+mod shadows;
 pub mod units;
 
 pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
@@ -63,6 +64,7 @@ pub use shadow::{
     CascadeData, LightShadowSlots, MAX_CASCADES, ShadowAtlas, ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState,
     compute_cascade_splits, compute_cascade_view_proj,
 };
+pub use shadows::{Shadows, ShadowsError};
 pub use units::{luminous_intensity, luminous_power};
 
 use acacia_app::{App, Plugin};

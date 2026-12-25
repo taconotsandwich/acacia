@@ -1,0 +1,139 @@
+use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+use super::*;
+
+fn world_with_options() -> World {
+    let mut world = World::new();
+    world.insert_resource(Graphics::default());
+    world
+}
+
+fn render_scale() -> f32 {
+    let mut scale = -1.0;
+    assert_eq!(acacia_graphics_get_render_scale((&mut scale).into()), StatusCode::Ok);
+    scale
+}
+
+fn msaa_sample_count() -> u32 {
+    let mut count = u32::MAX;
+    assert_eq!(
+        acacia_graphics_get_msaa_sample_count((&mut count).into()),
+        StatusCode::Ok
+    );
+    count
+}
+
+fn brightness() -> f32 {
+    let mut brightness = -1.0;
+    assert_eq!(acacia_graphics_get_brightness((&mut brightness).into()), StatusCode::Ok);
+    brightness
+}
+
+#[test]
+fn the_options_read_back_what_was_set_and_zero_for_the_pipelines_choice() {
+    let mut world = world_with_options();
+
+    enter_world(&mut world, |_| {
+        assert_eq!(render_scale(), 0.0);
+        assert_eq!(msaa_sample_count(), 0);
+        assert_eq!(brightness(), 1.0);
+
+        assert_eq!(acacia_graphics_set_render_scale(0.75), StatusCode::Ok);
+        assert_eq!(acacia_graphics_set_msaa_sample_count(4), StatusCode::Ok);
+        assert_eq!(acacia_graphics_set_brightness(1.5), StatusCode::Ok);
+        assert_eq!(render_scale(), 0.75);
+        assert_eq!(msaa_sample_count(), 4);
+        assert_eq!(brightness(), 1.5);
+
+        for count in [1, 2, 8] {
+            assert_eq!(acacia_graphics_set_msaa_sample_count(count), StatusCode::Ok);
+            assert_eq!(msaa_sample_count(), count);
+        }
+        assert_eq!(acacia_graphics_set_render_scale(0.0), StatusCode::Ok);
+        assert_eq!(acacia_graphics_set_msaa_sample_count(0), StatusCode::Ok);
+        assert_eq!(render_scale(), 0.0);
+        assert_eq!(msaa_sample_count(), 0);
+    })
+    .expect("no world is bound");
+
+    let graphics = world.resource::<Graphics>();
+    assert_eq!(graphics.render_scale(), None);
+    assert_eq!(graphics.msaa_sample_count(), None);
+    assert_eq!(graphics.brightness(), 1.5);
+}
+
+#[test]
+fn a_value_the_options_refuse_is_an_invalid_argument_that_changes_nothing() {
+    let mut world = world_with_options();
+
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_graphics_set_render_scale(0.5), StatusCode::Ok);
+        assert_eq!(acacia_graphics_set_msaa_sample_count(2), StatusCode::Ok);
+        assert_eq!(acacia_graphics_set_brightness(0.8), StatusCode::Ok);
+
+        for scale in [-1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                acacia_graphics_set_render_scale(scale),
+                StatusCode::InvalidArgument,
+                "{scale}"
+            );
+            assert!(peek_last_error().contains("render scale"), "{scale}");
+        }
+        for count in [3, 16, u32::MAX] {
+            assert_eq!(
+                acacia_graphics_set_msaa_sample_count(count),
+                StatusCode::InvalidArgument,
+                "{count}"
+            );
+            assert!(peek_last_error().contains("msaa_sample_count"), "{count}");
+        }
+        for value in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                acacia_graphics_set_brightness(value),
+                StatusCode::InvalidArgument,
+                "{value}"
+            );
+            assert!(peek_last_error().contains("brightness"), "{value}");
+        }
+
+        assert_eq!(render_scale(), 0.5);
+        assert_eq!(msaa_sample_count(), 2);
+        assert_eq!(brightness(), 0.8);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn the_options_need_the_graphics_resource_and_an_output() {
+    let mut world = World::new();
+
+    enter_world(&mut world, |_| {
+        let mut scale = 7.0;
+        assert_eq!(
+            acacia_graphics_get_render_scale((&mut scale).into()),
+            StatusCode::InternalError
+        );
+        assert_eq!(peek_last_error(), MISSING_GRAPHICS);
+        assert_eq!(scale, 7.0);
+        assert_eq!(acacia_graphics_set_render_scale(0.5), StatusCode::InternalError);
+        assert_eq!(acacia_graphics_set_msaa_sample_count(2), StatusCode::InternalError);
+        assert_eq!(acacia_graphics_set_brightness(2.0), StatusCode::InternalError);
+    })
+    .expect("no world is bound");
+
+    let mut world = world_with_options();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_graphics_get_render_scale(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_graphics_get_msaa_sample_count(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_graphics_get_brightness(Out::null()), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+}

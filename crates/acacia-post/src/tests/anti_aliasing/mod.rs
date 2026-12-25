@@ -109,3 +109,26 @@ fn anti_aliasing_setters_keep_what_its_schema_allows() {
     feature.set_mode(AntiAliasingMode::Fxaa);
     assert!(feature.is_active());
 }
+
+#[test]
+fn the_worlds_anti_aliasing_mode_replaces_the_renderers_under_the_cameras() {
+    let feature = AcaciaAntiAliasingFeature::new();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(AntiAliasing::default());
+    assert_eq!(feature.view_config(&world).mode, AntiAliasingMode::Fxaa);
+
+    let mut options = AntiAliasing::default();
+    options.set_mode(Some(AntiAliasingMode::None));
+    assert_eq!(options.mode(), Some(AntiAliasingMode::None));
+    world.insert_resource(options);
+    assert_eq!(feature.view_config(&world).mode, AntiAliasingMode::None);
+
+    let mut overrides = acacia_render::CameraRenderOverrides::default();
+    overrides.set_feature_setting("acacia::anti_aliasing", "mode", SettingValue::Enum(1));
+    world.insert_resource(acacia_render::engine::CurrentCameraRenderOverrides(overrides));
+    assert_eq!(feature.view_config(&world).mode, AntiAliasingMode::Fxaa);
+
+    let mut options = AntiAliasing::default();
+    options.set_mode(None);
+    assert_eq!(options, AntiAliasing::default());
+}

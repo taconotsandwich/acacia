@@ -8,3 +8,53 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Copy the current backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error."
+
+[[functions]]
+name = "acacia_graphics_get_render_scale"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut f32" }]
+doc = "Read the render scale set for the cameras, or 0 when the render pipeline settings choose it."
+
+[[functions]]
+name = "acacia_graphics_set_render_scale"
+returns = "StatusCode"
+params = [{ name = "render_scale", type = "f32" }]
+doc = "Draw the cameras at render_scale times their outputs' size, or at the render pipeline's scale for 0. A size past the device's widest texture is drawn lowered to it, keeping the aspect."
+
+[[functions]]
+name = "acacia_graphics_get_msaa_sample_count"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u32" }]
+doc = "Read the multisample count set for the cameras, or 0 when the render pipeline settings choose it."
+
+[[functions]]
+name = "acacia_graphics_set_msaa_sample_count"
+returns = "StatusCode"
+params = [{ name = "msaa_sample_count", type = "u32" }]
+doc = "Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pipeline's count for 0. A count the device lacks is drawn as the highest it has below it."
+
+[[functions]]
+name = "acacia_graphics_get_brightness"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut f32" }]
+doc = "Read the brightness the composite shows what it draws at; 1 shows it as drawn."
+
+[[functions]]
+name = "acacia_graphics_set_brightness"
+returns = "StatusCode"
+params = [{ name = "brightness", type = "f32" }]
+doc = "Show what the composite draws at brightness: each colour it blits is raised to the power 1 / brightness."
+
+[[functions]]
+name = "acacia_anti_aliasing_get_mode"
+package = "acacia-post"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32" }]
+doc = "Read the anti-aliasing mode, None 0 or Fxaa 1, or -1 when each renderer's mode applies."
+
+[[functions]]
+name = "acacia_anti_aliasing_set_mode"
+package = "acacia-post"
+returns = "StatusCode"
+params = [{ name = "mode", type = "i32" }]
+doc = "Smooth edges with mode, None 0 or Fxaa 1, or with each renderer's mode for -1."

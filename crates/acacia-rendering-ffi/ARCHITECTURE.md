@@ -29,8 +29,13 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_compute_pass_*` over `enter_render_graph`), and the quality level
   (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with
   -1 for automatic selection).
-- Exports `acacia_render_zones_get` for the output being drawn, and
-  `acacia_graphics_snapshot`, the active backend and adapter as JSON.
+- Exports `acacia_render_zones_get` for the output being drawn,
+  `acacia_graphics_snapshot`, the active backend and adapter as JSON, and
+  the `acacia_graphics_get_*`/`_set_*` render scale, MSAA sample count and
+  brightness over `acacia-render`'s `Graphics` (deferred overlay writes; 0
+  is a scale or count the render pipeline settings choose). With `post`, which the
+  post package turns on, `acacia_anti_aliasing_get_mode`/`_set_mode` over
+  `acacia-post`'s `AntiAliasing` (-1 for each renderer's mode).
 - Exports `acacia_text_renderer_*` (`FfiTextRenderer`, deferred overlay
   writes, component probe 65) over `acacia-render`'s `TextRenderer`,
   `acacia_camera_render_overrides_*` (deferred overlay writes, component
@@ -49,7 +54,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `camera_overrides` | `acacia_camera_render_overrides_*` component exports with deferred script overlay |
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
-| `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
+| `screen_capture`, `render_zones`, `graphics`, `graphics_options` | Captures, zone query handles, adapter snapshot, `Graphics` options |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
@@ -89,7 +94,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-image`,
   `acacia-vfx`, `acacia-zone`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `glam`.
+  `acacia-scripting-ffi`, `acacia-ecs`, `glam`; optional `acacia-post` (`post`).
 - Dependents: `acacia-runtime`, the rendering 2D and 3D, particles 2D
   and 3D and compute `-ffi` crates and `acacia-ui`.
 
@@ -99,6 +104,8 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_render_zones_get`.
 - `particle-test-support`: `particle_system_testkit`, for the particle
   `-ffi` crates' tests.
+- `post`: the anti-aliasing option exports over `acacia-post`; the post
+  package's runtime entries turn it on.
 
 ## Testing
 

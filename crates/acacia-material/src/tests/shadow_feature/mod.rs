@@ -1,5 +1,11 @@
+use super::settings::{LoggedShadowOverrides, fit_atlas_size};
 use super::*;
-use acacia_render::engine::NativeRenderFeature;
+use acacia_binary::{Table, Value};
+use acacia_core::SettingValue;
+use acacia_light3d::Shadows;
+use acacia_light3d::shadow::{ShadowFilter, ShadowQuality};
+use acacia_render::engine::{CurrentCameraRenderOverrides, NativeRenderFeature};
+use acacia_render::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, CameraRenderOverrides};
 
 #[test]
 fn shadow_feature_id() {
@@ -35,6 +41,279 @@ fn shadow_feature_builds_pass() {
 fn shadow_feature_is_active_by_default() {
     let feature = AcaciaShadowFeature;
     assert!(feature.is_active());
+}
+
+/// A 3D renderer whose enabled shadow feature saves `settings`.
+fn shadow_renderer(settings: &[(&str, Value)]) -> AcaciaRendererConfig {
+    AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer3DAsset".to_owned()),
+        rendering_path: None,
+        settings: Table::new(),
+        features: vec![AcaciaRenderFeatureConfig {
+            id: "acacia::shadow".to_owned(),
+            enabled: true,
+            settings: settings
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), value.clone()))
+                .collect(),
+            event: None,
+            order: None,
+        }],
+        drawn_pass_tags: Vec::new(),
+    }
+}
+
+/// Make the output under way one whose camera overrides the shadow
+/// feature's `settings`.
+fn draw_with_camera_shadow_overrides(world: &mut World, settings: &[(&str, SettingValue)]) {
+    let mut overrides = CameraRenderOverrides::default();
+    for (key, value) in settings {
+        overrides.set_feature_setting("acacia::shadow", *key, value.clone());
+    }
+    world.insert_resource(CurrentCameraRenderOverrides(overrides));
+}
+
+#[test]
+fn an_output_draws_with_its_cameras_shadow_overrides() {
+    let mut world = World::new();
+    apply_shadow_settings(
+        &mut world,
+        &shadow_renderer(&[
+            ("max_distance", Value::Float(80.0)),
+            ("atlas_size", Value::Integer(1024)),
+        ]),
+    );
+    draw_with_camera_shadow_overrides(
+        &mut world,
+        &[
+            ("max_distance", SettingValue::F32(25.0)),
+            ("depth_bias", SettingValue::F32(0.25)),
+            ("normal_bias", SettingValue::F32(0.5)),
+            ("filter", SettingValue::Enum(0)),
+            ("cascade_split_lambda", SettingValue::F32(0.75)),
+            ("atlas_size", SettingValue::U32(4096)),
+            ("cascade_count", SettingValue::U32(2)),
+            ("slope_bias", SettingValue::F32(3.0)),
+        ],
+    );
+
+    let output = output_shadow_config(&mut world).expect("the world draws shadows");
+    assert_eq!(output.max_distance, 25.0);
+    assert_eq!(output.depth_bias, 0.25);
+    assert_eq!(output.normal_bias, 0.5);
+    assert_eq!(output.filter, ShadowFilter::Hard);
+    assert_eq!(output.cascade_split_lambda, 0.75);
+    let frame = ShadowConfig::clone(&world.resource::<ShadowConfig>());
+    assert_eq!(frame.atlas_size, 1024);
+    assert_eq!(frame.max_distance, 80.0);
+    assert_eq!(
+        (output.atlas_size, output.cascade_count, output.slope_bias),
+        (frame.atlas_size, frame.cascade_count, frame.slope_bias),
+        "the frame's shadow maps and depth pipelines keep the renderer's sizes"
+    );
+}
+
+#[test]
+fn a_cameras_shadow_quality_sets_the_distance_its_renderer_leaves_unset() {
+    let mut world = World::new();
+    apply_shadow_settings(&mut world, &shadow_renderer(&[]));
+    draw_with_camera_shadow_overrides(&mut world, &[("quality", SettingValue::Enum(2))]);
+    let output = output_shadow_config(&mut world).expect("the world draws shadows");
+    assert_eq!(output.max_distance, 1500.0);
+    assert_eq!(output.cascade_count, world.resource::<ShadowConfig>().cascade_count);
+
+    apply_shadow_settings(&mut world, &shadow_renderer(&[("max_distance", Value::Float(80.0))]));
+    let output = output_shadow_config(&mut world).expect("the world draws shadows");
+    assert_eq!(output.max_distance, 80.0, "a distance the renderer sets stays");
+}
+
+#[test]
+fn an_output_without_valid_camera_shadow_overrides_draws_the_worlds_shadows() {
+    let mut world = World::new();
+    assert_eq!(output_shadow_config(&mut world), None);
+    apply_shadow_settings(&mut world, &shadow_renderer(&[("max_distance", Value::Float(80.0))]));
+    let frame = ShadowConfig::clone(&world.resource::<ShadowConfig>());
+    assert_eq!(output_shadow_config(&mut world), Some(frame.clone()));
+
+    draw_with_camera_shadow_overrides(
+        &mut world,
+        &[
+            ("max_distance", SettingValue::F32(25.0)),
+            ("cascade_split_lambda", SettingValue::F32(2.0)),
+        ],
+    );
+    assert_eq!(
+        output_shadow_config(&mut world),
+        Some(frame),
+        "overrides the schema refuses are skipped together"
+    );
+}
+
+#[test]
+fn a_refused_camera_override_is_logged_once_for_each_camera() {
+    let mut world = World::new();
+    apply_shadow_settings(&mut world, &shadow_renderer(&[]));
+    let logged = |world: &World| {
+        world
+            .get_resource::<LoggedShadowOverrides>()
+            .map_or(0, |logged| logged.0.len())
+    };
+    draw_with_camera_shadow_overrides(&mut world, &[("cascade_split_lambda", SettingValue::F32(2.0))]);
+    for _ in 0..3 {
+        output_shadow_config(&mut world);
+    }
+    assert_eq!(logged(&world), 1, "one refusal of one camera, drawn three times");
+
+    let camera = world.spawn();
+    world.insert_resource(acacia_render::CurrentRenderView {
+        entity: Some(camera),
+        space: acacia_render::RenderViewSpace::World3D,
+        target_texture: None,
+        view_projection: Mat4::IDENTITY,
+        unjittered_view_projection: Mat4::IDENTITY,
+        previous_view_projection: Mat4::IDENTITY,
+        jitter: glam::Vec2::ZERO,
+        previous_jitter: glam::Vec2::ZERO,
+        camera_rotation: glam::Quat::IDENTITY,
+    });
+    for _ in 0..3 {
+        output_shadow_config(&mut world);
+    }
+    assert_eq!(logged(&world), 2, "another camera's refusal is logged once more");
+
+    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::F32(0.0))]);
+    output_shadow_config(&mut world);
+    output_shadow_config(&mut world);
+    assert_eq!(logged(&world), 3, "another refusal of the camera is logged once");
+}
+
+fn shadow_options(set: impl FnOnce(&mut Shadows)) -> Shadows {
+    let mut shadows = Shadows::default();
+    set(&mut shadows);
+    shadows
+}
+
+#[test]
+fn changed_shadow_options_replace_the_renderers_settings() {
+    let mut world = World::new();
+    world.insert_resource(Shadows::default());
+    apply_shadow_settings(
+        &mut world,
+        &shadow_renderer(&[
+            ("atlas_size", Value::Integer(1024)),
+            ("cascade_count", Value::Integer(2)),
+            ("filter", Value::Integer(0)),
+        ]),
+    );
+    let renderer = ShadowConfig::clone(&world.resource::<ShadowConfig>());
+
+    world.insert_resource(shadow_options(|shadows| {
+        shadows.set_quality(Some(ShadowQuality::High));
+        shadows.set_atlas_size(Some(4096)).unwrap();
+        shadows.set_cascade_count(Some(3)).unwrap();
+        shadows.set_filter(Some(ShadowFilter::Pcss));
+    }));
+    apply_shadow_options(&mut world);
+
+    let frame = ShadowConfig::clone(&world.resource::<ShadowConfig>());
+    assert_eq!(frame.quality, ShadowQuality::High);
+    assert_eq!((frame.atlas_size, frame.cascade_count), (4096, 3));
+    assert_eq!(frame.filter, ShadowFilter::Pcss);
+    assert_eq!(
+        frame.max_distance, 1500.0,
+        "the quality fills what the renderer leaves unset"
+    );
+
+    world.insert_resource(Shadows::default());
+    apply_shadow_options(&mut world);
+    assert_eq!(*world.resource::<ShadowConfig>(), renderer);
+}
+
+#[test]
+fn an_atlas_at_or_under_the_device_limit_is_drawn_as_set() {
+    let config = |atlas_size| ShadowConfig {
+        atlas_size,
+        ..ShadowConfig::default()
+    };
+    assert_eq!(fit_atlas_size(config(8192), 8192), config(8192), "at the limit");
+    assert_eq!(fit_atlas_size(config(2048), 8192), config(2048), "under the limit");
+}
+
+#[test]
+fn an_atlas_over_the_device_limit_and_its_tiles_fit_the_device() {
+    let asked = ShadowConfig {
+        atlas_size: 65_536,
+        ..ShadowConfig::default()
+    };
+    let fitted = fit_atlas_size(asked.clone(), 8192);
+    assert_eq!(
+        fitted,
+        ShadowConfig {
+            atlas_size: 8192,
+            ..asked
+        }
+    );
+    assert!(cascade_array_resolution(&fitted, 1) <= 8192);
+    assert!(point_cube_resolution(&fitted) <= 8192);
+    assert!(spot_array_resolution(&fitted) <= 8192);
+    assert_eq!(fit_atlas_size(fitted, 0).atlas_size, 1, "an atlas keeps a texel");
+}
+
+#[test]
+fn a_world_without_a_device_draws_the_atlas_as_set() {
+    let mut world = World::new();
+    world.insert_resource(shadow_options(|shadows| shadows.set_atlas_size(Some(65_536)).unwrap()));
+    apply_shadow_settings(&mut world, &shadow_renderer(&[]));
+    assert_eq!(world.resource::<ShadowConfig>().atlas_size, 65_536);
+    assert_eq!(world.resource::<Shadows>().atlas_size(), Some(65_536));
+}
+
+#[test]
+fn a_renderer_applied_after_the_options_keeps_them() {
+    let mut world = World::new();
+    world.insert_resource(shadow_options(|shadows| shadows.set_atlas_size(Some(512)).unwrap()));
+
+    apply_shadow_settings(&mut world, &shadow_renderer(&[("atlas_size", Value::Integer(1024))]));
+
+    assert_eq!(world.resource::<ShadowConfig>().atlas_size, 512);
+}
+
+#[test]
+fn a_cameras_shadow_overrides_lie_over_the_options() {
+    let mut world = World::new();
+    world.insert_resource(shadow_options(|shadows| shadows.set_filter(Some(ShadowFilter::Pcss))));
+    apply_shadow_settings(&mut world, &shadow_renderer(&[("filter", Value::Integer(1))]));
+    draw_with_camera_shadow_overrides(&mut world, &[("max_distance", SettingValue::F32(25.0))]);
+    let output = output_shadow_config(&mut world).expect("the world draws shadows");
+    assert_eq!(output.filter, ShadowFilter::Pcss);
+    assert_eq!(output.max_distance, 25.0);
+
+    draw_with_camera_shadow_overrides(&mut world, &[("filter", SettingValue::Enum(0))]);
+    let output = output_shadow_config(&mut world).expect("the world draws shadows");
+    assert_eq!(output.filter, ShadowFilter::Hard);
+}
+
+#[test]
+fn unchanged_options_leave_the_shadows_and_a_world_without_shadows_gets_none() {
+    let mut world = World::new();
+    world.insert_resource(Shadows::default());
+    let installed = ShadowConfig {
+        atlas_size: 777,
+        ..ShadowConfig::default()
+    };
+    world.insert_resource(installed.clone());
+    apply_shadow_options(&mut world);
+    assert_eq!(*world.resource::<ShadowConfig>(), installed);
+
+    let mut world = World::new();
+    world.insert_resource(shadow_options(|shadows| shadows.set_cascade_count(Some(1)).unwrap()));
+    apply_shadow_options(&mut world);
+    assert!(world.get_resource::<ShadowConfig>().is_none());
+}
+
+#[test]
+fn the_shadow_feature_reads_camera_overrides_itself() {
+    assert!(AcaciaShadowFeature.handles_camera_override_settings());
 }
 
 #[test]

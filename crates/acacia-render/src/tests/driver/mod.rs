@@ -53,7 +53,7 @@ fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
         ..Default::default()
     };
 
-    configure_graph_extents(&mut graph, viewport, &settings);
+    configure_graph_extents(&mut graph, viewport, &settings, u32::MAX);
 
     assert_eq!(graph.viewport_rect(), (0, 0, 960, 540));
     assert_eq!(graph.native_output_rect(), (0, 0, 1920, 1080));
@@ -63,9 +63,24 @@ fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
 fn unit_render_scale_leaves_both_graph_extents_native() {
     let mut graph = RhiRenderGraph::new(1, 1);
     let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
-    configure_graph_extents(&mut graph, viewport, &RenderTargetSettings::default());
+    configure_graph_extents(&mut graph, viewport, &RenderTargetSettings::default(), u32::MAX);
 
     assert_eq!(graph.viewport_rect(), (0, 0, 1920, 1080));
+    assert_eq!(graph.native_output_rect(), (0, 0, 1920, 1080));
+}
+
+#[test]
+fn a_render_scale_past_the_device_limit_sizes_the_graph_within_it() {
+    let mut graph = RhiRenderGraph::new(1, 1);
+    let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
+    let settings = RenderTargetSettings {
+        render_scale: 10.0,
+        ..Default::default()
+    };
+
+    configure_graph_extents(&mut graph, viewport, &settings, 16_384);
+
+    assert_eq!(graph.viewport_rect(), (0, 0, 16_384, 9_216));
     assert_eq!(graph.native_output_rect(), (0, 0, 1920, 1080));
 }
 

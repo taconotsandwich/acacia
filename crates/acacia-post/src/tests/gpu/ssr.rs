@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_core::ShaderBackend;
 use acacia_ecs::{World, WorldTransform3D};
-use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
@@ -11,10 +10,7 @@ use acacia_render::{
     ViewTarget, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType, current_render_view_from_camera_3d};
-use acacia_rhi::{
-    BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages,
-};
+use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Quat, Vec2, Vec3};
 
@@ -24,7 +20,7 @@ use crate::{AcaciaSsrFeature, SsrConfig};
 
 use super::{
     GpuGraphContext, add_f32_buffer_readback_pass, add_texture_readback_pass, create_readback_buffer,
-    post_shader_library, read_f32_buffer, read_vec4_buffer,
+    post_shader_library, read_f32_buffer, read_vec4_buffer, upload_texture_2d,
 };
 
 const WIDTH: u32 = 16;
@@ -80,36 +76,6 @@ fn pack_gbuffer_normal(normal: Vec3) -> [u16; 4] {
     let px = (oct.x.clamp(-1.0, 1.0) * 32767.0 + 32768.0).round() as u16;
     let py = (oct.y.clamp(-1.0, 1.0) * 32767.0 + 32768.0).round() as u16;
     [px, py, 0, 0]
-}
-
-fn upload_texture_2d(
-    gpu: &GpuDevice,
-    texture: &acacia_gpu::api::Texture,
-    width: u32,
-    height: u32,
-    bytes_per_pixel: u32,
-    bytes: &[u8],
-) {
-    gpu.write_texture(
-        TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: Origin3d::default(),
-            aspect: TextureAspect::All,
-        },
-        bytes,
-        BufferDataLayout {
-            offset: 0,
-            bytes_per_row: Some(width * bytes_per_pixel),
-            rows_per_image: Some(height),
-        },
-        Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-    )
-    .expect("upload SSR input texture");
 }
 
 struct SeedSsrInputsFeature;

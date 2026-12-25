@@ -1,6 +1,9 @@
+#[cfg(feature = "post")]
+pub mod anti_aliasing;
 pub mod camera_overrides;
 pub mod gpu_resources;
 pub mod graphics;
+pub mod graphics_options;
 mod loaded_asset;
 pub mod particle_system;
 #[cfg(feature = "particle-test-support")]
@@ -12,6 +15,8 @@ pub mod screen_capture;
 pub mod text_renderer;
 pub mod texture;
 
+#[cfg(feature = "post")]
+use anti_aliasing::{acacia_anti_aliasing_get_mode, acacia_anti_aliasing_set_mode};
 use camera_overrides::{
     acacia_camera_render_overrides_add, acacia_camera_render_overrides_clear_all,
     acacia_camera_render_overrides_clear_feature_enabled, acacia_camera_render_overrides_clear_feature_setting,
@@ -20,6 +25,10 @@ use camera_overrides::{
     acacia_camera_render_overrides_set_feature_enabled, acacia_camera_render_overrides_set_feature_setting,
 };
 use graphics::acacia_graphics_snapshot;
+use graphics_options::{
+    acacia_graphics_get_brightness, acacia_graphics_get_msaa_sample_count, acacia_graphics_get_render_scale,
+    acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count, acacia_graphics_set_render_scale,
+};
 pub use registration::register;
 use render_pipeline::{
     acacia_compute_pass_abort, acacia_compute_pass_allow_pass_culling, acacia_compute_pass_begin,
@@ -94,6 +103,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_texture_get_width,
         acacia_render_texture_get_height,
         acacia_graphics_blit,
+        acacia_graphics_get_render_scale,
+        acacia_graphics_set_render_scale,
+        acacia_graphics_get_msaa_sample_count,
+        acacia_graphics_set_msaa_sample_count,
+        acacia_graphics_get_brightness,
+        acacia_graphics_set_brightness,
+        #[cfg(feature = "post")]
+        acacia_anti_aliasing_get_mode,
+        #[cfg(feature = "post")]
+        acacia_anti_aliasing_set_mode,
         acacia_renderer_get_feature_count,
         acacia_renderer_get_feature_id,
         acacia_renderer_get_feature_name,

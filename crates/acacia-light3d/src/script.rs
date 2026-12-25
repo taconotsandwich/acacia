@@ -16,5 +16,7 @@ pub use crate::ReflectionProbeInfluence;
 pub use crate::ReflectionProbeMode;
 pub use crate::ReflectionProbeUpdate;
 pub use crate::ShadowFilter;
+pub use crate::Shadows;
+pub use crate::ShadowsError;
 pub use crate::SpotLight;
 pub use crate::shadow::ShadowQuality;

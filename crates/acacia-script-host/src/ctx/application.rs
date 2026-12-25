@@ -1,11 +1,15 @@
 //! [`Application`], the twin of the managed `Application`: the play state,
-//! the quit request and the frame-demand policies, read and written through
-//! the host's [`AppExit`] and [`FrameDemand`] resources.
+//! the quit request, the frame-demand policies and the frame-rate cap, read
+//! and written through the host's [`AppExit`], [`FrameDemand`] and
+//! [`PlayerSettings`] resources.
 //!
-//! Both resources are interior-mutable, so every member reads them shared: a
-//! declared script declares them `resource_read`.
+//! `AppExit` and `FrameDemand` are interior-mutable, so every member reads
+//! them shared: a declared script declares them `resource_read`. The cap is a
+//! field of `PlayerSettings`, so setting it borrows that resource for writing:
+//! a declared script declares it `resource_write`, or `resource_read` when it
+//! only reads the cap.
 
-use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
+use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings};
 use acacia_scripting_core::StatusCode;
 
 use super::ScriptCtx;
@@ -14,7 +18,8 @@ use super::ScriptCtx;
 ///
 /// A host that exposes no [`AppExit`] is always playing and refuses a quit;
 /// one that exposes no [`FrameDemand`] has no modes to read and refuses every
-/// frame-demand write. Each refusal is [`StatusCode::NotReady`].
+/// frame-demand write; one that exposes no [`PlayerSettings`] has no cap to
+/// read and refuses a new one. Each refusal is [`StatusCode::NotReady`].
 pub struct Application;
 
 impl Application {
@@ -69,6 +74,23 @@ impl Application {
     /// Request one gameplay update and one rendered frame.
     pub fn request_frame(ctx: &ScriptCtx<'_>) -> Result<(), StatusCode> {
         frame_demand(ctx, FrameDemand::request_frame)
+    }
+
+    /// The most frames the player starts each second. A rate of zero or
+    /// below sets no cap: frames follow the display refresh while the
+    /// present mode waits for it, and run uncapped while it does not.
+    pub fn target_frame_rate(ctx: &ScriptCtx<'_>) -> Option<i32> {
+        ctx.resource::<PlayerSettings>()
+            .map(|settings| settings.target_frame_rate)
+    }
+
+    /// Cap the frames the player starts each second at `rate`, from the next
+    /// frame on; a rate of zero or below removes the cap. The player
+    /// settings saved with the game are not changed.
+    pub fn set_target_frame_rate(ctx: &mut ScriptCtx<'_>, rate: i32) -> Result<(), StatusCode> {
+        let mut settings = ctx.resource_mut::<PlayerSettings>().ok_or(StatusCode::NotReady)?;
+        settings.target_frame_rate = rate;
+        Ok(())
     }
 }
 

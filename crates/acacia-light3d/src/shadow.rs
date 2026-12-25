@@ -79,7 +79,7 @@ pub enum ShadowFilter {
 }
 
 /// Configuration for cascaded shadow mapping.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ShadowConfig {
     /// Quality tier used as a preset source for defaults and editor diagnostics.
     pub quality: ShadowQuality,

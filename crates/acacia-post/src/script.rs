@@ -5,6 +5,7 @@ pub use crate::AcaciaBloomFeature;
 pub use crate::AcaciaColorGradingFeature;
 pub use crate::AcaciaCompositeFeature;
 pub use crate::AcaciaTonemapFeature;
+pub use crate::AntiAliasing;
 pub use crate::AntiAliasingMode;
 pub use crate::BloomOverride;
 pub use crate::ColorGradingMode;
