@@ -186,7 +186,7 @@ fn exact_dotnet_global_json_is_accepted_without_replacement() {
     let reformatted = format!(
         "{{\r\n  \"msbuild-sdks\" : {{\r\n    \"Acacia.Sdk\" : \"{}\"\r\n  }},\r\n  \
          \"sdk\" : {{\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \
-         \"version\" : \"10.0.403\"\r\n  }}\r\n}}\r\n",
+         \"version\" : \"10.0.405\"\r\n  }}\r\n}}\r\n",
         acacia_engine_identity::ENGINE_VERSION
     );
     for expected in [pinned.as_bytes(), reformatted.as_bytes()] {
@@ -256,7 +256,7 @@ fn newer_engine_dotnet_sdk_pin_is_rejected_and_preserved() {
                     path: err_path,
                     project,
                     pinned,
-                } if *err_path == path && project == newer && pinned == "10.0.403"
+                } if *err_path == path && project == newer && pinned == "10.0.405"
             ),
             "{error}"
         );
@@ -310,7 +310,7 @@ fn assert_dotnet_global_json_rejected_and_preserved(case: &str, custom: &str) {
                 path: err_path,
                 expected,
             } if *err_path == path
-                && expected.contains("10.0.403")
+                && expected.contains("10.0.405")
                 && expected.contains("\"rollForward\": \"disable\"")
         ),
         "{case}: {error}"
@@ -326,19 +326,19 @@ fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
         ),
         (
             "conflicting roll-forward policy",
-            r#"{"sdk":{"version":"10.0.403","rollForward":"latestPatch","allowPrerelease":false}}"#,
+            r#"{"sdk":{"version":"10.0.405","rollForward":"latestPatch","allowPrerelease":false}}"#,
         ),
         (
             "conflicting prerelease policy",
-            r#"{"sdk":{"version":"10.0.403","rollForward":"disable","allowPrerelease":true}}"#,
+            r#"{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":true}}"#,
         ),
         (
             "extra SDK policy",
-            r#"{"sdk":{"version":"10.0.403","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
+            r#"{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
         ),
         (
             "extra root policy",
-            r#"{"sdk":{"version":"10.0.403","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
+            r#"{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
         ),
     ];
 

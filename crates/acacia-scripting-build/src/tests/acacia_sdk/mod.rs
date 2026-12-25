@@ -5,7 +5,7 @@ fn test_sdk(base: &Path) -> DotnetSdk {
     DotnetSdk::from_install(
         base.join("dotnet-root"),
         base.join("dotnet-root/dotnet"),
-        "10.0.403".to_owned(),
+        "10.0.405".to_owned(),
         "osx-arm64".to_owned(),
         base.to_owned(),
     )
