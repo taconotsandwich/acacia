@@ -3,8 +3,8 @@
 // renaming, replacement, or addition fails. Keep sorted by path and test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
-        "crates/acacia-boot/src/tests/ffi.rs",
-        "tests::ffi::header_names_every_exported_symbol",
+        "crates/acacia-boot/src/tests/shell_bare.rs",
+        "tests::shell_bare::header_names_every_exported_symbol",
     ),
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
