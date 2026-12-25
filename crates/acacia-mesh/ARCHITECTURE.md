@@ -89,6 +89,7 @@ Package: `acacia-rendering3d`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Entry points
 
-- `MeshPlugin` registers `MeshLoader`; `acacia-runtime` adds it.
+- `MeshPlugin` registers `MeshLoader`; `acacia-runtime` adds it. `TilemapPlugin3D` registers the
+  loader too, for a dedicated server.
 - `encode_mesh`, which `acacia-model-import` emits meshes with.
 - `script`: opt-in script surface re-exporting `Mesh`.

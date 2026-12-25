@@ -283,6 +283,26 @@ path = "Keyboard/Space"
     }
 
     #[test]
+    fn a_server_packs_the_meshes_its_tiles_need_and_no_mesh_a_prefab_draws() {
+        let assets = hero_and_tiles();
+        let dir = tempfile::tempdir().unwrap();
+        let packages = "[\"acacia-animation3d\", \"acacia-tilemap3d\"]";
+        let (ctx, result) = build_project(dir.path(), RuntimeRole::Server, packages, &assets);
+        result.unwrap();
+        assert_eq!(
+            packed_dependencies(&ctx, &assets),
+            [
+                ("hero-skin.acaciadata", vec![]),
+                ("hero-morph.acaciadata", vec![]),
+                ("hero.acacia", vec!["hero-skin.acaciadata"]),
+                ("block-far.glb", vec![]),
+                ("block.glb", vec!["block-far.glb"]),
+                ("blocks.acaciadata", vec!["block.glb"]),
+            ]
+        );
+    }
+
+    #[test]
     fn a_server_without_tilemaps_packs_a_skin_and_a_morph_target_without_their_mesh() {
         let assets = hero_and_tiles().into_iter().take(6).collect::<Vec<_>>();
         let dir = tempfile::tempdir().unwrap();

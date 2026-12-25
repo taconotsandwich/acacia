@@ -26,6 +26,17 @@ fn part(mesh: &str) -> String {
     format!("[[tiles.parts]]\nmesh = \"{mesh}\"\nmaterial = \"{MATERIAL}\"\n")
 }
 
+/// What a tile part drawing `mesh` asks for: the mesh, and the material only in
+/// a build that draws.
+fn part_dependencies(mesh: &str) -> Vec<AssetId> {
+    [
+        id(mesh),
+        #[cfg(feature = "render-3d")]
+        id(MATERIAL),
+    ]
+    .to_vec()
+}
+
 fn rejection(source: &str) -> String {
     match load(source).0 {
         Ok(tileset) => panic!("loaded {tileset:?}"),
@@ -34,7 +45,7 @@ fn rejection(source: &str) -> String {
 }
 
 #[test]
-fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
+fn tileset3d_loads_its_tiles_sorted_with_the_dependencies_of_their_parts() {
     let source = format!(
         "type = \"{}\"\n\
          [[tiles]]\nid = 7\nname = \"Ramp\"\npreview = \"{PREVIEW}\"\n\
@@ -50,7 +61,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
     let (result, dependencies) = load(&source);
     let tileset = result.unwrap();
 
-    assert_eq!(dependencies, vec![id(MESH), id(MATERIAL), id(MESH_B)]);
+    assert_eq!(dependencies, [part_dependencies(MESH), vec![id(MESH_B)]].concat());
     let ids: Vec<u32> = tileset.all_tiles().iter().map(|tile| tile.id).collect();
     assert_eq!(ids, vec![0, 7]);
     assert!(tileset.tile_by_id(1).is_none());
@@ -152,7 +163,7 @@ fn tileset3d_mesh_collision_defaults_to_the_part_meshes() {
     let (result, dependencies) = load(&source);
     let tileset = result.unwrap();
     assert_eq!(tileset.tile_by_id(0).unwrap().collision, TileCollision3D::Mesh(None));
-    assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
+    assert_eq!(dependencies, part_dependencies(MESH));
 }
 
 #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
@@ -169,7 +180,7 @@ fn tileset3d_source_roundtrips_and_reuses_runtime_validation() {
     assert_eq!(toml::from_str::<StoredTileset3D>(&encoded).unwrap(), stored);
     let (roundtrip, dependencies) = load(&encoded);
     assert_eq!(roundtrip.unwrap(), load(&source).0.unwrap());
-    assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
+    assert_eq!(dependencies, part_dependencies(MESH));
     stored.tiles[0].parts[0].material = AssetId::NIL;
     let error = stored.to_source().unwrap_err();
     assert!(matches!(
