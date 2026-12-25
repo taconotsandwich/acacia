@@ -3283,6 +3283,7 @@ name = "acacia-input"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-curve",
@@ -3291,6 +3292,7 @@ dependencies = [
  "acacia-events",
  "acacia-input-core",
  "acacia-input-macros",
+ "criterion",
  "gilrs",
  "glam 0.34.2",
  "insta",

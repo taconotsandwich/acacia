@@ -289,6 +289,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-gpu benchmark `gpu_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-input",
+        target: "input_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-input benchmark `input_frame` is excluded from correctness evidence ",
+            "because its input frame instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-loader",
         target: "eviction",
         target_kind: "bench",

@@ -138,6 +138,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   `test-support`.
 - `tests/controls_diagnostics.rs` is a trybuild compile-fail test on
   `tests/fixtures/controls/`.
+- `benches/input_frame.rs` counts frames of an app with a 100-action map and up to two users.
 - Steps: `breadth.acacia-input` (`authoring`, `test-support`), `quality.input-controls-diagnostics`.
 
 ## Entry points
