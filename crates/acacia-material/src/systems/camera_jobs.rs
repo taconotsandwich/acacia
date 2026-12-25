@@ -64,7 +64,8 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
 }
 
 fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
-    let clear_color = camera.clear_color();
+    let [red, green, blue, alpha] = camera.clear_color();
+    let clear_color = acacia_core::Color::new(red, green, blue, alpha).to_linear();
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode() {
         CameraClearMode::Sky => (Some(acacia_rhi::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (

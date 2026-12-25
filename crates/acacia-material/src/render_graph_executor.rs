@@ -643,12 +643,12 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         let tint = if let Some(store) = world.get_resource::<MaterialStore>()
             && let Some(unlit) = store.get::<UnlitMaterial>(material_id)
         {
-            let base = unlit.base_color();
+            let base = unlit.base_color().to_linear();
             Color::new(
-                base.r * invocation.tint.r,
-                base.g * invocation.tint.g,
-                base.b * invocation.tint.b,
-                base.a * invocation.tint.a,
+                base.x * invocation.tint.r,
+                base.y * invocation.tint.g,
+                base.z * invocation.tint.b,
+                base.w * invocation.tint.a,
             )
         } else {
             invocation.tint

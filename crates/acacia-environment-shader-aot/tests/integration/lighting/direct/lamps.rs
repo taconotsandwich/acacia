@@ -179,9 +179,8 @@ pub(super) const POLISHED_METAL: Finish = Finish {
 
 impl Finish {
     pub(super) fn material(&self) -> PbrMaterial {
-        let [r, g, b] = self.base;
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::new(r, g, b, 1.0))
+            .with_base_color(acacia_core::Color::from_linear(Vec3::from_array(self.base).extend(1.0)))
             .with_metallic(self.metallic)
             .with_roughness(self.roughness)
     }

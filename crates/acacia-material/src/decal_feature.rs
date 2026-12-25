@@ -61,6 +61,7 @@ struct DecalUniforms {
 
 #[derive(Clone, Copy, Debug)]
 struct DecalMaterialParams {
+    /// In sRGB, as the material and its overrides hold it.
     base_color: [f32; 4],
     metallic: f32,
     roughness: f32,
@@ -359,18 +360,14 @@ fn decal_uniforms(
     }
 
     let material = decal_material_params(world, decal, overrides);
+    let [red, green, blue, alpha] = material.base_color;
     let projection_normal = (transform.rotation() * Vec3::Y).normalize_or_zero();
 
     Some(DecalUniforms {
         world_to_decal: world_to_decal.to_cols_array_2d(),
         decal_to_world: decal_to_world.to_cols_array_2d(),
-        base_color: material.base_color,
-        projection_normal: [
-            projection_normal.x,
-            projection_normal.y,
-            projection_normal.z,
-            material.base_color[3],
-        ],
+        base_color: acacia_core::Color::new(red, green, blue, alpha).to_linear().to_array(),
+        projection_normal: [projection_normal.x, projection_normal.y, projection_normal.z, alpha],
         material: [
             material.metallic.clamp(0.0, 1.0),
             material.roughness.clamp(0.04, 1.0),

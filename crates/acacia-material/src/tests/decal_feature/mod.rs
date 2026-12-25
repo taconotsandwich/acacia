@@ -1,11 +1,12 @@
 use super::*;
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, MaterialPipelineKind};
+use acacia_core::{AssetId, Color, MaterialPipelineKind};
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::engine::NativeRenderFeature;
 use acacia_render::material::MaterialPropertyKind;
 use acacia_render3d::engine::{apply_set, check_set_uniform, property_check};
+use glam::Vec4;
 
 #[test]
 fn decal_feature_id_and_name() {
@@ -321,19 +322,37 @@ fn a_decal_draws_the_overrides_of_the_four_values_it_reads() {
     let [plain, overridden] = decal_params(MaterialPipelineKind::Pbr, |materials, id| {
         materials.insert(id, PbrMaterial::default().with_alpha_mode(AlphaMode::Cutoff(0.5)));
     });
-    assert_eq!(overridden.base_color, [0.1, 0.2, 0.3, 0.4]);
+    let light = Color::new(0.1, 0.2, 0.3, 0.4).to_linear().to_array();
+    assert_eq!(overridden.base_color, light);
+    assert_eq!(overridden.projection_normal[3], 0.4);
     assert_eq!(overridden.material, [0.6, 0.7, 0.8, 0.0]);
     let own = PbrMaterial::default();
-    let color = own.base_color;
-    assert_eq!(plain.base_color, [color.r, color.g, color.b, color.a]);
+    assert_eq!(plain.base_color, own.base_color.to_linear().to_array());
     assert_eq!(plain.material, [own.metallic, own.roughness, 0.5, 0.0]);
 
     let [plain, overridden] = decal_params(MaterialPipelineKind::Unlit, |materials, id| {
         materials.insert(id, UnlitMaterial::default());
     });
-    assert_eq!(overridden.base_color, [0.1, 0.2, 0.3, 0.4]);
+    assert_eq!(overridden.base_color, light);
     assert_eq!(
         overridden.material, plain.material,
         "a cutoff does nothing on a material that is not a cutout"
     );
+}
+
+#[test]
+fn a_decal_draws_the_linear_light_of_its_materials_srgb_color() {
+    let tint = Color::new(1.0, 0.5, 0.25, 0.5);
+    let light = Vec4::new(1.0, 0.214_041_14, 0.050_876_09, 0.5);
+    let [pbr, _] = decal_params(MaterialPipelineKind::Pbr, |materials, id| {
+        materials.insert(id, PbrMaterial::default().with_base_color(tint));
+    });
+    let [unlit, _] = decal_params(MaterialPipelineKind::Unlit, |materials, id| {
+        materials.insert(id, UnlitMaterial::default().with_base_color(tint));
+    });
+    for params in [pbr, unlit] {
+        let drawn = Vec4::from_array(params.base_color);
+        assert!(drawn.abs_diff_eq(light, 1e-6), "{drawn}");
+        assert_eq!(params.projection_normal[3], 0.5);
+    }
 }

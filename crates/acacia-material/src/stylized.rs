@@ -21,7 +21,14 @@ mod pipeline;
 
 pub use pipeline::StylizedPipelineRes;
 
-/// Stylized toon material for anime and illustrative 3D assets.
+/// The colors of a new stylized material, in sRGB. The model importers
+/// give a stylized model the same three.
+pub(crate) const DEFAULT_SHADE_COLOR: Color = Color::new(0.865_042_03, 0.843_389_15, 0.916_273_53, 1.0);
+pub(crate) const DEFAULT_RIM_COLOR: Color = Color::new(0.930_924_53, 0.896_243_9, 1.0, 1.0);
+pub(crate) const DEFAULT_OUTLINE_COLOR: Color = Color::new(0.171_844_08, 0.164_098_32, 0.196_419_1, 1.0);
+
+/// Stylized toon material for anime and illustrative 3D assets. Its colors
+/// are sRGB.
 #[derive(Debug, Clone)]
 pub struct StylizedMaterial {
     pub(crate) base_color: Color,
@@ -162,9 +169,9 @@ impl Default for StylizedMaterial {
     fn default() -> Self {
         Self {
             base_color: Color::WHITE,
-            shade_color: Color::new(0.72, 0.68, 0.82, 1.0),
-            rim_color: Color::new(0.85, 0.78, 1.0, 1.0),
-            outline_color: Color::new(0.025, 0.023, 0.032, 1.0),
+            shade_color: DEFAULT_SHADE_COLOR,
+            rim_color: DEFAULT_RIM_COLOR,
+            outline_color: DEFAULT_OUTLINE_COLOR,
             albedo_texture: None,
             normal_texture_asset: None,
             shade_texture_asset: None,
@@ -189,7 +196,8 @@ impl Default for StylizedMaterial {
 }
 
 /// GPU-side uniform data for a stylized material.
-/// Must match `StylizedMaterialUniforms` in `stylized/forward.wgsl`.
+/// Must match `StylizedMaterialUniforms` in `stylized/forward.wgsl`. Its
+/// colors are linear light.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct StylizedMaterialUniforms {
@@ -213,6 +221,7 @@ pub struct StylizedMaterialUniforms {
 }
 
 impl StylizedMaterial {
+    /// The surface color, in sRGB.
     pub fn base_color(&self) -> Color {
         self.base_color
     }
@@ -227,6 +236,7 @@ impl StylizedMaterial {
         self
     }
 
+    /// The color of the shaded side, in sRGB.
     pub fn shade_color(&self) -> Color {
         self.shade_color
     }
@@ -241,6 +251,7 @@ impl StylizedMaterial {
         self
     }
 
+    /// The color of the rim light, in sRGB.
     pub fn rim_color(&self) -> Color {
         self.rim_color
     }
@@ -255,6 +266,7 @@ impl StylizedMaterial {
         self
     }
 
+    /// The color of the outline, in sRGB.
     pub fn outline_color(&self) -> Color {
         self.outline_color
     }
@@ -550,25 +562,10 @@ impl StylizedMaterial {
             _ => 0.0,
         };
         StylizedMaterialUniforms {
-            base_color: [
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
-            ],
-            shade_color: [
-                self.shade_color.r,
-                self.shade_color.g,
-                self.shade_color.b,
-                self.shade_color.a,
-            ],
-            rim_color: [self.rim_color.r, self.rim_color.g, self.rim_color.b, self.rim_color.a],
-            outline_color: [
-                self.outline_color.r,
-                self.outline_color.g,
-                self.outline_color.b,
-                self.outline_color.a,
-            ],
+            base_color: self.base_color.to_linear().to_array(),
+            shade_color: self.shade_color.to_linear().to_array(),
+            rim_color: self.rim_color.to_linear().to_array(),
+            outline_color: self.outline_color.to_linear().to_array(),
             tiling: self.tiling,
             offset: self.offset,
             alpha_cutoff,

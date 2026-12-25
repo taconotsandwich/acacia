@@ -451,16 +451,13 @@ fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    // The sprite's sRGB tint decodes to the box's linear grey.
-    let grey = 128.0 / 255.0;
-    let linear_grey = 0.215_861;
-    let box_material =
-        UnlitMaterial::default().with_base_color(acacia_core::Color::new(linear_grey, linear_grey, linear_grey, 1.0));
+    let grey = acacia_core::Color::new(0.5, 0.5, 0.5, 1.0);
+    let box_material = UnlitMaterial::default().with_base_color(grey);
     let (mut app, target, _, sprite) = world_space_app(&gpu, 1, box_material, NO_EXTRA);
     app.world
         .get_component_mut::<SpriteRenderer>(sprite)
         .unwrap()
-        .set_color(acacia_core::Color::new(grey, grey, grey, 1.0));
+        .set_color(grey);
     let pixels = render(&mut app, &target, &gpu);
     let (on_box, on_sprite) = (pixel(&pixels, 24), pixel(&pixels, 40));
     assert!(

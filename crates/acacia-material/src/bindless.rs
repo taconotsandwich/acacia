@@ -56,6 +56,7 @@ pub const DEFAULT_BINDLESS_CAPACITY: u32 = BINDLESS_TEXTURE_ARRAY_SIZE;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct MaterialParams {
+    /// Linear light.
     pub base_color: [f32; 4],
     pub tiling: [f32; 2],
     pub offset: [f32; 2],

@@ -1,5 +1,6 @@
-//! Objects that share one material and override some of its properties, down
-//! to the pixels: each draws its own values, its neighbors the material's.
+//! Material values down to the pixels. Objects that share one material and
+//! override some of its properties each draw their own values, their neighbors
+//! the material's; and a color looks the same wherever it is authored.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -7,9 +8,13 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace};
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RuntimeTextureRegistry, TextureFormat};
+use acacia_light3d::DirectionalLight3D;
+use acacia_line::LineRenderer;
 use acacia_material::{
-    AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, Material, PbrMaterial, StylizedMaterial, UnlitMaterial,
+    AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, LitMaterial, Material, MaterialStore, PbrMaterial,
+    StylizedMaterial, UnlitMaterial,
 };
 use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceTexture, MaterialPass, MaterialPassTag,
@@ -24,18 +29,27 @@ use acacia_render3d::engine::{
     property_check, world_renderer_material,
 };
 use acacia_render3d::{
-    Camera3D, MaterialId, MaterialOverrides, MaterialPropertyKey, MeshFilter, MeshRenderer, pbr_material_keys,
-    stylized_material_keys, unlit_material_keys,
+    Camera3D, MaterialId, MaterialOverrides, MaterialPropertyKey, MeshFilter, MeshRenderer, lit_material_keys,
+    pbr_material_keys, stylized_material_keys, unlit_material_keys,
 };
 use acacia_rhi::{GraphicsLimits, ShaderStages};
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use glam::{Vec2, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::motion_vectors::{covering, spawn_cube};
 use crate::scene_fixture::{Pixel, composed_mixed_app, look_orthographically, pixel, render};
 
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+
+/// A color whose channels all differ, as the texel of an sRGB texture.
+const TINT: [u8; 4] = [230, 120, 60, 255];
+
+/// The color a material holds for the sRGB texel `texel`.
+fn color(texel: [u8; 4]) -> Color {
+    let [r, g, b, a] = texel.map(|channel| f32::from(channel) / 255.0);
+    Color::new(r, g, b, a)
+}
 
 /// The left edges of the cubes a scene draws, 16 pixels wide each.
 const LEFT_EDGES: [f32; 3] = [4.0, 24.0, 44.0];
@@ -83,13 +97,34 @@ struct Scene<'a> {
     gpu: &'a GpuDevice,
     app: App,
     target: FrameTarget,
+    camera: Entity,
 }
 
 impl<'a> Scene<'a> {
     fn new(gpu: &'a GpuDevice) -> Self {
         let (mut app, target, camera) = composed_mixed_app(gpu, false, &[("test_tinted", &[TINTED_SURFACE])], false, 1);
         look_orthographically(&mut app, camera);
-        Self { gpu, app, target }
+        Self {
+            gpu,
+            app,
+            target,
+            camera,
+        }
+    }
+
+    /// A directional light of `color` that shines along the view.
+    fn light(&mut self, color: Color) {
+        let world = &mut self.app.world;
+        let light = world.spawn();
+        world.add_component(light, DirectionalLight3D::default().with_color(color).unwrap());
+        world.add_component(
+            light,
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.0, 0.0, 111.0),
+                Quat::from_rotation_y(std::f32::consts::PI),
+                Vec3::ONE,
+            ),
+        );
     }
 
     /// Three cubes side by side that share `material`.
@@ -142,11 +177,15 @@ impl<'a> Scene<'a> {
         self.set(entity, key, MaterialOverrideValue::Texture(texture));
     }
 
+    /// Draw one frame and read the middle of each cube.
+    fn shown(&mut self) -> [[u8; 4]; 3] {
+        let pixels = render(&mut self.app, &self.target, self.gpu);
+        LEFT_EDGES.map(|left| pixel(&pixels, left as u32 + 8))
+    }
+
     /// Draw one frame and check the color each cube shows.
     fn draws(&mut self, want: [Pixel; 3], case: &str) {
-        let pixels = render(&mut self.app, &self.target, self.gpu);
-        for (left, want) in LEFT_EDGES.into_iter().zip(want) {
-            let got = pixel(&pixels, left as u32 + 8);
+        for ((left, want), got) in LEFT_EDGES.into_iter().zip(want).zip(self.shown()) {
             assert!(want.matches(got), "{case}: the cube at {left} is {got:?}, not {want:?}");
         }
     }
@@ -207,25 +246,157 @@ fn g_buffer_and_stylized_objects_draw_their_own_overrides() {
         scene.app.world.despawn(cube);
     }
 
-    let light = scene.app.world.spawn();
-    scene
-        .app
-        .world
-        .add_component(light, acacia_light3d::DirectionalLight3D::default());
-    scene.app.world.add_component(
-        light,
-        acacia_ecs::engine::world_transform_3d(
-            glam::Vec3::new(0.0, 0.0, 111.0),
-            glam::Quat::from_rotation_y(std::f32::consts::PI),
-            glam::Vec3::ONE,
-        ),
-    );
+    scene.light(Color::WHITE);
     let blue = Color::new(0.0, 0.0, 1.0, 1.0);
     let cubes = scene.cubes(StylizedMaterial::default().with_base_color(blue).with_shade_color(blue));
     for key in [stylized_material_keys::BASE_COLOR, stylized_material_keys::SHADE_COLOR] {
         scene.set_color(cubes[2], key, GREEN);
     }
     scene.draws([Pixel::Bluish, Pixel::Bluish, Pixel::Greenish], "stylized");
+}
+
+/// Draw the cubes of one built-in kind in `texel` three ways, one after the
+/// other, as a cube's place in the view decides its highlight: as an sRGB
+/// texture on the white material `material` makes, as an override of its base
+/// color, and as the base color of the material.
+fn draw_one_color<M: Material>(
+    scene: &mut Scene<'_>,
+    texel: [u8; 4],
+    material: impl Fn(Color) -> M,
+    base_color: MaterialPropertyKey,
+    albedo_texture: MaterialPropertyKey,
+) {
+    let cubes = scene.cubes(material(Color::WHITE));
+    for cube in cubes {
+        scene.set_texture(cube, albedo_texture, texel);
+    }
+    let texture = scene.shown();
+    let tint = color(texel);
+    for cube in cubes {
+        apply_clear_all(&mut scene.app.world.get_component_mut::<MaterialOverrides>(cube).unwrap());
+        scene.set_color(cube, base_color, [tint.r, tint.g, tint.b, tint.a]);
+    }
+    let overridden = scene.shown();
+    let tinted = MaterialId(AssetId::new());
+    let world = &mut scene.app.world;
+    world.resource_mut::<MaterialStore>().insert(tinted, material(tint));
+    for cube in cubes {
+        apply_clear_all(&mut world.get_component_mut::<MaterialOverrides>(cube).unwrap());
+        world
+            .get_component_mut::<MeshRenderer>(cube)
+            .unwrap()
+            .set_material(tinted);
+    }
+    let own = scene.shown();
+    let kind = std::any::type_name::<M>();
+    assert_eq!(own, overridden, "{kind}: a material of {texel:?} beside an override");
+    // A texture unit decodes sRGB itself, to within a step of rounding.
+    let rounding = u8::from(texel == TINT);
+    assert!(
+        own.as_flattened()
+            .iter()
+            .zip(texture.as_flattened())
+            .all(|(own, texture)| own.abs_diff(*texture) <= rounding),
+        "{kind}: a material of {texel:?} draws {own:?}, a texture of it {texture:?}"
+    );
+    for cube in cubes {
+        scene.app.world.despawn(cube);
+    }
+}
+
+#[test]
+fn a_base_color_draws_what_a_texture_of_it_draws() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.light(Color::WHITE);
+    for texel in [TINT, [255; 4], [0, 0, 0, 255]] {
+        draw_one_color(
+            &mut scene,
+            texel,
+            |color| UnlitMaterial::default().with_base_color(color),
+            unlit_material_keys::BASE_COLOR,
+            unlit_material_keys::ALBEDO_TEXTURE,
+        );
+        draw_one_color(
+            &mut scene,
+            texel,
+            |color| LitMaterial::default().with_base_color(color),
+            lit_material_keys::BASE_COLOR,
+            lit_material_keys::ALBEDO_TEXTURE,
+        );
+        draw_one_color(
+            &mut scene,
+            texel,
+            |color| PbrMaterial::default().with_base_color(color),
+            pbr_material_keys::BASE_COLOR,
+            pbr_material_keys::ALBEDO_TEXTURE,
+        );
+        draw_one_color(
+            &mut scene,
+            texel,
+            |color| StylizedMaterial::default().with_base_color(color),
+            stylized_material_keys::BASE_COLOR,
+            stylized_material_keys::ALBEDO_TEXTURE,
+        );
+    }
+}
+
+#[test]
+fn a_tint_on_the_material_draws_what_the_same_tint_on_the_light_draws() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shown = |light, base_color| {
+        let mut scene = Scene::new(&gpu);
+        scene.light(light);
+        scene.cubes(LitMaterial::default().with_base_color(base_color));
+        scene.shown()[0]
+    };
+    let tint = color(TINT);
+    let on_the_material = shown(Color::WHITE, tint);
+    assert_eq!(on_the_material, shown(tint, Color::WHITE));
+    assert_ne!(on_the_material, shown(Color::WHITE, Color::WHITE));
+}
+
+#[test]
+fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for texel in [TINT, [255; 4], [0, 0, 0, 255]] {
+        let mut scene = Scene::new(&gpu);
+        let tint = color(texel);
+        scene
+            .app
+            .world
+            .get_component_mut::<Camera3D>(scene.camera)
+            .unwrap()
+            .set_clear_color([tint.r, tint.g, tint.b, tint.a]);
+        let cubes = scene.cubes(UnlitMaterial::default());
+        scene.set_texture(cubes[0], unlit_material_keys::ALBEDO_TEXTURE, texel);
+        // The clear color shows where the second cube was, a line over the
+        // white third one.
+        scene.app.world.despawn(cubes[1]);
+        let at = *scene.app.world.get_component::<WorldTransform3D>(cubes[2]).unwrap();
+        let line = scene.app.world.spawn();
+        scene.app.world.add_component(
+            line,
+            LineRenderer::default()
+                .with_points(vec![
+                    at.position() + Vec3::new(0.0, -8.0, 8.0),
+                    at.position() + Vec3::new(0.0, 8.0, 8.0),
+                ])
+                .with_start_width(8.0)
+                .with_end_width(8.0)
+                .with_start_color(tint)
+                .with_end_color(tint),
+        );
+        let [texture, cleared, line] = scene.shown();
+        assert_eq!(cleared, texture, "a clear color of {texel:?}");
+        assert_eq!(line, texture, "a line of {texel:?}");
+    }
 }
 
 /// Draws the materials of [`CUSTOM_TAG`] over the scene, with the material

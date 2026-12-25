@@ -434,7 +434,7 @@ public sealed partial class Camera3D : Component3D
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    /// <summary>RGBA clear color used when <see cref="ClearMode"/> is SolidColor.</summary>
+    /// <summary>RGBA clear color, in sRGB, used when <see cref="ClearMode"/> is SolidColor.</summary>
     public System.Numerics.Vector4 ClearColor
     {
         get

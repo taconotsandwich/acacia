@@ -7,6 +7,7 @@ use super::{Anisotropy, Clearcoat, Eye, Hair, PbrMaterial, ShadingModel, Sheen, 
 use crate::material::{AlphaMode, PBR_TEXTURE_SLOT_COUNT};
 
 impl PbrMaterial {
+    /// The surface color, in sRGB.
     pub fn base_color(&self) -> Color {
         self.base_color
     }
@@ -91,6 +92,7 @@ impl PbrMaterial {
         self
     }
 
+    /// The emitted light, linear RGB.
     pub fn emissive_color(&self) -> [f32; 3] {
         self.emissive_color
     }

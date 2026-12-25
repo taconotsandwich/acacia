@@ -246,12 +246,9 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         .with_lobe_flags(MATERIAL_LOBE_FLAGS);
     let mut reference = material.clone();
     let sample = |slot: usize, channel: usize| f32::from(pixels[slot][channel]) / 255.0;
-    let mut base_color = reference.base_color();
-    base_color.r *= sample(0, 0);
-    base_color.g *= sample(0, 1);
-    base_color.b *= sample(0, 2);
-    base_color.a *= sample(0, 3);
-    reference.set_base_color(base_color);
+    let texel = glam::Vec4::from_array([0, 1, 2, 3].map(|channel| sample(0, channel)));
+    let base_light = reference.base_color().to_linear() * texel;
+    reference.set_base_color(acacia_core::Color::from_linear(base_light));
     reference.set_roughness(reference.roughness() * sample(2, 1));
     reference.set_metallic(reference.metallic() * sample(2, 2));
     let mut emissive_color = reference.emissive_color();

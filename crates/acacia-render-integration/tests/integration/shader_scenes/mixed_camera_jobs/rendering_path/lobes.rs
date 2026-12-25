@@ -123,7 +123,7 @@ fn a_deferred_renderer_shades_an_anisotropy_as_a_forward_one_does() {
 /// them, and the same surface shaded as a Standard one.
 fn blond_hair() -> (PbrMaterial, PbrMaterial) {
     let standard = PbrMaterial::default()
-        .with_base_color(acacia_core::Color::new(0.6, 0.4, 0.2, 1.0))
+        .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.6, 0.4, 0.2, 1.0)))
         .with_roughness(0.4);
     let mut hair = standard.clone().with_shading_model(ShadingModel::Hair);
     hair.set_hair(Hair {

@@ -67,6 +67,55 @@ fn bytes_are_the_block_of_each_kind() {
     );
 }
 
+/// Whether `channels` are the linear light of the sRGB color 1, 0.5, 0.25
+/// and its alpha 0.5.
+fn is_linear_tint(channels: [f32; 4]) -> bool {
+    glam::Vec4::from_array(channels).abs_diff_eq(glam::Vec4::new(1.0, 0.214_041_14, 0.050_876_09, 0.5), 1e-6)
+}
+
+#[test]
+fn every_kind_packs_its_srgb_colors_as_linear_light() {
+    let tint = Color::new(1.0, 0.5, 0.25, 0.5);
+    let unlit = UnlitMaterial::default().with_base_color(tint).to_uniforms();
+    assert!(is_linear_tint(unlit.base_color), "{:?}", unlit.base_color);
+    let lit = LitMaterial::default().with_base_color(tint).to_uniforms();
+    assert!(is_linear_tint(lit.base_color), "{:?}", lit.base_color);
+    let pbr = PbrMaterial::default()
+        .with_base_color(tint)
+        .with_emissive_color([1.0, 0.5, 0.25])
+        .to_uniforms();
+    assert!(is_linear_tint(pbr.base_color), "{:?}", pbr.base_color);
+    // The emission is a plain number, linear as it stands.
+    assert_eq!(pbr.emissive_color[..3], [1.0, 0.5, 0.25]);
+    let stylized = StylizedMaterial::default()
+        .with_base_color(tint)
+        .with_shade_color(tint)
+        .with_rim_color(tint)
+        .with_outline_color(tint)
+        .to_uniforms();
+    for color in [
+        stylized.base_color,
+        stylized.shade_color,
+        stylized.rim_color,
+        stylized.outline_color,
+    ] {
+        assert!(is_linear_tint(color), "{color:?}");
+    }
+}
+
+#[test]
+fn a_new_stylized_material_shades_with_soft_violet_light() {
+    let packed = StylizedMaterial::default().to_uniforms();
+    for (color, light) in [
+        (packed.shade_color, [0.72, 0.68, 0.82, 1.0]),
+        (packed.rim_color, [0.85, 0.78, 1.0, 1.0]),
+        (packed.outline_color, [0.025, 0.023, 0.032, 1.0]),
+    ] {
+        let close = glam::Vec4::from_array(color).abs_diff_eq(glam::Vec4::from_array(light), 1e-6);
+        assert!(close, "{color:?} is not the light {light:?}");
+    }
+}
+
 #[test]
 fn unlit_flags_its_base_texture_only_once_ready() {
     let material = UnlitMaterial {

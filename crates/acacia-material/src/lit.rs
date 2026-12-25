@@ -24,6 +24,7 @@ pub use pipeline::LitPipelineRes;
 /// Blinn-Phong material with diffuse and specular response to lights.
 #[derive(Debug, Clone)]
 pub struct LitMaterial {
+    /// The surface color, in sRGB.
     pub(crate) base_color: Color,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
     pub(crate) shininess: f32,
@@ -118,6 +119,7 @@ impl Default for LitMaterial {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct LitMaterialUniforms {
+    /// Linear light.
     pub base_color: [f32; 4],
     pub shininess: f32,
     pub alpha_cutoff: f32,
@@ -128,6 +130,7 @@ pub struct LitMaterialUniforms {
 }
 
 impl LitMaterial {
+    /// The surface color, in sRGB.
     pub fn base_color(&self) -> Color {
         self.base_color
     }
@@ -219,12 +222,7 @@ impl LitMaterial {
             _ => 0.0,
         };
         LitMaterialUniforms {
-            base_color: [
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
-            ],
+            base_color: self.base_color.to_linear().to_array(),
             shininess: self.shininess,
             alpha_cutoff,
             has_texture: if self.albedo_texture.is_some() { 1 } else { 0 },

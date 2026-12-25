@@ -257,7 +257,7 @@ fn add_grey_floor(app: &mut App) {
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+            .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0)))
             .with_metallic(0.0)
             .with_roughness(0.5),
     );
