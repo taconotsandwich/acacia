@@ -1,4 +1,5 @@
 use super::*;
+use crate::build::dotnet_output::{browser_engine_settings, game_engine_settings, script_engine_settings};
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     sync::{Arc, atomic::AtomicBool},
@@ -131,7 +132,7 @@ fn the_engine_and_test_api_builds_restore_under_the_engine_output_root_and_never
     let output = DotnetOutput::acquire(&context, &settings).unwrap();
     let engine_dll = super::super::managed::build_managed_engine_dll(&context, "Debug", &output).unwrap();
     drop(output);
-    let testing_dll = build_test_api_assembly(&context, &engine_dll, "", "Testing").unwrap();
+    let testing_dll = build_test_api_assembly(&context, &engine_dll, &settings, "Testing").unwrap();
 
     assert_eq!(
         crate::build::tests::file_inventory(&snapshot),
@@ -159,6 +160,43 @@ fn the_engine_and_test_api_builds_restore_under_the_engine_output_root_and_never
 }
 
 #[test]
+fn a_browser_build_compiles_its_test_api_for_the_browser() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = project();
+    let mut context = BuildContext::new(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    context.use_test_host(TestBuildHost::Player);
+    context.engine_source_root = crate::build::tests::fake_engine_snapshot(&dir.path().join("tree"));
+    context.engine_output_root = dir.path().join("cache/engine/snapshot");
+    context.managed_tool_source = ManagedToolSource::Checkout;
+    let settings = browser_engine_settings("");
+
+    let engine_dll = crate::build::web_managed::build_browser_engine_dll(&context, "Debug").unwrap();
+    let assemblies = prepare_test_assemblies(&context, &engine_dll, &settings).unwrap();
+
+    let library = std::fs::read(&assemblies.testing_dll).unwrap();
+    let holds = |name: &str| library.windows(name.len()).any(|bytes| bytes == name.as_bytes());
+    assert!(holds("TestingMarker"));
+    assert!(
+        !holds("NativeOnlyMarker"),
+        "the test API was compiled for a native player"
+    );
+    assert_eq!(assemblies.editor_dll, None);
+    assert!(
+        !game_engine_settings("")
+            .output_root(&context.engine_output_root)
+            .exists(),
+        "a browser test build wrote into the native player's output root"
+    );
+}
+
+#[test]
 fn the_test_assemblies_come_from_the_managed_tool_source_and_only_a_checkout_builds_them() {
     let dir = tempfile::tempdir().unwrap();
     let project = project();
@@ -179,13 +217,14 @@ fn the_test_assemblies_come_from_the_managed_tool_source_and_only_a_checkout_bui
         std::fs::write(prebuilt.join(assembly), assembly).unwrap();
     }
     let engine_dll = dir.path().join("Acacia.Engine.dll");
+    let settings = script_engine_settings("", context.test_host);
 
     for source in [
         ManagedToolSource::EngineDir(prebuilt.clone()),
         ManagedToolSource::Install(prebuilt.clone()),
     ] {
         context.managed_tool_source = source;
-        let assemblies = prepare_test_assemblies(&context, &engine_dll, "").unwrap();
+        let assemblies = prepare_test_assemblies(&context, &engine_dll, &settings).unwrap();
         assert_eq!(assemblies.testing_dll, prebuilt.join("Acacia.Testing.dll"));
         assert_eq!(assemblies.editor_dll, Some(prebuilt.join("Acacia.Editor.dll")));
     }
@@ -208,7 +247,7 @@ fn the_test_assemblies_come_from_the_managed_tool_source_and_only_a_checkout_bui
         ),
     ] {
         context.managed_tool_source = source;
-        let Err(BuildError::ManagedBuild(error)) = prepare_test_assemblies(&context, &engine_dll, "") else {
+        let Err(BuildError::ManagedBuild(error)) = prepare_test_assemblies(&context, &engine_dll, &settings) else {
             panic!("a source without its test assemblies prepared some");
         };
         assert!(
@@ -218,7 +257,7 @@ fn the_test_assemblies_come_from_the_managed_tool_source_and_only_a_checkout_bui
     }
 
     context.managed_tool_source = ManagedToolSource::Checkout;
-    assert!(prepare_test_assemblies(&context, &engine_dll, "").is_err());
+    assert!(prepare_test_assemblies(&context, &engine_dll, &settings).is_err());
     assert!(
         context.engine_output_root.exists(),
         "a checkout did not build its test assemblies"
@@ -241,7 +280,12 @@ fn a_player_test_build_takes_no_editor_assembly_from_a_prebuilt_source() {
     std::fs::write(dir.path().join("Acacia.Testing.dll"), b"testing").unwrap();
     context.managed_tool_source = ManagedToolSource::Install(dir.path().to_path_buf());
 
-    let assemblies = prepare_test_assemblies(&context, &dir.path().join("Acacia.Engine.dll"), "").unwrap();
+    let assemblies = prepare_test_assemblies(
+        &context,
+        &dir.path().join("Acacia.Engine.dll"),
+        &game_engine_settings(""),
+    )
+    .unwrap();
     assert_eq!(assemblies.testing_dll, dir.path().join("Acacia.Testing.dll"));
     assert_eq!(assemblies.editor_dll, None);
 }

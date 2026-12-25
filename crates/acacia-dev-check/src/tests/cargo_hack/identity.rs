@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::*;
 
 const IDENTITY_CRATE: &str = "crates/acacia-engine-identity";
@@ -22,11 +24,40 @@ fn git(root: &Path, args: &[&str]) -> Output {
     output
 }
 
-/// A throwaway checkout holding the real engine identity crate, the real
-/// workspace dependency pins and toolchain, and a `capture-identity` command
-/// in place of `acacia-dev-packages`. Its lane lock, Cargo target folder and
-/// source copy belong to this test alone, so no feature check or other test
-/// can build in them between two snapshots.
+/// The folders, relative to `checkout`, of the engine identity crate and of
+/// every crate its manifest reaches by path, dev-dependencies among them.
+fn identity_crates(checkout: &Path) -> BTreeSet<String> {
+    let metadata = cargo_metadata::MetadataCommand::new()
+        .current_dir(checkout)
+        .no_deps()
+        .exec()
+        .unwrap();
+    let mut crates = BTreeSet::new();
+    let mut pending = vec![metadata.workspace_root.join(IDENTITY_CRATE)];
+    while let Some(folder) = pending.pop() {
+        if !crates.insert(folder.strip_prefix(&metadata.workspace_root).unwrap().to_string()) {
+            continue;
+        }
+        let package = metadata
+            .packages
+            .iter()
+            .find(|package| package.manifest_path.parent() == Some(&folder))
+            .unwrap();
+        pending.extend(
+            package
+                .dependencies
+                .iter()
+                .filter_map(|dependency| dependency.path.clone()),
+        );
+    }
+    crates
+}
+
+/// A throwaway checkout holding the real engine identity crate with the crates
+/// it reaches by path, the real workspace dependency pins and toolchain, and
+/// a `capture-identity` command in place of `acacia-dev-packages`. Its lane
+/// lock, Cargo target folder and source copy belong to this test alone, so no
+/// feature check or other test can build in them between two snapshots.
 fn identity_checkout() -> Fixture {
     let real = real_checkout();
     let directory = tempfile::tempdir().unwrap();
@@ -40,7 +71,10 @@ fn identity_checkout() -> Fixture {
         copies,
     };
 
-    let tracked = git(real, &["ls-files", "-z", "--", IDENTITY_CRATE]).stdout;
+    let crates = identity_crates(real);
+    let mut list = vec!["ls-files", "-z", "--"];
+    list.extend(crates.iter().map(String::as_str));
+    let tracked = git(real, &list).stdout;
     for relative in tracked.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
         let relative = std::str::from_utf8(relative).unwrap();
         let destination = root.path().join(relative);
@@ -52,8 +86,7 @@ fn identity_checkout() -> Fixture {
     }
 
     let mut manifest: toml_edit::DocumentMut = fs::read_to_string(real.join("Cargo.toml")).unwrap().parse().unwrap();
-    let mut members = toml_edit::Array::new();
-    members.push(IDENTITY_CRATE);
+    let mut members: toml_edit::Array = crates.iter().collect();
     members.push("crates/acacia-dev-packages");
     manifest["workspace"]["members"] = toml_edit::value(members);
     for table in ["profile", "patch"] {

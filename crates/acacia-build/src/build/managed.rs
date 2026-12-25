@@ -184,7 +184,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
     };
-    let dotnet_output = DotnetOutput::acquire(ctx, &script_engine_settings(&package_defines, ctx.test_host))?;
+    let engine_settings = script_engine_settings(&package_defines, ctx.test_host);
+    let dotnet_output = DotnetOutput::acquire(ctx, &engine_settings)?;
     let player_engine_dll = build_managed_engine_dll(ctx, configuration, &dotnet_output)?;
     drop(dotnet_output);
     let (metadata_assembly_list, rust_output_dir) = if editor_test_build {
@@ -199,7 +200,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         )
     };
     let test_assemblies = if project_tests {
-        Some(prepare_test_assemblies(ctx, &player_engine_dll, &package_defines)?)
+        Some(prepare_test_assemblies(ctx, &player_engine_dll, &engine_settings)?)
     } else {
         None
     };

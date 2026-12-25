@@ -6,7 +6,7 @@ use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
 
 use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
-use super::dotnet_output::{DotnetOutput, game_engine_settings};
+use super::dotnet_output::DotnetOutput;
 use super::managed::step_compile_csharp;
 use super::{BuildContext, BuildError};
 use crate::platform::{BuildProfile, TargetPlatform};
@@ -52,11 +52,12 @@ pub fn compile_managed_project_tests(
 /// `Acacia.Testing.dll`, and `Acacia.Editor.dll` for App-host tests, for
 /// `Acacia.Sdk` to reference directly, from the build's [`ManagedToolSource`]:
 /// `ACACIA_ENGINE_DIR` and an install ship them prebuilt and nothing is
-/// built; a checkout compiles them against `engine_dll`.
+/// built; a checkout compiles them against `engine_dll`, with the `settings`
+/// that compiled it.
 pub(super) fn prepare_test_assemblies(
     context: &BuildContext,
     engine_dll: &Path,
-    package_defines: &str,
+    settings: &EngineBuildSettings<'_>,
 ) -> Result<TestAssemblies, BuildError> {
     let need_editor = context.test_host == Some(TestBuildHost::App);
     if let ManagedToolSource::EngineDir(dir) | ManagedToolSource::Install(dir) = &context.managed_tool_source {
@@ -74,9 +75,9 @@ pub(super) fn prepare_test_assemblies(
         });
     }
 
-    let testing_dll = build_test_api_assembly(context, engine_dll, package_defines, "Testing")?;
+    let testing_dll = build_test_api_assembly(context, engine_dll, settings, "Testing")?;
     let editor_dll = if need_editor {
-        Some(build_test_api_assembly(context, engine_dll, package_defines, "Editor")?)
+        Some(build_test_api_assembly(context, engine_dll, settings, "Editor")?)
     } else {
         None
     };
@@ -89,7 +90,7 @@ pub(super) fn prepare_test_assemblies(
 fn build_test_api_assembly(
     context: &BuildContext,
     engine_dll: &Path,
-    package_defines: &str,
+    settings: &EngineBuildSettings<'_>,
     name: &str,
 ) -> Result<PathBuf, BuildError> {
     let sdk_project = context
@@ -101,13 +102,7 @@ fn build_test_api_assembly(
         .join(format!("{}-managed", name.to_ascii_lowercase()));
     std::fs::create_dir_all(&sdk_output)?;
     let dotnet = super::dotnet_sdk(context)?;
-    let dotnet_output = DotnetOutput::acquire(
-        context,
-        &EngineBuildSettings {
-            editor: context.test_host == Some(TestBuildHost::App),
-            ..game_engine_settings(package_defines)
-        },
-    )?;
+    let dotnet_output = DotnetOutput::acquire(context, settings)?;
     let output = context.run_command(
         dotnet
             .command_in(&context.engine_source_root)

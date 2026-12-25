@@ -52,8 +52,9 @@ pub(super) fn build_web_csharp_project(
     };
     let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
     let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
+    let engine_settings = browser_engine_settings(&package_defines);
     let test_assemblies = if ctx.test_host.is_some() {
-        Some(prepare_test_assemblies(ctx, &browser_engine_dll, &package_defines)?)
+        Some(prepare_test_assemblies(ctx, &browser_engine_dll, &engine_settings)?)
     } else {
         None
     };
@@ -72,7 +73,7 @@ pub(super) fn build_web_csharp_project(
     let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
 
     let dotnet = &dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
-    let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &engine_settings)?;
     let mut arguments = [
         "-c",
         configuration,
