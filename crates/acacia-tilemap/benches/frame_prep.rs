@@ -1,5 +1,6 @@
 //! CPU instructions of tilemap frame preparation while the camera pans over
-//! the map, one frame per iteration.
+//! the map, one frame per iteration, for square cells and for hexagonal ones
+//! in maps of the same size and content.
 
 use std::hint::black_box;
 use std::sync::OnceLock;
@@ -11,7 +12,9 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, PixelsPerUnit};
-use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, prepare_tilemap_frame_system};
+use acacia_tilemap::{
+    TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, TilemapProjection, prepare_tilemap_frame_system,
+};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
 
@@ -30,6 +33,11 @@ const SCREEN: ScreenSize = ScreenSize::new(1920, 1080);
 /// Camera travel per frame, in units: never a whole number of cells, so
 /// the visible range moves most frames.
 const PAN: Vec2 = Vec2::new(23.7, 13.3);
+/// A hexagon's flat side in pixels, half its height, so that its rows lie
+/// three quarters of a tile apart.
+const HEX_SIDE: u32 = TILE / 2;
+const SQUARE: TilemapProjection = TilemapProjection::Orthogonal;
+const HEX: TilemapProjection = TilemapProjection::Hexagonal;
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
@@ -42,6 +50,7 @@ struct Fixture {
     world: World,
     camera: Entity,
     side: u32,
+    projection: TilemapProjection,
     frame: u32,
 }
 
@@ -51,9 +60,15 @@ impl Fixture {
     fn pan(&mut self) {
         self.frame += 1;
         let view = Vec2::new(SCREEN.width() as f32, SCREEN.height() as f32);
-        let room = Vec2::splat((self.side * TILE) as f32) - view;
+        // Rows of squares grow up from the origin, rows of hexagons down.
+        let (row, up) = if self.projection == HEX {
+            ((TILE + HEX_SIDE) / 2, -1.0)
+        } else {
+            (TILE, 1.0)
+        };
+        let room = Vec2::new((self.side * TILE) as f32, (self.side * row) as f32) - view;
         let travel = PAN * self.frame as f32;
-        let position = view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y);
+        let position = (view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y)) * Vec2::new(1.0, up);
         let mut global = self
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
@@ -69,7 +84,7 @@ impl Fixture {
 
 /// `layers` tilemaps of `side` by `side` cells, a fifth of them empty, under
 /// a camera that has drawn one frame.
-fn fixture(side: u32, layers: u32) -> Fixture {
+fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Camera2D>("Camera2D");
@@ -106,7 +121,7 @@ fn fixture(side: u32, layers: u32) -> Fixture {
                 }
             })
             .collect();
-        let tilemap = Tilemap2D::with_tiles(
+        let mut tilemap = Tilemap2D::with_tiles(
             tileset.clone(),
             Handle::new(AssetId::new()),
             RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
@@ -115,6 +130,9 @@ fn fixture(side: u32, layers: u32) -> Fixture {
             cells,
         )
         .expect("benchmark tile count matches its dimensions");
+        if projection == HEX {
+            tilemap = tilemap.with_projection(HEX).with_hex_side_length(HEX_SIDE);
+        }
         let entity = world.spawn();
         world.add_component(entity, tilemap);
         world.add_component(entity, WorldTransform2D::default());
@@ -127,10 +145,15 @@ fn fixture(side: u32, layers: u32) -> Fixture {
         world,
         camera,
         side,
+        projection,
         frame: 0,
     };
     fixture.pan();
     assert_eq!(fixture.prepare(), layers as usize, "every layer is in view");
+    for tilemap in &fixture.world.resource::<TilemapPreparedFrame>().tilemaps {
+        assert_eq!(tilemap.info.projection_kind, projection as u32);
+        assert!(tilemap.visible_cell_count() > 120 * 60, "the map fills the view");
+    }
     fixture
 }
 
@@ -139,15 +162,18 @@ fn bench_panning_camera(c: &mut Criterion<acacia_benchmark_support::Instructions
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            ("tilemap.frame-prep.pan.indie", (256_u32, 1_u32)),
-            ("tilemap.frame-prep.pan.aa", (1024_u32, 4_u32)),
-            ("tilemap.frame-prep.pan.aaa", (4096_u32, 8_u32)),
+            ("tilemap.frame-prep.pan.indie", (256_u32, 1_u32, SQUARE)),
+            ("tilemap.frame-prep.pan.aa", (1024_u32, 4_u32, SQUARE)),
+            ("tilemap.frame-prep.pan.aaa", (4096_u32, 8_u32, SQUARE)),
+            ("tilemap.frame-prep.pan.hex.indie", (256_u32, 1_u32, HEX)),
+            ("tilemap.frame-prep.pan.hex.aa", (1024_u32, 4_u32, HEX)),
+            ("tilemap.frame-prep.pan.hex.aaa", (4096_u32, 8_u32, HEX)),
         ],
-        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &(_, layers)| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &(_, layers, _)| {
             case_group.throughput(Throughput::Elements(u64::from(layers)));
         },
-        |b, &(side, layers)| {
-            let mut fixture = fixture(side, layers);
+        |b, &(side, layers, projection)| {
+            let mut fixture = fixture(side, layers, projection);
             b.iter(|| {
                 fixture.pan();
                 black_box(fixture.prepare());
