@@ -79,6 +79,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-material/src/tests/systems/lod_crossfade.rs",
     "crates/acacia-material/src/tests/systems/mod.rs",
     "crates/acacia-post/src/tests/gpu/mod.rs",
+    "crates/acacia-post/src/tests/gpu/composite.rs",
     "crates/acacia-post/src/tests/gpu/ssr.rs",
     "crates/acacia-post/src/tests/gpu/volumetric.rs",
     "crates/acacia-render-integration/tests/integration/particle_dimensions.rs",
@@ -440,6 +441,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-material/src/tests/systems/lod_crossfade.rs", &["gpu.material-lod-mesh"]),
     ("crates/acacia-material/src/tests/systems/mod.rs", &["gpu.material-lod-mesh"]),
     ("crates/acacia-post/src/tests/gpu/mod.rs", &["gpu.post-passes"]),
+    ("crates/acacia-post/src/tests/gpu/composite.rs", &["gpu.post-passes"]),
     ("crates/acacia-post/src/tests/gpu/ssr.rs", &["gpu.post-passes"]),
     ("crates/acacia-post/src/tests/gpu/volumetric.rs", &["gpu.post-passes"]),
     (
