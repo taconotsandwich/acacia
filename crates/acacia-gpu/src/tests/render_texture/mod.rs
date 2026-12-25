@@ -143,6 +143,50 @@ fn multisampled_render_texture_omits_the_copy_usages() {
 }
 
 #[test]
+fn create_checked_refuses_bad_size_format_and_sample_count() {
+    let limits = GraphicsLimits {
+        max_texture_dimension_2d: 64,
+        ..GraphicsLimits::default()
+    };
+    let mut reg = RenderTextureRegistry::with_limits(limits);
+    assert_eq!(
+        reg.create_checked(0, 4, TextureFormat::Rgba8UnormSrgb, 1),
+        Err(RenderTextureError::ZeroSize { width: 0, height: 4 })
+    );
+    assert_eq!(
+        reg.create_checked(4, 0, TextureFormat::Rgba8UnormSrgb, 1),
+        Err(RenderTextureError::ZeroSize { width: 4, height: 0 })
+    );
+    assert_eq!(
+        reg.create_checked(4, 4, TextureFormat::Rgba8Unorm, 1),
+        Err(RenderTextureError::UnsupportedFormat {
+            format: TextureFormat::Rgba8Unorm,
+        })
+    );
+    assert_eq!(
+        reg.create_checked(65, 4, TextureFormat::Rgba8UnormSrgb, 1),
+        Err(RenderTextureError::SideOverLimit {
+            width: 65,
+            height: 4,
+            limit: 64,
+        })
+    );
+    for sample_count in [0, 3, 5, 16] {
+        assert_eq!(
+            reg.create_checked(4, 4, TextureFormat::Rgba8UnormSrgb, sample_count),
+            Err(RenderTextureError::InvalidSampleCount { sample_count })
+        );
+    }
+    assert_eq!(reg.targets.len(), 0);
+    for sample_count in [1, 2, 4, 8] {
+        let handle = reg
+            .create_checked(4, 4, TextureFormat::Rgba8UnormSrgb, sample_count)
+            .unwrap();
+        assert_eq!(reg.get(handle).unwrap().state.sample_count, sample_count);
+    }
+}
+
+#[test]
 fn render_texture_formats_map_to_rhi_formats() {
     for (code, format, rhi_format) in [
         (0, TextureFormat::Rgba8UnormSrgb, RhiTextureFormat::Rgba8UnormSrgb),

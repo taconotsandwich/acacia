@@ -8,7 +8,6 @@ pub mod compute_buffer;
 #[cfg(feature = "compute")]
 pub mod compute_shader;
 pub mod device;
-#[cfg(feature = "compute")]
 pub mod dropped_handles;
 pub mod engine;
 pub mod error;
@@ -62,7 +61,6 @@ pub use compute_shader::{
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
-#[cfg(feature = "compute")]
 pub use dropped_handles::DroppedHandles;
 pub use error::GpuError;
 pub use frame_slots::FrameSlots;
@@ -81,9 +79,11 @@ pub use readback::{
     GpuReadbackRequest, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus, read_exchange_nv12,
     read_texture_rgba8, read_texture_rgba8_into,
 };
-pub use render_texture::{RenderTextureEntry, RenderTextureRegistry, RenderTextureTarget};
+pub use render_texture::{RenderTextureEntry, RenderTextureError, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
-pub use runtime_texture::{RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureRegistry, TextureFilterMode};
+pub use runtime_texture::{
+    RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureHandle, RuntimeTextureRegistry, TextureFilterMode,
+};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
     BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure,

@@ -66,13 +66,16 @@ impl GpuPlugin {
         app.add_resource(ShaderModuleStore::new());
         app.add_resource(BindGroupStore::new());
         let pipelines = app.world.resource::<GpuDevice>().pipeline_cache();
+        let limits = app.world.resource::<GpuDevice>().limits().clone();
         app.add_resource(pipelines);
-        app.add_resource(RuntimeTextureRegistry::new());
-        app.add_resource(RenderTextureRegistry::new());
+        app.add_resource(RuntimeTextureRegistry::with_limits(limits.clone()));
+        app.add_resource(RenderTextureRegistry::with_limits(limits));
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
         app.schedule
             .add_system_to_set(Phase::Render, "FlushFrameUploads", flush_frame_uploads_system);
+        app.schedule
+            .add_system_to_set(Phase::PostRender, "TextureRelease", destroy_dropped_textures_system);
     }
 }
 
@@ -142,6 +145,21 @@ fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<Bu
 
 fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUploadBatch>) {
     uploads.submit(&gpu).expect("validated frame buffer uploads");
+}
+
+/// Destroy the runtime and render textures whose owners dropped them since
+/// the last frame, after rendering finishes.
+fn destroy_dropped_textures_system(
+    mut runtime_textures: ResMut<RuntimeTextureRegistry>,
+    mut render_textures: ResMut<RenderTextureRegistry>,
+    mut textures: ResMut<TextureStore>,
+) {
+    for handle in runtime_textures.dropped_handles().take() {
+        runtime_textures.destroy_with_gpu_texture(handle, &mut textures);
+    }
+    for handle in render_textures.dropped_handles().take() {
+        render_textures.destroy_with_gpu_textures(handle, &mut textures);
+    }
 }
 
 #[cfg(feature = "compute")]

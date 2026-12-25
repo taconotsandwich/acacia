@@ -319,6 +319,9 @@ pub mod rendering {
         RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize,
         SortLayerSettings, TextRenderer,
     };
+    pub use acacia_rendering_script::script::{
+        RenderTexture, RenderTextureDescriptor, RenderTextureError, RuntimeTexture, RuntimeTextureError,
+    };
     pub use acacia_text::script::Font;
 }
 #[cfg(feature = "acacia-rendering2d")]

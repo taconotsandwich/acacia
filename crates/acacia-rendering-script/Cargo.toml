@@ -1,0 +1,21 @@
+[package]
+name = "acacia-rendering-script"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
+
+[lints]
+workspace = true

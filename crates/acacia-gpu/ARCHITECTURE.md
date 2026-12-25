@@ -29,8 +29,8 @@ Package: `acacia-rendering`. Zone: runtime.
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace` and the presentation mode for a window's `PresentMode`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
-| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`); internal `GraphicsRuntimeInfo` |
-| `compute_shader`, `compute_buffer`, `dropped_handles` | With `compute`: `ComputeShaderRegistry` (parameter writes, `check_kernel`, `load_package`), `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`; `request_readback` into a `GpuReadbackRequest`), and the `DroppedHandles` list of each; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (`groups` checks fixed counts; or indirect), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
+| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`, `RenderTextureError`); internal `GraphicsRuntimeInfo` |
+| `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles` for owners that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`), `request_render_texture_readback`, and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, `GpuFacts` (the adapter identity tests and benchmarks record), exit teardown, `CompilerBlock` (holds the background compiler so a test sees pipelines pending) |
@@ -58,7 +58,7 @@ Package: `acacia-rendering`. Zone: runtime.
    `submit_ordered` several in one `OrderedSubmission`. A frame marked by
    `schedule_present_with_submission` presents in the first submission that references its texture.
 3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects idle for three frames;
-   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`.
+   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`; `TextureRelease` destroys dropped runtime and render textures in `Phase::PostRender`.
 4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
    exchange sampling starts one lazy `gpu-submission-completions` waiter.
 
@@ -96,9 +96,9 @@ Package: `acacia-rendering`. Zone: runtime.
     and dispatches through these same registry and queue functions.
 12. The script `GpuReadbackRequest` maps on a worker thread and frees its data when dropped; its bytes
     come as an iterator or, with `get_data_into`, in a vector the caller reuses.
-13. An owner that cannot reach the world when it drops, a Rust script's compute shader or buffer, pushes
-    its handle on the registry's `DroppedHandles`; `GpuComputePlugin` destroys those entries in
-    `ComputeRelease`, ordered after `ComputeDispatch`, so dispatches queued before the drop still run.
+13. An owner that cannot reach the world when it drops pushes its handle on the registry's `DroppedHandles`:
+    `GpuComputePlugin` destroys compute objects in `ComputeRelease` after `ComputeDispatch`, and `GpuPlugin` destroys
+    runtime and render textures in `TextureRelease` in `Phase::PostRender`.
 14. Scripts choose texture sizes and `TextureStore::create` panics on a size the RHI refuses, so
     `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
     a byte size past `usize`, a side past the given `GraphicsLimits` or pixels the allocator refuses.

@@ -61,6 +61,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rendering-script",
  "acacia-script-rs",
  "acacia-shader",
  "acacia-spline",
@@ -1686,6 +1687,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-rendering-script",
  "acacia-rhi",
  "acacia-script-host",
  "acacia-script-rs",
@@ -4906,6 +4908,19 @@ dependencies = [
  "quick-xml 0.42.0",
  "serde",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-rendering-script"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-rhi",
+ "acacia-script-host",
+ "acacia-script-rs",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

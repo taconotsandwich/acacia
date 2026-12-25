@@ -1,0 +1,86 @@
+# acacia-rendering-script
+
+The Rust script surface of the rendering package for texture owners:
+`RuntimeTexture`, `RenderTexture` and `RenderTextureDescriptor`, the
+twins of the C# classes in `Acacia.Engine.Rendering`. They are owning
+handles into the registries that `acacia-gpu` owns.
+
+Package: `acacia-rendering`. Zone: runtime.
+
+## Responsibilities
+
+- `RuntimeTexture::new`, pixel reads and writes (`set_pixel`, `get_pixel`,
+  `set_pixels`, `get_pixels`), `apply`, `set_filter_mode` and
+  `set_wrap_mode` run against `RuntimeTextureRegistry`.
+- `RenderTexture::new`, `create_hdr` and `create_ldr` run against
+  `RenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
+- Implements `From<&RuntimeTexture>` and `From<&RenderTexture>` for
+  `acacia_core::TextureRef`.
+- Each owner implements `CallAccess`, so a declared-access script names it
+  in `call_read` or `call_write`.
+- Carries each texture's immutable width, height, format and sample count
+  plus the registry's `DroppedHandles` list, and makes no GPU calls.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `runtime_texture` | `RuntimeTexture`, `From<&RuntimeTexture> for TextureRef`, `Drop` |
+| `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
+| `error` | `RuntimeTextureError` and `RenderTextureError` mapped from `acacia-gpu` errors |
+| `src/engine.rs` | Engine-only handle, format and sample count accessors |
+| `src/script.rs` | Explicit opt-in script API re-exports |
+
+## Key types
+
+- `RuntimeTexture`, `RenderTexture`: owning script handles over
+  `RuntimeTextureEntry` and `RenderTextureEntry`.
+- `RenderTextureDescriptor`: value struct with `width`, `height`, `format`,
+  `is_hdr`, `hdr` and `ldr`.
+- `RuntimeTextureError`, `RenderTextureError`: failures returned without
+  panicking.
+
+## Invariants and decisions
+
+1. Every call reaches the world through `ScriptCtx::resource` and
+   `resource_mut`, which resolve the registries by name. Nothing reads a
+   static of the calling image or takes the whole `World`, so a plugin
+   image runs the same calls as the host.
+2. Dropping an owner pushes its handle onto the registry's
+   `DroppedHandles`; `GpuPlugin` destroys the entry and its GPU backing in
+   `Phase::PostRender`.
+3. `RuntimeTexture::apply` marks the CPU buffer dirty without submitting a
+   GPU upload; host consumers upload when they resolve the texture.
+4. `acacia-rendering-script` lives outside `acacia-gpu` because
+   `acacia-script-host` with `ui` reaches `acacia-gpu` through
+   `acacia-ui-mount`, so `acacia-gpu` cannot depend on it in turn.
+5. `RenderTexture` and `RuntimeTexture` expose only members matching the
+   C# classes; format and sample count accessors needed by other engine
+   crates stay in `src/engine.rs`.
+
+## Dependencies
+
+- `acacia-core` for `Color`, `TextureRef`, `TextureWrapMode` and the
+  `engine` reference constructors; `acacia-ecs` for `ScriptCtx` borrows;
+  `acacia-gpu` for the registries, `DroppedHandles`, `TextureFormat`,
+  `TextureFilterMode` and error types; `acacia-rhi` for `Handle`;
+  `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`. External:
+  `thiserror`. Dev: `acacia-script-host` (`test-harness`) and
+  `acacia-script-rs`.
+- Dependents: `acacia` under `acacia-rendering`, and `acacia-compute`.
+
+## Testing
+
+- `src/tests/runtime_texture.rs` and `src/tests/render_texture.rs` run in
+  a `ScriptHarness` with the registries inserted, checking creation
+  refusals, pixel round trips, `TextureRef` conversions, `Drop` pushing to
+  `DroppedHandles`, and declared-access scripts.
+- Steps: `breadth.acacia-rendering-script`.
+
+## Entry points
+
+- `script`: `RuntimeTexture`, `RenderTexture`, `RenderTextureDescriptor`,
+  `RuntimeTextureError` and `RenderTextureError`, re-exported by the
+  `rendering` module of `acacia`.
+- The host exposes `RuntimeTextureRegistry` and `RenderTextureRegistry` in
+  `acacia-runtime`'s `build_resource_access_registry`.

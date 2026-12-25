@@ -141,6 +141,35 @@ fn a_destroyed_or_never_issued_handle_is_stale() {
             "{parts:?}"
         );
     }
+
+    let replacement_render = world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(8, 8, TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    let replacement_runtime = world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .create(4, 4, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    assert_ne!(render, replacement_render);
+    assert_ne!(runtime, replacement_runtime);
+
+    let stale_render = texture_ref_from_parts(TextureRefParts::Render(render.value()));
+    let stale_runtime = texture_ref_from_parts(TextureRefParts::Runtime(runtime.value()));
+    assert_eq!(
+        resolve(&mut world, stale_render),
+        Err(TextureResolveError::StaleHandle(stale_render))
+    );
+    assert_eq!(
+        resolve(&mut world, stale_runtime),
+        Err(TextureResolveError::StaleHandle(stale_runtime))
+    );
+    assert!(
+        resolve(
+            &mut world,
+            texture_ref_from_parts(TextureRefParts::Render(replacement_render.value()))
+        )
+        .is_ok()
+    );
 }
 
 #[test]

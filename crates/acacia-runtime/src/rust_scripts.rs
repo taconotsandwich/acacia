@@ -464,7 +464,11 @@ mod wiring {
         #[cfg(feature = "acacia-http-server")]
         resources.register::<acacia_http_server::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
-        resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+        {
+            resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+            resources.register::<acacia_gpu::RuntimeTextureRegistry>();
+            resources.register::<acacia_gpu::RenderTextureRegistry>();
+        }
         // What a Rust script's `ComputeShader`, `ComputeBuffer` and
         // `AsyncGpuReadback` reach by name: the compute registries and
         // dispatch queue, for a new shader the device, its module store and

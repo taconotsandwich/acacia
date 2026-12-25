@@ -5,6 +5,7 @@ use acacia_rhi::{
 };
 
 use crate::device::GpuDevice;
+use crate::dropped_handles::DroppedHandles;
 use crate::engine::{RuntimeTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
@@ -49,18 +50,41 @@ pub enum RuntimeTextureError {
     Allocation { width: u32, height: u32, bytes: usize },
 }
 
+/// Handle to an entry in [`RuntimeTextureRegistry`].
+pub type RuntimeTextureHandle = Handle<RuntimeTextureEntry>;
+
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
 pub struct RuntimeTextureRegistry {
     textures: SlotMap<RuntimeTextureEntry>,
+    dropped: DroppedHandles<RuntimeTextureEntry>,
+    limits: GraphicsLimits,
 }
 
 impl Resource for RuntimeTextureRegistry {}
 
 impl RuntimeTextureRegistry {
     pub fn new() -> Self {
+        Self::with_limits(GraphicsLimits::default())
+    }
+
+    /// Create a registry whose default creation checks use `limits`.
+    pub fn with_limits(limits: GraphicsLimits) -> Self {
         Self {
             textures: SlotMap::new("runtime_texture"),
+            dropped: DroppedHandles::new(),
+            limits,
         }
+    }
+
+    /// The device limits used when creating textures without passing explicit limits.
+    pub fn limits(&self) -> &GraphicsLimits {
+        &self.limits
+    }
+
+    /// The list an owner that cannot reach the registry pushes its handle onto
+    /// as it drops; `GpuPlugin` destroys those entries in `PostRender`.
+    pub fn dropped_handles(&self) -> DroppedHandles<RuntimeTextureEntry> {
+        self.dropped.clone()
     }
 
     /// Create a runtime texture of `width` by `height` texels in `format`,
