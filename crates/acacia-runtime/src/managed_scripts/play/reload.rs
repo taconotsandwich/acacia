@@ -8,8 +8,8 @@ use super::detach::{
     preflight_live_managed_scripts,
 };
 use super::session::{
-    BeginGenerationError, activate_managed_play_generation, begin_managed_play_shutdown, invoke_managed_play_exit,
-    reset_native_play_administrative_state, stop_native_play_services,
+    BeginGenerationError, activate_managed_play_generation, begin_managed_play_shutdown, hold_retry_snapshot,
+    invoke_managed_play_exit, reset_native_play_administrative_state, stop_native_play_services,
 };
 use super::{
     ManagedCoreClrRuntimeResource, ManagedPlayReloadError, ManagedPlayShutdownError, ManagedScriptDetachError,
@@ -269,9 +269,8 @@ fn cleanup_failed_managed_reload(
     retry_snapshot: &ManagedScriptRetrySnapshot,
 ) -> Result<(), super::ManagedPlayError> {
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
-    let cleanup = teardown_managed_play(world).map(|_| ());
-    retry_snapshot.restore(world);
-    cleanup
+    hold_retry_snapshot(world, retry_snapshot);
+    teardown_managed_play(world).map(|_| ())
 }
 
 pub(super) fn collect_managed_reload_intents(

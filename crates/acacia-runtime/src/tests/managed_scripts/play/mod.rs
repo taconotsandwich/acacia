@@ -9,6 +9,7 @@ use {
 
 mod cleanup;
 mod detach;
+mod refused_teardown;
 mod reload;
 mod session;
 mod shutdown;

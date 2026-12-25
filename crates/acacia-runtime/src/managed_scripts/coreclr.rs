@@ -38,7 +38,8 @@ pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path)
     let play_lease = claim_coreclr_play_session()
         .map_err(|error| format!("failed to claim CoreCLR managed play ownership: {error}"))?;
     let owner = super::play::begin_managed_play_session()?;
-    app.world.insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    app.world
+        .insert_resource(super::play::ManagedPlaySessionOwner::new(owner));
     super::play::register_packaged_managed_play_shutdown(app);
     let host = match shared_coreclr_host(&runtime_config, acacia_script_cs::hosting::abi::ManagedHostKind::Player) {
         Ok(host) => host,

@@ -77,7 +77,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
 
     let owner = crate::managed_scripts::play::begin_managed_play_session().map_err(RuntimeError::Web)?;
     app.world
-        .insert_resource(crate::managed_scripts::play::ManagedPlaySessionOwner(owner));
+        .insert_resource(crate::managed_scripts::play::ManagedPlaySessionOwner::new(owner));
     crate::managed_scripts::play::register_packaged_managed_play_shutdown(app);
 
     app.world
