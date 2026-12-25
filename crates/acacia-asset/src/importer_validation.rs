@@ -112,14 +112,19 @@ pub(crate) fn is_canonical_importer_token(value: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.' | b':'))
 }
 
+/// Canonicalizes one importer extension after an optional leading `.`.
+///
+/// Accepts non-empty ASCII alphanumeric, `-`, or `_` tokens after at most one
+/// leading `.`, and returns the lowercase bare extension without `.`.
 pub fn normalize_importer_extension(extension: &str) -> Option<String> {
-    if extension.is_empty()
-        || !extension.is_ascii()
-        || !extension
+    let bare = extension.strip_prefix('.').unwrap_or(extension);
+    if bare.is_empty()
+        || !bare.is_ascii()
+        || !bare
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     {
         return None;
     }
-    Some(extension.to_ascii_lowercase())
+    Some(bare.to_ascii_lowercase())
 }

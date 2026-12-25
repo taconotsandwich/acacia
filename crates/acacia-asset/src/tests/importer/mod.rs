@@ -240,6 +240,41 @@ fn catalog_canonicalizes_extensions_and_importer_order() {
 }
 
 #[test]
+fn normalize_importer_extension_and_catalog_accept_optional_leading_dot() {
+    assert_eq!(normalize_importer_extension(".CSV").as_deref(), Some("csv"));
+    assert_eq!(normalize_importer_extension("tsv-1_2").as_deref(), Some("tsv-1_2"));
+    assert_eq!(normalize_importer_extension(""), None);
+    assert_eq!(normalize_importer_extension("."), None);
+    assert_eq!(normalize_importer_extension("..csv"), None);
+    assert_eq!(normalize_importer_extension(".tar.gz"), None);
+    assert_eq!(normalize_importer_extension("tar.gz"), None);
+
+    let declaration = ImporterDeclaration::new(
+        ImporterMetadata::new("dotted", "1", "package", [".CSV", "tsv"], ImportStage::Source),
+        ImporterSettingsSchema::empty(),
+    )
+    .expect("leading dot extension must normalize");
+    assert_eq!(declaration.metadata().extensions, ["csv", "tsv"]);
+
+    assert_eq!(
+        ImporterDeclaration::new(
+            ImporterMetadata::new("dup", "1", "package", [".CSV", "csv"], ImportStage::Source),
+            ImporterSettingsSchema::empty(),
+        )
+        .unwrap_err(),
+        ImporterCatalogError::DuplicateDeclaredExtension {
+            id: "dup".to_string(),
+            extension: "csv".to_string(),
+        }
+    );
+
+    let entry = catalog_entry("dotted", "1", "package", &[".CSV", "tsv"])
+        .with_editor_only_extensions(vec![".CSV".to_string()])
+        .expect("editor-only extension accepts optional leading dot");
+    assert_eq!(entry.editor_only_extensions(), ["csv"]);
+}
+
+#[test]
 fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     assert_eq!(
         ImporterDeclaration::new(

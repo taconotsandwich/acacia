@@ -164,18 +164,18 @@ fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
-    // The entry carries the data type's short name for the shell's header, and
-    // the read-only Kind meta row names the concrete ScriptableObject-style type
-    // ahead of the registry kind, rather than the bare kind alone.
+    // Game data assets register under the concrete type their header names;
+    // the read-only Kind meta row labels it `"<Type> (Data)"` rather than
+    // repeating the type name.
     let entry = asset_entry_for(&state, &asset_id);
     assert_eq!(entry.data_type_name.as_deref(), Some("WeaponStatsData"));
-    assert_eq!(entry.kind, "acacia.asset.data");
+    assert_eq!(entry.kind, "WeaponStatsData");
     let kind_row = entry
         .inspector_fields
         .iter()
         .find(|f| f.group == "Asset" && f.name == "Kind")
         .unwrap();
-    assert_eq!(kind_row.value, "WeaponStatsData (acacia.asset.data)");
+    assert_eq!(kind_row.value, "WeaponStatsData (Data)");
 }
 
 #[test]

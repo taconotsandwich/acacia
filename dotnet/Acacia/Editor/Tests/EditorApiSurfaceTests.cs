@@ -475,6 +475,48 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_SerializesNullAssetSearchQueryTextOnTheWire()
+    {
+        var transport = new RecordingTransport
+        {
+            ResponseJson = """
+                {
+                  "value": { "assets": [], "totalCount": 0 },
+                  "error": null,
+                  "message": "",
+                  "refreshHints": []
+                }
+                """,
+        };
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            _ = EditorAssets.Search(new AssetSearchQuery());
+            _ = EditorAssets.Search(new AssetSearchQuery(Folder: "textures"));
+            _ = EditorAssets.Search(new AssetSearchQuery("hero", Folder: "textures"));
+        }
+
+        using (var emptyQuery = JsonDocument.Parse(transport.RequestJsons[0]))
+        {
+            var query = emptyQuery.RootElement.GetProperty("arguments").GetProperty("query");
+            Assert.Equal(JsonValueKind.Null, query.GetProperty("text").ValueKind);
+        }
+
+        using (var withoutText = JsonDocument.Parse(transport.RequestJsons[1]))
+        {
+            var query = withoutText.RootElement.GetProperty("arguments").GetProperty("query");
+            Assert.Equal(JsonValueKind.Null, query.GetProperty("text").ValueKind);
+            Assert.Equal("textures", query.GetProperty("folder").GetString());
+        }
+
+        using (var withText = JsonDocument.Parse(transport.RequestJsons[2]))
+        {
+            var query = withText.RootElement.GetProperty("arguments").GetProperty("query");
+            Assert.Equal("hero", query.GetProperty("text").GetString());
+        }
+    }
+
+    [Fact]
     public void NativeEditorHost_SerializesConsoleFilterAndErrorPause()
     {
         var transport = new RecordingTransport

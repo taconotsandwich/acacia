@@ -126,6 +126,8 @@ namespace Acacia.SourceGenerator
 
             foreach (string extension in extensions)
             {
+                // Matches `acacia_asset::normalize_importer_extension`: strip at most one
+                // leading `.`, allow non-empty ASCII letters/digits/'-'/'_', and lowercase.
                 string bare = extension.StartsWith(".", StringComparison.Ordinal) ? extension.Substring(1) : extension;
                 string lower = bare.ToLowerInvariant();
                 if (bare.Length == 0 || !bare.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '-' || c == '_')))

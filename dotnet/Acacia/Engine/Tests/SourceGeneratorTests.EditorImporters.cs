@@ -73,6 +73,24 @@ public partial class SourceGeneratorTests
                 public override void Import(AssetImportContext context) { }
             }
 
+            [AssetImporter("acme.dot-only", Extensions = new[] { "." })]
+            public sealed class DotOnlyImporter : AssetImporter
+            {
+                public override void Import(AssetImportContext context) { }
+            }
+
+            [AssetImporter("acme.double-dot", Extensions = new[] { "..csv" })]
+            public sealed class DoubleDotImporter : AssetImporter
+            {
+                public override void Import(AssetImportContext context) { }
+            }
+
+            [AssetImporter("acme.dup-ext", Extensions = new[] { ".CSV", "csv" })]
+            public sealed class DuplicateExtensionImporter : AssetImporter
+            {
+                public override void Import(AssetImportContext context) { }
+            }
+
             [AssetImporter("acme.zero", Version = int.MinValue, Extensions = new[] { "zero" })]
             public sealed class ZeroImporter : AssetImporter
             {
@@ -98,7 +116,7 @@ public partial class SourceGeneratorTests
             .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
-        Assert.Equal(7, messages.Length);
+        Assert.Equal(10, messages.Length);
         Assert.Contains(messages, message =>
             message.Contains("'NotAnImporter' must derive from Acacia.Editor.Assets.AssetImporter")
         );
@@ -106,6 +124,9 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("id 'Acme Upper' must be nonempty lowercase"));
         Assert.Contains(messages, message => message.Contains("'acme.none' must own at least one extension"));
         Assert.Contains(messages, message => message.Contains("extension 'tar.gz' must be letters, digits"));
+        Assert.Contains(messages, message => message.Contains("extension '.' must be letters, digits"));
+        Assert.Contains(messages, message => message.Contains("extension '..csv' must be letters, digits"));
+        Assert.Contains(messages, message => message.Contains("declares extension 'csv' more than once"));
         Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be non-negative"));
         Assert.Contains(messages, message => message.Contains("id 'acme.twice' is already declared in this assembly"));
     }
