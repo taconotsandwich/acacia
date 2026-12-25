@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Lighting3D;
 
@@ -150,13 +151,15 @@ public sealed partial class ReflectionProbe : Component3D
         }
     }
 
-    public uint CullingMask
+    public RenderLayerMask CullingMask
     {
-        get => ReadData().CullingMask;
+        get => new(ReadData().CullingMask);
         set
         {
             var data = ReadData();
-            data.CullingMask = value;
+            if (data.CullingMask == value.Value)
+                return;
+            data.CullingMask = value.Value;
             WriteData(data);
         }
     }

@@ -119,7 +119,7 @@ fn probe(scene: &mut LitScene, update: ReflectionProbeUpdate, sliced: bool) -> E
             .with_mode(ReflectionProbeMode::Realtime)
             .with_update(update)
             .with_time_sliced(sliced)
-            .with_culling_mask(2)
+            .with_culling_mask(acacia_app::RenderLayerMask::new(2))
             .with_blend_distance(0.0)
             .unwrap()
             .with_box_projection(false),
@@ -270,7 +270,7 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .set_culling_mask(0);
+            .set_culling_mask(acacia_app::RenderLayerMask::new(0));
         for face in 1..6 {
             unchanged(
                 center(&mut scene),
@@ -286,7 +286,7 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .set_culling_mask(2);
+            .set_culling_mask(acacia_app::RenderLayerMask::new(2));
         assert!(acacia_light3d::engine::request_reflection_probe_capture(
             scene.world_mut(),
             entity
@@ -387,7 +387,7 @@ fn check_orientations(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .set_culling_mask(0);
+            .set_culling_mask(acacia_app::RenderLayerMask::new(0));
         assert!(acacia_light3d::engine::request_reflection_probe_capture(
             scene.world_mut(),
             entity

@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -230,17 +231,17 @@ impl ReflectionProbe {
         self
     }
 
-    pub fn culling_mask(&self) -> u32 {
-        self.culling_mask
+    pub fn culling_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.culling_mask)
     }
 
-    pub fn set_culling_mask(&mut self, culling_mask: u32) {
-        self.culling_mask = culling_mask;
+    pub fn set_culling_mask(&mut self, culling_mask: RenderLayerMask) {
+        self.culling_mask = culling_mask.value();
     }
 
     #[must_use]
-    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
-        self.culling_mask = culling_mask;
+    pub fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
+        self.culling_mask = culling_mask.value();
         self
     }
 

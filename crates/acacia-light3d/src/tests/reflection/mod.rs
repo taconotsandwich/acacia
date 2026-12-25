@@ -17,3 +17,14 @@ fn capture_requests_require_a_realtime_probe_and_coalesce() {
     world.despawn(entity);
     assert!(!ReflectionProbe::request_capture(&mut world, entity));
 }
+
+#[test]
+fn culling_mask_round_trips_as_render_layer_mask() {
+    let mut probe = ReflectionProbe::default();
+    assert_eq!(probe.culling_mask(), RenderLayerMask::ALL);
+    let mask = RenderLayerMask::new(0b1010_0101);
+    probe.set_culling_mask(mask);
+    assert_eq!(probe.culling_mask(), mask);
+    let built = ReflectionProbe::default().with_culling_mask(RenderLayerMask::new(0x1234));
+    assert_eq!(built.culling_mask(), RenderLayerMask::new(0x1234));
+}

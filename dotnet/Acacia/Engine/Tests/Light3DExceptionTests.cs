@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting3D;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Testing;
 using Xunit;
 
@@ -83,6 +84,18 @@ public sealed class Light3DExceptionTests
         {
             light.Color = new Color(1f, 0.5f, 0f, 0.25f);
             Assert.Equal(new Color(1f, 0.5f, 0f), light.Color);
+        });
+    }
+
+    [Fact]
+    public void ReflectionProbeCullingMaskRoundTripsAsRenderLayerMask()
+    {
+        WithComponent<ReflectionProbe>(probe =>
+        {
+            Assert.Equal(RenderLayerMask.All, probe.CullingMask);
+            var mask = new RenderLayerMask(0b1010_0101u);
+            probe.CullingMask = mask;
+            Assert.Equal(mask, probe.CullingMask);
         });
     }
 

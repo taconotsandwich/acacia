@@ -2,6 +2,7 @@ use crate::ffi_types::FfiReflectionProbe;
 use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
+use acacia_app::RenderLayerMask;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice};
 use acacia_light3d::engine;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
@@ -47,7 +48,7 @@ fn decode(data: &FfiReflectionProbe) -> Result<ReflectionProbe, RecordError> {
         .with_blend_distance(data.blend_distance)?
         .with_box_projection(data.box_projection != 0)
         .with_importance(data.importance)
-        .with_culling_mask(data.culling_mask))
+        .with_culling_mask(RenderLayerMask::new(data.culling_mask)))
 }
 
 fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
@@ -78,7 +79,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
         radius: probe.radius(),
         blend_distance: probe.blend_distance(),
         importance: probe.importance(),
-        culling_mask: probe.culling_mask(),
+        culling_mask: probe.culling_mask().value(),
     }
 }
 

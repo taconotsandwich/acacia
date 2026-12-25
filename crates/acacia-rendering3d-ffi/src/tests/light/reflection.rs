@@ -51,7 +51,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         .unwrap()
         .with_box_projection(false)
         .with_importance(5)
-        .with_culling_mask(0x1234);
+        .with_culling_mask(RenderLayerMask::new(0x1234));
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
