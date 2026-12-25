@@ -140,3 +140,14 @@ fn a_cleared_console_forgets_the_selected_row() {
 
     assert_eq!(selected(&view.project(&snapshot)), ["second"]);
 }
+
+#[test]
+fn an_unchanged_console_gives_out_the_rows_it_has() {
+    let view = LogView::default();
+    let snapshot = snapshot(&["first", "second"]);
+    let first = view.project(&snapshot);
+
+    let again = view.project(&snapshot);
+
+    assert!(std::ptr::eq(&*first.rows, &*again.rows));
+}
