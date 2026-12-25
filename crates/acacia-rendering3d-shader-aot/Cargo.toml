@@ -37,7 +37,7 @@ acacia-water = { path = "../acacia-water", features = ["runtime-render"], option
 acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 naga = "=30.0.1"
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
 
 [lints]
