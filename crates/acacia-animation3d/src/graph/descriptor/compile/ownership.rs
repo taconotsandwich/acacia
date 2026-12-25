@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use super::node_dependencies;
-use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationNodeId};
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use acacia_animation_core::AnimationNodeId;
 
 /// The (channel, state index) pairs a node sits under, outermost first.
 type Context = Vec<(AnimationNodeId, usize)>;

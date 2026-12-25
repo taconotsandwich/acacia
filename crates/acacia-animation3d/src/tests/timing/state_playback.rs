@@ -3,11 +3,11 @@
 
 use super::*;
 use crate::graph::descriptor::*;
-use crate::graph::eval::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
+use acacia_animation_core::TagEventType;
+use acacia_animation_core::{
+    AnimationFade, AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationRestart,
+    AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
 };
-use crate::graph::parameter::AnimationFloat;
-use crate::tags::TagEventType;
 use acacia_core::playback::{PlaybackContribution, PlaybackOwner, PlaybackResult};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
@@ -31,12 +31,7 @@ fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
 }
 
 fn tag(name: &str, start_time: f32, end_time: f32) -> AnimationTag {
-    AnimationTag {
-        name: name.into(),
-        start_time,
-        end_time,
-        payload: TagPayload::None,
-    }
+    acacia_animation_core::engine::animation_tag_new(name.into(), start_time, end_time, TagPayload::None)
 }
 
 fn channel_scene() -> (App, Entity) {
@@ -377,8 +372,8 @@ fn reverse_playback_fires_what_it_crosses() {
     assert!(animator(&mut app, entity).is_tag_active("range"));
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("rate".into(), 0);
-    assert!(animator(&mut app, entity).set_float(&AnimationFloat::named("rate"), -1.0));
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("rate".into(), 0);
+    assert!(animator(&mut app, entity).set_float(&acacia_animation_core::engine::animation_float_named("rate"), -1.0));
     assert_eq!(update(&mut app, 0.125), vec![("range".to_string(), TagEventType::Exit)]);
     assert_eq!(
         update(&mut app, 0.25),

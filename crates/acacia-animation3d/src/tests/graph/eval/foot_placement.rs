@@ -1,8 +1,10 @@
 use super::*;
-use crate::graph::descriptor::{
-    AnimationGraph3DLoader, AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
-    encode_animation_graph_descriptor,
-};
+use crate::graph::descriptor::AnimationGraph3DLoader;
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::compile_descriptor;
+use crate::graph::descriptor::encode_animation_graph_descriptor;
+use acacia_animation_core::AnimationNodeId;
 use acacia_loader::{AssetLoader, LoadContext};
 
 #[cfg(feature = "physics")]

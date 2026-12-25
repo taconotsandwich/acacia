@@ -67,6 +67,7 @@ shell = [
 ]
 
 [dependencies]
+acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-graph-editor = {path = "../acacia-graph-editor", default-features = false, optional = true}
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }

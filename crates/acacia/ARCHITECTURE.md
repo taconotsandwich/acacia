@@ -48,7 +48,7 @@ Package: none. Zone: runtime.
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
   `tilemap2d` and `tilemap3d`, `terrain2d` and `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
   and `acacia-terrain` script modules, each on with its own package.
-- Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*`; either animation package),
+- Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*` and `acacia-animation-core`'s shared graph, tag, checkpoint, bone, root-motion and ragdoll items; either animation package),
   `compute` (`acacia-compute`'s `ComputeShader`/`ComputeBuffer`/`AsyncGpuReadback`, `Shader`, `ComputeBufferType`, `GpuReadbackRequest`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture (`Texture`, `TextureRef`, `TextureKind`, `RenderTextureAsset`, `acacia-rendering-script`'s `RuntimeTexture`/`RenderTexture`/`RenderTextureDescriptor`), `Font`, `GlyphRasterMode`, `TextRenderer`, `ColorSpace`, `RenderLayerMask`, `RenderLayerSettings`, `SortLayer`, `SortOrder`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,

@@ -1,5 +1,6 @@
 use super::*;
-use crate::graph::parameter::AnimationParameters;
+use acacia_animation_core::AnimationParameters;
+use glam::Vec3;
 
 mod ownership;
 
@@ -75,7 +76,10 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     let mut ctx = LoadContext::new(graph_id);
     let compiled = loader.load(&bytes, &mut ctx).expect("load graph");
 
-    assert_eq!(compiled.parameter_layout.float_index("speed"), Some(0));
+    assert_eq!(
+        acacia_animation_core::engine::parameter_layout_float_index(&compiled.parameter_layout, "speed"),
+        Some(0)
+    );
     assert_eq!(compiled.clip_references, vec![clip_id]);
     assert_eq!(ctx.dependencies, vec![clip_id]);
     assert!(matches!(compiled.nodes.last(), Some(GraphNode::Output { .. })));
@@ -169,9 +173,18 @@ fn compile_descriptor_builds_typed_graph() {
 
     let compiled = compile_descriptor(&descriptor).expect("compile descriptor");
 
-    assert_eq!(compiled.parameter_layout.float_index("speed"), Some(0));
-    assert_eq!(compiled.parameter_layout.bool_index("grounded"), Some(0));
-    assert_eq!(compiled.parameter_layout.trigger_index("jump"), Some(0));
+    assert_eq!(
+        acacia_animation_core::engine::parameter_layout_float_index(&compiled.parameter_layout, "speed"),
+        Some(0)
+    );
+    assert_eq!(
+        acacia_animation_core::engine::parameter_layout_bool_index(&compiled.parameter_layout, "grounded"),
+        Some(0)
+    );
+    assert_eq!(
+        acacia_animation_core::engine::parameter_layout_trigger_index(&compiled.parameter_layout, "jump"),
+        Some(0)
+    );
     assert_eq!(compiled.max_concurrent_poses, 5);
     assert_eq!(compiled.clip_references.len(), 3);
     assert!(matches!(compiled.nodes.last(), Some(GraphNode::Output { .. })));
@@ -215,12 +228,20 @@ fn compiled_parameter_layout_seeds_authored_defaults() {
     let parameters = AnimationParameters::new(layout);
 
     assert_eq!(
-        parameters.vec3(layout.vec3_index("look_target").unwrap()),
+        parameters.vec3(acacia_animation_core::engine::parameter_layout_vec3_index(layout, "look_target").unwrap()),
         Vec3::new(0.0, 1.4, 5.0)
     );
-    assert_eq!(parameters.float(layout.float_index("speed").unwrap()), 1.25);
-    assert!(parameters.bool_val(layout.bool_index("grounded").unwrap()));
-    assert_eq!(parameters.int(layout.int_index("stance").unwrap()), -2);
+    assert_eq!(
+        parameters.float(acacia_animation_core::engine::parameter_layout_float_index(layout, "speed").unwrap()),
+        1.25
+    );
+    assert!(
+        parameters.bool_val(acacia_animation_core::engine::parameter_layout_bool_index(layout, "grounded").unwrap())
+    );
+    assert_eq!(
+        parameters.int(acacia_animation_core::engine::parameter_layout_int_index(layout, "stance").unwrap()),
+        -2
+    );
 }
 
 #[test]

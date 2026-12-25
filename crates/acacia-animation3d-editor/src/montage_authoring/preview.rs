@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_animation_core::ParameterLayout;
 use acacia_animation3d::clip::AnimationClip3DLoader;
 use acacia_animation3d::clip::streaming::ClipSegmentLoader;
 use acacia_animation3d::components::{Animator3D, PoseOutput};
@@ -8,7 +9,7 @@ use acacia_animation3d::montage::{Montage3D, Montage3DLoader, MontageInstance, M
 use acacia_animation3d::retarget::RetargetMapLoader;
 use acacia_animation3d::skeleton::Skeleton3DLoader;
 use acacia_animation3d::systems::evaluation::{AnimationEvalOptions, evaluate_single_entity};
-use acacia_animation3d::{ParameterLayout, Skeleton3D, SkinningData};
+use acacia_animation3d::{Skeleton3D, SkinningData};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackStop};
 use acacia_ecs::Entity;

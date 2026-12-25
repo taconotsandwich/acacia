@@ -11,38 +11,40 @@ pub mod ragdoll;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_animation_core::engine::{
+    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index,
+    parameter_layout_trigger_index, parameter_layout_vec3_index,
+};
+use acacia_animation_core::{
+    AnimationLodMode, AnimationParameters, AnimationSeekEvents, AnimationTag, AnimationUpdateMode, FollowOnOptions,
+    LoopMode, MontageSectionError, ParameterLayout, PlayStateOptions, RootMotionMode, SlotReplacement, StateTarget,
+    SyncMarker,
+};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop, PlaybackTable};
 use acacia_core::{AssetId, ClockId, SkinInfluences};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AdditiveMode, AnimationClip3D, ClipStreamError, ClipTrackStorage, LoopMode, RootMotionTrack};
+use crate::clip::{AdditiveMode, AnimationClip3D, ClipStreamError, ClipTrackStorage, RootMotionTrack};
 use crate::clip_source::AnimationClipSource;
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, OutgoingMontage};
-use crate::graph::descriptor::AnimationParameterKind;
-use crate::graph::eval::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, GraphInstance,
-    PlayStateOptions, StateTarget,
-};
+use crate::graph::eval::GraphInstance;
 use crate::graph::node::{AnimationGraph3D, GraphNode, StateDebugInfo};
-use crate::graph::parameter::{AnimationParameters, ParameterLayout};
-use crate::lod_mode::AnimationLodMode;
-use crate::montage::{
-    BlendParams, Montage3D, MontageInstance, MontageInterruption, MontagePlayOptions, MontageSection,
-    MontageSectionError, SlotReplacement,
-};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontageInstance;
+use crate::montage::MontageInterruption;
+use crate::montage::MontagePlayOptions;
+use crate::montage::MontageSection3D;
 use crate::morph::{MorphTarget, MorphTargetData};
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::features::MotionFeatureSchema;
-use crate::pose::{BoneMask, PoseBuffer};
+use crate::pose::PoseBuffer;
 use crate::retarget::{RetargetBinding, RetargetBone, RetargetError, RetargetMap};
-use crate::root_motion::{RootMotionDelta, RootMotionMode};
+use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D, SkeletonError};
 use crate::skinning::Skin3D;
-use crate::sync::SyncMarker;
-use crate::tags::{AnimationTag, AnimationTagEvent, TagPayload};
-use crate::update_mode::AnimationUpdateMode;
 
 // ---------------------------------------------------------------------------
 // AnimationClip3D
@@ -194,82 +196,6 @@ pub fn graph_revision(graph: &AnimationGraph3D) -> Result<u64, AnimationStateErr
 }
 
 // ---------------------------------------------------------------------------
-// ParameterLayout
-// ---------------------------------------------------------------------------
-
-pub fn parameter_layout_float_names(layout: &ParameterLayout) -> &HashMap<String, u16> {
-    &layout.float_names
-}
-
-pub fn parameter_layout_float_names_mut(layout: &mut ParameterLayout) -> &mut HashMap<String, u16> {
-    &mut layout.float_names
-}
-
-pub fn parameter_layout_bool_names(layout: &ParameterLayout) -> &HashMap<String, u16> {
-    &layout.bool_names
-}
-
-pub fn parameter_layout_bool_names_mut(layout: &mut ParameterLayout) -> &mut HashMap<String, u16> {
-    &mut layout.bool_names
-}
-
-pub fn parameter_layout_int_names(layout: &ParameterLayout) -> &HashMap<String, u16> {
-    &layout.int_names
-}
-
-pub fn parameter_layout_int_names_mut(layout: &mut ParameterLayout) -> &mut HashMap<String, u16> {
-    &mut layout.int_names
-}
-
-pub fn parameter_layout_trigger_names(layout: &ParameterLayout) -> &HashMap<String, u16> {
-    &layout.trigger_names
-}
-
-pub fn parameter_layout_trigger_names_mut(layout: &mut ParameterLayout) -> &mut HashMap<String, u16> {
-    &mut layout.trigger_names
-}
-
-pub fn parameter_layout_vec3_names(layout: &ParameterLayout) -> &HashMap<String, u16> {
-    &layout.vec3_names
-}
-
-pub fn parameter_layout_vec3_names_mut(layout: &mut ParameterLayout) -> &mut HashMap<String, u16> {
-    &mut layout.vec3_names
-}
-
-pub fn parameter_layout_vec3_defaults(layout: &ParameterLayout) -> &[Vec3] {
-    &layout.vec3_defaults
-}
-
-pub fn parameter_layout_vec3_defaults_mut(layout: &mut ParameterLayout) -> &mut Vec<Vec3> {
-    &mut layout.vec3_defaults
-}
-
-pub fn parameter_layout_kind_of(layout: &ParameterLayout, name: &str) -> Option<AnimationParameterKind> {
-    layout.kind_of(name)
-}
-
-pub fn parameter_layout_float_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
-    layout.float_index(name)
-}
-
-pub fn parameter_layout_bool_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
-    layout.bool_index(name)
-}
-
-pub fn parameter_layout_int_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
-    layout.int_index(name)
-}
-
-pub fn parameter_layout_trigger_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
-    layout.trigger_index(name)
-}
-
-pub fn parameter_layout_vec3_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
-    layout.vec3_index(name)
-}
-
-// ---------------------------------------------------------------------------
 // Animator3D
 // ---------------------------------------------------------------------------
 
@@ -400,48 +326,6 @@ pub fn animator_restore_state(animator: &mut Animator3D, state: &AnimatorState) 
     animator.restore_state(state)
 }
 
-/// The restart mode a C ABI byte names, or `None` for one it does not.
-pub fn animation_restart_from_raw(raw: u8) -> Option<AnimationRestart> {
-    AnimationRestart::from_raw(raw)
-}
-
-/// The sync mode a C ABI byte names, or `None` for one it does not.
-pub fn animation_sync_from_raw(raw: u8) -> Option<AnimationSync> {
-    AnimationSync::from_raw(raw)
-}
-
-/// The seek event mode a C ABI byte names, or `None` for one it does not.
-pub fn animation_seek_events_from_raw(raw: u8) -> Option<AnimationSeekEvents> {
-    AnimationSeekEvents::from_raw(raw)
-}
-
-/// Fade seconds as a state play or follow-on takes them: finite and not negative.
-pub fn check_fade_seconds(seconds: f32) -> Result<f32, &'static str> {
-    if seconds.is_finite() && seconds >= 0.0 {
-        Ok(seconds)
-    } else {
-        Err("fade must be finite and not negative")
-    }
-}
-
-/// A state play's options, checked as scripts and the C ABI give them.
-pub fn check_play_state(
-    fade: AnimationFade,
-    restart: AnimationRestart,
-    sync: AnimationSync,
-    owner: PlaybackOwner,
-) -> Result<PlayStateOptions, &'static str> {
-    let seconds = check_fade_seconds(fade.seconds)?;
-    let curve = fade.curve.validate().map_err(|_| "unknown blend curve")?;
-    Ok(PlayStateOptions {
-        fade: seconds,
-        curve,
-        restart,
-        sync,
-        owner,
-    })
-}
-
 /// A montage play's options, checked as scripts and the C ABI give them.
 pub fn check_play_montage(
     speed: f32,
@@ -474,15 +358,6 @@ pub fn check_play_montage_authored(
 /// motion when it has none.
 pub fn root_motion_delta(delta: Option<&RootMotionDelta>) -> RootMotionDelta {
     delta.copied().unwrap_or_default()
-}
-
-/// A state seek's normalized time, which must be finite.
-pub fn check_seek_state(normalized: f32) -> Result<f32, &'static str> {
-    if normalized.is_finite() {
-        Ok(normalized)
-    } else {
-        Err("seek time must be finite")
-    }
 }
 
 pub fn animator_play_state(
@@ -573,7 +448,7 @@ pub fn check_set_float(animator: &Animator3D, name: &str, value: f32) -> Result<
     if !value.is_finite() {
         return Err("float parameter must be finite");
     }
-    if animator.parameter_layout.float_index(name).is_none() {
+    if parameter_layout_float_index(&animator.parameter_layout, name).is_none() {
         return Err("unknown float parameter");
     }
     Ok((name.to_owned(), value))
@@ -584,7 +459,7 @@ pub fn apply_set_float(animator: &mut Animator3D, (name, value): (String, f32)) 
 }
 
 pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<(String, bool), &'static str> {
-    if animator.parameter_layout.bool_index(name).is_none() {
+    if parameter_layout_bool_index(&animator.parameter_layout, name).is_none() {
         return Err("unknown bool parameter");
     }
     Ok((name.to_owned(), value))
@@ -595,7 +470,7 @@ pub fn apply_set_bool(animator: &mut Animator3D, (name, value): (String, bool)) 
 }
 
 pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(String, i32), &'static str> {
-    if animator.parameter_layout.int_index(name).is_none() {
+    if parameter_layout_int_index(&animator.parameter_layout, name).is_none() {
         return Err("unknown int parameter");
     }
     Ok((name.to_owned(), value))
@@ -606,7 +481,7 @@ pub fn apply_set_int(animator: &mut Animator3D, (name, value): (String, i32)) {
 }
 
 pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'static str> {
-    if animator.parameter_layout.trigger_index(name).is_none() {
+    if parameter_layout_trigger_index(&animator.parameter_layout, name).is_none() {
         return Err("unknown trigger parameter");
     }
     Ok(name.to_owned())
@@ -620,7 +495,7 @@ pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<
     if !value.is_finite() {
         return Err("vec3 parameter must be finite");
     }
-    if animator.parameter_layout.vec3_index(name).is_none() {
+    if parameter_layout_vec3_index(&animator.parameter_layout, name).is_none() {
         return Err("unknown vec3 parameter");
     }
     Ok((name.to_owned(), value))
@@ -649,33 +524,13 @@ pub fn animator_get_vec3(animator: &Animator3D, name: &str) -> Option<Vec3> {
 }
 
 // ---------------------------------------------------------------------------
-// BoneMask
+// Montage / MontageSection3D
 // ---------------------------------------------------------------------------
-
-pub fn bone_mask_from_weights(weights: Vec<f32>) -> BoneMask {
-    BoneMask { weights }
-}
-
-pub fn bone_mask_new_empty(bone_count: u16) -> BoneMask {
-    BoneMask::new_empty(bone_count)
-}
-
-pub fn bone_mask_weights_mut(mask: &mut BoneMask) -> &mut Vec<f32> {
-    &mut mask.weights
-}
-
-// ---------------------------------------------------------------------------
-// Montage / MontageSection / SlotReplacement
-// ---------------------------------------------------------------------------
-
-pub const fn slot_replacement_from_raw(raw: u8) -> Option<SlotReplacement> {
-    SlotReplacement::from_raw(raw)
-}
 
 #[allow(clippy::too_many_arguments)]
 pub fn montage_new(
     slot: String,
-    sections: Vec<MontageSection>,
+    sections: Vec<MontageSection3D>,
     duration: f32,
     blend_in: BlendParams,
     blend_out: BlendParams,
@@ -699,11 +554,11 @@ pub fn montage_slot(montage: &Montage3D) -> &str {
     &montage.slot
 }
 
-pub fn montage_sections(montage: &Montage3D) -> &[MontageSection] {
+pub fn montage_sections(montage: &Montage3D) -> &[MontageSection3D] {
     &montage.sections
 }
 
-pub fn montage_sections_mut(montage: &mut Montage3D) -> &mut Vec<MontageSection> {
+pub fn montage_sections_mut(montage: &mut Montage3D) -> &mut Vec<MontageSection3D> {
     &mut montage.sections
 }
 
@@ -739,8 +594,8 @@ pub fn montage_section_new(
     next_section: Option<String>,
     speed: f32,
     tags: Vec<AnimationTag>,
-) -> MontageSection {
-    MontageSection {
+) -> MontageSection3D {
+    MontageSection3D {
         name,
         clip,
         clip_start,
@@ -751,27 +606,27 @@ pub fn montage_section_new(
     }
 }
 
-pub fn montage_section_clip(section: &MontageSection) -> AnimationClipSource {
+pub fn montage_section_clip(section: &MontageSection3D) -> AnimationClipSource {
     section.clip
 }
 
-pub fn montage_section_clip_start(section: &MontageSection) -> f32 {
+pub fn montage_section_clip_start(section: &MontageSection3D) -> f32 {
     section.clip_start
 }
 
-pub fn montage_section_clip_end(section: &MontageSection) -> f32 {
+pub fn montage_section_clip_end(section: &MontageSection3D) -> f32 {
     section.clip_end
 }
 
-pub fn montage_section_next_section(section: &MontageSection) -> Option<&str> {
+pub fn montage_section_next_section(section: &MontageSection3D) -> Option<&str> {
     section.next_section.as_deref()
 }
 
-pub fn montage_section_speed(section: &MontageSection) -> f32 {
+pub fn montage_section_speed(section: &MontageSection3D) -> f32 {
     section.speed
 }
 
-pub fn montage_section_tags(section: &MontageSection) -> &[AnimationTag] {
+pub fn montage_section_tags(section: &MontageSection3D) -> &[AnimationTag] {
     &section.tags
 }
 
@@ -986,33 +841,4 @@ pub fn skin_influences(skin: &Skin3D) -> &SkinInfluences {
 
 pub fn skin_bind_correction(skin: &Skin3D) -> &[Mat4] {
     &skin.bind_correction
-}
-
-// ---------------------------------------------------------------------------
-// AnimationTag / AnimationTagEvent
-// ---------------------------------------------------------------------------
-
-pub fn animation_tag_new(name: String, start_time: f32, end_time: f32, payload: TagPayload) -> AnimationTag {
-    AnimationTag {
-        name,
-        start_time,
-        end_time,
-        payload,
-    }
-}
-
-pub fn animation_tag_start_time(tag: &AnimationTag) -> f32 {
-    tag.start_time
-}
-
-pub fn animation_tag_end_time(tag: &AnimationTag) -> f32 {
-    tag.end_time
-}
-
-pub fn animation_tag_payload(tag: &AnimationTag) -> &TagPayload {
-    &tag.payload
-}
-
-pub fn tag_event_payload(event: &AnimationTagEvent) -> &TagPayload {
-    &event.payload
 }

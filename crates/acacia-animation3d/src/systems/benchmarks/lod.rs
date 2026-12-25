@@ -6,12 +6,13 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::node::{AnimationGraph3D, GraphNode};
-use crate::graph::parameter::ParameterLayout;
 use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
+use acacia_animation_core::engine::{animation_parameters_floats_mut, parameter_layout_float_names_mut};
+use acacia_animation_core::{LoopMode, ParameterLayout};
 
 use super::super::evaluation::{
     AnimationEvalOptions, AnimationEvalTargets, AnimationRuntimeInputs, evaluate_single_entity_with_runtime,
@@ -96,7 +97,7 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton3D, AnimationGraph3D,
         clips.push(super::assets::load(&mut server, AssetId::new(), &clip).id());
     }
     let mut graph = graph(id, clips[0]);
-    graph.parameter_layout.float_names.insert("blend".into(), 0);
+    parameter_layout_float_names_mut(&mut graph.parameter_layout).insert("blend".into(), 0);
     graph.nodes = vec![
         GraphNode::SampleClip {
             clip: clips[0].into(),
@@ -129,7 +130,7 @@ fn characters(skeleton: &Skeleton3D, graph: &AnimationGraph3D, count: usize, lod
             let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
             animator.lod_level = lod;
             animator.speed = 0.5 + index as f32 / count as f32;
-            animator.parameters.floats[0] = index as f32 / count as f32;
+            animation_parameters_floats_mut(&mut animator.parameters)[0] = index as f32 / count as f32;
             Character {
                 animator,
                 scratch: AnimationEntityEvaluationScratch::default(),

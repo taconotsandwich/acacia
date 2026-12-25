@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip_source::AnimationClipSource;
-use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
-    encode_animation_graph_descriptor,
-};
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::encode_animation_graph_descriptor;
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 use crate::motion_matching::features::FeatureWeights;
@@ -12,6 +12,7 @@ use crate::retarget::{
     BonePath, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace, RetargetMapDescriptor,
     RetargetTranslation, UnmappedBonePolicy,
 };
+use acacia_animation_core::AnimationNodeId;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 fn rig(lengths: &[f32]) -> Skeleton3D {

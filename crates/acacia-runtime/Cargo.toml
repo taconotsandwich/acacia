@@ -421,6 +421,7 @@ acacia-physics2d = [
     "dep:acacia-physics2d-ffi",
     "internal-physics",
     "dimension-2d",
+    "acacia-animation-core?/physics",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
     "acacia-particles2d?/physics-2d",
@@ -437,6 +438,7 @@ acacia-physics3d = [
     "dep:acacia-physics3d-ffi",
     "internal-physics",
     "dimension-3d",
+    "acacia-animation-core?/physics",
     "acacia-animation3d?/physics",
     "acacia-animation3d-ffi?/physics3d",
     "acacia-particles3d?/physics-3d",
@@ -454,6 +456,8 @@ acacia-audio = [
 ]
 acacia-animation3d = [
     "acacia-core",
+    "dep:acacia-animation-core",
+    "dep:acacia-animation-ffi",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "dep:acacia-animation3d-ffi",
@@ -635,6 +639,8 @@ acacia-persistence = [
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
+    "dep:acacia-animation-core",
+    "dep:acacia-animation-ffi",
     "dep:acacia-animation2d",
     "dep:acacia-animation2d-ffi",
     "acacia-behavior-animation?/animation2d",
@@ -723,6 +729,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"], optional = true }
 acacia-script-time = { path = "../acacia-script-time", default-features = false, features = ["std", "host-time"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
@@ -745,6 +752,7 @@ acacia-water = { path = "../acacia-water", default-features = false, optional = 
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
+acacia-animation-ffi = { path = "../acacia-animation-ffi", default-features = false, optional = true }
 acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
 acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
 acacia-audio-ffi = { path = "../acacia-audio-ffi", default-features = false, optional = true }

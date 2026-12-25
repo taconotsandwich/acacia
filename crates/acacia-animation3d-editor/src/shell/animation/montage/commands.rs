@@ -3,12 +3,13 @@
 use crate::{
     montage_authoring::{
         AnimationClipSource, BlendParams, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor,
-        MontageInterruption, MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
+        MontageInterruption, MontagePreviewAction, MontageSectionDescriptor, PlaybackStop,
     },
     presentation::montage::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap},
     session::MontageEditing,
 };
+use acacia_animation_core::SlotReplacement;
 use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 use acacia_editor::{

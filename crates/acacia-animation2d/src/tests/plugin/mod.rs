@@ -15,7 +15,8 @@ fn installing_twice_keeps_one_effective_sprite_override() {
 /// An entity whose animator sits on the second of two frames, and that
 /// frame's asset id.
 fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
-    use crate::clip::{PlaybackDirection, SpriteAnimationClip};
+    use crate::clip::SpriteAnimationClip;
+    use acacia_animation_core::PlaybackDirection;
 
     let frames: Vec<Handle<Sprite>> = (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect();
     let second = frames[1].id();

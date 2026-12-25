@@ -523,3 +523,37 @@ fn collection_ffi_types_are_package_guarded() {
         );
     }
 }
+
+#[test]
+fn internal_animation_functions_use_union_package_guard() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_animation_checkpoint_status"
+            package = "internal-animation"
+            returns = "StatusCode"
+            params = [{ name = "id", type = "u64" }]
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_native_methods(&model);
+    let (_, content) = &files[0];
+
+    assert!(
+        content.contains(concat!(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED",
+            " || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D",
+            " || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D\n",
+        )),
+        "{content}"
+    );
+}

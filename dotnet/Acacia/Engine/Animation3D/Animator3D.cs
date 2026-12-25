@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation3D;
 
@@ -28,7 +29,7 @@ public sealed partial class Animator3D : Component3D
     public void Set(AnimationFloat parameter, float value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        AnimationGraph3D.RequireFinite(value, nameof(value));
+        AnimationGuards.RequireFinite(value, nameof(value));
         SetFloatByName(parameter.Name, value);
     }
 
@@ -47,7 +48,7 @@ public sealed partial class Animator3D : Component3D
     public void Set(AnimationVector3 parameter, Vector3 value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        AnimationGraph3D.RequireFinite(value, nameof(value));
+        AnimationGuards.RequireFinite(value, nameof(value));
         SetVector3ByName(parameter.Name, value);
     }
 
@@ -189,7 +190,7 @@ public sealed partial class Animator3D : Component3D
                     "Animation float parameter read failed"
                 );
             }
-            AnimationGraph3D.RequireFinite(result, nameof(GetFloatByName));
+            AnimationGuards.RequireFinite(result, nameof(GetFloatByName));
             return result;
         }
     }
@@ -242,7 +243,7 @@ public sealed partial class Animator3D : Component3D
                 );
             }
             var value = new Vector3(result.X, result.Y, result.Z);
-            AnimationGraph3D.RequireFinite(value, nameof(GetVector3ByName));
+            AnimationGuards.RequireFinite(value, nameof(GetVector3ByName));
             return value;
         }
     }
@@ -262,13 +263,13 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_animator3d_get_speed(Entity, (nint)(&result)),
                     "Animation speed read failed"
                 );
-                AnimationGraph3D.RequireFinite(result, nameof(Speed));
+                AnimationGuards.RequireFinite(result, nameof(Speed));
                 return result;
             }
         }
         set
         {
-            AnimationGraph3D.RequireFinite(value, nameof(value));
+            AnimationGuards.RequireFinite(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_animator3d_set_speed(Entity, value), "Animation speed write failed");
         }
     }
@@ -316,7 +317,7 @@ public sealed partial class Animator3D : Component3D
                     "Root motion delta read failed"
                 );
                 var value = new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
-                AnimationGraph3D.RequireFinite(value, nameof(DeltaPosition));
+                AnimationGuards.RequireFinite(value, nameof(DeltaPosition));
                 return value;
             }
         }

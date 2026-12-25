@@ -60,7 +60,13 @@ fn compiling_keeps_everything_the_runtime_reads() {
     assert_eq!((intro.clip_start, intro.clip_end, intro.speed), (0.25, 0.75, 2.0));
     assert_eq!(intro.next_section.as_deref(), Some("Loop"));
     assert_eq!(intro.tags[0].name, "mark");
-    assert_eq!((intro.tags[0].start_time, intro.tags[0].end_time), (0.5, 0.5));
+    assert_eq!(
+        (
+            acacia_animation_core::engine::animation_tag_start_time(&intro.tags[0]),
+            acacia_animation_core::engine::animation_tag_end_time(&intro.tags[0]),
+        ),
+        (0.5, 0.5),
+    );
 }
 
 #[test]

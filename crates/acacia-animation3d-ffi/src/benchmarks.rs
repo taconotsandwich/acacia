@@ -1,4 +1,5 @@
-use acacia_animation3d::{ParameterLayout, engine};
+use acacia_animation_core::ParameterLayout;
+use acacia_animation3d::engine;
 use acacia_core::AssetId;
 #[cfg(test)]
 use acacia_core::Entity;

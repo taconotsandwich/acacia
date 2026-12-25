@@ -34,24 +34,6 @@ impl Default for RootMotionDelta {
 }
 
 // ---------------------------------------------------------------------------
-// RootMotionMode
-// ---------------------------------------------------------------------------
-
-/// How root motion is applied to the entity.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RootMotionMode {
-    /// Root motion is discarded.
-    #[default]
-    None,
-    /// Root motion is applied directly to `Transform3D`.
-    Transform,
-    /// Root motion is converted to rigidbody velocity via the physics system.
-    Physics,
-    /// Root motion is exposed to C# game scripts; the game code handles it.
-    Script,
-}
-
-// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 

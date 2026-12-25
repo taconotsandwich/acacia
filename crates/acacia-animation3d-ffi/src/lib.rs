@@ -1,5 +1,7 @@
 use crate::ffi_types::FfiRootMotionDelta;
-use crate::ffi_types::FfiRootMotionMode;
+use acacia_animation_core::{AnimationUpdateMode, RootMotionMode};
+use acacia_animation_ffi::conversions::{root_motion_mode_from_ffi, root_motion_mode_to_ffi};
+use acacia_animation_ffi::ffi_types::FfiRootMotionMode;
 use acacia_animation3d::{Animator3D, engine};
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::FfiEntity;
@@ -54,10 +56,7 @@ macro_rules! with_animator_mut {
 
 pub(crate) mod checkpoints;
 mod parameters;
-pub use checkpoints::{
-    acacia_animation_checkpoint_release, acacia_animation_checkpoint_restore, acacia_animation_checkpoint_status,
-    acacia_animator3d_capture_checkpoint,
-};
+pub use checkpoints::acacia_animator3d_capture_checkpoint;
 pub(crate) mod runtime;
 pub use parameters::{
     acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int, acacia_animator3d_get_vec3,
@@ -138,8 +137,8 @@ pub extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: Out<
         ) {
             Ok(animator) => {
                 out.write(match animator.update_mode() {
-                    acacia_animation3d::AnimationUpdateMode::Frame => 0,
-                    acacia_animation3d::AnimationUpdateMode::Fixed => 1,
+                    AnimationUpdateMode::Frame => 0,
+                    AnimationUpdateMode::Fixed => 1,
                 });
                 StatusCode::Ok
             }
@@ -157,14 +156,14 @@ pub extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: Out<
 pub unsafe extern "C" fn acacia_animator3d_set_update_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let mode = match mode {
-            0 => acacia_animation3d::AnimationUpdateMode::Frame,
-            1 => acacia_animation3d::AnimationUpdateMode::Fixed,
+            0 => AnimationUpdateMode::Frame,
+            1 => AnimationUpdateMode::Fixed,
             _ => {
                 set_last_error("animation update mode must be frame (0) or fixed (1)");
                 return StatusCode::InvalidArgument;
             }
         };
-        write_component::<Animator3D, acacia_animation3d::AnimationUpdateMode, &'static str>(
+        write_component::<Animator3D, AnimationUpdateMode, &'static str>(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
@@ -244,7 +243,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out:
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                out.write(crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode()).0);
+                out.write(root_motion_mode_to_ffi(animator.root_motion_mode()).0);
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -257,8 +256,8 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_root_motion_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let rm_mode = crate::conversions::root_motion_mode_from_ffi(FfiRootMotionMode(mode));
-        write_component::<Animator3D, acacia_animation3d::root_motion::RootMotionMode, &'static str>(
+        let rm_mode = root_motion_mode_from_ffi(FfiRootMotionMode(mode));
+        write_component::<Animator3D, RootMotionMode, &'static str>(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
@@ -416,9 +415,6 @@ acacia_scripting_core::domain_ffi_exports! {
         #[cfg(feature = "rendering3d")]
         acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
         acacia_animator3d_capture_checkpoint,
-        acacia_animation_checkpoint_status,
-        acacia_animation_checkpoint_restore,
-        acacia_animation_checkpoint_release,
         acacia_animator3d_set_graph,
         acacia_animator3d_graph,
         acacia_animator3d_get_speed,

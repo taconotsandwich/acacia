@@ -4,12 +4,12 @@ The 2D sprite animation domain: the `SpriteAnimationClip` asset and its
 loader, the `SpriteAnimator` playback component and its tick, the plugin that
 registers them, and the inspection readings of sprite playbacks.
 
-Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
+Package: `acacia-animation2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the clip, its stored form `StoredSpriteAnimationClip`, and the
-  playback helpers that define frame traversal for every reader.
+- Owns `SpriteAnimationClip` and its stored form `StoredSpriteAnimationClip`,
+  delegating frame-offset traversal and timing to `acacia-animation-core`.
 - Owns `SpriteAnimator` playback: direct and owned plays, results in the
   shared `acacia_core::playback` table, finish events. With
   `native-scripts`, the Rust script calls `of`, `play`, `play_owned`,
@@ -24,7 +24,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
+| `clip` | `SpriteAnimationClip` and `StoredSpriteAnimationClip`; built without `render` |
 | `animator` | `SpriteAnimator` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_sprite_animator_effective_sprite` under `SPRITE_ANIMATOR_OVERRIDE_ID`; `register_sprite_animator_descriptor` |
@@ -39,8 +39,6 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   per frame plus the traversal end), repeat count and direction.
 - `SpriteAnimator`: the clip handle, playhead, speed, clock domain and the
   `PlaybackTable` of owned plays. `current_sprite` is what gets drawn.
-- `ClipPlaybackCursor`: the mutable view over playback fields that both
-  `SpriteAnimator` and `acacia-tilemap`'s tile animation advance.
 - `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D` and
   `SkeletonClipper2D`: static 2D bone/slot/constraint rig, skin tables,
   `SlotTable` custom skins, rest/world bone evaluation, IK/transform/`Spline2D`
@@ -62,10 +60,10 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 1. The renderer's authored sprite is never written, so editors and
    scripts always read the authored frame.
-2. The `clip` helpers are the one definition of directional traversal:
-   the animator, the loader's validation and tile animation all use them,
-   so a clip samples the same wherever it is read. Ping-pong repeats
-   alternate direction and do not replay the turning frame.
+2. `SpriteAnimator` and `SpriteAnimationClipLoader` use
+   `acacia-animation-core`'s frame-offset traversal helpers, so a clip
+   samples identically wherever it is read. Ping-pong repeats alternate
+   direction and do not replay the turning frame.
 3. Indefinite playback wraps to its shortest cycle so float precision
    stays bounded; finite playback stops after exactly `repeat_count`
    traversals and pulses `just_finished` for one tick.
@@ -95,21 +93,20 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-binary`, `acacia-loader`, `acacia-node`,
-  `acacia-render2d`, `acacia-spline`, `earcutr`; `render` adds `acacia-ecs`,
-  `acacia-events`, `acacia-app`, `acacia-inspection`; `native-scripts` adds
-  `acacia-script-host` for `ScriptCtx`.
-- Dependents: `acacia`, `acacia-runtime`, `acacia-tilemap`,
-  `acacia-animation2d-ffi`, `acacia-animation2d-import`,
-  `acacia-animation2d-editor`, `acacia-animation3d-editor`,
-  `acacia-animation3d-ffi`, `acacia-rendering2d-editor`, `acacia-build`,
-  `acacia-editor-manifest`.
+- `acacia-animation-core`, `acacia-core`, `acacia-binary`, `acacia-loader`,
+  `acacia-node`, `acacia-render2d`, `acacia-spline`, `earcutr`; `render` adds
+  `acacia-ecs`, `acacia-events`, `acacia-app`, `acacia-inspection`;
+  `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
+- Dependents: `acacia`, `acacia-runtime`, `acacia-animation2d-ffi`,
+  `acacia-animation2d-import`, `acacia-animation2d-editor`,
+  `acacia-animation3d-editor`, `acacia-animation3d-ffi`,
+  `acacia-rendering2d-editor`, `acacia-build`, `acacia-editor-manifest`.
 
 ## Features
 
 - `render` (default): everything beyond `clip`.
 - `asset-data`: clip data only, with `acacia-render2d/asset-data`; used by
-  `acacia-animation2d-import` and `acacia-tilemap`.
+  `acacia-animation2d-import`.
 - `authoring`: authoring support in `acacia-binary`, `acacia-node` and
   `acacia-render2d`; turned on by `acacia-build`.
 - `native-scripts`: `render` and the `SpriteAnimator` script calls; the `script`

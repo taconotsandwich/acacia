@@ -1,8 +1,12 @@
 use super::*;
-use crate::components::parameter_overrides;
 use crate::graph::node::GraphNode;
 use crate::montage::MontagePhase;
 use crate::pose::PoseBuffer;
+use acacia_animation_core::engine::{
+    animation_parameters_bools, animation_parameters_floats, animation_parameters_ints, animation_parameters_triggers,
+    animation_parameters_vec3s, overrides_are_valid, parameter_layout_bool_count, parameter_layout_float_count,
+    parameter_layout_int_count, parameter_layout_trigger_count, parameter_layout_vec3_count,
+};
 use acacia_core::__private::playback::handle_value;
 use acacia_core::playback::PlaybackHandle;
 
@@ -28,16 +32,18 @@ pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph3D) -> Resul
     require(state.speed.is_finite(), "non-finite playback speed")?;
     let params = &state.parameters;
     let layout = &graph.parameter_layout;
+    let floats = animation_parameters_floats(params);
+    let vec3s = animation_parameters_vec3s(params);
     require(
-        params.floats.len() == layout.float_count() as usize
-            && params.bools.len() == layout.bool_count() as usize
-            && params.ints.len() == layout.int_count() as usize
-            && params.triggers.len() == layout.trigger_count() as usize
-            && params.vec3s.len() == layout.vec3_count() as usize,
+        floats.len() == parameter_layout_float_count(layout) as usize
+            && animation_parameters_bools(params).len() == parameter_layout_bool_count(layout) as usize
+            && animation_parameters_ints(params).len() == parameter_layout_int_count(layout) as usize
+            && animation_parameters_triggers(params).len() == parameter_layout_trigger_count(layout) as usize
+            && vec3s.len() == parameter_layout_vec3_count(layout) as usize,
         "parameter layout mismatch",
     )?;
     require(
-        params.floats.iter().all(|v| v.is_finite()) && params.vec3s.iter().all(|v| v.is_finite()),
+        floats.iter().all(|v| v.is_finite()) && vec3s.iter().all(|v| v.is_finite()),
         "non-finite animation parameter",
     )?;
     require(state.playbacks.is_valid(), "invalid playback table")?;
@@ -67,7 +73,7 @@ pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph3D) -> Resul
         validate_montage(&outgoing.instance, state, &mut handles)?;
     }
     require(
-        parameter_overrides::is_valid(&state.parameter_overrides),
+        overrides_are_valid(&state.parameter_overrides),
         "invalid parameter override",
     )?;
     validate_blob(&state.state, graph)?;

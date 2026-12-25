@@ -91,10 +91,20 @@ pub mod mathematics {
     pub use uuid::Uuid;
 }
 
-/// `Acacia.Engine.Animation`: the playback handles the 2D and 3D animation
-/// packages share.
+/// `Acacia.Engine.Animation`: the playback handles, graph parameter and slot
+/// handles, tag events, checkpoints, bone masks, root motion and ragdoll types
+/// the 2D and 3D animation packages share.
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 pub mod animation {
+    pub use acacia_animation_core::script::{
+        AnimationBool, AnimationCheckpoint, AnimationCheckpointError, AnimationFade, AnimationFloat, AnimationInt,
+        AnimationLodMode, AnimationNodeId, AnimationParameterId, AnimationRestart, AnimationSeekEvents, AnimationSlot,
+        AnimationSlotId, AnimationState, AnimationSync, AnimationTag, AnimationTagEvent, AnimationTrigger,
+        AnimationUpdateMode, BoneIndex, BoneMask, GraphInstanceError, MontageSection, MontageSectionError,
+        ParameterLayout, RagdollPhase, RootMotionMode, SlotReplacement, TagEventType,
+    };
+    #[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
+    pub use acacia_animation_core::script::{RagdollState, RagdollTransitionError};
     pub use acacia_core::script::{
         PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop,
     };

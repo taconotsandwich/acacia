@@ -11,7 +11,7 @@ use crate::morph::MorphWeights;
 #[cfg(feature = "runtime-render")]
 use crate::morph::{MorphTargetData, parse_scoped_morph_target_name};
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationUpdateMode;
 
 use super::evaluation::{
     AnimationControllerItem, AnimationControllerOutputCache, AnimationControllerSnapshot,

@@ -1,6 +1,7 @@
 #nullable enable
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation3D;
@@ -69,7 +70,7 @@ internal static class AnimationGraphBinary
         {
             case AnimationParameterKind.Float:
                 if (parameter.DefaultValue is float defaultFloat)
-                    AnimationGraph3D.RequireFinite(defaultFloat, nameof(parameter));
+                    AnimationGuards.RequireFinite(defaultFloat, nameof(parameter));
                 writer.Write(parameter.DefaultValue is float f ? f : 0f);
                 break;
             case AnimationParameterKind.Bool:
@@ -82,7 +83,7 @@ internal static class AnimationGraphBinary
                 break;
             case AnimationParameterKind.Vector3:
                 if (parameter.DefaultValue is Vector3 defaultVector)
-                    AnimationGraph3D.RequireFinite(defaultVector, nameof(parameter));
+                    AnimationGuards.RequireFinite(defaultVector, nameof(parameter));
                 WriteVector3(writer, parameter.DefaultValue is Vector3 v ? v : default);
                 break;
             default:
@@ -120,7 +121,7 @@ internal static class AnimationGraphBinary
                 writer.Write((uint)blendSpace.Entries.Count);
                 foreach (var entry in blendSpace.Entries)
                 {
-                    AnimationGraph3D.RequireFinite(entry.Position, nameof(blendSpace));
+                    AnimationGuards.RequireFinite(entry.Position, nameof(blendSpace));
                     writer.Write(entry.Position);
                     WriteClipSource(writer, entry.Clip);
                 }
@@ -134,7 +135,7 @@ internal static class AnimationGraphBinary
                 writer.Write((uint)blendSpace.Entries.Count);
                 foreach (var entry in blendSpace.Entries)
                 {
-                    AnimationGraph3D.RequireFinite(entry.Position, nameof(blendSpace));
+                    AnimationGuards.RequireFinite(entry.Position, nameof(blendSpace));
                     writer.Write(entry.Position.X);
                     writer.Write(entry.Position.Y);
                     WriteClipSource(writer, entry.Clip);
@@ -182,7 +183,7 @@ internal static class AnimationGraphBinary
             case AnimationInertializeNodeDescriptor inertialize:
                 RequireNodeId(inertialize.Input, nameof(inertialize));
                 writer.Write(inertialize.Input.Value);
-                AnimationGraph3D.RequireNonNegative(inertialize.Duration, nameof(inertialize));
+                AnimationGuards.RequireNonNegative(inertialize.Duration, nameof(inertialize));
                 writer.Write(inertialize.Duration);
                 break;
             case AnimationIKTwoBoneNodeDescriptor ik:
@@ -215,8 +216,8 @@ internal static class AnimationGraphBinary
                 EnumGuards.ThrowIfUndefined(ik.Solver, nameof(ik));
                 if (ik.MaxIterations == 0)
                     throw new InvalidOperationException("IKChain max iterations must be greater than zero.");
-                AnimationGraph3D.RequireNonNegative(ik.ConvergenceThreshold, nameof(ik));
-                AnimationGraph3D.RequireWeight(ik.SoftReach, nameof(ik));
+                AnimationGuards.RequireNonNegative(ik.ConvergenceThreshold, nameof(ik));
+                AnimationGuards.RequireWeight(ik.SoftReach, nameof(ik));
                 writer.Write((byte)ik.Solver);
                 writer.Write(ik.MaxIterations);
                 writer.Write(ik.ConvergenceThreshold);
@@ -238,12 +239,12 @@ internal static class AnimationGraphBinary
                 writer.Write((uint)lookAt.ChainWeights.Count);
                 foreach (var weight in lookAt.ChainWeights)
                 {
-                    AnimationGraph3D.RequireWeight(weight, nameof(lookAt));
+                    AnimationGuards.RequireWeight(weight, nameof(lookAt));
                     writer.Write(weight);
                 }
-                AnimationGraph3D.RequireNonNegative(lookAt.ClampHorizontal, nameof(lookAt));
-                AnimationGraph3D.RequireNonNegative(lookAt.ClampVertical, nameof(lookAt));
-                AnimationGraph3D.RequireNonNegative(lookAt.Speed, nameof(lookAt));
+                AnimationGuards.RequireNonNegative(lookAt.ClampHorizontal, nameof(lookAt));
+                AnimationGuards.RequireNonNegative(lookAt.ClampVertical, nameof(lookAt));
+                AnimationGuards.RequireNonNegative(lookAt.Speed, nameof(lookAt));
                 writer.Write(lookAt.Target.Value);
                 writer.Write(lookAt.ClampHorizontal);
                 writer.Write(lookAt.ClampVertical);
@@ -258,11 +259,11 @@ internal static class AnimationGraphBinary
                 WriteBoneChain(writer, foot.LeftIKChain);
                 WriteBoneChain(writer, foot.RightIKChain);
                 writer.Write(foot.Hip.Value);
-                AnimationGraph3D.RequireNonNegative(foot.Settings.RaycastHeight, nameof(foot));
-                AnimationGraph3D.RequireNonNegative(foot.Settings.RaycastDistance, nameof(foot));
-                AnimationGraph3D.RequireFinite(foot.Settings.FootOffset, nameof(foot));
-                AnimationGraph3D.RequireNonNegative(foot.Settings.HipAdjustmentSpeed, nameof(foot));
-                AnimationGraph3D.RequireNonNegative(foot.Settings.MaxCorrection, nameof(foot));
+                AnimationGuards.RequireNonNegative(foot.Settings.RaycastHeight, nameof(foot));
+                AnimationGuards.RequireNonNegative(foot.Settings.RaycastDistance, nameof(foot));
+                AnimationGuards.RequireFinite(foot.Settings.FootOffset, nameof(foot));
+                AnimationGuards.RequireNonNegative(foot.Settings.HipAdjustmentSpeed, nameof(foot));
+                AnimationGuards.RequireNonNegative(foot.Settings.MaxCorrection, nameof(foot));
                 writer.Write(foot.Settings.RaycastHeight);
                 writer.Write(foot.Settings.RaycastDistance);
                 writer.Write(foot.Settings.FootOffset);
@@ -281,9 +282,9 @@ internal static class AnimationGraphBinary
                     ArgumentNullException.ThrowIfNull(effector);
                     RequireParameterId(effector.TargetPosition, nameof(fbik));
                     RequireParameterId(effector.TargetRotation, nameof(fbik));
-                    AnimationGraph3D.RequireWeight(effector.PositionAlpha, nameof(fbik));
-                    AnimationGraph3D.RequireWeight(effector.RotationAlpha, nameof(fbik));
-                    AnimationGraph3D.RequireWeight(effector.Strength, nameof(fbik));
+                    AnimationGuards.RequireWeight(effector.PositionAlpha, nameof(fbik));
+                    AnimationGuards.RequireWeight(effector.RotationAlpha, nameof(fbik));
+                    AnimationGuards.RequireWeight(effector.Strength, nameof(fbik));
                     if (effector.ChainDepth == 0)
                         throw new InvalidOperationException("FullBodyIK chain depth must be greater than zero.");
                     writer.Write(effector.Bone.Value);
@@ -298,9 +299,9 @@ internal static class AnimationGraphBinary
                 foreach (var setting in fbik.BoneSettings)
                 {
                     ArgumentNullException.ThrowIfNull(setting);
-                    AnimationGraph3D.RequireNonNegative(setting.RotationStiffness, nameof(fbik));
-                    AnimationGraph3D.RequireNonNegative(setting.PositionStiffness, nameof(fbik));
-                    AnimationGraph3D.RequireFinite(setting.PreferredAngles, nameof(fbik));
+                    AnimationGuards.RequireNonNegative(setting.RotationStiffness, nameof(fbik));
+                    AnimationGuards.RequireNonNegative(setting.PositionStiffness, nameof(fbik));
+                    AnimationGuards.RequireFinite(setting.PreferredAngles, nameof(fbik));
                     AnimationGraph3D.RequireAxisLimit(setting.XLimit, nameof(fbik));
                     AnimationGraph3D.RequireAxisLimit(setting.YLimit, nameof(fbik));
                     AnimationGraph3D.RequireAxisLimit(setting.ZLimit, nameof(fbik));
@@ -315,9 +316,9 @@ internal static class AnimationGraphBinary
                 }
                 if (fbik.Solver.Iterations == 0)
                     throw new InvalidOperationException("FullBodyIK iterations must be greater than zero.");
-                AnimationGraph3D.RequireNonNegative(fbik.Solver.MassMultiplier, nameof(fbik));
-                AnimationGraph3D.RequireNonNegative(fbik.Solver.MaxAngle, nameof(fbik));
-                AnimationGraph3D.RequireNonNegative(fbik.Solver.OverRelaxation, nameof(fbik));
+                AnimationGuards.RequireNonNegative(fbik.Solver.MassMultiplier, nameof(fbik));
+                AnimationGuards.RequireNonNegative(fbik.Solver.MaxAngle, nameof(fbik));
+                AnimationGuards.RequireNonNegative(fbik.Solver.OverRelaxation, nameof(fbik));
                 EnumGuards.ThrowIfUndefined(fbik.Solver.RootBehavior, nameof(fbik));
                 writer.Write(fbik.Solver.Iterations);
                 writer.Write(fbik.Solver.MassMultiplier);
@@ -329,13 +330,13 @@ internal static class AnimationGraphBinary
             case AnimationMotionMatchNodeDescriptor motionMatch:
                 if (motionMatch.Database.IsEmpty)
                     throw new InvalidOperationException("MotionMatch database reference must not be empty.");
-                AnimationGraph3D.RequireNonNegative(motionMatch.PoseWeight, nameof(motionMatch));
-                AnimationGraph3D.RequireNonNegative(motionMatch.TrajectoryWeight, nameof(motionMatch));
+                AnimationGuards.RequireNonNegative(motionMatch.PoseWeight, nameof(motionMatch));
+                AnimationGuards.RequireNonNegative(motionMatch.TrajectoryWeight, nameof(motionMatch));
                 if (motionMatch.QueryRate == 0)
                     throw new InvalidOperationException("MotionMatch query rate must be greater than zero.");
-                AnimationGraph3D.RequireNonNegative(motionMatch.InertializeDuration, nameof(motionMatch));
-                AnimationGraph3D.RequireNonNegative(motionMatch.ChangeThreshold, nameof(motionMatch));
-                AnimationGraph3D.RequirePositive(motionMatch.SteeringHalfLife, nameof(motionMatch));
+                AnimationGuards.RequireNonNegative(motionMatch.InertializeDuration, nameof(motionMatch));
+                AnimationGuards.RequireNonNegative(motionMatch.ChangeThreshold, nameof(motionMatch));
+                AnimationGuards.RequirePositive(motionMatch.SteeringHalfLife, nameof(motionMatch));
                 WriteAsset(writer, motionMatch.Database.Id);
                 writer.Write(motionMatch.PoseWeight);
                 writer.Write(motionMatch.TrajectoryWeight);
@@ -423,7 +424,7 @@ internal static class AnimationGraphBinary
         writer.Write((byte)(mask == null ? 0 : 1));
         if (mask == null)
             return;
-        AnimationGraph3D.RequireBoneMask(mask, nameof(mask));
+        AnimationGuards.RequireBoneMask(mask, nameof(mask));
         writer.Write((uint)mask.Weights.Count);
         foreach (var weight in mask.Weights)
             writer.Write(weight);

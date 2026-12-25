@@ -37,8 +37,6 @@ pub mod inertialization;
 #[cfg(feature = "runtime")]
 pub mod inspection;
 #[cfg(feature = "runtime")]
-pub mod lod_mode;
-#[cfg(feature = "runtime")]
 pub mod montage;
 #[cfg(feature = "runtime")]
 pub mod morph;
@@ -63,13 +61,7 @@ pub mod socket;
 #[cfg(feature = "runtime")]
 mod state_codec;
 #[cfg(feature = "runtime")]
-pub mod sync;
-#[cfg(feature = "runtime")]
 pub mod systems;
-#[cfg(feature = "runtime")]
-pub mod tags;
-#[cfg(feature = "runtime")]
-pub mod update_mode;
 
 #[cfg(feature = "runtime")]
 pub mod graph;
@@ -78,10 +70,9 @@ pub mod motion_matching;
 #[cfg(feature = "runtime")]
 pub mod node_descriptors;
 
-// Re-exports (only types that exist so far; expanded as batches complete)
 #[cfg(feature = "runtime")]
 pub use clip::{
-    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks, LoopMode,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks,
     RootMotionErrorBounds, TransformErrorBounds,
 };
 #[cfg(feature = "runtime")]
@@ -90,9 +81,7 @@ pub use clip_source::{
     LoadedClipSource,
 };
 #[cfg(feature = "runtime")]
-pub use components::{
-    AnimationStateError, Animator3D, AnimatorState, GraphInstanceError, SkinRef, TransformAnimationTarget3D,
-};
+pub use components::{AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D};
 #[cfg(feature = "runtime")]
 pub use debug::{
     AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug, MotionQueryDebug,
@@ -101,11 +90,7 @@ pub use debug::{
 #[cfg(feature = "runtime")]
 pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
 #[cfg(feature = "runtime")]
-pub use graph::parameter::{AnimationParameters, ParameterLayout};
-#[cfg(feature = "runtime")]
-pub use lod_mode::AnimationLodMode;
-#[cfg(feature = "runtime")]
-pub use montage::{MontagePlayOptions, MontageSectionError, SlotReplacement};
+pub use montage::MontagePlayOptions;
 #[cfg(feature = "runtime")]
 pub use morph::{
     MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights, ScriptedMorphWeights,
@@ -114,7 +99,7 @@ pub use morph::{
 #[cfg(feature = "runtime-render")]
 pub use plugin::AnimationPlugin3D;
 #[cfg(feature = "runtime")]
-pub use pose::{BoneMask, PoseArena, PoseBuffer};
+pub use pose::{PoseArena, PoseBuffer};
 #[cfg(feature = "runtime")]
 pub use retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetGoal, RetargetGoalSpace,
@@ -128,7 +113,3 @@ pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton3D};
 pub use skinning::{Skin3D, Skin3DLoader, SkinningData};
 #[cfg(feature = "runtime")]
 pub use systems::cadence::AnimationEvaluationCadence;
-#[cfg(feature = "runtime")]
-pub use tags::{AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
-#[cfg(feature = "runtime")]
-pub use update_mode::AnimationUpdateMode;

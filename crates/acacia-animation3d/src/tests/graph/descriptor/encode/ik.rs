@@ -3,9 +3,11 @@
 //! checked-in fixture byte for byte.
 
 use super::*;
+use crate::graph::descriptor::DescriptorCompileError;
+use crate::graph::descriptor::compile_descriptor;
 use crate::graph::descriptor::decode::AnimationGraphDecodeError;
-use crate::graph::descriptor::{AnimationParameterKind, DescriptorCompileError, compile_descriptor};
 use crate::graph::node::{FullBodyIKRootBehavior, GraphNode};
+use acacia_animation_core::AnimationParameterKind;
 
 const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-ik.bin");
 

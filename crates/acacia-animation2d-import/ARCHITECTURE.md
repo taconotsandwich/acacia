@@ -10,9 +10,10 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 - Owns the `acacia.animation2d.spriteanimationclip` importer: parse,
   validate, declare the frame sprites as references, encode, write.
-- Holds no clip format or timing rules of its own: the stored type and
-  the playback helpers come from `acacia-animation2d`, the encoding from
-  `encode_stored` in `acacia-import-support`.
+- Holds no clip format or timing rules of its own: the stored type comes
+  from `acacia-animation2d`, the direction and playback helpers from
+  `acacia-animation-core`, and the encoding from `encode_stored` in
+  `acacia-import-support`.
 
 ## Layout
 
@@ -40,8 +41,9 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-animation2d` (`asset-data`), `acacia-import-core`,
-  `acacia-import-support` (`sprite`), `acacia-asset`, `acacia-core`.
+- `acacia-animation-core`, `acacia-animation2d` (`asset-data`),
+  `acacia-import-core`, `acacia-import-support` (`sprite`), `acacia-asset`,
+  `acacia-core`.
 - Dependent: `acacia-import`, behind its `acacia-animation2d` feature.
 
 ## Testing

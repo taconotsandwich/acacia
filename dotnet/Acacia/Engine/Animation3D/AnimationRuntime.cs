@@ -1,4 +1,6 @@
 #nullable enable
+using Acacia.Engine.Animation;
+
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>Settings for the engine's animation runtime, shared by its animators.</summary>
@@ -59,11 +61,5 @@ internal static class AnimationRuntime
             Check(NativeMethods.acacia_animation_set_cadence((nint)pointer, frameIntervals.Length));
     }
 
-    internal static void Check(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Animation runtime operation failed ({status})")
-            );
-    }
+    internal static void Check(StatusCode status) => AnimationGuards.CheckStatus(status);
 }

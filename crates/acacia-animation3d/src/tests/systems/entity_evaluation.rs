@@ -123,7 +123,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
         });
     let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("blend".to_string(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("blend".to_string(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -154,7 +154,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
         state_metadata: Vec::new(),
     };
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    animator.parameters.floats[0] = 0.25;
+    acacia_animation_core::engine::animation_parameters_floats_mut(&mut animator.parameters)[0] = 0.25;
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -268,12 +268,12 @@ fn test_evaluate_single_entity_updates_animation_tags_from_sampled_clips() {
     let skeleton = make_test_skeleton(1);
     let clip_id = AssetId::new();
     let mut clip = make_translation_clip(AssetId::NIL, 4.0);
-    clip.tags.push(AnimationTag {
-        name: "attack".to_string(),
-        start_time: 0.25,
-        end_time: 0.75,
-        payload: TagPayload::None,
-    });
+    clip.tags.push(acacia_animation_core::engine::animation_tag_new(
+        "attack".to_string(),
+        0.25,
+        0.75,
+        TagPayload::None,
+    ));
     let server = server_with_clips(&[(clip_id, clip)]);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
@@ -359,15 +359,15 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
                 CurveInterpolation::Linear,
             ),
         });
-    montage_clip.tags.push(AnimationTag {
-        name: "attack".to_string(),
-        start_time: 0.25,
-        end_time: 0.75,
-        payload: TagPayload::None,
-    });
+    montage_clip.tags.push(acacia_animation_core::engine::animation_tag_new(
+        "attack".to_string(),
+        0.25,
+        0.75,
+        TagPayload::None,
+    ));
     let montage = Montage3D {
         slot: "UpperBody".to_string(),
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "Attack".to_string(),
             clip: (montage_clip_id).into(),
             clip_start: 0.0,
@@ -448,7 +448,8 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
-    use crate::montage::{MontagePlayOptions, SlotReplacement};
+    use acacia_animation_core::SlotReplacement;
+    use crate::montage::MontagePlayOptions;
     let options = MontagePlayOptions::new(SlotReplacement::BlendOut);
     animator.play_loaded_montage(&montage, montage_id, options);
     let mut pose_output = PoseOutput::new(1);

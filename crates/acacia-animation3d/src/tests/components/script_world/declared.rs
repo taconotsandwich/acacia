@@ -11,13 +11,15 @@ use acacia_script_rs::script::{ScriptCtx, Update, script};
 use glam::{Quat, Vec3};
 
 use super::{animator, two_bone_skeleton};
-use crate::components::{GraphInstanceError, SkeletonRef};
+use crate::components::SkeletonRef;
 use crate::graph::descriptor::AnimationGraph3DLoader;
 use crate::graph::node::AnimationGraph3D;
 use crate::root_motion::RootMotionDelta;
-use crate::script::{AnimationCheckpointError, Animator3D, BoneIndex};
+use crate::script::Animator3D;
 use crate::skeleton::Skeleton3DLoader;
-use crate::systems::AnimationCheckpoints;
+use acacia_animation_core::AnimationCheckpoints;
+use acacia_animation_core::GraphInstanceError;
+use acacia_animation_core::{AnimationCheckpointError, BoneIndex};
 
 /// A checkpoint queued, the root motion, and the bone count and a bone index.
 type AnimatorRead = (
@@ -206,9 +208,9 @@ mod ragdoll {
     use acacia_script_rs::script::{ScriptCtx, Update, script};
 
     use super::skeleton_scene;
-    use crate::ragdoll::{RagdollPhase, RagdollState, RagdollTransitionError};
     use crate::script::Animator3D;
-    use crate::update_mode::AnimationUpdateMode;
+    use acacia_animation_core::AnimationUpdateMode;
+    use acacia_animation_core::{RagdollPhase, RagdollState, RagdollTransitionError};
 
     /// Enters its node's ragdoll and reads the state it is in, declaring
     /// `Animator3D` writable.

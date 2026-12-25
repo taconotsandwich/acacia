@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use acacia_animation_core::engine::{animation_tag_end_time, animation_tag_start_time};
 use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
@@ -174,11 +175,13 @@ fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip3D, time: f32
             None => continue,
         };
 
-        let is_point = (tag.start_time - tag.end_time).abs() < f32::EPSILON;
+        let start_time = animation_tag_start_time(tag);
+        let end_time = animation_tag_end_time(tag);
+        let is_point = (start_time - end_time).abs() < f32::EPSILON;
         let active = if is_point {
-            (time - tag.start_time).abs() <= sample_dt * 0.5
+            (time - start_time).abs() <= sample_dt * 0.5
         } else {
-            tag.start_time <= time && time < tag.end_time
+            start_time <= time && time < end_time
         };
         if active {
             mask |= 1u64 << index;

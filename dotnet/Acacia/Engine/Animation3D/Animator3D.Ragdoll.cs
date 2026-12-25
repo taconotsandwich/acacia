@@ -1,6 +1,8 @@
 #nullable enable
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 
+using Acacia.Engine.Animation;
+
 namespace Acacia.Engine.Animation3D;
 
 public sealed partial class Animator3D
@@ -33,14 +35,14 @@ public sealed partial class Animator3D
             );
             var value = (RagdollPhase)phase;
             EnumGuards.ThrowIfUndefined(value, nameof(RagdollPhase));
-            AnimationGraph3D.RequireFinite(weight, nameof(RagdollState.Weight));
+            AnimationGuards.RequireFinite(weight, nameof(RagdollState.Weight));
             return new RagdollState(value, weight, ReadBoolByte(ownsRootMotion, nameof(RagdollState.OwnsRootMotion)));
         }
     }
 
     private void TransitionRagdoll(bool simulate, float blendSeconds)
     {
-        AnimationGraph3D.RequireFinite(blendSeconds, nameof(blendSeconds));
+        AnimationGuards.RequireFinite(blendSeconds, nameof(blendSeconds));
         if (blendSeconds < 0f)
             throw new ArgumentOutOfRangeException(nameof(blendSeconds));
         ThrowIfFailed(

@@ -2,9 +2,10 @@ use acacia_core::{AssetId, AssetState};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{PlaybackDirection, StoredSpriteAnimationClip};
+use crate::clip::StoredSpriteAnimationClip;
 use crate::engine::{clip_frames, clip_handle, clip_new};
 use crate::{SpriteAnimationClip, SpriteAnimationClipLoader};
+use acacia_animation_core::PlaybackDirection;
 
 #[test]
 fn clip_handle_shares_the_handle_the_server_holds_for_the_clip() {

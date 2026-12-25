@@ -1,7 +1,7 @@
 use crate::components::PoseOutput;
 use crate::morph::MorphWeights;
 use crate::skeleton::BoneTransform;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationUpdateMode;
 
 /// Presentation-only history. No graph cursor, event or gameplay state lives here.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]

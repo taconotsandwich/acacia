@@ -13,9 +13,10 @@ impl Drop for Context {
 #[test]
 fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     crate::register();
+    use acacia_animation_core::ParameterLayout;
     use acacia_animation3d::components::{PoseOutput, SkeletonRef};
     use acacia_animation3d::graph::node::GraphNode;
-    use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, SkinningData, engine};
+    use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, SkinningData, engine};
     use acacia_app::{App, MinimalPlugins};
     use acacia_core::AssetId;
     use acacia_loader::Handle;
@@ -215,7 +216,7 @@ fn diagnostics_are_opt_in_and_validate_the_animator_lifetime() {
         acacia_animation3d::engine::animator_new(
             acacia_core::AssetId::NIL,
             0,
-            &acacia_animation3d::ParameterLayout::default(),
+            &acacia_animation_core::ParameterLayout::default(),
         ),
     );
     // SAFETY: Context is live; null buffers are documented size probes.

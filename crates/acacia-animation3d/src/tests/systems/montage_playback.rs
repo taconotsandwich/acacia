@@ -11,7 +11,7 @@ struct MontageScene {
 fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage3D {
     Montage3D {
         slot: "UpperBody".to_string(),
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "Only".to_string(),
             clip: clip.into(),
             clip_start: 0.0,
@@ -116,7 +116,7 @@ impl MontageScene {
         animator.play_loaded_montage(
             &self.attack,
             self.attack_id,
-            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+            crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut),
         )
     }
 
@@ -174,7 +174,7 @@ fn an_outgoing_montage_stays_in_the_pose_under_its_replacement() {
     let block = animator.play_loaded_montage(
         &scene.block,
         scene.block_id,
-        crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+        crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut),
     );
     // Attack fades at weight 0.75; block at t = 0.25 (x = -1) holds full
     // weight above it.
@@ -248,7 +248,7 @@ fn a_failed_montage_asset_ends_its_playback_as_target_lost() {
     let handle = animator.play_loaded_montage(
         &scene.attack,
         AssetId::new(),
-        crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::Reject),
+        crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::Reject),
     );
     scene.evaluate(&mut animator, &mut scratch, 0.25);
     assert_eq!(

@@ -1,4 +1,4 @@
-use acacia_animation2d::{
+use acacia_animation_core::{
     ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, build_frame_offsets, playback_cycle_duration,
     playback_frame_at, playback_repeat_duration,
 };

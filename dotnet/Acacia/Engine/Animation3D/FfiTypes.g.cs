@@ -22,23 +22,3 @@ internal struct FfiClipStreamingStats
     public uint LoadingSegments;
 }
 
-public enum AnimationUpdateMode : byte
-{
-    Frame = 0,
-    Fixed = 1,
-}
-
-public enum AnimationLodMode : byte
-{
-    View = 0,
-    Manual = 1,
-}
-
-public enum RagdollPhase : byte
-{
-    Animated = 0,
-    Entering = 1,
-    Simulated = 2,
-    Recovering = 3,
-}
-

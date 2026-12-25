@@ -109,7 +109,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -140,7 +140,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
@@ -175,8 +175,8 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -208,8 +208,8 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
@@ -244,7 +244,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     let server = server_with_clips(&[(a_id, a), (b_id, b)]);
 
     let mut layout = ParameterLayout::default();
-    layout.int_names.insert("choice".into(), 0);
+    acacia_animation_core::engine::parameter_layout_int_names_mut(&mut layout).insert("choice".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -275,7 +275,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_int(&AnimationInt::named("choice"), 0));
+    assert!(animator.set_int(&acacia_animation_core::engine::animation_int_named("choice"), 0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();

@@ -14,7 +14,8 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{FrameOffsetsError, SpriteAnimationClip, StoredSpriteAnimationClip, build_frame_offsets};
+use crate::clip::{SpriteAnimationClip, StoredSpriteAnimationClip};
+use acacia_animation_core::{FrameOffsetsError, build_frame_offsets};
 
 fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     ctx.add_dependency(id);

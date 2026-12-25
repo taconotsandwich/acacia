@@ -106,7 +106,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`,
-  `acacia-binary`; `acacia-render2d`, `acacia-animation2d` for 2D; `acacia-gpu`, `acacia-rhi`,
+  `acacia-binary`; `acacia-render2d`, `acacia-animation-core` for 2D; `acacia-gpu`, `acacia-rhi`,
   `acacia-render`, `acacia-shader`, `acacia-image` to draw 2D; `acacia-mesh` for 3D, `acacia-render3d` to draw it;
   `acacia-physics2d`, `acacia-physics3d`, `acacia-navigation`, `acacia-navigation2d`,
   `acacia-navigation3d`; `thiserror`; `acacia-wgsl-minify`.

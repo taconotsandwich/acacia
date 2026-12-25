@@ -16,7 +16,7 @@ pub struct AnimatorState {
     state: Vec<u8>,
     runtime: GraphRuntimeState,
     parameters: AnimationParameters,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     montages: HashMap<String, MontageInstance>,
     outgoing_montages: Vec<OutgoingMontage>,
     playbacks: PlaybackTable,

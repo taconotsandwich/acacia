@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use acacia_animation_core::{PlayStateOptions, StateTarget};
 use acacia_animation3d::components::Animator3D;
-use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{

@@ -6,10 +6,9 @@ use super::*;
 use crate::debug::{AnimatorDebug3D, AnimatorDebugSnapshot, MotionMatchDebug};
 use crate::graph::descriptor::*;
 use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
-use crate::graph::parameter::AnimationParameters;
-use crate::graph::parameter::{AnimationFloat, AnimationTrigger};
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
+use acacia_animation_core::{AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameters};
 
 /// Replace the scene's animator with one playing `graph`, loaded as the
 /// scene's graph asset.
@@ -51,12 +50,12 @@ fn blend_scene() -> (App, Entity, SceneIds, AssetId) {
     let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     crate::test_assets::load(&mut server, other, source.get().unwrap().as_ref());
-    let parameter_layout = ParameterLayout {
-        float_names: HashMap::from([("mix".into(), 0), ("speed".into(), 1)]),
-        trigger_names: HashMap::from([("fire".into(), 0)]),
-        float_defaults: vec![0.25, 2.0],
-        ..ParameterLayout::default()
-    };
+    let mut parameter_layout = ParameterLayout::default();
+    *acacia_animation_core::engine::parameter_layout_float_names_mut(&mut parameter_layout) =
+        HashMap::from([("mix".into(), 0), ("speed".into(), 1)]);
+    *acacia_animation_core::engine::parameter_layout_trigger_names_mut(&mut parameter_layout) =
+        HashMap::from([("fire".into(), 0)]);
+    *acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut parameter_layout) = vec![0.25, 2.0];
     let graph = AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![
@@ -104,7 +103,7 @@ fn a_trigger_is_recorded_as_the_evaluation_read_it() {
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     assert!(!recorded(&app, entity).parameters.trigger(0));
     let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    assert!(animator.trigger(&AnimationTrigger::named("fire")));
+    assert!(animator.trigger(&acacia_animation_core::engine::animation_trigger_named("fire")));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let record = recorded(&app, entity);
     assert!(record.parameters.trigger(0));
@@ -268,7 +267,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
 
     // A parameter change is evaluated, and reads the moved transform.
     let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    assert!(animator.set_float(&AnimationFloat::named("weight"), 0.75));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("weight"), 0.75));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let moved = global_transform_to_mat4(moved.to_world());
     assert_eq!(read_global(&app), Some(moved));
@@ -285,12 +284,12 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let mut clip = source.get().unwrap().as_ref().clone();
-    clip.tags = vec![AnimationTag {
-        name: "late".into(),
-        start_time: 0.25,
-        end_time: 0.45,
-        payload: TagPayload::None,
-    }];
+    clip.tags = vec![acacia_animation_core::engine::animation_tag_new(
+        "late".into(),
+        0.25,
+        0.45,
+        TagPayload::None,
+    )];
     crate::test_assets::load(&mut server, late, &clip);
     let schema =
         MotionFeatureSchema::new(ids.skeleton, &skeleton, vec![0], vec![0.5], FeatureWeights::default()).unwrap();

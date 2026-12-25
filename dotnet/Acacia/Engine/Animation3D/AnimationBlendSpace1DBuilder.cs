@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.Animation;
+
 namespace Acacia.Engine.Animation3D;
 
 internal sealed class AnimationBlendSpace1DBuilder
@@ -18,7 +20,7 @@ internal sealed class AnimationBlendSpace1DBuilder
     public AnimationBlendSpace1DBuilder Entry(float position, AnimationClipSource clip)
     {
         EnsureNotBuilt();
-        AnimationGraph3D.RequireFinite(position, nameof(position));
+        AnimationGuards.RequireFinite(position, nameof(position));
         clip.Validate(nameof(clip));
         _entries.Add(new AnimationBlendSpace1DEntry(position, clip));
         return this;

@@ -5,15 +5,18 @@ use acacia_graph::{
     VariableId,
 };
 
-use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationIKChainNodeDescriptor, AnimationIKTwoBoneNodeDescriptor,
-    AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
-    AnimationNodeSource, AnimationParameterId, AnimationSlotId,
-};
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationIKChainNodeDescriptor;
+use crate::graph::descriptor::AnimationIKTwoBoneNodeDescriptor;
+use crate::graph::descriptor::AnimationLookAtNodeDescriptor;
+use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::AnimationNodeSource;
 use crate::graph::node::{
     AnimationFootPlacementSettings, AnimationFullBodyIKSolverSettings, ChainIKSolver, DEFAULT_STEERING_HALF_LIFE,
     FullBodyIKRootBehavior,
 };
+use acacia_animation_core::{AnimationNodeId, AnimationParameterId, AnimationSlotId};
 
 use super::complex;
 use super::document::{lower_parameters, lower_slots, skeleton_id};

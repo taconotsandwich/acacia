@@ -46,11 +46,11 @@ fn steering_fixture() -> Fixture {
 
 /// Parameters holding a desired velocity at Vec3 index 0 and a desired facing at 1.
 fn requests(velocity: Vec3, facing: Vec3) -> AnimationParameters {
-    AnimationParameters::new(&ParameterLayout {
-        vec3_names: HashMap::from([("desiredVelocity".into(), 0), ("desiredFacing".into(), 1)]),
-        vec3_defaults: vec![velocity, facing],
-        ..ParameterLayout::default()
-    })
+    let mut layout = ParameterLayout::default();
+    *acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut layout) =
+        HashMap::from([("desiredVelocity".into(), 0), ("desiredFacing".into(), 1)]);
+    *acacia_animation_core::engine::parameter_layout_vec3_defaults_mut(&mut layout) = vec![velocity, facing];
+    AnimationParameters::new(&layout)
 }
 
 fn steered(velocity: Option<u16>, facing: Option<u16>) -> MotionMatchConfig {

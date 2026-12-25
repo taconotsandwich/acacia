@@ -471,7 +471,7 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
     let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -502,7 +502,7 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
 

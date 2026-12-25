@@ -215,13 +215,13 @@ fn event_access_registry_resolves_all_registered_domains() {
         assert!(events.resolve("TweenCompleted").is_some());
         assert!(events.resolve("TweenTerminated").is_some());
     }
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     {
         let tag = events
             .resolve("AnimationTagEvent")
             .expect("AnimationTagEvent must resolve");
-        assert_eq!(tag.type_id(), TypeId::of::<acacia_animation3d::AnimationTagEvent>());
-        assert_eq!(tag.size(), size_of::<acacia_animation3d::AnimationTagEvent>());
+        assert_eq!(tag.type_id(), TypeId::of::<acacia_animation_core::AnimationTagEvent>());
+        assert_eq!(tag.size(), size_of::<acacia_animation_core::AnimationTagEvent>());
     }
     #[cfg(feature = "acacia-animation2d")]
     assert!(events.resolve("SpriteAnimatorFinishedEvent").is_some());

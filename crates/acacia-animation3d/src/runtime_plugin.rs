@@ -1,3 +1,4 @@
+use acacia_animation_core::AnimationTagEvent;
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
@@ -32,7 +33,6 @@ use crate::systems::{
     frame_demand::request_animation_frames, root_motion::install_detachment_hooks, root_motion::root_motion_apply,
     root_motion::transform_propagation, simulation::animation_evaluate,
 };
-use crate::tags::AnimationTagEvent;
 
 pub struct AnimationRuntimePlugin;
 
@@ -103,6 +103,11 @@ impl Plugin for AnimationRuntimePlugin {
         register_animation_loaders(&mut app.world.resource_mut::<AssetServer>());
 
         app.add_event::<AnimationTagEvent>();
+        acacia_animation_core::engine::checkpoints::register_domain(
+            &mut app.world,
+            crate::engine::checkpoints::CHECKPOINT_DOMAIN_3D,
+            crate::systems::checkpoints::capture_3d,
+        );
         if app.world.get_resource::<MotionMatchLodConfig>().is_none() {
             app.add_resource(MotionMatchLodConfig::default());
         }

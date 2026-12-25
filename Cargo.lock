@@ -22,6 +22,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acacia"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
@@ -96,9 +97,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-value",
+ "glam 0.34.2",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-animation-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation-core",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "toml",
+]
+
+[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-app",
  "acacia-binary",
@@ -142,6 +176,7 @@ dependencies = [
 name = "acacia-animation2d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-core",
  "acacia-ecs",
@@ -158,6 +193,7 @@ dependencies = [
 name = "acacia-animation2d-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-asset",
  "acacia-core",
@@ -174,6 +210,7 @@ name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
  "acacia-acl",
+ "acacia-animation-core",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -211,6 +248,7 @@ dependencies = [
 name = "acacia-animation3d-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
@@ -265,6 +303,8 @@ dependencies = [
 name = "acacia-animation3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
+ "acacia-animation-ffi",
  "acacia-animation2d",
  "acacia-animation2d-ffi",
  "acacia-animation3d",
@@ -296,6 +336,7 @@ dependencies = [
 name = "acacia-animation3d-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation3d",
  "acacia-asset",
  "acacia-core",
@@ -1279,6 +1320,7 @@ dependencies = [
 name = "acacia-behavior-animation"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
@@ -2359,6 +2401,7 @@ dependencies = [
 name = "acacia-editor-integration"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-animation2d-editor",
  "acacia-animation3d",
@@ -3740,6 +3783,7 @@ dependencies = [
 name = "acacia-model-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-asset",
@@ -4269,6 +4313,7 @@ dependencies = [
 name = "acacia-physics-integration"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation3d",
  "acacia-app",
  "acacia-audio",
@@ -5287,6 +5332,8 @@ dependencies = [
 name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
+ "acacia-animation-ffi",
  "acacia-animation2d",
  "acacia-animation2d-ffi",
  "acacia-animation3d",
@@ -6079,7 +6126,7 @@ dependencies = [
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
+ "acacia-animation-core",
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",

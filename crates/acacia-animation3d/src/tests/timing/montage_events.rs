@@ -2,17 +2,16 @@
 //! tags while the montage covers them.
 
 use super::*;
-use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
-use crate::tags::TagEventType;
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontagePlayOptions;
+use crate::montage::MontageSection3D;
+use acacia_animation_core::SlotReplacement;
+use acacia_animation_core::TagEventType;
 use acacia_curve::Ease;
 
 fn tag(name: &str, start_time: f32, end_time: f32) -> AnimationTag {
-    AnimationTag {
-        name: name.into(),
-        start_time,
-        end_time,
-        payload: TagPayload::None,
-    }
+    acacia_animation_core::engine::animation_tag_new(name.into(), start_time, end_time, TagPayload::None)
 }
 
 fn section(
@@ -39,7 +38,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
         slot: "upper".into(),
         sections: sections
             .into_iter()
-            .map(|(name, clip_start, clip_end, next_section, tags)| MontageSection {
+            .map(|(name, clip_start, clip_end, next_section, tags)| MontageSection3D {
                 name,
                 clip: ids.clip.into(),
                 clip_start,

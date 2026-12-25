@@ -15,8 +15,9 @@
 
 use std::collections::BTreeMap;
 
+use acacia_animation_core::TagPayload;
+use acacia_animation3d::BoneTransform;
 use acacia_animation3d::clip::{ANIMATION_CLIP_SCHEMA, AdditiveMode};
-use acacia_animation3d::{BoneTransform, TagPayload};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 use acacia_curve::{Curve, CurveInterpolation};
@@ -193,9 +194,9 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
         for tag in clip_tags {
             let mut table = Table::new();
             table["name"] = value(tag.name.as_str());
-            table["start_time"] = value(decimal(acacia_animation3d::engine::animation_tag_start_time(tag)));
-            table["end_time"] = value(decimal(acacia_animation3d::engine::animation_tag_end_time(tag)));
-            if let Some(payload) = tag_payload(acacia_animation3d::engine::animation_tag_payload(tag))? {
+            table["start_time"] = value(decimal(acacia_animation_core::engine::animation_tag_start_time(tag)));
+            table["end_time"] = value(decimal(acacia_animation_core::engine::animation_tag_end_time(tag)));
+            if let Some(payload) = tag_payload(acacia_animation_core::engine::animation_tag_payload(tag))? {
                 table["payload"] = payload;
             }
             tags.push(table);

@@ -1415,7 +1415,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Poll capture or restore completion; NotReady means pending.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1439,7 +1439,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Queue validated restore before the next simulation update.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_restore")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1463,7 +1463,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Release checkpoint pins without requiring a scripting world context.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

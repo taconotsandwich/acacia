@@ -62,8 +62,8 @@ public sealed partial class Animator3D
     {
         RequireState(state, nameof(state));
         RequireFade(fade, nameof(fade));
-        AnimationGraph3D.RequireFinite(earlyFade, nameof(earlyFade));
-        AnimationGraph3D.RequireNonNegative(earlyFade, nameof(earlyFade));
+        AnimationGuards.RequireFinite(earlyFade, nameof(earlyFade));
+        AnimationGuards.RequireNonNegative(earlyFade, nameof(earlyFade));
         EnumGuards.ThrowIfUndefined(sync, nameof(sync));
         unsafe
         {
@@ -98,7 +98,7 @@ public sealed partial class Animator3D
     )
     {
         RequireState(state, nameof(state));
-        AnimationGraph3D.RequireFinite(normalizedTime, nameof(normalizedTime));
+        AnimationGuards.RequireFinite(normalizedTime, nameof(normalizedTime));
         EnumGuards.ThrowIfUndefined(events, nameof(events));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_seek_state(
@@ -129,8 +129,8 @@ public sealed partial class Animator3D
 
     private static void RequireFade(AnimationFade fade, string argumentName)
     {
-        AnimationGraph3D.RequireFinite(fade.Seconds, argumentName);
-        AnimationGraph3D.RequireNonNegative(fade.Seconds, argumentName);
+        AnimationGuards.RequireFinite(fade.Seconds, argumentName);
+        AnimationGuards.RequireNonNegative(fade.Seconds, argumentName);
         if (!fade.Curve.IsValid)
             throw new ArgumentOutOfRangeException(
                 argumentName,
@@ -163,7 +163,7 @@ public sealed partial class Animator3D
         ArgumentNullException.ThrowIfNull(montage);
         EnumGuards.ThrowIfUndefined(replacement, nameof(replacement));
         EnumGuards.ThrowIfUndefined(onOwnerExit, nameof(onOwnerExit));
-        AnimationGraph3D.RequireFinite(speed, nameof(speed));
+        AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
             throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
@@ -203,7 +203,7 @@ public sealed partial class Animator3D
     )
     {
         ArgumentNullException.ThrowIfNull(montage);
-        AnimationGraph3D.RequireFinite(speed, nameof(speed));
+        AnimationGuards.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
             throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
@@ -381,7 +381,7 @@ public sealed partial class Animator3D
     internal void SetOwnedByName(PlaybackOwner owner, string name, float value)
     {
         RequireOwner(owner, nameof(owner));
-        AnimationGraph3D.RequireFinite(value, nameof(value));
+        AnimationGuards.RequireFinite(value, nameof(value));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
@@ -442,7 +442,7 @@ public sealed partial class Animator3D
     internal void SetOwnedByName(PlaybackOwner owner, string name, Vector3 value)
     {
         RequireOwner(owner, nameof(owner));
-        AnimationGraph3D.RequireFinite(value, nameof(value));
+        AnimationGuards.RequireFinite(value, nameof(value));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         var native = new Vec3
         {

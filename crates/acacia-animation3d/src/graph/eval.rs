@@ -18,7 +18,6 @@ use crate::clip_source::{AnimationClipSource, ClipSampleDiagnostic, ClipSampleEr
 use crate::debug::{AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug};
 use crate::fbik;
 use crate::graph::node::*;
-use crate::graph::parameter::AnimationParameters;
 use crate::ik;
 use crate::montage::SectionExit;
 use crate::motion_matching::async_query::{MotionMatchAsyncQueries, MotionMatchQueryKey};
@@ -28,7 +27,7 @@ use crate::motion_matching::query::{frame_cost, nearest_frame, query_database};
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton3D;
-use crate::sync::{SyncGroupConfig, compute_sync_time};
+use acacia_animation_core::{AnimationParameters, SyncGroupConfig, compute_sync_time};
 
 mod blending;
 mod channel;
@@ -39,10 +38,6 @@ mod runtime;
 mod sampling;
 mod state_blob;
 
-pub use channel::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
-    MAX_FOLLOW_ONS, PlayStateOptions, StateTarget,
-};
 pub(crate) use channel::{ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek};
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};
 

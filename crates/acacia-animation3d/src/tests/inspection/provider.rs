@@ -8,14 +8,15 @@ use acacia_loader::Handle;
 use uuid::Uuid;
 
 use crate::components::Animator3D;
-use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
-};
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::compile_descriptor;
 use crate::graph::node::AnimationGraph3D;
 use crate::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection, AnimatorInspectionProvider,
 };
 use crate::runtime_plugin::AnimationRuntimePlugin;
+use acacia_animation_core::AnimationNodeId;
 
 fn loaded_graph() -> (Handle<AnimationGraph3D>, u64) {
     let graph = compile_descriptor(&AnimationGraphDescriptor {

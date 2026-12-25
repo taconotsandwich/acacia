@@ -5,10 +5,10 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_node::{NodeComponent, NodeComponentDescriptor};
 
-use crate::graph::parameter::ParameterLayout;
-use crate::lod_mode::AnimationLodMode;
 use crate::montage::{BlendParams, Montage3D};
-use crate::root_motion::RootMotionMode;
+use acacia_animation_core::AnimationLodMode;
+use acacia_animation_core::ParameterLayout;
+use acacia_animation_core::RootMotionMode;
 
 const ANIMATOR_KEYS: [&str; 6] = ["Graph", "Speed", "LodMode", "LodLevel", "UpdateMode", "Clock"];
 const POSE_OUTPUT_KEYS: [&str; 1] = ["BoneCount"];
@@ -50,11 +50,11 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
     assert!(animator.graph_instance.runtime.previous_previous_output_pose.is_none());
     assert!(animator.graph_instance.runtime.previous_output_pose.is_none());
     assert!(animator.graph_instance.runtime.previous_entity_global.is_none());
-    assert!(animator.parameters.floats.is_empty());
-    assert!(animator.parameters.bools.is_empty());
-    assert!(animator.parameters.ints.is_empty());
-    assert!(animator.parameters.triggers.is_empty());
-    assert!(animator.parameters.vec3s.is_empty());
+    assert!(acacia_animation_core::engine::animation_parameters_floats(&animator.parameters).is_empty());
+    assert!(acacia_animation_core::engine::animation_parameters_bools(&animator.parameters).is_empty());
+    assert!(acacia_animation_core::engine::animation_parameters_ints(&animator.parameters).is_empty());
+    assert!(acacia_animation_core::engine::animation_parameters_triggers(&animator.parameters).is_empty());
+    assert!(acacia_animation_core::engine::animation_parameters_vec3s(&animator.parameters).is_empty());
     assert_eq!(animator.parameter_layout, ParameterLayout::default());
     assert_eq!(animator.root_motion_mode, RootMotionMode::default());
     assert_eq!(animator.speed, speed);
@@ -153,7 +153,7 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
         .play_loaded_montage(
             &empty_montage(),
             AssetId::NIL,
-            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+            crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut),
         );
     assert_eq!(acacia_core::__private::playback::handle_value(handle), 1);
 

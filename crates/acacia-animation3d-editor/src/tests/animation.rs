@@ -27,7 +27,7 @@ fn the_package_editor_declares_the_animation_graph_domain() {
 mod choices {
     use std::path::{Path, PathBuf};
 
-    use acacia_animation3d::SlotReplacement;
+    use acacia_animation_core::SlotReplacement;
     use acacia_animation3d::clip_source::AnimationClipSource;
     use acacia_animation3d::graph::authoring::{
         ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,

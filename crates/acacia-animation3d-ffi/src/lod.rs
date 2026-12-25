@@ -1,5 +1,6 @@
 use super::{ANIMATOR3D_OVERLAY, FfiEntity, MISSING_ANIMATOR3D, StatusCode, set_last_error};
-use acacia_animation3d::{AnimationLodMode, Animator3D, engine};
+use acacia_animation_core::AnimationLodMode;
+use acacia_animation3d::{Animator3D, engine};
 use acacia_core::Entity;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::checked_write::{read_component, write_component};

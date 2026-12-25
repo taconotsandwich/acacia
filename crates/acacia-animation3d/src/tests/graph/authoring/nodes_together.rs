@@ -4,7 +4,8 @@ use acacia_graph::GraphValue;
 use acacia_value::Value;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationParameterKind};
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use acacia_animation_core::AnimationParameterKind;
 
 use super::builders::*;
 use super::nodes_basic::{asset, play_clip};

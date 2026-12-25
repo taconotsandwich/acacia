@@ -4,7 +4,7 @@
 use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 
-use acacia_animation3d::SlotReplacement;
+use acacia_animation_core::SlotReplacement;
 use acacia_animation3d::clip::AnimationClip3D;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{BlendParams, MontageInterruption};
@@ -36,6 +36,7 @@ const CLIPS: [(&str, f32); 4] = [("idle", 1.0), ("walk", 3.0), ("strike", 10.0),
 const CLIP_SECONDS: f32 = 600.0;
 
 pub(super) const BRAIN: &str = r#"using Acacia.Engine;
+using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Input;

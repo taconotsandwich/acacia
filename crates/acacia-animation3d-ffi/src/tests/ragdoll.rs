@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::{AnimationUpdateMode, ParameterLayout};
+use acacia_animation_core::{AnimationUpdateMode, ParameterLayout};
 use acacia_core::AssetId;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

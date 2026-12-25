@@ -1,6 +1,7 @@
 use super::*;
-use crate::graph::parameter::AnimationFloat;
-use crate::montage::{BlendParams, Montage3D, MontageSection};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontageSection3D;
 use acacia_curve::Ease;
 
 #[derive(Debug, Clone, Copy)]
@@ -88,7 +89,7 @@ fn montage(ids: SceneIds) -> Montage3D {
     };
     Montage3D {
         slot: "upper".into(),
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "only".into(),
             clip: ids.clip.into(),
             clip_start: 0.2,
@@ -121,8 +122,10 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
             Input::Parameter => {
                 let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
                 let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
-                graph.parameter_layout.float_names.insert("rate".into(), 0);
-                graph.parameter_layout.float_defaults.push(1.0);
+                acacia_animation_core::engine::parameter_layout_float_names_mut(&mut graph.parameter_layout)
+                    .insert("rate".into(), 0);
+                acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut graph.parameter_layout)
+                    .push(1.0);
                 graph.nodes[0] = GraphNode::SampleClip {
                     clip: ids.clip.into(),
                     cursor_offset: 0,
@@ -143,14 +146,14 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
         let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         match input {
             Input::Parameter => {
-                assert!(animator.set_float(&AnimationFloat::named("rate"), 2.0));
+                assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("rate"), 2.0));
             }
             Input::Speed => animator.speed = 2.0,
             Input::Montage => {
                 animator.play_loaded_montage(
                     &montage,
                     montage_id,
-                    crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+                    crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut),
                 );
             }
         }

@@ -2,6 +2,10 @@
 //! here, once per update, in the node's own evaluation: a follow-on starts on
 //! the update its predecessor's clip ends and nothing recurses.
 
+use acacia_animation_core::{
+    AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, MAX_FOLLOW_ONS, PlayStateOptions,
+};
+
 use super::*;
 
 impl Evaluation<'_, '_, '_, '_> {

@@ -2,8 +2,12 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip3DLoader;
+use crate::clip::BoneTrack;
+use crate::clip::RootMotionTrack;
 use crate::{AnimationClipSource, BoneTransform, ClipSamplingScratch, MorphTrack, PoseBuffer, Skeleton3D};
+use acacia_animation_core::LoopMode;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 

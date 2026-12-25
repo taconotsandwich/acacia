@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::graph::eval::{AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
+use acacia_animation_core::{AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation3d::montage::{Montage3D, MontagePlayOptions};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};

@@ -17,8 +17,9 @@ Package: `acacia-animation3d`. Zone: tooling.
   animator preview with its own world and clock, and the sprite clip
   preview.
 - Holds no runtime animation and no importer: sampling, evaluation and
-  inspection call `acacia-animation3d` (and `acacia-animation2d` for
-  sprites), and bakes go through the project's import.
+  inspection call `acacia-animation-core` and `acacia-animation3d` (and
+  `acacia-animation2d` for sprites), and bakes go through the project's
+  import.
 
 ## Layout
 
@@ -89,10 +90,10 @@ Package: `acacia-animation3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-animation3d` (`runtime`), `acacia-editor-protocol`,
-  `acacia-editor-play`, `acacia-inspection`, `acacia-app`, `acacia-ecs`,
-  `acacia-core`, `acacia-binary`, `acacia-curve`; per feature
-  `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
+- `acacia-animation-core`, `acacia-animation3d` (`runtime`),
+  `acacia-editor-protocol`, `acacia-editor-play`, `acacia-inspection`,
+  `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-binary`,
+  `acacia-curve`; per feature `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
   `acacia-paths` (the project-relative check a new retarget map's file
   passes), `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui`,

@@ -7,9 +7,9 @@ use glam::{Quat, Vec3};
 
 use super::AnimationPlugin3D;
 use crate::components::{Animator3D, SocketAttachment3D};
-use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
+use acacia_animation_core::ParameterLayout;
 
 mod deformation_bounds;
 mod idle_changes;

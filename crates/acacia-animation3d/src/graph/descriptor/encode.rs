@@ -3,7 +3,7 @@ use acacia_value::Value;
 use glam::Vec3;
 
 use crate::graph::node::{AnimationAxisLimit, ChainIKSolver, FullBodyIKRootBehavior};
-use crate::pose::BoneMask;
+use acacia_animation_core::BoneMask;
 
 use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor, AnimationNodeDescriptor,
@@ -394,8 +394,9 @@ fn write_optional_parameter(writer: &mut GraphWriter, parameter: Option<Animatio
 fn write_bone_mask(writer: &mut GraphWriter, mask: Option<&BoneMask>) {
     writer.write_bool(mask.is_some());
     if let Some(mask) = mask {
-        writer.write_u32(mask.weights.len() as u32);
-        for weight in &mask.weights {
+        let weights = mask.weights();
+        writer.write_u32(weights.len() as u32);
+        for weight in weights {
             writer.write_f32(*weight);
         }
     }

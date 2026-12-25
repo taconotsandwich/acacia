@@ -6,6 +6,7 @@ license = "MPL-2.0"
 publish = false
 
 [dependencies]
+acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

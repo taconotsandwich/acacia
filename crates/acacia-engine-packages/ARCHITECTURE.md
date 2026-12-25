@@ -38,7 +38,7 @@ Package: none. Zone: tooling.
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
 | `profiles`, `editor_build_plan`, `manifest` | Editor build profiles and `*` expansion; `resolve_editor_build_plan`, `EditorBuildPlanError`; `EditorPackageBuildManifest` (`editor-package-build.json`) |
 | `managed`, `managed_sources` | C# defines per package, the defines of a whole managed build (`managed_build_defines`: its package filter and a server's `ACACIA_SERVER`) and the editor engine assembly sniff; `ManagedSourceCatalog`, `ManagedSourceError` and the generated props; `src/managed_sources/props_check.rs` |
-| `editor_crate_links`, `package_ffi_links` | Generated `package_editors.rs` modules (including `LinkedPackageEditor` entries for `EditorApp`), `acacia-render-integration`'s `package_shaders.rs`, and `crates/acacia-runtime/src/package_ffi.rs` |
+| `editor_crate_links`, `package_ffi_links` | Generated `package_editors.rs` modules (including `LinkedPackageEditor` entries for `EditorApp`), `acacia-render-integration`'s `package_shaders.rs`, and `crates/acacia-runtime/src/package_ffi.rs` (deduplicating shared `-ffi` crates under the union `any(...)` guard of their owning packages) |
 | `platform` | `PLATFORM_BUILD_TARGETS` and `host_platform_package_id` |
 | `cargo_workspace` | `CargoWorkspace`, `CargoWorkspaceError`: the workspace manifest model, resolving features the way Cargo does without running it, and what turned each one on |
 | `feature_sync` | `ENGINE_PACKAGE_FEATURE_CONTEXTS`, `FeatureSyncError`, the sync and contract reports; `src/feature_sync/contracts/` holds each contract |

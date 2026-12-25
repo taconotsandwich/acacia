@@ -10,9 +10,11 @@ use acacia_script_host::test_harness::ScriptHarness;
 use super::animator;
 use crate::components::Animator3D;
 use crate::engine;
-use crate::montage::{
-    BlendParams, Montage3D, Montage3DLoader, MontageInterruption, MontageSectionError, SlotReplacement,
-};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::Montage3DLoader;
+use crate::montage::MontageInterruption;
+use acacia_animation_core::{MontageSectionError, SlotReplacement};
 
 const SLOT: &str = "UpperBody";
 

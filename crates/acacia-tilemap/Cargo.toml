@@ -9,7 +9,7 @@ publish = false
 default = ["render"]
 # The 2D asset lane is independent of the mesh-based Tilemap3D lane.
 tilemap2d = [
-    "dep:acacia-animation2d",
+    "dep:acacia-animation-core",
     "dep:acacia-render2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
@@ -69,7 +69,7 @@ navigation-3d = ["tilemap3d", "dep:acacia-navigation", "dep:acacia-navigation3d"
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }

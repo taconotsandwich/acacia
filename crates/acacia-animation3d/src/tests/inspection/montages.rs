@@ -7,7 +7,7 @@ use acacia_curve::Ease;
 fn montage(clip: AssetId) -> Montage3D {
     Montage3D {
         slot: SLOT.to_string(),
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "Only".to_string(),
             clip: clip.into(),
             clip_start: 0.0,

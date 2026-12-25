@@ -1,7 +1,9 @@
 use super::EvalContext;
 use crate::graph::node::FullBodyIKConfig;
-use crate::pose::{BoneMask, PoseBuffer};
+use crate::pose::PoseBuffer;
 use crate::skeleton::Skeleton3D;
+use acacia_animation_core::BoneMask;
+use acacia_animation_core::engine::bone_mask_from_weights;
 use std::borrow::Cow;
 
 impl EvalContext<'_> {
@@ -32,13 +34,12 @@ impl EvalContext<'_> {
     pub(super) fn bone_mask<'a>(&self, mask: &'a BoneMask) -> Cow<'a, BoneMask> {
         match self.sampling.lod() {
             None => Cow::Borrowed(mask),
-            Some(lod) => Cow::Owned(BoneMask {
-                weights: lod
-                    .bones()
+            Some(lod) => Cow::Owned(bone_mask_from_weights(
+                lod.bones()
                     .iter()
-                    .map(|&bone| mask.weights.get(bone as usize).copied().unwrap_or(0.0))
+                    .map(|&bone| mask.weights().get(bone as usize).copied().unwrap_or(0.0))
                     .collect(),
-            }),
+            )),
         }
     }
 

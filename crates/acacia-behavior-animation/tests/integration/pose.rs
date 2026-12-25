@@ -1,8 +1,8 @@
 //! The pose tasks on an `Animator3D`.
 
+use acacia_animation_core::{AnimationFade, AnimationRestart, AnimationSync, StateTarget};
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::eval::{AnimationFade, AnimationRestart, AnimationSync, StateTarget};
 use acacia_animation3d::montage::Montage3D;
 use acacia_behavior::{LayerStatus, ParallelPolicy};
 use acacia_core::playback::{PlaybackOwner, PlaybackResult};
@@ -164,7 +164,7 @@ fn a_montage_that_will_not_load_fails_as_missing() {
 
 /// Plays `state` on `entity`'s animator as a script's direct play does.
 fn play_directly(scene: &mut Scene, entity: Entity, state: u32) {
-    let options = engine::check_play_state(
+    let options = acacia_animation_core::engine::check_play_state(
         AnimationFade {
             seconds: 0.0,
             curve: Ease::Linear,

@@ -1,0 +1,146 @@
+use acacia_core::playback::PlaybackOwner;
+use acacia_curve::Ease;
+use serde::{Deserialize, Serialize};
+
+use super::ids::AnimationNodeId;
+
+/// How many follow-ons a channel keeps; one more is rejected.
+pub const MAX_FOLLOW_ONS: usize = 4;
+
+/// A state of a playback channel node: the node's authored id and the state's
+/// index in authoring order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct StateTarget {
+    pub channel: u32,
+    pub state: u16,
+}
+
+/// A state of a playback channel node, as scripts name it: the channel's
+/// authored id, the state's index in authoring order and its name. The name
+/// only reads back for people; the channel and index pick the state.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationState {
+    pub channel: AnimationNodeId,
+    pub index: u16,
+    pub name: String,
+}
+
+impl AnimationState {
+    pub(crate) fn target(&self) -> StateTarget {
+        StateTarget {
+            channel: self.channel.0,
+            state: self.index,
+        }
+    }
+}
+
+/// A blend into a played state. The default cuts.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AnimationFade {
+    /// Seconds of blend from the pose shown. Zero cuts.
+    pub seconds: f32,
+    pub curve: Ease,
+}
+
+/// What a play does when its state already shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum AnimationRestart {
+    /// Enter it again from its start, fading from the pose it shows.
+    #[default]
+    Restart = 0,
+    /// Keep its clock and take over the channel, with no fade.
+    Continue = 1,
+}
+
+impl AnimationRestart {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Restart),
+            1 => Some(Self::Continue),
+            _ => None,
+        }
+    }
+}
+
+/// Where a played state's clips start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum AnimationSync {
+    #[default]
+    None = 0,
+    /// At the normalized time the state it leaves had at the start of this
+    /// update, so both advance by the same delta.
+    NormalizedTime = 1,
+}
+
+impl AnimationSync {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::None),
+            1 => Some(Self::NormalizedTime),
+            _ => None,
+        }
+    }
+}
+
+/// Which tag events a seek lets through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum AnimationSeekEvents {
+    /// None on this animator for the update the seek lands in. Tags are still
+    /// tracked: a range the seek lands in reads active with no `Enter`, and
+    /// fires `Exit` if playback later leaves it.
+    #[default]
+    Silent = 0,
+    /// Ranges fire `Enter` and `Exit` for where the seek lands. Points it jumps
+    /// over do not fire; those playback crosses after landing do.
+    ResolveRanges = 1,
+}
+
+impl AnimationSeekEvents {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Silent),
+            1 => Some(Self::ResolveRanges),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct PlayStateOptions {
+    /// Seconds of blend from the pose shown. Zero cuts.
+    pub fade: f32,
+    pub curve: Ease,
+    pub restart: AnimationRestart,
+    pub sync: AnimationSync,
+    pub owner: PlaybackOwner,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct FollowOnOptions {
+    /// Seconds of blend from the state it follows. Zero cuts.
+    pub fade: f32,
+    pub curve: Ease,
+    /// Starts this many seconds before the clip it follows ends, at the speed
+    /// that clip plays.
+    pub early_fade: f32,
+    pub sync: AnimationSync,
+}
+
+fn valid_seconds(seconds: f32) -> bool {
+    seconds.is_finite() && seconds >= 0.0
+}
+
+impl PlayStateOptions {
+    pub fn is_valid(&self) -> bool {
+        valid_seconds(self.fade) && self.curve.validate().is_ok()
+    }
+}
+
+impl FollowOnOptions {
+    pub fn is_valid(&self) -> bool {
+        valid_seconds(self.fade) && valid_seconds(self.early_fade) && self.curve.validate().is_ok()
+    }
+}

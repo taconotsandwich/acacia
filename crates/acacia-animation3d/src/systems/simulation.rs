@@ -7,12 +7,12 @@ use acacia_loader::AssetServer;
 
 use crate::components::{Animator3D, SocketAttachment3D};
 use crate::graph::eval::PhysicsWorld3D;
-use crate::lod_mode::AnimationLodMode;
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::skeleton::Skeleton3D;
-use crate::tags::AnimationTagEvent;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationLodMode;
+use acacia_animation_core::AnimationTagEvent;
+use acacia_animation_core::AnimationUpdateMode;
 
 use super::cadence::{AnimationCadence, AnimationEvaluationCadence, cadence_due};
 use super::evaluation::{

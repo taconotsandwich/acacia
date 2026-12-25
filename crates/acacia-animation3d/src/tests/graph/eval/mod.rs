@@ -1,7 +1,7 @@
 use super::*;
-use crate::graph::parameter::ParameterLayout;
 use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::ParameterLayout;
 use glam::{Mat4, Quat, Vec3};
 
 mod blend_spaces;
@@ -83,7 +83,7 @@ fn test_evaluate_simple_blend() {
     let ctx = make_ctx(&skel);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("alpha".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("alpha".into(), 0);
     let mut params = AnimationParameters::new(&layout);
     params.set_float(&layout, "alpha", 0.5);
 
@@ -142,7 +142,7 @@ fn test_evaluate_select() {
     let ctx = make_ctx(&skel);
 
     let mut layout = ParameterLayout::default();
-    layout.int_names.insert("branch".into(), 0);
+    acacia_animation_core::engine::parameter_layout_int_names_mut(&mut layout).insert("branch".into(), 0);
     let mut params = AnimationParameters::new(&layout);
 
     // Arena: slots 0, 1, 2 are branches; slot 3 is output.

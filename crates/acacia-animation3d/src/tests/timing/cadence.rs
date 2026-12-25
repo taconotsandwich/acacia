@@ -2,7 +2,7 @@ use super::motion_replay::motion_scene;
 use super::*;
 use crate::ragdoll::RagdollMapping;
 use crate::skinning::compute_skinning_matrices;
-use crate::tags::TagEventType;
+use acacia_animation_core::TagEventType;
 
 mod changes;
 mod streams;
@@ -404,12 +404,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
     points.tags = (0..10)
         .map(|index| {
             let time = 0.05 + 0.1 * index as f32;
-            AnimationTag {
-                name: format!("t{index}"),
-                start_time: time,
-                end_time: time,
-                payload: TagPayload::None,
-            }
+            acacia_animation_core::engine::animation_tag_new(format!("t{index}"), time, time, TagPayload::None)
         })
         .collect();
     assert!(acacia_loader::engine::handle_reload_with(&clip, points));

@@ -26,8 +26,11 @@ fn set_speed(scene: &mut Scene, rig: &PoseRig, value: f32) {
 
 fn trigger_set(scene: &Scene, rig: &PoseRig) -> bool {
     scene.read(rig.entity, |animator: &Animator3D| {
-        let index = engine::parameter_layout_trigger_index(engine::animator_parameter_layout(animator), "go")
-            .expect("the graph declares the trigger");
+        let index = acacia_animation_core::engine::parameter_layout_trigger_index(
+            engine::animator_parameter_layout(animator),
+            "go",
+        )
+        .expect("the graph declares the trigger");
         engine::animator_parameters(animator).trigger(index)
     })
 }

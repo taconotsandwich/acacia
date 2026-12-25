@@ -140,7 +140,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let heaviest = self.heaviest_clip(node, index)?;
         let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id).filter(|clip| clip.duration > 0.0)?;
         let time = heaviest.cursor / clip.duration;
-        Some(if clip.loop_mode == crate::clip::LoopMode::Once {
+        Some(if clip.loop_mode == acacia_animation_core::LoopMode::Once {
             time.clamp(0.0, 1.0)
         } else {
             time

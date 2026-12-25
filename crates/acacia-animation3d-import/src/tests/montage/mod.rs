@@ -1,8 +1,9 @@
 use super::*;
+use acacia_animation_core::SlotReplacement;
 use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{
     BlendParams, Montage3D, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
-    MontageSource, SlotReplacement,
+    MontageSource,
 };
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
@@ -179,8 +180,8 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     assert_eq!(
         (
             hit.name.as_str(),
-            acacia_animation3d::engine::animation_tag_start_time(hit),
-            acacia_animation3d::engine::animation_tag_end_time(hit),
+            acacia_animation_core::engine::animation_tag_start_time(hit),
+            acacia_animation_core::engine::animation_tag_end_time(hit),
         ),
         ("Hit", 0.125, 0.25)
     );

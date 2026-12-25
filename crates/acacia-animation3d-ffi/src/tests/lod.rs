@@ -1,5 +1,6 @@
 use super::*;
-use acacia_animation3d::{ParameterLayout, engine};
+use acacia_animation_core::ParameterLayout;
+use acacia_animation3d::engine;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::peek_last_error;

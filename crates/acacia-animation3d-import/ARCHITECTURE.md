@@ -11,7 +11,8 @@ Package: `acacia-animation3d`. Zone: tooling.
 - Owns one `TypedDataImporter` per authored type: parse, validate,
   declare references, compile and write the output.
 - Holds no asset format or compiler of its own: decoding, compiling,
-  database building and encoding all call `acacia-animation3d`.
+  database building and encoding all call `acacia-animation-core` and
+  `acacia-animation3d`.
 
 ## Layout
 
@@ -54,9 +55,9 @@ Package: `acacia-animation3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-animation3d` (`authoring`), `acacia-import-core`,
-  `acacia-asset`, `acacia-loader`, `acacia-core`, `acacia-curve`,
-  `acacia-value`.
+- `acacia-animation-core`, `acacia-animation3d` (`authoring`),
+  `acacia-import-core`, `acacia-asset`, `acacia-loader`, `acacia-core`,
+  `acacia-curve`, `acacia-value`.
 - Dependent: `acacia-import`, behind its `acacia-animation3d` feature.
 
 ## Testing

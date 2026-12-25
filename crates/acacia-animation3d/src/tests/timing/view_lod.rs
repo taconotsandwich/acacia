@@ -1,6 +1,6 @@
 use super::motion_replay::motion_scene;
 use super::*;
-use crate::tags::TagEventType;
+use acacia_animation_core::TagEventType;
 use acacia_render3d::LodIndex;
 
 /// A mesh under `animator` the renderer drew at `lod`. Without a visibility

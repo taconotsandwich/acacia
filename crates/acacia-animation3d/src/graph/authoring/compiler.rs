@@ -6,11 +6,12 @@ use acacia_graph::{
 };
 
 use crate::graph::ANIMATION_GRAPH_DOMAIN_KEY;
-use crate::graph::descriptor::{
-    AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError, compile_descriptor,
-    encode_animation_graph_descriptor, referenced_assets,
-};
+use crate::graph::descriptor::DescriptorCompileError;
+use crate::graph::descriptor::compile_descriptor;
+use crate::graph::descriptor::encode_animation_graph_descriptor;
+use crate::graph::descriptor::referenced_assets;
 use crate::graph::node::AnimationGraph3D;
+use acacia_animation_core::{AnimationNodeId, AnimationParameterId, AnimationSlotId};
 
 use super::document;
 use super::keys::{

@@ -4,7 +4,8 @@
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
-use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
+use acacia_animation_core::{LoopMode as LoopMode3D, SyncMarker, TagPayload};
+use acacia_animation3d::clip::RootMotionTrack;
 use acacia_animation3d::{BoneTrack, MorphTrack};
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
@@ -124,7 +125,7 @@ struct AnimationClip3DTagDocument {
     start_time: f32,
     end_time: f32,
     #[serde(default)]
-    payload: Option<acacia_animation3d::TagPayload>,
+    payload: Option<TagPayload>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -318,9 +319,9 @@ fn import_animation_clip_3d(
         if end_time < start_time {
             return Err(field_error(format!("{prefix}.end_time"), "must not precede start_time"));
         }
-        let payload = tag.payload.unwrap_or(acacia_animation3d::TagPayload::None);
+        let payload = tag.payload.unwrap_or(TagPayload::None);
         validate_tag_payload(&payload, &prefix)?;
-        acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation3d::engine::animation_tag_new(
+        acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation_core::engine::animation_tag_new(
             tag.name, start_time, end_time, payload,
         ));
     }
@@ -329,7 +330,7 @@ fn import_animation_clip_3d(
         if marker.name.trim().is_empty() {
             return Err(field_error(format!("{prefix}.name"), "must not be empty"));
         }
-        acacia_animation3d::engine::clip_sync_markers_mut(&mut clip).push(acacia_animation3d::sync::SyncMarker {
+        acacia_animation3d::engine::clip_sync_markers_mut(&mut clip).push(SyncMarker {
             name: marker.name,
             time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
         });
@@ -402,8 +403,8 @@ fn resolve_compression(
         .map_err(|error| field_error("compression", error.to_string()))
 }
 
-fn validate_tag_payload(payload: &acacia_animation3d::TagPayload, prefix: &str) -> Result<(), AssetRegistryError> {
-    if let acacia_animation3d::TagPayload::Map(values) = payload {
+fn validate_tag_payload(payload: &TagPayload, prefix: &str) -> Result<(), AssetRegistryError> {
+    if let TagPayload::Map(values) = payload {
         for (key, value) in values {
             let valid = match value {
                 acacia_value::Value::Bool(_) | acacia_value::Value::String(_) | acacia_value::Value::Asset(_) => true,

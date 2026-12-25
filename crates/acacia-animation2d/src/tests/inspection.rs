@@ -8,8 +8,9 @@ use acacia_render2d::sprite_asset::Sprite;
 
 use super::*;
 use crate::animator::SpritePlayOptions;
-use crate::clip::{PlaybackDirection, SpriteAnimationClip};
+use crate::clip::SpriteAnimationClip;
 use crate::plugin::AnimationPlugin2D;
+use acacia_animation_core::PlaybackDirection;
 
 /// Every update advances by this binary fraction, so times add up exactly.
 const DT: f32 = 0.125;

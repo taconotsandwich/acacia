@@ -1,4 +1,4 @@
-use acacia_animation2d::PlaybackDirection;
+use acacia_animation_core::PlaybackDirection;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_loader::error::AssetError;

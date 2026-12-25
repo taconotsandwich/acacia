@@ -42,7 +42,7 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
 use crate::skeleton::Skeleton3D;
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
-use crate::tags::AnimationTagEvent;
+use acacia_animation_core::AnimationTagEvent;
 
 use super::evaluation_cache::AnimationEntityEvaluationScratch;
 use super::evaluation_samples::{apply_sampled_clip_morph_tracks, emit_sampled_clip_tag_events, montage_asset_state};

@@ -36,11 +36,11 @@ fn test_compiled_graph_default() {
 #[test]
 fn a_graph_names_a_parameter_only_with_the_kind_it_declares() {
     let mut parameter_layout = ParameterLayout::default();
-    parameter_layout.float_names.insert("speed".into(), 0);
-    parameter_layout.bool_names.insert("armed".into(), 0);
-    parameter_layout.int_names.insert("combo".into(), 0);
-    parameter_layout.trigger_names.insert("jump".into(), 0);
-    parameter_layout.vec3_names.insert("aim".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut parameter_layout).insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_bool_names_mut(&mut parameter_layout).insert("armed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_int_names_mut(&mut parameter_layout).insert("combo".into(), 0);
+    acacia_animation_core::engine::parameter_layout_trigger_names_mut(&mut parameter_layout).insert("jump".into(), 0);
+    acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut parameter_layout).insert("aim".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),

@@ -756,3 +756,29 @@ fn ffi_rust_type_preserves_primitives_and_non_generated_structs() {
     assert!(output.contains("    pub gen: FfiGen,\n"), "{output}");
     assert!(output.contains("    pub opaque: *mut core::ffi::c_void,\n"), "{output}");
 }
+
+#[test]
+fn internal_animation_exports_require_either_animation_package_feature() {
+    let model = ApiModel::load_str(
+        "[[types]]\nname = \"StatusCode\"\nkind = \"primitive\"\n\n\
+         [[functions]]\nname = \"acacia_animation_checkpoint_status\"\n\
+         package = \"internal-animation\"\nreturns = \"StatusCode\"\n",
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(
+        output.contains(concat!(
+            "#[cfg(any(feature = \"acacia-animation2d\", feature = \"acacia-animation3d\"))]\n",
+            "        fn acacia_animation_checkpoint_status();",
+        )),
+        "{output}"
+    );
+    assert!(
+        output.contains(concat!(
+            "#[cfg(any(feature = \"acacia-animation2d\", feature = \"acacia-animation3d\"))]\n",
+            "    black_box(acacia_animation_checkpoint_status as *const () as usize);",
+        )),
+        "{output}"
+    );
+}

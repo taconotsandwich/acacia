@@ -14,25 +14,27 @@ use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::{MeshFilter, SkinnedMeshRenderer};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, LoopMode};
+use crate::clip::AnimationClip3D;
 #[cfg(feature = "runtime-render")]
 use crate::components::SkinRef;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::eval::SampledClipRange;
 use crate::graph::node::AnimationGraph3D;
-use crate::lod_mode::AnimationLodMode;
 use crate::morph::MorphWeights;
 #[cfg(feature = "runtime-render")]
 use crate::morph::{MorphTargetData, MorphTargetRef};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
-use crate::root_motion::{RootMotionDelta, RootMotionMode};
+use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 #[cfg(feature = "runtime-render")]
 use crate::skinning::Skin3D;
 use crate::skinning::SkinningData;
-use crate::tags::AnimationTagEvent;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationLodMode;
+use acacia_animation_core::AnimationTagEvent;
+use acacia_animation_core::AnimationUpdateMode;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::RootMotionMode;
 
 use super::AnimationSnapshot;
 
@@ -67,11 +69,11 @@ use super::presentation::blend_bone;
 use super::socket_attachments::global_transform_to_mat4;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, RootMotionTrack};
-use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
 use crate::graph::node::GraphNode;
-use crate::graph::parameter::ParameterLayout;
 use crate::runtime_plugin::AnimationRuntimePlugin;
-use crate::tags::{AnimationTag, TagPayload};
+use acacia_animation_core::ParameterLayout;
+use acacia_animation_core::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
+use acacia_animation_core::{AnimationTag, TagPayload};
 use acacia_app::{App, DefaultPlugins, MinimalPlugins};
 use acacia_core::{Asset, Resource};
 use acacia_ecs::{FrameExecution, IntoSystem, System};
@@ -229,12 +231,12 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
             CurveInterpolation::Linear,
         ),
     });
-    clip.tags.push(AnimationTag {
-        name: "active".into(),
-        start_time: 0.15,
-        end_time: 0.8,
-        payload: TagPayload::None,
-    });
+    clip.tags.push(acacia_animation_core::engine::animation_tag_new(
+        "active".into(),
+        0.15,
+        0.8,
+        TagPayload::None,
+    ));
     let clip_id = ids.clip;
     crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), clip_id, &clip);
     let graph = loaded_as(

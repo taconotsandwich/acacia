@@ -12,20 +12,12 @@ pub fn register() {
         <acacia_animation3d::MorphTargetData as acacia_core::Asset>::TYPE_NAME,
         "acacia.animation3d.animationgraph",
         "acacia.animation3d.skeleton",
-        "acacia.animation3d.bonemask",
         "acacia.animation3d.mirrormapping",
         "acacia.animation3d.motiondatabase",
-        "acacia.animation3d.parameterlayout",
         "acacia.animation3d.skin",
         "acacia.animation3d.retargetmap",
     ]);
     register_component_probe::<Package>(component_probe);
-    acacia_scripting_ffi::package_hooks::register_schedule_hooks::<Package>(
-        acacia_scripting_ffi::package_hooks::ScheduleHooks {
-            before_dispatch: Some(crate::checkpoints::install),
-            ..Default::default()
-        },
-    );
     acacia_scripting_ffi::ffi::asset::loaded::register_loaded_asset_query(animation_clip);
     crate::retain_domain_ffi_exports();
 }

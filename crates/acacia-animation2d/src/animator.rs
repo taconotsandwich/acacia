@@ -30,7 +30,8 @@ use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{ClipPlaybackCursor, PlaybackStep, SpriteAnimationClip};
+use crate::clip::SpriteAnimationClip;
+use acacia_animation_core::{ClipPlaybackCursor, PlaybackStep};
 
 /// What an owned play does while the animator is already playing.
 #[repr(u8)]

@@ -3,16 +3,20 @@ use acacia_value::Value;
 use glam::Vec3;
 
 use super::*;
-use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFullBodyIKEffectorDescriptor,
-    AnimationIKChainNodeDescriptor, AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor,
-    AnimationMotionMatchNodeDescriptor, AnimationParameterKind, AnimationSlotDescriptor, AnimationSlotId,
-    AnimationStateDescriptor, decode_animation_graph_descriptor,
-};
+use crate::graph::descriptor::AnimationBlendSpace1DEntry;
+use crate::graph::descriptor::AnimationBlendSpace2DEntry;
+use crate::graph::descriptor::AnimationFullBodyIKEffectorDescriptor;
+use crate::graph::descriptor::AnimationIKChainNodeDescriptor;
+use crate::graph::descriptor::AnimationIKTwoBoneNodeDescriptor;
+use crate::graph::descriptor::AnimationLookAtNodeDescriptor;
+use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
+use crate::graph::descriptor::AnimationStateDescriptor;
+use crate::graph::descriptor::decode_animation_graph_descriptor;
 use crate::graph::node::{
     AnimationAxisLimit, AnimationFootPlacementSettings, AnimationFullBodyIKBoneSetting,
     AnimationFullBodyIKSolverSettings,
 };
+use acacia_animation_core::{AnimationParameterKind, AnimationSlotDescriptor, AnimationSlotId};
 
 mod ik;
 mod motion_match;
@@ -388,9 +392,9 @@ fn layer_blend_round_trips_with_and_without_bone_mask() {
     assert_round_trip(vec![
         layer_blend_node(
             6,
-            Some(BoneMask {
-                weights: vec![0.0, 0.3, 0.75, 1.0],
-            }),
+            Some(acacia_animation_core::engine::bone_mask_from_weights(vec![
+                0.0, 0.3, 0.75, 1.0,
+            ])),
         ),
         layer_blend_node(106, None),
     ]);
@@ -401,9 +405,9 @@ fn montage_slot_round_trips_with_and_without_bone_mask() {
     assert_round_trip(vec![
         montage_slot_node(
             17,
-            Some(BoneMask {
-                weights: vec![1.0, 0.8, 0.4, 0.0],
-            }),
+            Some(acacia_animation_core::engine::bone_mask_from_weights(vec![
+                1.0, 0.8, 0.4, 0.0,
+            ])),
         ),
         montage_slot_node(117, None),
     ]);
@@ -463,9 +467,9 @@ fn all_eighteen_node_kinds_round_trip_together() {
         additive_blend_node(),
         layer_blend_node(
             6,
-            Some(BoneMask {
-                weights: vec![0.2, 0.6, 1.0],
-            }),
+            Some(acacia_animation_core::engine::bone_mask_from_weights(vec![
+                0.2, 0.6, 1.0,
+            ])),
         ),
         playback_channel_node(),
         select_node(),

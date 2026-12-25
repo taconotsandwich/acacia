@@ -260,7 +260,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
 /// mesh crate consumed by both the 2D and 3D render packages).
 pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
-    "acacia-animation2d",
+    "acacia-animation-core",
+    "acacia-animation-ffi",
     "acacia-input-core",
     "acacia-mesh",
     "acacia-navigation-core-editor",

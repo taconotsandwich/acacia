@@ -33,7 +33,7 @@ fn register_wires_animator3d_component_probe() {
     );
     world.insert(
         entity,
-        engine::animator_new(AssetId::NIL, 0, &acacia_animation3d::ParameterLayout::default()),
+        engine::animator_new(AssetId::NIL, 0, &acacia_animation_core::ParameterLayout::default()),
     );
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 0),

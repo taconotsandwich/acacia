@@ -2,7 +2,7 @@
 
 pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
-    use acacia_animation2d::PlaybackDirection;
+    use acacia_animation_core::PlaybackDirection;
     #[cfg(feature = "tilemap2d")]
     use acacia_loader::Handle;
     #[cfg(feature = "tilemap2d")]

@@ -164,7 +164,7 @@ fn progress_reads_the_loaded_clip() {
         frames,
         vec![0.0, 0.5, 1.0],
         0,
-        acacia_animation2d::PlaybackDirection::Forward,
+        acacia_animation_core::PlaybackDirection::Forward,
     );
     assert!(acacia_loader::engine::handle_set_loading(&clip));
     assert!(acacia_loader::engine::handle_set_loaded(&clip, animation));

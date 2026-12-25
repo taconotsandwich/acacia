@@ -1,6 +1,7 @@
 use super::*;
+use acacia_animation_core::LoopMode;
 use acacia_animation3d::asset_codec;
-use acacia_animation3d::clip::{AnimationClip3D, LoopMode, RootMotionTrack};
+use acacia_animation3d::clip::{AnimationClip3D, RootMotionTrack};
 use acacia_animation3d::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use acacia_animation3d::motion_matching::builder::{BUILDER_VERSION, MotionDatabaseBuildConfig, build_database};
 use acacia_animation3d::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};

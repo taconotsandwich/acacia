@@ -1,7 +1,7 @@
 pub use acacia_animation3d::clip_source::AnimationClipSource;
 pub use acacia_animation3d::montage::{
     BlendParams, InvalidMontage, Montage3D, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
-    MontagePhase, MontageSectionDescriptor, MontageSource, SlotReplacement,
+    MontagePhase, MontageSectionDescriptor, MontageSource,
 };
 pub use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 pub use acacia_curve::Ease;

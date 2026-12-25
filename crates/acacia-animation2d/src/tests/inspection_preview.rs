@@ -7,7 +7,7 @@ use acacia_render2d::sprite_asset::Sprite;
 
 use super::*;
 use crate::animator::SpritePlayOptions;
-use crate::clip::PlaybackDirection;
+use acacia_animation_core::PlaybackDirection;
 
 /// Every step is a binary fraction, so times add up exactly.
 const DT: f32 = 0.125;

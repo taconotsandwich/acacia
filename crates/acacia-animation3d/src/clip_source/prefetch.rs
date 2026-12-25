@@ -6,10 +6,11 @@ use acacia_loader::Handle;
 
 use super::streaming::request;
 use super::*;
+use crate::clip::ClipTrackStorage;
 use crate::clip::streaming::ClipSegment;
-use crate::clip::{ClipTrackStorage, LoopMode};
 use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::montage::{Montage3D, MontageInstance};
+use acacia_animation_core::LoopMode;
 
 /// How far ahead streamed clip segments are requested, and how many may be
 /// held only because playback is about to reach them.

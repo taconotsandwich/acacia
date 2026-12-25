@@ -6,8 +6,8 @@ use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 
 use crate::components::{Animator3D, SkeletonRef};
-use crate::root_motion::RootMotionMode;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationUpdateMode;
+use acacia_animation_core::RootMotionMode;
 
 use super::evaluation_cache::AnimationEvaluationCache;
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::graph::node::{
     AnimationFullBodyIKBoneSetting, AnimationFullBodyIKEffector, AnimationFullBodyIKSolverSettings, FullBodyIKConfig,
 };
-use crate::graph::parameter::{AnimationParameters, ParameterLayout};
+use acacia_animation_core::{AnimationParameters, ParameterLayout};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// Build a simple 3-bone chain: Root -> Spine -> Hand.
@@ -48,13 +48,11 @@ fn make_params_with_target(target: Vec3) -> (ParameterLayout, AnimationParameter
     let mut vec3_names = std::collections::HashMap::new();
     vec3_names.insert("target_pos".to_string(), 0u16);
     vec3_names.insert("target_rot".to_string(), 1u16);
-    let layout = ParameterLayout {
-        vec3_names,
-        ..ParameterLayout::default()
-    };
+    let mut layout = ParameterLayout::default();
+    *acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut layout) = vec3_names;
     let mut params = AnimationParameters::new(&layout);
-    params.vec3s[0] = target;
-    params.vec3s[1] = Vec3::ZERO;
+    acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut params)[0] = target;
+    acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut params)[1] = Vec3::ZERO;
     (layout, params)
 }
 
@@ -224,16 +222,15 @@ fn test_compute_model_space_chain() {
 fn pre_pull_moves_the_skeleton_by_the_strength_weighted_mean_displacement() {
     let skeleton = make_chain_skeleton();
     let mut pose = PoseBuffer::from_rest_pose(&skeleton);
-    let layout = ParameterLayout {
-        vec3_names: [("spine", 0u16), ("hand", 1), ("rotation", 2)]
+    let mut layout = ParameterLayout::default();
+    *acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut layout) =
+        [("spine", 0u16), ("hand", 1), ("rotation", 2)]
             .into_iter()
             .map(|(name, index)| (name.to_string(), index))
-            .collect(),
-        ..ParameterLayout::default()
-    };
+            .collect();
     let mut params = AnimationParameters::new(&layout);
-    params.vec3s[0] = Vec3::new(1.0, 1.0, 0.0);
-    params.vec3s[1] = Vec3::new(0.0, 2.0, 2.0);
+    acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut params)[0] = Vec3::new(1.0, 1.0, 0.0);
+    acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut params)[1] = Vec3::new(0.0, 2.0, 2.0);
     // No effector pulls a chain or its own bone, so only the pre-pull moves.
     let effector = |bone_index, target_position_param, strength| AnimationFullBodyIKEffector {
         bone_index,

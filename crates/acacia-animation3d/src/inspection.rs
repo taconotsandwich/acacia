@@ -13,8 +13,8 @@ use acacia_inspection::{
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
-use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::node::AnimationGraph3D;
+use acacia_animation_core::AnimationParameterKind;
 
 mod preview;
 mod reader;

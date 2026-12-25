@@ -5,8 +5,9 @@ use acacia_loader::{AssetServer, TomlCatalog};
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::{forward_animation, loaded_handle};
-use crate::clip::{PlaybackDirection, StoredSpriteAnimationClip};
+use crate::clip::StoredSpriteAnimationClip;
 use crate::{SpriteAnimationClip, SpriteAnimationClipLoader, SpriteAnimator, SpritePlayError, SpriteReplacement};
+use acacia_animation_core::PlaybackDirection;
 
 mod declared;
 

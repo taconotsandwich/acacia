@@ -1,3 +1,4 @@
+use acacia_animation_core::RagdollPhase;
 use acacia_derive::Component;
 
 /// Fixed-step blend state of a [`RagdollMapping`](super::RagdollMapping),
@@ -15,14 +16,6 @@ pub struct RagdollControl {
     simulating: bool,
     recovery_pending: bool,
     owns_root_motion: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RagdollPhase {
-    Animated,
-    Entering,
-    Simulated,
-    Recovering,
 }
 
 impl RagdollControl {
