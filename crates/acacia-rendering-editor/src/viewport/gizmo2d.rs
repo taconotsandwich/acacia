@@ -43,7 +43,7 @@ impl ViewportRenderer {
             rect.height,
             glam::Vec2::new(self.width.max(1) as f32, self.height.max(1) as f32),
         );
-        let Some(point) = camera.world_to_screen(origin.with_z(0.0)) else {
+        let Some(point) = camera.world_to_screen(origin) else {
             return;
         };
         let (x, y) = (point.x.round() as i32, point.y.round() as i32);

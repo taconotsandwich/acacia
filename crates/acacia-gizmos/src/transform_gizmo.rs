@@ -98,9 +98,10 @@ impl GizmoCameraView {
         let aspect = size.x / size.y;
         let half_h = (ortho_world_height * 0.5).max(1e-3);
         let half_w = half_h * aspect;
-        let pos = Vec3::new(center.x, center.y, 100.0);
+        let depth = acacia_core::engine::VIEW_2D_DEPTH;
+        let pos = Vec3::new(center.x, center.y, depth);
         let view = look_at_mat4(pos, Vec3::new(center.x, center.y, 0.0), Vec3::Y);
-        let proj = orthographic(-half_w, half_w, -half_h, half_h, 0.1, 1000.0);
+        let proj = orthographic(-half_w, half_w, -half_h, half_h, 0.0, 2.0 * depth);
         let view_proj = proj * view;
         Self {
             position: pos,

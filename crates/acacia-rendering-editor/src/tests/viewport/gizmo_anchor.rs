@@ -249,7 +249,7 @@ fn the_2d_view_draws_the_anchored_gizmo_at_the_anchor_in_move_mode() {
         scene.renderer.draw_2d_gizmo(&mut marks, rect);
         let mut frame = vec![0; (WIDTH * HEIGHT * 4) as usize];
         marks.paint(&mut frame, None);
-        let point = camera.world_to_screen(position.with_z(0.0)).unwrap();
+        let point = camera.world_to_screen(position).unwrap();
         let (x, y) = (point.x.round() as i32, point.y.round() as i32);
         let at = ((y as u32 * WIDTH + (x + offset) as u32) * 4) as usize;
         [frame[at], frame[at + 1], frame[at + 2], frame[at + 3]]
