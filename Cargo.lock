@@ -101,6 +101,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation2d",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -112,6 +113,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-rs",
  "acacia-spline",
+ "criterion",
  "earcutr",
  "glam 0.34.2",
  "serde",

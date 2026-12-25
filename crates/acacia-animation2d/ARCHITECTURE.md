@@ -123,6 +123,8 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   declared scripts too (`#[script]` of the `acacia-script-rs` dev-dependency), with
   `native-scripts` on in every test build through the self dev-dependency. `tests/integration/main.rs`
   drives `collect_sprites` through the effective-sprite override.
+- Bench: `sprite_animation` (`sprite-animation` in `benchmarks.toml`) counts frames of
+  playing, paused and finished sprites, and the sprite each one resolves to.
 - Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
   and the `animation.assets.*` steps in `.config/just/verify/animation.just`
   and the sprite `animation.inspection.*` steps in

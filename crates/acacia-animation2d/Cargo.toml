@@ -48,6 +48,8 @@ serde.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 # The lookup tests run a script context in a `ScriptHarness`; the self edge
 # turns `native-scripts` on for test builds, `assets` gives the context the
 # host asset table its clips resolve through, and `authoring` the TOML catalog
@@ -63,6 +65,10 @@ toml = { workspace = true, features = ["parse", "display"] }
 [[test]]
 name = "integration"
 required-features = ["render"]
+
+[[bench]]
+name = "sprite_animation"
+harness = false
 
 [lints]
 workspace = true

@@ -2,6 +2,16 @@ use super::ExclusionRow;
 
 pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     ExclusionRow {
+        package: "acacia-animation2d",
+        target: "sprite_animation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-animation2d benchmark `sprite_animation` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-animation3d",
         target: "lod_crowd",
         target_kind: "bench",
