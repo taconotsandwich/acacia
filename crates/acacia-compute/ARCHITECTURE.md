@@ -19,8 +19,9 @@ Package: `acacia-compute`. Zone: runtime.
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
 - `AsyncGpuReadback::request_buffer` runs
-  `ComputeBufferRegistry::request_readback`; `request_texture` runs
-  `acacia-gpu`'s `engine::request_render_texture_readback`. Both hand back
+  `ComputeBufferRegistry::request_readback`; `request_texture` queues a
+  `acacia-rendering-script` `RenderTexture` on `TextureReadbackQueue`,
+  which `GpuPlugin` submits in `Phase::PostRender`. Both hand back
   `acacia-gpu`'s `GpuReadbackRequest`.
 - Each call type implements `CallAccess`, so a declared-access script
   names it in `call_read` or `call_write`.
@@ -53,9 +54,12 @@ Package: `acacia-compute`. Zone: runtime.
 2. Parameter and binding calls write the registry entry. A dispatch is
    queued, never run: `GpuComputePlugin` runs the queue in `PreRender`.
 3. A buffer readback uploads the buffer's pending data, submits the copy
-   and maps it on a worker thread. The script polls
-   `GpuReadbackRequest::done` on later frames, or waits in a
-   `BehaviorStep::until`, then reads the bytes.
+   and maps it on a worker thread. A texture readback is queued on
+   `TextureReadbackQueue` and submitted by `GpuPlugin` in `PostRender`
+   before `TextureRelease`, allocating a GPU target first when nothing has
+   drawn to the texture, so it reads the picture of the frame in which it
+   was requested. The script polls `GpuReadbackRequest::done` on later
+   frames, or waits in a `BehaviorStep::until`, then reads the bytes.
 4. Dropping a value pushes its handle onto the registry's dropped list.
    `GpuComputePlugin` destroys those entries and their GPU objects in
    `ComputeRelease`, after `ComputeDispatch`, so a dispatch queued before
@@ -77,14 +81,14 @@ Package: `acacia-compute`. Zone: runtime.
 4. A call type's `CallAccess::READ` claims what its `&ScriptCtx` calls
    reach, and `WRITE` what its `&mut ScriptCtx` calls reach beyond it;
    `acacia-runtime` exposes every claimed resource.
-5. `ComputeShader.SetTexture` has no twin: a Rust `RuntimeTexture` is the
-   registry's entry value and holds no handle to bind.
+5. `ComputeShader.SetTexture` has no Rust twin.
 6. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
 
 ## Dependencies
 
 - `acacia-gpu` (`compute`) for the registries, queue, checks, readback
-  requests and `DroppedHandles`; `acacia-shader` (`compute`) for `Shader`,
+  requests and `DroppedHandles`; `acacia-rendering-script` for
+  `RenderTexture`; `acacia-shader` (`compute`) for `Shader`,
   `ShaderVariantCache` and `engine::shader_compute_package`;
   `acacia-script-host` (`std`) for `ScriptCtx`, `AssetHandle` and
   `CallAccess`; `acacia-ecs` for the resource borrows. External: `glam`,

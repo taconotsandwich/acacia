@@ -1,4 +1,5 @@
-use acacia_gpu::{ComputeBufferType, RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{ComputeBufferType, RenderTextureRegistry, TextureReadbackQueue};
+use acacia_rendering_script::{RenderTexture, RenderTextureDescriptor};
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::*;
@@ -20,9 +21,38 @@ fn request_buffer_reports_a_world_without_a_gpu_device() {
 }
 
 #[test]
-fn request_texture_refuses_a_render_texture_without_gpu_backing() {
-    let mut textures = RenderTextureRegistry::new();
-    let handle = textures.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
+fn request_texture_reports_a_world_without_a_readback_queue() {
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(RenderTextureRegistry::new());
+    let node = harness.spawn();
+    harness.ctx(node, |ctx| {
+        let texture = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
 
-    assert!(AsyncGpuReadback::request_texture(textures.get(handle).unwrap()).is_none());
+        assert_eq!(
+            AsyncGpuReadback::request_texture(ctx, &texture).err(),
+            Some(ComputeBufferError::MissingResource("TextureReadbackQueue"))
+        );
+    });
+}
+
+#[test]
+fn request_texture_queues_without_a_gpu_device_or_submission() {
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(TextureReadbackQueue::new());
+    let node = harness.spawn();
+
+    let request = harness.ctx(node, |ctx| {
+        let texture = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+        let request = AsyncGpuReadback::request_texture(ctx, &texture).unwrap();
+        assert_eq!(ctx.resource::<TextureReadbackQueue>().unwrap().len(), 1);
+        assert!(!request.done());
+        assert!(!request.has_error());
+        assert!(request.get_data().is_none());
+        request
+    });
+
+    assert!(!request.done());
+    assert!(!request.has_error());
+    assert!(request.get_data().is_none());
 }

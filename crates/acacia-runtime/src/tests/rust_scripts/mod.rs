@@ -126,6 +126,7 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
             TypeId::of::<acacia_gpu::ComputeBufferRegistry>(),
         ),
         ("ComputeDispatchQueue", TypeId::of::<acacia_gpu::ComputeDispatchQueue>()),
+        ("TextureReadbackQueue", TypeId::of::<acacia_gpu::TextureReadbackQueue>()),
         ("GpuDevice", TypeId::of::<acacia_gpu::GpuDevice>()),
         ("BufferStore", TypeId::of::<acacia_gpu::BufferStore>()),
         ("ShaderModuleStore", TypeId::of::<acacia_gpu::ShaderModuleStore>()),

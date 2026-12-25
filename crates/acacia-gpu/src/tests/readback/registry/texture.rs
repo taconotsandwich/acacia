@@ -224,3 +224,190 @@ fn render_texture_readback_reads_a_backed_render_texture_and_rejects_an_unbacked
     assert!(request.get_data_into(&mut out));
     assert_eq!(out, expected, "the bytes replace what the vector held");
 }
+
+#[test]
+fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
+    use acacia_app::app::App;
+
+    use crate::plugin::GpuPlugin;
+    use crate::readback::TextureReadbackQueue;
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    let expected = pixels();
+    let handle = {
+        let (handle, color_id) = {
+            let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
+            let result = {
+                let mut rt_registry = app.world.resource_mut::<RenderTextureRegistry>();
+                let handle = rt_registry
+                    .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &gpu, &mut textures)
+                    .unwrap();
+                let color_id = crate::engine::RenderTextureState::of(rt_registry.get(handle).unwrap())
+                    .color_texture
+                    .unwrap();
+                (handle, color_id)
+            };
+            app.world.insert_resource(textures);
+            result
+        };
+        let textures = app.world.resource::<TextureStore>();
+        let color_tex = textures.texture(color_id).unwrap();
+        gpu.write_texture(
+            TexelCopyTextureInfo {
+                texture: color_tex,
+                mip_level: 0,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
+            },
+            &expected,
+            BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(WIDTH * 4),
+                rows_per_image: Some(HEIGHT),
+            },
+            Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+        )
+        .unwrap();
+        handle
+    };
+
+    let request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(handle);
+    app.world
+        .resource::<RenderTextureRegistry>()
+        .dropped_handles()
+        .push(handle);
+    assert_eq!(app.world.resource::<TextureReadbackQueue>().len(), 1);
+    assert!(!request.done());
+    assert!(!request.has_error());
+
+    app.update();
+
+    assert!(app.world.resource::<TextureReadbackQueue>().is_empty());
+    assert!(app.world.resource::<RenderTextureRegistry>().get(handle).is_none());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(request.done());
+    assert!(!request.has_error());
+    assert_eq!(request.get_data().map(Iterator::collect::<Vec<u8>>), Some(expected));
+}
+
+#[test]
+fn queued_readback_makes_no_gpu_submission_before_host_executes() {
+    use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::test_helpers::backend::Fixture;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let fixture = Fixture::with_resources();
+    let mut rt_registry = RenderTextureRegistry::new();
+    let mut textures = TextureStore::new();
+    let handle = rt_registry
+        .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &fixture.gpu, &mut textures)
+        .unwrap();
+    let before = fixture.raw.state().submissions.len();
+
+    let mut queue = TextureReadbackQueue::new();
+    let request = queue.enqueue(handle);
+
+    assert_eq!(fixture.raw.state().submissions.len(), before);
+    assert!(!request.done());
+    assert!(!request.has_error());
+
+    execute_texture_readbacks(&mut queue, &mut rt_registry, &fixture.gpu, &mut textures);
+
+    assert!(queue.is_empty());
+    assert_eq!(fixture.raw.state().submissions.len(), before + 1);
+}
+
+#[test]
+fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
+    use acacia_app::app::App;
+
+    use crate::plugin::GpuPlugin;
+    use crate::readback::TextureReadbackQueue;
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu);
+    let handle = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb)
+        .unwrap();
+    assert!(
+        crate::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(handle).unwrap())
+            .gpu_backing
+            .is_none()
+    );
+
+    let request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(handle);
+    assert!(!request.done());
+    assert!(!request.has_error());
+
+    app.update();
+
+    assert!(
+        crate::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(handle).unwrap())
+            .gpu_backing
+            .is_some()
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(request.done());
+    assert!(!request.has_error());
+    assert_eq!(
+        request.get_data().map(|bytes| bytes.count()),
+        Some((WIDTH * HEIGHT * 4) as usize)
+    );
+}
+
+#[test]
+fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
+    use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::test_helpers::backend::Fixture;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let fixture = Fixture::with_resources();
+    let mut rt_registry = RenderTextureRegistry::new();
+    let mut textures = TextureStore::new();
+    let dead = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
+    assert!(rt_registry.destroy(dead));
+    let msaa = rt_registry
+        .create_checked(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, 4)
+        .unwrap();
+    let before = fixture.raw.state().submissions.len();
+
+    let mut queue = TextureReadbackQueue::new();
+    let dead_request = queue.enqueue(dead);
+    let msaa_request = queue.enqueue(msaa);
+    execute_texture_readbacks(&mut queue, &mut rt_registry, &fixture.gpu, &mut textures);
+
+    assert_eq!(fixture.raw.state().submissions.len(), before);
+    assert!(dead_request.has_error());
+    assert!(!dead_request.done());
+    assert!(msaa_request.has_error());
+    assert!(!msaa_request.done());
+    assert!(
+        crate::engine::RenderTextureState::of(rt_registry.get(msaa).unwrap())
+            .gpu_backing
+            .is_none()
+    );
+}

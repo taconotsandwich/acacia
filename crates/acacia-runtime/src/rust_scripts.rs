@@ -479,6 +479,7 @@ mod wiring {
             resources.register::<acacia_gpu::ComputeShaderRegistry>();
             resources.register::<acacia_gpu::ComputeBufferRegistry>();
             resources.register::<acacia_gpu::ComputeDispatchQueue>();
+            resources.register::<acacia_gpu::TextureReadbackQueue>();
             resources.register::<acacia_gpu::GpuDevice>();
             resources.register::<acacia_gpu::BufferStore>();
             resources.register::<acacia_gpu::ShaderModuleStore>();

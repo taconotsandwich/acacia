@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "compute")]
+use crate::readback::ReadbackRegistry;
 use crate::test_helpers::try_init_gpu;
 
 // The plugin opens its own backend instance in the two tests that build it
@@ -51,6 +53,7 @@ fn plugin_inserts_only_rendering_resources() {
     let _ = app.world.resource::<PipelineCache>();
     let _ = app.world.resource::<RuntimeTextureRegistry>();
     let _ = app.world.resource::<RenderTextureRegistry>();
+    let _ = app.world.resource::<crate::readback::TextureReadbackQueue>();
     #[cfg(feature = "compute")]
     {
         assert!(app.world.get_resource::<ComputeShaderRegistry>().is_none());
@@ -229,6 +232,50 @@ fn plugin_destroys_dropped_runtime_and_render_textures_once() {
             .resource::<RenderTextureRegistry>()
             .get(reused_target)
             .is_some()
+    );
+}
+
+#[test]
+fn empty_texture_readback_queue_leaves_change_stamps_alone() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+
+    use crate::TextureFormat;
+    use crate::readback::TextureReadbackQueue;
+
+    struct Written([bool; 2]);
+    impl Resource for Written {}
+
+    fn read_written(
+        queue: Res<'_, TextureReadbackQueue>,
+        render_textures: Res<'_, RenderTextureRegistry>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [queue.is_changed(), render_textures.is_changed()];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::new();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    let _handle = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(4, 4, TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    app.world.insert_resource(Written([false; 2]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true, true]);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false],
+        "empty queue must not mark TextureReadbackQueue or RenderTextureRegistry changed"
     );
 }
 

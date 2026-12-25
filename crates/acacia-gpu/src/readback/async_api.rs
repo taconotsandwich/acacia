@@ -1,20 +1,28 @@
 //! Script-facing asynchronous GPU readback request.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use acacia_ecs::Resource;
+use acacia_rhi::Handle;
 
 #[cfg(feature = "compute")]
 use crate::api::Buffer;
 use crate::device::GpuDevice;
-use crate::render_texture::RenderTextureEntry;
+use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use crate::texture_store::TextureStore;
 
 use super::TextureCopy;
 use super::registry::{ReadbackEntry, ReadbackStatus, poll_pending_request};
 
+struct SharedReadback {
+    gpu: Option<GpuDevice>,
+    entry: ReadbackEntry,
+}
+
 /// Handle to an in-flight asynchronous GPU readback request. Dropping it
 /// frees the request and its data.
 pub struct GpuReadbackRequest {
-    gpu: GpuDevice,
-    entry: Mutex<ReadbackEntry>,
+    shared: Arc<Mutex<SharedReadback>>,
 }
 
 impl GpuReadbackRequest {
@@ -22,30 +30,24 @@ impl GpuReadbackRequest {
     /// thread.
     #[cfg(feature = "compute")]
     pub(crate) fn of_buffer(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
-        Self::new(gpu, ReadbackEntry::from_buffer_read(gpu, source, size))
+        Self::new(Some(gpu.clone()), ReadbackEntry::from_buffer_read(gpu, source, size))
     }
 
     /// A readback of `source`'s color texture, or `None` when `source` has
     /// no GPU backing texture, has zero dimensions, uses MSAA
     /// (`sample_count != 1`), or cannot submit the copy.
     pub(crate) fn of_render_texture(source: &RenderTextureEntry) -> Option<Self> {
-        if source.width == 0
-            || source.height == 0
-            || source.state.sample_count != 1
-            || !source.format.supports_render_texture()
-        {
-            return None;
-        }
-        let (gpu, texture) = source.state.gpu_backing.as_ref()?;
-        let bytes_per_pixel = u32::try_from(source.format.bytes_per_pixel()).ok()?;
-        let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel).ok()?;
-        Some(Self::new(gpu, ReadbackEntry::from_texture_copy(gpu, copy, false)))
+        let (gpu, entry) = start_render_texture_copy(source)?;
+        Some(Self::new(Some(gpu), entry))
     }
 
-    fn new(gpu: &GpuDevice, entry: ReadbackEntry) -> Self {
+    fn queued() -> Self {
+        Self::new(None, ReadbackEntry::pending())
+    }
+
+    fn new(gpu: Option<GpuDevice>, entry: ReadbackEntry) -> Self {
         Self {
-            gpu: gpu.clone(),
-            entry: Mutex::new(entry),
+            shared: Arc::new(Mutex::new(SharedReadback { gpu, entry })),
         }
     }
 
@@ -77,28 +79,148 @@ impl GpuReadbackRequest {
 
     /// Poll the request and run `read` on its bytes once it is done.
     fn with_data<R>(&self, read: impl FnOnce(&[u8]) -> R) -> Option<R> {
-        let entry = self.polled_entry();
-        if entry.status == ReadbackStatus::Done {
-            entry.data.as_deref().map(read)
+        let shared = self.polled_shared();
+        if shared.entry.status == ReadbackStatus::Done {
+            shared.entry.data.as_deref().map(read)
         } else {
             None
         }
     }
 
     fn poll_status(&self) -> ReadbackStatus {
-        self.polled_entry().status
+        self.polled_shared().entry.status
     }
 
-    /// The request after polling the device and, while it is pending, its
-    /// worker.
-    fn polled_entry(&self) -> MutexGuard<'_, ReadbackEntry> {
-        let _ = self.gpu.poll();
-        let mut entry = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if entry.status == ReadbackStatus::Pending {
-            poll_pending_request(&mut entry);
+    /// The request after polling the device (once submitted) and, while it is
+    /// pending, its worker.
+    fn polled_shared(&self) -> MutexGuard<'_, SharedReadback> {
+        let mut shared = self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(gpu) = shared.gpu.as_ref() {
+            let _ = gpu.poll();
         }
-        entry
+        if shared.entry.status == ReadbackStatus::Pending {
+            poll_pending_request(&mut shared.entry);
+        }
+        shared
     }
+}
+
+/// A script render texture readback waiting for the host to submit its GPU copy.
+pub struct PendingTextureReadback {
+    pub render_texture: Handle<RenderTextureEntry>,
+    request: Arc<Mutex<SharedReadback>>,
+}
+
+/// Queue of script render texture readback requests submitted by `GpuPlugin`.
+pub struct TextureReadbackQueue {
+    pending: Vec<PendingTextureReadback>,
+}
+
+impl Resource for TextureReadbackQueue {}
+
+impl TextureReadbackQueue {
+    pub fn new() -> Self {
+        Self { pending: Vec::new() }
+    }
+
+    /// Queue a readback of `render_texture` without making any GPU call.
+    ///
+    /// The host submits the copy in `Phase::PostRender`, after this frame's
+    /// rendering, so the request reads the picture of the frame in which it
+    /// was asked for. C# `AsyncGpuReadback.Request(RenderTexture)` submits
+    /// immediately and therefore reads the last finished picture.
+    pub fn enqueue(&mut self, render_texture: Handle<RenderTextureEntry>) -> GpuReadbackRequest {
+        let request = GpuReadbackRequest::queued();
+        self.pending.push(PendingTextureReadback {
+            render_texture,
+            request: Arc::clone(&request.shared),
+        });
+        request
+    }
+
+    /// Number of queued requests waiting to be submitted.
+    pub fn len(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// Whether no requests are waiting to be submitted.
+    pub fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
+
+    /// Take all queued requests in submission order.
+    pub fn drain(&mut self) -> Vec<PendingTextureReadback> {
+        std::mem::take(&mut self.pending)
+    }
+}
+
+impl Default for TextureReadbackQueue {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Submit every queued render texture readback against `render_textures`,
+/// allocating a GPU color target first if nothing has drawn to the texture
+/// yet (matching C# `AsyncGpuReadback.Request`). Requests whose handle is
+/// gone, multisampled, zero-sized, or in an unsupported format are marked
+/// failed without allocating a target.
+pub fn execute_texture_readbacks(
+    queue: &mut TextureReadbackQueue,
+    render_textures: &mut RenderTextureRegistry,
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+) {
+    for pending in queue.drain() {
+        if Arc::strong_count(&pending.request) == 1 {
+            continue;
+        }
+        let started = prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures);
+        let mut shared = pending.request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        match started {
+            Some((gpu, entry)) => {
+                shared.gpu = Some(gpu);
+                shared.entry = entry;
+            }
+            None => {
+                shared.entry.status = ReadbackStatus::Error;
+            }
+        }
+    }
+}
+
+fn prepare_and_start_render_texture_copy(
+    render_textures: &mut RenderTextureRegistry,
+    handle: Handle<RenderTextureEntry>,
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+) -> Option<(GpuDevice, ReadbackEntry)> {
+    let source = render_textures.get(handle)?;
+    if source.width == 0
+        || source.height == 0
+        || source.state.sample_count != 1
+        || !source.format.supports_render_texture()
+    {
+        return None;
+    }
+    if source.state.gpu_backing.is_none() {
+        render_textures.ensure_gpu_target(handle, gpu, textures)?;
+    }
+    start_render_texture_copy(render_textures.get(handle)?)
+}
+
+fn start_render_texture_copy(source: &RenderTextureEntry) -> Option<(GpuDevice, ReadbackEntry)> {
+    if source.width == 0
+        || source.height == 0
+        || source.state.sample_count != 1
+        || !source.format.supports_render_texture()
+    {
+        return None;
+    }
+    let (gpu, texture) = source.state.gpu_backing.as_ref()?;
+    let bytes_per_pixel = u32::try_from(source.format.bytes_per_pixel()).ok()?;
+    let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel).ok()?;
+    Some((gpu.clone(), ReadbackEntry::from_texture_copy(gpu, copy, false)))
 }
 
 #[cfg(test)]

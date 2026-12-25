@@ -19,8 +19,7 @@ use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;
 #[cfg(any(feature = "compute", test))]
 use crate::pipeline_cache::PipelineCache;
-#[cfg(feature = "compute")]
-use crate::readback::ReadbackRegistry;
+use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
 use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
 use crate::runtime_texture::RuntimeTextureRegistry;
@@ -70,12 +69,17 @@ impl GpuPlugin {
         app.add_resource(pipelines);
         app.add_resource(RuntimeTextureRegistry::with_limits(limits.clone()));
         app.add_resource(RenderTextureRegistry::with_limits(limits));
+        app.add_resource(TextureReadbackQueue::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
         app.schedule
             .add_system_to_set(Phase::Render, "FlushFrameUploads", flush_frame_uploads_system);
         app.schedule
+            .add_system_to_set(Phase::PostRender, "TextureReadback", execute_texture_readbacks_system);
+        app.schedule
             .add_system_to_set(Phase::PostRender, "TextureRelease", destroy_dropped_textures_system);
+        app.schedule
+            .configure_set_order(Phase::PostRender, "TextureReadback", "TextureRelease");
     }
 }
 
@@ -112,8 +116,8 @@ impl Plugin for GpuComputePlugin {
         app.add_resource(ComputeDispatchQueue::new());
         // Screen capture shares the registry, so rendering may have
         // installed it already.
-        if app.world.get_resource::<ReadbackRegistry>().is_none() {
-            app.add_resource(ReadbackRegistry::new());
+        if app.world.get_resource::<crate::readback::ReadbackRegistry>().is_none() {
+            app.add_resource(crate::readback::ReadbackRegistry::new());
         }
         app.schedule
             .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
@@ -145,6 +149,22 @@ fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<Bu
 
 fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUploadBatch>) {
     uploads.submit(&gpu).expect("validated frame buffer uploads");
+}
+
+/// Submit queued script render texture readbacks before dropped textures are
+/// released.
+fn execute_texture_readbacks_system(
+    mut queue: ResMut<TextureReadbackQueue>,
+    mut render_textures: ResMut<RenderTextureRegistry>,
+    gpu: Res<GpuDevice>,
+    mut textures: ResMut<TextureStore>,
+) {
+    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
+    // not mark these resources changed.
+    if queue.is_empty() {
+        return;
+    }
+    execute_texture_readbacks(&mut queue, &mut render_textures, &gpu, &mut textures);
 }
 
 /// Destroy the runtime and render textures whose owners dropped them since

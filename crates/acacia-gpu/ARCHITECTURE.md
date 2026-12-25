@@ -28,7 +28,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace` and the presentation mode for a window's `PresentMode`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
-| `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
+| `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), `TextureReadbackQueue` (`PendingTextureReadback`, `execute_texture_readbacks`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`, `RenderTextureError`); internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles` for owners that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
@@ -58,7 +58,7 @@ Package: `acacia-rendering`. Zone: runtime.
    `submit_ordered` several in one `OrderedSubmission`. A frame marked by
    `schedule_present_with_submission` presents in the first submission that references its texture.
 3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects idle for three frames;
-   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`; `TextureRelease` destroys dropped runtime and render textures in `Phase::PostRender`.
+   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`; `TextureReadback` submits queued texture readbacks and `TextureRelease` destroys dropped runtime and render textures in `Phase::PostRender`.
 4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
    exchange sampling starts one lazy `gpu-submission-completions` waiter.
 

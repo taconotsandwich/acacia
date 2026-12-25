@@ -2363,7 +2363,7 @@ acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	scr
 acacia-compute	Acacia.Engine	data_enum	ComputeBufferError			script
 acacia-compute	Acacia.Engine	data_enum	ComputeShaderError			script
 acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_buffer	ctx|fallible	script
-acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
+acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	ctx|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	buffer_type	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	byte_length	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	count	self	script
