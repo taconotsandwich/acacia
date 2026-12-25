@@ -55,6 +55,18 @@ fn painted_edge(app: &App, x: f32) -> f32 {
     (x * scale + 0.5).floor() / scale
 }
 
+/// [`service_fixture_with`] whose services can run the package editors this
+/// binary links, in the editor's process as the shell's services do.
+fn linked_service_fixture_with(
+    session: acacia_editor::session::EditorSession,
+) -> (App, SessionThread, acacia_core::Entity) {
+    fixture_from(service_thread_with(
+        session,
+        acacia_editor::dock::controller::DockState::new(),
+        |services| services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default())),
+    ))
+}
+
 /// The plugin of `acacia-package-editor-fixture`.
 const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 

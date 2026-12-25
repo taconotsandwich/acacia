@@ -131,7 +131,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `tests/editor_ui/`: the `acacia-editor-ui` shell driven panel by panel in this editor, with
   `examples/ui_spikes/`; a binary apart from `integration`, as each builds the once-a-process editor registry from its
   own registrars. Its extension tests hold each C# plugin to its linked twin in `acacia-package-editor-fixture`, run
-  on the driver's `linked_service_fixture_with`. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does and
+  on its `linked_service_fixture_with`. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does and
   checks the palette's open state; only `ui-mac.editor-menu-bar` runs it. `examples/editor_perf/` is the editor-perf
   harness (frame, phase and per-system timings and UI counters); its checks in `examples/editor_perf/tests.rs` run as
   the `editor_perf` test, where Orbit starts and releases a viewport drag while the settled UI counters stay at zero.

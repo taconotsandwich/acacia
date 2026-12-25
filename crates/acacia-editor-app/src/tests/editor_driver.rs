@@ -1,5 +1,6 @@
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, SortLayer, SortOrder, Time};
 use acacia_editor_host::{
+    editor_services::{EditorServiceInputs, EditorServices},
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
     world_view::factory::create_headless_world_view,
@@ -265,18 +266,6 @@ pub fn service_fixture_in(
     fixture_from(service_thread(session, dock))
 }
 
-/// [`service_fixture_with`] whose services can run the package editors this
-/// binary links, in the editor's process as the shell's services do.
-pub fn linked_service_fixture_with(
-    session: acacia_editor::session::EditorSession,
-) -> (App, SessionThread, acacia_core::Entity) {
-    fixture_from(spawn_service_thread(
-        session,
-        acacia_editor::dock::controller::DockState::new(),
-        true,
-    ))
-}
-
 /// A session thread over live services for `session` whose dock is `dock`,
 /// as the shell starts it, apart from the package editors it links: these
 /// services run none.
@@ -284,16 +273,17 @@ pub fn service_thread(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
 ) -> SessionThread {
-    spawn_service_thread(session, dock, false)
+    service_thread_with(session, dock, |services| services)
 }
 
-fn spawn_service_thread(
+/// [`service_thread`] whose services `configure` completes on the session
+/// thread before it serves them.
+pub fn service_thread_with(
     session: acacia_editor::session::EditorSession,
     dock: acacia_editor::dock::controller::DockState,
-    linked: bool,
+    configure: impl FnOnce(EditorServices) -> EditorServices + Send + 'static,
 ) -> SessionThread {
     crate::initialize_editor_registry();
-    use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
     SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
@@ -308,13 +298,7 @@ fn spawn_service_thread(
             }),
             logs,
         })
-        .map(|services| {
-            if linked {
-                services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
-            } else {
-                services
-            }
-        })
+        .map(configure)
         .map_err(Into::into)
     })
     .unwrap()
