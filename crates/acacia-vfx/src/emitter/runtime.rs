@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetRef;
 
 #[cfg(test)]
@@ -58,7 +59,9 @@ pub struct AuthoredParticleSystem {
     #[serde(default = "default_speed")]
     pub simulation_speed: f32,
     #[serde(default)]
-    pub sorting_order: i32,
+    pub sort_layer: SortLayer,
+    #[serde(default)]
+    pub sort_order: SortOrder,
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
     #[serde(default)]
@@ -74,7 +77,8 @@ pub struct ParticleSystemAuthored {
     pub effect: AssetRef<ParticleEffect>,
     pub seed: u64,
     pub max_particles: u32,
-    pub sorting_order: i32,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub simulation_speed: f32,
     pub seed_mode: ParticleSeedMode,
     pub auto_play: bool,
@@ -98,7 +102,8 @@ pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::Enableabl
     fn simulation_speed(&self) -> f32;
     fn clock(&self) -> acacia_core::ClockId;
     fn set_clock(&mut self, clock: acacia_core::ClockId);
-    fn sorting_order(&self) -> i32;
+    fn sort_layer(&self) -> SortLayer;
+    fn sort_order(&self) -> SortOrder;
     fn finished_action(&self) -> ParticleFinishedAction;
     fn auto_play(&self) -> bool {
         true
@@ -108,7 +113,8 @@ pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::Enableabl
             effect: self.effect_ref(),
             seed: self.authored_seed(),
             max_particles: self.max_particles(),
-            sorting_order: self.sorting_order(),
+            sort_layer: self.sort_layer(),
+            sort_order: self.sort_order(),
             simulation_speed: self.simulation_speed(),
             seed_mode: self.seed_mode(),
             auto_play: self.auto_play(),

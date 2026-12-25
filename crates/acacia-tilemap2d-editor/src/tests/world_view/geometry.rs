@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
@@ -29,8 +30,8 @@ fn layer(bounds: RectInt, projection: TilemapProjection) -> Tilemap2D {
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         bounds,
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         cells,
     )
     .expect("one cell per bounds cell")

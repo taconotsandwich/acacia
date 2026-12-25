@@ -9,10 +9,10 @@ fn pick_node_at_selects_world_space_canvas3d() {
     let mut renderer = ViewportRenderer::new(256, 256);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(entity, at(Vec3::ZERO));
-    renderer
-        .app
-        .world
-        .add_component(entity, world_space_canvas(entity, [2.0, 2.0], 0));
+    renderer.app.world.add_component(
+        entity,
+        world_space_canvas(entity, [2.0, 2.0], acacia_app::SortOrder::new(0)),
+    );
     renderer.entity_to_node.insert(entity, "canvas-node".to_string());
 
     assert_eq!(renderer.pick_node_at(128.0, 128.0).as_deref(), Some("canvas-node"));

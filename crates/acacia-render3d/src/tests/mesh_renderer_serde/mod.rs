@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
@@ -72,8 +73,8 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
         entity,
         MeshRenderer {
             material: MaterialId(material),
-            sort_layer: 3,
-            sort_order: 42,
+            sort_layer: SortLayer::new(3),
+            sort_order: SortOrder::new(42),
             casts_shadows: false,
             global_illumination: crate::GlobalIllumination::ProbeVolumes,
             lightmap_scale: 1.0,
@@ -90,8 +91,8 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
 
     let renderer = world.get_component::<MeshRenderer>(loaded).unwrap();
     assert_eq!(renderer.material.0, material);
-    assert_eq!(renderer.sort_layer, 3);
-    assert_eq!(renderer.sort_order, 42);
+    assert_eq!(renderer.sort_layer, SortLayer::new(3));
+    assert_eq!(renderer.sort_order, SortOrder::new(42));
     assert!(!renderer.casts_shadows);
 }
 

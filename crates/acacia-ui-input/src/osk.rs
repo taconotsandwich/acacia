@@ -17,6 +17,7 @@
 
 use std::collections::HashMap;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
@@ -279,8 +280,8 @@ fn open(world: &mut World, window: WindowId, target: OskTarget, purpose: TextInp
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(window)
-        .with_sort_layer(u8::MAX)
-        .with_sort_order(i16::MAX)
+        .with_sort_layer(SortLayer::new(u8::MAX))
+        .with_sort_order(SortOrder::new(i16::MAX))
         .with_reference_resolution([960.0, 540.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)

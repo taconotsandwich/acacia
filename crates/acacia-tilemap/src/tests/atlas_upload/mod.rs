@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_ecs::World;
 use acacia_gpu::TextureStore;
@@ -61,8 +62,8 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
         tileset_handle,
         Handle::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::ONE),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0)],
     )
     .unwrap();

@@ -24,7 +24,7 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
                 asset_ref_field("material", "Material"),
                 field("size", "Size", desc::FieldType::Vec2),
                 field("sort_layer", "Sort Layer", desc::FieldType::U32),
-                field("sort_order", "Sort Order", desc::FieldType::U32),
+                field("sort_order", "Sort Order", desc::FieldType::I32),
             ],
         ),
     );

@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
+use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer, SortOrder, Time};
 use acacia_core::ShaderBackend;
 use acacia_core::{Asset, AssetId, AssetRef, Rect, RectInt};
 use acacia_ecs::{Entity, WorldTransform2D, WorldTransform3D};
@@ -640,9 +640,15 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     ));
 
     let middle = IVec2::splat(side as i32 / 2);
-    let centre = Tilemap2D::empty(tileset.clone(), Handle::new(AssetId::new()), RectInt::default(), 0, 0)
-        .with_projection(projection)
-        .tile_to_local(middle, &tileset.get().expect("the tileset is loaded"), 1.0);
+    let centre = Tilemap2D::empty(
+        tileset.clone(),
+        Handle::new(AssetId::new()),
+        RectInt::default(),
+        SortLayer::new(0),
+        SortOrder::new(0),
+    )
+    .with_projection(projection)
+    .tile_to_local(middle, &tileset.get().expect("the tileset is loaded"), 1.0);
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(
@@ -661,8 +667,8 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
             tileset.clone(),
             Handle::new(AssetId::new()),
             RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
-            0,
-            layer as i16,
+            SortLayer::new(0),
+            SortOrder::new(layer as i16),
             cells,
         )
         .unwrap()
@@ -934,8 +940,8 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
         };
         let sprite = sprites[(i % atlases) as usize].clone();
         let renderer = SpriteRenderer::new(sprite)
-            .with_sort_layer((i % 2) as u8)
-            .with_order(((i % 4) as i16) - 1);
+            .with_sort_layer(SortLayer::new((i % 2) as u8))
+            .with_sort_order(SortOrder::new(((i % 4) as i16) - 1));
         let entity = app.world.spawn();
         app.world.add_component(entity, renderer);
         app.world.add_component(

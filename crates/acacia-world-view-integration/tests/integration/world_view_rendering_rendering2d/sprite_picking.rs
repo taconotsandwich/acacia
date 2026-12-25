@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
@@ -106,11 +107,11 @@ fn pick_2d_overlapping_sprites_topmost_layer_wins() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let lower = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
-        .with_sort_layer(0)
-        .with_order(50);
+        .with_sort_layer(SortLayer::new(0))
+        .with_sort_order(SortOrder::new(50));
     let upper = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
-        .with_sort_layer(1)
-        .with_order(0);
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0));
     spawn_sprite_node(&mut r, "lower", Vec2::ZERO, lower);
     spawn_sprite_node(&mut r, "upper", Vec2::ZERO, upper);
     r.configure_editor_camera_2d();
@@ -124,11 +125,11 @@ fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let back = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
-        .with_sort_layer(3)
-        .with_order(1);
+        .with_sort_layer(SortLayer::new(3))
+        .with_sort_order(SortOrder::new(1));
     let front = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
-        .with_sort_layer(3)
-        .with_order(2);
+        .with_sort_layer(SortLayer::new(3))
+        .with_sort_order(SortOrder::new(2));
     spawn_sprite_node(&mut r, "back", Vec2::ZERO, back);
     spawn_sprite_node(&mut r, "front", Vec2::ZERO, front);
     r.configure_editor_camera_2d();

@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, RectInt};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -51,8 +52,8 @@ pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, sort_laye
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         bounds,
-        sort_layer,
-        sort_order,
+        SortLayer::new(sort_layer),
+        SortOrder::new(sort_order),
         tiles,
     )
     .unwrap()

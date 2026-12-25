@@ -4,6 +4,7 @@
 use std::hint::black_box;
 use std::sync::OnceLock;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{Asset, AssetId, Entity, Rect, RectInt};
 use acacia_ecs::World;
@@ -110,8 +111,8 @@ fn fixture(side: u32, layers: u32) -> Fixture {
             tileset.clone(),
             Handle::new(AssetId::new()),
             RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
-            0,
-            layer as i16,
+            SortLayer::new(0),
+            SortOrder::new(layer as i16),
             cells,
         )
         .expect("benchmark tile count matches its dimensions");

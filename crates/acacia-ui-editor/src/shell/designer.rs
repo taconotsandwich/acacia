@@ -1,7 +1,7 @@
 //! Embedded UI canvas lifecycle & DOM geometry extraction in the editor's
 //! `Phase::EarlyUpdate` schedule, driven by `EditorSurfaces::ui_designer`.
 
-use acacia_app::{App, FrameDemand};
+use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, Resource};
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
@@ -309,8 +309,8 @@ fn present_preview_document(
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution(reference_resolution)
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

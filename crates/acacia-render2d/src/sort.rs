@@ -281,7 +281,7 @@ pub fn sprite_sort_key(
     encode(
         renderer.sort_layer,
         translucent,
-        renderer.order_in_layer,
+        renderer.sort_order,
         sort_depth(world, entity, position),
         atlas_index,
         0, // tag reserved

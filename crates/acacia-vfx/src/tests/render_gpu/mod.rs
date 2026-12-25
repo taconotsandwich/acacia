@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::World;
 use acacia_loader::AssetServer;
@@ -72,7 +73,8 @@ fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
             effect: compiled(&ParticleEffect::default()),
             shape: GpuDrawShape::Billboard,
             position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
         }],
     });
     crate::engine::run_gpu_particles(&mut world);

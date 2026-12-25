@@ -2,7 +2,7 @@ use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::sync::Arc;
 
-use acacia_app::{App, FrameExecution};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -103,8 +103,8 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     );
     // Writing the first tile grows the empty bounds to that one cell.
     tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();

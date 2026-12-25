@@ -12,6 +12,7 @@ use glam::{Quat, Vec2, Vec3};
 
 mod lod_crossfade;
 mod skinned_bounds;
+mod sort_keys;
 
 fn make_camera() -> Camera3D {
     Camera3D::default()

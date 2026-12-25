@@ -1,4 +1,5 @@
 use crate::overlays::PendingBillboardRenderer;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::{BillboardRenderer, MaterialId};
@@ -13,7 +14,7 @@ pub struct FfiBillboardRenderer {
     pub material: [u8; 16],
     pub size_x: f32,
     pub size_y: f32,
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub sort_layer: u8,
 }
 
@@ -23,8 +24,8 @@ impl From<BillboardRenderer> for FfiBillboardRenderer {
             material: *renderer.material().0.value().as_bytes(),
             size_x: renderer.size().x,
             size_y: renderer.size().y,
-            sort_order: renderer.sort_order(),
-            sort_layer: renderer.sort_layer(),
+            sort_order: renderer.sort_order().value(),
+            sort_layer: renderer.sort_layer().index(),
         }
     }
 }
@@ -34,8 +35,8 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
         BillboardRenderer::default()
             .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
             .with_size(glam::Vec2::new(ffi.size_x, ffi.size_y))
-            .with_sort_layer(ffi.sort_layer)
-            .with_sort_order(ffi.sort_order)
+            .with_sort_layer(SortLayer::new(ffi.sort_layer))
+            .with_sort_order(SortOrder::new(ffi.sort_order))
     }
 }
 

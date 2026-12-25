@@ -1,4 +1,4 @@
-use acacia_app::{App, FrameExecution};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
@@ -27,8 +27,8 @@ fn overlay_canvas(document: Handle<NodeAsset>, sort_order: i16, target_window: W
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(target_window)
-        .with_sort_layer(1)
-        .with_sort_order(sort_order)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(sort_order))
         .with_reference_resolution([800.0, 600.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
@@ -160,7 +160,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
 
     let hud_canvas = decode_ui_canvas(&records[0].payload).unwrap();
     assert_eq!(hud_canvas.canvas_entity, canvas1_uuid);
-    assert_eq!(hud_canvas.sort_order, 1);
+    assert_eq!(hud_canvas.sort_order, SortOrder::new(1));
     assert_eq!(hud_canvas.render_mode, UICanvasRenderMode::ScreenSpaceOverlay);
     assert_eq!(hud_canvas.scale_mode, UICanvasScaleMode::ConstantPixelSize);
     assert_eq!(hud_canvas.target_window, PRIMARY_WINDOW_ID.0);

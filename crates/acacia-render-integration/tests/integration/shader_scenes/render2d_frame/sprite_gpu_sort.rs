@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Color;
 use acacia_ecs::RenderLayers;
 use acacia_render2d::{
@@ -139,7 +140,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
 
     // Spawn sprites in intentionally scrambled order exercising:
     // - layer ordering (0, 1, 2)
-    // - order_in_layer (-4, 0, +4)
+    // - sort order (-4, 0, +4)
     // - YSort sub-unit depths
     // - IsometricSort projection
     // - opaque vs translucent tie break
@@ -164,8 +165,8 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
     for item in specs {
         let entity = app.world.spawn();
         let renderer = SpriteRenderer::new(item.handle.clone())
-            .with_sort_layer(item.layer)
-            .with_order(item.order)
+            .with_sort_layer(SortLayer::new(item.layer))
+            .with_sort_order(SortOrder::new(item.order))
             .with_visible(item.visible)
             .with_color(Color::new(1.0, 1.0, 1.0, item.alpha));
         app.world.add_component(entity, renderer);
@@ -255,8 +256,8 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
-        1,
-        0,
+        SortLayer::new(1),
+        SortOrder::new(0),
     );
     tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
@@ -275,8 +276,12 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
 
     // Behind tilemap (layer 0): occluded by the white tilemap.
     let behind = app.world.spawn();
-    app.world
-        .add_component(behind, SpriteRenderer::new(red).with_sort_layer(0).with_order(0));
+    app.world.add_component(
+        behind,
+        SpriteRenderer::new(red)
+            .with_sort_layer(SortLayer::new(0))
+            .with_sort_order(SortOrder::new(0)),
+    );
     app.world.add_component(
         behind,
         acacia_ecs::Transform2D::identity()
@@ -286,8 +291,12 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     // Tied with tilemap (layer 1, order 0): contributor draws before sprites on tie,
     // so green paints ON TOP of the white tilemap.
     let tied = app.world.spawn();
-    app.world
-        .add_component(tied, SpriteRenderer::new(green).with_sort_layer(1).with_order(0));
+    app.world.add_component(
+        tied,
+        SpriteRenderer::new(green)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0)),
+    );
     app.world.add_component(
         tied,
         acacia_ecs::Transform2D::identity()
@@ -296,8 +305,12 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     );
     // In front of tilemap (layer 2): paints ON TOP of the white tilemap.
     let front = app.world.spawn();
-    app.world
-        .add_component(front, SpriteRenderer::new(blue).with_sort_layer(2).with_order(0));
+    app.world.add_component(
+        front,
+        SpriteRenderer::new(blue)
+            .with_sort_layer(SortLayer::new(2))
+            .with_sort_order(SortOrder::new(0)),
+    );
     app.world.add_component(
         front,
         acacia_ecs::Transform2D::identity()
@@ -375,7 +388,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     app.world
         .get_component_mut::<SpriteRenderer>(stationary)
         .unwrap()
-        .set_order_in_layer(5);
+        .set_sort_order(SortOrder::new(5));
     let (pixels3, instances3) = render_and_readback(&mut app, &gpu, output);
     assert_eq!(&pixels3[center..center + 4], &[255, 0, 0, 255]);
     assert_eq!(instances3[0].affine2_row0[2], 200.0);

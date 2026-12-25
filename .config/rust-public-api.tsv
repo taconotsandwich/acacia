@@ -236,6 +236,10 @@ acacia-app	Acacia.Engine	method	RenderLayerMask	value	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	set_layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	with_layer_names	self	script
+acacia-app	Acacia.Engine	method	SortLayer	index	self	script
+acacia-app	Acacia.Engine	method	SortLayer	new	assoc	script
+acacia-app	Acacia.Engine	method	SortOrder	new	assoc	script
+acacia-app	Acacia.Engine	method	SortOrder	value	self	script
 acacia-app	Acacia.Engine	method	TagSettings	set_tags	self	script
 acacia-app	Acacia.Engine	method	TagSettings	tags	self	script
 acacia-app	Acacia.Engine	method	TagSettings	tags_mut	self	script
@@ -273,6 +277,8 @@ acacia-app	Acacia.Engine	struct	CollisionSettings			script
 acacia-app	Acacia.Engine	struct	LaunchValues			script
 acacia-app	Acacia.Engine	struct	RenderLayerMask			script
 acacia-app	Acacia.Engine	struct	RenderLayerSettings			script
+acacia-app	Acacia.Engine	struct	SortLayer			script
+acacia-app	Acacia.Engine	struct	SortOrder			script
 acacia-app	Acacia.Engine	struct	TagSettings			script
 acacia-app	Acacia.Engine	struct	Time			script
 acacia-app	Acacia.Engine	variant	ClockError	AlreadyExists	data	script
@@ -5824,11 +5830,13 @@ acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_particles_from	s
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_seed	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_seed_mode	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	simulate	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	simulate_step	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	state	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	stop	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	stop_with	self	script
@@ -5841,7 +5849,8 @@ acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_max_particles	s
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_seed	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_seed_mode	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	auto_play	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	clear	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	clock	self	script
@@ -5875,11 +5884,13 @@ acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_max_particles	se
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_seed	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_seed_mode	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	simulate	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	simulate_step	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	state	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	stop	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	stop_with	self	script
@@ -5892,7 +5903,8 @@ acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_max_particles	s
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_seed	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_seed_mode	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleCollisionEvent2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	ParticleDeathEvent2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	auto_play	self	script
@@ -5928,11 +5940,13 @@ acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_max_particles	self	
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_seed	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_seed_mode	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	set_sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	simulate	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	simulate_step	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	simulation_speed	self	script
-acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	sort_layer	self	script
+acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	sort_order	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	state	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	stop	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	stop_with	self	script
@@ -5994,11 +6008,13 @@ acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_particles_from	s
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_seed	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_seed_mode	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	simulate	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	simulate_step	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	state	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	stop	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	stop_with	self	script
@@ -6011,7 +6027,8 @@ acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_max_particles	s
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_seed	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_seed_mode	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	auto_play	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	clear	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	clock	self	script
@@ -6045,11 +6062,13 @@ acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_max_particles	se
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_seed	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_seed_mode	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	simulate	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	simulate_step	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	state	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	stop	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	stop_with	self	script
@@ -6062,7 +6081,8 @@ acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_max_particles	s
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_seed	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_seed_mode	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleCollisionEvent3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	ParticleDeathEvent3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	auto_play	self	script
@@ -6098,11 +6118,13 @@ acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_max_particles	self	
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_seed	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_seed_mode	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	set_sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	simulate	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	simulate_step	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	simulation_speed	self	script
-acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	sort_layer	self	script
+acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	sort_order	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	state	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	stop	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	stop_with	self	script
@@ -7222,26 +7244,26 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_y	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	is_visible	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	new	assoc	script
-acacia-render2d	Acacia.Engine	method	SpriteRenderer	order_in_layer	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_color	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_y	self	script
-acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_order_in_layer	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sort_order	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sprite	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_visible	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	sort_order	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	sprite	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_color	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_flip	self	script
-acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_order	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_sort_order	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_visible	self	script
 acacia-render2d	Acacia.Engine	method	TextureAtlas	filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	TextureAtlas	height	self	script

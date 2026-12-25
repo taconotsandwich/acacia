@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
@@ -228,8 +229,8 @@ fn sample_canvas(id: Uuid, path: &str) -> UICanvasInspection {
         generation: 1,
         render_mode: UICanvasRenderMode::ScreenSpaceOverlay,
         scale_mode: UICanvasScaleMode::ConstantPixelSize,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_window: 1,
         document_asset: None,
         document_path: Some(path.to_string()),

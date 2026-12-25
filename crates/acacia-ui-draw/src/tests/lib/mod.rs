@@ -1,6 +1,8 @@
 //! The systems tests that reach paint and not input: they run
 //! `ui_paint_system` or a paint helper.
 
+use acacia_app::{SortLayer, SortOrder};
+
 use super::build_nine_slice;
 use super::geometry::line_text_offset_x;
 use crate::test_support::*;

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
 use acacia_gpu::GpuTextureId;
@@ -96,7 +96,8 @@ fn instance_prep_scratch_reuses_gpu_staged_capacity() {
         texture: None,
         uniform: VfxDrawUniform::default(),
         rank: DrawRank {
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             depth: None,
         },
     });
@@ -133,7 +134,8 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
                 effect: compiled(&ParticleEffect::default()),
                 shape: GpuDrawShape::Billboard,
                 position: Vec3::ZERO,
-                sorting_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
             },
             crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
@@ -146,7 +148,8 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
                 effect: compiled(&ParticleEffect::default()),
                 shape: GpuDrawShape::Billboard,
                 position: Vec3::ZERO,
-                sorting_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
             },
             crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
@@ -159,7 +162,8 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
                 effect: compiled(&ParticleEffect::default()),
                 shape: GpuDrawShape::Billboard,
                 position: Vec3::ZERO,
-                sorting_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
             },
         ],
     });

@@ -41,8 +41,11 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
         if let Some(visible) = pending.visible {
             renderer.set_visible(visible);
         }
-        if let Some(order) = pending.order_in_layer {
-            renderer.set_order_in_layer(order);
+        if let Some(layer) = pending.sort_layer {
+            renderer.set_sort_layer(layer);
+        }
+        if let Some(order) = pending.sort_order {
+            renderer.set_sort_order(order);
         }
     }
     Ok(renderer)

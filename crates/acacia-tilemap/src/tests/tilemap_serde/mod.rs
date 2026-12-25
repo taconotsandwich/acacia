@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ecs::World;
 use glam::IVec2;
 
@@ -16,8 +17,8 @@ fn descriptor_round_trips() {
         Handle::<Tileset2D>::new(tileset_id),
         Handle::<TileData2D>::new(tile_data_id),
         RectInt::new(IVec2::new(-4, 2), IVec2::new(64, 32)),
-        2,
-        -3,
+        SortLayer::new(2),
+        SortOrder::new(-3),
     );
     world.add_component(e, m);
 
@@ -32,8 +33,8 @@ fn descriptor_round_trips() {
     assert_eq!(m2.tile_data().id(), tile_data_id);
     // The bounds come from the tile data at hydration, not the node.
     assert_eq!(m2.cell_bounds(), RectInt::default());
-    assert_eq!(m2.sort_layer(), 2);
-    assert_eq!(m2.sort_order(), -3);
+    assert_eq!(m2.sort_layer(), SortLayer::new(2));
+    assert_eq!(m2.sort_order(), SortOrder::new(-3));
     assert!(m2.tiles().is_empty());
     // Default projection survives a round-trip.
     assert_eq!(m2.projection(), TilemapProjection::Orthogonal);
@@ -66,8 +67,8 @@ fn projection_and_stagger_round_trip_under_their_canonical_names() {
             Handle::<Tileset2D>::new(AssetId::new()),
             Handle::<TileData2D>::new(AssetId::new()),
             RectInt::new(IVec2::ZERO, IVec2::new(8, 8)),
-            0,
-            0,
+            SortLayer::new(0),
+            SortOrder::new(0),
         )
         .with_projection(projection)
         .with_stagger_axis(axis)
@@ -223,8 +224,8 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
 
     let m = world.get_component::<Tilemap2D>(e).unwrap();
     assert_eq!(m.cell_bounds(), RectInt::default());
-    assert_eq!(m.sort_layer(), 0);
-    assert_eq!(m.sort_order(), 0);
+    assert_eq!(m.sort_layer(), SortLayer::new(0));
+    assert_eq!(m.sort_order(), SortOrder::new(0));
     assert!(m.tiles().is_empty());
     assert_eq!(m.color(), Color::WHITE);
     assert!(m.tint_palette().is_empty());
@@ -281,8 +282,8 @@ TintPalette = [[1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.5, 1.0]]
     assert_eq!(m.tileset().id(), tileset_id);
     assert_eq!(m.tile_data().id(), tile_data_id);
     assert!(m.is_empty());
-    assert_eq!(m.sort_layer(), 1);
-    assert_eq!(m.sort_order(), -2);
+    assert_eq!(m.sort_layer(), SortLayer::new(1));
+    assert_eq!(m.sort_order(), SortOrder::new(-2));
     assert_eq!(m.projection(), TilemapProjection::Isometric);
     assert_eq!(m.stagger_axis(), TilemapStaggerAxis::X);
     assert_eq!(m.stagger_index(), TilemapStaggerIndex::Even);
@@ -359,8 +360,8 @@ fn a_hexagonal_tilemap_keeps_its_tint_through_a_round_trip() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     )
     .with_projection(TilemapProjection::Hexagonal)
     .with_stagger_axis(TilemapStaggerAxis::X)
@@ -425,8 +426,8 @@ fn color_and_tint_palette_round_trip() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     );
     m.set_color(color).unwrap();
     m.set_tint_palette(&palette).unwrap();

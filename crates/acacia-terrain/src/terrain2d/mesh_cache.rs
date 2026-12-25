@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Component, World};
 use acacia_loader::AssetServer;
@@ -18,8 +19,8 @@ struct MeshInputs {
     profile: AssetId,
     world_space_uv: bool,
     color: acacia_core::Color,
-    sort_layer: u8,
-    sort_order: i16,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     update_collider: bool,
     collider_detail: u32,
     collider_offset: f32,

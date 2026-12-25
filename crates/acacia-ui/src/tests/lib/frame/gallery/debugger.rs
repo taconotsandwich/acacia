@@ -3,7 +3,7 @@ use crate::inspection::{
     encode_ui_query,
 };
 use crate::plugin::UIPlugin;
-use acacia_app::{App, FrameExecution};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionProvider;
@@ -81,8 +81,8 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([960.0, 540.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

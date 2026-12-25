@@ -1,6 +1,8 @@
 //! The systems tests that need neither paint nor input: they mount, style,
 //! lay out, animate and hit test documents.
 
+use acacia_app::{SortLayer, SortOrder};
+
 use crate::systems::hit_test::canvas_pointer_position;
 
 mod anchor_insets;

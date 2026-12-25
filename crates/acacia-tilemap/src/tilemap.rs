@@ -13,6 +13,7 @@
 //! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the data fields.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Color, RectInt};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
@@ -90,8 +91,8 @@ pub struct Tilemap2D {
     /// The cell bounds and the row-major cells inside them; the tilemap
     /// edits them as a [`TileData2D`] grid.
     cells: TileData2D,
-    sort_layer: u8,
-    sort_order: i16,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     /// World-space projection mode. Programmatic constructors initialize it
     /// to `Orthogonal`.
     projection: TilemapProjection,
@@ -128,8 +129,8 @@ impl Tilemap2D {
         tileset: Handle<Tileset2D>,
         tile_data: Handle<TileData2D>,
         bounds: RectInt,
-        sort_layer: u8,
-        sort_order: i16,
+        sort_layer: SortLayer,
+        sort_order: SortOrder,
     ) -> Self {
         Self {
             tileset,
@@ -160,8 +161,8 @@ impl Tilemap2D {
         tileset: Handle<Tileset2D>,
         tile_data: Handle<TileData2D>,
         bounds: RectInt,
-        sort_layer: u8,
-        sort_order: i16,
+        sort_layer: SortLayer,
+        sort_order: SortOrder,
         tiles: Vec<TileCell2D>,
     ) -> Result<Self, TileDataLenMismatch> {
         Ok(Self {
@@ -214,34 +215,34 @@ impl Tilemap2D {
         self.projection
     }
 
-    pub fn sort_layer(&self) -> u8 {
+    pub fn sort_layer(&self) -> SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: SortLayer) {
         if self.sort_layer != sort_layer {
             self.sort_layer = sort_layer;
             self.bump_revision();
         }
     }
 
-    pub fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub fn with_sort_layer(mut self, sort_layer: SortLayer) -> Self {
         self.set_sort_layer(sort_layer);
         self
     }
 
-    pub fn sort_order(&self) -> i16 {
+    pub fn sort_order(&self) -> SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: i16) {
+    pub fn set_sort_order(&mut self, sort_order: SortOrder) {
         if self.sort_order != sort_order {
             self.sort_order = sort_order;
             self.bump_revision();
         }
     }
 
-    pub fn with_sort_order(mut self, sort_order: i16) -> Self {
+    pub fn with_sort_order(mut self, sort_order: SortOrder) -> Self {
         self.set_sort_order(sort_order);
         self
     }

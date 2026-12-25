@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_inspection::{InspectionIdentity, InspectionProvider, InspectionRecord};
@@ -85,7 +85,7 @@ impl InspectionProvider for UIInspectionProvider {
         let query = decode_ui_query(query).map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?;
         let server = world.get_resource::<AssetServer>();
 
-        let mut canvases: Vec<(u8, i16, Uuid, Entity, &acacia_ui_mount::MountedUIInstance)> = store
+        let mut canvases: Vec<(SortLayer, SortOrder, Uuid, Entity, &acacia_ui_mount::MountedUIInstance)> = store
             .iter()
             .filter_map(|(&entity, instance)| {
                 let uuid = entity_uuid(world, entity);
@@ -94,7 +94,9 @@ impl InspectionProvider for UIInspectionProvider {
                 }
                 let (sort_layer, sort_order) = world
                     .get_component::<UICanvas>(entity)
-                    .map_or((1, 0), |c| (c.sort_layer(), c.sort_order()));
+                    .map_or((SortLayer::new(1), SortOrder::new(0)), |c| {
+                        (c.sort_layer(), c.sort_order())
+                    });
                 Some((sort_layer, sort_order, uuid, entity, instance))
             })
             .collect();

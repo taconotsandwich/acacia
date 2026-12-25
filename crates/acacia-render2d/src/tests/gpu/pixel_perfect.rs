@@ -199,7 +199,7 @@ fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_position
 fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbox_bars() {
     use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, ScreenSize};
     use crate::units::PixelsPerUnit;
-    use acacia_app::App;
+    use acacia_app::{App, SortOrder};
     use acacia_render::target_settings::RenderTargetSettings;
     use acacia_render::{AcaciaRenderer, FrameTarget};
 
@@ -275,7 +275,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
             bg_entity,
             SpriteRenderer::new(backdrop_sprite)
                 .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
-                .with_order(-1),
+                .with_sort_order(SortOrder::new(-1)),
         );
         app.world.add_component(bg_entity, WorldTransform2D::default());
 

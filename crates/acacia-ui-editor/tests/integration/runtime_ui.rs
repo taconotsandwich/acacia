@@ -1,6 +1,7 @@
 //! A running game takes the imports the editor publishes while it runs: Play
 //! mounts the generation it entered with, and a refresh mounts the newest.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
 
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
@@ -177,8 +178,8 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([1280.0, 720.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

@@ -1,11 +1,14 @@
 use crate::overlays::{
-    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y, overlay_record_sprite_renderer_order,
+    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
+    overlay_record_sprite_renderer_sort_layer, overlay_record_sprite_renderer_sort_order,
     overlay_record_sprite_renderer_visible,
 };
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_app::{SortLayer, SortOrder};
+use acacia_ffi_abi::{ArgError, Out};
+use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
-use super::{FFI_ERROR_BOOL, FFI_ERROR_I32, bool_from_ffi, read_sprite_renderer, update_sprite_renderer};
+use super::{FFI_ERROR_BOOL, bool_from_ffi, read_sprite_renderer, update_sprite_renderer};
 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -91,30 +94,64 @@ pub extern "C" fn acacia_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBo
     })
 }
 
-/// Set sorting order within the sprite's layer.
+/// Write the value `read` takes from the sprite renderer, including this
+/// script's pending write.
+fn write_property<T>(
+    entity: FfiEntity,
+    out: Out<'_, T>,
+    name: &'static str,
+    read: impl FnOnce(&acacia_render2d::SpriteRenderer) -> T,
+) -> StatusCode {
+    if out.is_null() {
+        return report(name, ArgError::Null { len: None });
+    }
+    match read_sprite_renderer(entity) {
+        Ok(renderer) => {
+            out.write(read(&renderer));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Set the sprite's sort layer, an index into the project's sort layers.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_sprite_renderer_set_sorting_order(entity: FfiEntity, order: i32) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_sort_layer(entity: FfiEntity, value: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Ok(order) = i16::try_from(order) else {
-            set_last_error("sorting order must fit in i16");
-            return StatusCode::InvalidArgument;
-        };
+        let layer = SortLayer::new(value);
         update_sprite_renderer(
             entity,
-            |e| overlay_record_sprite_renderer_order(e, order),
-            move |renderer| renderer.set_order_in_layer(order),
+            |e| overlay_record_sprite_renderer_sort_layer(e, layer),
+            move |renderer| renderer.set_sort_layer(layer),
         )
     })
 }
 
-/// Return sorting order, or the error sentinel for an absent/dead renderer.
+/// Read the sprite's sort layer, including this script's pending write.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
+pub extern "C" fn acacia_sprite_renderer_get_sort_layer(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_property(entity, out_value, "out_value", |renderer| renderer.sort_layer().index()))
+}
+
+/// Set the sprite's sort order within its sort layer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_sort_order(entity: FfiEntity, value: i16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_sprite_renderer(entity)
-            .map(|renderer| i32::from(renderer.order_in_layer()))
-            .unwrap_or(FFI_ERROR_I32)
+        let order = SortOrder::new(value);
+        update_sprite_renderer(
+            entity,
+            |e| overlay_record_sprite_renderer_sort_order(e, order),
+            move |renderer| renderer.set_sort_order(order),
+        )
     })
+}
+
+/// Read the sprite's sort order, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_sort_order(entity: FfiEntity, out_value: Out<'_, i16>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_property(entity, out_value, "out_value", |renderer| renderer.sort_order().value()))
 }

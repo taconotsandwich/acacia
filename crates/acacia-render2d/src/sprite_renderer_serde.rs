@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
@@ -45,10 +46,13 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("FillG".into(), acacia_binary::Value::Float(r.fill.g as f64));
         t.insert("FillB".into(), acacia_binary::Value::Float(r.fill.b as f64));
         t.insert("FillA".into(), acacia_binary::Value::Float(r.fill.a as f64));
-        t.insert("SortLayer".into(), acacia_binary::Value::Integer(r.sort_layer as i64));
         t.insert(
-            "OrderInLayer".into(),
-            acacia_binary::Value::Integer(r.order_in_layer as i64),
+            "SortLayer".into(),
+            acacia_binary::Value::Integer(r.sort_layer.index() as i64),
+        );
+        t.insert(
+            "SortOrder".into(),
+            acacia_binary::Value::Integer(r.sort_order.value() as i64),
         );
         t.insert("Visible".into(), acacia_binary::Value::Boolean(r.is_visible()));
         t.insert("FlipX".into(), acacia_binary::Value::Boolean(r.flip_x()));
@@ -83,8 +87,9 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             float_field(SCHEMA_NAME, t, "FillB", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillA", 0.0)?,
         );
-        let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
-        let order_in_layer = int_field(SCHEMA_NAME, t, "OrderInLayer", 0, i16::MIN as i64, i16::MAX as i64)? as i16;
+        let sort_layer = SortLayer::new(int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8);
+        let sort_order =
+            SortOrder::new(int_field(SCHEMA_NAME, t, "SortOrder", 0, i16::MIN as i64, i16::MAX as i64)? as i16);
 
         let visible = bool_field(SCHEMA_NAME, t, "Visible", true)?;
         let flip_x = bool_field(SCHEMA_NAME, t, "FlipX", false)?;
@@ -117,7 +122,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             color,
             fill,
             sort_layer,
-            order_in_layer,
+            sort_order,
             flags,
         };
         world.add_component(entity, renderer);
@@ -139,7 +144,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("FillB".into(), acacia_binary::Value::Float(0.0));
         t.insert("FillA".into(), acacia_binary::Value::Float(0.0));
         t.insert("SortLayer".into(), acacia_binary::Value::Integer(0));
-        t.insert("OrderInLayer".into(), acacia_binary::Value::Integer(0));
+        t.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
         t.insert("Visible".into(), acacia_binary::Value::Boolean(true));
         t.insert("FlipX".into(), acacia_binary::Value::Boolean(false));
         t.insert("FlipY".into(), acacia_binary::Value::Boolean(false));
@@ -184,11 +189,8 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             .push(desc::field_descriptor!("FillA", "Fill A", desc::FieldType::F32,));
         cd.fields
             .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
-        cd.fields.push(desc::field_descriptor!(
-            "OrderInLayer",
-            "Order In Layer",
-            desc::FieldType::I32,
-        ));
+        cd.fields
+            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32,));
         cd.fields
             .push(desc::field_descriptor!("Visible", "Visible", desc::FieldType::Bool,));
         cd.fields

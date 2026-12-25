@@ -60,26 +60,26 @@ public sealed partial class MeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
-    public byte SortingLayer
+    /// <summary>The sort layer the renderer draws in: a lower layer draws first.</summary>
+    public SortLayer SortLayer
     {
-        get => ReadData().SortLayer;
+        get => new(ReadData().SortLayer);
         set
         {
             FfiMeshRenderer data = ReadData();
-            data.SortLayer = value;
+            data.SortLayer = value.Index;
             WriteData(data);
         }
     }
 
-    /// <summary>Draw ordering value within <see cref="SortingLayer"/>.</summary>
-    public ushort SortingOrder
+    /// <summary>Where the renderer draws within its <see cref="SortLayer"/>: a lower order draws first.</summary>
+    public SortOrder SortOrder
     {
-        get => ReadData().SortOrder;
+        get => new(ReadData().SortOrder);
         set
         {
             FfiMeshRenderer data = ReadData();
-            data.SortOrder = value;
+            data.SortOrder = value.Value;
             WriteData(data);
         }
     }
@@ -100,8 +100,8 @@ public sealed partial class MeshRenderer : Renderer3D
     internal static MeshRenderer Add(
         Entity entity,
         AssetRef<MaterialAsset> material,
-        byte sortingLayer = 0,
-        ushort sortingOrder = 0,
+        SortLayer sortLayer = default,
+        SortOrder sortOrder = default,
         bool castsShadows = true
     )
     {
@@ -110,8 +110,8 @@ public sealed partial class MeshRenderer : Renderer3D
         var data = new FfiMeshRenderer
         {
             Material = FfiAssetRef.FromGuid(material.Id.Value),
-            SortOrder = sortingOrder,
-            SortLayer = sortingLayer,
+            SortOrder = sortOrder.Value,
+            SortLayer = sortLayer.Index,
             CastsShadows = castsShadows ? (byte)1 : (byte)0,
             GlobalIllumination = GlobalIllumination.ProbeVolumes,
             LightmapScale = 1.0f,

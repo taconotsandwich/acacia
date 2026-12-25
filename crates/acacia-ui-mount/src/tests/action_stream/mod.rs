@@ -1,4 +1,5 @@
 use crate::action_events::UIActionQueueExt;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_events::{EngineEventQueue, entity_to_u64};
 use acacia_ui_api::{
@@ -269,8 +270,8 @@ fn canvas_mount_and_unmount_emit_no_mount_events() {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 0,
-            sort_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [800.0, 600.0],
@@ -311,8 +312,8 @@ fn mounted(world: &mut acacia_ecs::World, canvas: Entity, html: &str) -> crate::
         mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
         scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
-        sort_layer: 0,
-        sort_order: 0,
+        sort_layer: SortLayer::new(0),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         reference_resolution: [200.0, 200.0],

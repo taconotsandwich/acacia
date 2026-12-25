@@ -8,6 +8,7 @@
 //! migrated component keeps its error text.
 
 use acacia_api_desc::{FieldType, RoleScope};
+use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
 use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color};
 use acacia_loader::Handle;
@@ -344,5 +345,43 @@ integer_field!(i8, FieldType::I32, i8::MIN as i64, i8::MAX as i64);
 integer_field!(i16, FieldType::I32, i16::MIN as i64, i16::MAX as i64);
 integer_field!(i32, FieldType::I32, i32::MIN as i64, i32::MAX as i64);
 integer_field!(i64, FieldType::I64, i64::MIN, i64::MAX);
+
+/// Authored as the layer's index, an integer from 0 to 255.
+impl DescriptorField for SortLayer {
+    fn descriptor_field_type() -> FieldType {
+        u8::descriptor_field_type()
+    }
+
+    fn descriptor_default() -> Self {
+        Self::default()
+    }
+
+    fn encode_field(&self) -> Value {
+        self.index().encode_field()
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        u8::decode_field(component, field, value).map(Self::new)
+    }
+}
+
+/// Authored as the order's value, an integer from -32768 to 32767.
+impl DescriptorField for SortOrder {
+    fn descriptor_field_type() -> FieldType {
+        i16::descriptor_field_type()
+    }
+
+    fn descriptor_default() -> Self {
+        Self::default()
+    }
+
+    fn encode_field(&self) -> Value {
+        self.value().encode_field()
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        i16::decode_field(component, field, value).map(Self::new)
+    }
+}
 use alloc::format;
 use alloc::string::{String, ToString};

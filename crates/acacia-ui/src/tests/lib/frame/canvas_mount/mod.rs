@@ -5,6 +5,7 @@
 // scrolls and resizes, on the window the host is drawn on.
 
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
@@ -54,8 +55,8 @@ fn overlay(document: Handle<NodeAsset>, window: acacia_window::WindowId) -> UICa
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(window)
-        .with_sort_layer(1)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0))
         .with_reference_resolution([800.0, 600.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)

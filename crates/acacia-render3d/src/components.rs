@@ -129,9 +129,9 @@ pub struct MeshRenderer {
     #[node_component(rename = "Material")]
     pub(crate) material: MaterialId,
     #[node_component(rename = "SortLayer")]
-    pub(crate) sort_layer: u8,
+    pub(crate) sort_layer: acacia_app::SortLayer,
     #[node_component(rename = "SortOrder")]
-    pub(crate) sort_order: u16,
+    pub(crate) sort_order: acacia_app::SortOrder,
     #[node_component(rename = "CastsShadows", default = true)]
     pub(crate) casts_shadows: bool,
     #[node_component(rename = "GlobalIllumination")]
@@ -144,8 +144,8 @@ impl Default for MeshRenderer {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::new()),
-            sort_layer: 0,
-            sort_order: 0,
+            sort_layer: acacia_app::SortLayer::new(0),
+            sort_order: acacia_app::SortOrder::new(0),
             casts_shadows: true,
             global_illumination: GlobalIllumination::ProbeVolumes,
             lightmap_scale: 1.0,
@@ -168,30 +168,30 @@ impl MeshRenderer {
         self
     }
 
-    pub const fn sort_layer(&self) -> u8 {
+    pub const fn sort_layer(&self) -> acacia_app::SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {
         self.sort_layer = sort_layer;
     }
 
     #[must_use]
-    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub const fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {
         self.sort_layer = sort_layer;
         self
     }
 
-    pub const fn sort_order(&self) -> u16 {
+    pub const fn sort_order(&self) -> acacia_app::SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: u16) {
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {
         self.sort_order = sort_order;
     }
 
     #[must_use]
-    pub const fn with_sort_order(mut self, sort_order: u16) -> Self {
+    pub const fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {
         self.sort_order = sort_order;
         self
     }
@@ -246,8 +246,8 @@ impl MeshRenderer {
 pub struct BillboardRenderer {
     pub(crate) material: MaterialId,
     pub(crate) size: Vec2,
-    pub(crate) sort_layer: u8,
-    pub(crate) sort_order: u16,
+    pub(crate) sort_layer: acacia_app::SortLayer,
+    pub(crate) sort_order: acacia_app::SortOrder,
 }
 
 impl Default for BillboardRenderer {
@@ -255,8 +255,8 @@ impl Default for BillboardRenderer {
         Self {
             material: MaterialId(AssetId::NIL),
             size: Vec2::ONE,
-            sort_layer: 0,
-            sort_order: 0,
+            sort_layer: acacia_app::SortLayer::new(0),
+            sort_order: acacia_app::SortOrder::new(0),
         }
     }
 }
@@ -290,30 +290,30 @@ impl BillboardRenderer {
         self
     }
 
-    pub const fn sort_layer(&self) -> u8 {
+    pub const fn sort_layer(&self) -> acacia_app::SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {
         self.sort_layer = sort_layer;
     }
 
     #[must_use]
-    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub const fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {
         self.sort_layer = sort_layer;
         self
     }
 
-    pub const fn sort_order(&self) -> u16 {
+    pub const fn sort_order(&self) -> acacia_app::SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: u16) {
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {
         self.sort_order = sort_order;
     }
 
     #[must_use]
-    pub const fn with_sort_order(mut self, sort_order: u16) -> Self {
+    pub const fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {
         self.sort_order = sort_order;
         self
     }

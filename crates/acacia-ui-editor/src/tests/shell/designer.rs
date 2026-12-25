@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode};
+use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
@@ -94,8 +94,8 @@ fn shell_canvas(document: acacia_node::NodeAsset) -> UICanvas {
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-        .with_sort_layer(0)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(0))
+        .with_sort_order(SortOrder::new(0))
         .with_reference_resolution([1280.0, 720.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)

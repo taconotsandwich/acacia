@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_api::{UIAngle, UIImageSampler, UIRadialGradientShape};
@@ -168,8 +169,8 @@ fn render_gradient(gpu: &GpuDevice, gradient: &NormalizedGradient) -> Vec<u8> {
             entries: vec![UICanvasDrawEntry {
                 entity: acacia_core::Entity::new(0, 1),
                 target_window: PRIMARY_WINDOW_ID,
-                sort_layer: 0,
-                sort_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
                 target_camera: None,
                 world_placement: None,
                 view_index: 0,
@@ -325,8 +326,8 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
                 entries: vec![UICanvasDrawEntry {
                     entity: acacia_core::Entity::new(0, 1),
                     target_window: PRIMARY_WINDOW_ID,
-                    sort_layer: 0,
-                    sort_order: 0,
+                    sort_layer: SortLayer::new(0),
+                    sort_order: SortOrder::new(0),
                     target_camera: None,
                     world_placement: None,
                     view_index: 0,

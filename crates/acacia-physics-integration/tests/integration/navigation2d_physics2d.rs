@@ -1,4 +1,4 @@
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, BodyType, Rect, RectInt};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
@@ -45,8 +45,8 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::new(2, 1)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0), TileCell2D::new(1)],
     )
     .unwrap();

@@ -241,7 +241,7 @@ fn pointer_capture_releases_when_canvas_retargets_to_another_window() {
         let mut store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(on_primary).unwrap();
         state.target_window = SECOND_WINDOW;
-        state.sort_order = 1;
+        state.sort_order = acacia_app::SortOrder::new(1);
     }
     settle_documents(&mut world);
     pointer_on(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);

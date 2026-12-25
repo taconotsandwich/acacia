@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -40,7 +41,15 @@ fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell2D>, defs: Vec<T
     let handle = Handle::<Tileset2D>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, tileset(defs, tile_size));
-    let map = Tilemap2D::with_tiles(handle, Handle::<TileData2D>::new(AssetId::new()), bounds, 0, 0, cells).unwrap();
+    let map = Tilemap2D::with_tiles(
+        handle,
+        Handle::<TileData2D>::new(AssetId::new()),
+        bounds,
+        SortLayer::new(0),
+        SortOrder::new(0),
+        cells,
+    )
+    .unwrap();
     let entity = world.spawn();
     world.add_component(entity, map);
     entity

@@ -1,6 +1,8 @@
 #[cfg(all(feature = "audio", feature = "ui"))]
 use crate::VideoState;
 #[cfg(all(feature = "audio", feature = "ui"))]
+use acacia_app::{SortLayer, SortOrder};
+#[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ecs::World;
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
@@ -75,8 +77,8 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],

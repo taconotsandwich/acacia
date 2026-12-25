@@ -374,7 +374,8 @@ pub(super) fn prepare_slot(
             effect: Arc::clone(effect),
             shape: GpuDrawShape::of(effect, inputs.world.get_resource::<VfxMeshSource>().is_some()),
             position: frame.position,
-            sorting_order: frame.sorting_order,
+            sort_layer: frame.sort_layer,
+            sort_order: frame.sort_order,
         });
         for (index, child) in slot.children.iter().enumerate() {
             let Some(child) = child else {
@@ -395,7 +396,8 @@ pub(super) fn prepare_slot(
                 effect: Arc::clone(child_effect),
                 shape: GpuDrawShape::of(child_effect, inputs.world.get_resource::<VfxMeshSource>().is_some()),
                 position: frame.position,
-                sorting_order: frame.sorting_order,
+                sort_layer: frame.sort_layer,
+                sort_order: frame.sort_order,
             });
         }
     }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::gpu::program::GpuParticle;
+use acacia_app::{SortLayer, SortOrder};
 
 fn layout(capacity: u32, trail: bool, sorted: bool) -> PoolLayout {
     PoolLayout {
@@ -263,7 +264,8 @@ mod cpu_draw {
             id: emitter_id(10),
             sub: None,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
         };
 
         let billboard = compiled_with(RenderMode::Billboard, SortMode::None);
@@ -410,14 +412,16 @@ mod cpu_draw {
         let job_empty = render_cpu::CpuEmitterJob {
             id: id_empty,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: None,
             children: Vec::new(),
         };
         let job_a = render_cpu::CpuEmitterJob {
             id: id_a,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
             children: vec![
                 (0, buffer_spec(Arc::clone(&effect), 1, false, 1.0)),
@@ -427,7 +431,8 @@ mod cpu_draw {
         let job_b_small = render_cpu::CpuEmitterJob {
             id: id_b,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: None,
             children: vec![(0, buffer_spec(Arc::clone(&effect), 1, false, 3.0))],
         };
@@ -451,14 +456,16 @@ mod cpu_draw {
         let job_a_fewer = render_cpu::CpuEmitterJob {
             id: id_a,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
             children: vec![(0, buffer_spec(Arc::clone(&effect), 1, false, 1.0))],
         };
         let job_b_grown = render_cpu::CpuEmitterJob {
             id: id_b,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: None,
             children: vec![(2, buffer_spec(Arc::clone(&effect), 1, false, 4.0))],
         };
@@ -487,7 +494,8 @@ mod cpu_draw {
         let job_fail = render_cpu::CpuEmitterJob {
             id: id_fail,
             emitter_position: Vec3::ZERO,
-            sorting_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             main: Some(oversized_main),
             children: vec![(0, buffer_spec(effect, 1, false, 1.0))],
         };

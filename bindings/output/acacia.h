@@ -739,25 +739,25 @@ struct acacia_midi_file_info {
     uint8_t format;
 };
 
+struct acacia_skin_influence {
+    uint16_t joint;
+    float weight;
+};
+
 struct acacia_mesh_renderer {
     acacia_asset_ref_t material;
-    uint16_t sort_order;
+    int16_t sort_order;
     uint8_t sort_layer;
     uint8_t casts_shadows;
     float lightmap_scale;
     acacia_global_illumination global_illumination;
 };
 
-struct acacia_skin_influence {
-    uint16_t joint;
-    float weight;
-};
-
 struct acacia_billboard_renderer {
     acacia_asset_ref_t material;
     float size_x;
     float size_y;
-    uint16_t sort_order;
+    int16_t sort_order;
     uint8_t sort_layer;
 };
 
@@ -2007,6 +2007,18 @@ struct acacia_ffi_standalone_quic_server {
     uint64_t validator_lease;
 };
 
+struct acacia_particle_system {
+    acacia_asset_ref_t effect;
+    uint64_t seed;
+    uint32_t max_particles;
+    int16_t sort_order;
+    uint8_t sort_layer;
+    float simulation_speed;
+    uint8_t seed_mode;
+    uint8_t auto_play;
+    uint8_t finished_action;
+};
+
 struct acacia_physics_query_ffi {
     uint32_t layer_mask;
     uint8_t trigger_mode;
@@ -2311,17 +2323,6 @@ struct acacia_ffi_server_listener {
     const acacia_ffi_byte_slice* certificates;
     int32_t certificate_count;
     acacia_ffi_byte_slice private_key;
-};
-
-struct acacia_particle_system {
-    acacia_asset_ref_t effect;
-    uint64_t seed;
-    uint32_t max_particles;
-    int32_t sorting_order;
-    float simulation_speed;
-    uint8_t seed_mode;
-    uint8_t auto_play;
-    uint8_t finished_action;
 };
 
 struct acacia_particle_parameter_value {
@@ -5083,8 +5084,10 @@ acacia_status_code acacia_sprite_renderer_set_flip_y(acacia_entity entity, uint8
 uint8_t acacia_sprite_renderer_get_flip_y(acacia_entity entity);
 acacia_status_code acacia_sprite_renderer_set_visible(acacia_entity entity, uint8_t visible);
 uint8_t acacia_sprite_renderer_get_visible(acacia_entity entity);
-acacia_status_code acacia_sprite_renderer_set_sorting_order(acacia_entity entity, int32_t order);
-int32_t acacia_sprite_renderer_get_sorting_order(acacia_entity entity);
+acacia_status_code acacia_sprite_renderer_set_sort_layer(acacia_entity entity, uint8_t value);
+acacia_status_code acacia_sprite_renderer_get_sort_layer(acacia_entity entity, uint8_t* out_value);
+acacia_status_code acacia_sprite_renderer_set_sort_order(acacia_entity entity, int16_t value);
+acacia_status_code acacia_sprite_renderer_get_sort_order(acacia_entity entity, int16_t* out_value);
 acacia_status_code acacia_terrain3d_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain3d_is_hole(acacia_entity entity, float world_x, float world_z);
 acacia_status_code acacia_terrain3d_sample_normal(acacia_entity entity, float world_x, float world_z, float* out_nx, float* out_ny, float* out_nz);
@@ -5122,8 +5125,8 @@ acacia_status_code acacia_terrain2d_get_stretch_uv(acacia_entity entity, uint8_t
 acacia_status_code acacia_terrain2d_set_stretch_uv(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_terrain2d_get_sort_layer(acacia_entity entity, uint8_t* out_value);
 acacia_status_code acacia_terrain2d_set_sort_layer(acacia_entity entity, uint8_t value);
-acacia_status_code acacia_terrain2d_get_sort_order(acacia_entity entity, int32_t* out_value);
-acacia_status_code acacia_terrain2d_set_sort_order(acacia_entity entity, int32_t value);
+acacia_status_code acacia_terrain2d_get_sort_order(acacia_entity entity, int16_t* out_value);
+acacia_status_code acacia_terrain2d_set_sort_order(acacia_entity entity, int16_t value);
 acacia_status_code acacia_terrain2d_get_update_collider(acacia_entity entity, uint8_t* out_value);
 acacia_status_code acacia_terrain2d_set_update_collider(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_terrain2d_get_collider_detail(acacia_entity entity, int32_t* out_value);

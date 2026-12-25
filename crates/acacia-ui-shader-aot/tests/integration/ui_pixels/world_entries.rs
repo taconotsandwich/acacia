@@ -1,5 +1,5 @@
 use super::{CanvasMode, SIZE, render_configured};
-use acacia_app::Plugin;
+use acacia_app::{Plugin, SortLayer, SortOrder};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_render::{
@@ -46,8 +46,8 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                     .with_text("HI")
                     .with_font_size(24.0)
                     .with_pixels_per_unit(32.0)
-                    .with_sort_layer(1)
-                    .with_sort_order(if text_first { -1 } else { 1 })
+                    .with_sort_layer(SortLayer::new(1))
+                    .with_sort_order(SortOrder::new(if text_first { -1 } else { 1 }))
                     .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 0.5)),
             );
             let canvas = if shared_entity {
@@ -79,8 +79,8 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
-                    sort_layer: 1,
-                    sort_order: 0,
+                    sort_layer: SortLayer::new(1),
+                    sort_order: SortOrder::new(0),
                     target_camera: None,
                     world_placement: Some(canvas),
                     reference_resolution: [SIZE as f32; 2],
@@ -105,7 +105,11 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
             assert_eq!(entries.entries.len(), 1);
             assert_eq!(app.world.resource::<WorldTextDrawList>().entries.len(), 1);
             if empty_canvas {
-                let canvas_entry = entries.entries.iter().find(|entry| entry.sort_order == 0).unwrap();
+                let canvas_entry = entries
+                    .entries
+                    .iter()
+                    .find(|entry| entry.sort_order == SortOrder::new(0))
+                    .unwrap();
                 assert_eq!(canvas_entry.batch_count, 0, "the fixture must have an empty layer span");
                 let list = app.world.resource::<UIDrawList>();
                 let canvases: Vec<_> = entries
@@ -215,7 +219,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                             scale_mode: CanvasScaleMode::ConstantPixelSize,
                             target_window: PRIMARY_WINDOW_ID,
                             sort_layer,
-                            sort_order: order,
+                            sort_order: SortOrder::new(order),
                             target_camera: None,
                             world_placement: Some(e),
                             reference_resolution: [SIZE as f32; 2],

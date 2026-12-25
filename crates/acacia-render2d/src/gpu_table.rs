@@ -10,6 +10,7 @@ mod sync;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Resource};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -109,16 +110,16 @@ const _: () = assert!(std::mem::size_of::<DrawIndexedIndirectArgs>() == 20);
 /// `sprite_cull.wgsl`.
 #[inline]
 pub(crate) fn encode_sort_meta(
-    layer: u8,
-    order_in_layer: i16,
+    layer: SortLayer,
+    order: SortOrder,
     translucent: bool,
     sort_mode: u32,
     alpha_straight: bool,
     visible: bool,
     atlas_ready: bool,
 ) -> u32 {
-    let order_biased = u32::from(acacia_render::sort_key::bias_order(order_in_layer));
-    let mut meta = u32::from(layer) | (order_biased << 8) | ((u32::from(translucent)) << 24);
+    let order_biased = u32::from(acacia_render::sort_key::bias_order(order));
+    let mut meta = u32::from(layer.index()) | (order_biased << 8) | ((u32::from(translucent)) << 24);
     meta |= (sort_mode & 3) << SORT_MODE_SHIFT;
     if alpha_straight {
         meta |= 1 << ALPHA_STRAIGHT_BIT;
@@ -252,7 +253,7 @@ pub(crate) fn build_gpu_sprite_record(
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
     let mut sort_meta = encode_sort_meta(
         renderer.sort_layer,
-        renderer.order_in_layer,
+        renderer.sort_order,
         translucent,
         sort_mode,
         alpha_straight,

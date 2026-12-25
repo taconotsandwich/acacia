@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, RectInt};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
@@ -75,8 +76,8 @@ fn scene() -> (World, HashMap<Entity, String>) {
         tileset,
         Handle::new(AssetId::new()),
         bounds,
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::EMPTY; 6],
     )
     .expect("one cell per bounds cell")

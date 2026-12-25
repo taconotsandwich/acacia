@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Asset, AssetId, Color};
 use acacia_ecs::Component;
 use acacia_node::DescriptorField;
@@ -75,10 +76,10 @@ pub struct TextRenderer {
     #[serde(with = "color_rgba_serde")]
     #[node_component(rename = "Color")]
     pub(crate) color: Color,
-    #[node_component(rename = "SortLayer", default = 1_u8)]
-    pub(crate) sort_layer: u8,
+    #[node_component(rename = "SortLayer", default = SortLayer::new(1))]
+    pub(crate) sort_layer: SortLayer,
     #[node_component(rename = "SortOrder")]
-    pub(crate) sort_order: i16,
+    pub(crate) sort_order: SortOrder,
     #[node_component(rename = "Visible", default = true)]
     pub(crate) visible: bool,
     #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
@@ -99,8 +100,8 @@ impl Default for TextRenderer {
             font: AssetId::NIL,
             font_size: 24.0,
             color: Color::WHITE,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             visible: true,
             pixels_per_unit: 100.0,
             max_width: 0.0,
@@ -166,30 +167,30 @@ impl TextRenderer {
         self
     }
 
-    pub const fn sort_layer(&self) -> u8 {
+    pub const fn sort_layer(&self) -> SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: SortLayer) {
         self.sort_layer = sort_layer;
     }
 
     #[must_use]
-    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub const fn with_sort_layer(mut self, sort_layer: SortLayer) -> Self {
         self.sort_layer = sort_layer;
         self
     }
 
-    pub const fn sort_order(&self) -> i16 {
+    pub const fn sort_order(&self) -> SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: i16) {
+    pub fn set_sort_order(&mut self, sort_order: SortOrder) {
         self.sort_order = sort_order;
     }
 
     #[must_use]
-    pub const fn with_sort_order(mut self, sort_order: i16) -> Self {
+    pub const fn with_sort_order(mut self, sort_order: SortOrder) -> Self {
         self.sort_order = sort_order;
         self
     }

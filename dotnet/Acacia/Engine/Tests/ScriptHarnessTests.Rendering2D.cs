@@ -19,7 +19,7 @@ public sealed partial class ScriptHarnessTests
         SpriteRenderer sprite = harness.AddComponent<SpriteRenderer>(node);
 
         Assert.Equal((1f, 0), (camera.Zoom, camera.Priority));
-        Assert.Equal((true, false, 0), (sprite.Visible, sprite.FlipX, sprite.SortingOrder));
+        Assert.Equal((true, false, (short)0), (sprite.Visible, sprite.FlipX, sprite.SortOrder.Value));
         camera.Zoom = 2f;
         sprite.FlipX = true;
         Assert.Equal(2f, node.Require<Camera2D>().Zoom);

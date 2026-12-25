@@ -7,6 +7,7 @@
 //! holds only the chain under test. The post, UI and composite features are the
 //! real ones, and the merge that places them is the real authority.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
@@ -107,8 +108,8 @@ fn seed_ui_draw_lists(world: &mut World) {
         UICanvasDrawEntry {
             entity,
             target_window: WindowId::PRIMARY,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: (index == 0).then_some(entity),
             view_index,

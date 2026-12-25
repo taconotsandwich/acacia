@@ -127,21 +127,21 @@ fn a_canvas_setting_that_marks_no_element_reaches_the_next_entry() {
     settle_with(&mut world, synced_frame);
     let set = |entry: &UICanvasDrawEntry| (entry.sort_layer, entry.sort_order, entry.depth_test, entry.face_camera);
     let before = entry(&world, canvas);
-    assert_eq!(set(&before), (1, 0, false, false));
+    assert_eq!(set(&before), (SortLayer::new(1), SortOrder::new(0), false, false));
 
     {
         let mut settings = world
             .get_component_mut::<UICanvas>(canvas)
             .expect("the canvas is a component");
-        settings.set_sort_layer(3);
-        settings.set_sort_order(7);
+        settings.set_sort_layer(SortLayer::new(3));
+        settings.set_sort_order(SortOrder::new(7));
         settings.set_depth_test(true);
         settings.set_face_camera(true);
     }
     synced_frame(&mut world);
 
     let after = entry(&world, canvas);
-    assert_eq!(set(&after), (3, 7, true, true));
+    assert_eq!(set(&after), (SortLayer::new(3), SortOrder::new(7), true, true));
     assert_eq!(
         (after.batch_start, after.batch_count),
         (before.batch_start, before.batch_count),

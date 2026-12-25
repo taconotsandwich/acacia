@@ -22,6 +22,7 @@
     <Compile Include="ClockIdTests.cs" />
     <Compile Include="CollectionsFfiAvailability.cs" />
     <Compile Include="CollisionFilterTests.cs" />
+    <Compile Include="SortLayerTests.cs" />
     <Compile Include="ColorTests.cs" />
     <Compile Include="CurveDerivativeTests.cs" />
     <Compile Include="CurveExtrapolationTests.cs" />

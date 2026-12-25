@@ -117,14 +117,24 @@ macro_rules! define_particle_system_handle {
                 $crate::define_particle_system_handle!(@forward self, set_simulation_speed(simulation_speed))
             }
 
-            /// Where the system draws among the others: lower draws first.
-            pub fn sorting_order(&self) -> i32 {
-                $crate::define_particle_system_handle!(@forward self, sorting_order())
+            /// The sort layer the system draws in: a lower layer draws first.
+            pub fn sort_layer(&self) -> acacia_app::SortLayer {
+                $crate::define_particle_system_handle!(@forward self, sort_layer())
             }
 
-            /// Set where the system draws among the others.
-            pub fn set_sorting_order(&mut self, sorting_order: i32) {
-                $crate::define_particle_system_handle!(@forward self, set_sorting_order(sorting_order))
+            /// Set the sort layer the system draws in.
+            pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {
+                $crate::define_particle_system_handle!(@forward self, set_sort_layer(sort_layer))
+            }
+
+            /// Where the system draws within its sort layer: lower draws first.
+            pub fn sort_order(&self) -> acacia_app::SortOrder {
+                $crate::define_particle_system_handle!(@forward self, sort_order())
+            }
+
+            /// Set where the system draws within its sort layer.
+            pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {
+                $crate::define_particle_system_handle!(@forward self, set_sort_order(sort_order))
             }
 
             /// The clock that drives the system.

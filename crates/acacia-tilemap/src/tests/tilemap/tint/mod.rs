@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_loader::Handle;
 
@@ -10,8 +11,8 @@ fn tilemap(tiles: Vec<TileCell2D>) -> Tilemap2D {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::new(width, 1)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         tiles,
     )
     .expect("one cell per bounds cell")
@@ -71,8 +72,8 @@ fn set_tint_redraws_only_its_row() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::new(-3, 7), IVec2::new(1, 3)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0); 3],
     )
     .expect("one cell per bounds cell");

@@ -2104,7 +2104,7 @@ internal struct FfiMeshFilter
 internal struct FfiMeshRenderer
 {
     public FfiAssetRef Material;
-    public ushort SortOrder;
+    public short SortOrder;
     public byte SortLayer;
     public byte CastsShadows;
     public float LightmapScale;
@@ -2139,7 +2139,7 @@ internal struct FfiBillboardRenderer
     public FfiAssetRef Material;
     public float SizeX;
     public float SizeY;
-    public ushort SortOrder;
+    public short SortOrder;
     public byte SortLayer;
 }
 
@@ -2257,7 +2257,8 @@ internal struct FfiParticleSystem
     public FfiAssetRef Effect;
     public ulong Seed;
     public uint MaxParticles;
-    public int SortingOrder;
+    public short SortOrder;
+    public byte SortLayer;
     public float SimulationSpeed;
     public byte SeedMode;
     public byte AutoPlay;

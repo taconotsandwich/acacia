@@ -12,6 +12,8 @@ use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 
+mod sort_layer;
+
 fn make_global(pos: Vec2) -> WorldTransform2D {
     acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
 }

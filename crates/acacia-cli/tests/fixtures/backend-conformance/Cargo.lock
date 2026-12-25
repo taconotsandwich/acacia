@@ -1632,6 +1632,7 @@ dependencies = [
 name = "acacia-ui-paint"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",

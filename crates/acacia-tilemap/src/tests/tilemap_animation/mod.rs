@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use glam::IVec2;
 
@@ -116,8 +117,8 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
         Handle::new(AssetId::new()),
         Handle::new(ids[0]),
         RectInt::new(IVec2::new(-2, 3), IVec2::new(2, 1)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     );
     tilemap.set_tile(IVec2::new(-1, 3), TileCell2D::new(5)).unwrap();
 

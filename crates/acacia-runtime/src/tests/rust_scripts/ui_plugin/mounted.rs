@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
-use acacia_app::Plugin;
+use acacia_app::{Plugin, SortLayer, SortOrder};
 use acacia_events::{EngineEventQueue, entity_to_u64, u64_to_entity};
 use acacia_loader::{
     Handle,
@@ -190,8 +190,8 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(target_window)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([320.0, 240.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

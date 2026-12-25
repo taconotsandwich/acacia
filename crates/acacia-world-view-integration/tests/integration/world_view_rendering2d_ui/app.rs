@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
@@ -18,8 +19,8 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_target_camera(Some(camera))
             .with_reference_resolution([960.0, 540.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)

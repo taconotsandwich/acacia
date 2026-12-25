@@ -267,8 +267,8 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
                 .unwrap();
             assert_eq!(result.text(), "new");
             assert_eq!(result.color(), acacia_core::Color::WHITE);
-            assert_eq!(result.sort_layer(), 1);
-            assert_eq!(result.sort_order(), 0);
+            assert_eq!(result.sort_layer(), acacia_app::SortLayer::new(1));
+            assert_eq!(result.sort_order(), acacia_app::SortOrder::new(0));
         });
     })
     .expect("no world is bound");

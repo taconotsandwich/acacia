@@ -3,10 +3,12 @@ use crate::effect::SortMode;
 use crate::render::draw_order::{DrawRank, compare_draws};
 use crate::render::resources::EmitterKey;
 use crate::render::view::{emitter_on_camera_layers, emitter_sort_depth};
+use acacia_app::{SortLayer, SortOrder};
 
 fn rank(depth: Option<f32>) -> DrawRank {
     DrawRank {
-        sorting_order: 0,
+        sort_layer: SortLayer::new(0),
+        sort_order: SortOrder::new(0),
         depth,
     }
 }
@@ -52,8 +54,8 @@ fn equal_depths_fall_back_to_the_key_order() {
 }
 
 #[test]
-fn sorting_order_decides_before_distance() {
-    // A far emitter with a higher sorting order still draws after (on top of)
+fn sort_order_decides_before_distance() {
+    // A far emitter with a higher sort order still draws after (on top of)
     // a nearer one, and an unsorted emitter with a lower order draws first.
     let near = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
     let far_on_top = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
@@ -62,7 +64,8 @@ fn sorting_order_decides_before_distance() {
         (
             far_on_top,
             DrawRank {
-                sorting_order: 1,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(1),
                 depth: Some(100.0),
             },
         ),
@@ -70,13 +73,38 @@ fn sorting_order_decides_before_distance() {
         (
             background,
             DrawRank {
-                sorting_order: -1,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(-1),
                 depth: None,
             },
         ),
     ];
     order(&mut entries);
     assert_eq!(keys(&entries), vec![background, near, far_on_top]);
+}
+
+#[test]
+fn sort_layer_decides_before_sort_order() {
+    // A higher layer draws after (on top of) every lower one whatever its
+    // order, and within a layer the order still decides.
+    let low_layer_high_order = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
+    let high_layer_low_order = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
+    let high_layer_high_order = EmitterKey::new(Entity::new(3, 0), ParticleDimension::D3);
+    let ranked = |layer: u8, order: i16| DrawRank {
+        sort_layer: SortLayer::new(layer),
+        sort_order: SortOrder::new(order),
+        depth: None,
+    };
+    let mut entries = vec![
+        (high_layer_high_order, ranked(1, 5)),
+        (high_layer_low_order, ranked(1, -5)),
+        (low_layer_high_order, ranked(0, i16::MAX)),
+    ];
+    order(&mut entries);
+    assert_eq!(
+        keys(&entries),
+        vec![low_layer_high_order, high_layer_low_order, high_layer_high_order]
+    );
 }
 
 #[test]

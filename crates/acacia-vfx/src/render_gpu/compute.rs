@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::world::World;
@@ -98,7 +99,8 @@ pub(super) struct EmitterFrame {
     /// Whether the emitter shows this frame (active, enabled, on a layer the
     /// particle camera renders).
     pub(super) drawn: bool,
-    pub(super) sorting_order: i32,
+    pub(super) sort_layer: SortLayer,
+    pub(super) sort_order: SortOrder,
 }
 
 impl EmitterFrame {
@@ -328,7 +330,8 @@ fn emitter_frame<C: ParticleSystemComponent>(
         position,
         rotation,
         drawn,
-        sorting_order: emitter.sorting_order(),
+        sort_layer: emitter.sort_layer(),
+        sort_order: emitter.sort_order(),
         effect,
         children,
     })

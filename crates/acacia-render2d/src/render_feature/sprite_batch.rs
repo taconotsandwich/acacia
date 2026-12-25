@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_ecs::world::World;
 #[cfg(feature = "lighting-2d")]
@@ -134,11 +135,11 @@ pub(crate) fn cull_and_sort_table_records(
             SORT_MODE_ISO => -(rec.sort_pos_x * params.iso_axis_x + rec.sort_pos_y * params.iso_axis_y),
             _ => 0.0,
         };
-        let layer = (rec.sort_meta & 0xFF) as u8;
-        let order = ((rec.sort_meta >> 8) & 0xFFFF) as i32 - 0x8000;
+        let layer = SortLayer::new((rec.sort_meta & 0xFF) as u8);
+        let order = SortOrder::new((((rec.sort_meta >> 8) & 0xFFFF) as i32 - 0x8000) as i16);
         let translucent = ((rec.sort_meta >> 24) & 1) != 0;
         let atlas_index = (rec.flags_atlas >> 8) & 0x00FF_FFFF;
-        let sort_key = acacia_render::sort_key::encode(layer, translucent, order as i16, depth, atlas_index, 0);
+        let sort_key = acacia_render::sort_key::encode(layer, translucent, order, depth, atlas_index, 0);
 
         let unpack_u16x2 = |v: u32| [v as u16, (v >> 16) as u16];
         let unpack_u8x4 = |v: u32| [v as u8, (v >> 8) as u8, (v >> 16) as u8, (v >> 24) as u8];

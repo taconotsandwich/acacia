@@ -1,6 +1,7 @@
 //! A canvas pointed at another document mounts it as it would mount a first
 //! one: a fresh instance with fresh identities, holding nothing of the old.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
@@ -25,8 +26,8 @@ fn page_canvas(document: AssetId) -> UICanvas {
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         reference_resolution: [800.0, 600.0],

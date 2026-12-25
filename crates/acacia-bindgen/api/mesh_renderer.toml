@@ -26,7 +26,7 @@ rust_module = "rendering3d"
 csharp_name = "FfiMeshRenderer"
 fields = [
     { name = "material", type = "AssetRef<Material>" },
-    { name = "sort_order", type = "u16" },
+    { name = "sort_order", type = "i16" },
     { name = "sort_layer", type = "u8" },
     { name = "casts_shadows", type = "u8" },
     { name = "lightmap_scale", type = "f32" },
@@ -67,7 +67,7 @@ fields = [
     { name = "material", type = "AssetRef<Material>" },
     { name = "size_x", type = "f32" },
     { name = "size_y", type = "f32" },
-    { name = "sort_order", type = "u16" },
+    { name = "sort_order", type = "i16" },
     { name = "sort_layer", type = "u8" },
 ]
 

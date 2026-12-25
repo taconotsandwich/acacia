@@ -1,5 +1,5 @@
 use super::*;
-use acacia_app::RenderLayerMask;
+use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite};
@@ -53,8 +53,8 @@ fn spawn_terrain(
 ) -> Entity {
     let mut terrain = Terrain2D::default();
     terrain.profile = profile.clone();
-    terrain.sort_layer = sort_layer;
-    terrain.sort_order = sort_order;
+    terrain.sort_layer = SortLayer::new(sort_layer);
+    terrain.sort_order = SortOrder::new(sort_order);
     let square = [
         Vec2::new(-1.0, -1.0),
         Vec2::new(1.0, -1.0),
@@ -125,7 +125,10 @@ fn one_draw_item_per_terrain2d() {
                 .filter(|item| frame.draws[item.item_index].0 == entity)
                 .collect();
             assert_eq!(matching.len(), 1, "fill and edges must share one item");
-            assert_eq!(matching[0].sort_key, sort_key::encode(layer, true, order, 0.0, 0, 0));
+            assert_eq!(
+                matching[0].sort_key,
+                sort_key::encode(SortLayer::new(layer), true, SortOrder::new(order), 0.0, 0, 0)
+            );
         }
     }
 

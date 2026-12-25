@@ -12,6 +12,8 @@ pub use crate::LaunchValues;
 pub use crate::PresentMode;
 pub use crate::RenderLayerMask;
 pub use crate::RenderLayerSettings;
+pub use crate::SortLayer;
+pub use crate::SortOrder;
 pub use crate::TagSettings;
 pub use crate::Time;
 pub use crate::WindowMode;

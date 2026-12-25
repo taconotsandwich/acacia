@@ -91,7 +91,7 @@
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(e).unwrap();
                 assert_eq!(*live.material().0.value().as_bytes(), *material.as_bytes());
-                assert_eq!(live.sort_order(), 9);
+                assert_eq!(live.sort_order(), acacia_app::SortOrder::new(9));
                 assert_eq!(
                     live.global_illumination(),
                     acacia_render3d::GlobalIllumination::Lightmap

@@ -1,4 +1,4 @@
-use acacia_app::RenderLayerMask;
+use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
 use acacia_core::{AssetId, FilterMode, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
@@ -329,15 +329,25 @@ fn collect_sorts_by_layer_and_order() {
 
     // Order: 5 (back), -2 (front by negative), UI layer (last by layer).
     let a = world.spawn();
-    world.add_component(a, SpriteRenderer::new(sprite.clone()).with_sort_layer(0).with_order(5));
+    world.add_component(
+        a,
+        SpriteRenderer::new(sprite.clone())
+            .with_sort_layer(SortLayer::new(0))
+            .with_sort_order(SortOrder::new(5)),
+    );
     world.add_component(a, make_global(Vec2::ZERO));
 
     let b = world.spawn();
-    world.add_component(b, SpriteRenderer::new(sprite.clone()).with_sort_layer(0).with_order(-2));
+    world.add_component(
+        b,
+        SpriteRenderer::new(sprite.clone())
+            .with_sort_layer(SortLayer::new(0))
+            .with_sort_order(SortOrder::new(-2)),
+    );
     world.add_component(b, make_global(Vec2::ZERO));
 
     let c = world.spawn();
-    world.add_component(c, SpriteRenderer::new(sprite).with_sort_layer(1));
+    world.add_component(c, SpriteRenderer::new(sprite).with_sort_layer(SortLayer::new(1)));
     world.add_component(c, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);

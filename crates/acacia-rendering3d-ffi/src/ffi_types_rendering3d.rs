@@ -234,7 +234,7 @@ impl FfiGlobalIllumination {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub sort_layer: u8,
     pub casts_shadows: u8,
     pub lightmap_scale: f32,
@@ -263,7 +263,7 @@ pub struct FfiBillboardRenderer {
     pub material: [u8; 16],
     pub size_x: f32,
     pub size_y: f32,
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub sort_layer: u8,
 }
 

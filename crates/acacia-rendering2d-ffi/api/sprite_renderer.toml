@@ -107,14 +107,33 @@ returns = "u8"
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_sprite_renderer_set_sorting_order"
+name = "acacia_sprite_renderer_set_sort_layer"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "order", type = "i32" },
+    { name = "value", type = "u8" },
 ]
 
 [[functions]]
-name = "acacia_sprite_renderer_get_sorting_order"
-returns = "i32"
-params = [{ name = "entity", type = "Entity" }]
+name = "acacia_sprite_renderer_get_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_sprite_renderer_set_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i16" },
+]
+
+[[functions]]
+name = "acacia_sprite_renderer_get_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i16" },
+]

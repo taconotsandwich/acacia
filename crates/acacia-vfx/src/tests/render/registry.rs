@@ -3,6 +3,7 @@ use crate::VfxRenderPlugin;
 use crate::render::registry::VfxViewRegistry;
 use crate::render::resources::EmitterKey;
 use crate::render::scratch::VfxInstancePrepScratch;
+use acacia_app::{SortLayer, SortOrder};
 
 #[test]
 fn registered_views_stage_both_dimensions_on_one_node_in_draw_order() {
@@ -25,7 +26,8 @@ fn registered_views_stage_both_dimensions_on_one_node_in_draw_order() {
                 effect: Arc::clone(&effect),
                 shape: GpuDrawShape::Billboard,
                 position: Vec3::ZERO,
-                sorting_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
             },
             crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
@@ -38,7 +40,8 @@ fn registered_views_stage_both_dimensions_on_one_node_in_draw_order() {
                 effect,
                 shape: GpuDrawShape::Billboard,
                 position: Vec3::ZERO,
-                sorting_order: 0,
+                sort_layer: SortLayer::new(0),
+                sort_order: SortOrder::new(0),
             },
         ],
     });

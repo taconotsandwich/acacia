@@ -11,7 +11,7 @@
 //! in-place must cause the system to re-generate the collider set on the next
 //! tick.
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
@@ -118,7 +118,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
 
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), tiles.clone());
-    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), SortLayer::new(0), SortOrder::new(0));
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -177,7 +177,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), vec![TileCell2D::new(0); 4]);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), SortLayer::new(0), SortOrder::new(0));
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -253,7 +253,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let tiles = vec![TileCell2D::new(0); 4];
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), tiles);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), SortLayer::new(0), SortOrder::new(0));
 
     let map_entity = app.world.spawn();
     app.world.add_component(map_entity, tilemap);

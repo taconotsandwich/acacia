@@ -1,6 +1,7 @@
 //! Engine-facing render graph access, execution hooks, viewport math, authoring
 //! conversions, GPU sampler descriptors, and validated writes for [`TextRenderer`].
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color};
 use acacia_ecs::World;
 use acacia_gpu::{GpuError, GpuTextureId};
@@ -356,8 +357,8 @@ pub struct ValidatedTextRendererFields {
     pub font: AssetId,
     pub font_size: f32,
     pub color: Color,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub visible: bool,
     pub pixels_per_unit: f32,
     pub max_width: f32,
@@ -370,8 +371,8 @@ pub fn check_text_renderer_fields(
     font: AssetId,
     font_size: f32,
     color: Color,
-    sort_layer: u8,
-    sort_order: i16,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     visible: bool,
     pixels_per_unit: f32,
     max_width: f32,

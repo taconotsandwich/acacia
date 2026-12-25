@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_ecs::World;
@@ -28,8 +29,8 @@ fn unhydrated_tilemap(tile_data: Handle<TileData2D>) -> Tilemap2D {
         Handle::<Tileset2D>::new(AssetId::new()),
         tile_data,
         RectInt::default(),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     )
 }
 
@@ -64,7 +65,13 @@ fn hydration_replaces_placeholder_bounds() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Tilemap2D::empty(Handle::<Tileset2D>::new(AssetId::new()), handle, rect(0, 0, 2, 2), 0, 0),
+        Tilemap2D::empty(
+            Handle::<Tileset2D>::new(AssetId::new()),
+            handle,
+            rect(0, 0, 2, 2),
+            SortLayer::new(0),
+            SortOrder::new(0),
+        ),
     );
 
     hydrate_tilemap_2d_tiles_system(&mut world);
@@ -179,8 +186,8 @@ fn matches_tile_data_requires_matching_bounds_and_tiles() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         rect(0, 0, 2, 2),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         tiles,
     )
     .unwrap();
@@ -190,8 +197,8 @@ fn matches_tile_data_requires_matching_bounds_and_tiles() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         rect(0, 0, 2, 2),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![
             TileCell2D::new(9),
             TileCell2D::new(1),

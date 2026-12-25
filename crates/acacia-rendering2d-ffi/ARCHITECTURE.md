@@ -11,7 +11,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Exports `Camera2D` reads and writes through one `FfiCamera2D` record,
   and screen-to-world, world-to-screen and fit-zoom conversions.
 - Exports `SpriteRenderer` add and remove, and getters and setters for
-  its sprite, colour, fill, flips, visibility and sorting order.
+  its sprite, colour, fill, flips, visibility, sort layer and sort order.
 - Exports `ParallaxLayer` add, remove, scalar `FfiParallaxLayer` reads and
   writes, clock domain reads and writes, and thread-local
   `ParallaxLayerError` ordinal reporting.
@@ -51,10 +51,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
    a viewport inside the normalized target, known clear, scaling,
    framing and pixel snap modes, positive reference resolution, a
-   non-nil sprite id, flags of 0 or 1, a sorting order that fits `i16`,
-   finite parallax scroll/autoscroll vectors, finite non-negative
-   parallax repeat size, and valid clock names. A rejected write
-   enqueues nothing.
+   non-nil sprite id, flags of 0 or 1, finite parallax scroll/autoscroll
+   vectors, finite non-negative parallax repeat size, and valid clock
+   names; the sort layer and order cross as their own `u8` and `i16`.
+   A rejected write enqueues nothing.
 2. In a deferred callback every write records an overlay and buffers a
    command, so the script reads its own writes, conversions included,
    before the flush applies them.
@@ -65,7 +65,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-render2d` (`render`), `acacia-render`,
+- `acacia-render2d` (`render`), `acacia-render`, `acacia-app`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-loader`, `acacia-ecs`, `acacia-core`.
 - Dependent: `acacia-runtime`.

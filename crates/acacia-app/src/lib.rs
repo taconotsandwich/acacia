@@ -30,6 +30,7 @@ pub mod plugin;
 pub mod profiler_plugin;
 mod render_layer_mask;
 pub mod settings;
+mod sort_layer;
 pub use controlled_clock::{ControlledClock, ControlledClockError};
 pub mod time;
 
@@ -70,6 +71,7 @@ pub use settings::{
 pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use settings::{load_authored_runtime_settings, scan_authored_settings_dir};
+pub use sort_layer::{SortLayer, SortOrder};
 pub use time::{ClockError, ClockId, ClockIdError, ClockState, Time};
 
 fn update_time_system(mut time: ResMut<Time>) {

@@ -22,8 +22,9 @@ Package: `acacia-core`. Zone: runtime.
   schema types the editor's settings UI reads.
 - Owns the engine's own settings (`PlayerSettings`, `TagSettings`,
   `RenderLayerSettings`, `CollisionSettings`, `ZoneLayerSettings` and, with
-  `authoring`, `TestingSettings`) and `RenderLayerMask`, whose name lookups
-  read `RenderLayerSettings`.
+  `authoring`, `TestingSettings`), `RenderLayerMask`, whose name lookups
+  read `RenderLayerSettings`, and the `SortLayer` and `SortOrder` every
+  renderer that sorts draws by.
 - Owns `LaunchValues`, the text settings a process is started with and the
   values it publishes, and the only writer and reader of the line a
   published value travels on.
@@ -43,7 +44,7 @@ Package: `acacia-core`. Zone: runtime.
 | `launch_values` | `LaunchValues`, `LaunchValueError`; the host's `LaunchValuesState`, `LaunchKey`, `PublishedValue`, `parse_assignment` |
 | `settings` | Provider trait, registry, schema; file scan, `SettingsDecodeError` and, with `authoring`, `is_authoring_only_settings`, the files of a runtime scope no game world has a provider for, in `src/settings/files.rs`, apply in `src/settings/load.rs` (with `authoring`, `load_authored_runtime_settings` loads a project's authored settings into a game's world without those files and the ones its caller says the game does not read), declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
 | `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, `PresentMode` (saved as `present_mode`), window and colour options, and the UI's default text scale and reduced motion with whether each follows the reader's system setting |
-| `layer_settings`, `render_layer_mask`, `tag_settings`, `testing_settings` | Layer, collision and tag settings; `RenderLayerMask`; with `authoring`, where test runs keep their results, as paths relative to the project that decoding refuses when they are absolute or hold `..`, a drive or a share (`acacia_paths::project_relative`); only authoring tools read it: no plugin group registers it and no build stages it |
+| `layer_settings`, `render_layer_mask`, `sort_layer`, `tag_settings`, `testing_settings` | Layer, collision and tag settings; `RenderLayerMask`; `SortLayer` and `SortOrder`; with `authoring`, where test runs keep their results, as paths relative to the project that decoding refuses when they are absolute or hold `..`, a drive or a share (`acacia_paths::project_relative`); only authoring tools read it: no plugin group registers it and no build stages it |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
 | `engine`, `script` | `engine`: cross-crate timing, settings and launch value plumbing (`TimeState`, `frame_*_mode_from_u8`, the host's part of `launch_values`); `script`: opt-in script API re-exports |
@@ -72,13 +73,11 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`App::new` creates the world with `FrameDemand`, the engine event queue and
-the application events. The host adds plugin groups and plugins, each of
-which registers systems and resources. Settings load with `load_all_settings`
-from the project's settings directories. Each frame, `run_frame` begins the
-event queue frame and runs the schedule; the time system in `EarlyUpdate`
-advances `Time` unless the host already advanced it; then the application
-signals are published as events. On exit the host calls `shutdown`.
+`App::new` creates the world with `FrameDemand`, the engine event queue and the application events. The host
+adds plugin groups and plugins, each of which registers systems and resources. Settings load with
+`load_all_settings` from the project's settings directories. Each frame, `run_frame` begins the event queue
+frame and runs the schedule; the time system in `EarlyUpdate` advances `Time` unless the host already advanced
+it; then the application signals are published as events. On exit the host calls `shutdown`.
 
 ## Invariants and decisions
 
@@ -107,6 +106,8 @@ signals are published as events. On exit the host calls `shutdown`.
    `Debug` output holds one. `read_env` takes the variables from its
    caller and never reads the process environment; a variable that is
    not UTF-8 stays unset, with a warning that names it.
+10. `SortLayer` and `SortOrder` live here, not beside `SortLayerSettings` in
+    `acacia-render`, so data lanes of dedicated servers reach them without it.
 
 ## Dependencies
 
@@ -135,11 +136,10 @@ signals are published as events. On exit the host calls `shutdown`.
 
 ## Testing
 
-- `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
-  `time`, `controlled_clock.rs`, `frame_demand`, `settings`, `launch_values`,
-  `player_settings`, `layer_settings`, `render_layer_mask.rs`,
-  `tag_settings.rs`, `testing_settings.rs`, `plugin_group_tests`,
-  `console_plugin`, `profiler_plugin`.
+- `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins), `time`, `controlled_clock.rs`,
+  `frame_demand`, `settings`, `launch_values`, `player_settings`, `layer_settings`, `render_layer_mask.rs`,
+  `sort_layer.rs`, `tag_settings.rs`, `testing_settings.rs`, `plugin_group_tests`, `console_plugin`,
+  `profiler_plugin`.
 - `breadth.acacia-app` runs the default features.
 
 ## Entry points
@@ -147,4 +147,4 @@ signals are published as events. On exit the host calls `shutdown`.
 - `App::new`, `App::add_plugins`, `App::update`, `App::shutdown`.
 - `DefaultPlugins`, `MinimalPlugins`, `ServerPlugins`.
 - `load_all_settings` and `FrameDemand::take_work`.
-- `script`: opt-in script surface re-exporting application time, signal, window and settings types, `RenderLayerMask`, the launch values, and `AppExit`.
+- `script`: opt-in script surface re-exporting application time, signal, window and settings types, `RenderLayerMask`, `SortLayer`, `SortOrder`, the launch values, and `AppExit`.

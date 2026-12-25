@@ -3,6 +3,7 @@
 //! breaks this file breaks scripts; it needs a deliberate API decision, not a
 //! test fix.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetRef, ClockId};
 use acacia_loader::Handle;
 use acacia_particles3d::{
@@ -63,7 +64,8 @@ macro_rules! lock_emitter {
             u32,
             bool,
             f32,
-            i32,
+            SortLayer,
+            SortOrder,
             ParticleFinishedAction,
         ) = (
             emitter.effect(),
@@ -72,7 +74,8 @@ macro_rules! lock_emitter {
             emitter.max_particles(),
             emitter.auto_play(),
             emitter.simulation_speed(),
-            emitter.sorting_order(),
+            emitter.sort_layer(),
+            emitter.sort_order(),
             emitter.finished_action(),
         );
     }};
@@ -101,8 +104,10 @@ macro_rules! lock_handle {
         let _: fn(&mut $handle<'static>, bool) = $handle::set_auto_play;
         let _: fn(&$handle<'static>) -> f32 = $handle::simulation_speed;
         let _: fn(&mut $handle<'static>, f32) = $handle::set_simulation_speed;
-        let _: fn(&$handle<'static>) -> i32 = $handle::sorting_order;
-        let _: fn(&mut $handle<'static>, i32) = $handle::set_sorting_order;
+        let _: fn(&$handle<'static>) -> SortLayer = $handle::sort_layer;
+        let _: fn(&mut $handle<'static>, SortLayer) = $handle::set_sort_layer;
+        let _: fn(&$handle<'static>) -> SortOrder = $handle::sort_order;
+        let _: fn(&mut $handle<'static>, SortOrder) = $handle::set_sort_order;
         let _: fn(&$handle<'static>) -> ClockId = $handle::clock;
         let _: fn(&mut $handle<'static>, ClockId) = $handle::set_clock;
         let _: fn(&$handle<'static>) -> ParticleFinishedAction = $handle::finished_action;

@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 
@@ -12,8 +13,8 @@ fn tilemap(bounds: RectInt) -> Tilemap2D {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         bounds,
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     )
 }
 

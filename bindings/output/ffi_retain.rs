@@ -3427,7 +3427,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_flip_y();
         #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_sprite_renderer_get_sorting_order();
+        fn acacia_sprite_renderer_get_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_get_sort_order();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_sprite();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3443,7 +3445,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_flip_y();
         #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_sprite_renderer_set_sorting_order();
+        fn acacia_sprite_renderer_set_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_set_sort_order();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_sprite();
         #[cfg(feature = "acacia-rendering2d")]
@@ -7822,7 +7826,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_flip_y as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_sprite_renderer_get_sorting_order as *const () as usize);
+    black_box(acacia_sprite_renderer_get_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_get_sort_order as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_sprite as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -7838,7 +7844,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_flip_y as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_sprite_renderer_set_sorting_order as *const () as usize);
+    black_box(acacia_sprite_renderer_set_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_set_sort_order as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_sprite as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

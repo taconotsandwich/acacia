@@ -10,6 +10,7 @@ default = []
 test-fixtures = []
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
@@ -28,7 +29,6 @@ glam.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

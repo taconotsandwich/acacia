@@ -1,5 +1,6 @@
 //! A project test's UI step reaches the game through the input it queues.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
@@ -92,8 +93,8 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
                 mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
                 scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,
-                sort_layer: 1,
-                sort_order: 0,
+                sort_layer: SortLayer::new(1),
+                sort_order: SortOrder::new(0),
                 target_camera: None,
                 world_placement: None,
                 reference_resolution: [1280.0, 720.0],

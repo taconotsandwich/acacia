@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
@@ -229,10 +230,10 @@ pub struct UICanvas {
     pub(crate) scale_mode: CanvasScaleMode,
     #[node_component(rename = "TargetWindow")]
     pub(crate) target_window: WindowId,
-    #[node_component(rename = "SortLayer", default = 1_u8)]
-    pub(crate) sort_layer: u8,
+    #[node_component(rename = "SortLayer", default = SortLayer::new(1))]
+    pub(crate) sort_layer: SortLayer,
     #[node_component(rename = "SortOrder")]
-    pub(crate) sort_order: i16,
+    pub(crate) sort_order: SortOrder,
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
     #[node_component(rename = "TargetCamera", group = OptionalEntityRefField)]
@@ -268,8 +269,8 @@ impl Default for UICanvas {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: WindowId::PRIMARY,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],
@@ -341,30 +342,30 @@ impl UICanvas {
         self
     }
 
-    pub const fn sort_layer(&self) -> u8 {
+    pub const fn sort_layer(&self) -> SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: SortLayer) {
         self.sort_layer = sort_layer;
     }
 
     #[must_use]
-    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub const fn with_sort_layer(mut self, sort_layer: SortLayer) -> Self {
         self.sort_layer = sort_layer;
         self
     }
 
-    pub const fn sort_order(&self) -> i16 {
+    pub const fn sort_order(&self) -> SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: i16) {
+    pub fn set_sort_order(&mut self, sort_order: SortOrder) {
         self.sort_order = sort_order;
     }
 
     #[must_use]
-    pub const fn with_sort_order(mut self, sort_order: i16) -> Self {
+    pub const fn with_sort_order(mut self, sort_order: SortOrder) -> Self {
         self.sort_order = sort_order;
         self
     }

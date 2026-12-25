@@ -12,6 +12,7 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 test-fixtures = []
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
@@ -27,7 +28,6 @@ acacia-window = { path = "../acacia-window" }
 uuid.workspace = true
 
 [dev-dependencies]
-acacia-app = { path = "../acacia-app" }
 acacia-input = { path = "../acacia-input" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }

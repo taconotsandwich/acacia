@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Terrain2D;
@@ -105,16 +106,16 @@ public sealed partial class Terrain2D : Component2D
         }
     }
 
-    public byte SortLayer
+    public SortLayer SortLayer
     {
-        get => Read<byte>(NativeMethods.acacia_terrain2d_get_sort_layer);
-        set => Check(NativeMethods.acacia_terrain2d_set_sort_layer(Entity, value));
+        get => new(Read<byte>(NativeMethods.acacia_terrain2d_get_sort_layer));
+        set => Check(NativeMethods.acacia_terrain2d_set_sort_layer(Entity, value.Index));
     }
 
-    public short SortOrder
+    public SortOrder SortOrder
     {
-        get => checked((short)Read<int>(NativeMethods.acacia_terrain2d_get_sort_order));
-        set => Check(NativeMethods.acacia_terrain2d_set_sort_order(Entity, value));
+        get => new(Read<short>(NativeMethods.acacia_terrain2d_get_sort_order));
+        set => Check(NativeMethods.acacia_terrain2d_set_sort_order(Entity, value.Value));
     }
 
     public bool UpdateCollider

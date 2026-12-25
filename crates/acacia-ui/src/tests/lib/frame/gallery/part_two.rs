@@ -1,5 +1,5 @@
 use crate::plugin::UIPlugin;
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_input::{Input, InputPlugin, engine::InputState};
@@ -42,8 +42,8 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([960.0, 540.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

@@ -7,7 +7,7 @@ use acacia_core::RectInt;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::AssetState;
 use acacia_core::{AssetId, BodyType, FilterMode};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -177,8 +177,10 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     let one_cell = RectInt::new(IVec2::ZERO, IVec2::ONE);
     acacia_loader::engine::handle_set_loaded(&tile_data, TileData2D::new(one_cell, vec![TileCell2D::new(0)]).unwrap());
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
+    app.world.add_component(
+        entity,
+        Tilemap2D::empty(tileset, tile_data, one_cell, SortLayer::new(0), SortOrder::new(0)),
+    );
     app.world.add_component(entity, Transform2D::default());
     app.world.add_component(entity, WorldTransform2D::default());
     app.world

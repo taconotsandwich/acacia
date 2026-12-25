@@ -4,7 +4,7 @@ use acacia_api_desc::{
     self as desc, ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
     FieldType,
 };
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_binary::Value;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -74,8 +74,8 @@ fn sample_canvas() -> UICanvas {
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)
-        .with_sort_layer(1)
-        .with_sort_order(3)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(3))
         .with_reference_resolution([1280.0, 720.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
@@ -225,7 +225,7 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
             "expected UICanvas rejection for {invalid:?}"
         );
         let kept = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(kept.sort_order(), 3);
+        assert_eq!(kept.sort_order(), SortOrder::new(3));
         assert_eq!(kept.reference_resolution(), [1280.0, 720.0]);
     }
 }

@@ -49,7 +49,7 @@ package editors into `EditorRegistry` for consumers that include it via
 
 ## Dependencies
 
-- Optional: `acacia-core`, `acacia-ecs`, `acacia-node` (`authoring`, no
+- Optional: `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-node` (`authoring`, no
   default features), `acacia-binary`, `acacia-asset`, `acacia-loader`,
   `acacia-window`, `acacia-render2d`, `acacia-tilemap`,
   `acacia-ui-mount`, `acacia-ui-compiler`.

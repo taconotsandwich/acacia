@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -27,8 +28,8 @@ fn terrain(open: bool) -> Terrain2D {
     terrain
         .set_color(acacia_core::Color::new(0.125, 0.5, 0.75, 0.875))
         .unwrap();
-    terrain.set_sort_layer(7);
-    terrain.set_sort_order(-12);
+    terrain.set_sort_layer(SortLayer::new(7));
+    terrain.set_sort_order(SortOrder::new(-12));
     terrain.set_update_collider(!open);
     terrain.set_collider_detail(11).unwrap();
     terrain.set_collider_offset(-0.25).unwrap();

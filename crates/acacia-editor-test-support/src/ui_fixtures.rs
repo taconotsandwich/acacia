@@ -1,13 +1,14 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
 
-pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i16) -> acacia_ui_mount::UICanvas {
+pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: SortOrder) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas::default()
         .with_document_id(Handle::<acacia_node::NodeAsset>::new(AssetId::new()))
         .with_mode(acacia_ui_mount::RenderMode::WorldSpace)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
         .with_target_window(acacia_window::WindowId::PRIMARY)
-        .with_sort_layer(1)
+        .with_sort_layer(SortLayer::new(1))
         .with_sort_order(sort_order)
         .with_world_placement(Some(placement))
         .with_reference_resolution([1280.0, 720.0])
@@ -25,8 +26,8 @@ pub fn screen_space_canvas(document: Handle<acacia_node::NodeAsset>) -> acacia_u
         .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(acacia_window::WindowId::PRIMARY)
-        .with_sort_layer(1)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0))
         .with_reference_resolution([960.0, 540.0])
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
@@ -53,8 +54,8 @@ pub fn screen_camera_canvas(
         .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(acacia_window::WindowId::PRIMARY)
-        .with_sort_layer(1)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0))
         .with_target_camera(Some(camera))
         .with_reference_resolution([960.0, 540.0])
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)

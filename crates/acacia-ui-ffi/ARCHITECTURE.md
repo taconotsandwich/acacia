@@ -60,7 +60,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-mount`, `acacia-ui-api`, `acacia-ffi-abi`,
+- `acacia-ui-mount`, `acacia-ui-api`, `acacia-app`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`.
 - Dependents: `acacia-runtime`, `acacia-editor-app`.
 

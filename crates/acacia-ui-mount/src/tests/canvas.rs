@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 
 #[test]
 fn ui_canvas_default_builders_and_setters_round_trip() {
@@ -7,8 +8,8 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(default.mode(), RenderMode::ScreenSpaceOverlay);
     assert_eq!(default.scale_mode(), CanvasScaleMode::ConstantPixelSize);
     assert_eq!(default.target_window(), WindowId::PRIMARY);
-    assert_eq!(default.sort_layer(), 1);
-    assert_eq!(default.sort_order(), 0);
+    assert_eq!(default.sort_layer(), SortLayer::new(1));
+    assert_eq!(default.sort_order(), SortOrder::new(0));
     assert_eq!(default.target_camera(), None);
     assert_eq!(default.world_placement(), None);
     assert_eq!(default.reference_resolution(), [960.0, 540.0]);
@@ -30,8 +31,8 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
         .with_mode(RenderMode::WorldSpace)
         .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(WindowId(2))
-        .with_sort_layer(3)
-        .with_sort_order(-4)
+        .with_sort_layer(SortLayer::new(3))
+        .with_sort_order(SortOrder::new(-4))
         .with_target_camera(Some(cam))
         .with_world_placement(Some(place))
         .with_reference_resolution([1280.0, 720.0])
@@ -47,8 +48,8 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(built.mode(), RenderMode::WorldSpace);
     assert_eq!(built.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
     assert_eq!(built.target_window(), WindowId(2));
-    assert_eq!(built.sort_layer(), 3);
-    assert_eq!(built.sort_order(), -4);
+    assert_eq!(built.sort_layer(), SortLayer::new(3));
+    assert_eq!(built.sort_order(), SortOrder::new(-4));
     assert_eq!(built.target_camera(), Some(cam));
     assert_eq!(built.world_placement(), Some(place));
     assert_eq!(built.reference_resolution(), [1280.0, 720.0]);
@@ -66,8 +67,8 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     mutated.set_mode(RenderMode::ScreenSpaceCamera);
     mutated.set_scale_mode(CanvasScaleMode::ConstantPhysicalSize);
     mutated.set_target_window(WindowId(5));
-    mutated.set_sort_layer(7);
-    mutated.set_sort_order(9);
+    mutated.set_sort_layer(SortLayer::new(7));
+    mutated.set_sort_order(SortOrder::new(9));
     mutated.set_target_camera(None);
     mutated.set_world_placement(None);
     mutated.set_reference_resolution([800.0, 600.0]);
@@ -83,8 +84,8 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(mutated.mode(), RenderMode::ScreenSpaceCamera);
     assert_eq!(mutated.scale_mode(), CanvasScaleMode::ConstantPhysicalSize);
     assert_eq!(mutated.target_window(), WindowId(5));
-    assert_eq!(mutated.sort_layer(), 7);
-    assert_eq!(mutated.sort_order(), 9);
+    assert_eq!(mutated.sort_layer(), SortLayer::new(7));
+    assert_eq!(mutated.sort_order(), SortOrder::new(9));
     assert_eq!(mutated.target_camera(), None);
     assert_eq!(mutated.world_placement(), None);
     assert_eq!(mutated.reference_resolution(), [800.0, 600.0]);

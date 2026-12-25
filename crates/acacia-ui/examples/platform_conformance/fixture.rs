@@ -1,4 +1,4 @@
-use acacia_app::{App, FrameExecution};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Borrow;
 use acacia_loader::{
@@ -218,8 +218,8 @@ fn canvas(document: Handle<NodeAsset>, target_window: WindowId) -> UICanvas {
         .with_target_window(target_window)
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
-        .with_sort_layer(1)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0))
         .with_reference_resolution([320.0, 240.0])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)

@@ -6,6 +6,7 @@
 //! [`crate::effective_sprite`]) such as `acacia-animation2d`'s `SpriteAnimator`
 //! for frame-based playback.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Color;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
@@ -95,22 +96,22 @@ pub struct SpriteRenderer {
     pub(crate) color: Color,
     /// sRGB fill colour; alpha is the fill amount. [`Color::CLEAR`] = no fill.
     pub(crate) fill: Color,
-    pub(crate) sort_layer: u8,
-    pub(crate) order_in_layer: i16,
+    pub(crate) sort_layer: SortLayer,
+    pub(crate) sort_order: SortOrder,
     pub(crate) flags: SpriteRendererFlags,
 }
 
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
-    /// no fill, asset-baked pivot, layer 0 / order 0.
+    /// no fill, asset-baked pivot, sort layer 0 / sort order 0.
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
             pivot: Vec2::splat(0.5),
             color: Color::WHITE,
             fill: Color::CLEAR,
-            sort_layer: 0,
-            order_in_layer: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             flags: SpriteRendererFlags::DEFAULT,
         }
     }
@@ -172,29 +173,29 @@ impl SpriteRenderer {
         self
     }
 
-    pub const fn sort_layer(&self) -> u8 {
+    pub const fn sort_layer(&self) -> SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, layer: u8) {
-        self.sort_layer = layer;
+    pub fn set_sort_layer(&mut self, sort_layer: SortLayer) {
+        self.sort_layer = sort_layer;
     }
 
-    pub fn with_sort_layer(mut self, layer: u8) -> Self {
-        self.sort_layer = layer;
+    pub fn with_sort_layer(mut self, sort_layer: SortLayer) -> Self {
+        self.sort_layer = sort_layer;
         self
     }
 
-    pub const fn order_in_layer(&self) -> i16 {
-        self.order_in_layer
+    pub const fn sort_order(&self) -> SortOrder {
+        self.sort_order
     }
 
-    pub fn set_order_in_layer(&mut self, order: i16) {
-        self.order_in_layer = order;
+    pub fn set_sort_order(&mut self, sort_order: SortOrder) {
+        self.sort_order = sort_order;
     }
 
-    pub fn with_order(mut self, order: i16) -> Self {
-        self.order_in_layer = order;
+    pub fn with_sort_order(mut self, sort_order: SortOrder) -> Self {
+        self.sort_order = sort_order;
         self
     }
 

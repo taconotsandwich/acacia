@@ -9,6 +9,7 @@
 
 use std::path::Path;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::Color;
 use acacia_ecs::World;
@@ -18,9 +19,10 @@ use acacia_render2d::sprite_asset::Sprite;
 use acacia_rendering2d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_rendering2d_ffi::sprite_renderer::{
     acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y,
-    acacia_sprite_renderer_get_sorting_order, acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_get_visible,
-    acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sorting_order,
-    acacia_sprite_renderer_set_sprite, acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_sort_layer, acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite,
+    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
+    acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_sprite,
+    acacia_sprite_renderer_set_visible,
 };
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -59,11 +61,27 @@ fn color_of(entity: FfiEntity) -> Result<Color, StatusCode> {
     }
 }
 
+/// The sort layer `get_sort_layer` writes, or the status it fails with.
+fn sort_layer_of(entity: FfiEntity) -> Result<u8, StatusCode> {
+    let mut out = u8::MAX;
+    match acacia_sprite_renderer_get_sort_layer(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
+        status => Err(status),
+    }
+}
+
+/// The sort order `get_sort_order` writes, or the status it fails with.
+fn sort_order_of(entity: FfiEntity) -> Result<i16, StatusCode> {
+    let mut out = i16::MIN;
+    match acacia_sprite_renderer_get_sort_order(entity, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out),
+        status => Err(status),
+    }
+}
+
 /// The bool sentinel every reader returns when the entity is dead, missing the
 /// component, or no world pointer is installed.
 const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
-/// The `i32` sentinel the sorting-order reader returns in the same cases.
-const FFI_ERROR_I32: i32 = i32::MIN;
 
 /// The domain FFI contract: the export table is complete by construction, so
 /// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
@@ -278,26 +296,38 @@ fn set_visible_toggles_renderer_flag() {
 }
 
 #[test]
-fn sorting_order_rejects_out_of_range_and_getter_reports_missing_component() {
+fn sort_layer_and_order_report_a_missing_component_and_a_null_out() {
     reset_dispatch_state();
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         assert_eq!(
-            acacia_sprite_renderer_set_sorting_order(entity, i16::MAX as i32 + 1),
+            acacia_sprite_renderer_set_sort_layer(entity, 1),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(
+            acacia_sprite_renderer_set_sort_order(entity, 1),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(sort_layer_of(entity), Err(StatusCode::ComponentNotFound));
+        assert_eq!(sort_order_of(entity), Err(StatusCode::ComponentNotFound));
+        let e = acacia_core::Entity::from(entity);
+        let renderer = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(e, renderer));
+        assert_eq!(
+            acacia_sprite_renderer_get_sort_layer(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_sprite_renderer_set_sorting_order(entity, i16::MIN as i32 - 1),
+            acacia_sprite_renderer_get_sort_order(entity, Out::null()),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), FFI_ERROR_I32);
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn sorting_order_round_trips_to_renderer_component() {
+fn sort_layer_and_order_round_trip_to_renderer_component() {
     reset_dispatch_state();
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
@@ -306,16 +336,14 @@ fn sorting_order_round_trips_to_renderer_component() {
         let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, initial));
 
-        assert_eq!(acacia_sprite_renderer_set_sorting_order(entity, 25), StatusCode::Ok);
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 25);
+        assert_eq!(acacia_sprite_renderer_set_sort_layer(entity, 3), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_sort_order(entity, i16::MIN), StatusCode::Ok);
+        assert_eq!(sort_layer_of(entity), Ok(3));
+        assert_eq!(sort_order_of(entity), Ok(i16::MIN));
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<SpriteRenderer>(e)
-                    .expect("renderer present")
-                    .order_in_layer(),
-                25
-            );
+            let renderer = world.get_component::<SpriteRenderer>(e).expect("renderer present");
+            assert_eq!(renderer.sort_layer(), SortLayer::new(3));
+            assert_eq!(renderer.sort_order(), SortOrder::new(i16::MIN));
         });
     })
     .expect("no world is bound");
@@ -347,19 +375,22 @@ fn deferred_sprite_renderer_read_through_and_flush() {
             acacia_sprite_renderer_set_visible(entity, FfiBool::FALSE),
             StatusCode::Ok
         );
-        assert_eq!(acacia_sprite_renderer_set_sorting_order(entity, 12), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_sort_layer(entity, 2), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_sort_order(entity, 12), StatusCode::Ok);
 
         assert_eq!(sprite_of(entity), Ok(next_bytes));
         assert_eq!(acacia_sprite_renderer_get_flip_x(entity), FfiBool::TRUE);
         assert_eq!(acacia_sprite_renderer_get_visible(entity), FfiBool::FALSE);
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 12);
+        assert_eq!(sort_layer_of(entity), Ok(2));
+        assert_eq!(sort_order_of(entity), Ok(12));
 
         scope.with_mut(|world| {
             let live = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(live.sprite().id(), initial_id);
             assert!(!live.flip_x());
             assert!(live.is_visible());
-            assert_eq!(live.order_in_layer(), 0);
+            assert_eq!(live.sort_layer(), SortLayer::new(0));
+            assert_eq!(live.sort_order(), SortOrder::new(0));
         });
 
         end_script_overlay();
@@ -376,7 +407,8 @@ fn deferred_sprite_renderer_read_through_and_flush() {
             assert_eq!(live.sprite().id(), next_id);
             assert!(live.flip_x());
             assert!(!live.is_visible());
-            assert_eq!(live.order_in_layer(), 12);
+            assert_eq!(live.sort_layer(), SortLayer::new(2));
+            assert_eq!(live.sort_order(), SortOrder::new(12));
         });
     })
     .expect("no world is bound");

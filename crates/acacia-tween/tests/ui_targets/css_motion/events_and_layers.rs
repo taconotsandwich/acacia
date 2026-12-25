@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_value::Value;
 
 #[test]
@@ -209,8 +210,8 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
             .with_mode(mode)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_world_placement(placement)
             .with_reference_resolution([800.0, 600.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
@@ -314,8 +315,8 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([200.0, 200.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
@@ -333,8 +334,8 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],

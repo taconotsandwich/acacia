@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_render2d::{Camera2D, ScreenSize};
 use glam::UVec2;
@@ -28,8 +29,8 @@ fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Enti
         tileset.clone(),
         Handle::new(AssetId::new()),
         bounds(0, 0, 1, 1),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![cell(0)],
     )
     .unwrap();
@@ -84,8 +85,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
             loaded_tileset(),
             Handle::new(AssetId::new()),
             bounds(0, 0, 64, 64),
-            0,
-            0,
+            SortLayer::new(0),
+            SortOrder::new(0),
             vec![cell(0); 64 * 64],
         )
         .unwrap(),
@@ -129,8 +130,8 @@ fn every_layout_setting_redraws_the_cached_tilemap() {
             loaded_tileset(),
             Handle::new(AssetId::new()),
             bounds(0, 0, 4, 4),
-            0,
-            0,
+            SortLayer::new(0),
+            SortOrder::new(0),
             vec![cell(0); 16],
         )
         .unwrap()

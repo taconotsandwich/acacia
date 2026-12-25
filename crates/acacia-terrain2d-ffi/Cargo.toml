@@ -9,6 +9,7 @@ publish = false
 default = []
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
@@ -20,9 +21,6 @@ acacia-spline-ffi = { path = "../acacia-spline-ffi", default-features = false }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"] }
 glam.workspace = true
 uuid.workspace = true
-
-[dev-dependencies]
-acacia-app = { path = "../acacia-app" }
 
 [lints]
 workspace = true

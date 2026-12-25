@@ -17,9 +17,10 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
             .to_world(),
     );
     let entity = r.app.world.spawn();
-    r.app
-        .world
-        .add_component(entity, world_space_canvas(placement, [2.0, 2.0], 0));
+    r.app.world.add_component(
+        entity,
+        world_space_canvas(placement, [2.0, 2.0], acacia_app::SortOrder::new(0)),
+    );
     r.entity_to_node.insert(entity, "canvas".to_string());
 
     assert!(

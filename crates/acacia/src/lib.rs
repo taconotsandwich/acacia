@@ -197,10 +197,11 @@ pub mod post {
 }
 
 /// `Acacia.Engine.Rendering`: cameras' clear and viewport settings, textures,
-/// color space, render layer masks and the render and sort layer settings.
+/// color space, render layer masks, the render and sort layer settings, and
+/// the sort layer and order every renderer that sorts draws by.
 #[cfg(feature = "acacia-rendering")]
 pub mod rendering {
-    pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings};
+    pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
     pub use acacia_core::script::{TextureKind, TextureRef, TextureWrapMode};
     pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
     pub use acacia_image::script::Texture;

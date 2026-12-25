@@ -1,4 +1,5 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ecs::World;
 use acacia_text::GlyphAtlas;
 use acacia_ui_mount::{
@@ -107,8 +108,8 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [SIZE as f32; 2],

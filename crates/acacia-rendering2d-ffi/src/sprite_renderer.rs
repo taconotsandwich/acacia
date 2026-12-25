@@ -24,7 +24,6 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiBool, StatusCode};
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
-pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
 
 /// The sprite id a script passed as `asset_id_ptr`: present and not nil.
 pub(super) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
@@ -80,8 +79,9 @@ pub use color::{
     acacia_sprite_renderer_set_fill,
 };
 pub use properties::{
-    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sorting_order,
-    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
-    acacia_sprite_renderer_set_sorting_order, acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sort_layer,
+    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x,
+    acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order,
+    acacia_sprite_renderer_set_visible,
 };
 pub use sprite::{acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_sprite};

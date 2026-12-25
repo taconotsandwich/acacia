@@ -1,5 +1,5 @@
 use super::{CanvasMode, SIZE, render_configured};
-use acacia_app::Plugin;
+use acacia_app::{Plugin, SortLayer, SortOrder};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_render::{RenderCorePlugin, TextRenderer, font_asset_sync_system, world_text_prepare_system};
@@ -62,8 +62,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
-                    sort_layer: 1,
-                    sort_order: 0,
+                    sort_layer: SortLayer::new(1),
+                    sort_order: SortOrder::new(0),
                     target_camera: None,
                     world_placement: Some(canvas),
                     reference_resolution: [SIZE as f32; 2],
@@ -86,8 +86,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     .with_font_size(24.0)
                     .with_pixels_per_unit(32.0)
                     .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
-                    .with_sort_layer(1)
-                    .with_sort_order(1),
+                    .with_sort_layer(SortLayer::new(1))
+                    .with_sort_order(SortOrder::new(1)),
             );
             font_asset_sync_system(&mut app.world);
             ui_frame_context_system(&mut app.world);

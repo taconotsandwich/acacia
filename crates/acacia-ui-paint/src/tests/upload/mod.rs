@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ui_api::UIImageSampler;
 
 use crate::batch::UIBatch;
@@ -353,8 +354,8 @@ fn entry_with_view(view_index: u32) -> UICanvasDrawEntry {
     UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         view_index,
