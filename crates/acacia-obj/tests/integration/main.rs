@@ -138,7 +138,8 @@ fn obj_materials_texture_and_inputs() {
         _cache,
     } = import_obj("cube.obj");
 
-    // Two `usemtl` groups -> two PBR materials carrying their Kd diffuse color.
+    // Two `usemtl` groups -> two PBR materials carrying their Kd diffuse
+    // color, linear 0.8 and 0.1, encoded in sRGB.
     let tables = material_tables(&result);
     assert_eq!(tables.len(), 2);
     let red = tables
@@ -149,8 +150,14 @@ fn obj_materials_texture_and_inputs() {
         .iter()
         .find(|t| floats(t, "base_color")[2] > 0.5)
         .expect("blue material");
-    assert_close(&floats(red, "base_color"), &[0.8, 0.1, 0.1, 1.0]);
-    assert_close(&floats(blue, "base_color"), &[0.1, 0.1, 0.8, 1.0]);
+    assert_close(
+        &floats(red, "base_color"),
+        &[0.906_331_8, 0.349_190_2, 0.349_190_2, 1.0],
+    );
+    assert_close(
+        &floats(blue, "base_color"),
+        &[0.349_190_2, 0.349_190_2, 0.906_331_8, 1.0],
+    );
 
     // The diffuse texture is emitted as a passthrough sub-asset (raw PNG bytes,
     // extension chosen from the source name), and the red material references it.

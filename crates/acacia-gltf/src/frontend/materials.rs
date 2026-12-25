@@ -1,4 +1,5 @@
-use acacia_core::{MaterialPipelineKind, TextureColorSpace};
+use acacia_core::color::linear_to_srgb;
+use acacia_core::{Color, MaterialPipelineKind, TextureColorSpace};
 use acacia_model_import::{MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelMaterial};
 
 use super::helpers::{
@@ -6,6 +7,12 @@ use super::helpers::{
     parse_raw_texture_transform, parse_sheen,
 };
 use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUVTransform};
+
+/// The colors of a stylized material without settings, in sRGB: those of a
+/// new `StylizedMaterial`.
+const SHADE_COLOR: Color = Color::new(0.865_042_03, 0.843_389_15, 0.916_273_53, 1.0);
+const RIM_COLOR: Color = Color::new(0.930_924_53, 0.896_243_9, 1.0, 1.0);
+const OUTLINE_COLOR: Color = Color::new(0.171_844_08, 0.164_098_32, 0.196_419_1, 1.0);
 
 impl<'a> Builder<'a> {
     pub(super) fn build_materials(&mut self) {
@@ -49,8 +56,10 @@ impl<'a> Builder<'a> {
         let pbr = material.pbr_metallic_roughness();
 
         let base_color = over.as_ref().map(|o| o.base_color).unwrap_or_else(|| {
+            // The factor is linear light and the material's color is sRGB.
             let [r, g, b, a] = pbr.base_color_factor();
-            acacia_core::Color::new(r, g, b, a)
+            let [r, g, b] = [r, g, b].map(linear_to_srgb);
+            Color::new(r, g, b, a)
         });
         let alpha_mode = over
             .as_ref()
@@ -152,15 +161,9 @@ impl<'a> Builder<'a> {
             MaterialPipelineKind::Stylized => {
                 let o = over.as_ref();
                 MaterialCore::Stylized {
-                    shade_color: o
-                        .map(|o| o.shade_color)
-                        .unwrap_or(acacia_core::Color::new(0.72, 0.68, 0.82, 1.0)),
-                    rim_color: o
-                        .map(|o| o.rim_color)
-                        .unwrap_or(acacia_core::Color::new(0.85, 0.78, 1.0, 1.0)),
-                    outline_color: o
-                        .map(|o| o.outline_color)
-                        .unwrap_or(acacia_core::Color::new(0.025, 0.023, 0.032, 1.0)),
+                    shade_color: o.map_or(SHADE_COLOR, |o| o.shade_color),
+                    rim_color: o.map_or(RIM_COLOR, |o| o.rim_color),
+                    outline_color: o.map_or(OUTLINE_COLOR, |o| o.outline_color),
                     shadow_strength: o.map(|o| o.shadow_strength).unwrap_or(0.45),
                     shadow_threshold: o.map(|o| o.shadow_threshold).unwrap_or(0.55),
                     shadow_softness: o.map(|o| o.shadow_softness).unwrap_or(0.08),

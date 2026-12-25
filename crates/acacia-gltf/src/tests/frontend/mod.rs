@@ -2,8 +2,8 @@ use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
 };
-use acacia_core::{FilterMode, MaterialPipelineKind, TextureWrapMode};
-use acacia_model_import::{CameraProjection, CubicSplineMode, ModelImportSettings};
+use acacia_core::{Color, FilterMode, MaterialPipelineKind, TextureWrapMode};
+use acacia_model_import::{CameraProjection, CubicSplineMode, MaterialCore, MaterialSettingsFile, ModelImportSettings};
 
 use super::animation_sampling::{BoneAccum, Interp, RawQuat, finalize_bone_track};
 use super::helpers::camera_to_model;
@@ -648,6 +648,92 @@ fn sampler_min_filter_maps_linear_and_default_to_linear() {
         model.materials[4].ext.samplers.base_color.unwrap().min,
         FilterMode::Nearest
     );
+}
+
+/// The colors a user gives an imported material: `color` for every one.
+fn material_override(color: Color) -> MaterialSettingsFile {
+    MaterialSettingsFile {
+        base_color: color,
+        alpha_mode: "opaque".to_string(),
+        metallic: 0.0,
+        roughness: 0.5,
+        emissive_color: [0.0; 3],
+        emissive_strength: 1.0,
+        tiling: [1.0; 2],
+        offset: [0.0; 2],
+        albedo_texture: None,
+        normal_texture: None,
+        shade_texture: None,
+        shade_mask_texture: None,
+        matcap_texture: None,
+        matcap_mask_texture: None,
+        rim_mask_texture: None,
+        outline_mask_texture: None,
+        metallic_roughness_texture: None,
+        occlusion_texture: None,
+        emissive_texture: None,
+        alpha_texture: None,
+        shade_color: color,
+        rim_color: color,
+        outline_color: color,
+        shadow_strength: 0.45,
+        shadow_threshold: 0.55,
+        shadow_softness: 0.08,
+        matcap_strength: 0.0,
+        rim_strength: 0.08,
+        rim_width: 1.8,
+        outline_width: 0.0,
+        double_sided: false,
+    }
+}
+
+#[test]
+fn material_colors_keep_the_light_of_the_file_and_the_colors_of_the_user() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "materials": [
+                {"name": "White"},
+                {"name": "Tinted", "pbrMetallicRoughness": {"baseColorFactor": [0.25, 0.5, 0.0, 0.5]}},
+                {"name": "Bright", "pbrMetallicRoughness": {"baseColorFactor": [2.0, 1.0, 0.5, 1.0]}},
+                {"name": "Overridden", "pbrMetallicRoughness": {"baseColorFactor": [0.25, 0.5, 0.0, 0.5]}}
+            ]
+        }"#,
+    );
+    let authored = Color::new(0.25, 0.5, 0.75, 1.0);
+    let mut settings = ModelImportSettings {
+        material_pipeline: MaterialPipelineKind::Stylized,
+        ..Default::default()
+    };
+    settings
+        .materials
+        .insert("Overridden".to_string(), material_override(authored));
+    let model = build_document(&doc, &[], &[], &resolved(settings)).unwrap();
+    let light = |color: Color, light: [f32; 4]| {
+        let decoded = color.to_linear();
+        assert!(decoded.abs_diff_eq(light.into(), 1e-6), "{decoded} is not {light:?}");
+    };
+    let [white, tinted, bright, overridden] = &model.materials[..] else {
+        panic!("{} materials", model.materials.len());
+    };
+    assert_eq!(white.base_color, Color::WHITE);
+    light(tinted.base_color, [0.25, 0.5, 0.0, 0.5]);
+    light(bright.base_color, [2.0, 1.0, 0.5, 1.0]);
+    assert_eq!(overridden.base_color, authored);
+    let stylized = |core: &MaterialCore| match core {
+        MaterialCore::Stylized {
+            shade_color,
+            rim_color,
+            outline_color,
+            ..
+        } => [*shade_color, *rim_color, *outline_color],
+        other => panic!("not stylized: {other:?}"),
+    };
+    let [shade, rim, outline] = stylized(&tinted.core);
+    light(shade, [0.72, 0.68, 0.82, 1.0]);
+    light(rim, [0.85, 0.78, 1.0, 1.0]);
+    light(outline, [0.025, 0.023, 0.032, 1.0]);
+    assert_eq!(stylized(&overridden.core), [authored; 3]);
 }
 
 #[test]

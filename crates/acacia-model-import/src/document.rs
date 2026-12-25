@@ -153,7 +153,8 @@ pub fn material_pipeline_type_name(pipeline: MaterialPipelineKind) -> &'static s
 /// A material and every parameter the emitter may write.
 #[derive(Debug, Clone)]
 pub struct ModelMaterial {
-    /// Shared surface parameters written for every pipeline.
+    /// Shared surface parameters written for every pipeline; the color is
+    /// sRGB and may exceed 1, as a file's factor may.
     pub base_color: acacia_core::Color,
     /// `"opaque"`, `"blend"`, or `"cutoff:<threshold>"`.
     pub alpha_mode: String,
@@ -178,7 +179,7 @@ impl ModelMaterial {
 impl Default for ModelMaterial {
     fn default() -> Self {
         Self {
-            base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
+            base_color: acacia_core::Color::new(0.906_331_8, 0.906_331_8, 0.906_331_8, 1.0),
             alpha_mode: "opaque".to_string(),
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
@@ -199,9 +200,11 @@ pub enum MaterialCore {
     Pbr {
         metallic: f32,
         roughness: f32,
+        /// Linear RGB.
         emissive_color: [f32; 3],
     },
     Unlit,
+    /// Its colors are sRGB.
     Stylized {
         shade_color: acacia_core::Color,
         rim_color: acacia_core::Color,

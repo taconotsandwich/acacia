@@ -595,14 +595,18 @@ fn validate_material_projection(
         table.get("roughness").and_then(acacia_binary::Value::as_float),
         Some(0.625)
     );
-    let base_color: Vec<f64> = table
+    let base_color: Vec<f32> = table
         .get("base_color")
         .and_then(acacia_binary::Value::as_array)
         .expect("material base_color array")
         .iter()
-        .map(|value| value.as_float().expect("base_color channel float"))
+        .map(|value| value.as_float().expect("base_color channel float") as f32)
         .collect();
-    assert_eq!(base_color, [0.25, 0.5, 0.75, 1.0]);
+    // The file's linear factor of 0.25, 0.5 and 0.75, encoded in sRGB.
+    assert!(
+        glam::Vec4::from_slice(&base_color).abs_diff_eq(glam::Vec4::new(0.537_098_7, 0.735_357, 0.880_825, 1.0), 1e-6),
+        "{base_color:?}"
+    );
 }
 
 fn validate_hierarchy_projection(

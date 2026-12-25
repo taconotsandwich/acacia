@@ -81,7 +81,9 @@ node file takes the primary asset id; the rest are sub-assets.
    level's source vertices, which map that data onto the level. A skin
    keeps each vertex's strongest four weighted joints, scaled to sum to 1.
 7. A `ModelLight` color is linear light. The emitter stores it encoded in
-   sRGB, and what a channel has above 1 goes into the intensity.
+   sRGB, and what a channel has above 1 goes into the intensity. A
+   `ModelMaterial` color is sRGB: a frontend encodes the linear factor
+   of its file, which stays above 1 if it was.
 
 ## Dependencies
 

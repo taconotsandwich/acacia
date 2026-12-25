@@ -74,6 +74,9 @@ name. `emit_model` writes the assets.
 7. The algorithm strings embed `model_import_algorithm!` and differ
    between static and animated output; the registered importer attaches
    it to its analysis as the action variant.
+8. A base color factor is linear light: it is encoded to the sRGB color
+   of the material, a factor above 1 to a color above 1. The colors a
+   user sets for a material in the import settings are sRGB already.
 
 ## Dependencies
 
