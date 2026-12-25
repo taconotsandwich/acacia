@@ -16,13 +16,11 @@ Package: `acacia-core`. Zone: runtime.
   `identity`, `summary_record` and `history_record`.
 - Owns `InspectionRegistry` and the per-world `InspectionProviders` resource
   that `register_provider` fills; every target registers the same way.
-- Owns the `InspectionTransport` port and `capture_scoped` and
-  `command_scoped`.
+- Owns the `InspectionTransport` port, `capture_scoped` and `command_scoped`.
 - With `wire` and `remote`: the authenticated TCP and WebSocket protocol,
   `RemoteInspectionServer` and `RemoteInspectionClient`.
-- With `profiler`: `ProfilerInspectionProvider` for the `acacia.profiler`
-  domain, and `ProfilerInspectionPlugin`, which installs the profiler and
-  registers that provider.
+- With `profiler`: `ProfilerInspectionProvider` for `acacia.profiler` and
+  `ProfilerInspectionPlugin`, installing the profiler and registering it.
 - Owns no domain state and decodes no domain payload: queries, commands
   and record payloads are bytes in each domain's own format.
 
@@ -39,9 +37,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `PlaySessionId`: a random UUID that the session owner mints for each
-  session start; requests name the session they mean and snapshots the
-  session they came from.
+- `PlaySessionId`: a random UUID the session owner mints per session start;
+  requests name the target session and snapshots the answering session.
 - `InspectionProvider`: `domain`, `prepare` (installs what capture needs
   before the session starts), `capture` against a shared `World`, and
   `command` against a mutable one, which refuses by default.
@@ -52,24 +49,23 @@ Package: `acacia-core`. Zone: runtime.
   when `session` opens, changes or ends, and on `set_waker` if open),
   `capture` and `command`. `RemoteInspectionClient` implements it here;
   `acacia-editor-runtime` and `acacia-editor-play` do for local sessions.
-- `RemoteInspectionServer`: a listener thread, which tries a failed
-  accept again, queues requests for the world thread; `drain_captures`
-  answers captures on a paused frame, `drain` answers everything, and
-  `attach_frame_demand` wakes the runtime when a request arrives.
+- `RemoteInspectionServer`: a listener thread (retrying failed accepts)
+  that caps concurrent handshakes and authenticated sessions and queues
+  requests for the world thread; `drain_captures` answers captures on a
+  paused frame, `drain` answers everything, and `attach_frame_demand`
+  wakes the runtime when a request arrives.
 
 ## Flow
 
-Each package's plugin calls `register_provider` on the app's world in its
-`build`. The session owner builds a registry with
-`InspectionRegistry::from_world` once the plugins are built, or extends one
-with `extend_from_world`, and calls `prepare` on the `App` before the first
-tick. A caller sends an
-`InspectionRequest` through an `InspectionTransport`; the session owner
-answers it on the world thread through the registry, and
-`capture_scoped` rejects a snapshot from another session. Over the
-network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
-`remote-inspection` feature, and editor tools connect a
-`RemoteInspectionClient`, which is itself a transport.
+Each package's plugin calls `register_provider` on the app's world in
+`build`. Once plugins are built, the session owner builds a registry via
+`InspectionRegistry::from_world` (or extends one with `extend_from_world`)
+and calls `prepare` on the `App` before the first tick. Callers send
+`InspectionRequest` through `InspectionTransport`; the session owner answers
+on the world thread via the registry, and `capture_scoped` rejects snapshots
+from other sessions. Over the network, `acacia-runtime` binds
+`RemoteInspectionServer` behind `remote-inspection`, and editor tools
+connect `RemoteInspectionClient`, which implements `InspectionTransport`.
 
 ## Invariants and decisions
 
@@ -81,31 +77,32 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 3. Registering a domain again replaces its provider; providers read from
    a world register sorted by domain, a stable sort, so the last
    registration of a domain wins on every run.
-4. The remote server accepts raw TCP and WebSocket on one port, telling
-   them apart by the first bytes. A client must send `ClientHello` with
-   `PROTOCOL_VERSION` and the 256-bit token within the handshake timeout;
-   anything else gets `AuthRejected`. The client requires
-   `PROTOCOL_VERSION` in every `ServerHello`, through one check, and a
-   hello without it refuses the client for good. Tokens compare in
-   constant time, zero on drop and print redacted.
-5. The client's session follows the peer. A `ServerHello` after the
-   handshake, as a relay sends when the player behind it is replaced,
-   that names another session becomes the client's `session` before the
-   requests in flight to the old one end with `SessionEnded`; one that
-   names the same session changes nothing.
+4. The remote server accepts raw TCP and WebSocket on one port by peeking
+   the first bytes, caps concurrent handshakes at `MAX_HANDSHAKES` and
+   authenticated sessions at `MAX_CONNECTIONS` (closing excess sockets),
+   and requires `ClientHello` with `PROTOCOL_VERSION` and the 256-bit token
+   within `HANDSHAKE_TIMEOUT`; anything else gets `AuthRejected`. The
+   client requires `PROTOCOL_VERSION` in every `ServerHello`, through one
+   check, and a hello without it refuses the client for good. Tokens
+   compare in constant time, zero on drop and print redacted.
+5. The client's session follows the peer. A later `ServerHello` (as a relay
+   sends when its player is replaced) naming another session updates
+   `session` before in-flight requests to the old one fail with
+   `SessionEnded`; one naming the same session changes nothing.
 6. Frames are postcard payloads behind a four-byte big-endian length,
    capped at `MAX_HANDSHAKE_FRAME_BYTES` before authentication and
-   `MAX_FRAME_BYTES` after. A full request queue answers
-   `ProviderFailed` instead of growing.
+   `MAX_FRAME_BYTES` after. A full request queue answers `ProviderFailed`
+   instead of growing.
 7. `RemoteInspectConfig::from_env` returns `None` without a listen
    address, so remote inspection is inert unless configured.
-8. The crate forbids `unsafe` code. Providers live in the world they
-   inspect, so two apps in one process never see each other's domains.
-9. The client pings a quiet connection, one ping at a time, also while a
-   request waits: a dead link fails only once something is written. A
-   request stays `Stalled` until it is answered or the connection ends.
-10. One answer to `GetFrames` holds at most `MAX_FRAME_RECORDS` records, or a single frame, so a
-    caller asks again from the frame after the last one it got.
+8. The crate forbids `unsafe` code; world-local providers isolate multiple
+   apps in one process.
+9. The server drops an authenticated connection silent past `IDLE_TIMEOUT`,
+   while answering `Ping` on the connection thread even when paused. The
+   client pings a quiet link, one ping at a time, also while a request
+   waits so dead links fail on write; waiting requests stay `Stalled`.
+10. One `GetFrames` answer holds at most `MAX_FRAME_RECORDS` records (or a
+    single frame), so callers ask again from the next frame.
 
 ## Dependencies
 
@@ -132,9 +129,10 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
   building from a world, domain order and replacement, `prepare`, capture
   and command through a transport, and the default transport.
 - `src/tests/remote.rs` (with `remote`): tokens, frame limits, TCP and
-  WebSocket round trips, rejected tokens, stale sessions, a stalled peer, a
-  failed accept, pings while a request waits, a later `ServerHello` that
-  changes, repeats or is refused, and session wakes on open, change and drop.
+  WebSocket round trips, rejected tokens, stale sessions, stalled or idle
+  peers, handshake and session caps, pings across a pause or waiting
+  request, failed accepts, a later `ServerHello` that changes, repeats or
+  is refused, and session wakes on open, change and drop.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end, and the frames one answer holds.
 - `breadth.acacia-inspection` runs the default features, so the remote

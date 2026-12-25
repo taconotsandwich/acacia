@@ -78,68 +78,53 @@ impl WireStream {
                 if let Some(msg) = reader.next_frame(max_len)? {
                     return Ok(Some(msg));
                 }
-                loop {
-                    match stream.read(scratch) {
-                        Ok(0) => {
-                            return Err(RemoteWireError::IO(io::Error::new(
-                                io::ErrorKind::UnexpectedEof,
-                                "peer closed connection",
-                            )));
-                        }
-                        Ok(n) => {
-                            reader.push_bytes(&scratch[..n]);
-                            if let Some(msg) = reader.next_frame(max_len)? {
-                                return Ok(Some(msg));
-                            }
-                        }
-                        Err(err)
-                            if matches!(
-                                err.kind(),
-                                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-                            ) =>
-                        {
-                            return Ok(None);
-                        }
-                        Err(err) => return Err(RemoteWireError::IO(err)),
+                match stream.read(scratch) {
+                    Ok(0) => Err(RemoteWireError::IO(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "peer closed connection",
+                    ))),
+                    Ok(n) => {
+                        reader.push_bytes(&scratch[..n]);
+                        reader.next_frame(max_len)
                     }
-                }
-            }
-            Self::WebSocket { socket } => loop {
-                match socket.read() {
-                    Ok(Message::Binary(bytes)) => {
-                        return super::wire::decode_frame(&bytes, max_len).map(Some);
-                    }
-                    Ok(Message::Ping(payload)) => {
-                        socket
-                            .send(Message::Pong(payload))
-                            .map_err(|err| RemoteWireError::Codec(err.to_string()))?;
-                    }
-                    Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
-                    Ok(Message::Close(_)) => {
-                        return Err(RemoteWireError::IO(io::Error::new(
-                            io::ErrorKind::UnexpectedEof,
-                            "websocket peer closed connection",
-                        )));
-                    }
-                    Ok(Message::Text(_)) => {
-                        return Err(RemoteWireError::Codec("unexpected text websocket frame".to_owned()));
-                    }
-                    Err(tungstenite::Error::Io(err))
+                    Err(err)
                         if matches!(
                             err.kind(),
                             io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
                         ) =>
                     {
-                        return Ok(None);
+                        Ok(None)
                     }
-                    Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-                        return Err(RemoteWireError::IO(io::Error::new(
-                            io::ErrorKind::UnexpectedEof,
-                            "websocket peer closed connection",
-                        )));
-                    }
-                    Err(err) => return Err(RemoteWireError::Codec(err.to_string())),
+                    Err(err) => Err(RemoteWireError::IO(err)),
                 }
+            }
+            Self::WebSocket { socket } => match socket.read() {
+                Ok(Message::Binary(bytes)) => super::wire::decode_frame(&bytes, max_len).map(Some),
+                Ok(Message::Ping(payload)) => socket
+                    .send(Message::Pong(payload))
+                    .map(|()| None)
+                    .map_err(|err| RemoteWireError::Codec(err.to_string())),
+                Ok(Message::Pong(_) | Message::Frame(_)) => Ok(None),
+                Ok(Message::Close(_)) => Err(RemoteWireError::IO(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "websocket peer closed connection",
+                ))),
+                Ok(Message::Text(_)) => Err(RemoteWireError::Codec("unexpected text websocket frame".to_owned())),
+                Err(tungstenite::Error::Io(err))
+                    if matches!(
+                        err.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    Ok(None)
+                }
+                Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
+                    Err(RemoteWireError::IO(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "websocket peer closed connection",
+                    )))
+                }
+                Err(err) => Err(RemoteWireError::Codec(err.to_string())),
             },
         }
     }
