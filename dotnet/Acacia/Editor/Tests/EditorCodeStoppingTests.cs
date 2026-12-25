@@ -160,7 +160,12 @@ public sealed class EditorCodeStoppingTests
     [Fact]
     public void A_failed_commit_unloads_the_half_started_session_and_preserves_windows()
     {
-        var paths = EditorPluginPaths.None;
+        var paths = new EditorPluginPaths(
+            new[] { typeof(RestoredWindow).Assembly.Location },
+            null,
+            Array.Empty<string>(),
+            0
+        );
         try
         {
             EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
@@ -169,12 +174,9 @@ public sealed class EditorCodeStoppingTests
             var first = EditorPluginBootstrap.CurrentSessionForTesting()!;
             first.Invoke(() =>
             {
-                EditorWindowRegistry.Register(
-                    new EditorWindowDescriptor("tests.kept", "Kept", "Tests", DockArea.Right),
-                    () => new KeptWindow()
-                );
-                var window = EditorWindows.Open<KeptWindow>();
-                window.Kept = "saved";
+                first.Windows.OpenById(RestoredWindow.Id);
+                var before = first.Windows.OpenWindow(RestoredWindow.Id)!;
+                before.GetType().GetField(nameof(RestoredWindow.Count))!.SetValue(before, 42);
             });
 
             EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
@@ -198,24 +200,15 @@ public sealed class EditorCodeStoppingTests
             var restored = string.Empty;
             recovered.Invoke(() =>
             {
-                EditorWindowRegistry.Register(
-                    new EditorWindowDescriptor("tests.kept", "Kept", "Tests", DockArea.Right),
-                    () => new KeptWindow()
-                );
-                var window = EditorWindows.Open<KeptWindow>();
-                restored = window.Kept;
+                var after = recovered.Windows.OpenWindow(RestoredWindow.Id)!;
+                restored = (string)after.GetType().GetField(nameof(RestoredWindow.SeenOnEnable))!.GetValue(after)!;
             });
-            Assert.Equal("saved", restored);
+            Assert.StartsWith("42|", restored);
         }
         finally
         {
             EditorPluginBootstrap.ShutdownSessions();
         }
-    }
-
-    private sealed class KeptWindow : EditorWindow
-    {
-        public string Kept = "fresh";
     }
 
     private static int RunOnOtherThread(Func<int> action)
