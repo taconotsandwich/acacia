@@ -100,4 +100,82 @@ public sealed class EditorCodeStoppingTests
         Assert.Equal(0, context.Pump());
         Assert.Empty(ran);
     }
+
+    [Fact]
+    public void A_failed_stop_clears_the_session_so_ticks_stop_and_a_later_reload_works()
+    {
+        var paths = EditorPluginPaths.None;
+        try
+        {
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            EditorPluginBootstrap.CommitPendingSession("{}");
+            var first = EditorPluginBootstrap.CurrentSessionForTesting()!;
+            first.Invoke(() => SynchronizationContext.Current!.Post(_ => { }, null));
+
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            var stopCode = RunOnOtherThread(EditorPluginBootstrap.StopPendingSession);
+            Assert.Equal(-2, stopCode);
+            Assert.Null(EditorPluginBootstrap.CurrentSessionForTesting());
+            Assert.Equal(0, EditorPluginBootstrap.TickCurrentSession());
+            Assert.NotNull(first.UnloadedContext);
+            EditorPluginBootstrap.FreePendingSession();
+
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            EditorPluginBootstrap.CommitPendingSession("{}");
+            Assert.NotNull(EditorPluginBootstrap.CurrentSessionForTesting());
+            Assert.NotSame(first, EditorPluginBootstrap.CurrentSessionForTesting());
+        }
+        finally
+        {
+            EditorPluginBootstrap.ShutdownSessions();
+        }
+    }
+
+    [Fact]
+    public void A_failed_shutdown_clears_the_session_so_ticks_stop()
+    {
+        var paths = EditorPluginPaths.None;
+        try
+        {
+            EditorPluginBootstrap.PrepareStartupSessionForTesting(paths);
+            Assert.Equal(0, EditorPluginBootstrap.StopPendingSession());
+            EditorPluginBootstrap.CommitPendingSession("{}");
+            var first = EditorPluginBootstrap.CurrentSessionForTesting()!;
+            first.Invoke(() => SynchronizationContext.Current!.Post(_ => { }, null));
+
+            var shutdownCode = RunOnOtherThread(EditorPluginBootstrap.ShutdownSessions);
+            Assert.Equal(-2, shutdownCode);
+            Assert.Null(EditorPluginBootstrap.CurrentSessionForTesting());
+            Assert.Equal(0, EditorPluginBootstrap.TickCurrentSession());
+            Assert.NotNull(first.UnloadedContext);
+        }
+        finally
+        {
+            EditorPluginBootstrap.ShutdownSessions();
+        }
+    }
+
+    private static int RunOnOtherThread(Func<int> action)
+    {
+        var result = int.MinValue;
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = action();
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+            throw failure;
+        return result;
+    }
 }

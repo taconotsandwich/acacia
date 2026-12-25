@@ -296,14 +296,14 @@ internal static partial class EditorPluginBootstrap
                 return Array.Empty<EditorWindowState>();
             }
 
-            // A cooperative cancellation can take several ticks, so the
-            // session runs what resumes for the grace period, but no longer:
-            // work that ignores the cancellation cannot keep the code loaded.
-            Invoke(() => _host.Context.Stop(_cancelGrace));
             IReadOnlyList<string> cutOff = Array.Empty<string>();
             var captured = Array.Empty<EditorWindowState>();
             try
             {
+                // A cooperative cancellation can take several ticks, so the
+                // session runs what resumes for the grace period, but no longer:
+                // work that ignores the cancellation cannot keep the code loaded.
+                Invoke(() => _host.Context.Stop(_cancelGrace));
                 if (_started)
                 {
                     Invoke(() =>

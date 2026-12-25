@@ -137,15 +137,18 @@ internal static partial class EditorPluginBootstrap
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(FreeStartupDeclarations))]
-    public static void FreeStartupDeclarations()
+    public static void FreeStartupDeclarations() => FreePendingSession();
+
+    internal static void FreePendingSession()
     {
         lock (StartupGate)
         {
             FreeResultHandle();
-            _pendingSession?.Dispose();
+            var pending = _pendingSession;
             _pendingSession = null;
             _stoppedSession = null;
             _stoppedWindows = null;
+            pending?.Dispose();
         }
     }
 
@@ -155,7 +158,9 @@ internal static partial class EditorPluginBootstrap
     /// so no editor code is running while they change.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(StopStartupSession))]
-    public static int StopStartupSession()
+    public static int StopStartupSession() => StopPendingSession();
+
+    internal static int StopPendingSession()
     {
         try
         {
@@ -169,11 +174,18 @@ internal static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = _startupSession;
-                // Stop waits out the grace period for work still ending,
-                // then cuts off and reports what is left.
-                _stoppedWindows = previous?.Stop(EditorReports.Warn);
-                _startupSession = null;
-                _stoppedSession = previous;
+                _stoppedWindows = null;
+                try
+                {
+                    // Stop waits out the grace period for work still ending,
+                    // then cuts off and reports what is left.
+                    _stoppedWindows = previous?.Stop(EditorReports.Warn);
+                }
+                finally
+                {
+                    _startupSession = null;
+                    _stoppedSession = previous;
+                }
             }
 
             return 0;
@@ -211,27 +223,7 @@ internal static partial class EditorPluginBootstrap
         *resultJsonLen = 0;
         try
         {
-            _startupError = null;
-            lock (StartupGate)
-            {
-                if (_pendingSession is null)
-                {
-                    return -1;
-                }
-
-                var next = _pendingSession;
-                _pendingSession = null;
-                var previous = _stoppedSession;
-                var windows = _stoppedWindows;
-                _stoppedSession = null;
-                _stoppedWindows = null;
-                PublishNativePlugins(DecodeString(librariesJsonPtr, librariesJsonLen));
-                _startupSession = next;
-                next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
-                WatchUnload(previous, EditorReports.Warn);
-                WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
-            }
-
+            WriteResult(CommitPendingSession(DecodeString(librariesJsonPtr, librariesJsonLen)), resultJsonPtr, resultJsonLen);
             return 0;
         }
         catch (Exception ex)
@@ -240,6 +232,30 @@ internal static partial class EditorPluginBootstrap
             _startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin commit failed: " + message);
             return -2;
+        }
+    }
+
+    internal static EditorStartupDeclarations CommitPendingSession(string librariesJson)
+    {
+        _startupError = null;
+        lock (StartupGate)
+        {
+            if (_pendingSession is null)
+            {
+                throw new InvalidOperationException("No pending editor session is prepared.");
+            }
+
+            var next = _pendingSession;
+            _pendingSession = null;
+            var previous = _stoppedSession;
+            var windows = _stoppedWindows;
+            _stoppedSession = null;
+            _stoppedWindows = null;
+            PublishNativePlugins(librariesJson);
+            _startupSession = next;
+            next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
+            WatchUnload(previous, EditorReports.Warn);
+            return next.Declarations;
         }
     }
 
@@ -347,7 +363,9 @@ internal static partial class EditorPluginBootstrap
     /// runs; 0 when no session is loaded, and a negative code on failure.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
-    public static int TickStartupSession()
+    public static int TickStartupSession() => TickCurrentSession();
+
+    internal static int TickCurrentSession()
     {
         try
         {
@@ -372,17 +390,29 @@ internal static partial class EditorPluginBootstrap
         | (tick.WorkDue ? TickWorkDue : 0);
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
-    public static int ShutdownStartupSession()
+    public static int ShutdownStartupSession() => ShutdownSessions();
+
+    internal static int ShutdownSessions()
     {
         try
         {
             _startupError = null;
             lock (StartupGate)
             {
-                _pendingSession?.Dispose();
+                var pending = _pendingSession;
+                var running = _startupSession;
                 _pendingSession = null;
-                _startupSession?.Dispose();
                 _startupSession = null;
+                _stoppedSession = null;
+                _stoppedWindows = null;
+                try
+                {
+                    pending?.Dispose();
+                }
+                finally
+                {
+                    running?.Dispose();
+                }
             }
             return 0;
         }
@@ -390,6 +420,16 @@ internal static partial class EditorPluginBootstrap
         {
             _startupError = Encoding.UTF8.GetBytes(error.ToString());
             return -2;
+        }
+    }
+
+    internal static void PrepareStartupSessionForTesting(EditorPluginPaths paths) => PrepareStartupSession(paths);
+
+    internal static EditorPluginStartupSession? CurrentSessionForTesting()
+    {
+        lock (StartupGate)
+        {
+            return _startupSession;
         }
     }
 
