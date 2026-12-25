@@ -35,7 +35,6 @@ Package: `acacia-particles3d`. Zone: runtime.
 | `view` | The `VfxViewDescriptor` for the draw pass: camera position, facing, culling mask, depth view-projection and view uniform |
 | `mesh` | `SOURCE`, the `VfxMeshSource` that turns a `Mesh` into instanced geometry (`build_mesh_geometry`) and surface samples |
 | `shape` | `MeshSampleData`: area-weighted triangle picking for `MeshSurface` emitter shapes, on the CPU and as `MeshTriangleGpu` records |
-| `loader` | `ParticleEffectLoader3D`: the base loader plus the render and shape meshes as load dependencies |
 | `providers` | `PhysicsCollisionProvider3D`, a ray query per particle step; built with `physics-3d` |
 | `plugin` | `ParticlePlugin3D` and `ParticleRenderPlugin3D` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -53,8 +52,9 @@ Package: `acacia-particles3d`. Zone: runtime.
 ## Flow
 
 1. `ParticlePlugin3D` calls `build_particle_plugin`, which registers both
-   components, their events, the budget systems and `VfxPlugin`;
-   `setup_world` registers the GPU executor, the view and `SOURCE`.
+   components, their events, the budget systems and `VfxPlugin`, and enables
+   render and shape mesh load dependencies because `setup_world` registers
+   the GPU executor, the view and `SOURCE` (`VfxMeshSource`).
 2. Each frame `particle_simulate_3d` runs for each component type in
    `PARTICLE_SIMULATE_SET`. It picks the highest-priority `Camera3D`
    admitted by `ExclusiveCamera3D`, reads the emitter's
@@ -103,9 +103,10 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module: plugin registration, node descriptors and
-  their round trip, the loader's dependencies, mesh geometry and surface
-  sampling, and `simulate` (`culling`, `finished`, `mesh`, `sync`).
+- `src/tests/` per module: plugin registration (including render and shape
+  mesh dependencies when loading effects through `AssetServer`), node
+  descriptors and their round trip, mesh geometry and surface sampling, and
+  `simulate` (`culling`, `finished`, `mesh`, `sync`).
   `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
   the crate's dev-dependency on itself turns on `native-scripts`.
 - `tests/integration/api_surface.rs` pins every root item and the emitter

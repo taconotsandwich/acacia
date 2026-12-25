@@ -67,15 +67,19 @@ impl Plugin for VfxPlugin {
         }
         app.add_resource(VfxInitialized);
         // Ensure an AssetServer exists so ParticleEffect handles can be
-        // resolved at runtime, then register the effect loader so authored
-        // `.acaciadata` particle effects deserialize into ParticleEffect assets.
+        // resolved at runtime, then register the world-scoped effect loader so
+        // authored `.acaciadata` particle effects deserialize into
+        // ParticleEffect assets and resolve 3D mesh dependencies once a
+        // dimension installs VfxMeshSource.
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
+        let mesh_dependencies = crate::loader::VfxMeshDependencies::new();
         {
             let mut server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(crate::loader::ParticleEffectLoader);
+            server.register_loader(mesh_dependencies.loader());
         }
+        app.add_resource(mesh_dependencies);
 
         // Global particle budget shared by all emitters.
         if app.world.get_resource::<VfxBudget>().is_none() {
@@ -218,6 +222,9 @@ pub fn build_particle_plugin<Cpu, Gpu, SimCpu, SimCpuMarker, SimGpu, SimGpuMarke
     app.schedule
         .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, simulate.1);
     app.add_plugin(VfxPlugin);
+    if app.world.get_resource::<crate::mesh_source::VfxMeshSource>().is_some() {
+        app.world.resource::<crate::loader::VfxMeshDependencies>().enable();
+    }
 }
 
 /// Registers a dimension's particle views and [`VfxRenderPlugin`].

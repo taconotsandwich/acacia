@@ -96,3 +96,129 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     assert!(!parsed.is_playing());
     assert_eq!(parsed.state(), ParticleSystemState::Stopped);
 }
+
+fn assert_app_loads_effect_mesh_dependencies(app: &mut App) {
+    use acacia_core::{Asset, AssetId, AssetState};
+    use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    use acacia_loader::{MemoryProvider, TomlCatalog};
+    use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
+    use acacia_vfx::{EmitterShapeDesc, MeshRef, ParticleEffect, RenderMode};
+
+    let effect_id = AssetId::new();
+    let render_mesh = AssetId::new();
+    let shape_mesh = AssetId::new();
+
+    let mut effect = ParticleEffect::default();
+    *acacia_vfx::engine::effect::shape_mut(&mut effect) = EmitterShapeDesc::MeshSurface {
+        mesh: MeshRef::new(shape_mesh),
+    };
+    let render = acacia_vfx::engine::effect::render_mut(&mut effect);
+    render.mode = RenderMode::Mesh;
+    render.mesh = MeshRef::new(render_mesh);
+    let effect_bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).expect("effect encodes")).unwrap();
+    let mesh_bytes = encode_mesh(&cube_mesh()).expect("mesh encodes");
+
+    let catalog_toml = format!(
+        r#"
+schema = {TOML_CATALOG_SCHEMA}
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{effect_id}"
+type_name = "{effect_type}"
+content_group = 1
+offset = 0
+compressed_size = {effect_len}
+uncompressed_size = {effect_len}
+keys = ["project://assets/effect.acaciadata"]
+
+[[entries]]
+asset_id = "{render_mesh}"
+type_name = "{mesh_type}"
+content_group = 1
+offset = 0
+compressed_size = {mesh_len}
+uncompressed_size = {mesh_len}
+keys = ["project://assets/render_mesh.acaciadata"]
+
+[[entries]]
+asset_id = "{shape_mesh}"
+type_name = "{mesh_type}"
+content_group = 1
+offset = 0
+compressed_size = {mesh_len}
+uncompressed_size = {mesh_len}
+keys = ["project://assets/shape_mesh.acaciadata"]
+"#,
+        effect_type = <ParticleEffect as Asset>::TYPE_NAME,
+        effect_len = effect_bytes.len(),
+        mesh_type = <Mesh as Asset>::TYPE_NAME,
+        mesh_len = mesh_bytes.len(),
+    );
+
+    {
+        let mut server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(MeshLoader);
+        server.add_catalog(TomlCatalog::from_toml(&catalog_toml).expect("valid test catalog"));
+        let mut provider = MemoryProvider::new();
+        provider.insert(effect_id, effect_bytes);
+        provider.insert(render_mesh, mesh_bytes.clone());
+        provider.insert(shape_mesh, mesh_bytes);
+        server.add_provider(provider);
+    }
+
+    let effect_handle = {
+        let server = app.world.resource::<AssetServer>();
+        let handle = server.load::<ParticleEffect>(effect_id);
+        let start = std::time::Instant::now();
+        while handle.state() == AssetState::Loading {
+            assert!(
+                start.elapsed() < std::time::Duration::from_secs(5),
+                "timed out waiting for ParticleEffect and mesh dependencies to load"
+            );
+            server.process_dependencies();
+            if handle.state() == AssetState::Loading {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        handle
+    };
+    assert_eq!(effect_handle.state(), AssetState::Loaded);
+
+    let server = app.world.resource::<AssetServer>();
+    let mut expected_deps = vec![render_mesh, shape_mesh];
+    expected_deps.sort_by_key(ToString::to_string);
+    assert_eq!(
+        server.dependencies_of(effect_id),
+        expected_deps,
+        "ParticleEffect load must register render_mesh and shape_mesh as dependencies"
+    );
+    let render_handle = server
+        .get_handle::<Mesh>(render_mesh)
+        .expect("render_mesh dependency must be loaded by AssetServer");
+    assert_eq!(render_handle.state(), AssetState::Loaded);
+    let shape_handle = server
+        .get_handle::<Mesh>(shape_mesh)
+        .expect("shape_mesh dependency must be loaded by AssetServer");
+    assert_eq!(shape_handle.state(), AssetState::Loaded);
+}
+
+#[test]
+fn plugin_loads_effect_render_and_shape_mesh_dependencies() {
+    let mut app = App::new();
+    app.add_plugin(ParticlePlugin3D);
+    assert_app_loads_effect_mesh_dependencies(&mut app);
+}
+
+#[test]
+fn plugin_after_vfx_plugin_loads_effect_render_and_shape_mesh_dependencies() {
+    let mut app = App::new();
+    app.add_plugin(acacia_vfx::VfxPlugin);
+    app.add_plugin(ParticlePlugin3D);
+    assert_app_loads_effect_mesh_dependencies(&mut app);
+}

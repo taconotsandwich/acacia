@@ -25,9 +25,6 @@ impl Plugin for ParticlePlugin3D {
                 particle_simulate_3d::<GpuParticleSystem3D>,
             ),
         );
-        app.world
-            .resource_mut::<acacia_loader::AssetServer>()
-            .register_loader(crate::loader::ParticleEffectLoader3D);
     }
 }
 
