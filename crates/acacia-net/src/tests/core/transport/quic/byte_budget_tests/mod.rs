@@ -195,6 +195,7 @@ fn inbound_reservation_is_released_when_poll_hands_event_to_engine() {
     let payload = Bytes::from(vec![0; 8 * MIB]);
     let reservation = transport
         .inbound_byte_budget
+        .connection()
         .try_reserve(payload.len())
         .expect("inbound reservation");
     assert!(
@@ -206,7 +207,7 @@ fn inbound_reservation_is_released_when_poll_hands_event_to_engine() {
                     channel: ChannelKind::ReliableOrdered,
                     bytes: payload,
                 },
-                _reservation: Some(InboundReservation::datagram(reservation)),
+                _reservation: Some(reservation),
                 accepted: None,
             })
             .is_ok(),
@@ -278,15 +279,17 @@ fn accepted_sender_and_principal_are_installed_before_connected_is_observable() 
 #[test]
 fn datagram_is_dropped_nonblocking_when_inbound_byte_budget_is_full() {
     let transport = inert_client();
-    let held = transport
-        .inbound_byte_budget
-        .try_reserve(INBOUND_QUEUE_BYTE_BUDGET)
-        .expect("fill inbound budget");
+    let budget = transport.inbound_byte_budget.connection();
+    let held = [INBOUND_GUARANTEED_BYTES_PER_CONNECTION, INBOUND_SHARED_BYTE_BUDGET].map(|bytes| {
+        budget
+            .try_reserve(bytes)
+            .expect("fill the connection's bytes and the shared ones")
+    });
     let last_warn: LastWarn = Arc::new(Mutex::new(None));
 
     assert!(try_send_received(
         &transport.inbound_tx,
-        &transport.inbound_byte_budget,
+        &budget,
         1,
         &last_warn,
         TransportEvent::Received {
@@ -298,6 +301,83 @@ fn datagram_is_dropped_nonblocking_when_inbound_byte_budget_is_full() {
     assert!(transport.inbound_rx.is_empty());
     drop(held);
     assert_eq!(transport.inbound_byte_budget.reserved_bytes(), 0);
+}
+
+#[test]
+fn a_datagram_is_kept_while_other_peers_fill_the_shared_bytes() {
+    let transport = inert_client();
+    let _others = transport
+        .inbound_byte_budget
+        .connection()
+        .try_reserve(INBOUND_SHARED_BYTE_BUDGET)
+        .expect("fill the shared bytes");
+    let last_warn: LastWarn = Arc::new(Mutex::new(None));
+
+    assert!(try_send_received(
+        &transport.inbound_tx,
+        &transport.inbound_byte_budget.connection(),
+        1,
+        &last_warn,
+        TransportEvent::Received {
+            conn: 1,
+            channel: ChannelKind::Unreliable,
+            bytes: Bytes::from_static(b"kept"),
+        },
+    ));
+    assert_eq!(transport.inbound_rx.len(), 1);
+}
+
+#[tokio::test]
+async fn a_waiting_frame_takes_the_guaranteed_or_the_shared_bytes_that_free_up_first() {
+    for own_frees_up in [true, false] {
+        let inbound = InboundBudget::new();
+        let budget = inbound.connection();
+        let own = budget
+            .try_reserve(INBOUND_GUARANTEED_BYTES_PER_CONNECTION)
+            .expect("the connection's guaranteed bytes");
+        let shared = inbound
+            .connection()
+            .try_reserve(INBOUND_SHARED_BYTE_BUDGET)
+            .expect("the shared bytes");
+        let waiter = tokio::spawn(async move { budget.reserve(1).await });
+        tokio::task::yield_now().await;
+        assert!(!waiter.is_finished(), "nothing is free");
+
+        let (freed, still_held) = if own_frees_up { (own, shared) } else { (shared, own) };
+        drop(freed);
+        let frame = waiter.await.expect("waiter task").expect("the frame's byte");
+        drop((still_held, frame));
+        assert_eq!(inbound.reserved_bytes(), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_frame_larger_than_a_connection_may_hold_is_refused_at_once() {
+    let inbound = InboundBudget::new();
+    let refused = inbound
+        .connection()
+        .reserve(INBOUND_BYTE_BUDGET_PER_CONNECTION + 1)
+        .await;
+    assert!(refused.is_none());
+    assert_eq!(inbound.reserved_bytes(), 0);
+}
+
+#[test]
+fn guaranteed_bytes_of_closed_connections_stay_within_the_whole_budget() {
+    let inbound = InboundBudget::new();
+    // More connections than a server has at once, each closed with its frames
+    // still waiting for `poll`.
+    let connections = 2 * INBOUND_QUEUE_BYTE_BUDGET / INBOUND_GUARANTEED_BYTES_PER_CONNECTION;
+    let waiting: Vec<_> = (0..connections)
+        .map_while(|_| {
+            inbound
+                .connection()
+                .try_reserve(INBOUND_GUARANTEED_BYTES_PER_CONNECTION)
+        })
+        .collect();
+    assert!(waiting.len() >= MAX_ACCEPTED_CONNECTIONS);
+    assert!(waiting.len() < connections, "the budget has an end");
+    assert!(inbound.reserved_bytes() <= INBOUND_QUEUE_BYTE_BUDGET);
 }
 
 #[test]

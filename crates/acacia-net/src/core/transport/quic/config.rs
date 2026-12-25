@@ -17,15 +17,33 @@ pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
 /// releases the reservation as ownership passes to the engine.
 pub const INBOUND_QUEUE_BYTE_BUDGET: usize = 64 * 1024 * 1024;
 
+/// Bytes of `INBOUND_QUEUE_BYTE_BUDGET` that are a connection's own: what the
+/// other open connections hold never keeps it from them. A frame that fits in
+/// what is free of them needs nothing else of the budget.
+pub(super) const INBOUND_GUARANTEED_BYTES_PER_CONNECTION: usize = 24 * 1024;
+
+/// The guaranteed bytes of every connection a server accepts at once.
+pub(super) const INBOUND_GUARANTEED_BYTE_BUDGET: usize =
+    MAX_ACCEPTED_CONNECTIONS * INBOUND_GUARANTEED_BYTES_PER_CONNECTION;
+
+/// What `INBOUND_QUEUE_BYTE_BUDGET` leaves for the frames that do not fit in
+/// their connection's guaranteed bytes.
+pub(super) const INBOUND_SHARED_BYTE_BUDGET: usize = INBOUND_QUEUE_BYTE_BUDGET - INBOUND_GUARANTEED_BYTE_BUDGET;
+
 /// Maximum stream payload bytes one connection holds of
-/// `INBOUND_QUEUE_BYTE_BUDGET`, from the frame's reservation until `poll`
+/// `INBOUND_SHARED_BYTE_BUDGET`, from the frame's reservation until `poll`
 /// hands it to the engine. A frame takes its whole length from this budget
 /// before the shared one, so a peer that fills it waits alone and leaves the
 /// rest of the shared budget to other peers. It is a megabyte more than one
-/// maximum-size frame, so the peer's small frames on other streams are still
-/// taken while such a frame is held. Reservations are served in order: a
-/// small frame behind a second large one waits with it.
+/// maximum-size frame, so the peer's smaller frames on other streams are
+/// still taken while such a frame is held. Reservations are served in order:
+/// a frame behind a second large one waits with it, unless it fits in the
+/// connection's guaranteed bytes.
 pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES + 1024 * 1024;
+
+// A peer that fills its budget leaves another one room for a maximum-size
+// frame.
+const _: () = assert!(INBOUND_BYTE_BUDGET_PER_CONNECTION + MAX_FRAME_BYTES <= INBOUND_SHARED_BYTE_BUDGET);
 
 /// How far behind `FRAME_BODY_MIN_BYTES_PER_SECOND` a stream frame's body
 /// may fall, counted from the reservation of its bytes.

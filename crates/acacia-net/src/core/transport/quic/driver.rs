@@ -133,7 +133,7 @@ pub(super) async fn drive_connection(
     conn: quinn::Connection,
     cmd_rx: Receiver<SendCmd>,
     inbound_tx: FlumeSender<QueuedInboundEvent>,
-    inbound_byte_budget: Arc<ByteBudget>,
+    inbound_byte_budget: Arc<InboundBudget>,
     shutdown: watch::Sender<bool>,
 ) {
     // Shared per-connection last-warned timestamp. All stream
@@ -144,14 +144,14 @@ pub(super) async fn drive_connection(
     let reader_conn = conn.clone();
     let reader_tx = inbound_tx.clone();
     let reader_last_warn = last_warn.clone();
-    let reader_byte_budget = inbound_byte_budget.clone();
+    let budget = inbound_byte_budget.connection();
+    let reader_budget = budget.clone();
     let reader_shutdown = shutdown.clone();
     let streams = StreamReaders {
         conn_id,
         connection: conn.clone(),
         out: inbound_tx.clone(),
-        connection_budget: ByteBudget::new(INBOUND_BYTE_BUDGET_PER_CONNECTION),
-        transport_budget: inbound_byte_budget.clone(),
+        budget,
         last_warn: last_warn.clone(),
     };
     let reader_handle = tokio::spawn(async move {
@@ -187,7 +187,7 @@ pub(super) async fn drive_connection(
                             // rather than blocking the tokio task.
                             if !try_send_received(
                                 &reader_tx,
-                                &reader_byte_budget,
+                                &reader_budget,
                                 conn_id,
                                 &reader_last_warn,
                                 TransportEvent::Received {
@@ -327,21 +327,8 @@ struct StreamReaders {
     conn_id: QuicConnId,
     connection: quinn::Connection,
     out: FlumeSender<QueuedInboundEvent>,
-    connection_budget: Arc<ByteBudget>,
-    transport_budget: Arc<ByteBudget>,
+    budget: ConnectionInboundBudget,
     last_warn: LastWarn,
-}
-
-impl StreamReaders {
-    /// Takes a whole frame from the connection's budget, then from the
-    /// transport's. A connection's frames hold or wait for no more of the
-    /// shared budget than its own, and since every reservation is whole,
-    /// frames that wait on each other cannot deadlock.
-    async fn reserve(&self, len: usize) -> Option<InboundReservation> {
-        let connection = self.connection_budget.reserve(len).await?;
-        let transport = self.transport_budget.reserve(len).await?;
-        Some(InboundReservation::stream(connection, transport))
-    }
 }
 
 async fn read_stream(
@@ -355,10 +342,10 @@ async fn read_stream(
     // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
     // any peer after handshake) framing a header that declares more than the
     // cap causes us to drop the stream before allocating the declared body.
-    // Once the length is validated, reserve from the connection's and the
-    // transport's byte budgets before allocating or reading the body; waiting
-    // here propagates QUIC stream flow control to the peer. The body is then
-    // held to `frame_body_deadline` as it arrives, so a peer cannot hold its
+    // Once the length is validated, reserve the frame's bytes before
+    // allocating or reading the body; waiting here propagates QUIC stream
+    // flow control to the peer. The body is then held to
+    // `frame_body_deadline` as it arrives, so a peer cannot hold its
     // reservation by stalling or by sending slowly.
     loop {
         let mut length_prefix = [0u8; 4];
@@ -385,7 +372,7 @@ async fn read_stream(
         let reservation = tokio::select! {
             biased;
             _ = wait_for_shutdown(&mut shutdown) => return,
-            reservation = streams.reserve(len) => match reservation {
+            reservation = streams.budget.reserve(len) => match reservation {
                 Some(reservation) => reservation,
                 None => return,
             }

@@ -7,26 +7,100 @@ pub(super) struct AcceptedConnection {
 }
 
 /// Bytes a received frame holds until `poll` hands it to the engine: its
-/// share of the transport's inbound budget and, for a stream frame, of its
-/// connection's.
+/// part of one of the transport's two pools and, for all but a datagram in
+/// the shared one, of what its connection may hold of that pool.
 pub(super) struct InboundReservation {
     _transport: ByteReservation,
     _connection: Option<ByteReservation>,
 }
 
-impl InboundReservation {
-    pub(super) fn datagram(transport: ByteReservation) -> Self {
-        Self {
-            _transport: transport,
-            _connection: None,
+/// The payload bytes of one transport that wait for `poll`, at most
+/// `INBOUND_QUEUE_BYTE_BUDGET` in two pools.
+pub(super) struct InboundBudget {
+    /// The guaranteed bytes of all connections. A connection that closed may
+    /// still have frames here until `poll` takes them, so the pool bounds
+    /// them together with those of the connection that took its place.
+    guaranteed: Arc<ByteBudget>,
+    shared: Arc<ByteBudget>,
+}
+
+impl InboundBudget {
+    pub(super) fn new() -> Arc<Self> {
+        Arc::new(Self {
+            guaranteed: ByteBudget::new(INBOUND_GUARANTEED_BYTE_BUDGET),
+            shared: ByteBudget::new(INBOUND_SHARED_BYTE_BUDGET),
+        })
+    }
+
+    /// The part of the budget a new connection takes its frames from.
+    pub(super) fn connection(self: &Arc<Self>) -> ConnectionInboundBudget {
+        ConnectionInboundBudget {
+            own: ByteBudget::new(INBOUND_GUARANTEED_BYTES_PER_CONNECTION),
+            streams: ByteBudget::new(INBOUND_BYTE_BUDGET_PER_CONNECTION),
+            transport: self.clone(),
         }
     }
 
-    pub(super) fn stream(connection: ByteReservation, transport: ByteReservation) -> Self {
-        Self {
-            _transport: transport,
+    #[cfg(test)]
+    pub(super) fn reserved_bytes(&self) -> usize {
+        self.guaranteed.reserved_bytes() + self.shared.reserved_bytes()
+    }
+}
+
+/// What the readers of one connection reserve received bytes from. A frame
+/// that fits in the connection's own guaranteed bytes takes them; any other
+/// takes its whole length from the shared pool.
+#[derive(Clone)]
+pub(super) struct ConnectionInboundBudget {
+    own: Arc<ByteBudget>,
+    /// What the connection's stream frames may hold of the shared pool.
+    streams: Arc<ByteBudget>,
+    transport: Arc<InboundBudget>,
+}
+
+impl ConnectionInboundBudget {
+    /// Reserves a datagram's bytes, or nothing when they are not free now.
+    pub(super) fn try_reserve(&self, len: usize) -> Option<InboundReservation> {
+        self.try_reserve_own(len).or_else(|| {
+            Some(InboundReservation {
+                _transport: self.transport.shared.try_reserve(len)?,
+                _connection: None,
+            })
+        })
+    }
+
+    fn try_reserve_own(&self, len: usize) -> Option<InboundReservation> {
+        let connection = self.own.try_reserve(len)?;
+        Some(InboundReservation {
+            _transport: self.transport.guaranteed.try_reserve(len)?,
             _connection: Some(connection),
+        })
+    }
+
+    /// Waits for a stream frame's bytes, from whichever pool has them first.
+    /// Every reservation is for a whole frame, so frames that wait on each
+    /// other cannot deadlock. A length no pool ever has room for gets `None`.
+    pub(super) async fn reserve(&self, len: usize) -> Option<InboundReservation> {
+        tokio::select! {
+            biased;
+            Some(reservation) = Self::reserve_from(&self.own, &self.transport.guaranteed, len) => Some(reservation),
+            Some(reservation) = Self::reserve_from(&self.streams, &self.transport.shared, len) => Some(reservation),
+            else => None,
         }
+    }
+
+    /// Takes a whole frame from what the connection may hold of a pool, then
+    /// from the pool, so a connection waits for no more of it than that.
+    async fn reserve_from(
+        connection: &Arc<ByteBudget>,
+        pool: &Arc<ByteBudget>,
+        len: usize,
+    ) -> Option<InboundReservation> {
+        let connection = connection.reserve(len).await?;
+        Some(InboundReservation {
+            _transport: pool.reserve(len).await?,
+            _connection: Some(connection),
+        })
     }
 }
 
@@ -104,11 +178,11 @@ fn warn_inbound_overflow(last_warn: &LastWarn, conn_id: QuicConnId, reason: &'st
     }
 }
 
-/// Datagram path: reserve nonblocking against the transport-wide byte
-/// budget, then enqueue. Datagram loss is an expected overload response.
+/// Datagram path: reserve nonblocking, then enqueue. Datagram loss is an
+/// expected overload response.
 pub(super) fn try_send_received(
     tx: &FlumeSender<QueuedInboundEvent>,
-    inbound_byte_budget: &Arc<ByteBudget>,
+    budget: &ConnectionInboundBudget,
     conn_id: QuicConnId,
     last_warn: &LastWarn,
     ev: TransportEvent<QuicConnId>,
@@ -117,11 +191,11 @@ pub(super) fn try_send_received(
         TransportEvent::Received { bytes, .. } => bytes.len(),
         _ => 0,
     };
-    let Some(reservation) = inbound_byte_budget.try_reserve(payload_bytes) else {
+    let Some(reservation) = budget.try_reserve(payload_bytes) else {
         warn_inbound_overflow(last_warn, conn_id, "byte budget exhausted");
         return true;
     };
-    try_send_received_reserved(tx, conn_id, last_warn, ev, InboundReservation::datagram(reservation))
+    try_send_received_reserved(tx, conn_id, last_warn, ev, reservation)
 }
 
 /// Stream path: the caller acquires the byte reservations from the frame

@@ -2,6 +2,9 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(20);
 
+/// The smallest frame that never fits in a connection's guaranteed bytes.
+const PAST_GUARANTEED: usize = INBOUND_GUARANTEED_BYTES_PER_CONNECTION + 1;
+
 fn authenticated_raw_connection(
     address: SocketAddr,
     trust: &QuicClientTrust,
@@ -57,16 +60,47 @@ fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
     wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the flooding peer holds one frame");
 
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
-    send_frame(&runtime, &connection, vec![7]);
+    send_frame(&runtime, &connection, vec![7; PAST_GUARANTEED]);
     wait_for_reserved_bytes(
         &server,
-        MAX_FRAME_BYTES + 1,
+        MAX_FRAME_BYTES + PAST_GUARANTEED,
         "another peer's frame is reserved beside the flooding peer's",
     );
 }
 
 #[test]
-fn a_peer_that_holds_a_maximum_frame_still_has_room_for_a_small_one() {
+fn peers_that_fill_the_shared_budget_leave_another_its_guaranteed_bytes() {
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+
+    // The engine takes nothing, since the server is never polled, so what
+    // these peers fill stays full.
+    let floods: Vec<_> = (0..INBOUND_QUEUE_BYTE_BUDGET / MAX_FRAME_BYTES)
+        .map(|_| {
+            let peer = authenticated_raw_connection(address, &development.client_trust());
+            send_frame(&peer.0, &peer.2, vec![0; MAX_FRAME_BYTES]);
+            peer
+        })
+        .collect();
+    wait_for_reserved_bytes(
+        &server,
+        INBOUND_SHARED_BYTE_BUDGET,
+        "the flooding peers fill the budget",
+    );
+
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+    send_frame(&runtime, &connection, vec![7]);
+    wait_for_reserved_bytes(
+        &server,
+        INBOUND_SHARED_BYTE_BUDGET + 1,
+        "another peer's small frame is reserved all the same",
+    );
+    drop(floods);
+}
+
+#[test]
+fn a_peer_that_holds_a_maximum_frame_still_has_shared_room_for_a_smaller_one() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
@@ -74,11 +108,11 @@ fn a_peer_that_holds_a_maximum_frame_still_has_room_for_a_small_one() {
 
     send_frame(&runtime, &connection, vec![0; MAX_FRAME_BYTES]);
     wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the maximum-size frame is held");
-    send_frame(&runtime, &connection, vec![7]);
+    send_frame(&runtime, &connection, vec![7; PAST_GUARANTEED]);
     wait_for_reserved_bytes(
         &server,
-        MAX_FRAME_BYTES + 1,
-        "the peer's small frame is reserved beside its maximum-size one",
+        MAX_FRAME_BYTES + PAST_GUARANTEED,
+        "the peer's smaller frame is reserved beside its maximum-size one",
     );
 }
 
