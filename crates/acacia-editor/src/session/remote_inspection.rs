@@ -4,6 +4,9 @@
 //! inspect remote runtime players through this single session-owned connection
 //! instead of maintaining separate per-panel sockets or endpoint state.
 
+use std::cell::RefCell;
+use std::task::Waker;
+
 use acacia_inspection::{
     ENDPOINT_LOG_PREFIX, InspectToken, InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable,
     PlaySessionId, RemoteEndpoint, RemoteInspectionClient, RemoteWireError,
@@ -64,6 +67,7 @@ pub struct RemoteInspectionSession {
     status: RemoteInspectionStatus,
     transport: Option<Box<dyn InspectionTransport + Send>>,
     connector: Option<RemoteInspectionConnector>,
+    waker: RefCell<Option<Waker>>,
 }
 
 impl std::fmt::Debug for RemoteInspectionSession {
@@ -97,6 +101,13 @@ impl RemoteInspectionSession {
         self.connector = connector;
     }
 
+    pub fn set_waker(&self, waker: Waker) {
+        if let Some(transport) = self.transport.as_ref() {
+            transport.set_waker(waker.clone());
+        }
+        *self.waker.borrow_mut() = Some(waker);
+    }
+
     pub fn connect(&mut self, endpoint: &str) -> Result<(), RemoteInspectionError> {
         let trimmed = endpoint.trim();
         if trimmed.is_empty() {
@@ -107,6 +118,9 @@ impl RemoteInspectionSession {
             self.status = RemoteInspectionStatus::Connecting;
             return match connector(trimmed) {
                 Ok(transport) => {
+                    if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+                        transport.set_waker(waker);
+                    }
                     self.transport = Some(transport);
                     self.status = RemoteInspectionStatus::Connected;
                     Ok(())
@@ -143,6 +157,9 @@ impl RemoteInspectionSession {
         let timeout = client.options().connect_timeout;
         match client.wait_connected(timeout) {
             Ok(_) => {
+                if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+                    client.set_waker(waker);
+                }
                 self.transport = Some(Box::new(client));
                 self.status = RemoteInspectionStatus::Connected;
                 Ok(())
@@ -163,6 +180,9 @@ impl RemoteInspectionSession {
         let endpoint = endpoint.into();
         let trimmed = endpoint.trim();
         self.endpoint = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+        if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+            transport.set_waker(waker);
+        }
         self.transport = Some(transport);
         self.status = RemoteInspectionStatus::Connected;
     }
@@ -261,6 +281,12 @@ impl EditorSession {
 
     pub fn set_remote_inspection_connector(&mut self, connector: Option<RemoteInspectionConnector>) {
         self.remote_inspection.set_connector(connector);
+    }
+
+    /// Wake `waker` when a connected remote inspection transport changes its
+    /// session on a thread of its own.
+    pub fn set_waker(&self, waker: Waker) {
+        self.remote_inspection.set_waker(waker);
     }
 
     pub fn connect_remote_inspection(&mut self, endpoint: &str) -> Result<(), RemoteInspectionError> {

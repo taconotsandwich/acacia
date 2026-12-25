@@ -334,6 +334,7 @@ fn unsupported_default_transport_and_history_record_behave_as_specified() {
     impl InspectionTransport for NoopTransport {}
 
     let mut noop = NoopTransport;
+    noop.set_waker(std::task::Waker::noop().clone());
     assert_eq!(noop.session(), None);
     assert_eq!(
         noop.capture(InspectionRequest {
@@ -358,6 +359,31 @@ fn unsupported_default_transport_and_history_record_behave_as_specified() {
     let decoded: Vec<PlaybackHistoryEntry> =
         typed_payload::decode(PLAYBACK_HISTORY_PAYLOAD, &record.payload).expect("history decodes");
     assert!(decoded.is_empty());
+
+    struct RecordingWaker(Arc<std::sync::atomic::AtomicUsize>);
+    impl InspectionTransport for RecordingWaker {
+        fn set_waker(&self, waker: std::task::Waker) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            waker.wake();
+        }
+    }
+    struct CountWake(std::sync::atomic::AtomicUsize);
+    impl std::task::Wake for CountWake {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let set_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let wakes = Arc::new(CountWake(std::sync::atomic::AtomicUsize::new(0)));
+    let mut inner = RecordingWaker(Arc::clone(&set_calls));
+    {
+        let borrowed: &mut dyn InspectionTransport = &mut inner;
+        borrowed.set_waker(std::task::Waker::from(Arc::clone(&wakes)));
+    }
+    let boxed: Box<dyn InspectionTransport> = Box::new(inner);
+    boxed.set_waker(std::task::Waker::from(Arc::clone(&wakes)));
+    assert_eq!(set_calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(wakes.0.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
 
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]

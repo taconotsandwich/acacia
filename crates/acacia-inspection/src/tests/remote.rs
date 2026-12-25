@@ -653,3 +653,95 @@ fn the_server_serves_connections_after_a_failed_accept() {
     assert_eq!(client.wait_connected(Duration::from_secs(3)), Ok(session));
     server.shutdown();
 }
+
+struct SessionWakeObserver {
+    client: Mutex<Option<Arc<Mutex<Option<RemoteInspectionClient>>>>>,
+    events: std::sync::mpsc::Sender<Option<Option<PlaySessionId>>>,
+    count: std::sync::atomic::AtomicUsize,
+}
+
+impl std::task::Wake for SessionWakeObserver {
+    fn wake(self: Arc<Self>) {
+        self.count.fetch_add(1, Ordering::SeqCst);
+        // Querying `client.session()` inside `wake` proves the client released
+        // its session mutex before invoking the waker.
+        let observed = self.client.lock().unwrap().as_ref().and_then(|holder| {
+            holder
+                .try_lock()
+                .ok()
+                .and_then(|guard| guard.as_ref().map(|c| c.session()))
+        });
+        let _ = self.events.send(observed);
+    }
+}
+
+#[test]
+fn waker_fires_after_unlocking_on_open_replacement_and_drop() {
+    let first = PlaySessionId::fresh();
+    let second = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let observer = Arc::new(SessionWakeObserver {
+        client: Mutex::new(None),
+        events: tx,
+        count: std::sync::atomic::AtomicUsize::new(0),
+    });
+
+    let client = connect_quiet(&listener, quiet_options());
+    client.set_waker(std::task::Waker::from(Arc::clone(&observer)));
+    let holder = Arc::new(Mutex::new(Some(client)));
+    *observer.client.lock().unwrap() = Some(Arc::clone(&holder));
+
+    // Handshake not completed yet: attaching a waker before open does not wake.
+    assert_eq!(observer.count.load(Ordering::SeqCst), 0);
+
+    let mut peer = FakePeer::accept(&listener, first);
+    assert_eq!(rx.recv_timeout(WAIT), Ok(Some(Some(first))));
+    assert_eq!(observer.count.load(Ordering::SeqCst), 1);
+
+    // Repeating the same session in a later ServerHello does not wake.
+    peer.send_hello(PROTOCOL_VERSION, first);
+    assert!(rx.recv_timeout(Duration::from_millis(80)).is_err());
+    assert_eq!(observer.count.load(Ordering::SeqCst), 1);
+
+    // Replacing the session wakes once with the new session already readable.
+    peer.send_hello(PROTOCOL_VERSION, second);
+    assert_eq!(rx.recv_timeout(WAIT), Ok(Some(Some(second))));
+    assert_eq!(observer.count.load(Ordering::SeqCst), 2);
+
+    // Dropping a connected client clears its session and wakes once.
+    let client = holder.lock().unwrap().take().expect("client held");
+    drop(client);
+    assert!(rx.recv_timeout(WAIT).is_ok());
+    assert_eq!(observer.count.load(Ordering::SeqCst), 3);
+    assert!(rx.try_recv().is_err());
+}
+
+#[test]
+fn waker_set_on_already_connected_client_wakes_immediately_and_again_on_disconnect() {
+    let session = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = connect_quiet(&listener, quiet_options());
+    let peer = FakePeer::accept(&listener, session);
+    assert_eq!(client.wait_connected(WAIT), Ok(session));
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let observer = Arc::new(SessionWakeObserver {
+        client: Mutex::new(None),
+        events: tx,
+        count: std::sync::atomic::AtomicUsize::new(0),
+    });
+    client.set_waker(std::task::Waker::from(Arc::clone(&observer)));
+    assert_eq!(rx.recv_timeout(WAIT), Ok(None));
+    assert_eq!(observer.count.load(Ordering::SeqCst), 1);
+
+    // Peer closing the connection clears the session and wakes once; dropping
+    // the already-disconnected client afterwards does not wake a second time.
+    drop(peer);
+    assert!(rx.recv_timeout(WAIT).is_ok());
+    assert_eq!(client.session(), None);
+    assert_eq!(observer.count.load(Ordering::SeqCst), 2);
+
+    drop(client);
+    assert_eq!(observer.count.load(Ordering::SeqCst), 2);
+}

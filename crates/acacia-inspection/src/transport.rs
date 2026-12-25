@@ -1,5 +1,7 @@
 //! Transport port decoupling inspection callers from where the session runs.
 
+use std::task::Waker;
+
 use crate::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 
 /// Port for inspecting a running session regardless of where it lives
@@ -9,6 +11,13 @@ pub trait InspectionTransport {
     /// name. `None` while no inspectable session is running.
     fn session(&self) -> Option<PlaySessionId> {
         None
+    }
+
+    /// Wake `waker` when [`Self::session`] changes, after any lock guarding it
+    /// is released. If a session is already running when `set_waker` is called,
+    /// `waker` is woken once for it.
+    fn set_waker(&self, waker: Waker) {
+        let _ = waker;
     }
 
     /// Capture one domain's snapshot for `request.session`.
@@ -29,6 +38,10 @@ impl<T: InspectionTransport + ?Sized> InspectionTransport for &mut T {
         (**self).session()
     }
 
+    fn set_waker(&self, waker: Waker) {
+        (**self).set_waker(waker);
+    }
+
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
         (**self).capture(request)
     }
@@ -41,6 +54,10 @@ impl<T: InspectionTransport + ?Sized> InspectionTransport for &mut T {
 impl<T: InspectionTransport + ?Sized> InspectionTransport for Box<T> {
     fn session(&self) -> Option<PlaySessionId> {
         (**self).session()
+    }
+
+    fn set_waker(&self, waker: Waker) {
+        (**self).set_waker(waker);
     }
 
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {

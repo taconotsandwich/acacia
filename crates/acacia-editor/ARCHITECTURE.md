@@ -19,7 +19,8 @@ Package: `acacia-editor`. Zone: tooling.
   its `RouteSpec`, dispatches it to the session and publishes the result.
   A bare session has no route for builds, script reloads and built-in tools.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
-  the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last.
+  the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last
+  (`set_waker` hands the host's waker to remote inspection transports).
 - Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
   undo and redo restore exact bytes; an edit or a replay that fails part way puts every file back.
   Folders and imports with an effect are steps through the editor trash, a batch's imports one at its
@@ -61,9 +62,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. A query route is answered from the published snapshot and never reaches the
-   session's route table; every other route runs against the session and then
-   publishes, so a query after a command sees its effect.
+1. A query route is answered from the published snapshot without reaching the
+   session's route table; every other route runs on the session and publishes.
 2. Before any host surface runs a route, `validate_request_spec` checks
    its api, its argument shape and that `EditorHost::serves` it.
 3. Readers share the snapshot by `Arc`; a command reads ids, nodes and assets from `EditorState`.
