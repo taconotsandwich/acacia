@@ -2,7 +2,7 @@
 //! tags while the montage covers them.
 
 use super::*;
-use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::tags::TagEventType;
 use acacia_curve::Ease;
 
@@ -35,7 +35,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
         duration: 0.0,
         curve: Ease::Linear,
     };
-    let montage = Montage {
+    let montage = Montage3D {
         slot: "upper".into(),
         sections: sections
             .into_iter()
@@ -58,7 +58,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
     };
     let montage_id = AssetId::new();
     crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), montage_id, &montage);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![
             GraphNode::RestPose { out: 0 },

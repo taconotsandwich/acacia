@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use acacia_animation3d::Skeleton;
+use acacia_animation3d::Skeleton3D;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
@@ -227,7 +227,7 @@ pub(crate) fn read_pose_skeleton(
         .read_output(target, id)
         .map_err(|error| error.to_string())?
         .ok_or("This graph's skeleton has no imported artifact.")?;
-    let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+    let skeleton: Skeleton3D = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
         let message = format!("This graph's skeleton does not load: {error}");
         crate::project::draft::report_undecodable(state, &store, target, id, &message);
         message

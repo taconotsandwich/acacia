@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_core::AssetId;
 use glam::Mat4;
 
@@ -22,7 +22,7 @@ fn make_config() -> MotionMatchConfig {
 /// One clip per frame, sampled every half second; each frame is the six pose
 /// values of the single schema bone.
 fn database(frames: &[[f32; 6]], tags: &[TagMask]) -> MotionDatabase {
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],

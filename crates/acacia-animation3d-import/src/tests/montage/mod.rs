@@ -1,7 +1,7 @@
 use super::*;
 use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{
-    BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
+    BlendParams, Montage3D, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
     MontageSource, SlotReplacement,
 };
 use acacia_asset::{
@@ -148,7 +148,7 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     let output = &result.outputs[0];
     assert_eq!(output.type_name, MONTAGE_TYPE_NAME);
     assert_eq!(output.dependencies.len(), 1);
-    let montage: Montage = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
+    let montage: Montage3D = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
     assert_eq!(acacia_animation3d::engine::montage_slot(&montage), "upper");
     assert!(acacia_animation3d::engine::montage_root_motion(&montage));
     assert_eq!(acacia_animation3d::engine::montage_blend_in(&montage).duration, 0.25);

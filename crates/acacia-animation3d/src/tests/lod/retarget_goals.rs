@@ -10,7 +10,7 @@ use glam::Quat;
 /// `root` with `tail` below it and the joints `c0`, `c1` and `c2` up +Y: `c0`
 /// one above the root, then each the next of `segments` further. `extra`
 /// adds a leaf below the tail.
-fn limb(segments: [f32; 2], extra: bool) -> Skeleton {
+fn limb(segments: [f32; 2], extra: bool) -> Skeleton3D {
     let mut names = ["root", "tail", "c0", "c1", "c2"].map(str::to_owned).to_vec();
     let mut parents = vec![-1, 0, 0, 2, 3];
     let mut offsets = vec![
@@ -33,7 +33,7 @@ fn limb(segments: [f32; 2], extra: bool) -> Skeleton {
             ..BoneTransform::IDENTITY
         })
         .collect();
-    Skeleton::new(names, parents, rest, vec![Mat4::IDENTITY; count])
+    Skeleton3D::new(names, parents, rest, vec![Mat4::IDENTITY; count])
 }
 
 fn path(names: &[&str]) -> BonePath {
@@ -44,7 +44,7 @@ fn path(names: &[&str]) -> BonePath {
 /// requires only its tail, and a map from the first, the skeleton asset
 /// `source`, onto the second, `target`, whose goal puts the target chain's
 /// tip at the source chain's.
-pub(super) fn limbs(source: AssetId, target: AssetId) -> (Skeleton, Skeleton, RetargetMapDescriptor) {
+pub(super) fn limbs(source: AssetId, target: AssetId) -> (Skeleton3D, Skeleton3D, RetargetMapDescriptor) {
     let mut target_limb = limb([0.6, 1.4], true);
     target_limb.bone_lods = vec![BoneLodLevel {
         required_bones: vec![1],
@@ -83,7 +83,7 @@ pub(super) fn limbs(source: AssetId, target: AssetId) -> (Skeleton, Skeleton, Re
     (limb([1.0, 1.0], false), target_limb, descriptor)
 }
 
-fn model_position(skeleton: &Skeleton, pose: &[BoneTransform], bone: usize) -> Vec3 {
+fn model_position(skeleton: &Skeleton3D, pose: &[BoneTransform], bone: usize) -> Vec3 {
     let mut models: Vec<Mat4> = Vec::with_capacity(pose.len());
     for (transform, &parent) in pose.iter().zip(&skeleton.parent_indices) {
         let parent = usize::try_from(parent).map_or(Mat4::IDENTITY, |parent| models[parent]);
@@ -106,7 +106,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
         &descriptor.compile(&source, &target).unwrap(),
     );
     // The source chain bends at c0 and back at c1.
-    let mut clip = AnimationClip::new(source_id, 2.0, 30.0);
+    let mut clip = AnimationClip3D::new(source_id, 2.0, 30.0);
     for (bone, angle) in [(2, 0.4), (3, -1.2)] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,

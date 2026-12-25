@@ -600,7 +600,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Bind an AnimationGraph by asset id to the entity's Animator3D and reset its runtime graph state.</summary>
+    /// <summary>Bind an AnimationGraph3D by asset id to the entity's Animator3D and reset its runtime graph state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_graph")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_animator3d_set_graph_native(Entity entity, IntPtr asset_id_ptr);
@@ -624,7 +624,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Write the asset id of the AnimationGraph bound to the entity's Animator3D.</summary>
+    /// <summary>Write the asset id of the AnimationGraph3D bound to the entity's Animator3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_graph")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_animator3d_graph_native(Entity entity, IntPtr out_asset_id_ptr);
@@ -1345,48 +1345,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Get the number of bones in the entity's skeleton.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_bone_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton3d_bone_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_skeleton_bone_count_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_skeleton3d_bone_count_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_skeleton_bone_count(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_skeleton3d_bone_count(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_skeleton_bone_count_native(entity, @out);
+            return acacia_skeleton3d_bone_count_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_skeleton_bone_count_native(entity, @out);
+            return acacia_skeleton3d_bone_count_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton_bone_count", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton3d_bone_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Get the index of a bone by name. Writes -1 if not found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_get_bone_index")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton3d_get_bone_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_skeleton_get_bone_index_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_skeleton3d_get_bone_index_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
 
-    internal static StatusCode acacia_skeleton_get_bone_index(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    internal static StatusCode acacia_skeleton3d_get_bone_index(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_skeleton_get_bone_index_native(entity, name_ptr, name_len, @out);
+            return acacia_skeleton3d_get_bone_index_native(entity, name_ptr, name_len, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_skeleton_get_bone_index_native(entity, name_ptr, name_len, @out);
+            return acacia_skeleton3d_get_bone_index_native(entity, name_ptr, name_len, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton_get_bone_index", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton3d_get_bone_index", __ffiStart);
         }
     }
 
@@ -2511,73 +2511,73 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Duration of a loaded AnimationClip.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
+    /// <summary>Duration of a loaded AnimationClip3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip3d_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_animation_clip_duration_native(ulong handle);
+    private static partial float acacia_animation_clip3d_duration_native(ulong handle);
 
-    internal static float acacia_animation_clip_duration(ulong handle)
+    internal static float acacia_animation_clip3d_duration(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animation_clip_duration_native(handle);
+            return acacia_animation_clip3d_duration_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animation_clip_duration_native(handle);
+            return acacia_animation_clip3d_duration_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_duration", __ffiStart);
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip3d_duration", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Sample rate of a loaded AnimationClip.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_sample_rate")]
+    /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip3d_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_animation_clip_sample_rate_native(ulong handle);
+    private static partial float acacia_animation_clip3d_sample_rate_native(ulong handle);
 
-    internal static float acacia_animation_clip_sample_rate(ulong handle)
+    internal static float acacia_animation_clip3d_sample_rate(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animation_clip_sample_rate_native(handle);
+            return acacia_animation_clip3d_sample_rate_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animation_clip_sample_rate_native(handle);
+            return acacia_animation_clip3d_sample_rate_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_sample_rate", __ffiStart);
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip3d_sample_rate", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Track count of a loaded AnimationClip.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_track_count")]
+    /// <summary>Track count of a loaded AnimationClip3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip3d_track_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_animation_clip_track_count_native(ulong handle);
+    private static partial int acacia_animation_clip3d_track_count_native(ulong handle);
 
-    internal static int acacia_animation_clip_track_count(ulong handle)
+    internal static int acacia_animation_clip3d_track_count(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animation_clip_track_count_native(handle);
+            return acacia_animation_clip3d_track_count_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animation_clip_track_count_native(handle);
+            return acacia_animation_clip3d_track_count_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_track_count", __ffiStart);
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip3d_track_count", __ffiStart);
         }
     }
 

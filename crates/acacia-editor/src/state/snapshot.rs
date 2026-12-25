@@ -116,7 +116,7 @@ pub struct EditorPanelSnapshot {
     pub timeline_preview: Option<super::TimelinePreviewSnapshot>,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
     /// unless the active asset selection is a `SpriteAnimationClip` or
-    /// `AnimationClip` `.acaciadata`.
+    /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
     pub animation_selection: crate::presentation::animation::AnimationSelection,
     pub animation_preview: Option<super::AnimationPreviewView>,

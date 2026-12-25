@@ -12,14 +12,14 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_BuildsTypedLocomotionDescriptor()
     {
-        var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"));
-        var idleClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
-        var walkClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:walk"));
-        var runClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:run"));
-        var jumpClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:jump"));
+        var skeleton = AssetRef<Skeleton3DAsset>.From(AssetId.FromStableName("skeleton:hero"));
+        var idleClip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:idle"));
+        var walkClip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:walk"));
+        var runClip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:run"));
+        var jumpClip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:jump"));
         var upperBodyMask = BoneMask.From(0f, 1f, 1f);
 
-        var graph = AnimationGraph.Create("HeroLocomotion", skeleton);
+        var graph = AnimationGraph3D.Create("HeroLocomotion", skeleton);
         var speed = graph.Float("speed");
         var grounded = graph.Bool("grounded", defaultValue: true);
         var jump = graph.Trigger("jump");
@@ -76,11 +76,11 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_BuildsProceduralNodesWithTypedTargets()
     {
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:aim"));
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:aim"));
         var mirrorMap = AssetRef<MirrorMappingAsset>.From(AssetId.FromStableName("mirror:humanoid"));
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:locomotion"));
 
-        var graph = AnimationGraph.Create("Procedural");
+        var graph = AnimationGraph3D.Create("Procedural");
         var aimTarget = graph.Vector3("aimTarget", Vector3.UnitZ);
         var handTarget = graph.Vector3("handTarget");
         var hipTarget = graph.Vector3("hipTarget");
@@ -122,12 +122,12 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_RejectsInvalidAuthoringInput()
     {
-        var graph = AnimationGraph.Create("Invalid");
+        var graph = AnimationGraph3D.Create("Invalid");
         graph.Float("speed");
 
         Assert.Throws<InvalidOperationException>(() => graph.Float("speed"));
-        Assert.Throws<ArgumentException>(() => graph.Clip(AssetRef<AnimationClipAsset>.Empty));
-        Assert.Throws<InvalidOperationException>(() => AnimationGraph.Create("NoOutput").Build());
+        Assert.Throws<ArgumentException>(() => graph.Clip(AssetRef<AnimationClip3DAsset>.Empty));
+        Assert.Throws<InvalidOperationException>(() => AnimationGraph3D.Create("NoOutput").Build());
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class AnimationGraphApiTests
     {
         var animator = new Animator3D(TestEntity);
 
-        Assert.Throws<ArgumentException>(() => animator.GraphInstance = AssetRef<AnimationGraphAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => animator.GraphInstance = AssetRef<AnimationGraph3DAsset>.Empty);
     }
 
     [Fact]
@@ -166,13 +166,13 @@ public class AnimationGraphApiTests
         Assert.NotNull(property.SetMethod);
         Assert.True(property.GetMethod!.IsPublic);
         Assert.True(property.SetMethod!.IsPublic);
-        Assert.Equal(typeof(AssetRef<AnimationGraphAsset>), property.PropertyType);
+        Assert.Equal(typeof(AssetRef<AnimationGraph3DAsset>), property.PropertyType);
     }
 
     [Fact]
     public void AnimationGraphAsset_NamesTypedParameterHandles()
     {
-        var graph = new AnimationGraphAsset(AssetId.FromStableName("graph:hero"));
+        var graph = new AnimationGraph3DAsset(AssetId.FromStableName("graph:hero"));
 
         Assert.Equal("speed", graph.Float("speed").Name);
         Assert.Equal("grounded", graph.Bool("grounded").Name);
@@ -200,8 +200,8 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_RejectsInvalidNumericAndConditionData()
     {
-        var graph = AnimationGraph.Create("InvalidNumeric");
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:invalid"));
+        var graph = AnimationGraph3D.Create("InvalidNumeric");
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:invalid"));
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:invalid"));
         var pose = graph.Clip(clip);
         var speed = graph.Float("speed");
@@ -209,9 +209,9 @@ public class AnimationGraphApiTests
         var pole = graph.Vector3("pole");
         var weight = graph.Float("weight", 1f);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph.Create("BadFloat").Float("bad", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph3D.Create("BadFloat").Float("bad", float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AnimationGraph.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f))
+            AnimationGraph3D.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f))
         );
         Assert.Throws<ArgumentNullException>(() => BoneMask.From(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => BoneMask.From(float.NaN));
@@ -247,8 +247,8 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_BuildersAreImmutableAfterBuild()
     {
-        var graph = AnimationGraph.Create("BuilderGuards");
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:builder"));
+        var graph = AnimationGraph3D.Create("BuilderGuards");
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:builder"));
         var pose = graph.Clip(clip);
         var speed = graph.Float("speed");
 
@@ -267,8 +267,8 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_SerializationRejectsMalformedDescriptors()
     {
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:serialize"));
-        var graph = AnimationGraph.Create("SerializerGuards");
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:serialize"));
+        var graph = AnimationGraph3D.Create("SerializerGuards");
         var speed = graph.Float("speed");
         var pose = graph.Clip(clip);
         graph.Output(graph.LayerBlend(pose, pose, speed));
@@ -311,9 +311,9 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_MotionMatchSteeringWritesTheSharedFixture()
     {
-        var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:steering"));
+        var skeleton = AssetRef<Skeleton3DAsset>.From(AssetId.FromStableName("skeleton:steering"));
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
-        var graph = AnimationGraph.Create("Steering", skeleton);
+        var graph = AnimationGraph3D.Create("Steering", skeleton);
         var desiredVelocity = graph.Vector3("desiredVelocity", new Vector3(0f, 0f, 1.5f));
         var desiredFacing = graph.Vector3("desiredFacing", Vector3.UnitX);
         graph.Output(
@@ -339,7 +339,7 @@ public class AnimationGraphApiTests
     public void AnimationGraph_MotionMatchDefaultsToNoSteering()
     {
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
-        var graph = AnimationGraph.Create("Unsteered");
+        var graph = AnimationGraph3D.Create("Unsteered");
         graph.Output(graph.MotionMatch(database));
 
         var node = Assert.IsType<AnimationMotionMatchNodeDescriptor>(Assert.Single(graph.Build().Nodes));
@@ -357,7 +357,7 @@ public class AnimationGraphApiTests
     public void AnimationGraph_MotionMatchRejectsSteeringHalfLifeThatIsNotFiniteAndPositive(float halfLife)
     {
         var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:steering"));
-        var graph = AnimationGraph.Create("BadSteering");
+        var graph = AnimationGraph3D.Create("BadSteering");
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, steeringHalfLife: halfLife));
 
         graph.Output(graph.MotionMatch(database));
@@ -378,9 +378,9 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraph_IKPoleAndAxisLimitsWriteTheSharedFixture()
     {
-        var skeleton = AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:ik"));
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:ik"));
-        var graph = AnimationGraph.Create("IK", skeleton);
+        var skeleton = AssetRef<Skeleton3DAsset>.From(AssetId.FromStableName("skeleton:ik"));
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:ik"));
+        var graph = AnimationGraph3D.Create("IK", skeleton);
         var target = graph.Vector3("target", new Vector3(0.5f, 1.5f, 0.25f));
         var pole = graph.Vector3("pole", new Vector3(0f, 1f, 2f));
         var weight = graph.Float("weight", 1f);
@@ -440,10 +440,10 @@ public class AnimationGraphApiTests
     )
     {
         var limit = new AnimationAxisLimit(kind, minDegrees, maxDegrees);
-        var graph = AnimationGraph.Create("BadAxisLimit");
+        var graph = AnimationGraph3D.Create("BadAxisLimit");
         var target = graph.Vector3("target");
         var rotation = graph.Vector3("rotation");
-        var pose = graph.Clip(AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:ik")));
+        var pose = graph.Clip(AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:ik")));
         var effectors = new[] { graph.FullBodyIKEffector(2, target, rotation) };
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0, YLimit: limit) })

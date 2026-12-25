@@ -13,12 +13,12 @@ use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{ArtifactReader, AssetError, AssetLoader, AssetServer, Handle, LoadContext};
 
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
-use crate::graph::descriptor::AnimationGraphLoader;
+use crate::graph::descriptor::AnimationGraph3DLoader;
 use crate::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
-use crate::skeleton::SkeletonLoader;
-use crate::skinning::{SkinLoader, SkinningData};
+use crate::skeleton::Skeleton3DLoader;
+use crate::skinning::{Skin3DLoader, SkinningData};
 
 #[derive(Default)]
 struct ImportedAnimationClipCache {
@@ -59,7 +59,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in skeletons {
-        let Some(skeleton) = decode_asset(id, &SkeletonLoader, artifacts) else {
+        let Some(skeleton) = decode_asset(id, &Skeleton3DLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
                 acacia_loader::engine::handle_set_missing(&reference.skeleton);
             }
@@ -93,7 +93,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in skins {
-        let Some(skin) = decode_asset(id, &SkinLoader, artifacts) else {
+        let Some(skin) = decode_asset(id, &Skin3DLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
                 acacia_loader::engine::handle_set_missing(&reference.skin);
             }
@@ -143,7 +143,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in graphs {
-        let Some(graph) = decode_asset(id, &AnimationGraphLoader, artifacts) else {
+        let Some(graph) = decode_asset(id, &AnimationGraph3DLoader, artifacts) else {
             if let Some(mut animator) = world.get_component_mut::<Animator3D>(entity) {
                 acacia_loader::engine::handle_set_missing(&animator.graph_instance.graph);
                 if affected.is_some() {
@@ -206,18 +206,18 @@ fn sync_animation_assets(
         let Some(bytes) = artifacts.read(id) else {
             if seeded_clips.ids.contains(&id) {
                 server.release(id);
-            } else if server.get_handle::<AnimationClip>(id).is_none() {
+            } else if server.get_handle::<AnimationClip3D>(id).is_none() {
                 seeded_clips.ids.insert(id);
             }
             continue;
         };
         let was_seeded = seeded_clips.ids.contains(&id);
-        let handle = match server.get_handle::<AnimationClip>(id) {
+        let handle = match server.get_handle::<AnimationClip3D>(id) {
             Some(existing) => {
                 if was_seeded {
                     server.release(id);
                     seeded_clips.ids.insert(id);
-                    server.load_from_bytes::<AnimationClip>(id, &bytes)
+                    server.load_from_bytes::<AnimationClip3D>(id, &bytes)
                 } else if existing.state() == AssetState::Loaded {
                     if let Err(error) = server.perform_reload(id, &bytes) {
                         report_undecodable(artifacts, id, &error);
@@ -230,7 +230,7 @@ fn sync_animation_assets(
             }
             _ => {
                 seeded_clips.ids.insert(id);
-                server.load_from_bytes::<AnimationClip>(id, &bytes)
+                server.load_from_bytes::<AnimationClip3D>(id, &bytes)
             }
         };
         if handle.state() == AssetState::Loaded {

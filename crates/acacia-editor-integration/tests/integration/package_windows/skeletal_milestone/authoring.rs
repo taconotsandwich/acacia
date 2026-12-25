@@ -5,10 +5,10 @@ use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::SlotReplacement;
-use acacia_animation3d::clip::AnimationClip;
+use acacia_animation3d::clip::AnimationClip3D;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{BlendParams, MontageInterruption};
-use acacia_animation3d::skeleton::Skeleton;
+use acacia_animation3d::skeleton::Skeleton3D;
 use acacia_animation3d_editor::montage_authoring::MontageEdit;
 use acacia_animation3d_editor::session::{MontageEditing, PosePreviewing};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
@@ -49,15 +49,15 @@ public enum Gait
 public sealed partial class HeroBrain : AgentBrain, IAwake
 {
     public AssetRef<BehaviorGraphAsset> Behavior;
-    public AssetRef<AnimationGraphAsset> Locomotion;
-    public AssetRef<MontageAsset> StrikeMontage;
-    public AssetRef<MontageAsset> FlinchMontage;
+    public AssetRef<AnimationGraph3DAsset> Locomotion;
+    public AssetRef<Montage3DAsset> StrikeMontage;
+    public AssetRef<Montage3DAsset> FlinchMontage;
     public Gait Pace = Gait.Stroll;
 
-    private AssetHandle<AnimationGraphAsset> _locomotion;
+    private AssetHandle<AnimationGraph3DAsset> _locomotion;
     private AnimationFloat _speed;
-    private AssetHandle<MontageAsset> _strike;
-    private AssetHandle<MontageAsset> _flinch;
+    private AssetHandle<Montage3DAsset> _strike;
+    private AssetHandle<Montage3DAsset> _flinch;
     private bool _struck;
     private bool _flinched;
 
@@ -90,7 +90,7 @@ public sealed partial class HeroBrain : AgentBrain, IAwake
     [Task]
     public LayerStatus Flinch() => PlayOnce(_flinch, ref _flinched);
 
-    private LayerStatus PlayOnce(AssetHandle<MontageAsset> montage, ref bool played)
+    private LayerStatus PlayOnce(AssetHandle<Montage3DAsset> montage, ref bool played)
     {
         if (!played && montage.IsLoaded)
         {
@@ -194,13 +194,13 @@ pub(super) fn import_character(session: &mut EditorSession, project: &Path) -> C
     let clip = |index: usize| -> AssetId {
         let path = format!("{CHARACTER}#animation/{index}.acaciadata");
         let asset = at(path);
-        assert_eq!(asset.kind, AnimationClip::TYPE_NAME);
+        assert_eq!(asset.kind, AnimationClip3D::TYPE_NAME);
         asset.id.parse().unwrap()
     };
-    let [skeleton] = of_kind(Skeleton::TYPE_NAME)[..] else {
+    let [skeleton] = of_kind(Skeleton3D::TYPE_NAME)[..] else {
         panic!("one skeleton in {:#?}", shown());
     };
-    assert_eq!(of_kind(AnimationClip::TYPE_NAME).len(), CLIPS.len());
+    assert_eq!(of_kind(AnimationClip3D::TYPE_NAME).len(), CLIPS.len());
     // Its node asset is what placing the model in a world makes.
     at(format!("{CHARACTER}#node.acacia"));
     Character {

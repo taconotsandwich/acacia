@@ -1,4 +1,4 @@
-use super::{BoneTransform, Skeleton, SkeletonLod};
+use super::{BoneTransform, Skeleton3D, SkeletonLod};
 use glam::Mat4;
 
 #[derive(Debug, Clone)]
@@ -8,7 +8,7 @@ pub(super) struct BoneOutput {
     skin_from_ancestor: Mat4,
 }
 
-pub(super) fn compile_outputs(source: &Skeleton, indices: &[Option<u16>]) -> Vec<BoneOutput> {
+pub(super) fn compile_outputs(source: &Skeleton3D, indices: &[Option<u16>]) -> Vec<BoneOutput> {
     let mut outputs: Vec<BoneOutput> = Vec::with_capacity(indices.len());
     for (bone, &index) in indices.iter().enumerate() {
         let parent = source.parent_indices[bone];

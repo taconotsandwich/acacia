@@ -2,9 +2,9 @@ use std::collections::HashMap;
 
 use glam::{Mat4, Quat};
 
-use super::{BonePath, FORMAT_VERSION, RetargetError, RetargetMap, Skeleton, SkeletonSide};
+use super::{BonePath, FORMAT_VERSION, RetargetError, RetargetMap, Skeleton3D, SkeletonSide};
 
-pub(super) fn validate_skeleton(skeleton: &Skeleton, side: SkeletonSide) -> Result<(), RetargetError> {
+pub(super) fn validate_skeleton(skeleton: &Skeleton3D, side: SkeletonSide) -> Result<(), RetargetError> {
     let count = skeleton.bone_count as usize;
     let invalid = |reason: String| RetargetError::InvalidSkeleton { side, reason };
     if count == 0
@@ -51,7 +51,7 @@ thread_local! {
     pub(crate) static SIGNATURES_COMPUTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-pub(crate) fn skeleton_signature(skeleton: &Skeleton) -> u64 {
+pub(crate) fn skeleton_signature(skeleton: &Skeleton3D) -> u64 {
     #[cfg(test)]
     SIGNATURES_COMPUTED.with(|count| count.set(count.get() + 1));
     let mut bytes = b"Acacia.RetargetSkeleton\0".to_vec();
@@ -87,7 +87,7 @@ pub(super) struct SkeletonLookup {
 }
 
 impl SkeletonLookup {
-    pub fn new(skeleton: &Skeleton, side: SkeletonSide) -> Result<Self, RetargetError> {
+    pub fn new(skeleton: &Skeleton3D, side: SkeletonSide) -> Result<Self, RetargetError> {
         validate_skeleton(skeleton, side)?;
         let count = skeleton.bone_count as usize;
         let mut lookup = Self {

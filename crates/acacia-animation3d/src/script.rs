@@ -1,7 +1,7 @@
 //! Script-facing API re-exports.
 
 #[cfg(feature = "runtime")]
-pub use crate::AnimationClip;
+pub use crate::AnimationClip3D;
 #[cfg(feature = "runtime")]
 pub use crate::AnimationLodMode;
 #[cfg(feature = "runtime")]
@@ -23,9 +23,9 @@ pub use crate::ParameterLayout;
 #[cfg(feature = "runtime")]
 pub use crate::RetargetMap;
 #[cfg(feature = "runtime")]
-pub use crate::Skeleton;
+pub use crate::Skeleton3D;
 #[cfg(feature = "runtime")]
-pub use crate::Skin;
+pub use crate::Skin3D;
 #[cfg(feature = "runtime")]
 pub use crate::SlotReplacement;
 #[cfg(feature = "runtime")]
@@ -49,7 +49,7 @@ pub use crate::graph::eval::AnimationState;
 #[cfg(feature = "runtime")]
 pub use crate::graph::eval::AnimationSync;
 #[cfg(feature = "runtime")]
-pub use crate::graph::node::AnimationGraph;
+pub use crate::graph::node::AnimationGraph3D;
 #[cfg(feature = "runtime")]
 pub use crate::graph::node::ChainIKSolver;
 #[cfg(feature = "runtime")]
@@ -65,7 +65,7 @@ pub use crate::graph::parameter::AnimationTrigger;
 #[cfg(feature = "runtime")]
 pub use crate::graph::parameter::AnimationVector3;
 #[cfg(feature = "runtime")]
-pub use crate::montage::Montage;
+pub use crate::montage::Montage3D;
 #[cfg(feature = "runtime")]
 pub use crate::montage::MontageSection;
 #[cfg(feature = "runtime")]

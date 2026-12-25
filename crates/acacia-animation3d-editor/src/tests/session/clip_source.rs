@@ -282,7 +282,7 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
         let assets = studio.session.snapshot().assets;
         let asset = assets
             .iter()
-            .find(|asset| asset.kind == acacia_animation3d::Skeleton::TYPE_NAME);
+            .find(|asset| asset.kind == acacia_animation3d::Skeleton3D::TYPE_NAME);
         asset.unwrap().id.parse::<AssetId>().unwrap()
     };
     let relative = "assets/run.acaciadata";
@@ -315,7 +315,7 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
         acacia_animation3d::engine::clip_loop_mode(right.clip()),
         acacia_animation3d::engine::clip_loop_mode(left.clip())
     );
-    let events = |clip: &acacia_animation3d::AnimationClip| {
+    let events = |clip: &acacia_animation3d::AnimationClip3D| {
         format!(
             "{:?} {:?}",
             acacia_animation3d::engine::clip_tags(clip),

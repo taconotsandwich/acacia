@@ -4,7 +4,7 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Clip subtype for the AnimationOverride track. Carries the name of the
-/// <c>AnimationGraph</c> float parameter to override and the curve of values the override
+/// <c>AnimationGraph3D</c> float parameter to override and the curve of values the override
 /// drives. The pre-override value is runtime state kept by each player's
 /// <see cref="AnimationOverrideBinder"/>, not by the shared clip.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class TimelineAnimationOverrideClip : TimelineClip
     /// <summary>Sampled curve of float values; same role as <see cref="TimelineCurveClip{T}.Curve"/>.</summary>
     public Curve<float> Curve { get; }
 
-    /// <summary>Name of the <c>AnimationGraph</c> float parameter to override.</summary>
+    /// <summary>Name of the <c>AnimationGraph3D</c> float parameter to override.</summary>
     public string ParameterName { get; }
 
     /// <summary>Construct an override clip with timing, curve, and the target parameter name.</summary>

@@ -5,10 +5,10 @@ use acacia_core::{AssetId, AssetState, Entity};
 use acacia_ecs::system::param::EventWriter;
 use acacia_loader::AssetServer;
 
-use crate::clip::{AnimationClip, LoopMode};
+use crate::clip::{AnimationClip3D, LoopMode};
 use crate::components::{Animator3D, MontageAssetState};
 use crate::graph::eval::{ActiveMontageSample, SampledClipRange};
-use crate::montage::Montage;
+use crate::montage::Montage3D;
 use crate::morph::MorphWeights;
 use crate::tags::{AnimationTagEvent, AnimationTagSample};
 
@@ -16,10 +16,10 @@ pub(super) fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> 
     if montage_id == AssetId::NIL {
         return MontageAssetState::Lost;
     }
-    let handle = server.get_handle::<Montage>(montage_id).or_else(|| {
+    let handle = server.get_handle::<Montage3D>(montage_id).or_else(|| {
         server
             .has_catalog_entry(montage_id)
-            .then(|| server.load::<Montage>(montage_id))
+            .then(|| server.load::<Montage3D>(montage_id))
     });
     let Some(handle) = handle else {
         return MontageAssetState::Lost;
@@ -31,22 +31,22 @@ pub(super) fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> 
     }
 }
 
-fn resolve_animation_clip_asset(server: &AssetServer, clip_id: AssetId) -> Option<Arc<AnimationClip>> {
+fn resolve_animation_clip_asset(server: &AssetServer, clip_id: AssetId) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
-    if let Some(handle) = server.get_handle::<AnimationClip>(clip_id) {
+    if let Some(handle) = server.get_handle::<AnimationClip3D>(clip_id) {
         return handle.get();
     }
     if server.has_catalog_entry(clip_id) {
-        return server.load::<AnimationClip>(clip_id).get();
+        return server.load::<AnimationClip3D>(clip_id).get();
     }
     None
 }
 
 /// One stretch of a montage section this update covered, for its events.
 pub(super) struct SampledSection {
-    montage: Arc<Montage>,
+    montage: Arc<Montage3D>,
     section: u16,
     previous_cursor: f32,
     cursor: f32,
@@ -108,7 +108,7 @@ pub(super) fn emit_sampled_clip_tag_events(
     asset_server: Option<&AssetServer>,
     mut tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
     mut engine_events: Option<&mut acacia_events::EngineEventQueue>,
-    sampled_assets: &mut Vec<(Arc<AnimationClip>, f32, f32)>,
+    sampled_assets: &mut Vec<(Arc<AnimationClip3D>, f32, f32)>,
     sampled_sections: &mut Vec<SampledSection>,
 ) {
     sampled_assets.clear();

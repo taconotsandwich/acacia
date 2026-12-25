@@ -139,7 +139,7 @@ pub use handle_ops::{
 
 pub mod loaded;
 pub use loaded::{
-    acacia_animation_clip_duration, acacia_animation_clip_sample_rate, acacia_animation_clip_track_count,
+    acacia_animation_clip3d_duration, acacia_animation_clip3d_sample_rate, acacia_animation_clip3d_track_count,
     acacia_audio_clip_channels, acacia_audio_clip_duration, acacia_audio_clip_load_type, acacia_audio_clip_sample_rate,
     acacia_binary_asset_bytes, acacia_binary_asset_len, acacia_material_asset_base_color,
     acacia_material_asset_metallic, acacia_material_asset_roughness, acacia_material_diffusion_profile_values,

@@ -62,8 +62,8 @@ public sealed partial class Animator3D
     {
         RequireState(state, nameof(state));
         RequireFade(fade, nameof(fade));
-        AnimationGraph.RequireFinite(earlyFade, nameof(earlyFade));
-        AnimationGraph.RequireNonNegative(earlyFade, nameof(earlyFade));
+        AnimationGraph3D.RequireFinite(earlyFade, nameof(earlyFade));
+        AnimationGraph3D.RequireNonNegative(earlyFade, nameof(earlyFade));
         EnumGuards.ThrowIfUndefined(sync, nameof(sync));
         unsafe
         {
@@ -98,7 +98,7 @@ public sealed partial class Animator3D
     )
     {
         RequireState(state, nameof(state));
-        AnimationGraph.RequireFinite(normalizedTime, nameof(normalizedTime));
+        AnimationGraph3D.RequireFinite(normalizedTime, nameof(normalizedTime));
         EnumGuards.ThrowIfUndefined(events, nameof(events));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_seek_state(
@@ -129,8 +129,8 @@ public sealed partial class Animator3D
 
     private static void RequireFade(AnimationFade fade, string argumentName)
     {
-        AnimationGraph.RequireFinite(fade.Seconds, argumentName);
-        AnimationGraph.RequireNonNegative(fade.Seconds, argumentName);
+        AnimationGraph3D.RequireFinite(fade.Seconds, argumentName);
+        AnimationGraph3D.RequireNonNegative(fade.Seconds, argumentName);
         if (!fade.Curve.IsValid)
             throw new ArgumentOutOfRangeException(
                 argumentName,
@@ -153,7 +153,7 @@ public sealed partial class Animator3D
     /// <param name="owner">Who is running this montage, if anyone.</param>
     /// <param name="onOwnerExit">How the montage leaves when its owner is released.</param>
     public AnimationPlayback PlayMontage(
-        AssetHandle<MontageAsset> montage,
+        AssetHandle<Montage3DAsset> montage,
         SlotReplacement replacement,
         float speed = 1f,
         PlaybackOwner owner = default,
@@ -163,7 +163,7 @@ public sealed partial class Animator3D
         ArgumentNullException.ThrowIfNull(montage);
         EnumGuards.ThrowIfUndefined(replacement, nameof(replacement));
         EnumGuards.ThrowIfUndefined(onOwnerExit, nameof(onOwnerExit));
-        AnimationGraph.RequireFinite(speed, nameof(speed));
+        AnimationGraph3D.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
             throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
@@ -197,13 +197,13 @@ public sealed partial class Animator3D
     /// <param name="speed">Playback speed multiplier; negative plays backwards.</param>
     /// <param name="owner">Who is running this montage, if anyone.</param>
     public AnimationPlayback PlayMontage(
-        AssetHandle<MontageAsset> montage,
+        AssetHandle<Montage3DAsset> montage,
         float speed = 1f,
         PlaybackOwner owner = default
     )
     {
         ArgumentNullException.ThrowIfNull(montage);
-        AnimationGraph.RequireFinite(speed, nameof(speed));
+        AnimationGraph3D.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
             throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
@@ -381,7 +381,7 @@ public sealed partial class Animator3D
     internal void SetOwnedByName(PlaybackOwner owner, string name, float value)
     {
         RequireOwner(owner, nameof(owner));
-        AnimationGraph.RequireFinite(value, nameof(value));
+        AnimationGraph3D.RequireFinite(value, nameof(value));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
@@ -442,7 +442,7 @@ public sealed partial class Animator3D
     internal void SetOwnedByName(PlaybackOwner owner, string name, Vector3 value)
     {
         RequireOwner(owner, nameof(owner));
-        AnimationGraph.RequireFinite(value, nameof(value));
+        AnimationGraph3D.RequireFinite(value, nameof(value));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         var native = new Vec3
         {

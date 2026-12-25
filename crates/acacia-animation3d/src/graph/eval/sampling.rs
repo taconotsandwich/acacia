@@ -15,28 +15,28 @@ pub(super) fn copy_pose_slot(arena: &mut PoseArena, input: u8, out: u8) {
     dst.transforms[..len].copy_from_slice(&src.transforms[..len]);
 }
 
-pub(super) fn copy_rest_pose(skeleton: &Skeleton, arena: &mut PoseArena, out: u8) {
+pub(super) fn copy_rest_pose(skeleton: &Skeleton3D, arena: &mut PoseArena, out: u8) {
     copy_rest_pose_to_buffer(skeleton, arena.slot_mut(out));
 }
 
-pub(super) fn copy_rest_pose_to_buffer(skeleton: &Skeleton, pose: &mut PoseBuffer) {
+pub(super) fn copy_rest_pose_to_buffer(skeleton: &Skeleton3D, pose: &mut PoseBuffer) {
     let rest = &skeleton.rest_pose;
     let len = pose.transforms.len().min(rest.len());
     pose.transforms[..len].copy_from_slice(&rest[..len]);
 }
 
-pub(super) fn resolve_clip_asset(asset_server: Option<&AssetServer>, clip_id: AssetId) -> Option<Arc<AnimationClip>> {
+pub(super) fn resolve_clip_asset(asset_server: Option<&AssetServer>, clip_id: AssetId) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
     let server = asset_server?;
 
-    if let Some(handle) = server.get_handle::<AnimationClip>(clip_id) {
+    if let Some(handle) = server.get_handle::<AnimationClip3D>(clip_id) {
         return handle.get();
     }
 
     if server.has_catalog_entry(clip_id) {
-        return server.load::<AnimationClip>(clip_id).get();
+        return server.load::<AnimationClip3D>(clip_id).get();
     }
 
     None

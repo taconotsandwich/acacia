@@ -9,13 +9,13 @@ use std::time::{Duration, Instant};
 
 use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
-use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
+use acacia_animation3d::graph::node::{AnimationGraph3D, GraphNode};
 use acacia_animation3d::runtime_plugin::register_animation_loaders;
 use acacia_animation3d::skinning::SkinningData;
 use acacia_animation3d::systems::evaluation::{
     AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
 };
-use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Skeleton};
+use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Skeleton3D};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
@@ -227,9 +227,9 @@ impl PoseGraphPreview {
 /// One artifact loaded and evaluating.
 struct PoseRun {
     server: AssetServer,
-    skeleton: Arc<Skeleton>,
-    handle: Handle<AnimationGraph>,
-    graph: Arc<AnimationGraph>,
+    skeleton: Arc<Skeleton3D>,
+    handle: Handle<AnimationGraph3D>,
+    graph: Arc<AnimationGraph3D>,
     animator: Animator3D,
     pose: PoseOutput,
     skinning: SkinningData,
@@ -251,7 +251,7 @@ impl PoseRun {
         let mut server = AssetServer::new();
         register_animation_loaders(&mut server);
         mount_project_imports(&mut server, Arc::clone(&store), target.clone()).map_err(|error| error.to_string())?;
-        let handle = server.load::<AnimationGraph>(asset_id);
+        let handle = server.load::<AnimationGraph3D>(asset_id);
         settle(&server);
         report_load_failures(state, &server, &store, target);
         let graph = handle
@@ -264,7 +264,7 @@ impl PoseRun {
         if skeleton_id == AssetId::NIL {
             return Err("Set this graph's skeleton to preview it.".into());
         }
-        let skeleton = server.load::<Skeleton>(skeleton_id);
+        let skeleton = server.load::<Skeleton3D>(skeleton_id);
         settle(&server);
         report_load_failures(state, &server, &store, target);
         let skeleton = skeleton
@@ -457,7 +457,7 @@ fn settle(server: &AssetServer) {
     }
 }
 
-fn pose_frame(skeleton: &Skeleton, pose: &PoseOutput) -> Option<PosePreviewFrame> {
+fn pose_frame(skeleton: &Skeleton3D, pose: &PoseOutput) -> Option<PosePreviewFrame> {
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.local_transforms.len());
     let mut parents = Vec::with_capacity(pose.local_transforms.len());
     for (transform, parent) in pose

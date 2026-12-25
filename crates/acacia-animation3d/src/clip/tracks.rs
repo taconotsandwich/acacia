@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::BoneTrack;
-use crate::{morph::MorphTrack, pose::PoseBuffer, skeleton::Skeleton};
+use crate::{morph::MorphTrack, pose::PoseBuffer, skeleton::Skeleton3D};
 
 /// The one curve payload used by resident clips and independently loaded segments.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -26,14 +26,14 @@ impl ClipTracks {
         }
         Ok(())
     }
-    pub(crate) fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
+    pub(crate) fn sample(&self, time: f32, skeleton: &Skeleton3D, output: &mut PoseBuffer) {
         self.sample_mapped(time, skeleton, output, Some);
     }
 
     pub(crate) fn sample_mapped(
         &self,
         time: f32,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         output: &mut PoseBuffer,
         index: impl Fn(u16) -> Option<u16>,
     ) {

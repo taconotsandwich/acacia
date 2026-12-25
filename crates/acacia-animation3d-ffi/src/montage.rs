@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_animation3d::engine;
-use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError};
+use acacia_animation3d::montage::{Montage3D, MontagePlayOptions, MontageSectionError};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::PlaybackHandle;
 use acacia_ffi_abi::{ArgError, Out, utf8};
@@ -9,9 +9,9 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode, report};
 
-fn resolve_montage_asset(ffi_handle: u64) -> Option<(Arc<Montage>, acacia_core::AssetId)> {
+fn resolve_montage_asset(ffi_handle: u64) -> Option<(Arc<Montage3D>, acacia_core::AssetId)> {
     let untyped = acacia_scripting_core::assets::asset_handles().get(&ffi_handle)?;
-    let typed: acacia_loader::Handle<Montage> = untyped.value().handle().typed()?;
+    let typed: acacia_loader::Handle<Montage3D> = untyped.value().handle().typed()?;
     let id = typed.id();
     let arc = typed.get()?;
     Some((arc, id))
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
 
 fn play_montage(
     entity: FfiEntity,
-    montage: Arc<Montage>,
+    montage: Arc<Montage3D>,
     montage_id: acacia_core::AssetId,
     options: MontagePlayOptions,
     out: Out<'_, FfiPlaybackHandle>,
@@ -237,7 +237,7 @@ pub(crate) fn jump_to_section(
     let montage = montage_id.and_then(|id| {
         world
             .get_resource::<acacia_loader::AssetServer>()?
-            .get_handle::<Montage>(id)?
+            .get_handle::<Montage3D>(id)?
             .get()
     });
     let mut animator = world.get_component_mut::<Animator>(entity)?;

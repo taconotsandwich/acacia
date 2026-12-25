@@ -1,14 +1,14 @@
 use glam::{Mat4, Quat, Vec3};
 
 use crate::pose::PoseBuffer;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 /// Compute model-space transforms for all bones (parent-before-child forward pass).
-fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
+fn compute_model_transforms(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Mat4> {
     let count = skeleton.bone_count as usize;
     let mut model = Vec::with_capacity(count);
 
@@ -59,7 +59,7 @@ fn rotation_from_model_mat4(m: &Mat4) -> Quat {
 /// pose (1.0).
 #[allow(clippy::too_many_arguments)]
 pub fn solve_two_bone_ik(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &mut PoseBuffer,
     root_bone: u16,
     mid_bone: u16,
@@ -191,7 +191,7 @@ pub fn solve_two_bone_ik(
 /// axis so the interior joints bend toward it.
 #[allow(clippy::too_many_arguments)]
 pub fn solve_ccd_ik(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &mut PoseBuffer,
     chain: &[u16],
     target: Vec3,
@@ -282,7 +282,7 @@ pub fn solve_ccd_ik(
 /// meets the unchanged region with unit slope and approaches full reach without
 /// crossing it. `fraction` is validated by the graph compiler and scales with the rig.
 pub(crate) fn soften_chain_target(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &PoseBuffer,
     chain: &[u16],
     target: Vec3,
@@ -323,7 +323,7 @@ pub(crate) fn soften_chain_target(
 /// the interior joints bend toward it.
 #[allow(clippy::too_many_arguments)]
 pub fn solve_fabrik(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &mut PoseBuffer,
     chain: &[u16],
     target: Vec3,
@@ -444,7 +444,7 @@ pub fn solve_fabrik(
 /// bend toward `pole`, a model-space point projected onto the plane
 /// perpendicular to that axis like the pole of [`solve_two_bone_ik`]. The end
 /// joint lies on the axis, so its position does not move.
-fn bend_chain_toward_pole(skeleton: &Skeleton, pose: &mut PoseBuffer, chain: &[u16], pole: Vec3) {
+fn bend_chain_toward_pole(skeleton: &Skeleton3D, pose: &mut PoseBuffer, chain: &[u16], pole: Vec3) {
     let model = compute_model_transforms(skeleton, pose);
     let root = chain[0] as usize;
     let root_pos = position_from_mat4(&model[root]);

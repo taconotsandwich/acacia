@@ -49,7 +49,7 @@ impl TypedDataImporter for RetargetMapImporter {
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
         let descriptor = read_source(source)?.map;
-        let read_skeleton = |asset| -> Result<acacia_animation3d::Skeleton, AssetRegistryError> {
+        let read_skeleton = |asset| -> Result<acacia_animation3d::Skeleton3D, AssetRegistryError> {
             let bytes = ctx.read_asset_dependency(asset)?;
             acacia_animation3d::asset_codec::decode(&bytes)
                 .map_err(|error| AssetRegistryError::Import(format!("{} skeleton {asset}: {error}", ctx.source_path())))

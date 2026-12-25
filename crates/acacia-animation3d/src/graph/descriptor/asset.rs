@@ -22,12 +22,12 @@ pub fn encode_clip_graph_descriptor(skeleton_id: AssetId, clip_id: AssetId) -> V
     })
 }
 
-pub struct AnimationGraphLoader;
+pub struct AnimationGraph3DLoader;
 
-impl AssetLoader for AnimationGraphLoader {
-    type Asset = AnimationGraph;
+impl AssetLoader for AnimationGraph3DLoader {
+    type Asset = AnimationGraph3D;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationGraph, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationGraph3D, AssetError> {
         let descriptor =
             decode_animation_graph_descriptor(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         // Import-side tools compile foot placement without `physics`; only a

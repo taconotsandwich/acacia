@@ -2,11 +2,11 @@
 namespace Acacia.Engine.Animation3D;
 
 public readonly record struct AnimationClipSource(
-    AssetRef<AnimationClipAsset> Clip,
+    AssetRef<AnimationClip3DAsset> Clip,
     AssetRef<RetargetMapAsset>? RetargetMap = null
 )
 {
-    public static implicit operator AnimationClipSource(AssetRef<AnimationClipAsset> clip) => new(clip);
+    public static implicit operator AnimationClipSource(AssetRef<AnimationClip3DAsset> clip) => new(clip);
 
     internal void Validate(string parameterName)
     {

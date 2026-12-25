@@ -4,7 +4,7 @@ use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace, RetargetMap,
     RetargetMapDescriptor, RetargetMapSource, RetargetScratch, RetargetTranslation, UnmappedBonePolicy,
 };
-use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton3D};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
     ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
@@ -23,7 +23,7 @@ fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetR
     crate::test_support::execute(&RetargetMapImporter, request)
 }
 
-fn skeleton(length: f32) -> Skeleton {
+fn skeleton(length: f32) -> Skeleton3D {
     acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "joint".into()],
         vec![-1, 0],
@@ -39,7 +39,7 @@ fn skeleton(length: f32) -> Skeleton {
 }
 
 /// A single chain of `names` with unit segments up +Y.
-fn chain_skeleton(names: &[&str]) -> Skeleton {
+fn chain_skeleton(names: &[&str]) -> Skeleton3D {
     let count = names.len();
     acacia_animation3d::engine::skeleton_new(
         names.iter().map(|name| name.to_string()).collect(),
@@ -89,7 +89,7 @@ fn fixture(missing_joint: bool) -> Fixture {
 }
 
 /// Imports `descriptor` against pinned objects of `source` and `target`.
-fn fixture_with(descriptor: RetargetMapDescriptor, source: &Skeleton, target: &Skeleton) -> Fixture {
+fn fixture_with(descriptor: RetargetMapDescriptor, source: &Skeleton3D, target: &Skeleton3D) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let path = root.join("retarget.acaciadata");
@@ -252,7 +252,7 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
     }
 }
 
-fn model_position(skeleton: &Skeleton, pose: &PoseBuffer, mut bone: usize) -> glam::Vec3 {
+fn model_position(skeleton: &Skeleton3D, pose: &PoseBuffer, mut bone: usize) -> glam::Vec3 {
     let mut position = glam::Vec3::ZERO;
     loop {
         position = pose.transforms[bone].to_mat4().transform_point3(position);

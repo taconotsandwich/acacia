@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 
 use crate::components::Animator3D;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::root_motion::RootMotionMode;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 use super::evaluation_cache::AnimationEntityEvaluationScratch;
 
@@ -116,8 +116,8 @@ impl AnimationEntityEvaluationScratch {
     /// Changes a cadenced animator evaluates at once, whatever its phase.
     pub(super) fn cadence_structural_change(
         &self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
         animator: &Animator3D,
     ) -> bool {
         !self.has_evaluated

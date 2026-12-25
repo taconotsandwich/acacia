@@ -1,4 +1,4 @@
-use acacia_animation3d::clip::AnimationClip;
+use acacia_animation3d::clip::AnimationClip3D;
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::components::SkeletonRef;
@@ -245,7 +245,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             .world
             .get_resource::<acacia_loader::AssetServer>()
             .unwrap()
-            .get_handle::<AnimationClip>(clip_id)
+            .get_handle::<AnimationClip3D>(clip_id)
             .unwrap()
             .get()
             .unwrap()

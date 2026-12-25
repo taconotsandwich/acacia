@@ -19,7 +19,7 @@ fn field<const N: usize>(bytes: &[u8], offset: usize) -> Option<[u8; N]> {
     bytes.get(offset..offset.checked_add(N)?)?.try_into().ok()
 }
 
-pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph) -> Result<(), AnimationStateError> {
+pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph3D) -> Result<(), AnimationStateError> {
     require(state.version == AnimatorState::VERSION, "unsupported snapshot version")?;
     require(
         state.state.len() == graph.state_size as usize,
@@ -105,7 +105,7 @@ fn validate_montage(
     )
 }
 
-fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationStateError> {
+fn validate_blob(bytes: &[u8], graph: &AnimationGraph3D) -> Result<(), AnimationStateError> {
     let float = |offset: usize| -> Result<(), AnimationStateError> {
         let value = bytes
             .get(offset..offset.saturating_add(4))
@@ -171,7 +171,7 @@ fn pose_valid(pose: &PoseBuffer, count: Option<usize>) -> bool {
 
 pub(super) fn validate_runtime(
     runtime: &GraphRuntimeState,
-    graph: &AnimationGraph,
+    graph: &AnimationGraph3D,
     bone_count: Option<u16>,
 ) -> Result<(), AnimationStateError> {
     if let Some(bones) = &runtime.pose_bones {

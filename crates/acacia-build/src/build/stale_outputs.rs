@@ -26,7 +26,7 @@ use super::{BuildContext, BuildError};
 const NODE_ASSET_TYPE_NAME: &str = "acacia.node.nodeasset";
 /// Type name of the skin a model import writes beside its mesh. acacia-build
 /// links acacia-animation3d only with that package, so this is a literal,
-/// pinned to `Skin` by a test.
+/// pinned to `Skin3D` by a test.
 pub(super) const SKIN_TYPE_NAME: &str = "acacia.animation3d.skin";
 
 /// Whether `path` and `type_name` identify an imported UI document output.
@@ -210,7 +210,7 @@ fn decode_particle_effect(_bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeE
 #[cfg(feature = "acacia-animation3d")]
 fn decode_skin(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     Some(
-        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin>(bytes)
+        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin3D>(bytes)
             .map(drop)
             .map_err(StaleOutputDecodeError::from),
     )

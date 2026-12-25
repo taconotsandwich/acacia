@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_animation3d::Skeleton;
+use acacia_animation3d::Skeleton3D;
 use acacia_animation3d::graph::authoring::{
     AnimationGraphDescriptorKeys as Keys, ik_issues, ik_preview_limit, ik_rows, ik_skeleton, ik_solve, ik_title,
     is_ik_node,
@@ -64,7 +64,7 @@ pub struct IKPanelView {
 #[derive(Debug)]
 pub(crate) struct IKSkeleton {
     pub id: AssetId,
-    pub skeleton: Skeleton,
+    pub skeleton: Skeleton3D,
     pub pose: Arc<SkeletonPoseView>,
 }
 

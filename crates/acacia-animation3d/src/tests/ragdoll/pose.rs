@@ -1,7 +1,7 @@
 use super::*;
 
-fn skeleton() -> Skeleton {
-    Skeleton::new(
+fn skeleton() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["root".into(), "child".into(), "socket".into()],
         vec![-1, 0, 1],
         vec![
@@ -48,7 +48,7 @@ fn authored(root: u16, bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
         .with_bones(bones)
 }
 
-fn targets(mapping: &RagdollMapping, skeleton: &Skeleton, global: Mat4) -> Vec<RagdollBodyTarget> {
+fn targets(mapping: &RagdollMapping, skeleton: &Skeleton3D, global: Mat4) -> Vec<RagdollBodyTarget> {
     let mut targets = Vec::new();
     mapping
         .body_targets_into(skeleton, &skeleton.rest_pose, global, &mut Vec::new(), &mut targets)
@@ -57,7 +57,7 @@ fn targets(mapping: &RagdollMapping, skeleton: &Skeleton, global: Mat4) -> Vec<R
 }
 
 fn blend(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     targets: &[RagdollBodyTarget],
     global: Mat4,
     poses: &[(Entity, Vec3, Quat)],

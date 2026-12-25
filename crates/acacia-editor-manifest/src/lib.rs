@@ -262,7 +262,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "RootMotionDelta" => "acacia-animation3d",
         "SkeletonRef"
         | "PoseOutput"
-        | "SocketAttachment"
+        | "SocketAttachment3D"
         | "Animator3D"
         | "SkinningData"
         | "SkinRef"

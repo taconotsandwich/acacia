@@ -2,13 +2,13 @@
 //! query must encode exactly what the bake stored for the same pose and motion.
 
 use super::*;
-use crate::clip::{AnimationClipLoader, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::clip_source::ClipSamplingScratch;
 use crate::motion_matching::async_query::MotionMatchRequest;
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::features::FeatureWeights;
-use crate::skeleton::SkeletonLoader;
+use crate::skeleton::Skeleton3DLoader;
 use crate::test_assets::load;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -38,7 +38,7 @@ const STRIDE: [(Vec3, Vec3); 2] = [
 
 struct Fixture {
     skeleton_id: AssetId,
-    skeleton: Skeleton,
+    skeleton: Skeleton3D,
     server: AssetServer,
     database_id: AssetId,
     database: MotionDatabase,
@@ -53,7 +53,7 @@ struct History {
     previous_global: Mat4,
 }
 
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     let bones: [(&str, i16, Vec3); 8] = [
         ("root", -1, Vec3::ZERO),
         ("hips", 0, Vec3::Y),
@@ -64,7 +64,7 @@ fn skeleton() -> Skeleton {
         ("left_foot", 1, Vec3::new(-0.2, -1.0, 0.0)),
         ("right_foot", 1, Vec3::new(0.2, -1.0, 0.0)),
     ];
-    Skeleton::new(
+    Skeleton3D::new(
         bones.iter().map(|(name, _, _)| name.to_string()).collect(),
         bones.iter().map(|(_, parent, _)| *parent).collect(),
         bones
@@ -87,8 +87,8 @@ fn linear<T>(from: T, to: T) -> Curve<T> {
 
 /// A clip whose root travels `travel` and turns `turn` radians about +Y over
 /// its duration while each foot slides between two local positions.
-fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton_id, DURATION, 30.0);
+fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, DURATION, 30.0);
     let tracks = &mut clip.tracks.resident_mut().unwrap().bones;
     for (bone_index, (from, to)) in [LEFT_FOOT, RIGHT_FOOT].into_iter().zip(feet) {
         tracks.push(BoneTrack {
@@ -125,12 +125,12 @@ fn fixture() -> Fixture {
 
 /// A database baked from `clips`, in clip index order, for the test skeleton
 /// registered as `skeleton_id`.
-fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip>) -> Fixture {
+fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip3D>) -> Fixture {
     let skeleton = skeleton();
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(MotionDatabaseLoader);
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     load(&mut server, skeleton_id, &skeleton);
     let sources: Vec<AnimationClipSource> = clips
         .into_iter()
@@ -170,7 +170,7 @@ fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationCli
 }
 
 impl Fixture {
-    fn context<'a>(&'a self, skeleton: &'a Skeleton, global: Mat4) -> EvalContext<'a> {
+    fn context<'a>(&'a self, skeleton: &'a Skeleton3D, global: Mat4) -> EvalContext<'a> {
         EvalContext {
             sampling: ClipSamplingContext::new(self.skeleton_id, Default::default()),
             delta_time: 1.0 / SAMPLE_RATE,

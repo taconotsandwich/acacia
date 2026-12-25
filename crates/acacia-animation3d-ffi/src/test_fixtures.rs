@@ -11,7 +11,7 @@ use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationCl
 use acacia_animation3d::clip::LoopMode;
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::engine as anim3d_engine;
-use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_animation3d::skinning::SkinningData;
 use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
@@ -229,7 +229,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
     })
 }
 
-/// Load a graph from the bytes a managed `AnimationGraphAsset` writes, and write
+/// Load a graph from the bytes a managed `AnimationGraph3DAsset` writes, and write
 /// its id to `out_id`.
 ///
 /// # Safety
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_graph(bytes: *const u8, len:
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller guarantees the graph's bytes.
         match unsafe { slice(bytes, len) } {
-            Ok(bytes) => load_asset::<AnimationGraph>("acaciadata", bytes, out_id),
+            Ok(bytes) => load_asset::<AnimationGraph3D>("acaciadata", bytes, out_id),
             Err(err) => {
                 report("bytes", err);
                 false

@@ -32,7 +32,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
 | `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
-| `animation`, `animation_inspector`, `graph_live` | `AnimationGraph` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (`editor-assets/animation-inspector.html`, compiled by `build.rs`); `GraphLiveAdapter` in `GRAPH_LIVE_ADAPTERS` (`graph`) |
+| `animation`, `animation_inspector`, `graph_live` | `AnimationGraph3D` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (`editor-assets/animation-inspector.html`, compiled by `build.rs`); `GraphLiveAdapter` in `GRAPH_LIVE_ADAPTERS` (`graph`) |
 | `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
 
 ## Key types
@@ -114,7 +114,7 @@ Package: `acacia-animation3d`. Zone: tooling.
   and the `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS`, over
   `acacia-graph-editor` and `graph-authoring`.
 - `animation2d`: the sprite clip preview and the shell's Animation panel.
-- `shell`: the editor shell panels, and with `graph` the `AnimationGraph`
+- `shell`: the editor shell panels, and with `graph` the `AnimationGraph3D`
   schema and `AnimationInspector` window (reusing `inspector_lines` from
   `acacia-graph-editor`); turned on by `acacia-editor-app`.
 - `world-view`: the World View stage and hydration; `rendering3d` adds

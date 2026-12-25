@@ -5,12 +5,12 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 use acacia_loader::AssetServer;
 
-use crate::components::{Animator3D, SocketAttachment};
+use crate::components::{Animator3D, SocketAttachment3D};
 use crate::graph::eval::PhysicsWorld3D;
 use crate::lod_mode::AnimationLodMode;
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 use crate::tags::AnimationTagEvent;
 use crate::update_mode::AnimationUpdateMode;
 
@@ -40,7 +40,7 @@ use super::socket_attachments::global_transform_to_mat4;
 pub(crate) fn animation_evaluate<const FIXED: bool>(
     (mut query, sockets): (
         Query<AnimationEvaluateItem<'_>, Active>,
-        Query<&SocketAttachment, Active>,
+        Query<&SocketAttachment3D, Active>,
     ),
     time: Res<Time>,
     fixed: Option<Res<FixedTimestep>>,
@@ -91,13 +91,13 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
         }
         let skeleton_id = skeleton_ref.skeleton.id();
         if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
-            match server.get_handle::<Skeleton>(skeleton_id) {
+            match server.get_handle::<Skeleton3D>(skeleton_id) {
                 Some(handle) => {
                     skeleton_ref.skeleton = handle;
                 }
                 _ => {
                     if skeleton_ref.skeleton.state() == AssetState::NotLoaded && server.has_catalog_entry(skeleton_id) {
-                        skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
+                        skeleton_ref.skeleton = server.load::<Skeleton3D>(skeleton_id);
                     }
                 }
             }
@@ -118,7 +118,7 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             clear_root_motion(root_motion.as_mut());
             continue;
         };
-        let skeleton: &Skeleton = &skeleton_arc;
+        let skeleton: &Skeleton3D = &skeleton_arc;
         if scratch.skeleton_identity != std::ptr::from_ref(skeleton).addr() {
             scratch.pose_history.clear();
         }

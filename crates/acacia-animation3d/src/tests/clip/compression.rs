@@ -8,8 +8,8 @@ use crate::clip::acl_curve::{AclCurveValue, CurveCompressionError};
 use crate::morph::scoped_morph_target_name;
 use crate::{ClipCompressionSettings, ClipSamplingScratch, LoadedClipSource, MorphTrack};
 
-fn source_clip() -> AnimationClip {
-    let mut clip = AnimationClip::new(AssetId::new(), 127.0 / 30.0, 30.0);
+fn source_clip() -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(AssetId::new(), 127.0 / 30.0, 30.0);
     let translations = Curve::new(
         (0..128)
             .map(|i| {
@@ -70,7 +70,7 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
     let bytes = crate::asset_codec::encode(&packed).unwrap();
     assert!(bytes.len() < raw_bytes.len());
     let mut context = LoadContext::new(AssetId::new());
-    let loaded = AnimationClipLoader.load(&bytes, &mut context).unwrap();
+    let loaded = AnimationClip3DLoader.load(&bytes, &mut context).unwrap();
     assert!(acacia_curve::engine::curve_is_compressed(
         &loaded.tracks.resident().unwrap().bones[0].translations
     ));

@@ -13,7 +13,7 @@ mod support;
 use acacia_curve::{CurveInterpolation, CurveKey};
 use std::collections::HashMap;
 
-use acacia_animation3d::Skin;
+use acacia_animation3d::Skin3D;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::{AssetId, NodePose3D, TextureColorSpace};
@@ -489,7 +489,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
         .find(|output| output.subasset.as_deref() == Some("skin/0.acaciadata"))
         .expect("skin output");
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
-    let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+    let skin: Skin3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
 
     let influences = acacia_animation3d::engine::skin_influences(&skin);
     assert_eq!(influences.vertex_count(), 1);
@@ -530,7 +530,7 @@ fn skin_influences_keep_only_weighted_joints_of_each_vertex() {
         .find(|output| output.subasset.as_deref() == Some("skin/0.acaciadata"))
         .expect("skin output");
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
-    let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+    let skin: Skin3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
 
     let influences = acacia_animation3d::engine::skin_influences(&skin);
     assert_eq!(influences.vertex_count(), 3);

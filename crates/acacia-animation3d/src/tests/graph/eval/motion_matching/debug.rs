@@ -243,7 +243,7 @@ fn consumed_results_record_whether_the_node_accepted_them() {
 
 /// Channel 3 showing an asynchronous MotionMatch node over `database` in state
 /// "m" and the rest pose in "r".
-fn leaving(database: AssetId) -> AnimationGraph {
+fn leaving(database: AssetId) -> AnimationGraph3D {
     let id = AnimationNodeId;
     let state = |name: &str, pose| AnimationStateDescriptor {
         name: name.into(),

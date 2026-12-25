@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::{AnimationClip, ClipCompressionSettings};
+use acacia_animation3d::{AnimationClip3D, ClipCompressionSettings};
 use acacia_curve::{CurveInterpolation, CurveKey};
 
 #[test]
@@ -17,7 +17,7 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
         let outputs = by_subasset(&emitted.result);
         let clip = outputs["animation/0.acaciadata"];
         let bytes = std::fs::read(&clip.output_path).unwrap();
-        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         (clip, bytes.len())
     };
     let settings = no_lod_settings();
@@ -90,7 +90,7 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
     let emitted = emit(&doc, &settings);
     let outputs = by_subasset(&emitted.result);
     let bytes = std::fs::read(&outputs["animation/1.acaciadata"].output_path).unwrap();
-    let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+    let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
     assert!(!acacia_curve::engine::curve_is_compressed(
         &acacia_animation3d::engine::clip_tracks(&clip)
             .resident()
@@ -172,7 +172,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
     let compressed_translations = |doc: &ModelDocument| {
         let emitted = emit(doc, &settings);
         let bytes = std::fs::read(&by_subasset(&emitted.result)["animation/0.acaciadata"].output_path).unwrap();
-        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         let bone_names = &doc.skeleton.as_ref().unwrap().bone_names;
         acacia_animation3d::engine::clip_tracks(&clip)
             .resident()
@@ -215,7 +215,7 @@ fn every_model_clip_emits_its_own_lazy_segment_outputs() {
     for clip_number in 0..2 {
         let output = outputs[&format!("animation/{clip_number}.acaciadata")];
         let bytes = std::fs::read(&output.output_path).unwrap();
-        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         let acacia_animation3d::ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip)
         else {
             panic!("segmented")

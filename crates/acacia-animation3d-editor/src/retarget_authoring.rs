@@ -2,7 +2,7 @@ pub use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetGoal, RetargetGoalSpace,
     RetargetMap, RetargetMapDescriptor, RetargetMapSource, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
 };
-pub use acacia_animation3d::{AnimationClip, Skeleton};
+pub use acacia_animation3d::{AnimationClip3D, Skeleton3D};
 use acacia_core::AssetId;
 use glam::Quat;
 use toml_edit::{DocumentMut, Item, Table, Value};
@@ -93,7 +93,7 @@ impl RetargetMapDocument {
         &self.bytes
     }
 
-    pub fn validate(&self, source: &Skeleton, target: &Skeleton) -> Result<RetargetMap, RetargetAuthoringError> {
+    pub fn validate(&self, source: &Skeleton3D, target: &Skeleton3D) -> Result<RetargetMap, RetargetAuthoringError> {
         Ok(self.source.map.compile(source, target)?)
     }
 

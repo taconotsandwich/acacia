@@ -5,12 +5,12 @@ use acacia_loader::AssetServer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::motion_matching::database::MotionDatabase;
 use crate::pose::PoseBuffer;
 use crate::retarget::{RetargetError, RetargetMap, RetargetScratch};
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::{Skeleton, SkeletonLod};
+use crate::skeleton::{Skeleton3D, SkeletonLod};
 
 mod context;
 mod held;
@@ -65,11 +65,11 @@ impl AnimationClipSource {
         target_id: AssetId,
     ) -> Result<LoadedClipSource<'a>, ClipSampleError> {
         self.validate()?;
-        let clip = resolve_asset::<AnimationClip>(server, self.clip_id)?;
+        let clip = resolve_asset::<AnimationClip3D>(server, self.clip_id)?;
         let retarget = if let Some(id) = self.retarget_map {
             let map = resolve_asset::<RetargetMap>(server, id)?;
             validate_clip_identity(&clip, target_id, Some(&map))?;
-            let source = resolve_asset::<Skeleton>(server, map.source_skeleton())?;
+            let source = resolve_asset::<Skeleton3D>(server, map.source_skeleton())?;
             Some((map, source))
         } else {
             None
@@ -87,9 +87,9 @@ impl AnimationClipSource {
 
 /// Loaded assets used by both graph sampling and motion-database generation.
 pub struct LoadedClipSource<'a> {
-    pub clip: Arc<AnimationClip>,
+    pub clip: Arc<AnimationClip3D>,
     server: Option<&'a AssetServer>,
-    retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
+    retarget: Option<(Arc<RetargetMap>, Arc<Skeleton3D>)>,
 }
 
 #[derive(Default)]
@@ -102,14 +102,14 @@ pub struct ClipSamplingScratch {
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
     /// Whether each map binds its source to a target skeleton.
-    bindings: IdentityCache<BindingKey<Skeleton>, Result<(), RetargetError>>,
+    bindings: IdentityCache<BindingKey<Skeleton3D>, Result<(), RetargetError>>,
     /// Each map projected onto the bones a target LOD retains.
     lod_bindings: IdentityCache<BindingKey<SkeletonLod>, Result<lod::RetargetLodBinding, RetargetError>>,
     /// Whether each motion database was baked for a full target skeleton.
-    motion_schemas: IdentityCache<(Arc<MotionDatabase>, Arc<Skeleton>), bool>,
+    motion_schemas: IdentityCache<(Arc<MotionDatabase>, Arc<Skeleton3D>), bool>,
 }
 
-type BindingKey<T> = (Arc<RetargetMap>, Arc<Skeleton>, Arc<T>);
+type BindingKey<T> = (Arc<RetargetMap>, Arc<Skeleton3D>, Arc<T>);
 
 /// Results computed once per identity of immutable assets. Entries hold the
 /// `Arc`s they are keyed on, so a reloaded asset cannot reuse a cached
@@ -147,7 +147,7 @@ impl<T, V> IdentityCache<BindingKey<T>, V> {
     fn binding(
         &mut self,
         map: &Arc<RetargetMap>,
-        source: &Arc<Skeleton>,
+        source: &Arc<Skeleton3D>,
         target: &Arc<T>,
         compute: impl FnOnce() -> V,
     ) -> &V {
@@ -164,9 +164,9 @@ impl LoadedClipSource<'_> {
     /// Bind already loaded assets, including editor drafts, through the same
     /// skeleton-identity checks as an asset-server-resolved clip source.
     pub fn from_assets(
-        clip: Arc<AnimationClip>,
+        clip: Arc<AnimationClip3D>,
         target_id: AssetId,
-        retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
+        retarget: Option<(Arc<RetargetMap>, Arc<Skeleton3D>)>,
     ) -> Result<Self, ClipSampleError> {
         clip.validate_tracks()?;
         validate_clip_identity(&clip, target_id, retarget.as_ref().map(|(map, _)| map.as_ref()))?;
@@ -190,7 +190,7 @@ impl LoadedClipSource<'_> {
     /// map, source and target identity in `scratch`, not on every sample.
     pub fn sample(
         &self,
-        target: &Arc<Skeleton>,
+        target: &Arc<Skeleton3D>,
         time: f32,
         output: &mut PoseBuffer,
         scratch: &mut ClipSamplingScratch,
@@ -244,7 +244,7 @@ impl LoadedClipSource<'_> {
 }
 
 fn validate_clip_identity(
-    clip: &AnimationClip,
+    clip: &AnimationClip3D,
     target_id: AssetId,
     map: Option<&RetargetMap>,
 ) -> Result<(), ClipSampleError> {

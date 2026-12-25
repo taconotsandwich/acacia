@@ -10,7 +10,7 @@ use crate::morph::MorphWeights;
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::ragdoll::{RagdollControl, RagdollMapping};
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
 
 use super::evaluation_cache::{AnimationEntityEvaluationScratch, AnimationEvaluationCache};
@@ -262,7 +262,7 @@ impl AnimationSnapshot {
         Ok(())
     }
 
-    fn validate(&self, skeleton: &Skeleton) -> Result<(), AnimationStateError> {
+    fn validate(&self, skeleton: &Skeleton3D) -> Result<(), AnimationStateError> {
         let count = skeleton.bone_count as usize;
         let valid_pose = |pose: &[BoneTransform]| pose.len() == count && pose.iter().all(valid_bone);
         if self.version != ANIMATION_SNAPSHOT_VERSION

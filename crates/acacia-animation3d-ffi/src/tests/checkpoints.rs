@@ -3,7 +3,9 @@ use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::engine::checkpoints::{capture_pending, restore_pending};
 use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::systems::AnimationSnapshot;
-use acacia_animation3d::{AnimationRuntimePlugin, Animator3D, BoneTransform, ParameterLayout, Skeleton, SkinningData};
+use acacia_animation3d::{
+    AnimationRuntimePlugin, Animator3D, BoneTransform, ParameterLayout, Skeleton3D, SkinningData,
+};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
@@ -15,7 +17,7 @@ fn script<R>(world: &mut World, call: impl FnOnce() -> R) -> R {
     enter_world(world, |_| call()).expect("no world is bound")
 }
 
-fn scene() -> (App, Entity, Handle<Skeleton>) {
+fn scene() -> (App, Entity, Handle<Skeleton3D>) {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(AnimationRuntimePlugin);

@@ -7,7 +7,7 @@ use acacia_render3d::{LodIndex, VisibilityBitset3D};
 
 /// A scene whose renderer output the tests write by hand, and a loaded graph
 /// for animators of the `skeleton()` asset it returns.
-fn view_scene() -> (Scene, Handle<AnimationGraph>, AssetId) {
+fn view_scene() -> (Scene, Handle<AnimationGraph3D>, AssetId) {
     let skeleton = skeleton();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));

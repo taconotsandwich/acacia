@@ -1,10 +1,10 @@
 use super::GraphRuntimeState;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 impl GraphRuntimeState {
     /// Reindex pose history by stable skeleton bone identity. Playback cursors,
     /// transition timers, root deltas and procedural state offsets do not change.
-    pub(crate) fn set_pose_layout(&mut self, bones: &[u16], skeleton: &Skeleton) {
+    pub(crate) fn set_pose_layout(&mut self, bones: &[u16], skeleton: &Skeleton3D) {
         if self.pose_bones.as_deref() == Some(bones) {
             return;
         }

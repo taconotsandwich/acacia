@@ -11,7 +11,7 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {
@@ -92,7 +92,7 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -165,7 +165,7 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_holds_cursor_and_uses
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -238,7 +238,7 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -314,7 +314,7 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -385,7 +385,7 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -453,7 +453,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_holds_cursor_and_uses
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {
@@ -523,7 +523,7 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {

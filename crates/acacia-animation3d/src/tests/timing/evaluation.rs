@@ -2,7 +2,7 @@ use super::*;
 use crate::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, encode_animation_graph_descriptor,
 };
-use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
 use acacia_core::playback::PlaybackResult;
 use acacia_curve::Ease;
 use acacia_ecs::hierarchy::Parent;
@@ -23,7 +23,7 @@ fn simple_clip_descriptor(skeleton_id: AssetId, clip_id: AssetId) -> AnimationGr
     }
 }
 
-fn compile_clip_graph(skeleton_id: AssetId, clip_id: AssetId) -> AnimationGraph {
+fn compile_clip_graph(skeleton_id: AssetId, clip_id: AssetId) -> AnimationGraph3D {
     crate::graph::descriptor::compile_descriptor(&simple_clip_descriptor(skeleton_id, clip_id)).expect("compile graph")
 }
 
@@ -144,7 +144,7 @@ fn graph_asset_resolution_adopts_loaded_autoloads_catalog_and_skips_uncatalogued
     let adopted_bytes = encode_animation_graph_descriptor(&simple_clip_descriptor(ids.skeleton, ids.clip));
     let adopted_handle = {
         let server = app.world.resource_mut::<AssetServer>();
-        let handle = server.load_from_bytes::<AnimationGraph>(adopted_graph_id, &adopted_bytes);
+        let handle = server.load_from_bytes::<AnimationGraph3D>(adopted_graph_id, &adopted_bytes);
         server.process_dependencies();
         handle
     };
@@ -163,7 +163,7 @@ fn graph_asset_resolution_adopts_loaded_autoloads_catalog_and_skips_uncatalogued
             &[(
                 "project://assets/graphs/autoload.acaciadata",
                 autoload_graph_id,
-                AnimationGraph::TYPE_NAME,
+                AnimationGraph3D::TYPE_NAME,
             )],
         );
         let mut provider = MemoryProvider::new();
@@ -200,13 +200,13 @@ fn graph_asset_resolution_adopts_loaded_autoloads_catalog_and_skips_uncatalogued
     assert!(
         app.world
             .resource::<AssetServer>()
-            .get_handle::<AnimationGraph>(missing_graph_id)
+            .get_handle::<AnimationGraph3D>(missing_graph_id)
             .is_none()
     );
     assert!(
         app.world
             .resource::<AssetServer>()
-            .get_handle::<AnimationGraph>(autoload_graph_id)
+            .get_handle::<AnimationGraph3D>(autoload_graph_id)
             .is_some()
     );
 
@@ -244,7 +244,7 @@ fn skeleton_asset_resolution_autoloads_catalog_and_skips_uncatalogued() {
             &[(
                 "project://assets/skeletons/autoload.acaciadata",
                 autoload_skeleton_id,
-                Skeleton::TYPE_NAME,
+                Skeleton3D::TYPE_NAME,
             )],
         );
         let mut provider = MemoryProvider::new();
@@ -285,13 +285,13 @@ fn skeleton_asset_resolution_autoloads_catalog_and_skips_uncatalogued() {
     assert!(
         app.world
             .resource::<AssetServer>()
-            .get_handle::<Skeleton>(missing_skeleton_id)
+            .get_handle::<Skeleton3D>(missing_skeleton_id)
             .is_none()
     );
     assert!(
         app.world
             .resource::<AssetServer>()
-            .get_handle::<Skeleton>(autoload_skeleton_id)
+            .get_handle::<Skeleton3D>(autoload_skeleton_id)
             .is_some()
     );
 
@@ -307,7 +307,7 @@ fn skeleton_asset_resolution_autoloads_catalog_and_skips_uncatalogued() {
 fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![
             GraphNode::RestPose { out: 0 },
@@ -336,7 +336,7 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
         duration: 0.0,
         curve: Ease::Linear,
     };
-    let montage = Montage {
+    let montage = Montage3D {
         slot: "upper".into(),
         sections: vec![MontageSection {
             name: "only".into(),
@@ -357,10 +357,10 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
     let montage_bytes = crate::asset_codec::encode(&montage).expect("encode montage");
     let loading_handle = {
         let server = app.world.resource_mut::<AssetServer>();
-        let failed = server.load_from_bytes::<Montage>(failed_montage_id, b"corrupt");
+        let failed = server.load_from_bytes::<Montage3D>(failed_montage_id, b"corrupt");
         assert_eq!(failed.state(), AssetState::Failed);
 
-        let handle = server.load_from_bytes::<Montage>(loading_montage_id, &montage_bytes);
+        let handle = server.load_from_bytes::<Montage3D>(loading_montage_id, &montage_bytes);
         assert_eq!(handle.state(), AssetState::Loading);
         handle
     };

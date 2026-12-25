@@ -1,7 +1,7 @@
 use super::*;
 use acacia_animation3d_editor::{
     motion_database_authoring::{MotionDatabaseDocument, MotionDatabaseEditorSnapshot},
-    retarget_authoring::{AnimationClip, RetargetMap, Skeleton},
+    retarget_authoring::{AnimationClip3D, RetargetMap, Skeleton3D},
     session::RetargetEditing,
 };
 use acacia_core::{Asset, AssetId, Entity};
@@ -246,8 +246,8 @@ fn a_database_is_authored_in_the_panel_and_saved_only_by_apply() {
     let mut panel = Panel::new();
     panel.create("Walks");
     let source = panel.source();
-    let rig_skeleton = panel.asset(Skeleton::TYPE_NAME, "rig.gltf");
-    let rig_clip = panel.asset(AnimationClip::TYPE_NAME, "rig.gltf");
+    let rig_skeleton = panel.asset(Skeleton3D::TYPE_NAME, "rig.gltf");
+    let rig_clip = panel.asset(AnimationClip3D::TYPE_NAME, "rig.gltf");
     assert!(panel.text("motion-database-name").ends_with("Walks.acaciadata"));
     assert!(panel.text("motion-database-skeleton").contains("rig.gltf"));
     assert!(panel.row_text(CLIPS, "0", "motion-database-clip").contains("rig.gltf"));
@@ -356,9 +356,9 @@ fn a_problem_shows_where_it_belongs_and_keeps_apply_from_saving() {
 #[test]
 fn a_clip_for_another_rig_asks_for_a_map_in_its_row() {
     let mut panel = Panel::new();
-    let rig_skeleton = panel.asset(Skeleton::TYPE_NAME, "rig.gltf");
-    let other_skeleton = panel.asset(Skeleton::TYPE_NAME, "second.gltf");
-    let other_clip = panel.asset(AnimationClip::TYPE_NAME, "second.gltf");
+    let rig_skeleton = panel.asset(Skeleton3D::TYPE_NAME, "rig.gltf");
+    let other_skeleton = panel.asset(Skeleton3D::TYPE_NAME, "second.gltf");
+    let other_clip = panel.asset(AnimationClip3D::TYPE_NAME, "second.gltf");
     let closed = panel
         .thread
         .handle()
@@ -398,7 +398,7 @@ fn a_clip_for_another_rig_asks_for_a_map_in_its_row() {
     assert_eq!(panel.row_text(CLIPS, "1", "motion-database-map"), "No retarget map");
 
     panel.press_row(CLIPS, "1", "motion-database-clip");
-    panel.choose(&panel.asset(AnimationClip::TYPE_NAME, "rig.gltf").to_string());
+    panel.choose(&panel.asset(AnimationClip3D::TYPE_NAME, "rig.gltf").to_string());
     assert_eq!(panel.view().diagnostics, Vec::new());
 
     panel.press_row(CLIPS, "1", "motion-database-clip-remove");
@@ -409,7 +409,7 @@ fn a_clip_for_another_rig_asks_for_a_map_in_its_row() {
 fn the_skeleton_field_lists_skeletons_and_says_what_a_change_leaves_behind() {
     let mut panel = Panel::new();
     panel.create("Walks");
-    let other = panel.asset(Skeleton::TYPE_NAME, "second.gltf");
+    let other = panel.asset(Skeleton3D::TYPE_NAME, "second.gltf");
 
     panel.press("motion-database-skeleton");
     panel.choose(&other.to_string());

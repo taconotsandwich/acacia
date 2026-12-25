@@ -3,8 +3,8 @@ use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::skeleton::BoneTransform;
 use glam::Quat;
 
-fn chain(bones: u16) -> Skeleton {
-    Skeleton::new(
+fn chain(bones: u16) -> Skeleton3D {
+    Skeleton3D::new(
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
         (0..bones as i16).map(|bone| bone - 1).collect(),
         vec![BoneTransform::IDENTITY; bones as usize],
@@ -12,7 +12,7 @@ fn chain(bones: u16) -> Skeleton {
     )
 }
 
-fn schema(skeleton: &Skeleton, bones: Vec<u16>, times: Vec<f32>) -> Result<MotionFeatureSchema, &'static str> {
+fn schema(skeleton: &Skeleton3D, bones: Vec<u16>, times: Vec<f32>) -> Result<MotionFeatureSchema, &'static str> {
     MotionFeatureSchema::new(AssetId::new(), skeleton, bones, times, FeatureWeights::default())
 }
 

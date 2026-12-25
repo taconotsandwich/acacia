@@ -2,8 +2,8 @@ use super::scene::{Scene, loaded_graph};
 use super::*;
 use crate::ragdoll::{RagdollBoneBinding, RagdollMapping};
 
-fn socket(skeleton_entity: Entity, bone_index: u16) -> SocketAttachment {
-    SocketAttachment {
+fn socket(skeleton_entity: Entity, bone_index: u16) -> SocketAttachment3D {
+    SocketAttachment3D {
         skeleton_entity,
         bone_index,
         local_offset: BoneTransform::IDENTITY,
@@ -43,7 +43,7 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
         assert!(Arc::ptr_eq(&scene.binding(entity), &scene.binding(plain)));
     }
     assert_eq!(scene.bindings(), 3);
-    assert!(scene.app.world.remove_component::<SocketAttachment>(attachment));
+    assert!(scene.app.world.remove_component::<SocketAttachment3D>(attachment));
     scene.run();
     assert!(Arc::ptr_eq(&scene.binding(socketed), &scene.binding(plain)));
     assert_eq!(scene.bindings(), 2);

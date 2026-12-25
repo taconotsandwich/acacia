@@ -28,7 +28,7 @@ pub struct DiffusionProfileInfo {
     pub values: [f32; 10],
 }
 
-pub struct AnimationClipInfo {
+pub struct AnimationClip3DInfo {
     pub duration: f32,
     pub sample_rate: f32,
     pub track_count: usize,

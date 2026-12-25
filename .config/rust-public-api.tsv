@@ -68,15 +68,15 @@ acacia-animation3d	Acacia.Engine	field	RagdollState	weight		script
 acacia-animation3d	Acacia.Engine	method	AnimationBool	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationCheckpoint	is_ready	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	AnimationCheckpoint	request_restore	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	duration	self	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	sample_rate	self	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	track_count	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationClip3D	duration	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationClip3D	sample_rate	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationClip3D	track_count	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationFloat	name	self	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	bool	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	float	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	int	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	trigger	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	vector3	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph3D	bool	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph3D	float	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph3D	int	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph3D	trigger	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph3D	vector3	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	AnimationInt	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationTrigger	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationVector3	name	self	script
@@ -131,10 +131,10 @@ acacia-animation3d	Acacia.Engine	method	BoneMask	new	assoc	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	weights	self	script
 acacia-animation3d	Acacia.Engine	struct	AnimationBool			script
 acacia-animation3d	Acacia.Engine	struct	AnimationCheckpoint			script
-acacia-animation3d	Acacia.Engine	struct	AnimationClip			script
+acacia-animation3d	Acacia.Engine	struct	AnimationClip3D			script
 acacia-animation3d	Acacia.Engine	struct	AnimationFade		pub_fields=seconds,curve	script
 acacia-animation3d	Acacia.Engine	struct	AnimationFloat			script
-acacia-animation3d	Acacia.Engine	struct	AnimationGraph			script
+acacia-animation3d	Acacia.Engine	struct	AnimationGraph3D			script
 acacia-animation3d	Acacia.Engine	struct	AnimationInt			script
 acacia-animation3d	Acacia.Engine	struct	AnimationNodeId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationParameterId			script
@@ -149,15 +149,15 @@ acacia-animation3d	Acacia.Engine	struct	Animator3D			script
 acacia-animation3d	Acacia.Engine	struct	BoneIndex		pub_fields=value	script
 acacia-animation3d	Acacia.Engine	struct	BoneMask			script
 acacia-animation3d	Acacia.Engine	struct	MirrorMapping			script
-acacia-animation3d	Acacia.Engine	struct	Montage			script
+acacia-animation3d	Acacia.Engine	struct	Montage3D			script
 acacia-animation3d	Acacia.Engine	struct	MontageSection			script
 acacia-animation3d	Acacia.Engine	struct	MorphTargetData			script
 acacia-animation3d	Acacia.Engine	struct	MotionDatabase			script
 acacia-animation3d	Acacia.Engine	struct	ParameterLayout			script
 acacia-animation3d	Acacia.Engine	struct	RagdollState		pub_fields=phase,weight,owns_root_motion	script
 acacia-animation3d	Acacia.Engine	struct	RetargetMap			script
-acacia-animation3d	Acacia.Engine	struct	Skeleton			script
-acacia-animation3d	Acacia.Engine	struct	Skin			script
+acacia-animation3d	Acacia.Engine	struct	Skeleton3D			script
+acacia-animation3d	Acacia.Engine	struct	Skin3D			script
 acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	CaptureRejected	data	script
 acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	MissingAnimator	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	NoCheckpointStore	unit	script

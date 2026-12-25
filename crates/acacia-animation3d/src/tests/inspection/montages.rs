@@ -4,8 +4,8 @@
 use super::*;
 use acacia_curve::Ease;
 
-fn montage(clip: AssetId) -> Montage {
-    Montage {
+fn montage(clip: AssetId) -> Montage3D {
+    Montage3D {
         slot: SLOT.to_string(),
         sections: vec![MontageSection {
             name: "Only".to_string(),
@@ -31,7 +31,7 @@ fn montage(clip: AssetId) -> Montage {
     }
 }
 
-fn load(scene: &mut Scene) -> (AssetId, Montage) {
+fn load(scene: &mut Scene) -> (AssetId, Montage3D) {
     let (id, montage) = (AssetId::new(), montage(scene.fall));
     crate::test_assets::load(&mut scene.app.world.resource_mut::<AssetServer>(), id, &montage);
     (id, montage)

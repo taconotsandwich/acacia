@@ -4,7 +4,7 @@ fn test_evaluate_single_entity_writes_root_motion_delta() {
     let clip_id = AssetId::new();
     let clip = make_root_motion_clip(AssetId::NIL, 4.0);
     let server = server_with_clips(&[(clip_id, clip)]);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -56,7 +56,7 @@ fn test_evaluate_single_entity_writes_full_loop_root_motion_delta() {
     let mut clip = make_root_motion_clip(AssetId::NIL, 1.0);
     clip.loop_mode = LoopMode::Loop;
     let server = server_with_clips(&[(clip_id, clip)]);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -110,7 +110,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {
@@ -177,7 +177,7 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -245,7 +245,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
 
     let mut layout = ParameterLayout::default();
     layout.int_names.insert("choice".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -358,7 +358,7 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
-    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<SocketAttachment3D>("SocketAttachment3D");
 
     let parent = world.spawn();
     world.add_component(

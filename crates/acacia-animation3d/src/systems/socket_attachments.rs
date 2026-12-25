@@ -11,7 +11,7 @@ use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use glam::Mat4;
 
 #[cfg(feature = "runtime-render")]
-use crate::components::SocketAttachment;
+use crate::components::SocketAttachment3D;
 #[cfg(feature = "runtime-render")]
 use crate::skinning::compute_model_space_bone;
 #[cfg(feature = "runtime-render")]
@@ -30,7 +30,7 @@ use super::evaluation::{
 
 /// Update socket attachment transforms from skeleton bone poses.
 ///
-/// For each entity with a [`SocketAttachment`], compute the model-space
+/// For each entity with a [`SocketAttachment3D`], compute the model-space
 /// transform of the referenced bone and apply the local offset to produce
 /// the entity's world-space transform.
 ///
@@ -40,7 +40,7 @@ use super::evaluation::{
 /// attached to a socket, no source is collected and none is kept.
 #[cfg(feature = "runtime-render")]
 pub(crate) fn collect_socket_attachment_sources(
-    sockets: Query<&SocketAttachment, Active>,
+    sockets: Query<&SocketAttachment3D, Active>,
     transforms: Query<SocketTransformItem<'_>, Active>,
     skeletons: Query<SocketSourceItem<'_>, Active>,
     mut cache: ResMut<SocketAttachmentCache>,
@@ -167,7 +167,7 @@ fn entity_global_transform_for_socket_sources(
 
 #[cfg(feature = "runtime-render")]
 fn compute_socket_global_from_snapshots(
-    socket: &SocketAttachment,
+    socket: &SocketAttachment3D,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
     sources: &HashMap<Entity, SocketSourceSnapshot>,
     computed: &mut HashMap<Entity, WorldTransform3D>,
@@ -190,7 +190,7 @@ fn compute_socket_global_from_snapshots(
 #[cfg(feature = "runtime-render")]
 fn compute_socket_global_transform(
     source: &SocketAttachmentSource,
-    socket: &SocketAttachment,
+    socket: &SocketAttachment3D,
 ) -> Option<WorldTransform3D> {
     if socket.bone_index as usize >= source.skeleton.bone_count as usize {
         return None;

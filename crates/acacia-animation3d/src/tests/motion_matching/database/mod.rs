@@ -1,12 +1,12 @@
 use super::*;
 use crate::motion_matching::features::FeatureWeights;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_core::AssetState;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Vec2, Vec3};
 
 fn schema() -> MotionFeatureSchema {
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],

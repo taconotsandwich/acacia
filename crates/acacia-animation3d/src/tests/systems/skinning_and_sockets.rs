@@ -201,7 +201,7 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<SocketAttachment3D>("SocketAttachment3D");
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
@@ -252,7 +252,7 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     let socket_entity = world.spawn();
     world.add_component(
         socket_entity,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity,
             bone_index: 1,
             local_offset: BoneTransform {
@@ -307,7 +307,7 @@ fn sources_are_only_kept_while_a_node_is_attached() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<SocketAttachment3D>("SocketAttachment3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(SocketAttachmentCache::default());
     let at_rest = BoneTransform {
@@ -341,7 +341,7 @@ fn sources_are_only_kept_while_a_node_is_attached() {
     let node = world.spawn();
     world.add_component(
         node,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity,
             bone_index: 0,
             local_offset: at_rest,
@@ -349,7 +349,7 @@ fn sources_are_only_kept_while_a_node_is_attached() {
     );
     assert_eq!(sources(&mut world), [skeleton_entity]);
 
-    world.remove_component::<SocketAttachment>(node);
+    world.remove_component::<SocketAttachment3D>(node);
     assert_eq!(sources(&mut world), []);
 }
 
@@ -358,7 +358,7 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<SocketAttachment3D>("SocketAttachment3D");
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
@@ -411,7 +411,7 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     );
     world.add_component(
         weapon,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity: character,
             bone_index: 0,
             local_offset: BoneTransform {
@@ -426,7 +426,7 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     let muzzle = world.spawn();
     world.add_component(
         muzzle,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity: weapon,
             bone_index: 0,
             local_offset: BoneTransform {
@@ -472,7 +472,7 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {

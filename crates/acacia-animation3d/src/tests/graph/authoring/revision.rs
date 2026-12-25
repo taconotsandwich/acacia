@@ -6,7 +6,7 @@ use acacia_graph::GraphDocument;
 use acacia_loader::{AssetLoader, LoadContext};
 
 use crate::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
-use crate::graph::descriptor::AnimationGraphLoader;
+use crate::graph::descriptor::AnimationGraph3DLoader;
 
 use super::builders::*;
 use super::nodes_basic::{asset, play_clip};
@@ -18,7 +18,7 @@ fn a_document_has_the_revision_of_its_loaded_output() {
     builder.output(&play);
 
     let output = compile(&builder.graph).expect("compile authored Animation Graph");
-    let loaded = AnimationGraphLoader
+    let loaded = AnimationGraph3DLoader
         .load(&output.bytes, &mut LoadContext::new(AssetId::new()))
         .expect("load authored Animation Graph");
     let authored = compile_authored_animation_graph(&builder.graph).expect("compile authored Animation Graph");

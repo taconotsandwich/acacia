@@ -6,7 +6,7 @@ use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
 /// A one-frame database of `clip` baked for `skeleton`, the asset `id`, that
 /// matches the positions and velocities of `pose_bones`.
-pub(super) fn database(id: AssetId, skeleton: &Skeleton, clip: AssetId, pose_bones: Vec<u16>) -> MotionDatabase {
+pub(super) fn database(id: AssetId, skeleton: &Skeleton3D, clip: AssetId, pose_bones: Vec<u16>) -> MotionDatabase {
     let schema = MotionFeatureSchema::new(id, skeleton, pose_bones, vec![0.5], FeatureWeights::default()).unwrap();
     let dimension = schema.dimension();
     let mut database = MotionDatabase::new(schema, 30.0);

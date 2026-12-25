@@ -5,10 +5,10 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetServer;
 
-use crate::components::{Animator3D, SocketAttachment};
+use crate::components::{Animator3D, SocketAttachment3D};
 use crate::graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
-use crate::graph::node::AnimationGraph;
-use crate::skeleton::{BoneLodError, Skeleton, SkeletonLod};
+use crate::graph::node::AnimationGraph3D;
+use crate::skeleton::{BoneLodError, Skeleton3D, SkeletonLod};
 
 use super::evaluation_cache::{AnimationEntityEvaluationScratch, graph_requires_continuous_evaluation};
 
@@ -44,15 +44,15 @@ pub(super) struct AnimationPoseBinding {
 }
 
 /// Whether bone LOD `lod` evaluates a subset of `skeleton`.
-fn uses_bone_lod(skeleton: &Skeleton, lod: u8) -> bool {
+fn uses_bone_lod(skeleton: &Skeleton3D, lod: u8) -> bool {
     lod != 0 && !skeleton.bone_lods.is_empty()
 }
 
 impl AnimationPoseBinding {
     pub(super) fn compile(
         skeleton_id: AssetId,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
         lod_level: u8,
         assets: &[LodAsset],
         entity_bones: &[u16],
@@ -99,7 +99,7 @@ fn resolve_lod_assets(
 /// A graph's LOD dependencies and those loaded at its latest lookup.
 pub(super) struct GraphLodAssets {
     // The graph's address keys this record.
-    _graph: Arc<AnimationGraph>,
+    _graph: Arc<AnimationGraph3D>,
     dependencies: Vec<LodDependency>,
     identities: Vec<usize>,
     assets: Vec<LodAsset>,
@@ -109,8 +109,8 @@ pub(super) struct GraphLodAssets {
 pub(super) struct AnimationBindingEntry {
     // Keep every asset the key names alive: their addresses cannot be reused
     // while a compatible group still retains this binding after a reload.
-    _skeleton: Arc<Skeleton>,
-    _graph: Arc<AnimationGraph>,
+    _skeleton: Arc<Skeleton3D>,
+    _graph: Arc<AnimationGraph3D>,
     _assets: Vec<LodAsset>,
     binding: SharedAnimationBinding,
 }
@@ -130,7 +130,7 @@ pub(super) struct AnimationBindingCache {
 impl AnimationBindingCache {
     /// Start an evaluation pass over the current `sockets`. Each graph's
     /// dependencies are looked up again on its first bind in the pass.
-    pub(super) fn begin_pass<'a>(&mut self, sockets: impl IntoIterator<Item = &'a SocketAttachment>) {
+    pub(super) fn begin_pass<'a>(&mut self, sockets: impl IntoIterator<Item = &'a SocketAttachment3D>) {
         self.pass = self.pass.wrapping_add(1);
         self.sockets.clear();
         self.sockets.extend(
@@ -144,8 +144,8 @@ impl AnimationBindingCache {
     pub(super) fn bind(
         &mut self,
         source: AnimationBindingSource<'_>,
-        skeleton: &Arc<Skeleton>,
-        graph: &Arc<AnimationGraph>,
+        skeleton: &Arc<Skeleton3D>,
+        graph: &Arc<AnimationGraph3D>,
         animator: &mut impl DerefMut<Target = Animator3D>,
         scratch: &mut AnimationEntityEvaluationScratch,
     ) {
@@ -159,8 +159,8 @@ impl AnimationBindingCache {
     pub(super) fn resolve(
         &mut self,
         source: AnimationBindingSource<'_>,
-        skeleton: &Arc<Skeleton>,
-        graph: &Arc<AnimationGraph>,
+        skeleton: &Arc<Skeleton3D>,
+        graph: &Arc<AnimationGraph3D>,
         lod: u8,
     ) -> SharedAnimationBinding {
         self.fill_key(source, skeleton, graph, lod);
@@ -194,8 +194,8 @@ impl AnimationBindingCache {
     fn fill_key(
         &mut self,
         source: AnimationBindingSource<'_>,
-        skeleton: &Arc<Skeleton>,
-        graph: &Arc<AnimationGraph>,
+        skeleton: &Arc<Skeleton3D>,
+        graph: &Arc<AnimationGraph3D>,
         lod: u8,
     ) {
         let key = &mut self.key;
@@ -254,7 +254,7 @@ impl AnimationEntityEvaluationScratch {
     fn bind_pose_layout(
         &mut self,
         key: AnimationBindingKey,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         animator: &mut Animator3D,
         binding: SharedAnimationBinding,
     ) {
@@ -278,8 +278,8 @@ impl AnimationEntityEvaluationScratch {
         &mut self,
         server: Option<&AssetServer>,
         skeleton_id: AssetId,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
         animator: &mut Animator3D,
     ) {
         let mut key = AnimationBindingKey {
@@ -303,8 +303,8 @@ impl AnimationEntityEvaluationScratch {
 
     pub(super) fn prepare_lod(
         &mut self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
         animator: &mut Animator3D,
     ) -> Result<Option<Arc<SkeletonLod>>, BoneLodError> {
         self.bind_unshared(None, graph.skeleton_id, skeleton, graph, animator);

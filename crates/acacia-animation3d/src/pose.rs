@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 // ---------------------------------------------------------------------------
 // PoseBuffer
@@ -23,7 +23,7 @@ impl PoseBuffer {
     }
 
     /// Creates a pose buffer by cloning the skeleton's rest pose.
-    pub fn from_rest_pose(skeleton: &Skeleton) -> Self {
+    pub fn from_rest_pose(skeleton: &Skeleton3D) -> Self {
         Self {
             transforms: skeleton.rest_pose.clone(),
         }

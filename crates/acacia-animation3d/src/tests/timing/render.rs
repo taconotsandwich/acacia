@@ -7,7 +7,7 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
     app.world.insert(
         entity,
         SkinRef {
-            skin: loaded(Skin {
+            skin: loaded(Skin3D {
                 skeleton_id,
                 influences: acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::default()])
                     .unwrap(),

@@ -56,7 +56,7 @@ pub enum MontagePhase {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Montage {
+pub struct Montage3D {
     pub(crate) slot: String,
     pub(crate) sections: Vec<MontageSection>,
     pub(crate) duration: f32,
@@ -68,18 +68,18 @@ pub struct Montage {
     pub(crate) interruption: MontageInterruption,
 }
 
-impl acacia_core::Resource for Montage {}
-impl acacia_core::Asset for Montage {
+impl acacia_core::Resource for Montage3D {}
+impl acacia_core::Asset for Montage3D {
     const TYPE_NAME: &'static str = "acacia.animation3d.montage";
 }
 
-pub struct MontageLoader;
+pub struct Montage3DLoader;
 
-impl AssetLoader for MontageLoader {
-    type Asset = Montage;
+impl AssetLoader for Montage3DLoader {
+    type Asset = Montage3D;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Montage, AssetError> {
-        let montage: Montage =
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Montage3D, AssetError> {
+        let montage: Montage3D =
             crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for section in &montage.sections {
             for asset in section.clip.dependencies() {
@@ -108,7 +108,7 @@ impl MontageSection {
     }
 }
 
-impl Montage {
+impl Montage3D {
     /// Find section index by name.
     fn section_index(&self, name: &str) -> Option<u16> {
         self.sections.iter().position(|s| s.name == name).map(|i| i as u16)
@@ -192,7 +192,7 @@ impl MontagePlayOptions {
     }
 
     /// Normal speed and no owner, under the policy authored on the montage.
-    pub fn authored(montage: &Montage) -> Self {
+    pub fn authored(montage: &Montage3D) -> Self {
         Self {
             on_owner_exit: montage.interruption.on_owner_exit,
             ..Self::new(montage.interruption.replacement)
@@ -240,7 +240,7 @@ pub struct MontageInstance {
 }
 
 impl MontageInstance {
-    pub fn new(montage: &Montage, handle: PlaybackHandle, montage_id: AssetId, speed: f32) -> Self {
+    pub fn new(montage: &Montage3D, handle: PlaybackHandle, montage_id: AssetId, speed: f32) -> Self {
         let section_links = montage.default_section_links();
         let cursor = montage
             .sections
@@ -270,7 +270,7 @@ impl MontageInstance {
     /// Advance the montage by `dt`. Handles section transitions and
     /// blend-in / blend-out weight ramping. Sections end in the direction the
     /// cursor travels, during a blend-in too. Returns the section a link left.
-    pub fn tick(&mut self, dt: f32, montage: &Montage) -> Option<SectionExit> {
+    pub fn tick(&mut self, dt: f32, montage: &Montage3D) -> Option<SectionExit> {
         if self.phase == MontagePhase::Finished {
             return None;
         }
@@ -330,7 +330,7 @@ impl MontageInstance {
 
     /// Jump to a named section immediately. The blend in progress and the
     /// playback's result are unaffected. False when the section does not exist.
-    pub fn jump_to_section(&mut self, montage: &Montage, section_name: &str) -> bool {
+    pub fn jump_to_section(&mut self, montage: &Montage3D, section_name: &str) -> bool {
         let Some(idx) = montage.section_index(section_name) else {
             return false;
         };
@@ -342,7 +342,7 @@ impl MontageInstance {
 
     /// Relink section graph: when `from` section finishes, play `to` next.
     /// False when either section does not exist.
-    pub fn set_next_section(&mut self, montage: &Montage, from: &str, to: &str) -> bool {
+    pub fn set_next_section(&mut self, montage: &Montage3D, from: &str, to: &str) -> bool {
         let (Some(from_idx), Some(to_idx)) = (montage.section_index(from), montage.section_index(to)) else {
             return false;
         };
@@ -375,7 +375,7 @@ impl MontageInstance {
 
     fn follow_sections(
         &mut self,
-        montage: &Montage,
+        montage: &Montage3D,
         section: &MontageSection,
         rate: f32,
         from: f32,
@@ -414,7 +414,7 @@ impl MontageInstance {
         None
     }
 
-    fn begin_blend_out(&mut self, montage: &Montage) {
+    fn begin_blend_out(&mut self, montage: &Montage3D) {
         if montage.blend_out.duration > 0.0 {
             self.phase = MontagePhase::BlendOut;
             self.blend_elapsed = 0.0;

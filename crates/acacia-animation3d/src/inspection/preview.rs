@@ -17,9 +17,9 @@ use uuid::Uuid;
 
 use super::{AnimationInspectionRecorder, AnimatorInspection, install_animation_inspection};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::runtime_plugin::AnimationRuntimePlugin;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 use crate::skinning::SkinningData;
 
 const LOAD_DEADLINE: Duration = Duration::from_secs(30);
@@ -116,9 +116,9 @@ impl AnimationPreview {
 
         let mut server = app.world.resource_mut::<AssetServer>();
         mount(&mut server).map_err(|source| AnimationPreviewError::Mount(Arc::from(source)))?;
-        let graph_handle = load::<AnimationGraph>(&server, graph)?;
+        let graph_handle = load::<AnimationGraph3D>(&server, graph)?;
         let compiled = graph_handle.get().ok_or_else(|| unavailable(graph))?;
-        let skeleton = load::<Skeleton>(&server, compiled.skeleton_id)?;
+        let skeleton = load::<Skeleton3D>(&server, compiled.skeleton_id)?;
         let bones = skeleton
             .get()
             .ok_or_else(|| unavailable(compiled.skeleton_id))?

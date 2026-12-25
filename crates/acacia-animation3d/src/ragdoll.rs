@@ -5,7 +5,7 @@ use glam::Mat4;
 use glam::{Quat, Vec3};
 use std::collections::HashSet;
 
-use crate::skeleton::{BoneTransform, Skeleton, SkeletonError};
+use crate::skeleton::{BoneTransform, Skeleton3D, SkeletonError};
 
 mod control;
 pub use control::{RagdollControl, RagdollPhase};
@@ -168,7 +168,7 @@ impl RagdollMapping {
     /// Check the authored rows against `skeleton`: every bone inside it and
     /// mapped once, every body named and mapped once, every weight in [0, 1],
     /// and a recovery root that is a mapped bone with nonzero weight.
-    pub fn validate(&self, skeleton: &Skeleton) -> Result<(), RagdollError> {
+    pub fn validate(&self, skeleton: &Skeleton3D) -> Result<(), RagdollError> {
         skeleton.validate()?;
         let mut bones = HashSet::new();
         let mut bodies = HashSet::new();
@@ -256,7 +256,7 @@ impl RagdollMapping {
     /// bone in the skeleton's rest pose. Physics has no scale channel, so a
     /// body must carry its bone's world scale.
     #[cfg(any(feature = "physics", test))]
-    pub(crate) fn rest_body_offsets(&self, skeleton: &Skeleton) -> Result<Vec<BoneTransform>, RagdollError> {
+    pub(crate) fn rest_body_offsets(&self, skeleton: &Skeleton3D) -> Result<Vec<BoneTransform>, RagdollError> {
         self.validate(skeleton)?;
         let mut model = Vec::new();
         crate::skinning::compute_model_space_into(skeleton, &skeleton.rest_pose, &mut model);
@@ -288,7 +288,7 @@ impl RagdollMapping {
     #[cfg(any(feature = "physics", test))]
     pub(crate) fn body_targets_into(
         &self,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         pose: &[BoneTransform],
         global: Mat4,
         model: &mut Vec<Mat4>,
@@ -333,7 +333,7 @@ impl RagdollMapping {
 /// blended parent. Mapping order cannot change parent-space reconstruction.
 #[cfg(any(feature = "physics", test))]
 pub(crate) fn blend_physics_pose_into(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     animated: &[BoneTransform],
     global: Mat4,
     targets: &[RagdollBodyTarget],

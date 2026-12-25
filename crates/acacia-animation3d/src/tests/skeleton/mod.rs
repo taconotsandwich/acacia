@@ -48,8 +48,8 @@ fn test_bone_transform_trs_roundtrip() {
     );
 }
 
-fn make_test_skeleton() -> Skeleton {
-    Skeleton::new(
+fn make_test_skeleton() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["Root".into(), "Spine".into(), "Head".into(), "LeftArm".into()],
         vec![-1, 0, 1, 1],
         vec![BoneTransform::IDENTITY; 4],
@@ -73,7 +73,7 @@ fn test_skeleton_validate_parent_ordering() {
     assert!(valid.validate_parent_ordering());
 
     // Create an invalid skeleton where bone 1's parent is bone 2 (forward reference).
-    let invalid = Skeleton::new(
+    let invalid = Skeleton3D::new(
         vec!["A".into(), "B".into(), "C".into()],
         vec![-1, 2, 0],
         vec![BoneTransform::IDENTITY; 3],

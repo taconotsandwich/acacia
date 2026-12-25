@@ -1,4 +1,4 @@
-use acacia_animation3d::Skeleton;
+use acacia_animation3d::Skeleton3D;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use glam::{Mat4, Vec3};
@@ -13,10 +13,10 @@ pub(crate) fn read_imported_skeleton(
     state: &EditorState,
     target: &ImportTarget,
     id: AssetId,
-) -> Result<Skeleton, String> {
+) -> Result<Skeleton3D, String> {
     let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
     let output = store.manifest(target).and_then(|manifest| manifest.output(id));
-    if !output.is_some_and(|output| output.type_name == Skeleton::TYPE_NAME) {
+    if !output.is_some_and(|output| output.type_name == Skeleton3D::TYPE_NAME) {
         return Err(format!(
             "Skeleton {id} has no imported output. Reimport it for the editor target."
         ));
@@ -47,7 +47,7 @@ pub(crate) fn skeleton_view_for_asset(
     let asset = state
         .assets()
         .iter()
-        .find(|asset| asset.id == asset_id && asset.kind == Skeleton::TYPE_NAME)?;
+        .find(|asset| asset.id == asset_id && asset.kind == Skeleton3D::TYPE_NAME)?;
     let mut view = SkeletonInspectionView {
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
@@ -71,10 +71,10 @@ pub(crate) fn skeleton_view_for_asset(
                     target.cache_key()
                 )
             })?;
-        if output.type_name != Skeleton::TYPE_NAME {
+        if output.type_name != Skeleton3D::TYPE_NAME {
             return Err(format!(
                 "Expected {}, found {} in the imported output.",
-                Skeleton::TYPE_NAME,
+                Skeleton3D::TYPE_NAME,
                 output.type_name
             ));
         }
@@ -83,7 +83,7 @@ pub(crate) fn skeleton_view_for_asset(
             .read_output(target, id)
             .map_err(|error| error.to_string())?
             .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
-        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+        let skeleton: Skeleton3D = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
             let message = format!("Cannot decode skeleton {}: {error}", asset.path);
             report_undecodable(state, &store, target, id, &message);
             message
@@ -93,7 +93,7 @@ pub(crate) fn skeleton_view_for_asset(
     Some(view)
 }
 
-pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, String> {
+pub(crate) fn inspect_skeleton(skeleton: &Skeleton3D) -> Result<SkeletonPoseView, String> {
     let count = usize::from(acacia_animation3d::engine::skeleton_bone_count(skeleton));
     let bone_names = acacia_animation3d::engine::skeleton_bone_names(skeleton);
     let parent_indices = acacia_animation3d::engine::skeleton_parent_indices(skeleton);

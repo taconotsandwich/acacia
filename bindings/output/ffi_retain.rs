@@ -18,11 +18,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_checkpoint_status();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animation_clip_duration();
+        fn acacia_animation_clip3d_duration();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animation_clip_sample_rate();
+        fn acacia_animation_clip3d_sample_rate();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animation_clip_track_count();
+        fn acacia_animation_clip3d_track_count();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_get_cadence();
         #[cfg(feature = "acacia-animation3d")]
@@ -3334,9 +3334,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster_set();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_skeleton_bone_count();
+        fn acacia_skeleton3d_bone_count();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_skeleton_get_bone_index();
+        fn acacia_skeleton3d_get_bone_index();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_clear_blend_shape_weights();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
@@ -4360,11 +4360,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_checkpoint_status as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animation_clip_duration as *const () as usize);
+    black_box(acacia_animation_clip3d_duration as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animation_clip_sample_rate as *const () as usize);
+    black_box(acacia_animation_clip3d_sample_rate as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animation_clip_track_count as *const () as usize);
+    black_box(acacia_animation_clip3d_track_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_get_cadence as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -7676,9 +7676,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster_set as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_skeleton_bone_count as *const () as usize);
+    black_box(acacia_skeleton3d_bone_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_skeleton_get_bone_index as *const () as usize);
+    black_box(acacia_skeleton3d_get_bone_index as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_clear_blend_shape_weights as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]

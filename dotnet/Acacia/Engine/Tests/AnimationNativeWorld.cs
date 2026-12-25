@@ -46,7 +46,7 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     }
 
     /// <summary>Load a pose clip that plays once, with <paramref name="tag"/> over its whole length.</summary>
-    internal AssetRef<AnimationClipAsset> PoseClip(float seconds, string tag)
+    internal AssetRef<AnimationClip3DAsset> PoseClip(float seconds, string tag)
     {
         byte* id = stackalloc byte[16];
         byte[] name = Encoding.UTF8.GetBytes(tag);
@@ -58,11 +58,11 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
             );
         }
 
-        return AssetRef<AnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
+        return AssetRef<AnimationClip3DAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
     /// <summary>Load a graph through the same bytes and native loader an imported graph uses.</summary>
-    internal AssetRef<AnimationGraphAsset> Graph(AnimationGraph graph)
+    internal AssetRef<AnimationGraph3DAsset> Graph(AnimationGraph3D graph)
     {
         byte[] bytes = AnimationGraphBinary.Write(graph.Build());
         byte* id = stackalloc byte[16];
@@ -74,11 +74,11 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
             );
         }
 
-        return AssetRef<AnimationGraphAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
+        return AssetRef<AnimationGraph3DAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
     /// <summary>Give <paramref name="entity"/> a pose animator, which meets its graph on the next frame.</summary>
-    internal Animator3D AttachPoseAnimator(Entity entity, AssetRef<AnimationGraphAsset> graph)
+    internal Animator3D AttachPoseAnimator(Entity entity, AssetRef<AnimationGraph3DAsset> graph)
     {
         byte* id = stackalloc byte[16];
         UuidConvert.ToBigEndian(graph.Id.Value, new Span<byte>(id, 16));

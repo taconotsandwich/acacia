@@ -11,10 +11,10 @@ use glam::Mat4;
 use super::deformation_bounds::loaded;
 use super::*;
 use crate::components::{PoseOutput, SkeletonRef, SkinRef, TransformAnimationTarget3D};
-use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
-use crate::skeleton::Skeleton;
-use crate::skinning::{Skin, SkinningData};
+use crate::skeleton::Skeleton3D;
+use crate::skinning::{Skin3D, SkinningData};
 
 const BONES: u16 = 2;
 
@@ -46,7 +46,7 @@ fn spawn_animator(app: &mut App, animator: Animator3D) -> Entity {
         rotation: Quat::from_rotation_z(0.2),
         scale: Vec3::ONE,
     };
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into(), "tip".into()],
         vec![-1, 0],
         vec![bone(0.0), bone(1.0)],
@@ -83,7 +83,7 @@ fn spawn_mesh(app: &mut App, parent: Entity) {
     app.world.insert(
         mesh,
         SkinRef {
-            skin: loaded(Skin {
+            skin: loaded(Skin3D {
                 skeleton_id: AssetId::NIL,
                 influences: SkinInfluences::new(vec![1], vec![SkinInfluence::default()]).unwrap(),
                 bind_correction: Vec::new(),
@@ -114,7 +114,7 @@ fn an_idle_frame_marks_no_component_changed() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationPlugin3D);
 
-    let resting = loaded(AnimationGraph {
+    let resting = loaded(AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
         parameter_layout: ParameterLayout::default(),
@@ -140,7 +140,7 @@ fn an_idle_frame_marks_no_component_changed() {
     let socket = spawn_placed(&mut app, Transform3D::identity(), None);
     app.world.insert(
         socket,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity: settled,
             bone_index: 1,
             local_offset: BoneTransform {

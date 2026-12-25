@@ -4,14 +4,14 @@
 use std::path::Path;
 
 use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, StoredSpriteAnimationClip};
-use acacia_animation3d::clip::{AnimationClip, LoopMode};
+use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
 use acacia_animation3d::engine::{clip_loop_mode_mut, clip_new, graph_revision, skeleton_new};
 use acacia_animation3d::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDescriptor,
     AnimationParameterId, AnimationStateDescriptor, compile_descriptor, encode_animation_graph_descriptor,
 };
-use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::graph::node::AnimationGraph3D;
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton3D};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
@@ -197,13 +197,13 @@ pub(super) fn project() -> Project {
             (
                 graph,
                 None,
-                AnimationGraph::TYPE_NAME,
+                AnimationGraph3D::TYPE_NAME,
                 encode_animation_graph_descriptor(&authored),
             ),
             (
                 skeleton,
                 Some("skeleton"),
-                Skeleton::TYPE_NAME,
+                Skeleton3D::TYPE_NAME,
                 acacia_animation3d::asset_codec::encode(&skeleton_new(
                     vec!["root".into()],
                     vec![-1],
@@ -215,13 +215,13 @@ pub(super) fn project() -> Project {
             (
                 idle,
                 Some("idle"),
-                AnimationClip::TYPE_NAME,
+                AnimationClip3D::TYPE_NAME,
                 clip_bytes(skeleton, 60.0, LoopMode::Loop),
             ),
             (
                 jump,
                 Some("jump"),
-                AnimationClip::TYPE_NAME,
+                AnimationClip3D::TYPE_NAME,
                 clip_bytes(skeleton, 0.25, LoopMode::Once),
             ),
             (

@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::PoseArena;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use glam::{Mat4, Quat, Vec3};
 
 mod blend_spaces;
@@ -11,8 +11,8 @@ mod look_at;
 mod motion_matching;
 mod playback_channel;
 
-fn make_skeleton(bone_count: u16) -> Skeleton {
-    Skeleton::new(
+fn make_skeleton(bone_count: u16) -> Skeleton3D {
+    Skeleton3D::new(
         (0..bone_count).map(|i| format!("bone_{i}")).collect(),
         (0..bone_count as i16).map(|i| if i == 0 { -1 } else { 0 }).collect(),
         vec![BoneTransform::IDENTITY; bone_count as usize],
@@ -20,7 +20,7 @@ fn make_skeleton(bone_count: u16) -> Skeleton {
     )
 }
 
-fn make_ctx(skeleton: &Skeleton) -> EvalContext<'_> {
+fn make_ctx(skeleton: &Skeleton3D) -> EvalContext<'_> {
     EvalContext {
         sampling: Default::default(),
         delta_time: 1.0 / 60.0,
@@ -207,10 +207,10 @@ fn test_evaluate_sample_clip_advances_cursor() {
     let skel = make_skeleton(1);
     let clip_id = AssetId::new();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(crate::clip::AnimationClipLoader);
-    let clip = crate::clip::AnimationClip::new(AssetId::NIL, 1.0, 30.0);
+    server.register_loader(crate::clip::AnimationClip3DLoader);
+    let clip = crate::clip::AnimationClip3D::new(AssetId::NIL, 1.0, 30.0);
     let handle =
-        server.load_from_bytes::<crate::clip::AnimationClip>(clip_id, &crate::asset_codec::encode(&clip).unwrap());
+        server.load_from_bytes::<crate::clip::AnimationClip3D>(clip_id, &crate::asset_codec::encode(&clip).unwrap());
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     let mut ctx = make_ctx(&skel);
     ctx.asset_server = Some(&server);

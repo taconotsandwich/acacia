@@ -27,7 +27,7 @@ pub struct ClipSamplingContext {
     target_skeleton: AssetId,
     /// The evaluation's full target skeleton. Its identity keys the binding
     /// and motion database caches of the scratch.
-    skeleton: Option<Arc<Skeleton>>,
+    skeleton: Option<Arc<Skeleton3D>>,
     lod: Option<Arc<SkeletonLod>>,
     /// Prefetch distance per unit of cursor travel; 0 records no travel.
     travel_scale: f32,
@@ -57,7 +57,7 @@ impl ClipSamplingContext {
 
     /// `skeleton` is the full skeleton the evaluation targets; a bone LOD set
     /// with [`Self::with_lod`] must be compiled from it.
-    pub(crate) fn with_skeleton(mut self, skeleton: Arc<Skeleton>) -> Self {
+    pub(crate) fn with_skeleton(mut self, skeleton: Arc<Skeleton3D>) -> Self {
         self.skeleton = Some(skeleton);
         self
     }
@@ -91,7 +91,7 @@ impl ClipSamplingContext {
 
     /// Whether `database` was baked for `full_skeleton`, the evaluation's full
     /// skeleton. Hashes each database and skeleton identity once per scratch.
-    pub(crate) fn motion_database_matches(&self, database: &Arc<MotionDatabase>, full_skeleton: &Skeleton) -> bool {
+    pub(crate) fn motion_database_matches(&self, database: &Arc<MotionDatabase>, full_skeleton: &Skeleton3D) -> bool {
         let Some(skeleton) = &self.skeleton else {
             return database.schema.matches(full_skeleton);
         };
@@ -115,7 +115,7 @@ impl ClipSamplingContext {
         sampler: ClipSampler,
         source: AnimationClipSource,
         server: Option<&AssetServer>,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         previous: f32,
         cursor: f32,
         output: &mut PoseBuffer,
@@ -144,7 +144,7 @@ impl ClipSamplingContext {
         &self,
         source: AnimationClipSource,
         server: Option<&AssetServer>,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         previous: f32,
         cursor: f32,
         output: &mut PoseBuffer,

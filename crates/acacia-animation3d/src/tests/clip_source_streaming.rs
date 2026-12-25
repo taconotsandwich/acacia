@@ -2,8 +2,8 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
 use crate::clip::streaming::ClipSegmentLoader;
-use crate::clip::{AnimationClipLoader, ClipTrackStorage};
-use crate::{BoneTransform, PoseBuffer, Skeleton};
+use crate::clip::{AnimationClip3DLoader, ClipTrackStorage};
+use crate::{BoneTransform, PoseBuffer, Skeleton3D};
 use acacia_core::{Asset, AssetState};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetLoader, LoadContext, TomlCatalog};
@@ -13,7 +13,7 @@ use glam::{Mat4, Quat, Vec3};
 mod residency;
 
 fn baked() -> crate::clip::streaming::SegmentedClip {
-    AnimationClip::new(AssetId::NIL, 2.0, 30.0)
+    AnimationClip3D::new(AssetId::NIL, 2.0, 30.0)
         .segmented(AssetId::new(), "", 1.0)
         .unwrap()
 }
@@ -161,7 +161,7 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
         CurveInterpolation::Linear,
     );
     let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
-    let mut clip = AnimationClip::new(AssetId::NIL, 2.0, 30.0);
+    let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
@@ -178,7 +178,7 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
 /// A server with the clip and its first segment loaded.
 fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(ClipSegmentLoader);
     crate::test_assets::load(&mut server, id, &baked.clip);
     let first = &baked.segments[0];
@@ -199,7 +199,7 @@ fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> 
 fn morph_weights_come_from_the_segment_the_time_falls_in() {
     use crate::morph::MorphTrack;
     let owner = AssetId::new();
-    let mut clip = AnimationClip::new(AssetId::NIL, 2.0, 30.0);
+    let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
         weights: Curve::new(
@@ -210,7 +210,7 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
     let id = AssetId::new();
     let baked = clip.segmented(owner, "", 1.0).unwrap();
     let server = moving_server(id, &baked);
-    let handle = server.load::<AnimationClip>(id);
+    let handle = server.load::<AnimationClip3D>(id);
     assert!(handle.get().is_some());
     let mut scratch = ClipSamplingScratch::default();
     let read = |time, scratch: &mut ClipSamplingScratch| {
@@ -236,8 +236,8 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
     close(weights[0].1, 0.75);
 }
 
-fn one_bone() -> Skeleton {
-    Skeleton::new(
+fn one_bone() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],

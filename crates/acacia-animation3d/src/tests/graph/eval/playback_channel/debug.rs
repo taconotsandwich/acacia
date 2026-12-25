@@ -26,7 +26,7 @@ fn record(player: &mut Player, debug: &mut AnimatorDebug3D) -> Frame {
 }
 
 /// The node index of the channel whose first state is `first`.
-fn channel_node(graph: &AnimationGraph, first: &str) -> u16 {
+fn channel_node(graph: &AnimationGraph3D, first: &str) -> u16 {
     let index = graph
         .nodes
         .iter()

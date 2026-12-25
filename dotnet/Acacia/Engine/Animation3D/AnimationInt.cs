@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>
-/// A int parameter of an animation graph, as <see cref="AnimationGraphAsset.Int"/> names it.
+/// A int parameter of an animation graph, as <see cref="AnimationGraph3DAsset.Int"/> names it.
 /// </summary>
 public readonly record struct AnimationInt
 {

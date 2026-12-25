@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// End-to-end integration tests covering the scenarios that are expressible
 /// without a live engine. Scenarios that need FFI (Audio track, multi-player property blending,
-/// AnimationGraph parameter override) are deferred to live-engine integration tests in the
+/// AnimationGraph3D parameter override) are deferred to live-engine integration tests in the
 /// runtime test harness.
 /// </summary>
 /// <remarks>

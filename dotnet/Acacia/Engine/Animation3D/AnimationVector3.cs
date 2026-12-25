@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>
-/// A three-component vector parameter of an animation graph, as <see cref="AnimationGraphAsset.Vector3"/> names it.
+/// A three-component vector parameter of an animation graph, as <see cref="AnimationGraph3DAsset.Vector3"/> names it.
 /// </summary>
 public readonly record struct AnimationVector3
 {

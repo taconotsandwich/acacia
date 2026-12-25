@@ -151,7 +151,7 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
     assert!(primary.dependencies.contains(&clip_id));
 
     let bytes = fs::read(&primary.output_path).unwrap();
-    let loader = acacia_animation3d::graph::descriptor::AnimationGraphLoader;
+    let loader = acacia_animation3d::graph::descriptor::AnimationGraph3DLoader;
     let mut load_context = LoadContext::new(primary.asset_id);
     let graph = loader
         .load(&bytes, &mut load_context)

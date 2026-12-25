@@ -21,10 +21,10 @@ fn publish_graph(server: &mut AssetServer, graph: AssetId, descriptor: &Animatio
         &[(
             format!("project://assets/{graph}.acaciadata").as_str(),
             graph,
-            AnimationGraph::TYPE_NAME,
+            AnimationGraph3D::TYPE_NAME,
         )],
     );
-    server.load_from_bytes::<AnimationGraph>(graph, &encode_animation_graph_descriptor(descriptor));
+    server.load_from_bytes::<AnimationGraph3D>(graph, &encode_animation_graph_descriptor(descriptor));
 }
 
 fn publish_skeleton(server: &mut AssetServer) -> AssetId {
@@ -32,7 +32,7 @@ fn publish_skeleton(server: &mut AssetServer) -> AssetId {
     crate::test_assets::load(
         server,
         skeleton,
-        &Skeleton::new(
+        &Skeleton3D::new(
             vec!["root".into()],
             vec![-1],
             vec![BoneTransform::IDENTITY],

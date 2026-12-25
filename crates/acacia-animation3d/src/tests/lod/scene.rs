@@ -27,12 +27,12 @@ impl Scene {
     }
 
     /// An animator of `graph` at `lod` on the loaded skeleton asset `skeleton`.
-    pub(super) fn spawn(&mut self, graph: &Handle<AnimationGraph>, skeleton: AssetId, lod: u8) -> Entity {
+    pub(super) fn spawn(&mut self, graph: &Handle<AnimationGraph3D>, skeleton: AssetId, lod: u8) -> Entity {
         let skeleton = self
             .app
             .world
             .resource::<AssetServer>()
-            .get_handle::<Skeleton>(skeleton)
+            .get_handle::<Skeleton3D>(skeleton)
             .unwrap();
         let bones = skeleton.get().unwrap().bone_count;
         let mut animator = Animator3D::from_graph_handle(graph.clone());
@@ -68,7 +68,7 @@ impl Scene {
 }
 
 /// A loaded graph asset outside the server.
-pub(super) fn loaded_graph(graph: AnimationGraph) -> Handle<AnimationGraph> {
+pub(super) fn loaded_graph(graph: AnimationGraph3D) -> Handle<AnimationGraph3D> {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));

@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(feature = "animation")]
-use acacia_animation3d::{AnimationClip, Skeleton, Skin};
+use acacia_animation3d::{AnimationClip3D, Skeleton3D, Skin3D};
 use acacia_loader::{AssetLoader as _, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 
@@ -73,7 +73,7 @@ fn skinned_skeleton_skin_and_clips() {
     // Mesh is primary under the mesh feature.
     assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
 
-    let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
+    let skeleton: Skeleton3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "skeleton.acaciadata").output_path).unwrap(),
     )
     .unwrap();
@@ -85,11 +85,11 @@ fn skinned_skeleton_skin_and_clips() {
     assert_eq!(acacia_animation3d::engine::skeleton_parent_indices(&skeleton), &[-1, 0]);
 
     // Two clips with the two takes' durations.
-    let clip0: AnimationClip = acacia_animation3d::asset_codec::decode(
+    let clip0: AnimationClip3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    let clip1: AnimationClip = acacia_animation3d::asset_codec::decode(
+    let clip1: AnimationClip3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/1.acaciadata").output_path).unwrap(),
     )
     .unwrap();
@@ -112,7 +112,7 @@ fn skinned_skeleton_skin_and_clips() {
     // The skin's shared vertex (control point 2) is influenced by both bones
     // with weights that renormalize to 0.5 / 0.5, while a corner welded to a
     // single bone stays fully weighted.
-    let skin: Skin = acacia_animation3d::asset_codec::decode(
+    let skin: Skin3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "skin/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();

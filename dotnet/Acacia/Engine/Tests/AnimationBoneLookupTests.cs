@@ -50,11 +50,11 @@ public class AnimationBoneLookupTests
         Assert.True(BoneIndex.TryFromNative(0, out var root));
         Assert.True(BoneIndex.TryFromNative(1, out var mid));
         Assert.True(BoneIndex.TryFromNative(2, out var tip));
-        var graph = AnimationGraph.Create("BoneLookup");
+        var graph = AnimationGraph3D.Create("BoneLookup");
         var target = graph.Vector3("Target");
         var pole = graph.Vector3("Pole");
         var weight = graph.Float("Weight", 1f);
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:bone-lookup"));
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:bone-lookup"));
         var pose = graph.IKTwoBone(graph.Clip(clip), root, mid, tip, target, pole, weight);
         graph.Output(graph.LookAt(pose, new[] { mid, tip }, target));
         var descriptor = graph.Build();

@@ -1,5 +1,5 @@
 use super::*;
-use crate::montage::{Montage, MontagePlayOptions, SlotReplacement};
+use crate::montage::{Montage3D, MontagePlayOptions, SlotReplacement};
 use acacia_core::playback::PlaybackStop;
 use acacia_curve::Ease;
 
@@ -12,10 +12,10 @@ fn make_layout() -> ParameterLayout {
     layout
 }
 
-fn make_montage() -> Montage {
+fn make_montage() -> Montage3D {
     use crate::montage::{BlendParams, MontageSection};
 
-    Montage {
+    Montage3D {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Main".to_string(),
@@ -62,7 +62,7 @@ fn test_animator_creation() {
 fn test_animator_from_loaded_graph_handle() {
     let layout = make_layout();
     let graph_id = AssetId::new();
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: layout.clone(),
@@ -97,7 +97,7 @@ fn test_animator_from_loading_graph_handle_keeps_handle() {
     assert_eq!(animator.graph_instance.graph_id(), graph_id);
     assert!(animator.graph_instance.graph.get().is_none());
 
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: make_layout(),
@@ -132,7 +132,7 @@ fn test_sync_to_graph_remaps_parameters_by_name() {
     new_layout.int_names.insert("combo".into(), 0);
     new_layout.trigger_names.insert("jump".into(), 0);
 
-    let graph = Arc::new(AnimationGraph {
+    let graph = Arc::new(AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: new_layout.clone(),

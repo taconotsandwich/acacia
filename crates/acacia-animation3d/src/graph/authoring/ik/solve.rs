@@ -21,7 +21,7 @@ use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::eval::{EvalContext, evaluate};
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 /// A long enough step that a node easing toward its target arrives in one
 /// evaluation.
@@ -75,7 +75,7 @@ pub struct IKSolve {
 pub fn ik_solve(
     document: &GraphDocument,
     node: &GraphNode,
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     targets: &BTreeMap<VariableId, [f64; 3]>,
 ) -> Result<IKSolve, IKSolveError> {
     let mut reduced = reduced_document(document, node)?;

@@ -12,9 +12,9 @@ namespace Acacia.Engine.Animation3D;
 /// runs.
 /// </remarks>
 [AssetCatalogType("acacia.animation3d.animationgraph")]
-public sealed class AnimationGraphAsset : Asset
+public sealed class AnimationGraph3DAsset : Asset
 {
-    internal AnimationGraphAsset(AssetId id) => Id = id;
+    internal AnimationGraph3DAsset(AssetId id) => Id = id;
 
     /// <summary>The graph's float parameter named <paramref name="name"/>.</summary>
     public AnimationFloat Float(string name) => new(default, RequireName(name));

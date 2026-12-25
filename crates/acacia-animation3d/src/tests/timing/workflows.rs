@@ -14,7 +14,7 @@ use crate::retarget::{
 };
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
-fn rig(lengths: &[f32]) -> Skeleton {
+fn rig(lengths: &[f32]) -> Skeleton3D {
     let count = lengths.len() + 1;
     let rest = std::iter::once(0.0)
         .chain(lengths.iter().copied())
@@ -23,7 +23,7 @@ fn rig(lengths: &[f32]) -> Skeleton {
             ..BoneTransform::IDENTITY
         })
         .collect();
-    Skeleton::new(
+    Skeleton3D::new(
         (0..count).map(|bone| format!("segment-{bone}")).collect(),
         (0..count as i16).map(|bone| bone - 1).collect(),
         rest,
@@ -31,7 +31,7 @@ fn rig(lengths: &[f32]) -> Skeleton {
     )
 }
 
-fn chain(skeleton: &Skeleton) -> RetargetChain {
+fn chain(skeleton: &Skeleton3D) -> RetargetChain {
     RetargetChain {
         root: BonePath::new([skeleton.bone_names[0].clone()]),
         tip: BonePath::new(skeleton.bone_names.clone()),
@@ -74,7 +74,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     }
     .compile(&source, &target)
     .unwrap();
-    let mut clip = AnimationClip::new(source_id, 1.0, 10.0);
+    let mut clip = AnimationClip3D::new(source_id, 1.0, 10.0);
     clip.loop_mode = LoopMode::Once;
     for (bone, angles) in [(0, [0.2, 0.8]), (1, [-0.8, -0.8])] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
@@ -161,9 +161,9 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     let graph_id = AssetId::new();
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[("project://tool.acaciadata", graph_id, AnimationGraph::TYPE_NAME)],
+        &[("project://tool.acaciadata", graph_id, AnimationGraph3D::TYPE_NAME)],
     );
-    let graph = server.load_from_bytes::<AnimationGraph>(graph_id, &encode_animation_graph_descriptor(&descriptor));
+    let graph = server.load_from_bytes::<AnimationGraph3D>(graph_id, &encode_animation_graph_descriptor(&descriptor));
     server.process_dependencies();
     assert_eq!(
         graph.state(),

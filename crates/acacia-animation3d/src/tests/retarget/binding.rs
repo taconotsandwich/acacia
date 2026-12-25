@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::clip_source::{ClipSampleError, ClipSamplingScratch, LoadedClipSource};
 use crate::pose::PoseBuffer;
 use crate::skeleton::SkeletonLod;
@@ -12,7 +12,7 @@ fn samples_validate_each_map_and_skeleton_identity_once() {
     let descriptor = descriptor();
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
     let loaded = LoadedClipSource::from_assets(
-        Arc::new(AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0)),
+        Arc::new(AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0)),
         descriptor.target_skeleton,
         Some((map, source)),
     )
@@ -20,7 +20,7 @@ fn samples_validate_each_map_and_skeleton_identity_once() {
     let mut scratch = ClipSamplingScratch::default();
     let mut output = PoseBuffer::new(0);
     let mut sample =
-        |target: &Arc<Skeleton>| hashes_during(|| loaded.sample(target, 0.5, &mut output, &mut scratch).unwrap());
+        |target: &Arc<Skeleton3D>| hashes_during(|| loaded.sample(target, 0.5, &mut output, &mut scratch).unwrap());
     // Both skeletons on first use, then nothing for the same identities.
     assert_eq!([sample(&target), sample(&target), sample(&target)], [2, 0, 0]);
     // A reloaded target with the same content is a new identity.

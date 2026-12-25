@@ -2,7 +2,7 @@
 //! enters it.
 
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{ChannelCommand, FollowOnOptions, PlayStateOptions};
 use acacia_core::playback::PlaybackHandle;
@@ -30,7 +30,7 @@ pub(super) fn ramp(
     height: f32,
 ) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip::new(skeleton_id, duration, 30.0);
+    let mut clip = AnimationClip3D::new(skeleton_id, duration, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -50,7 +50,7 @@ pub(super) fn ramp(
 
 pub(super) fn clip_server() -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server
 }
 
@@ -91,7 +91,7 @@ fn compile(
     parameters: Vec<AnimationParameterDescriptor>,
     nodes: Vec<AnimationNodeDescriptor>,
     output: u32,
-) -> AnimationGraph {
+) -> AnimationGraph3D {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
@@ -104,7 +104,7 @@ fn compile(
 }
 
 /// The blob offset of the cursor of the clip node that samples `clip`.
-fn cursor_offset(graph: &AnimationGraph, clip: AssetId) -> u32 {
+fn cursor_offset(graph: &AnimationGraph3D, clip: AssetId) -> u32 {
     graph
         .nodes
         .iter()
@@ -120,7 +120,7 @@ fn cursor_offset(graph: &AnimationGraph, clip: AssetId) -> u32 {
 }
 
 /// The blob offset of the channel whose first state is `first`.
-fn channel_offset(graph: &AnimationGraph, first: &str) -> u32 {
+fn channel_offset(graph: &AnimationGraph3D, first: &str) -> u32 {
     graph
         .nodes
         .iter()
@@ -150,16 +150,16 @@ impl Frame {
 
 /// One instance of a compiled graph over ramp clips, stepped by [`DT`].
 struct Player {
-    skeleton: Skeleton,
+    skeleton: Skeleton3D,
     server: AssetServer,
-    graph: AnimationGraph,
+    graph: AnimationGraph3D,
     instance: GraphInstance,
     params: AnimationParameters,
     next_playback: u64,
 }
 
 impl Player {
-    fn new(server: AssetServer, graph: AnimationGraph) -> Self {
+    fn new(server: AssetServer, graph: AnimationGraph3D) -> Self {
         let instance = GraphInstance::new(AssetId::new(), graph.state_size);
         let params = AnimationParameters::new(&graph.parameter_layout);
         Self {
@@ -185,7 +185,7 @@ impl Player {
     }
 
     /// The first frame a fresh instance of `graph` shows.
-    fn first_frame(&self, graph: &AnimationGraph) -> Frame {
+    fn first_frame(&self, graph: &AnimationGraph3D) -> Frame {
         let mut instance = GraphInstance::new(AssetId::new(), graph.state_size);
         let params = AnimationParameters::new(&graph.parameter_layout);
         run(&self.skeleton, &self.server, graph, &mut instance, &params)
@@ -263,9 +263,9 @@ impl Player {
 }
 
 fn run(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     server: &AssetServer,
-    graph: &AnimationGraph,
+    graph: &AnimationGraph3D,
     instance: &mut GraphInstance,
     params: &AnimationParameters,
 ) -> Frame {

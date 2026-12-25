@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use acacia_animation3d::clip_source::{ClipSamplingScratch, LoadedClipSource};
-use acacia_animation3d::{AnimationClip, BoneTransform, PoseBuffer, Skeleton};
+use acacia_animation3d::{AnimationClip3D, BoneTransform, PoseBuffer, Skeleton3D};
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
@@ -97,14 +97,14 @@ impl RetargetPreviewState {
 
 /// An isolated scrub preview. Sampling never advances gameplay clocks or emits events.
 pub struct RetargetMotionPreview {
-    clip: Arc<AnimationClip>,
+    clip: Arc<AnimationClip3D>,
     /// The clip on the skeleton it was authored for, and through the map.
     unmapped: LoadedClipSource<'static>,
     retargeted: LoadedClipSource<'static>,
     server: AssetServer,
     _segments: Vec<Handle<ClipSegment>>,
-    source: Arc<Skeleton>,
-    target: Arc<Skeleton>,
+    source: Arc<Skeleton3D>,
+    target: Arc<Skeleton3D>,
     source_pose: PoseBuffer,
     target_pose: PoseBuffer,
     scratch: ClipSamplingScratch,
@@ -121,9 +121,9 @@ impl std::fmt::Debug for RetargetMotionPreview {
 impl RetargetMotionPreview {
     pub fn new(
         document: &RetargetMapDocument,
-        source: Skeleton,
-        target: Skeleton,
-        clip: AnimationClip,
+        source: Skeleton3D,
+        target: Skeleton3D,
+        clip: AnimationClip3D,
     ) -> Result<Self, RetargetAuthoringError> {
         if !clip.duration().is_finite() || clip.duration() < 0.0 {
             return Err(RetargetAuthoringError::RetargetSource(
@@ -224,7 +224,7 @@ impl RetargetMotionPreview {
 mod tests;
 
 pub(crate) fn pose_frame(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &[BoneTransform],
 ) -> Result<RetargetPoseFrame, RetargetAuthoringError> {
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.len());

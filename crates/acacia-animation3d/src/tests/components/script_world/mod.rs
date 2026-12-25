@@ -4,11 +4,11 @@ use acacia_script_host::test_harness::ScriptHarness;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::components::{Animator3D, GraphInstanceError, SkeletonRef};
-use crate::graph::descriptor::AnimationGraphLoader;
-use crate::graph::node::AnimationGraph;
+use crate::graph::descriptor::AnimationGraph3DLoader;
+use crate::graph::node::AnimationGraph3D;
 use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::{BoneIndex, BoneTransform, Skeleton, SkeletonLoader};
+use crate::skeleton::{BoneIndex, BoneTransform, Skeleton3D, Skeleton3DLoader};
 use crate::systems::{AnimationCheckpointError, AnimationCheckpoints};
 
 mod declared;
@@ -74,8 +74,8 @@ fn root_motion_reads_the_delta_or_no_motion_and_nothing_on_a_dead_node() {
     );
 }
 
-fn two_bone_skeleton() -> Skeleton {
-    Skeleton::new(
+fn two_bone_skeleton() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["root".into(), "hip".into()],
         vec![-1, 0],
         vec![BoneTransform::IDENTITY; 2],
@@ -86,7 +86,7 @@ fn two_bone_skeleton() -> Skeleton {
 #[test]
 fn bones_resolve_through_the_loaded_skeleton() {
     let mut server = AssetServer::new();
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     let loaded = crate::test_assets::load(&mut server, AssetId::new(), &two_bone_skeleton());
     let mut harness = ScriptHarness::new();
     harness.insert_resource(server);
@@ -133,12 +133,12 @@ fn bones_are_none_without_a_skeleton_the_catalog_knows() {
 /// carrying an animator bound to nothing.
 fn graph_scene(graph: AssetId) -> (ScriptHarness, acacia_core::Entity) {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationGraphLoader);
+    server.register_loader(AnimationGraph3DLoader);
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[("project://graph.acaciadata", graph, AnimationGraph::TYPE_NAME)],
+        &[("project://graph.acaciadata", graph, AnimationGraph3D::TYPE_NAME)],
     );
-    let _handle = server.load::<AnimationGraph>(graph);
+    let _handle = server.load::<AnimationGraph3D>(graph);
     let mut harness = ScriptHarness::new();
     harness.insert_resource(server);
     let node = harness.spawn();

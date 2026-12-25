@@ -6,13 +6,15 @@ use std::fmt;
 use std::sync::Arc;
 
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
-use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClipLoader};
+use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClip3DLoader};
 use acacia_animation3d::clip_source::{AnimationClipSource, ClipSamplingScratch};
 use acacia_animation3d::ragdoll::decompose;
-use acacia_animation3d::skeleton::SkeletonLoader;
+use acacia_animation3d::skeleton::Skeleton3DLoader;
 use acacia_animation3d::skinning::compute_skinning_matrices_into;
 use acacia_animation3d::tags::TagPayload;
-use acacia_animation3d::{AnimationClip, BoneTransform, ClipTrackStorage, ClipTracks, LoopMode, PoseBuffer, Skeleton};
+use acacia_animation3d::{
+    AnimationClip3D, BoneTransform, ClipTrackStorage, ClipTracks, LoopMode, PoseBuffer, Skeleton3D,
+};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetError, AssetServer, Handle};
 use glam::{Mat4, Vec3};
@@ -131,8 +133,8 @@ pub struct ClipPreviewPlayer {
     server: AssetServer,
     clip_id: AssetId,
     skeleton_id: AssetId,
-    clip: Arc<AnimationClip>,
-    skeleton: Result<Arc<Skeleton>, String>,
+    clip: Arc<AnimationClip3D>,
+    skeleton: Result<Arc<Skeleton3D>, String>,
     segments: Vec<Arc<ClipSegment>>,
     /// The server resolves an asset only while a handle to it is alive.
     _handles: LoadedHandles,
@@ -143,8 +145,8 @@ pub struct ClipPreviewPlayer {
 }
 
 struct LoadedHandles {
-    _clip: Handle<AnimationClip>,
-    _skeleton: Option<Handle<Skeleton>>,
+    _clip: Handle<AnimationClip3D>,
+    _skeleton: Option<Handle<Skeleton3D>>,
     _segments: Vec<Handle<ClipSegment>>,
 }
 
@@ -193,10 +195,10 @@ impl ClipPreviewPlayer {
         undecodable: &mut dyn FnMut(AssetId, &str),
     ) -> Result<Self, ClipPreviewLoadError> {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         server.register_loader(ClipSegmentLoader);
-        server.register_loader(SkeletonLoader);
-        let (clip_handle, clip) = load_asset::<AnimationClip>(&server, clip_id, read, undecodable)?;
+        server.register_loader(Skeleton3DLoader);
+        let (clip_handle, clip) = load_asset::<AnimationClip3D>(&server, clip_id, read, undecodable)?;
         let mut segments = Vec::new();
         let mut segment_handles = Vec::new();
         if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
@@ -213,7 +215,7 @@ impl ClipPreviewPlayer {
                 Err("This clip names no skeleton. Choose a preview skeleton.".to_string()),
             )
         } else {
-            match load_asset::<Skeleton>(&server, skeleton_id, read, undecodable) {
+            match load_asset::<Skeleton3D>(&server, skeleton_id, read, undecodable) {
                 Ok((handle, skeleton)) => (Some(handle), Ok(skeleton)),
                 Err(error) => (None, Err(error.to_string())),
             }
@@ -237,11 +239,11 @@ impl ClipPreviewPlayer {
         })
     }
 
-    pub fn clip(&self) -> &AnimationClip {
+    pub fn clip(&self) -> &AnimationClip3D {
         &self.clip
     }
 
-    pub fn skeleton(&self) -> Option<&Skeleton> {
+    pub fn skeleton(&self) -> Option<&Skeleton3D> {
         self.skeleton.as_ref().ok().map(Arc::as_ref)
     }
 
@@ -416,7 +418,7 @@ fn tag_fact(tag: &acacia_animation3d::AnimationTag) -> ClipTagFact {
     }
 }
 
-fn storage_label(clip: &AnimationClip, tracks: &[&ClipTracks]) -> String {
+fn storage_label(clip: &AnimationClip3D, tracks: &[&ClipTracks]) -> String {
     let compressed = tracks.iter().any(|tracks| {
         tracks.bones.iter().any(|track| {
             acacia_curve::engine::curve_is_compressed(&track.translations)
@@ -440,7 +442,7 @@ fn storage_label(clip: &AnimationClip, tracks: &[&ClipTracks]) -> String {
     }
 }
 
-fn root_motion_trail(clip: &AnimationClip) -> Vec<[f32; 3]> {
+fn root_motion_trail(clip: &AnimationClip3D) -> Vec<[f32; 3]> {
     if acacia_animation3d::engine::clip_root_motion(clip).is_none() || clip.duration() <= 0.0 {
         return Vec::new();
     }
@@ -468,7 +470,7 @@ fn bounds(skeleton: Option<&SkeletonPoseView>, trail: &[[f32; 3]]) -> ([f32; 3],
 }
 
 /// What makes this clip play differently from what it appears to author.
-pub fn clip_diagnostics(clip: &AnimationClip, skeleton: Option<&Skeleton>, tracks: &[&ClipTracks]) -> Vec<String> {
+pub fn clip_diagnostics(clip: &AnimationClip3D, skeleton: Option<&Skeleton3D>, tracks: &[&ClipTracks]) -> Vec<String> {
     let mut found = Vec::new();
     let duration = clip.duration();
     if duration <= 0.0 {

@@ -10,10 +10,10 @@ public class AnimationRetargetApiTests
     [InlineData(true)]
     public void ClipSourceWritesAnExplicitOptionalTypedMap(bool retargeted)
     {
-        var clip = AssetRef<AnimationClipAsset>.From(new AssetId(Guid.Parse("12345678-1234-5678-9abc-123456789abc")));
+        var clip = AssetRef<AnimationClip3DAsset>.From(new AssetId(Guid.Parse("12345678-1234-5678-9abc-123456789abc")));
         var map = AssetRef<RetargetMapAsset>.From(new AssetId(Guid.Parse("abcdef01-2345-6789-abcd-ef0123456789")));
         var source = new AnimationClipSource(clip, retargeted ? map : null);
-        var graph = AnimationGraph.Create("Retargeted");
+        var graph = AnimationGraph3D.Create("Retargeted");
         var pose = graph.Clip(source);
         graph.Output(pose);
         var descriptor = graph.Build();
@@ -42,10 +42,10 @@ public class AnimationRetargetApiTests
     [Fact]
     public void BlendSpacesRetainTypedMapsAndRejectAssignedEmptyMaps()
     {
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:test"));
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:test"));
         var map = AssetRef<RetargetMapAsset>.From(AssetId.FromStableName("map:test"));
         var source = new AnimationClipSource(clip, map);
-        var graph = AnimationGraph.Create("BlendSpaces");
+        var graph = AnimationGraph3D.Create("BlendSpaces");
         var x = graph.Float("x");
         var y = graph.Float("y");
         graph.BlendSpace1D(x).Entry(0f, source).Build();

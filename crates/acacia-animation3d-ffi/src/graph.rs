@@ -1,6 +1,6 @@
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_core::AssetId;
 use acacia_ffi_abi::{ArgError, IdIn, IdOut, required};
 use acacia_loader::AssetServer;
@@ -10,8 +10,8 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
     let handle = match world.get_resource::<AssetServer>() {
-        Some(server) => server.load::<AnimationGraph>(id),
-        None => acacia_loader::Handle::<AnimationGraph>::new(id),
+        Some(server) => server.load::<AnimationGraph3D>(id),
+        None => acacia_loader::Handle::<AnimationGraph3D>::new(id),
     };
     if let Some(mut animator) = world.get_component_mut::<Animator3D>(entity) {
         engine::animator_set_graph_handle(&mut animator, handle);
@@ -19,7 +19,7 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
     }
 }
 
-/// Bind an `AnimationGraph` to an entity's `Animator3D`, clearing runtime graph
+/// Bind an `AnimationGraph3D` to an entity's `Animator3D`, clearing runtime graph
 /// state so the new graph starts from its defaults.
 ///
 /// The graph id is resolved through the world's [`AssetServer`] so callers do
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: I
     })
 }
 
-/// Write the asset id of the `AnimationGraph` bound to an entity's `Animator3D`.
+/// Write the asset id of the `AnimationGraph3D` bound to an entity's `Animator3D`.
 /// An animator with no graph bound writes the nil asset id.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

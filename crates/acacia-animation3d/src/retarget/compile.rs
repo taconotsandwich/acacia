@@ -7,7 +7,7 @@ use super::validation::{SkeletonLookup, skeleton_signature, unit_rotation};
 use super::*;
 
 impl RetargetMapDescriptor {
-    pub fn compile(&self, source: &Skeleton, target: &Skeleton) -> Result<RetargetMap, RetargetError> {
+    pub fn compile(&self, source: &Skeleton3D, target: &Skeleton3D) -> Result<RetargetMap, RetargetError> {
         if self.source_skeleton == AssetId::NIL || self.target_skeleton == AssetId::NIL {
             return Err(RetargetError::InvalidSetting {
                 field: "skeletons",

@@ -6,11 +6,11 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-use crate::clip::{AnimationClip, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput};
-use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::graph::parameter::ParameterLayout;
-use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton};
+use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
 
 use super::super::evaluation::{
@@ -19,8 +19,8 @@ use super::super::evaluation::{
 use super::super::evaluation_cache::AnimationEntityEvaluationScratch;
 use super::super::lod::{AnimationBindingCache, AnimationBindingSource};
 
-pub(in crate::systems) fn graph(id: AssetId, clip: AssetId) -> AnimationGraph {
-    AnimationGraph {
+pub(in crate::systems) fn graph(id: AssetId, clip: AssetId) -> AnimationGraph3D {
+    AnimationGraph3D {
         skeleton_id: id,
         nodes: vec![
             GraphNode::SampleClip {
@@ -39,10 +39,10 @@ pub(in crate::systems) fn graph(id: AssetId, clip: AssetId) -> AnimationGraph {
     }
 }
 
-pub(in crate::systems) fn server(skeleton: &Skeleton, id: AssetId) -> AssetServer {
+pub(in crate::systems) fn server(skeleton: &Skeleton3D, id: AssetId) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(crate::skeleton::SkeletonLoader);
-    server.register_loader(crate::clip::AnimationClipLoader);
+    server.register_loader(crate::skeleton::Skeleton3DLoader);
+    server.register_loader(crate::clip::AnimationClip3DLoader);
     server.register_loader(crate::clip::streaming::ClipSegmentLoader);
     super::assets::load(&mut server, id, skeleton);
     server
@@ -55,9 +55,9 @@ struct Character {
     skinning: SkinningData,
 }
 
-pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, AssetServer) {
+pub(in crate::systems) fn workload(bones: u16) -> (Skeleton3D, AnimationGraph3D, AssetServer) {
     let id = AssetId::new();
-    let mut skeleton = Skeleton::new(
+    let mut skeleton = Skeleton3D::new(
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
         (0..bones)
             .map(|bone| if bone == 0 { -1 } else { ((bone - 1) / 4) as i16 })
@@ -73,7 +73,7 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
     let mut server = server(&skeleton, id);
     let mut clips = Vec::new();
     for direction in [1.0, -1.0] {
-        let mut clip = AnimationClip::new(id, 2.0, 30.0);
+        let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
         clip.loop_mode = LoopMode::Loop;
         for bone in 0..bones {
             clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
@@ -123,7 +123,7 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
     (skeleton, graph, server)
 }
 
-fn characters(skeleton: &Skeleton, graph: &AnimationGraph, count: usize, lod: u8) -> Vec<Character> {
+fn characters(skeleton: &Skeleton3D, graph: &AnimationGraph3D, count: usize, lod: u8) -> Vec<Character> {
     (0..count)
         .map(|index| {
             let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
@@ -142,8 +142,8 @@ fn characters(skeleton: &Skeleton, graph: &AnimationGraph, count: usize, lod: u8
 
 fn frame(
     characters: &mut [Character],
-    skeleton: &Arc<Skeleton>,
-    graph: &Arc<AnimationGraph>,
+    skeleton: &Arc<Skeleton3D>,
+    graph: &Arc<AnimationGraph3D>,
     server: &AssetServer,
     mut bindings: Option<&mut AnimationBindingCache>,
 ) {
@@ -198,8 +198,8 @@ fn frame(
 }
 
 pub struct LodCrowdWorkload {
-    skeleton: Arc<Skeleton>,
-    graph: Arc<AnimationGraph>,
+    skeleton: Arc<Skeleton3D>,
+    graph: Arc<AnimationGraph3D>,
     server: AssetServer,
     characters: Vec<Character>,
     bindings: Option<AnimationBindingCache>,

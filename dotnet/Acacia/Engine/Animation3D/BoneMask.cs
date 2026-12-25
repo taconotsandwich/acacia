@@ -10,7 +10,7 @@ public sealed record BoneMask(IReadOnlyList<float> Weights)
         if (weights.Length == 0)
             throw new ArgumentException("Bone mask must contain at least one weight.", nameof(weights));
         foreach (var weight in weights)
-            AnimationGraph.RequireWeight(weight, nameof(weights));
+            AnimationGraph3D.RequireWeight(weight, nameof(weights));
         return new BoneMask(weights.ToArray());
     }
 }

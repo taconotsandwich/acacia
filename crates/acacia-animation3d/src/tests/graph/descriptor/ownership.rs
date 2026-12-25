@@ -43,7 +43,7 @@ fn channel(id: u32, poses: &[u32]) -> AnimationNodeDescriptor {
     }
 }
 
-fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
+fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph3D {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
@@ -60,7 +60,7 @@ fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
 }
 
 /// The descriptor id of each compiled node, in order, without the output.
-fn order(graph: &AnimationGraph) -> Vec<u32> {
+fn order(graph: &AnimationGraph3D) -> Vec<u32> {
     graph
         .state_metadata
         .iter()
@@ -69,7 +69,7 @@ fn order(graph: &AnimationGraph) -> Vec<u32> {
 }
 
 /// The pose and owned nodes of each state of channel `id`.
-fn states(graph: &AnimationGraph, id: u32) -> Vec<(Option<u16>, Range<u16>)> {
+fn states(graph: &AnimationGraph3D, id: u32) -> Vec<(Option<u16>, Range<u16>)> {
     let index = order(graph).iter().position(|node| *node == id);
     let Some(GraphNode::PlaybackChannel { states, .. }) = index.map(|index| &graph.nodes[index]) else {
         panic!("node {id} is not a playback channel");

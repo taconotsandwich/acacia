@@ -12,7 +12,7 @@ internal sealed class PoseRig
 
     internal PoseRig(AnimationNativeWorld world, Entity entity)
     {
-        AnimationGraph graph = AnimationGraph.Create("pose-rig");
+        AnimationGraph3D graph = AnimationGraph3D.Create("pose-rig");
         AnimationPlaybackChannelBuilder channel = graph.PlaybackChannel();
         channel.AddState("Idle", graph.Clip(world.PoseClip(100f, "calm")));
         Shot = channel.AddState("Shot", graph.Clip(world.PoseClip(ClipSeconds, "firing")));

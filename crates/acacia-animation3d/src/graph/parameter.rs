@@ -92,7 +92,7 @@ impl ParameterLayout {
 }
 
 /// A float parameter of an animation graph, as
-/// [`AnimationGraph::float`](super::node::AnimationGraph::float) names it.
+/// [`AnimationGraph3D::float`](super::node::AnimationGraph3D::float) names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationFloat {
     name: String,
@@ -110,7 +110,7 @@ impl AnimationFloat {
 }
 
 /// A bool parameter of an animation graph, as
-/// [`AnimationGraph::bool`](super::node::AnimationGraph::bool) names it.
+/// [`AnimationGraph3D::bool`](super::node::AnimationGraph3D::bool) names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationBool {
     name: String,
@@ -128,7 +128,7 @@ impl AnimationBool {
 }
 
 /// A int parameter of an animation graph, as
-/// [`AnimationGraph::int`](super::node::AnimationGraph::int) names it.
+/// [`AnimationGraph3D::int`](super::node::AnimationGraph3D::int) names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationInt {
     name: String,
@@ -146,7 +146,7 @@ impl AnimationInt {
 }
 
 /// A trigger parameter of an animation graph, as
-/// [`AnimationGraph::trigger`](super::node::AnimationGraph::trigger) names it.
+/// [`AnimationGraph3D::trigger`](super::node::AnimationGraph3D::trigger) names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationTrigger {
     name: String,
@@ -164,7 +164,7 @@ impl AnimationTrigger {
 }
 
 /// A three-component vector parameter of an animation graph, as
-/// [`AnimationGraph::vector3`](super::node::AnimationGraph::vector3) names it.
+/// [`AnimationGraph3D::vector3`](super::node::AnimationGraph3D::vector3) names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationVector3 {
     name: String,

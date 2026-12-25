@@ -11,7 +11,7 @@ use std::sync::Once;
 /// segments, driven by `graph` instead of a single clip sampler when given.
 /// The first segment is loaded. The second is loaded too, or with `pending`
 /// stays loading until the next dependency pass.
-fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App, Entity, Handle<ClipSegment>) {
+fn streamed(ids: SceneIds, graph: Option<AnimationGraph3D>, pending: bool) -> (App, Entity, Handle<ClipSegment>) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     if let Some(graph) = graph {
         app.world
@@ -20,7 +20,7 @@ fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App
             .set_graph_handle(loaded_as(ids.graph, graph));
     }
     let mut server = app.world.resource_mut::<AssetServer>();
-    let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
+    let clip = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
     assert!(acacia_loader::engine::handle_reload_with(&clip, baked.clip.clone()));
     load_segment(&mut server, &baked.segments[0], None);
@@ -264,7 +264,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     let mut server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
-    let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
+    let header = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let baked = header.get().unwrap().segmented(ids.clip, "", 0.25).unwrap();
     serve_sized(&mut server, &baked.segments);
     assert!(acacia_loader::engine::handle_reload_with(&header, baked.clip));
@@ -293,7 +293,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
             .resource::<AssetServer>()
             .type_name_for_id(ids.clip)
             .as_deref(),
-        Some(AnimationClip::TYPE_NAME)
+        Some(AnimationClip3D::TYPE_NAME)
     );
     for event in [
         AssetEvent::Unloaded { id: ids.clip },

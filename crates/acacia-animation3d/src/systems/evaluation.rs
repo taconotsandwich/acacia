@@ -26,10 +26,10 @@ use glam::Mat4;
 use crate::components::SkinRef;
 #[cfg(any(test, feature = "runtime-render"))]
 use crate::components::TransformAnimationTarget3D;
-use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment3D};
 use crate::debug::AnimatorDebug3D;
 use crate::graph::eval::{EvalContext, PhysicsWorld3D, evaluate_recorded_with_instance};
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 #[cfg(feature = "runtime-render")]
 use crate::morph::MorphTargetRef;
 use crate::morph::MorphWeights;
@@ -40,7 +40,7 @@ use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::root_motion::RootMotionDelta;
 #[cfg(any(test, feature = "runtime-render"))]
 use crate::skeleton::BoneTransform;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
 use crate::tags::AnimationTagEvent;
 
@@ -74,7 +74,7 @@ pub(super) struct AnimationRuntimeInputs<'a, 'w> {
     pub(super) motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
     pub(super) scratch: &'a mut AnimationEntityEvaluationScratch,
     /// The evaluation pass's prefetches and the shared graph being evaluated.
-    pub(super) prefetch: Option<(&'a mut crate::clip_source::ClipPrefetch, &'a Arc<AnimationGraph>)>,
+    pub(super) prefetch: Option<(&'a mut crate::clip_source::ClipPrefetch, &'a Arc<AnimationGraph3D>)>,
     pub(super) debug: Option<&'a mut AnimatorDebug3D>,
 }
 
@@ -211,16 +211,16 @@ pub(super) type SocketTransformItem<'a> = (
     Option<&'a Transform3D>,
     Option<&'a WorldTransform3D>,
     Option<&'a Parent>,
-    Option<&'a SocketAttachment>,
+    Option<&'a SocketAttachment3D>,
 );
 #[cfg(feature = "runtime-render")]
-pub(super) type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut WorldTransform3D);
+pub(super) type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment3D, &'a mut WorldTransform3D);
 pub(super) type TransformPropagateItem<'a> = (
     Entity,
     Option<&'a Transform3D>,
     Option<&'a mut WorldTransform3D>,
     Option<&'a Parent>,
-    Option<&'a SocketAttachment>,
+    Option<&'a SocketAttachment3D>,
 );
 
 #[derive(Clone, Copy)]
@@ -234,7 +234,7 @@ pub(super) struct TransformSnapshot {
 #[cfg(feature = "runtime-render")]
 #[derive(Clone)]
 pub(super) struct SocketSourceSnapshot {
-    pub(super) skeleton: Arc<Skeleton>,
+    pub(super) skeleton: Arc<Skeleton3D>,
     pub(super) pose: Vec<BoneTransform>,
 }
 
@@ -244,7 +244,7 @@ pub(super) struct SocketSourceTransformSnapshot {
     pub(super) local: Option<Transform3D>,
     pub(super) global: Option<WorldTransform3D>,
     pub(super) parent: Option<Entity>,
-    pub(super) socket: Option<SocketAttachment>,
+    pub(super) socket: Option<SocketAttachment3D>,
 }
 
 #[cfg(any(test, feature = "runtime-render"))]
@@ -274,8 +274,8 @@ pub(super) struct AnimationControllerSnapshot {
 /// 5. Compute skinning matrices and write to [`SkinningData`].
 /// 6. Reset trigger parameters so they only fire for one frame.
 pub fn evaluate_single_entity(
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
+    skeleton: &Skeleton3D,
+    graph: &AnimationGraph3D,
     animator: &mut Animator3D,
     pose_output: &mut PoseOutput,
     skinning: &mut SkinningData,
@@ -298,8 +298,8 @@ pub fn evaluate_single_entity(
 }
 
 pub fn evaluate_single_entity_with_outputs(
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
+    skeleton: &Skeleton3D,
+    graph: &AnimationGraph3D,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
@@ -332,8 +332,8 @@ pub fn evaluate_single_entity_with_outputs(
 /// [`evaluate_single_entity_with_outputs`] for an inspector: `debug` records
 /// what the evaluation read, ran and sampled.
 pub fn evaluate_single_entity_recorded(
-    skeleton: &Arc<Skeleton>,
-    graph: &AnimationGraph,
+    skeleton: &Arc<Skeleton3D>,
+    graph: &AnimationGraph3D,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
@@ -365,15 +365,15 @@ pub fn evaluate_single_entity_recorded(
 }
 
 pub(super) fn evaluate_single_entity_with_runtime(
-    shared_skeleton: &Arc<Skeleton>,
-    graph: &AnimationGraph,
+    shared_skeleton: &Arc<Skeleton3D>,
+    graph: &AnimationGraph3D,
     animator: &mut Animator3D,
     mut targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
 ) {
-    let skeleton: &Skeleton = shared_skeleton;
+    let skeleton: &Skeleton3D = shared_skeleton;
     let AnimationRuntimeInputs {
         skeleton_id,
         physics_world,
@@ -572,7 +572,7 @@ pub(super) fn evaluate_single_entity_with_runtime(
 }
 
 pub(super) fn write_rest_pose(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose_output: &mut impl DerefMut<Target = PoseOutput>,
     skinning: &mut impl DerefMut<Target = SkinningData>,
     scratch: &mut AnimationEntityEvaluationScratch,
@@ -604,7 +604,7 @@ pub(super) fn clear_root_motion(root_motion: Option<&mut impl DerefMut<Target = 
 pub(super) fn resolve_graph_asset(
     server: &AssetServer,
     animator: &mut MutRef<'_, Animator3D>,
-) -> Option<Arc<AnimationGraph>> {
+) -> Option<Arc<AnimationGraph3D>> {
     let graph_id = animator.graph_instance.graph_id();
     if graph_id == AssetId::NIL {
         return None;
@@ -617,13 +617,13 @@ pub(super) fn resolve_graph_asset(
         return Some(graph);
     }
 
-    match server.get_handle::<AnimationGraph>(graph_id) {
+    match server.get_handle::<AnimationGraph3D>(graph_id) {
         Some(handle) => {
             animator.set_graph_handle(handle);
         }
         _ => {
             if animator.graph_instance.graph.state() == AssetState::NotLoaded && server.has_catalog_entry(graph_id) {
-                animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));
+                animator.set_graph_handle(server.load::<AnimationGraph3D>(graph_id));
             }
         }
     }

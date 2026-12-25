@@ -1,6 +1,6 @@
 use super::*;
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;
@@ -9,8 +9,8 @@ fn kf<T>(time: f32, value: T) -> CurveKey<T> {
     CurveKey::new(time, value)
 }
 
-fn test_skeleton() -> Skeleton {
-    Skeleton::new(
+fn test_skeleton() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["Root".into(), "Foot".into()],
         vec![-1, 0],
         vec![
@@ -25,8 +25,8 @@ fn test_skeleton() -> Skeleton {
     )
 }
 
-fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
+fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -44,7 +44,7 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip {
 }
 
 /// Clips bound to `skeleton_id`, each under a fresh clip id.
-fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip>) -> Vec<(AnimationClipSource, LoadedClipSource<'static>)> {
+fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip3D>) -> Vec<(AnimationClipSource, LoadedClipSource<'static>)> {
     clips
         .into_iter()
         .map(|clip| {

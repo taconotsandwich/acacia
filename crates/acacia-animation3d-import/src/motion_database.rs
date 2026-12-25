@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_animation3d::{
-    LoadedClipSource, clip::AnimationClipLoader, motion_matching::builder::build_database,
-    motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader, skeleton::SkeletonLoader,
+    LoadedClipSource, clip::AnimationClip3DLoader, motion_matching::builder::build_database,
+    motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader, skeleton::Skeleton3DLoader,
 };
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
@@ -69,10 +69,10 @@ impl TypedDataImporter for MotionDatabaseImporter {
         let path = ctx.source_path();
         let fail = |error: String| AssetRegistryError::Import(format!("{path}: {error}"));
         let source = read_source(source)?;
-        let skeleton = load(ctx, &SkeletonLoader, source.skeleton, "skeleton")?;
+        let skeleton = load(ctx, &Skeleton3DLoader, source.skeleton, "skeleton")?;
         let mut clips = Vec::with_capacity(source.clips.len());
         for entry in &source.clips {
-            let clip = load(ctx, &AnimationClipLoader, entry.clip_id, "clip")?;
+            let clip = load(ctx, &AnimationClip3DLoader, entry.clip_id, "clip")?;
             // Segment ids are content hashes inside the clip object, so
             // analysis cannot declare them before the clip is read.
             if acacia_animation3d::engine::clip_tracks(&clip).resident().is_err() {
@@ -92,7 +92,7 @@ impl TypedDataImporter for MotionDatabaseImporter {
                             retarget.source_skeleton
                         )));
                     }
-                    let from = load(ctx, &SkeletonLoader, retarget.source_skeleton, "skeleton")?;
+                    let from = load(ctx, &Skeleton3DLoader, retarget.source_skeleton, "skeleton")?;
                     Some((Arc::new(map), Arc::new(from)))
                 }
                 None => None,

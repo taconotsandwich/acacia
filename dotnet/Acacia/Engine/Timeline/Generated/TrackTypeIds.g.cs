@@ -32,7 +32,7 @@ internal enum BuiltinTrackTypeId : uint
     Playable = 9,
     /// <summary>Built-in MethodCall binder.</summary>
     MethodCall = 10,
-    /// <summary>Drives `AnimationGraph` (f32) on the resolved target.</summary>
+    /// <summary>Drives `AnimationGraph3D` (f32) on the resolved target.</summary>
     AnimationOverride = 11,
     /// <summary>Built-in Audio binder.</summary>
     Audio = 12,

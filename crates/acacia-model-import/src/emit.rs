@@ -21,9 +21,9 @@ use std::path::Path;
 #[cfg(feature = "animation")]
 use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
-use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 #[cfg(feature = "animation")]
-use acacia_animation3d::{AnimationClip, BoneTransform, Skeleton};
+use acacia_animation3d::{AnimationClip3D, BoneTransform, Skeleton3D};
 #[cfg(feature = "mesh")]
 use acacia_asset::ImportAssetDependency;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
@@ -51,7 +51,7 @@ use crate::document::ModelInfluence;
 #[cfg(feature = "mesh")]
 use crate::document::ModelMesh;
 #[cfg(all(feature = "mesh", feature = "animation"))]
-use acacia_animation3d::{MorphTarget, MorphTargetData, Skin};
+use acacia_animation3d::{MorphTarget, MorphTargetData, Skin3D};
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_core::{SkinInfluence, SkinInfluences};
 #[cfg(feature = "mesh")]
@@ -233,7 +233,7 @@ pub fn emit_model(
             ctx,
             asset_id,
             subasset,
-            Skeleton::TYPE_NAME,
+            Skeleton3D::TYPE_NAME,
             &bytes,
             Vec::new(),
         )?);
@@ -281,7 +281,7 @@ pub fn emit_model(
                 ctx,
                 clip_id,
                 Some(fragment),
-                AnimationClip::TYPE_NAME,
+                AnimationClip3D::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id],
             )?);
@@ -295,7 +295,7 @@ pub fn emit_model(
                 ctx,
                 graph_id,
                 Some(fragment),
-                AnimationGraph::TYPE_NAME,
+                AnimationGraph3D::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id, clip_id],
             )?);
@@ -330,7 +330,7 @@ pub fn emit_model(
                 ctx,
                 skin_id,
                 Some(fragment),
-                Skin::TYPE_NAME,
+                Skin3D::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id, mesh_id],
             )?);
@@ -513,7 +513,7 @@ fn write_output(
 }
 
 #[cfg(feature = "animation")]
-fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
+fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton3D {
     acacia_animation3d::engine::skeleton_new(
         skeleton.bone_names.clone(),
         skeleton.parent_indices.clone(),

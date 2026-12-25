@@ -7,7 +7,7 @@ use acacia_animation3d::clip::BoneTrack;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
-fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip) {
+fn fixture() -> (RetargetMapDocument, Skeleton3D, Skeleton3D, AnimationClip3D) {
     let source = acacia_animation3d::engine::skeleton_new(
         vec!["root".into()],
         vec![-1],

@@ -1,6 +1,6 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
-use acacia_animation3d::montage::{BlendParams, Montage, SlotReplacement};
+use acacia_animation3d::montage::{BlendParams, Montage3D, SlotReplacement};
 use acacia_animation3d::{ParameterLayout, engine};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
@@ -38,7 +38,7 @@ impl Drop for Scene {
     }
 }
 
-fn montage_asset() -> Montage {
+fn montage_asset() -> Montage3D {
     let blend = |duration| BlendParams {
         duration,
         curve: Ease::Linear,
@@ -70,7 +70,7 @@ fn scene() -> Scene {
     scene_of(montage_asset())
 }
 
-fn scene_of(asset: Montage) -> Scene {
+fn scene_of(asset: Montage3D) -> Scene {
     let mut layout = ParameterLayout::default();
     engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     engine::parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
@@ -79,7 +79,7 @@ fn scene_of(asset: Montage) -> Scene {
 
     let id = AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_animation3d::montage::MontageLoader);
+    server.register_loader(acacia_animation3d::montage::Montage3DLoader);
     let catalog = format!(
         "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.animation3d.montage\"\n\
@@ -87,8 +87,8 @@ fn scene_of(asset: Montage) -> Scene {
          keys = [\"project://assets/montage.acaciadata\"]\n"
     );
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
-    let bytes = typed_payload::encode(Montage::TYPE_NAME, &asset).expect("encode montage");
-    let handle = server.load_from_bytes::<Montage>(id, &bytes);
+    let bytes = typed_payload::encode(Montage3D::TYPE_NAME, &asset).expect("encode montage");
+    let handle = server.load_from_bytes::<Montage3D>(id, &bytes);
     server.process_dependencies();
     assert_eq!(handle.state(), AssetState::Loaded);
     let montage = alloc_asset_handle(UntypedHandle::from_typed(&handle));

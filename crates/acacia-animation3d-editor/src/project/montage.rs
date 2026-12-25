@@ -6,7 +6,7 @@ use acacia_animation3d::clip::ClipTrackStorage;
 use acacia_animation3d::clip::streaming::ClipSegment;
 use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{BlendParams, MontageDescriptor, MontageInterruption, MontageSectionDescriptor};
-use acacia_animation3d::{AnimationClip, RetargetMap, Skeleton};
+use acacia_animation3d::{AnimationClip3D, RetargetMap, Skeleton3D};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
@@ -50,7 +50,7 @@ pub(crate) fn create_montage_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MontageAuthoringError> {
-    let (relative_path, imported): (String, AnimationClip) = prepare_animation_draft_creation(
+    let (relative_path, imported): (String, AnimationClip3D) = prepare_animation_draft_creation(
         state,
         service.target(),
         name,
@@ -100,20 +100,20 @@ pub(crate) fn read_montage_player(
         let bound_to = |error: MontageAuthoringError| {
             MontageAuthoringError::MontageSource(format!("section {:?}: {error}", section.name))
         };
-        let clip: AnimationClip = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
+        let clip: AnimationClip3D = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
         if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
             for segment in index.segments() {
                 load::<ClipSegment>(state, &mut server, &store, target, segment.id).map_err(bound_to)?;
             }
         }
-        load::<AnimationClip>(state, &mut server, &store, target, source.clip_id).map_err(bound_to)?;
+        load::<AnimationClip3D>(state, &mut server, &store, target, source.clip_id).map_err(bound_to)?;
         let target_skeleton = match source.retarget_map {
             Some(map_id) => {
                 let map: RetargetMap = read_imported(state, &store, target, map_id).map_err(bound_to)?;
                 let source_skeleton = acacia_animation3d::engine::retarget_map_source_skeleton(&map);
                 let target_skeleton = acacia_animation3d::engine::retarget_map_target_skeleton(&map);
                 for skeleton in [source_skeleton, target_skeleton] {
-                    load::<Skeleton>(state, &mut server, &store, target, skeleton).map_err(bound_to)?;
+                    load::<Skeleton3D>(state, &mut server, &store, target, skeleton).map_err(bound_to)?;
                 }
                 load::<RetargetMap>(state, &mut server, &store, target, map_id).map_err(bound_to)?;
                 target_skeleton
@@ -130,7 +130,7 @@ pub(crate) fn read_montage_player(
     }
     let montage = document.compile(|source| clips.get(&source.clip_id).copied())?;
     let skeleton_id = skeleton_id.expect("a validated montage has a section");
-    let skeleton: Skeleton = read_imported(state, &store, target, skeleton_id)?;
+    let skeleton: Skeleton3D = read_imported(state, &store, target, skeleton_id)?;
     MontagePlayer::new(server, montage, skeleton_id, skeleton)
 }
 

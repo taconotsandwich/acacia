@@ -12,9 +12,9 @@ const B: u16 = 1;
 const C: u16 = 2;
 
 struct Controller {
-    skeleton: Skeleton,
+    skeleton: Skeleton3D,
     server: AssetServer,
-    graph: Arc<AnimationGraph>,
+    graph: Arc<AnimationGraph3D>,
     animator: Animator3D,
 }
 

@@ -11,13 +11,13 @@ use crate::components::Animator3D;
 use crate::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
 };
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection, AnimatorInspectionProvider,
 };
 use crate::runtime_plugin::AnimationRuntimePlugin;
 
-fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
+fn loaded_graph() -> (Handle<AnimationGraph3D>, u64) {
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: AssetId::new(),
         parameters: Vec::new(),
@@ -68,7 +68,7 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
 
     let (graph, revision) = loaded_graph();
     let graph_id = graph.id();
-    let pending = Handle::<AnimationGraph>::new(AssetId::new());
+    let pending = Handle::<AnimationGraph3D>::new(AssetId::new());
     let pending_id = pending.id();
     let running = app.world.spawn();
     app.world.add_component(running, Animator3D::from_graph_handle(graph));

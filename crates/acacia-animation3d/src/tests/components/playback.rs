@@ -25,8 +25,8 @@ fn section(name: &str, next: Option<&str>) -> MontageSection {
     }
 }
 
-fn montage_on(slot: &str, blend_in: f32, blend_out: f32) -> Montage {
-    Montage {
+fn montage_on(slot: &str, blend_in: f32, blend_out: f32) -> Montage3D {
+    Montage3D {
         slot: slot.to_string(),
         sections: vec![section("first", Some("last")), section("last", None)],
         duration: 2.0,
@@ -38,7 +38,7 @@ fn montage_on(slot: &str, blend_in: f32, blend_out: f32) -> Montage {
     }
 }
 
-fn montage(blend_in: f32, blend_out: f32) -> Montage {
+fn montage(blend_in: f32, blend_out: f32) -> Montage3D {
     montage_on("slot", blend_in, blend_out)
 }
 
@@ -46,11 +46,11 @@ fn animator() -> Animator3D {
     Animator3D::new(ID, 0, &ParameterLayout::default())
 }
 
-fn play(animator: &mut Animator3D, montage: &Montage, replacement: SlotReplacement) -> PlaybackHandle {
+fn play(animator: &mut Animator3D, montage: &Montage3D, replacement: SlotReplacement) -> PlaybackHandle {
     animator.play_loaded_montage(montage, ID, MontagePlayOptions::new(replacement))
 }
 
-fn advance(animator: &mut Animator3D, montage: &Montage, dt: f32) -> HashMap<String, Vec<ActiveMontageSample>> {
+fn advance(animator: &mut Animator3D, montage: &Montage3D, dt: f32) -> HashMap<String, Vec<ActiveMontageSample>> {
     let shared = Arc::new(montage.clone());
     let mut samples = HashMap::new();
     let mut ended = Vec::new();

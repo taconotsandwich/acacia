@@ -17,8 +17,8 @@ fn hashes_during(work: impl FnOnce()) -> usize {
     hashed() - before
 }
 
-fn skeleton() -> Skeleton {
-    Skeleton::new(
+fn skeleton() -> Skeleton3D {
+    Skeleton3D::new(
         vec!["root".into(), "arm".into(), "finger".into()],
         vec![-1, 0, 1],
         vec![

@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>
-/// A trigger parameter of an animation graph, as <see cref="AnimationGraphAsset.Trigger"/> names it.
+/// A trigger parameter of an animation graph, as <see cref="AnimationGraph3DAsset.Trigger"/> names it.
 /// </summary>
 public readonly record struct AnimationTrigger
 {

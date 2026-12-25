@@ -5,7 +5,7 @@ use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 pub mod info;
-use info::{AnimationClipInfo, AudioClipInfo, DiffusionProfileInfo, MaterialInfo, MeshInfo, TextureInfo};
+use info::{AnimationClip3DInfo, AudioClipInfo, DiffusionProfileInfo, MaterialInfo, MeshInfo, TextureInfo};
 
 static QUERIES: crate::package_hooks::TypedRegistry = crate::package_hooks::TypedRegistry::new();
 
@@ -320,12 +320,12 @@ pub extern "C" fn acacia_material_diffusion_profile_values(handle: u64, out_ptr:
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
+pub extern "C" fn acacia_animation_clip3d_duration(handle: u64) -> f32 {
     acacia_ffi_abi::guard(|| {
-        loaded_asset_info::<AnimationClipInfo>(handle)
+        loaded_asset_info::<AnimationClip3DInfo>(handle)
             .map(|asset| asset.duration)
             .unwrap_or_else(|| {
-                set_last_error("handle is not a loaded AnimationClip");
+                set_last_error("handle is not a loaded AnimationClip3D");
                 -1.0
             })
     })
@@ -333,12 +333,12 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
+pub extern "C" fn acacia_animation_clip3d_sample_rate(handle: u64) -> f32 {
     acacia_ffi_abi::guard(|| {
-        loaded_asset_info::<AnimationClipInfo>(handle)
+        loaded_asset_info::<AnimationClip3DInfo>(handle)
             .map(|asset| asset.sample_rate)
             .unwrap_or_else(|| {
-                set_last_error("handle is not a loaded AnimationClip");
+                set_last_error("handle is not a loaded AnimationClip3D");
                 -1.0
             })
     })
@@ -346,12 +346,12 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
+pub extern "C" fn acacia_animation_clip3d_track_count(handle: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
-        loaded_asset_info::<AnimationClipInfo>(handle)
+        loaded_asset_info::<AnimationClip3DInfo>(handle)
             .map(|asset| asset.track_count as i32)
             .unwrap_or_else(|| {
-                set_last_error("handle is not a loaded AnimationClip");
+                set_last_error("handle is not a loaded AnimationClip3D");
                 -1
             })
     })

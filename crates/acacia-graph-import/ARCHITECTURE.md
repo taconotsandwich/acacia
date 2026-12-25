@@ -82,7 +82,7 @@ Package: `acacia-graph`. Zone: tooling.
   only when its package is enabled.
 - `tests/integration/graph_animation3d_import.rs` (`animation3d` feature)
   and `tests/integration/graph_audio.rs` (`test-audio` feature): end-to-end
-  graph compilation, `AnimationGraphLoader` and `SourceGraphLoader`
+  graph compilation, `AnimationGraph3DLoader` and `SourceGraphLoader`
   runtime round-trips, and invalid graph refusal.
 - Steps: `breadth.acacia-graph-import`.
 

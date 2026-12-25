@@ -17,7 +17,7 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AdditiveMode, AnimationClip, ClipStreamError, ClipTrackStorage, LoopMode, RootMotionTrack};
+use crate::clip::{AdditiveMode, AnimationClip3D, ClipStreamError, ClipTrackStorage, LoopMode, RootMotionTrack};
 use crate::clip_source::AnimationClipSource;
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, OutgoingMontage};
 use crate::graph::descriptor::AnimationParameterKind;
@@ -25,11 +25,11 @@ use crate::graph::eval::{
     AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, GraphInstance,
     PlayStateOptions, StateTarget,
 };
-use crate::graph::node::{AnimationGraph, GraphNode, StateDebugInfo};
+use crate::graph::node::{AnimationGraph3D, GraphNode, StateDebugInfo};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::lod_mode::AnimationLodMode;
 use crate::montage::{
-    BlendParams, Montage, MontageInstance, MontageInterruption, MontagePlayOptions, MontageSection,
+    BlendParams, Montage3D, MontageInstance, MontageInterruption, MontagePlayOptions, MontageSection,
     MontageSectionError, SlotReplacement,
 };
 use crate::morph::{MorphTarget, MorphTargetData};
@@ -38,103 +38,103 @@ use crate::motion_matching::features::MotionFeatureSchema;
 use crate::pose::{BoneMask, PoseBuffer};
 use crate::retarget::{RetargetBinding, RetargetBone, RetargetError, RetargetMap};
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
-use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton, SkeletonError};
-use crate::skinning::Skin;
+use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D, SkeletonError};
+use crate::skinning::Skin3D;
 use crate::sync::SyncMarker;
 use crate::tags::{AnimationTag, AnimationTagEvent, TagPayload};
 use crate::update_mode::AnimationUpdateMode;
 
 // ---------------------------------------------------------------------------
-// AnimationClip
+// AnimationClip3D
 // ---------------------------------------------------------------------------
 
-pub fn clip_new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> AnimationClip {
-    AnimationClip::new(skeleton_id, duration, sample_rate)
+pub fn clip_new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> AnimationClip3D {
+    AnimationClip3D::new(skeleton_id, duration, sample_rate)
 }
 
-pub fn clip_skeleton_id(clip: &AnimationClip) -> AssetId {
+pub fn clip_skeleton_id(clip: &AnimationClip3D) -> AssetId {
     clip.skeleton_id
 }
 
-pub fn clip_skeleton_id_mut(clip: &mut AnimationClip) -> &mut AssetId {
+pub fn clip_skeleton_id_mut(clip: &mut AnimationClip3D) -> &mut AssetId {
     &mut clip.skeleton_id
 }
 
-pub fn clip_duration_mut(clip: &mut AnimationClip) -> &mut f32 {
+pub fn clip_duration_mut(clip: &mut AnimationClip3D) -> &mut f32 {
     &mut clip.duration
 }
 
-pub fn clip_sample_rate_mut(clip: &mut AnimationClip) -> &mut f32 {
+pub fn clip_sample_rate_mut(clip: &mut AnimationClip3D) -> &mut f32 {
     &mut clip.sample_rate
 }
 
-pub fn clip_loop_mode(clip: &AnimationClip) -> LoopMode {
+pub fn clip_loop_mode(clip: &AnimationClip3D) -> LoopMode {
     clip.loop_mode
 }
 
-pub fn clip_loop_mode_mut(clip: &mut AnimationClip) -> &mut LoopMode {
+pub fn clip_loop_mode_mut(clip: &mut AnimationClip3D) -> &mut LoopMode {
     &mut clip.loop_mode
 }
 
-pub fn clip_tracks(clip: &AnimationClip) -> &ClipTrackStorage {
+pub fn clip_tracks(clip: &AnimationClip3D) -> &ClipTrackStorage {
     &clip.tracks
 }
 
-pub fn clip_tracks_mut(clip: &mut AnimationClip) -> &mut ClipTrackStorage {
+pub fn clip_tracks_mut(clip: &mut AnimationClip3D) -> &mut ClipTrackStorage {
     &mut clip.tracks
 }
 
-pub fn clip_tags(clip: &AnimationClip) -> &[AnimationTag] {
+pub fn clip_tags(clip: &AnimationClip3D) -> &[AnimationTag] {
     &clip.tags
 }
 
-pub fn clip_tags_mut(clip: &mut AnimationClip) -> &mut Vec<AnimationTag> {
+pub fn clip_tags_mut(clip: &mut AnimationClip3D) -> &mut Vec<AnimationTag> {
     &mut clip.tags
 }
 
-pub fn clip_sync_markers(clip: &AnimationClip) -> &[SyncMarker] {
+pub fn clip_sync_markers(clip: &AnimationClip3D) -> &[SyncMarker] {
     &clip.sync_markers
 }
 
-pub fn clip_sync_markers_mut(clip: &mut AnimationClip) -> &mut Vec<SyncMarker> {
+pub fn clip_sync_markers_mut(clip: &mut AnimationClip3D) -> &mut Vec<SyncMarker> {
     &mut clip.sync_markers
 }
 
-pub fn clip_root_motion(clip: &AnimationClip) -> Option<&RootMotionTrack> {
+pub fn clip_root_motion(clip: &AnimationClip3D) -> Option<&RootMotionTrack> {
     clip.root_motion.as_ref()
 }
 
-pub fn clip_root_motion_mut(clip: &mut AnimationClip) -> &mut Option<RootMotionTrack> {
+pub fn clip_root_motion_mut(clip: &mut AnimationClip3D) -> &mut Option<RootMotionTrack> {
     &mut clip.root_motion
 }
 
-pub fn clip_additive(clip: &AnimationClip) -> &AdditiveMode {
+pub fn clip_additive(clip: &AnimationClip3D) -> &AdditiveMode {
     &clip.additive
 }
 
-pub fn clip_additive_mut(clip: &mut AnimationClip) -> &mut AdditiveMode {
+pub fn clip_additive_mut(clip: &mut AnimationClip3D) -> &mut AdditiveMode {
     &mut clip.additive
 }
 
-pub fn clip_root_motion_delta(clip: &AnimationClip, previous: f32, cursor: f32) -> RootMotionDelta {
+pub fn clip_root_motion_delta(clip: &AnimationClip3D, previous: f32, cursor: f32) -> RootMotionDelta {
     clip.root_motion_delta(previous, cursor)
 }
 
-pub fn clip_wrap_time(clip: &AnimationClip, time: f32) -> f32 {
+pub fn clip_wrap_time(clip: &AnimationClip3D, time: f32) -> f32 {
     clip.wrap_time(time)
 }
 
 pub fn clip_sample(
-    clip: &AnimationClip,
+    clip: &AnimationClip3D,
     time: f32,
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     output: &mut PoseBuffer,
 ) -> Result<(), ClipStreamError> {
     clip.sample(time, skeleton, output)
 }
 
 // ---------------------------------------------------------------------------
-// AnimationGraph
+// AnimationGraph3D
 // ---------------------------------------------------------------------------
 
 pub fn graph_new(
@@ -145,8 +145,8 @@ pub fn graph_new(
     max_concurrent_poses: u8,
     state_size: u32,
     state_metadata: Vec<StateDebugInfo>,
-) -> AnimationGraph {
-    AnimationGraph {
+) -> AnimationGraph3D {
+    AnimationGraph3D {
         skeleton_id,
         nodes,
         parameter_layout,
@@ -157,39 +157,39 @@ pub fn graph_new(
     }
 }
 
-pub fn graph_skeleton_id(graph: &AnimationGraph) -> AssetId {
+pub fn graph_skeleton_id(graph: &AnimationGraph3D) -> AssetId {
     graph.skeleton_id
 }
 
-pub fn graph_nodes(graph: &AnimationGraph) -> &[GraphNode] {
+pub fn graph_nodes(graph: &AnimationGraph3D) -> &[GraphNode] {
     &graph.nodes
 }
 
-pub fn graph_nodes_mut(graph: &mut AnimationGraph) -> &mut Vec<GraphNode> {
+pub fn graph_nodes_mut(graph: &mut AnimationGraph3D) -> &mut Vec<GraphNode> {
     &mut graph.nodes
 }
 
-pub fn graph_parameter_layout(graph: &AnimationGraph) -> &ParameterLayout {
+pub fn graph_parameter_layout(graph: &AnimationGraph3D) -> &ParameterLayout {
     &graph.parameter_layout
 }
 
-pub fn graph_clip_references(graph: &AnimationGraph) -> &[AssetId] {
+pub fn graph_clip_references(graph: &AnimationGraph3D) -> &[AssetId] {
     &graph.clip_references
 }
 
-pub fn graph_max_concurrent_poses(graph: &AnimationGraph) -> u8 {
+pub fn graph_max_concurrent_poses(graph: &AnimationGraph3D) -> u8 {
     graph.max_concurrent_poses
 }
 
-pub fn graph_state_size(graph: &AnimationGraph) -> u32 {
+pub fn graph_state_size(graph: &AnimationGraph3D) -> u32 {
     graph.state_size
 }
 
-pub fn graph_state_metadata(graph: &AnimationGraph) -> &[StateDebugInfo] {
+pub fn graph_state_metadata(graph: &AnimationGraph3D) -> &[StateDebugInfo] {
     &graph.state_metadata
 }
 
-pub fn graph_revision(graph: &AnimationGraph) -> Result<u64, AnimationStateError> {
+pub fn graph_revision(graph: &AnimationGraph3D) -> Result<u64, AnimationStateError> {
     graph.revision()
 }
 
@@ -277,7 +277,7 @@ pub fn animator_new(graph_id: AssetId, state_size: u32, layout: &ParameterLayout
     Animator3D::new(graph_id, state_size, layout)
 }
 
-pub fn animator_from_graph_handle(graph: Handle<AnimationGraph>) -> Animator3D {
+pub fn animator_from_graph_handle(graph: Handle<AnimationGraph3D>) -> Animator3D {
     Animator3D::from_graph_handle(graph)
 }
 
@@ -317,11 +317,11 @@ pub fn animator_is_graph_pending(animator: &Animator3D, server: &AssetServer) ->
     animator.is_graph_pending(server)
 }
 
-pub fn animator_set_graph_handle(animator: &mut Animator3D, graph: Handle<AnimationGraph>) {
+pub fn animator_set_graph_handle(animator: &mut Animator3D, graph: Handle<AnimationGraph3D>) {
     animator.set_graph_handle(graph);
 }
 
-pub fn animator_sync_to_graph(animator: &mut Animator3D, graph: &Arc<AnimationGraph>) {
+pub fn animator_sync_to_graph(animator: &mut Animator3D, graph: &Arc<AnimationGraph3D>) {
     animator.sync_to_graph(graph);
 }
 
@@ -339,7 +339,7 @@ pub fn animator_issue_playback(animator: &Animator3D) -> PlaybackHandle {
 
 pub fn animator_play_montage(
     animator: &mut Animator3D,
-    montage: &Montage,
+    montage: &Montage3D,
     montage_id: AssetId,
     options: MontagePlayOptions,
 ) -> PlaybackHandle {
@@ -349,7 +349,7 @@ pub fn animator_play_montage(
 pub fn animator_play_montage_as(
     animator: &mut Animator3D,
     handle: PlaybackHandle,
-    montage: &Montage,
+    montage: &Montage3D,
     montage_id: AssetId,
     options: MontagePlayOptions,
 ) {
@@ -363,7 +363,7 @@ pub fn animator_playbacks(animator: &Animator3D) -> &PlaybackTable {
 pub fn animator_jump_to_montage_section(
     animator: &mut Animator3D,
     handle: PlaybackHandle,
-    montage: &Montage,
+    montage: &Montage3D,
     section: &str,
 ) -> Result<(), MontageSectionError> {
     animator.jump_loaded_montage_to_section(handle, montage, section)
@@ -372,7 +372,7 @@ pub fn animator_jump_to_montage_section(
 pub fn animator_montage_set_next_section(
     animator: &mut Animator3D,
     handle: PlaybackHandle,
-    montage: &Montage,
+    montage: &Montage3D,
     from: &str,
     to: &str,
 ) -> Result<(), MontageSectionError> {
@@ -462,7 +462,7 @@ pub fn check_play_montage(
 
 /// [`check_play_montage`] under the interruption policy authored on `montage`.
 pub fn check_play_montage_authored(
-    montage: &Montage,
+    montage: &Montage3D,
     speed: f32,
     owner: PlaybackOwner,
 ) -> Result<MontagePlayOptions, &'static str> {
@@ -682,8 +682,8 @@ pub fn montage_new(
     blend_out_trigger: f32,
     root_motion: bool,
     interruption: MontageInterruption,
-) -> Montage {
-    Montage {
+) -> Montage3D {
+    Montage3D {
         slot,
         sections,
         duration,
@@ -695,39 +695,39 @@ pub fn montage_new(
     }
 }
 
-pub fn montage_slot(montage: &Montage) -> &str {
+pub fn montage_slot(montage: &Montage3D) -> &str {
     &montage.slot
 }
 
-pub fn montage_sections(montage: &Montage) -> &[MontageSection] {
+pub fn montage_sections(montage: &Montage3D) -> &[MontageSection] {
     &montage.sections
 }
 
-pub fn montage_sections_mut(montage: &mut Montage) -> &mut Vec<MontageSection> {
+pub fn montage_sections_mut(montage: &mut Montage3D) -> &mut Vec<MontageSection> {
     &mut montage.sections
 }
 
-pub fn montage_duration(montage: &Montage) -> f32 {
+pub fn montage_duration(montage: &Montage3D) -> f32 {
     montage.duration
 }
 
-pub fn montage_blend_in(montage: &Montage) -> BlendParams {
+pub fn montage_blend_in(montage: &Montage3D) -> BlendParams {
     montage.blend_in
 }
 
-pub fn montage_blend_out(montage: &Montage) -> BlendParams {
+pub fn montage_blend_out(montage: &Montage3D) -> BlendParams {
     montage.blend_out
 }
 
-pub fn montage_blend_out_trigger(montage: &Montage) -> f32 {
+pub fn montage_blend_out_trigger(montage: &Montage3D) -> f32 {
     montage.blend_out_trigger
 }
 
-pub fn montage_root_motion(montage: &Montage) -> bool {
+pub fn montage_root_motion(montage: &Montage3D) -> bool {
     montage.root_motion
 }
 
-pub fn montage_interruption(montage: &Montage) -> MontageInterruption {
+pub fn montage_interruption(montage: &Montage3D) -> MontageInterruption {
     montage.interruption
 }
 
@@ -881,16 +881,16 @@ pub fn retarget_map_transfers_root_motion(map: &RetargetMap) -> bool {
 
 pub fn retarget_map_validate_skeletons(
     map: &RetargetMap,
-    source: &Skeleton,
-    target: &Skeleton,
+    source: &Skeleton3D,
+    target: &Skeleton3D,
 ) -> Result<(), RetargetError> {
     map.validate_skeletons(source, target)
 }
 
 pub fn retarget_map_bind<'a>(
     map: &'a RetargetMap,
-    source: &'a Skeleton,
-    target: &'a Skeleton,
+    source: &'a Skeleton3D,
+    target: &'a Skeleton3D,
 ) -> Result<RetargetBinding<'a>, RetargetError> {
     map.bind(source, target)
 }
@@ -904,63 +904,63 @@ pub fn skeleton_new(
     parent_indices: Vec<i16>,
     rest_pose: Vec<BoneTransform>,
     inverse_bind_matrices: Vec<Mat4>,
-) -> Skeleton {
-    Skeleton::new(bone_names, parent_indices, rest_pose, inverse_bind_matrices)
+) -> Skeleton3D {
+    Skeleton3D::new(bone_names, parent_indices, rest_pose, inverse_bind_matrices)
 }
 
-pub fn skeleton_bone_names(skeleton: &Skeleton) -> &[String] {
+pub fn skeleton_bone_names(skeleton: &Skeleton3D) -> &[String] {
     &skeleton.bone_names
 }
 
-pub fn skeleton_bone_names_mut(skeleton: &mut Skeleton) -> &mut Vec<String> {
+pub fn skeleton_bone_names_mut(skeleton: &mut Skeleton3D) -> &mut Vec<String> {
     &mut skeleton.bone_names
 }
 
-pub fn skeleton_parent_indices(skeleton: &Skeleton) -> &[i16] {
+pub fn skeleton_parent_indices(skeleton: &Skeleton3D) -> &[i16] {
     &skeleton.parent_indices
 }
 
-pub fn skeleton_parent_indices_mut(skeleton: &mut Skeleton) -> &mut Vec<i16> {
+pub fn skeleton_parent_indices_mut(skeleton: &mut Skeleton3D) -> &mut Vec<i16> {
     &mut skeleton.parent_indices
 }
 
-pub fn skeleton_rest_pose(skeleton: &Skeleton) -> &[BoneTransform] {
+pub fn skeleton_rest_pose(skeleton: &Skeleton3D) -> &[BoneTransform] {
     &skeleton.rest_pose
 }
 
-pub fn skeleton_rest_pose_mut(skeleton: &mut Skeleton) -> &mut Vec<BoneTransform> {
+pub fn skeleton_rest_pose_mut(skeleton: &mut Skeleton3D) -> &mut Vec<BoneTransform> {
     &mut skeleton.rest_pose
 }
 
-pub fn skeleton_inverse_bind_matrices(skeleton: &Skeleton) -> &[Mat4] {
+pub fn skeleton_inverse_bind_matrices(skeleton: &Skeleton3D) -> &[Mat4] {
     &skeleton.inverse_bind_matrices
 }
 
-pub fn skeleton_inverse_bind_matrices_mut(skeleton: &mut Skeleton) -> &mut Vec<Mat4> {
+pub fn skeleton_inverse_bind_matrices_mut(skeleton: &mut Skeleton3D) -> &mut Vec<Mat4> {
     &mut skeleton.inverse_bind_matrices
 }
 
-pub fn skeleton_bone_count(skeleton: &Skeleton) -> u16 {
+pub fn skeleton_bone_count(skeleton: &Skeleton3D) -> u16 {
     skeleton.bone_count
 }
 
-pub fn skeleton_bone_lods(skeleton: &Skeleton) -> &[BoneLodLevel] {
+pub fn skeleton_bone_lods(skeleton: &Skeleton3D) -> &[BoneLodLevel] {
     &skeleton.bone_lods
 }
 
-pub fn skeleton_bone_lods_mut(skeleton: &mut Skeleton) -> &mut Vec<BoneLodLevel> {
+pub fn skeleton_bone_lods_mut(skeleton: &mut Skeleton3D) -> &mut Vec<BoneLodLevel> {
     &mut skeleton.bone_lods
 }
 
-pub fn skeleton_bone_index(skeleton: &Skeleton, name: &str) -> Option<u16> {
+pub fn skeleton_bone_index(skeleton: &Skeleton3D, name: &str) -> Option<u16> {
     skeleton.bone_index(name)
 }
 
-pub fn skeleton_validate_parent_ordering(skeleton: &Skeleton) -> bool {
+pub fn skeleton_validate_parent_ordering(skeleton: &Skeleton3D) -> bool {
     skeleton.validate_parent_ordering()
 }
 
-pub fn skeleton_validate(skeleton: &Skeleton) -> Result<(), SkeletonError> {
+pub fn skeleton_validate(skeleton: &Skeleton3D) -> Result<(), SkeletonError> {
     skeleton.validate()
 }
 
@@ -968,23 +968,23 @@ pub fn skeleton_validate(skeleton: &Skeleton) -> Result<(), SkeletonError> {
 // Skin
 // ---------------------------------------------------------------------------
 
-pub fn skin_new(skeleton_id: AssetId, influences: SkinInfluences, bind_correction: Vec<Mat4>) -> Skin {
-    Skin {
+pub fn skin_new(skeleton_id: AssetId, influences: SkinInfluences, bind_correction: Vec<Mat4>) -> Skin3D {
+    Skin3D {
         skeleton_id,
         influences,
         bind_correction,
     }
 }
 
-pub fn skin_skeleton_id(skin: &Skin) -> AssetId {
+pub fn skin_skeleton_id(skin: &Skin3D) -> AssetId {
     skin.skeleton_id
 }
 
-pub fn skin_influences(skin: &Skin) -> &SkinInfluences {
+pub fn skin_influences(skin: &Skin3D) -> &SkinInfluences {
     &skin.influences
 }
 
-pub fn skin_bind_correction(skin: &Skin) -> &[Mat4] {
+pub fn skin_bind_correction(skin: &Skin3D) -> &[Mat4] {
     &skin.bind_correction
 }
 

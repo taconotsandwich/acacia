@@ -2,7 +2,7 @@ use super::*;
 use acacia_animation3d::BoneTransform;
 use acacia_editor::state::AssetEntry;
 
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "left".into(), "right".into(), "tip".into(), "tip".into()],
         vec![-1, 0, 0, 1, 2],
@@ -79,7 +79,7 @@ fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_hist
     state.set_assets(vec![AssetEntry::new(
         &id,
         "Skeleton",
-        Skeleton::TYPE_NAME,
+        Skeleton3D::TYPE_NAME,
         "assets/model.fbx#skeleton.acaciadata",
     )]);
     state.select_asset(&id);
@@ -108,7 +108,7 @@ fn publish_skeleton_outputs(
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     let id = write
         .registry_mut()
-        .register_authored_source(path, Skeleton::TYPE_NAME)
+        .register_authored_source(path, Skeleton3D::TYPE_NAME)
         .unwrap();
     let mut digests = Vec::new();
     for (target, bytes) in outputs {
@@ -141,7 +141,7 @@ fn publish_skeleton_outputs(
                 outputs: vec![ManifestOutput {
                     asset_id: id,
                     subasset: None,
-                    type_name: Skeleton::TYPE_NAME.into(),
+                    type_name: Skeleton3D::TYPE_NAME.into(),
                     object_sha256: digest.clone(),
                     dependencies: vec![],
                 }],
@@ -184,7 +184,7 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
     state.set_assets(vec![AssetEntry::new(
         id.to_string(),
         "Skeleton",
-        Skeleton::TYPE_NAME,
+        Skeleton3D::TYPE_NAME,
         path,
     )]);
     state.select_asset(&id.to_string());
@@ -217,7 +217,7 @@ fn a_skeleton_output_that_does_not_decode_is_reported_for_an_import_from_source(
     state.set_assets(vec![AssetEntry::new(
         id.to_string(),
         "Skeleton",
-        Skeleton::TYPE_NAME,
+        Skeleton3D::TYPE_NAME,
         path,
     )]);
     let mut session = acacia_editor::session::EditorSession::from_state(state);

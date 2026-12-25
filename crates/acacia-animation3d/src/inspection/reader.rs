@@ -13,9 +13,9 @@ use crate::components::Animator3D;
 use crate::debug::{AnimatorDebugSnapshot, PlaybackChannelDebug, TransitionDebug};
 use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::eval::{ChannelCommand, ChannelPlayback};
-use crate::graph::node::{AnimationGraph, GraphNode, State};
+use crate::graph::node::{AnimationGraph3D, GraphNode, State};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
-use crate::montage::{Montage, MontageInstance, MontagePhase};
+use crate::montage::{Montage3D, MontageInstance, MontagePhase};
 
 impl AnimatorInspection {
     /// Read `animator`. `previous` is its reading from the frame before, which
@@ -60,7 +60,7 @@ struct Shown {
 
 struct PlaybackReader<'a> {
     animator: &'a Animator3D,
-    graph: Option<&'a AnimationGraph>,
+    graph: Option<&'a AnimationGraph3D>,
     snapshot: Option<&'a AnimatorDebugSnapshot>,
     server: Option<&'a AssetServer>,
     previous: Option<&'a AnimatorInspection>,
@@ -140,7 +140,7 @@ impl<'a> PlaybackReader<'a> {
 
     /// How far through its current section a montage is.
     fn section_progress(&self, instance: &MontageInstance) -> Option<f32> {
-        let montage = self.server?.get_handle::<Montage>(instance.montage_id)?.get()?;
+        let montage = self.server?.get_handle::<Montage3D>(instance.montage_id)?.get()?;
         let section = montage.sections.get(usize::from(instance.current_section))?;
         let length = section.clip_end - section.clip_start;
         (length > 0.0).then(|| ((instance.cursor - section.clip_start) / length).clamp(0.0, 1.0))

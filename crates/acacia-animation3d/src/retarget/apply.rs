@@ -12,8 +12,8 @@ mod goals;
 /// A validated pairing. Hold this for repeated samples against the same assets.
 pub struct RetargetBinding<'a> {
     map: &'a RetargetMap,
-    source: &'a Skeleton,
-    target: &'a Skeleton,
+    source: &'a Skeleton3D,
+    target: &'a Skeleton3D,
 }
 
 #[derive(Default)]
@@ -30,8 +30,8 @@ pub struct RetargetScratch {
 impl RetargetMap {
     pub(crate) fn bind<'a>(
         &'a self,
-        source: &'a Skeleton,
-        target: &'a Skeleton,
+        source: &'a Skeleton3D,
+        target: &'a Skeleton3D,
     ) -> Result<RetargetBinding<'a>, RetargetError> {
         self.validate_skeletons(source, target)?;
         Ok(self.bind_validated(source, target))
@@ -40,7 +40,7 @@ impl RetargetMap {
     /// Binds skeletons that already passed [`Self::validate_skeletons`] with
     /// this map. Samplers cache that result per asset identity instead of
     /// hashing both skeletons on every sample.
-    pub(crate) fn bind_validated<'a>(&'a self, source: &'a Skeleton, target: &'a Skeleton) -> RetargetBinding<'a> {
+    pub(crate) fn bind_validated<'a>(&'a self, source: &'a Skeleton3D, target: &'a Skeleton3D) -> RetargetBinding<'a> {
         RetargetBinding {
             map: self,
             source,

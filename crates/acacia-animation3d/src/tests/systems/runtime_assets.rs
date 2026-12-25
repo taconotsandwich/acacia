@@ -10,7 +10,7 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
@@ -83,7 +83,7 @@ fn test_evaluate_single_entity_autoloads_catalog_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 8.0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -123,7 +123,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let mut provider = MemoryProvider::new();
     provider.insert(clip_id, crate::asset_codec::encode(&clip).expect("serialize clip"));
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.add_catalog(catalog);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
@@ -148,7 +148,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
 
     let handle = server
-        .get_handle::<AnimationClip>(clip_id)
+        .get_handle::<AnimationClip3D>(clip_id)
         .expect("catalog clip should create an AssetServer handle");
     assert_ne!(
         handle.state(),
@@ -160,7 +160,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     // `acacia-loader/async-loading`, so withholding the provider until here is
     // what makes the rest-pose fallback above observable under either build.
     server.add_provider(provider);
-    let handle = server.retry::<AnimationClip>(clip_id);
+    let handle = server.retry::<AnimationClip3D>(clip_id);
     let start = std::time::Instant::now();
     while handle.state() != AssetState::Loaded {
         if handle.state() == AssetState::Failed {
@@ -240,7 +240,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     let mut layout = ParameterLayout::default();
     layout.trigger_names.insert("jump".into(), 0);
 
-    let graph_with_trigger = AnimationGraph {
+    let graph_with_trigger = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         parameter_layout: layout.clone(),
         ..graph
@@ -328,7 +328,7 @@ fn test_evaluate_single_entity_no_output_node() {
     let skeleton = make_test_skeleton(2);
 
     // Graph with no Output node.
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::SampleClip {
             clip: (AssetId::NIL).into(),
@@ -388,7 +388,7 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
             graph: graph.clone(),
         });
         add_test_graph_catalog(&mut server, graph_id);
-        let handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        let handle = server.load_from_bytes::<AnimationGraph3D>(graph_id, b"graph");
         assert_eq!(handle.state(), AssetState::Loaded);
     }
 
@@ -443,7 +443,7 @@ fn animation_evaluate_adopts_asset_server_skeleton_handle() {
     let loaded = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<Skeleton>(skeleton_id, &bytes);
+        .load_from_bytes::<Skeleton3D>(skeleton_id, &bytes);
     assert_eq!(loaded.state(), AssetState::Loaded);
 
     let entity = app.world.spawn();
@@ -489,7 +489,7 @@ fn animation_evaluate_clears_controller_outputs_when_skeleton_is_missing() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationPlugin3D);
 
-    let missing_skeleton = Handle::<Skeleton>::new(AssetId::new());
+    let missing_skeleton = Handle::<Skeleton3D>::new(AssetId::new());
     acacia_loader::engine::handle_set_missing(&missing_skeleton);
     let entity = app.world.spawn();
     app.world.insert(

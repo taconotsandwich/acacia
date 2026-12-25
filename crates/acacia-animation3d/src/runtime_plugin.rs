@@ -5,15 +5,15 @@ use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
-use crate::clip::AnimationClipLoader;
+use crate::clip::AnimationClip3DLoader;
 use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
-    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
+    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment3D, TransformAnimationTarget3D,
 };
 use crate::debug::AnimatorDebug3D;
-use crate::graph::descriptor::AnimationGraphLoader;
+use crate::graph::descriptor::AnimationGraph3DLoader;
 use crate::graph::node::MirrorMappingLoader;
-use crate::montage::MontageLoader;
+use crate::montage::Montage3DLoader;
 use crate::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights, ScriptedMorphWeights};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::database::MotionDatabaseLoader;
@@ -22,8 +22,8 @@ use crate::node_descriptors::register_animation_node_descriptors;
 use crate::pose::BoneMaskLoader;
 use crate::retarget::RetargetMapLoader;
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::SkeletonLoader;
-use crate::skinning::{SkinLoader, SkinningData};
+use crate::skeleton::Skeleton3DLoader;
+use crate::skinning::{Skin3DLoader, SkinningData};
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
     cadence::AnimationEvaluationCadence, clip_evictions::count_clip_segment_evictions,
@@ -42,12 +42,12 @@ struct DetachmentHooks;
 
 /// Teach `server` to load every asset kind the animation runtime reads.
 pub fn register_animation_loaders(server: &mut AssetServer) {
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(crate::clip::streaming::ClipSegmentLoader);
-    server.register_loader(AnimationGraphLoader);
-    server.register_loader(SkeletonLoader);
-    server.register_loader(SkinLoader);
-    server.register_loader(MontageLoader);
+    server.register_loader(AnimationGraph3DLoader);
+    server.register_loader(Skeleton3DLoader);
+    server.register_loader(Skin3DLoader);
+    server.register_loader(Montage3DLoader);
     server.register_loader(MirrorMappingLoader);
     server.register_loader(MotionDatabaseLoader);
     server.register_loader(BoneMaskLoader);
@@ -66,7 +66,7 @@ impl Plugin for AnimationRuntimePlugin {
         app.world.register_component::<SkinningData>("SkinningData");
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<RootMotionDelta>("RootMotionDelta");
-        let socket_type = app.world.register_component::<SocketAttachment>("SocketAttachment");
+        let socket_type = app.world.register_component::<SocketAttachment3D>("SocketAttachment3D");
         assert!(app.world.component_registry_mut().add_required::<RootMotionDelta>(
             animator_type,
             "RootMotionDelta",

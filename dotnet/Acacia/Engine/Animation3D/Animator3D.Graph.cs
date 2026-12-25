@@ -14,7 +14,7 @@ public sealed partial class Animator3D
     /// not need to pre-load the graph. An animator with no graph bound reads
     /// back <see cref="AssetRef{T}.Empty"/>.
     /// </remarks>
-    public AssetRef<AnimationGraphAsset> GraphInstance
+    public AssetRef<AnimationGraph3DAsset> GraphInstance
     {
         get
         {
@@ -24,7 +24,9 @@ public sealed partial class Animator3D
                 StatusCode status = NativeMethods.acacia_animator3d_graph(Entity, (IntPtr)idBytes);
                 ThrowIfFailed(status, "Animation graph read failed");
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16));
-                return id == Guid.Empty ? AssetRef<AnimationGraphAsset>.Empty : AssetRef<AnimationGraphAsset>.From(id);
+                return id == Guid.Empty
+                    ? AssetRef<AnimationGraph3DAsset>.Empty
+                    : AssetRef<AnimationGraph3DAsset>.From(id);
             }
         }
         set

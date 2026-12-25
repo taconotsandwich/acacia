@@ -10,7 +10,7 @@ use crate::graph::descriptor::{
     AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError, compile_descriptor,
     encode_animation_graph_descriptor, referenced_assets,
 };
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 
 use super::document;
 use super::keys::{
@@ -61,7 +61,7 @@ impl GraphCompiler for AnimationGraphCompiler {
 /// runtime nodes came from.
 #[derive(Debug)]
 pub struct AuthoredAnimationGraph {
-    pub graph: AnimationGraph,
+    pub graph: AnimationGraph3D,
     source_nodes: HashMap<u32, NodeId>,
 }
 

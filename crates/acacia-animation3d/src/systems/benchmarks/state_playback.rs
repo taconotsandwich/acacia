@@ -8,12 +8,12 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
-use crate::graph::node::AnimationGraph;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::graph::node::AnimationGraph3D;
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
 
 use super::super::evaluation::{
@@ -51,7 +51,7 @@ pub(in crate::systems) const MISSING: StateTarget = target(99);
 /// pose tells which clip it shows and when.
 pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mode: LoopMode, height: f32) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip::new(AssetId::NIL, duration, 30.0);
+    let mut clip = AnimationClip3D::new(AssetId::NIL, duration, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -85,7 +85,7 @@ pub(in crate::systems) fn state_descriptor(name: &str, pose: u32) -> AnimationSt
     }
 }
 
-pub(in crate::systems) fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
+pub(in crate::systems) fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph3D {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
@@ -98,7 +98,7 @@ pub(in crate::systems) fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u
 }
 
 /// The scene's channel with its first `count` states.
-pub(in crate::systems) fn channel_graph(clips: &[AssetId], count: usize) -> AnimationGraph {
+pub(in crate::systems) fn channel_graph(clips: &[AssetId], count: usize) -> AnimationGraph3D {
     let names = ["Idle", "Jump", "Fall", "Land", "Blink"];
     let mut nodes: Vec<_> = clips
         .iter()
@@ -129,11 +129,11 @@ pub(in crate::systems) fn scene_clips(server: &mut AssetServer) -> Vec<AssetId> 
 }
 
 pub(in crate::systems) struct Scene {
-    pub(in crate::systems) skeleton: Arc<Skeleton>,
+    pub(in crate::systems) skeleton: Arc<Skeleton3D>,
     pub(in crate::systems) server: AssetServer,
     #[cfg(all(test, feature = "runtime-render"))]
     pub(in crate::systems) clips: Vec<AssetId>,
-    pub(in crate::systems) graph: Arc<AnimationGraph>,
+    pub(in crate::systems) graph: Arc<AnimationGraph3D>,
     pub(in crate::systems) animator: Animator3D,
     pub(in crate::systems) scratch: AnimationEntityEvaluationScratch,
     pub(in crate::systems) pose_output: PoseOutput,
@@ -143,13 +143,13 @@ pub(in crate::systems) struct Scene {
 impl Scene {
     pub(in crate::systems) fn new() -> Self {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader);
+        server.register_loader(AnimationClip3DLoader);
         let clips = scene_clips(&mut server);
         let graph = channel_graph(&clips, clips.len());
         Self::with_graph(server, clips, graph)
     }
 
-    pub(in crate::systems) fn with_graph(server: AssetServer, _clips: Vec<AssetId>, graph: AnimationGraph) -> Self {
+    pub(in crate::systems) fn with_graph(server: AssetServer, _clips: Vec<AssetId>, graph: AnimationGraph3D) -> Self {
         let handle = Handle::new(AssetId::new());
         acacia_loader::engine::handle_set_loading(&handle);
         assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
@@ -157,7 +157,7 @@ impl Scene {
         let mut animator = Animator3D::from_graph_handle(handle);
         animator.sync_to_graph(&graph);
         Self {
-            skeleton: Arc::new(Skeleton::new(
+            skeleton: Arc::new(Skeleton3D::new(
                 vec!["Bone0".into()],
                 vec![-1],
                 vec![BoneTransform::IDENTITY],

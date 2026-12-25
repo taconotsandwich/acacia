@@ -12,19 +12,19 @@ fn test_animation_evaluate_rebinds_graph_to_new_clip_without_carrying_state() {
     let clip_b = make_translation_clip(AssetId::NIL, 10.0);
     {
         let server = app.world.resource_mut::<AssetServer>();
-        let clip_a_handle = server.load_from_bytes::<AnimationClip>(
+        let clip_a_handle = server.load_from_bytes::<AnimationClip3D>(
             clip_a_id,
             &crate::asset_codec::encode(&clip_a).unwrap(),
         );
         assert_eq!(clip_a_handle.state(), AssetState::Loaded);
-        let clip_b_handle = server.load_from_bytes::<AnimationClip>(
+        let clip_b_handle = server.load_from_bytes::<AnimationClip3D>(
             clip_b_id,
             &crate::asset_codec::encode(&clip_b).unwrap(),
         );
         assert_eq!(clip_b_handle.state(), AssetState::Loaded);
     }
 
-    let graph_a = AnimationGraph {
+    let graph_a = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -41,7 +41,7 @@ fn test_animation_evaluate_rebinds_graph_to_new_clip_without_carrying_state() {
         state_size: 4,
         state_metadata: Vec::new(),
     };
-    let graph_b = AnimationGraph {
+    let graph_b = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {

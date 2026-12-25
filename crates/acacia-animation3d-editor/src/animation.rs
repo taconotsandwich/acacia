@@ -12,10 +12,10 @@ use acacia_graph::{
 };
 
 #[derive(Default)]
-pub struct AnimationGraph;
+pub struct AnimationGraph3D;
 
 #[graph_schema("acacia.animation3d")]
-impl GraphSchemaProvider for AnimationGraph {
+impl GraphSchemaProvider for AnimationGraph3D {
     fn schema(&self) -> GraphSchema {
         AnimationGraphSchema::new().schema()
     }

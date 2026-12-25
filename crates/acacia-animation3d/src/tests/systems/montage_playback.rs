@@ -1,15 +1,15 @@
 struct MontageScene {
-    skeleton: Arc<Skeleton>,
-    graph: AnimationGraph,
+    skeleton: Arc<Skeleton3D>,
+    graph: AnimationGraph3D,
     server: AssetServer,
     attack_id: AssetId,
     block_id: AssetId,
-    attack: Montage,
-    block: Montage,
+    attack: Montage3D,
+    block: Montage3D,
 }
 
-fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage {
-    Montage {
+fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage3D {
+    Montage3D {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Only".to_string(),
@@ -43,8 +43,8 @@ fn montage_scene(blend_in: f32, blend_out: f32) -> MontageScene {
     let attack = one_section_montage(attack_clip, blend_in, blend_out);
     let block = one_section_montage(block_clip, blend_in, blend_out);
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
-    server.register_loader(MontageLoader);
+    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(Montage3DLoader);
     add_asset_catalog(
         &mut server,
         &[
@@ -72,16 +72,16 @@ fn montage_scene(blend_in: f32, blend_out: f32) -> MontageScene {
     );
     for (id, x) in [(attack_clip, 4.0), (block_clip, -4.0)] {
         let bytes = crate::asset_codec::encode(&make_translation_clip(AssetId::NIL, x)).unwrap();
-        server.load_from_bytes::<AnimationClip>(id, &bytes);
+        server.load_from_bytes::<AnimationClip3D>(id, &bytes);
     }
     for (id, montage) in [(attack_id, &attack), (block_id, &block)] {
         let bytes = crate::asset_codec::encode(montage).unwrap();
-        server.load_from_bytes::<Montage>(id, &bytes);
+        server.load_from_bytes::<Montage3D>(id, &bytes);
     }
     server.process_dependencies();
     MontageScene {
         skeleton: Arc::new(make_test_skeleton(1)),
-        graph: AnimationGraph {
+        graph: AnimationGraph3D {
             skeleton_id: AssetId::NIL,
             nodes: vec![
                 GraphNode::RestPose { out: 0 },

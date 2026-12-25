@@ -140,7 +140,7 @@ pub enum GraphNode {
 }
 
 // ---------------------------------------------------------------------------
-// AnimationGraph
+// AnimationGraph3D
 // ---------------------------------------------------------------------------
 
 /// A fully compiled animation graph ready for evaluation.
@@ -150,7 +150,7 @@ pub enum GraphNode {
 /// states' nodes follow the channel), a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
 #[derive(Debug, Clone, Serialize)]
-pub struct AnimationGraph {
+pub struct AnimationGraph3D {
     /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
     pub(crate) skeleton_id: AssetId,
     pub(crate) nodes: Vec<GraphNode>,
@@ -161,14 +161,14 @@ pub struct AnimationGraph {
     pub(crate) state_metadata: Vec<StateDebugInfo>,
 }
 
-impl acacia_core::Resource for AnimationGraph {}
-impl acacia_core::Asset for AnimationGraph {
+impl acacia_core::Resource for AnimationGraph3D {}
+impl acacia_core::Asset for AnimationGraph3D {
     const TYPE_NAME: &'static str = "acacia.animation3d.animationgraph";
 }
 
 /// Scripts name a graph's parameters here and never build a graph: each
 /// lookup finds the parameter only when the graph declares it with that kind.
-impl AnimationGraph {
+impl AnimationGraph3D {
     /// The float parameter named `name`, if the graph declares one.
     pub fn float(&self, name: &str) -> Option<AnimationFloat> {
         self.parameter_layout

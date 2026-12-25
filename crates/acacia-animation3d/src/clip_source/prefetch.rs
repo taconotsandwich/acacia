@@ -8,8 +8,8 @@ use super::streaming::request;
 use super::*;
 use crate::clip::streaming::ClipSegment;
 use crate::clip::{ClipTrackStorage, LoopMode};
-use crate::graph::node::{AnimationGraph, GraphNode};
-use crate::montage::{Montage, MontageInstance};
+use crate::graph::node::{AnimationGraph3D, GraphNode};
+use crate::montage::{Montage3D, MontageInstance};
 
 /// How far ahead streamed clip segments are requested, and how many may be
 /// held only because playback is about to reach them.
@@ -136,7 +136,7 @@ impl ClipPrefetch {
     /// Queue the start segments of `graph` and of the active `montages`.
     pub(crate) fn enter(
         &mut self,
-        graph: &Arc<AnimationGraph>,
+        graph: &Arc<AnimationGraph3D>,
         montages: &HashMap<String, MontageInstance>,
         server: &AssetServer,
     ) {
@@ -145,7 +145,7 @@ impl ClipPrefetch {
         active.sort_unstable_by(|left, right| left.0.cmp(right.0));
         for (_, instance) in active {
             let Some(montage) = server
-                .get_handle::<Montage>(instance.montage_id)
+                .get_handle::<Montage3D>(instance.montage_id)
                 .and_then(|handle| handle.get())
             else {
                 continue;
@@ -182,7 +182,7 @@ impl ClipPrefetch {
     /// within this pass's budget, its travel.
     pub(crate) fn keep(
         &mut self,
-        graph: &Arc<AnimationGraph>,
+        graph: &Arc<AnimationGraph3D>,
         montages: &HashMap<String, MontageInstance>,
         streams: &mut ClipStreamCache,
         server: &AssetServer,
@@ -273,7 +273,7 @@ impl EntrySet {
 }
 
 /// The clips of the graph's clip samplers and blend spaces, each entered at 0.
-fn graph_starts(graph: &AnimationGraph) -> Vec<(AssetId, f32)> {
+fn graph_starts(graph: &AnimationGraph3D) -> Vec<(AssetId, f32)> {
     let mut starts = Vec::new();
     for node in &graph.nodes {
         match node {
@@ -293,14 +293,14 @@ fn graph_starts(graph: &AnimationGraph) -> Vec<(AssetId, f32)> {
 /// The segment a streamed clip's playback from `start` begins in. Only an
 /// already loaded clip header is read; nothing is loaded for it.
 fn start_segment(server: &AssetServer, clip: AssetId, start: f32) -> Option<AssetId> {
-    let clip = server.get_handle::<AnimationClip>(clip)?.get()?;
+    let clip = server.get_handle::<AnimationClip3D>(clip)?.get()?;
     match &clip.tracks {
         ClipTrackStorage::Segmented(index) => index.at(clip.wrap_time(start)).map(|segment| segment.id),
         ClipTrackStorage::Resident(_) => None,
     }
 }
 
-impl AnimationClip {
+impl AnimationClip3D {
     /// Append the segments a cursor at `cursor` enters when it moves on by
     /// `distance`, nearest first, leaving out the segment it is in.
     pub(super) fn travel_segments(&self, cursor: f32, forward: bool, distance: f32, out: &mut Vec<AssetId>) {

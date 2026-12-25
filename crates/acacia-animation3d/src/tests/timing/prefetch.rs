@@ -1,7 +1,7 @@
 use super::streaming::{logged, simulation, tag_events, visible};
 use super::*;
 use crate::clip_source::ClipStreamingStats;
-use crate::montage::{BlendParams, Montage, MontageSection};
+use crate::montage::{BlendParams, Montage3D, MontageSection};
 use acacia_curve::Ease;
 
 mod support;
@@ -245,7 +245,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
         duration: 0.0,
         curve: Ease::Linear,
     };
-    let montage = Montage {
+    let montage = Montage3D {
         slot: "upper".into(),
         sections: vec![
             section("first", ids.clip, Some("second")),
@@ -262,7 +262,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     let baked = segment(&mut server, ids.clip, next, 0.5);
     serve(&mut server, &baked.segments, None);
     crate::test_assets::load(&mut server, montage_id, &montage);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![
             GraphNode::SampleClip {
@@ -367,7 +367,7 @@ fn passed_and_reimported_segments_stay_evictable() {
     let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
     let mut server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
-    let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
+    let header = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let resident = header.get().unwrap();
     let old = resident.segmented(ids.clip, "", 0.25).unwrap();
     let new = resident.segmented(ids.clip, "reimport", 0.25).unwrap();
