@@ -504,14 +504,81 @@ public sealed class Curve<T>
     internal ReadOnlySpan<FfiCurveKey> NativeKeys => _nativeKeys;
 
     /// <summary>
-    /// Read back a scalar curve normalized over [0, 1] from the C ABI keys
-    /// and the interpolation and extrapolations it samples with.
+    /// Asks the engine for the scalar curve <paramref name="owner"/> holds. The
+    /// call writes the key count and how the curve samples, and the keys when
+    /// <paramref name="capacity"/> has room for them all; without the room it
+    /// answers <see cref="StatusCode.InvalidArgument"/>.
+    /// </summary>
+    internal delegate StatusCode ScalarGetCall<TOwner>(
+        TOwner owner,
+        nint outKeys,
+        uint capacity,
+        nint outCount,
+        nint outInterpolation,
+        nint outPreExtrapolation,
+        nint outPostExtrapolation
+    );
+
+    /// <summary>
+    /// Read the scalar curve <paramref name="owner"/> holds in the engine: ask
+    /// for the key count, then for the keys. A curve with keys is held to
+    /// [0, 1] when <paramref name="normalized"/>; one without is empty.
+    /// </summary>
+    internal static unsafe Curve<float> ReadScalarNative<TOwner>(
+        TOwner owner,
+        ScalarGetCall<TOwner> getter,
+        bool normalized,
+        string failureMessage
+    )
+    {
+        uint count = 0;
+        byte interpolation = 0;
+        byte pre = 0;
+        byte post = 0;
+        StatusCode status = getter(owner, 0, 0, (nint)(&count), (nint)(&interpolation), (nint)(&pre), (nint)(&post));
+        if (status != StatusCode.InvalidArgument || count == 0)
+            NativeErrors.ThrowIfFailed(status, failureMessage);
+        var keys = new FfiCurveKey[checked((int)count)];
+        if (count > 0)
+        {
+            fixed (FfiCurveKey* ptr = keys)
+            {
+                NativeErrors.ThrowIfFailed(
+                    getter(
+                        owner,
+                        (nint)ptr,
+                        count,
+                        (nint)(&count),
+                        (nint)(&interpolation),
+                        (nint)(&pre),
+                        (nint)(&post)
+                    ),
+                    failureMessage
+                );
+            }
+        }
+        // The curve may have changed since the first call, so the count is the
+        // one written with the keys.
+        return ReadScalarNative(
+            keys.AsSpan(0, checked((int)count)),
+            (CurveInterpolation)interpolation,
+            (CurveExtrapolation)pre,
+            (CurveExtrapolation)post,
+            normalized && count > 0
+        );
+    }
+
+    /// <summary>
+    /// Read back a scalar curve from the C ABI keys and the interpolation and
+    /// extrapolations it samples with, held to [0, 1] when
+    /// <paramref name="normalized"/>.
     /// </summary>
     internal static Curve<float> ReadScalarNative(
         ReadOnlySpan<FfiCurveKey> native,
         CurveInterpolation interpolation,
         CurveExtrapolation preExtrapolation,
-        CurveExtrapolation postExtrapolation
+        CurveExtrapolation postExtrapolation,
+        bool normalized
     )
     {
         var keys = new CurveKey<float>[native.Length];
@@ -528,7 +595,7 @@ public sealed class Curve<T>
                 (key.Flags & FlagHasOutWeight) != 0 ? key.OutWeight : null
             );
         }
-        return new Curve<float>(keys, interpolation, normalized: true)
+        return new Curve<float>(keys, interpolation, normalized)
         {
             PreExtrapolation = preExtrapolation,
             PostExtrapolation = postExtrapolation,

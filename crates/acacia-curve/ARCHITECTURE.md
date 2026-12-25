@@ -2,8 +2,9 @@
 
 The easing functions and keyed curves that scripts, tweens, UI
 transitions, animation and camera blends share, over the plain math
-types and the dynamic `acacia_value::Value`, and the cubic segment
-`acacia-spline`'s splines evaluate through.
+types and the dynamic `acacia_value::Value`, the cubic segment
+`acacia-spline`'s splines evaluate through, and `FloatCurve`, the asset
+of one scalar curve that other assets and node fields reference.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -19,6 +20,8 @@ Package: `acacia-core`. Zone: runtime.
   kind: Hermite and Catmull-Rom keys, `Ease::CubicBezier`, spline
   segments, Terrain2D outlines, gizmo Beziers and glTF cubic splines;
   `catmull_rom_handle` is the handle every Catmull-Rom point takes.
+- Owns `FloatCurve`, the `acacia.curve.floatcurve` asset holding one
+  `Curve<f32>`, and its saved document; `acacia-loader` loads it.
 - Holds no clock or playback state. Builds with and without `std`.
 
 ## Layout
@@ -32,7 +35,8 @@ Package: `acacia-core`. Zone: runtime.
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points, and `catmull_rom_handle`; private, named through `engine` |
-| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `catmull_rom_handle`, `hermite_slope` and the sampler for other engine crates |
+| `asset` | `FloatCurve` and its saved document: `type`, `schema` and `curve`, the curve's own serde form; private, read through `engine` |
+| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `catmull_rom_handle`, `hermite_slope` and the sampler for other engine crates; reads `FloatCurve` |
 | `error` | `CurveError` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -53,6 +57,7 @@ Package: `acacia-core`. Zone: runtime.
   handles reach, a third of the segment when unset.
 - `CurveError`: why a key list, an easing or a wire value is refused.
 - `CubicSegment<T>`: four control points over `f32`, `f64` or glam vectors.
+- `FloatCurve`: an immutable asset; `curve()` is all a script reads.
 
 ## Flow
 
@@ -94,6 +99,11 @@ negated in a backwards `PingPong` repeat.
    slopes hold; their rate, a `Step` curve's and a `Clamp` side's are zero.
 9. `Curve<Color>` with `Step` is the gradient of hard color bands; there
    is no gradient type.
+10. A `FloatCurve` document is schema 0 and refuses any other schema, type
+    or key. It samples the same in C#: its keys pass `try_new`, the rule
+    C# `Curve<float>` checks, and a key with both an ease and a tangent is
+    refused, since a C# key holds one of them. No keys is allowed, as in
+    C#. Nothing outside a document read builds one.
 
 ## Dependencies
 
@@ -103,7 +113,7 @@ negated in a backwards `PingPong` repeat.
   descriptor crates, so this crate never depends on `acacia-node`.
 - Dependents: `acacia-tween`, `acacia-ui`, `acacia-ui-api`, `acacia-ui-style`,
   `acacia-animation3d`, `acacia-vfx`, `acacia-audio-spatial`, `acacia-terrain`,
-  `acacia-gizmos`, `acacia-node`, `acacia-spline`, the model importers,
+  `acacia-gizmos`, `acacia-node`, `acacia-spline`, `acacia-loader`, the model importers,
   `acacia-scripting-ffi`, `acacia-tween-ffi` and `acacia`.
 
 ## Features
@@ -125,9 +135,10 @@ negated in a backwards `PingPong` repeat.
   serde. `src/tests/weights.rs`: weighted handles, slopes, turns, serde.
   `src/tests/derivative.rs`: rates against finite differences, per
   extrapolation and value shape, and stepped color bands.
+  `src/tests/asset.rs`: `FloatCurve` documents read and refused.
 - Step: `breadth.acacia-curve`.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveInterpolation`, `CurveKey`, `CurveKeyIter`, `Ease`, `EaseDirection` and `StepPosition`.
-- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-spline`, `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, `catmull_rom_handle`, which `acacia-spline`'s `Auto` points take, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.
+- `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveInterpolation`, `CurveKey`, `CurveKeyIter`, `Ease`, `EaseDirection`, `FloatCurve` and `StepPosition`.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-spline`, `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, `catmull_rom_handle`, which `acacia-spline`'s `Auto` points take, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with; `read_float_curve`, which `acacia-loader`'s `FloatCurveLoader` reads with.

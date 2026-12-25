@@ -360,3 +360,114 @@ fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
     assert!(scalar_curve_from_ffi(&keys, modes[0], u8::MAX, modes[2]).is_err());
     assert!(scalar_curve_from_ffi(&keys, modes[0], modes[1], u8::MAX).is_err());
 }
+
+/// The handle C# holds for a loaded `FloatCurve` saved with `curve` as its curve.
+fn loaded_float_curve(curve: serde_json::Value) -> u64 {
+    let document = serde_json::json!({ "type": "acacia.curve.floatcurve", "schema": 0, "curve": curve });
+    let asset = acacia_curve::engine::read_float_curve(document).unwrap();
+    let handle = acacia_loader::Handle::<FloatCurve>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, asset));
+    acacia_scripting_core::assets::alloc_asset_handle(acacia_loader::UntypedHandle::from_typed(&handle))
+}
+
+/// What `acacia_float_curve_asset_curve` answers for `handle` with room for
+/// `capacity` keys: its status, the keys it wrote, the count and the modes.
+fn float_curve_asset_curve(handle: u64, capacity: u32) -> (StatusCode, Vec<FfiCurveKey>, u32, [u8; 3]) {
+    let mut keys = vec![FfiCurveKey::default(); capacity as usize];
+    let out_keys = if capacity == 0 {
+        core::ptr::null_mut()
+    } else {
+        keys.as_mut_ptr()
+    };
+    let (mut count, mut modes) = (u32::MAX, [u8::MAX; 3]);
+    let [interpolation, pre, post] = &mut modes;
+    // SAFETY: `out_keys` is null or `capacity` writable keys, and every output is a live slot.
+    let status = unsafe {
+        acacia_float_curve_asset_curve(
+            handle,
+            out_keys,
+            capacity,
+            Out::from(&mut count),
+            Out::from(interpolation),
+            Out::from(pre),
+            Out::from(post),
+        )
+    };
+    (status, keys, count, modes)
+}
+
+#[test]
+fn a_float_curve_asset_answers_its_count_then_its_keys() {
+    let handle = loaded_float_curve(serde_json::json!({
+        "interpolation": "CubicHermite",
+        "pre_extrapolation": "Loop",
+        "post_extrapolation": "PingPong",
+        "keys": [
+            { "time": 0.0, "value": 1.0, "out_tangent": 2.0, "out_weight": 0.25 },
+            { "time": 0.5, "value": 3.0, "ease": "InQuad" },
+            { "time": 2.0, "value": -1.0, "in_tangent": 0.5, "in_weight": 0.75 },
+        ],
+    }));
+    let modes = [
+        CurveInterpolation::CubicHermite as u8,
+        CurveExtrapolation::Loop as u8,
+        CurveExtrapolation::PingPong as u8,
+    ];
+
+    let (status, _, count, asked) = float_curve_asset_curve(handle, 0);
+    assert_eq!((status, count, asked), (StatusCode::InvalidArgument, 3, modes));
+    let (status, _, count, short) = float_curve_asset_curve(handle, 2);
+    assert_eq!((status, count, short), (StatusCode::InvalidArgument, 3, modes));
+
+    let (status, keys, count, written) = float_curve_asset_curve(handle, 3);
+    assert_eq!((status, count, written), (StatusCode::Ok, 3, modes));
+    let asset = loaded_asset::<FloatCurve>(handle).unwrap();
+    let read = scalar_curve_from_ffi(&keys, modes[0], modes[1], modes[2]).unwrap();
+    assert_eq!(&read, asset.curve(), "the keys read back as the curve they came from");
+    assert_eq!(keys[1].flags, FLAG_HAS_EASE);
+
+    assert_eq!(crate::ffi::asset::acacia_asset_handle_release(handle), StatusCode::Ok);
+}
+
+#[test]
+fn a_float_curve_asset_without_keys_answers_none() {
+    let handle = loaded_float_curve(serde_json::json!({ "keys": [], "interpolation": "Step" }));
+    let (status, _, count, modes) = float_curve_asset_curve(handle, 0);
+    assert_eq!(
+        (status, count, modes),
+        (StatusCode::Ok, 0, [CurveInterpolation::Step as u8, 0, 0])
+    );
+    assert_eq!(crate::ffi::asset::acacia_asset_handle_release(handle), StatusCode::Ok);
+}
+
+/// `slot` as an output, or a null one when `missing`.
+fn unless<T: Copy>(missing: bool, slot: &mut T) -> Out<'_, T> {
+    if missing { Out::null() } else { Out::from(slot) }
+}
+
+#[test]
+fn a_float_curve_asset_read_without_a_loaded_asset_or_an_output_is_refused() {
+    let (status, _, count, _) = float_curve_asset_curve(99_999, 4);
+    assert_eq!((status, count), (StatusCode::InvalidArgument, u32::MAX));
+
+    let handle = loaded_float_curve(serde_json::json!({ "keys": [] }));
+    for missing in 0..4 {
+        let (mut count, mut modes) = (0_u32, [0_u8; 3]);
+        let [interpolation, pre, post] = &mut modes;
+        // SAFETY: a null key pointer asks for the count, and every non-null output is a live slot.
+        let status = unsafe {
+            acacia_float_curve_asset_curve(
+                handle,
+                core::ptr::null_mut(),
+                0,
+                unless(missing == 0, &mut count),
+                unless(missing == 1, interpolation),
+                unless(missing == 2, pre),
+                unless(missing == 3, post),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument, "output {missing} is null");
+    }
+    assert_eq!(crate::ffi::asset::acacia_asset_handle_release(handle), StatusCode::Ok);
+}

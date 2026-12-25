@@ -2892,9 +2892,11 @@ acacia-curve	Acacia.Engine	method	Ease	out_elastic	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	steps	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	validate	self|fallible	script
+acacia-curve	Acacia.Engine	method	FloatCurve	curve	self	script
 acacia-curve	Acacia.Engine	struct	Curve			script
 acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,in_weight,out_weight,ease	script
 acacia-curve	Acacia.Engine	struct	CurveKeyIter			script
+acacia-curve	Acacia.Engine	struct	FloatCurve			script
 acacia-curve	Acacia.Engine	variant	CurveError	EmptyKeys	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	HermiteOverflow	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidAmplitude	unit	script

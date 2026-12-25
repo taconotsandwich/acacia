@@ -1973,6 +1973,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_error_clear();
         fn acacia_error_get_last();
         fn acacia_events_drain();
+        fn acacia_float_curve_asset_curve();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos2d_clear();
         #[cfg(feature = "acacia-rendering")]
@@ -6327,6 +6328,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_error_clear as *const () as usize);
     black_box(acacia_error_get_last as *const () as usize);
     black_box(acacia_events_drain as *const () as usize);
+    black_box(acacia_float_curve_asset_curve as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos2d_clear as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

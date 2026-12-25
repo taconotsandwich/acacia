@@ -43,11 +43,12 @@ pub use acacia_script_rs::script;
 pub use acacia_test::script as testing;
 pub use acacia_tree::script as tree;
 
-/// `Acacia.Engine.Curves`: easing, keyed curves and splines.
+/// `Acacia.Engine.Curves`: easing, keyed curves, the float curve asset and
+/// splines.
 pub mod curves {
     pub use acacia_curve::script::{
         Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveKeyIter, Ease, EaseDirection,
-        StepPosition,
+        FloatCurve, StepPosition,
     };
     pub use acacia_spline::script::{
         Spline2D, Spline3D, SplineData, SplineError, SplineNearest2D, SplineNearest3D, SplinePoint2D, SplinePoint3D,

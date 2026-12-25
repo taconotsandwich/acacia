@@ -20,6 +20,7 @@ pub fn retain_managed_pinvoke_exports() {
         retain_ffi_symbol(crate::test_world::acacia_test_world_install as *const () as usize);
         retain_ffi_symbol(crate::test_world::acacia_test_world_register_component as *const () as usize);
         retain_ffi_symbol(crate::test_world::acacia_test_world_uninstall as *const () as usize);
+        retain_ffi_symbol(crate::test_world::acacia_test_world_load_float_curve as *const () as usize);
     }
     #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
     retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);

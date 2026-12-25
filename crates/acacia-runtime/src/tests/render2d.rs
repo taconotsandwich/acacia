@@ -282,6 +282,7 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
             "acacia_test_world_install",
             "acacia_test_world_register_component",
             "acacia_test_world_uninstall",
+            "acacia_test_world_load_float_curve",
         ],
         #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
         &["acacia_test_world_assemble_renderers"],

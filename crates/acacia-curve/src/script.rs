@@ -8,4 +8,5 @@ pub use crate::CurveKey;
 pub use crate::CurveKeyIter;
 pub use crate::Ease;
 pub use crate::EaseDirection;
+pub use crate::FloatCurve;
 pub use crate::StepPosition;

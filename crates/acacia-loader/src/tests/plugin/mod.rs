@@ -97,6 +97,28 @@ fn player_plugin_registers_binary_loader() {
 }
 
 #[test]
+fn player_plugin_registers_the_float_curve_loader() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    let server = app.world.resource::<AssetServer>();
+    assert!(
+        server
+            .loader_type_names()
+            .any(|name| name == acacia_curve::FloatCurve::TYPE_NAME)
+    );
+
+    let document: acacia_binary::Value = toml::from_str(
+        "type = \"acacia.curve.floatcurve\"\nschema = 0\ncurve = { keys = [{ time = 0.0, value = 2.0 }] }\n",
+    )
+    .unwrap();
+    let bytes = acacia_binary::binary_value::encode(&document).unwrap();
+    let handle = server.load_from_bytes::<acacia_curve::FloatCurve>(AssetId::new(), &bytes);
+
+    assert_eq!(handle.state(), AssetState::Loaded);
+    assert_eq!(handle.get().unwrap().curve().sample(5.0), 2.0);
+}
+
+#[test]
 fn player_plugin_decodes_text_from_a_packed_group() {
     let asset_id = AssetId::new();
     let payload = b"packed text";

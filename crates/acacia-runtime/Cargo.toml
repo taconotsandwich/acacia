@@ -47,9 +47,10 @@ profiler-gpu = [
 ]
 project-tests = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-# The zone profile fixture catalogs its document with a TOML catalog, which
-# acacia-loader builds only for authoring.
+# The zone profile and float curve fixtures catalog their documents with a
+# TOML catalog, which acacia-loader builds only for authoring.
 test-fixtures = [
+    "dep:acacia-curve",
     "acacia-loader/authoring",
     "acacia-script-cs?/authoring",
     "acacia-script-cs?/test-fixtures",
@@ -664,6 +665,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", features = ["ecs"] }
 tracing.workspace = true

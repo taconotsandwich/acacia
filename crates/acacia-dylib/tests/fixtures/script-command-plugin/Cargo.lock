@@ -65,6 +65,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-curve"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-value",
+ "glam",
+ "libm",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
@@ -158,6 +170,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-engine-identity",
  "acacia-inspection",

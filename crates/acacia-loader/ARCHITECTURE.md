@@ -14,11 +14,11 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `Handle<T>` and `UntypedHandle`, which carry the `AssetState` from
   `acacia-core` and a logical reference count, and `GroupHandle` for the
   progress of a batch.
-- Owns the `AssetLoader` trait with `BytesLoader` and `TextLoader`; the
-  `Catalog` trait with `ComposableCatalog`, `BinaryCatalog` and, with
-  `authoring`, `TomlCatalog`; the `AssetProvider` trait with
-  `MemoryProvider`, `PackedMemoryProvider`, `LocalProvider`,
-  `AsyncAssetProvider` off `wasm32` and `HttpProvider` with `http`.
+- Owns the `AssetLoader` trait with `BytesLoader`, `TextLoader` and
+  `FloatCurveLoader` (`acacia-curve`'s `FloatCurve`); the `Catalog` trait
+  with `ComposableCatalog`, `BinaryCatalog` and, with `authoring`, `TomlCatalog`;
+  the `AssetProvider` trait with `MemoryProvider`, `PackedMemoryProvider`,
+  `LocalProvider`, `AsyncAssetProvider` off `wasm32` and `HttpProvider` with `http`.
 - Owns eviction (`PriorityTier`, `LruPool`, `AssetMemoryConfig`,
   `MemoryPressureEvent`) and the resident memory census
   (`ResidentFootprint`, `ResidentMemory`, `ResidentMemorySnapshot`).
@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `server` | `AssetServer`, `AssetEvent`; child modules `core` (handle issue), `loading` (load path and dependencies), `reload`, `residency` (release and eviction), and under `authoring` `project_imports` (dependency-first project import refreshes over `published_outputs`) |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
-| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` (private payload fields behind accessors) and their loaders; `ArtifactReader` |
+| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` (private payload fields behind accessors) and their loaders; `FloatCurveLoader` (`std`); `ArtifactReader` |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
 | `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
@@ -107,8 +107,8 @@ runs `enforce_memory_budget` every 30 frames.
 ## Dependencies
 
 - Workspace: `acacia-engine-identity`; `acacia-core`, `acacia-ecs`,
-  `acacia-app`, `acacia-asset` and `acacia-binary` without default
-  features; `acacia-inspection` with `std`. External: `serde`,
+  `acacia-app`, `acacia-asset`, `acacia-binary` and `acacia-curve` without
+  default features; `acacia-inspection` with `std`. External: `serde`,
   `thiserror`, `uuid`, and by feature `tracing`, `hashlink`, `arc-swap`,
   `dashmap`, `flume`, `lz4_flex`, `zstd`, `toml`, and off `wasm32`
   `tokio`, `reqwest`, `ureq` and `webpki-root-certs`.

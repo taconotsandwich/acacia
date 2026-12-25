@@ -12,7 +12,7 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields, packet exchange and the script harness; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
-  decode), layers, launch values, debug logging and profiler scopes. The spline exports are `acacia-spline-ffi`'s.
+  decode), `FloatCurve` assets, layers, launch values, debug logging and profiler scopes. `acacia-spline-ffi` has splines.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -132,7 +132,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 - `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a zone
   query buffer test can refuse a capacity; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the runners.
-- Curve exports compare against `acacia-curve`. Asset tests register the sole global
+- Curve exports compare against `acacia-curve`, `FloatCurve` included. Asset tests register the sole global
   `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `breadth.acacia-scripting-ffi.harness-authoring` (the
   harness tests with `authoring`), `animation.scheduling.feedback.after-managed` (runs

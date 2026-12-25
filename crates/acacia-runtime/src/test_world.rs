@@ -171,10 +171,8 @@ pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
 }
 
 /// Load `bytes`, a zone profile document as the asset pipeline bakes an
-/// authored one, into the asset server of the world this thread pinned. The
-/// profile gets a new id that the catalog lists as a zone profile, so managed
-/// references to it resolve; the id is written, big-endian, to `out_id`.
-/// Returns `false` with the last error set when the document does not load.
+/// authored one, into the asset server of the world this thread pinned, as
+/// [`load_document`] does.
 ///
 /// # Safety
 ///
@@ -187,10 +185,41 @@ pub unsafe extern "C" fn acacia_test_world_load_zone_profile(
     len: i32,
     out_id: acacia_ffi_abi::IdOut<'_>,
 ) -> bool {
-    use acacia_core::{Asset, AssetId, AssetState};
+    // SAFETY: the caller upholds this function's contract, which `load_document` shares.
+    unsafe { load_document::<acacia_zone::ZoneProfile>(bytes, len, out_id) }
+}
+
+/// Load `bytes`, a float curve document as the asset pipeline bakes an
+/// authored one, into the asset server of the world this thread pinned, as
+/// [`load_document`] does.
+///
+/// # Safety
+///
+/// `bytes` must point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_world_load_float_curve(
+    bytes: *const u8,
+    len: i32,
+    out_id: acacia_ffi_abi::IdOut<'_>,
+) -> bool {
+    // SAFETY: the caller upholds this function's contract, which `load_document` shares.
+    unsafe { load_document::<acacia_curve::FloatCurve>(bytes, len, out_id) }
+}
+
+/// Load `bytes`, a document of the asset type `T`, into the asset server of
+/// the world this thread pinned. The asset gets a new id that the catalog
+/// lists as a `T`, so managed references to it resolve; the id is written,
+/// big-endian, to `out_id`. Returns `false` with the last error set when the
+/// document does not load.
+///
+/// # Safety
+///
+/// `bytes` must point to `len` readable bytes.
+unsafe fn load_document<T: acacia_core::Asset>(bytes: *const u8, len: i32, out_id: acacia_ffi_abi::IdOut<'_>) -> bool {
+    use acacia_core::{AssetId, AssetState};
     use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
     use acacia_loader::{AssetServer, TomlCatalog};
-    use acacia_zone::ZoneProfile;
 
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller guarantees the document's bytes.
@@ -211,12 +240,12 @@ pub unsafe extern "C" fn acacia_test_world_load_zone_profile(
              [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
              content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
              keys = [\"project://assets/{id}.acaciadata\"]\n",
-            ZoneProfile::TYPE_NAME
+            T::TYPE_NAME
         );
         let loaded = acacia_scripting_core::ffi::access::write_world(|world| {
             let mut server = world.get_resource_mut::<AssetServer>()?;
             server.add_catalog(TomlCatalog::from_toml(&catalog).expect("fixture catalog"));
-            let handle = server.load_from_bytes::<ZoneProfile>(id, bytes);
+            let handle = server.load_from_bytes::<T>(id, bytes);
             if let Some(error) = acacia_loader::engine::handle_error(&handle) {
                 set_last_error(&error.to_string());
             }
