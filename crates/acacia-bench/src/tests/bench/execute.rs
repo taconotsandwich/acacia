@@ -270,6 +270,14 @@ runner="cargo-instructions"
 package="fixture"
 bench="fixture"
 cases=["native.case"]
+[[targets]]
+id="host"
+sets=["fixture"]
+runner="cargo-callgrind"
+package="fixture"
+bench="host"
+cases=["host.case"]
+tools={"dotnet"=["--info"]}
 "#,
     )
     .unwrap();
@@ -280,6 +288,11 @@ cases=["native.case"]
             .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
     };
     let managed = heap_range("managed").expect("managed callgrind fixes the collector's heap range");
+    assert_eq!(
+        heap_range("host").as_ref(),
+        Some(&managed),
+        "a Rust program that hosts .NET"
+    );
     let digits = managed
         .strip_prefix("0x")
         .expect("the runtime reads the range as hexadecimal");

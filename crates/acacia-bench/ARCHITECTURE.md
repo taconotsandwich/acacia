@@ -92,7 +92,8 @@ one target.
    fails.
    Every `valgrind` process the runner starts has `DEBUGINFOD_URLS`
    removed, so a measurement never reaches a debuginfod server.
-   A managed workload under Valgrind gets a fixed `DOTNET_GCRegionRange`:
+   A workload that runs .NET under Valgrind, a managed one or a target
+   that names the tool `dotnet`, gets a fixed `DOTNET_GCRegionRange`:
    the .NET collector otherwise reserves address space by the machine's
    memory, more than Valgrind can hand out on a large machine.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
