@@ -57,6 +57,8 @@ pub struct Brain {
     pub tick: extern "C" fn(u64) -> i32,
     pub configure_clock: extern "C" fn(u64, i32, u32) -> i32,
     pub post_feedback: extern "C" fn(u64, u64, u32, u64) -> i32,
+    pub post_from_hold: extern "C" fn(u64),
+    swap_from_hold: extern "C" fn(),
     pub rejected_ticks: extern "C" fn(u64) -> i32,
     pub last_leaf_delta: extern "C" fn() -> f32,
 }
@@ -134,6 +136,8 @@ impl Brain {
                 tick: resolve(runtime, assembly_dll, "TickBehaviorLifecycleBrain"),
                 configure_clock: resolve(runtime, assembly_dll, "ConfigureBehaviorLifecycleBrainClock"),
                 post_feedback: resolve(runtime, assembly_dll, "PostBehaviorLifecycleFeedback"),
+                post_from_hold: resolve(runtime, assembly_dll, "PostBehaviorFeedbackFromHold"),
+                swap_from_hold: resolve(runtime, assembly_dll, "SwapBehaviorGraphFromHold"),
                 rejected_ticks: resolve(runtime, assembly_dll, "BehaviorLifecycleBrainRejectedTicks"),
                 last_leaf_delta: resolve(runtime, assembly_dll, "BehaviorLifecycleLastLeafDelta"),
             }
@@ -144,6 +148,12 @@ impl Brain {
     pub fn replace_graph(&mut self, graph: &[u8]) -> i32 {
         load(self.load_graph, graph);
         self.within_world(|brain| (brain.swap)(brain.gc_handle))
+    }
+
+    /// Has the next hold replace the running graph with `graph`.
+    pub fn replace_graph_from_hold(&mut self, graph: &[u8]) {
+        load(self.load_graph, graph);
+        (self.swap_from_hold)();
     }
 
     pub fn update(&mut self) -> Vec<String> {

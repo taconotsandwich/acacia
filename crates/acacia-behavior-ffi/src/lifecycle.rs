@@ -1,5 +1,6 @@
-use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm, ExitCause};
-use acacia_core::ComponentTypeId;
+use acacia_behavior::{
+    BehaviorInstance, BehaviorInstanceHandle, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm, ExitCause,
+};
 use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -41,21 +42,10 @@ pub unsafe extern "C" fn acacia_behavior_create(
             validate_live_owner(world, owner)?;
             let tasks = bind_tasks(world, &graph)?;
             let instance = BehaviorInstance::new(owner, BehaviorVm::new(graph)).with_tasks(tasks);
-            if let Some(mut set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
-                return Ok(set.insert(instance));
-            }
-            if world
-                .component_registry()
-                .get(ComponentTypeId::of::<BehaviorRuntimeSet>())
-                .is_none()
-            {
+            BehaviorRuntimeSet::insert_on(world, owner.entity, BehaviorInstanceHandle::new(instance)).ok_or_else(|| {
                 set_last_error("native behavior runtime component is not registered");
-                return Err(StatusCode::InternalError);
-            }
-            let mut set = BehaviorRuntimeSet::default();
-            let handle = set.insert(instance);
-            world.add_component(owner.entity, set);
-            Ok(handle)
+                StatusCode::InternalError
+            })
         });
         match result {
             Ok(handle) => {
@@ -85,16 +75,16 @@ pub extern "C" fn acacia_behavior_destroy(
                 let Some(set) = row.as_mut().and_then(|row| row.typed_mut::<BehaviorRuntimeSet>()) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
                 };
-                let Some(instance) = set.get(id) else {
+                let Some(held_by) = set.get(id).map(|instance| instance.owner()) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
                 };
-                if instance.owner() != owner {
+                if held_by != owner {
                     return Err(invalid_handle("behavior instance owner does not match"));
                 }
-                let Some(mut instance) = set.remove(id) else {
+                let Some(instance) = set.remove(id) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
                 };
-                instance.end_tasks(&task_world(world), ExitCause::Cancelled);
+                instance.lock().end_tasks(&task_world(world), ExitCause::Cancelled);
                 set.is_empty()
             };
             if remove_component {

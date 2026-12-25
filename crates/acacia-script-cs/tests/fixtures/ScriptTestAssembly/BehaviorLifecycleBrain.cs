@@ -9,6 +9,9 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
     internal static bool ThrowOnTaskExit;
     internal static float LastLeafDelta;
 
+    /// <summary>What the next <see cref="Hold"/> does to the brain that runs it, once.</summary>
+    internal static Action<BehaviorLifecycleBrain>? DuringHold;
+
     internal Blackboard SharedBlackboard => Scratch;
 
     public BehaviorLifecycleBrain()
@@ -36,8 +39,15 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
     {
         Events.Add($"hold:{LeafExecution}");
         LastLeafDelta = DeltaTime;
+        Action<BehaviorLifecycleBrain>? during = DuringHold;
+        DuringHold = null;
+        during?.Invoke(this);
         return LayerStatus.Running;
     }
+
+    /// <summary>Posts an outcome for the activation that runs now.</summary>
+    internal void PostToLeaf(ulong value) =>
+        Events.Add($"posted:{PostFeedback(LeafExecution, new FeedbackKind(7), value)}");
 
     [Action]
     public void LeaveBusy() => Events.Add("leave:Busy");

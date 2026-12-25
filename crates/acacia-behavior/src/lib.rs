@@ -20,7 +20,10 @@ pub const BEHAVIOR_GRAPH_VERSION: u16 = 0;
 #[cfg(feature = "graph-authoring")]
 pub use graph::authoring;
 
-pub use ecs::{BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet, ReleasedOwner};
+pub use ecs::{
+    BehaviorInstance, BehaviorInstanceGuard, BehaviorInstanceHandle, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin,
+    BehaviorRuntimeSet, ReleasedOwner,
+};
 pub use graph::{
     BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, GraphSource, LeafId, LeafRequirement,
     Region, RegionBody, RegionId, StateId,

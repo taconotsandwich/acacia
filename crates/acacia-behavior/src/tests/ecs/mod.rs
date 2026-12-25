@@ -13,7 +13,7 @@ struct LeafSideEffect(u32);
 
 fn begin_tick(entity: Entity, id: super::BehaviorInstanceId) -> VmYield {
     access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
-        set.get_mut(id)
+        set.get(id)
             .expect("live behavior instance")
             .vm_mut()
             .begin_tick(0.016)
@@ -72,7 +72,7 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
             .expect("leaf-side ECS mutation after VM yielded");
 
         let completed = access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
-            set.get_mut(id)
+            set.get(id)
                 .expect("same behavior instance")
                 .vm_mut()
                 .submit(LeafResult::Condition(true))

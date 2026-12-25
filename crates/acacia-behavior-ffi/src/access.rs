@@ -82,20 +82,7 @@ pub(super) fn with_instance<T>(
     handle: u64,
     operation: impl FnOnce(&BehaviorVm) -> Result<T, StatusCode>,
 ) -> Result<T, StatusCode> {
-    with_bound_world(|world| {
-        validate_live_owner(world, owner)?;
-        let instances = world.get_component::<BehaviorRuntimeSet>(owner.entity);
-        let Some(instance) = instances
-            .as_deref()
-            .and_then(|set| set.get(BehaviorInstanceId::from_bits(handle)))
-        else {
-            return Err(invalid_handle("behavior instance handle is stale"));
-        };
-        if instance.owner() != owner {
-            return Err(invalid_handle("behavior instance owner does not match"));
-        }
-        operation(instance.vm())
-    })
+    with_bound_world(|world| lock_instance(world, owner, handle, |instance| operation(instance.vm())))
 }
 
 /// Runs `operation` on the instance `handle` names, with the world its
@@ -106,21 +93,32 @@ pub(super) fn with_instance_mut<T>(
     operation: impl FnOnce(&mut BehaviorInstance, &World) -> Result<T, StatusCode>,
 ) -> Result<T, StatusCode> {
     with_bound_world_mut(|world| {
-        validate_live_owner(world, owner)?;
         let world = &*world;
-        let mut set = runtime_set(world, owner.entity);
-        let Some(instance) = set
-            .as_mut()
-            .and_then(|row| row.typed_mut::<BehaviorRuntimeSet>())
-            .and_then(|set| set.get_mut(BehaviorInstanceId::from_bits(handle)))
-        else {
-            return Err(invalid_handle("behavior instance handle is stale"));
-        };
-        if instance.owner() != owner {
-            return Err(invalid_handle("behavior instance owner does not match"));
-        }
-        operation(instance, world)
+        lock_instance(world, owner, handle, |instance| operation(instance, world))
     })
+}
+
+/// Runs `operation` on the instance `handle` names while it is locked. The
+/// call it serves returns to the script afterwards, so no script code runs
+/// under the lock.
+fn lock_instance<T>(
+    world: &World,
+    owner: BehaviorOwner,
+    handle: u64,
+    operation: impl FnOnce(&mut BehaviorInstance) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
+    validate_live_owner(world, owner)?;
+    let instances = world.get_component::<BehaviorRuntimeSet>(owner.entity);
+    let Some(mut instance) = instances
+        .as_deref()
+        .and_then(|set| set.get(BehaviorInstanceId::from_bits(handle)))
+    else {
+        return Err(invalid_handle("behavior instance handle is stale"));
+    };
+    if instance.owner() != owner {
+        return Err(invalid_handle("behavior instance owner does not match"));
+    }
+    operation(&mut instance)
 }
 
 pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> ReleasedOwner {

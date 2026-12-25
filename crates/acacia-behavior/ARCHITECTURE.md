@@ -26,7 +26,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `fsm`, `bt` | `FsmRuntime` and `BtRegionRuntime`: one region each, as step machines that issue requests and resume on responses |
 | `vm` | `BehaviorVm`: the `RuntimeArena` of region runtimes, the `drive` loop, clock, feedback queue, lifecycle, history, `inspect` and `capture_snapshot` |
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
-| `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance` (a VM and its native tasks), `BehaviorOwner`, `BehaviorPlugin` |
+| `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance` (a VM and its native tasks) and the `BehaviorInstanceHandle` that shares and locks one, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
 | `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
 | `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
@@ -66,9 +66,9 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. One operation at a time: every `begin_*`, `configure_clock`, `pause` and
-   `resume` refuses with `VmError::Busy` while one is suspended.
-   `post_feedback` never runs the graph, so it is safe then.
+1. One operation at a time: `begin_*`, `configure_clock`, `pause` and `resume`
+   refuse with `VmError::Busy` while one is suspended; `post_feedback` does not.
+   No lock on an instance is held while script code runs.
 2. Only the clock's owner advances an execution: `begin_tick` only on
    `BehaviorClock::Manual`, `begin_step` only from the configured automatic
    clock, once per step value. Refusals count in `rejected_ticks`.
