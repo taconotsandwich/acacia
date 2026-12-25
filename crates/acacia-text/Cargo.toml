@@ -27,5 +27,13 @@ unicode-bidi.workspace = true
 unicode-segmentation.workspace = true
 unicode-linebreak.workspace = true
 
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
+
+[[bench]]
+name = "text_hot_paths"
+harness = false
+
 [lints]
 workspace = true

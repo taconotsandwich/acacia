@@ -3292,6 +3292,7 @@ name = "acacia-input"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-curve",
@@ -3300,6 +3301,7 @@ dependencies = [
  "acacia-events",
  "acacia-input-core",
  "acacia-input-macros",
+ "criterion",
  "gilrs",
  "glam 0.34.2",
  "insta",
@@ -6021,10 +6023,12 @@ dependencies = [
 name = "acacia-text"
 version = "0.1.0"
 dependencies = [
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
  "cosmic-text",
+ "criterion",
  "hashbrown 0.17.1",
  "serde",
  "swash",
@@ -6431,6 +6435,7 @@ dependencies = [
  "acacia-ui-style",
  "acacia-value",
  "acacia-window",
+ "criterion",
  "cssparser",
  "glam 0.34.2",
  "serde",

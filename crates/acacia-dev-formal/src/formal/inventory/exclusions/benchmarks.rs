@@ -289,6 +289,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-gpu benchmark `gpu_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-input",
+        target: "input_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-input benchmark `input_frame` is excluded from correctness evidence ",
+            "because its input frame instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-loader",
         target: "eviction",
         target_kind: "bench",
@@ -501,6 +511,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-terrain benchmark `terrain_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-text",
+        target: "text_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-text benchmark `text_hot_paths` is excluded from correctness evidence ",
+            "because its shaping and atlas instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-tilemap",
         target: "collision_regeneration",
         target_kind: "bench",
@@ -530,6 +550,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-tween benchmark `runtime_costs` is excluded from correctness evidence because Criterion runtime scaling measurements have no qualifying libtest correctness ledger.",
+    },
+    ExclusionRow {
+        package: "acacia-ui",
+        target: "ui_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-ui benchmark `ui_frame` is excluded from correctness evidence ",
+            "because its UI frame instruction counts have no qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-ui-layout",

@@ -66,6 +66,7 @@ acacia-ui-input = { path = "../acacia-ui-input", features = ["test-support"] }
 acacia-ui-draw = { path = "../acacia-ui-draw", features = ["test-support"] }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support", "authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
@@ -89,6 +90,10 @@ acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-ui-ffi = { path = "../acacia-ui-ffi" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
+
+[[bench]]
+name = "ui_frame"
+harness = false
 
 [lints]
 workspace = true
