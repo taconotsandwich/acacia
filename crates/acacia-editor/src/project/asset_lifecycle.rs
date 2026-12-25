@@ -265,7 +265,12 @@ fn reconcile_source_assets(
     Ok(changed)
 }
 
-fn canonical_source_asset_type(absolute_path: &Path, registry_path: &str) -> Result<String, EditorProjectError> {
+/// The type a source is registered under: the one a data asset's header
+/// names, else the one its extension means.
+pub(super) fn canonical_source_asset_type(
+    absolute_path: &Path,
+    registry_path: &str,
+) -> Result<String, EditorProjectError> {
     let extension = Path::new(registry_path)
         .extension()
         .and_then(|value| value.to_str())

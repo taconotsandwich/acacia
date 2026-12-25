@@ -380,14 +380,24 @@ fn an_asset_is_created_beside_a_source_that_cannot_be_registered() {
         "the Console names the source that has no type"
     );
 
-    let path = "assets/custom/enemy.txt";
-    let error = create_unimported_project_asset(&project.service, &mut project.state, path, b"enemy").unwrap_err();
+    let path = "assets/data/enemy.acaciadata";
+    let typed = b"type = \"game.enemy\"\nlives = 3\n";
+    create_unimported_project_asset(&project.service, &mut project.state, path, typed).unwrap();
+    assert!(project.state.assets().iter().any(|asset| asset.path == path));
+    let registry = read_test_registry(&project.project_dir);
+    assert_eq!(registry.lookup_by_path(path).unwrap().type_name(), "game.enemy");
+}
+
+#[test]
+fn a_new_source_that_cannot_be_registered_is_taken_away() {
+    let mut project = RegisteredSource::new("assets/custom/player.txt", "player");
+    let path = "assets/data/untyped.acaciadata";
+
+    let error = create_unimported_project_asset(&project.service, &mut project.state, path, b"lives = 3").unwrap_err();
+
     assert!(
-        matches!(&error, EditorProjectError::InvalidDataAssetTypeHeader(source) if source == untyped),
+        matches!(&error, EditorProjectError::InvalidDataAssetTypeHeader(source) if source == path),
         "{error}"
     );
-    assert!(
-        !project.project_dir.join(path).exists(),
-        "what was not registered is taken away"
-    );
+    assert!(!project.project_dir.join(path).exists());
 }

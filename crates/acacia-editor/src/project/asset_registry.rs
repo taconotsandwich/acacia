@@ -8,6 +8,7 @@ use acacia_paths::project_relative::{existing_project_relative_file, writable_pr
 
 use crate::state::{AssetEntry, EditorState};
 
+use super::asset_lifecycle::register_project_source_asset;
 use super::journal::take_back_files;
 use super::paths::{
     apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
@@ -170,25 +171,22 @@ pub fn register_project_asset(
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
-    let store = publish_registered_asset(service, &project_dir, &relative_path)?;
+    let type_name = acacia_asset::asset_type_for_path(&relative_path);
+    let store = publish_registered_asset(service, &project_dir, &relative_path, type_name)?;
     show_registered_asset(service, state, &project_dir, &store, &relative_path);
     Ok(())
 }
 
-/// Publish the source at `relative_path` as an asset of the project, without
-/// importing it. Answers the store that holds it.
+/// Publish the source at `relative_path` as an asset of the project of type
+/// `type_name`, without importing it. Answers the store that holds it.
 pub(super) fn publish_registered_asset(
     service: &ProjectImportService,
     project_dir: &Path,
     relative_path: &str,
+    type_name: &str,
 ) -> Result<ProjectImportStore, EditorProjectError> {
     let mut write = ProjectImportStore::begin_write(project_dir)?;
-    super::asset_lifecycle::register_project_source_asset(
-        service,
-        write.registry_mut(),
-        relative_path,
-        acacia_asset::asset_type_for_path(relative_path),
-    )?;
+    register_project_source_asset(service, write.registry_mut(), relative_path, type_name)?;
     commit_project_asset_write(service, write)
 }
 

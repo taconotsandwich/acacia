@@ -8,7 +8,8 @@ use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
 use super::asset_import::show_imported_asset;
-use super::asset_lifecycle::{asset_entries_after_edit, reconcile_project_store};
+use super::asset_lifecycle::canonical_source_asset_type;
+use super::asset_registry::{publish_registered_asset, show_registered_asset};
 use super::data_types::package_editor_of_data_type;
 use super::journal::take_back_files;
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
@@ -33,10 +34,9 @@ pub fn create_project_asset(
     Ok(outcome.asset_id)
 }
 
-/// Write `bytes` to the new project file `path` and register it, with the
-/// project's other new sources, as [`create_project_asset`] does but leaving
-/// its import for later. A source that can't be registered is taken away
-/// again.
+/// Write `bytes` to the new project file `path` and register it under
+/// the type it names, as [`create_project_asset`] does but leaving its import
+/// for later. A source that can't be registered is taken away again.
 pub fn create_unimported_project_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -44,11 +44,11 @@ pub fn create_unimported_project_asset(
     bytes: &[u8],
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let (_, file) = write_new_source(&project_dir, path, bytes)?;
-    let store =
-        reconcile_project_store(service, &project_dir).map_err(|error| take_back_files(error, &[(file, None)], &[]))?;
-    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
-    state.set_assets(assets);
+    let (path, file) = write_new_source(&project_dir, path, bytes)?;
+    let store = canonical_source_asset_type(&file, &path)
+        .and_then(|type_name| publish_registered_asset(service, &project_dir, &path, &type_name))
+        .map_err(|error| take_back_files(error, &[(file, None)], &[]))?;
+    show_registered_asset(service, state, &project_dir, &store, &path);
     Ok(())
 }
 
