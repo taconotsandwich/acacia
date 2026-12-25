@@ -11,7 +11,6 @@ x11 = ["winit/x11", "copypasta/x11", "dep:x11-dl", "dep:xkbcommon-dl", "xkbcommo
 wayland = ["winit/wayland", "winit/wayland-dlopen", "copypasta/wayland", "copypasta/wayland-dlopen", "dep:wayland-backend", "dep:wayland-client", "dep:xkbcommon-dl"]
 wayland-decorations = ["wayland", "winit/wayland-csd-adwaita"]
 accessibility = ["dep:accesskit", "dep:accesskit_winit"]
-server = []
 frame-capture = ["dep:png", "dep:pollster"]
 
 [dependencies]

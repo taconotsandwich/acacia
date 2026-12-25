@@ -255,9 +255,9 @@ input, UI, audio, video, post, particles, ...) adds nothing to a server.
 Physics, navigation, networking, 3D animation, tweening, behavior,
 persistence and both scripting hosts carry server features.
 
-`server` is a Cargo feature many crates declare (`acacia-ui`, `acacia-net`,
-`acacia-render`, `acacia-gpu`, `acacia-window`, `acacia-audio`, ...) so it
-can be forwarded through the graph. `acacia-runtime` forwards it weakly
+`server` is a Cargo feature many crates declare (`acacia-net`,
+`acacia-render`, `acacia-window`, `acacia-audio`, ...) so it can be
+forwarded through the graph. `acacia-runtime` forwards it weakly
 (`acacia-render?/server`), so it never pulls a render, window or GPU crate
 into a headless build. With `server`:
 
