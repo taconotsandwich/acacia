@@ -165,6 +165,9 @@ public partial class ProjectSettingsTests
                 typeof(AcaciaRenderPipelineAsset),
                 new[]
                 {
+                    "color_vision_deficiency",
+                    "color_vision_mode",
+                    "color_vision_strength",
                     "default_camera2d_renderer",
                     "default_camera3d_exposure_mode",
                     "default_camera3d_renderer",

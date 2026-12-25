@@ -674,6 +674,7 @@
     <Compile Include="DataValueReaderAssetRefTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="ColorVisionTests.cs" />
     <Compile Include="GizmosApiTests.cs" />
     <Compile Include="GraphicsRuntimeInfoTests.cs" />
     <Compile Include="ScreenCaptureTests.cs" />
@@ -687,6 +688,7 @@
     <Compile Include="TreeSerializerTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.ColorVision.cs" />
     <Compile Include="ProjectSettingsTests.QualityLevels.DataAssets.cs" />
     <Compile Include="ProjectSettingsTests.RendererFeatures.Validation.cs" />
     <Compile Include="ProjectSettingsTests.RendererFeatures.cs" />

@@ -21634,6 +21634,150 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the deficiency the color vision filter simulates or corrects for (0=Protanopia, 1=Deuteranopia, 2=Tritanopia), or -1 when the render pipeline settings choose it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_get_deficiency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_get_deficiency_native(IntPtr @out);
+
+    internal static StatusCode acacia_color_vision_get_deficiency(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_get_deficiency_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_get_deficiency_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_get_deficiency", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Simulate or correct for deficiency (0=Protanopia, 1=Deuteranopia, 2=Tritanopia), or for the render pipeline's for -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_set_deficiency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_set_deficiency_native(int deficiency);
+
+    internal static StatusCode acacia_color_vision_set_deficiency(int deficiency)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_set_deficiency_native(deficiency);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_set_deficiency_native(deficiency);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_set_deficiency", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read what the color vision filter does to each frame a player sees (0=Off, 1=Simulate, 2=Correct), or -1 when the render pipeline settings choose it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_get_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_get_mode_native(IntPtr @out);
+
+    internal static StatusCode acacia_color_vision_get_mode(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_get_mode_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_get_mode_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_get_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Draw each frame a player sees through the color vision filter in mode (0=Off, 1=Simulate, 2=Correct), or in the render pipeline's for -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_set_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_set_mode_native(int mode);
+
+    internal static StatusCode acacia_color_vision_set_mode(int mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_set_mode_native(mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_set_mode_native(mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_set_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read how strong the deficiency of the color vision filter is, from 0 to 1, or -1 when the render pipeline settings choose it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_get_strength")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_get_strength_native(IntPtr @out);
+
+    internal static StatusCode acacia_color_vision_get_strength(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_get_strength_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_get_strength_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_get_strength", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Make the deficiency of the color vision filter strength strong, from 0 to 1, or as strong as the render pipeline's for -1. Refuses any other strength.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_color_vision_set_strength")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_color_vision_set_strength_native(float strength);
+
+    internal static StatusCode acacia_color_vision_set_strength(float strength)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_color_vision_set_strength_native(strength);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_color_vision_set_strength_native(strength);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_color_vision_set_strength", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Probe whether an entity has a managed component wrapper's native component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

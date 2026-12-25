@@ -4192,6 +4192,12 @@ acacia_status_code acacia_collider2d_set_props(acacia_entity entity, const acaci
 acacia_status_code acacia_collider2d_get_shape(acacia_entity entity, acacia_collider_shape2_d* out_shape, int32_t* out_point_count);
 acacia_status_code acacia_collider2d_get_shape_points(acacia_entity entity, acacia_vec2* out_points, int32_t point_count);
 acacia_status_code acacia_collider2d_set_shape(acacia_entity entity, const acacia_collider_shape2_d* shape, const acacia_vec2* points, int32_t point_count);
+acacia_status_code acacia_color_vision_get_deficiency(int32_t* out);
+acacia_status_code acacia_color_vision_set_deficiency(int32_t deficiency);
+acacia_status_code acacia_color_vision_get_mode(int32_t* out);
+acacia_status_code acacia_color_vision_set_mode(int32_t mode);
+acacia_status_code acacia_color_vision_get_strength(float* out);
+acacia_status_code acacia_color_vision_set_strength(float strength);
 acacia_status_code acacia_component_exists(acacia_entity entity, uint32_t kind);
 acacia_status_code acacia_component_first(acacia_entity entity, uint32_t category, uint32_t* out_kind);
 acacia_status_code acacia_component_count(acacia_entity entity, uint32_t category, uint32_t* out_count);

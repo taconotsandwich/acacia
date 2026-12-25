@@ -1790,6 +1790,18 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider3d_set_shape();
         fn acacia_collision_preset_get();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_get_deficiency();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_get_mode();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_get_strength();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_set_deficiency();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_set_mode();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_color_vision_set_strength();
         fn acacia_component_at();
         fn acacia_component_count();
         fn acacia_component_exists();
@@ -6171,6 +6183,18 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider3d_set_shape as *const () as usize);
     black_box(acacia_collision_preset_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_get_deficiency as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_get_mode as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_get_strength as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_set_deficiency as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_set_mode as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_color_vision_set_strength as *const () as usize);
     black_box(acacia_component_at as *const () as usize);
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
