@@ -21,6 +21,9 @@ editor_cli_feature_entries = ["dep:acacia-zone-editor", "acacia-zone-editor/host
 facade_features = ["acacia-core"]
 facade_feature_entries = []
 
+[packages.server_dropped_dependencies]
+"acacia.node.nodeasset" = ["acacia.mesh.mesh"]
+
 [[packages]]
 id = "acacia-script-cs"
 display_name = "C# Scripting"
@@ -393,7 +396,7 @@ description = "3D grids of mesh tiles in sparse chunks, mesh tilesets, instanced
 kind = "optional"
 domain = "feature"
 server_runtime_features = ["internal-server-tilemap3d"]
-asset_types = ["acacia.tilemap.tiledata3d", "acacia.tilemap.tileset3d"]
+asset_types = ["acacia.mesh.mesh", "acacia.tilemap.tiledata3d", "acacia.tilemap.tileset3d"]
 requires = ["acacia-rendering3d"]
 crates = ["acacia-mesh", "acacia-tilemap", "acacia-tilemap3d-editor", "acacia-tilemap3d-ffi", "acacia-tilemap3d-import"]
 editor_crates = ["acacia-tilemap3d-editor"]
@@ -407,6 +410,10 @@ editor_app_feature_entries = ["acacia-tilemap3d-editor/host", "acacia-tilemap3d-
 facade_features = ["acacia-tilemap3d"]
 facade_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap?/render-3d"]
 build_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap?/tilemap3d"]
+
+[packages.server_dropped_dependencies]
+"acacia.mesh.mesh" = ["acacia.image.texture"]
+"acacia.tilemap.tileset3d" = ["acacia.image.texture", "acacia.material.materialinstance", "acacia.material.pbrmaterial", "acacia.material.stylizedmaterial", "acacia.material.unlitmaterial"]
 
 [[packages]]
 id = "acacia-ui"
@@ -613,6 +620,10 @@ editor_app_feature_entries = ["acacia-animation3d-editor/host", "acacia-animatio
 facade_features = ["acacia-animation3d"]
 facade_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
 build_feature_entries = ["dep:acacia-animation3d"]
+
+[packages.server_dropped_dependencies]
+"acacia.animation3d.morphtargetdata" = ["acacia.mesh.mesh"]
+"acacia.animation3d.skin" = ["acacia.mesh.mesh"]
 
 [[packages]]
 id = "acacia-timeline"

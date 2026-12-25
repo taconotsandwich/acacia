@@ -364,6 +364,7 @@ internal-server-tilemap = [
     "dep:acacia-tilemap2d-ffi",
 ]
 internal-server-tilemap3d = [
+    "dep:acacia-mesh",
     "dep:acacia-tilemap",
     "acacia-tilemap?/tilemap3d",
     "dimension-3d",

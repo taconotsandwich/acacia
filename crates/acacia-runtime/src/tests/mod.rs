@@ -139,6 +139,12 @@ mod render_pipeline;
 mod runtime_config_cases;
 #[cfg(feature = "scripting")]
 mod scene_assets;
+#[cfg(all(
+    feature = "server",
+    feature = "internal-server-tilemap3d",
+    any(feature = "acacia-physics3d", feature = "acacia-navigation3d")
+))]
+mod server_tilemap3d;
 mod source_layout;
 #[cfg(all(feature = "test-fixtures", feature = "scripting"))]
 mod test_world;

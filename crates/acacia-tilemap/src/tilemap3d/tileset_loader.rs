@@ -1,8 +1,9 @@
 //! Loader turning a baked [`StoredTileset3D`] into a validated [`Tileset3D`].
 //!
-//! Every part mesh, part material and collision mesh becomes a load
-//! dependency, so a tileset is ready only once everything it draws is. The
-//! preview image is editor-only and stays out of the runtime graph.
+//! Every part mesh and collision mesh becomes a load dependency, and in a
+//! build that draws every part material too, so a tileset is ready only once
+//! everything it draws and collides with is. The preview image is editor-only
+//! and stays out of the runtime graph.
 
 use std::collections::HashSet;
 
@@ -79,7 +80,8 @@ impl AssetLoader for Tileset3DLoader {
     }
 }
 
-/// The assets a tile needs before it can draw and collide.
+/// The assets a tile needs before it can draw and collide. A material only
+/// draws, and a build without `render-3d` has no loader for it.
 fn tile_dependencies(tile: &TileDef3D) -> impl Iterator<Item = AssetId> + '_ {
     let collision_mesh = match tile.collision {
         TileCollision3D::Mesh(Some(mesh)) => Some(mesh),
@@ -87,7 +89,13 @@ fn tile_dependencies(tile: &TileDef3D) -> impl Iterator<Item = AssetId> + '_ {
     };
     tile.parts
         .iter()
-        .flat_map(|part| [part.mesh, part.material])
+        .flat_map(|part| {
+            [
+                part.mesh,
+                #[cfg(feature = "render-3d")]
+                part.material,
+            ]
+        })
         .chain(collision_mesh)
 }
 

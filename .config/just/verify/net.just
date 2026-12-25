@@ -148,6 +148,18 @@ net-headless-runtime:
 net-runtime-asset-types:
     cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,internal-server-tilemap,internal-server-tilemap3d,internal-server-terrain2d,internal-server-terrain3d,acacia-animation3d,acacia-behavior,test-support --lib tests::asset_types::
 
+# Rust server collides with the meshes of a packed 3D tileset
+[private, group("network-integration"), group("network-fast")]
+[metadata("id=net.runtime-server-tilemap3d-physics", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-tilemap3d,acacia-physics3d")]
+net-runtime-server-tilemap3d-physics:
+    cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,internal-server-tilemap3d,acacia-physics3d --lib tests::server_tilemap3d::physics3d::
+
+# Rust server bakes a navmesh from the meshes of a packed 3D tileset
+[private, group("network-integration"), group("network-fast")]
+[metadata("id=net.runtime-server-tilemap3d-navigation", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-tilemap3d,acacia-navigation3d")]
+net-runtime-server-tilemap3d-navigation:
+    cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,internal-server-tilemap3d,acacia-navigation3d --lib tests::server_tilemap3d::navigation3d::
+
 # Rust server loads assets through the installed host
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-host-assets", "timeout=600", "host=per-host", "kind=libtest")]

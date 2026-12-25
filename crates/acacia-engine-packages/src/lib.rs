@@ -17,8 +17,8 @@ mod profiles;
 mod resolution;
 
 pub use catalog::{
-    BundleArtifact, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog, catalog_hash,
-    engine_packages_read_settings, package_spec, settings_provider_packages,
+    BundleArtifact, DroppedDependencies, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog,
+    catalog_hash, engine_packages_read_settings, package_spec, settings_provider_packages,
 };
 pub use compiled::{UncompiledPackage, emit_compiled_packages, first_uncompiled_package};
 pub use editor_build_plan::{EditorBuildPlan, EditorBuildPlanError, resolve_editor_build_plan};

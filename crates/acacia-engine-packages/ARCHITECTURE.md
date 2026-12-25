@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `catalog` | Parses the embedded catalog once into `EnginePackageSpec`s, rejects a malformed one, `catalog_hash`; `src/catalog/editor_crates.rs` checks editor crate lists |
+| `catalog` | Parses the embedded catalog once into `EnginePackageSpec`s, rejects a malformed one, `catalog_hash`; `src/catalog/editor_crates.rs` checks editor crate lists, `src/catalog/server_dropped_dependencies.rs` the dependencies a server drops |
 | `resolution` | `resolve_engine_packages` and `resolve_editor_engine_packages`: the `requires` closure, `EnginePackageError` |
 | `features` | `CargoFeatureContext`, `cargo_feature_context_for_crate`, base and package features, generated defaults, host dependency forwards, and which packages run in a player or a server (`engine_packages_for_role`) |
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
@@ -90,30 +90,29 @@ Package entries select input independently of settings authoring.
    for a crate no package owns). Only optional edges package features
    forward reach further: the UI package's `ui` to the runtime's Rust
    script host, and the video package's per-target hardware decoders.
-5. `edge-feature-purity`: no crate a game build of `acacia-runtime` or
-   `acacia` links may turn on `authoring`, a `-authoring` feature or a
-   feature named `editor...` on a first-party edge, or on itself through
-   its own features. Build dependencies are exempt
-   because the workspace resolver keeps their features apart; the
-   contract checks that the resolver is 2 or 3.
+5. `edge-feature-purity`: no crate a game build of `acacia-runtime` or `acacia` links may turn on
+   `authoring`, a `-authoring` feature or a feature named `editor...` on a first-party edge, or on
+   itself through its own features. Build dependencies are exempt because the workspace resolver
+   keeps their features apart; the contract checks that the resolver is 2 or 3.
 6. Server runtime features are opt-in per package (`server_runtime_features`), so a presentation
    package does not reach a dedicated server. `managed-server-headlessness` follows every forward of
    them and refuses, with its path, a client feature or more of a client crate than its `asset-data`.
    `settings_providers` names the settings keys a package's plugins register: builds
    and Play leave out a file none of the role's packages reads (`engine_packages_read_settings`).
    `asset_types` names those its loaders read, packed only for a role running such a package.
+   `server_dropped_dependencies` names, per asset type of the package, the dependency types its
+   server loader never asks for. A server build drops those edges and refuses any other to a type
+   the server does not load; an entry for a type its package does not load fails the catalog.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.
-8. Managed props conditions must select exactly the files
-   `ManagedProjectSources::selected_files` selects, for every bundled
-   profile and single-package closure, so one define cannot match
-   another by substring.
-9. Generated Cargo defaults include every base feature for the host.
-   `scoped_cargo_features` selects base features whose required packages
-   are enabled, then adds the package features for that host. For
-   `PlayChild`, the base features are `play-backend`, `gamepad`,
-   `input-maps` and `node-references`.
+8. Managed props conditions must select exactly the files `ManagedProjectSources::selected_files`
+   selects, for every bundled profile and single-package closure, so one define cannot match another
+   by substring.
+9. Generated Cargo defaults include every base feature for the host. `scoped_cargo_features` selects
+   base features whose required packages are enabled, then adds the package features for that host.
+   For `PlayChild`, the base features are `play-backend`, `gamepad`, `input-maps` and
+   `node-references`.
 10. `acacia-rendering` enables `acacia-import/shader-compiler` only on
     pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`, `build`) and never in
     `import_feature_entries`, keeping shader AOT compilers out of

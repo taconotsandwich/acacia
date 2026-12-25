@@ -43,8 +43,9 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["tilemap2d", "dep:acacia-physics2d"]
 navigation-2d = ["tilemap2d", "dep:acacia-navigation", "dep:acacia-navigation2d"]
-# The sparse, chunked 3D tile grid (`tilemap3d` module).
-tilemap3d = ["dimension-3d"]
+# The sparse, chunked 3D tile grid (`tilemap3d` module). A tileset loads the
+# meshes of its tiles, which drawing, colliders and navigation all read.
+tilemap3d = ["dimension-3d", "dep:acacia-mesh"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
 # The Tilemap3D authoring surface (the tileset and cell-data serializers
 # and the node serializer) without the 2D tilemap's render2d authoring.
@@ -56,13 +57,13 @@ tilemap3d-authoring = [
     "acacia-node/authoring",
 ]
 # Tilemap3D chunks drawn as render3d static instance batches.
-render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuck"]
+render-3d = ["tilemap3d", "dep:acacia-render3d", "dep:bytemuck"]
 # Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
-# meshes give box bounds and mesh triangles, so it needs acacia-mesh too.
-physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
+# meshes give box bounds and mesh triangles.
+physics-3d = ["tilemap3d", "dep:acacia-physics3d"]
 # Tilemap3D chunks as navmesh bake surfaces, from the tile collision
 # shapes or render meshes. A chunk left out of a bake is logged.
-navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation", "dep:acacia-navigation3d", "dep:tracing"]
+navigation-3d = ["tilemap3d", "dep:acacia-navigation", "dep:acacia-navigation3d", "dep:tracing"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }

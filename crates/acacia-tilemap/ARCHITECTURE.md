@@ -11,8 +11,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 - Owns the tilemap components and assets, hydration, the cell layouts, the 2D
   draw, the 3D chunk batches, and colliders and navigation sources from tiles.
-- The data plugins (`TilemapPlugin2D`, `TilemapPlugin3D`) hold no GPU type,
-  so a dedicated server takes `tilemap2d` or `tilemap3d` alone.
+- A dedicated server takes the data plugins (`TilemapPlugin2D`, `TilemapPlugin3D`) alone, with
+  `tilemap2d` or `tilemap3d`. They hold no GPU object: what `tilemap3d` links for the tile meshes,
+  `acacia-mesh` and the `acacia-rhi` under it, is data and contract types only.
 - Holds no C ABI (`acacia-tilemap2d-ffi`, `acacia-tilemap3d-ffi`), no importer (`acacia-tilemap2d-import`,
   `acacia-tilemap3d-import`) and no editor code (`acacia-tilemap2d-editor`, `acacia-tilemap3d-editor`).
 
@@ -58,16 +59,16 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    `visible_tile_range`, sort, sync dirty rows to resident grids.
    `TILEMAP_DRAW_CONTRIBUTOR` repeats per camera job; render2d's painter
    pass draws 6 vertices per visible cell, reading the resident grid.
-3. `TilemapPlugin3D`: `HYDRATE_TILEMAP3D_SET`, then
-   `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`). `TilemapRenderPlugin3D`
-   runs `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before
-   `UploadStaticInstances`: `StaticInstanceBatch` per chunk/tile/part.
+3. `TilemapPlugin3D` registers `MeshLoader` with its own loaders: a `Tileset3D` loads its tiles'
+   meshes in every role and their materials only with `render-3d`. It runs `HYDRATE_TILEMAP3D_SET`,
+   then `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`). `TilemapRenderPlugin3D` runs
+   `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before `UploadStaticInstances`:
+   `StaticInstanceBatch` per chunk/tile/part.
 
 ## Invariants and decisions
 
-1. Tile draws join render2d's painter pass via `RenderDrawRegistry2D`; the
-   crate installs no render feature. `encode_tilemap_sort_key` matches
-   sprites (opaque, depth 0), so layer and order share one scale.
+1. Tile draws join render2d's painter pass via `RenderDrawRegistry2D`; the crate installs no render
+   feature. `encode_tilemap_sort_key` matches sprites (opaque, depth 0), so layer and order share one scale.
 2. Pipeline group 0 is `SpriteRenderResources`'s layout object (bind groups
    match by layout identity); `TilemapRenderResources` rebuilds on layout
    or target format changes.
@@ -77,9 +78,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    chunk; staggered and hexagonal runs are not convex, so their colliders and navigation outlines
    stay one per tile and 3D hex prisms never merge. 3D batches and colliders rebuild only chunks
    whose revision changed; a 3D hex raycast walks prism faces without skipping empty chunks.
-5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`); a loading
-   tileset or mesh keeps them. A clone leaves collider children and their
-   state out (`skip_entity`, `skip`), so the copy builds its own.
+5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`); a loading tileset or mesh keeps
+   them. A clone leaves collider children and their state out (`skip_entity`, `skip`) and builds its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
    `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows marked) or a different
@@ -107,7 +107,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 - `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`,
   `acacia-binary`; `acacia-render2d`, `acacia-animation2d` for 2D; `acacia-gpu`, `acacia-rhi`,
-  `acacia-render`, `acacia-shader`, `acacia-image` to draw 2D; `acacia-render3d`, `acacia-mesh` for 3D;
+  `acacia-render`, `acacia-shader`, `acacia-image` to draw 2D; `acacia-mesh` for 3D, `acacia-render3d` to draw it;
   `acacia-physics2d`, `acacia-physics3d`, `acacia-navigation`, `acacia-navigation2d`,
   `acacia-navigation3d`; `thiserror`; `acacia-wgsl-minify`.
 - Dependents: `acacia-runtime`, `acacia` (`tilemap2d`, `tilemap3d`),

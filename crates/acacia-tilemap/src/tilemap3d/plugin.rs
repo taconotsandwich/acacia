@@ -1,6 +1,7 @@
 //! `TilemapPlugin3D`: the data half of Tilemap3D, with the component, its
-//! node descriptor, the tileset and tile-data loaders and the hydration.
-//! With the `physics-3d` feature it also generates the chunk colliders.
+//! node descriptor, the tileset, tile-mesh and tile-data loaders and the
+//! hydration. With the `physics-3d` feature it also generates the chunk
+//! colliders.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
@@ -44,6 +45,8 @@ impl Plugin for TilemapPlugin3D {
         let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(Tileset3DLoader);
         server.register_loader(TileData3DLoader);
+        // Nothing else on a dedicated server loads the meshes a tileset names.
+        server.register_loader(acacia_mesh::MeshLoader);
 
         app.add_exclusive_system_to_set(Phase::PreRender, HYDRATE_TILEMAP3D_SET, hydrate_tilemap_3d_cells_system);
 
