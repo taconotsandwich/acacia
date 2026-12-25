@@ -251,6 +251,12 @@ isolation-runtime-wasm-audio-check:
 isolation-runtime-wasm-networking-check:
     cargo check -p acacia-runtime --no-default-features --features web,profiler,remote-inspection,acacia-window,acacia-networking --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --locked
 
+# runtime wasm32 check of the browser C# host with rendering and a window
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-wasm-scripting-check", "timeout=900", "host=web", "resource=runtime-wasm", "packages=acacia-window,acacia-rendering")]
+isolation-runtime-wasm-scripting-check:
+    cargo check -p acacia-runtime --no-default-features --features scripting,acacia-rendering,internal-window --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --locked
+
 # engine no_std aarch64 check
 [private, group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-aarch64-check", "timeout=600", "host=no-std")]
