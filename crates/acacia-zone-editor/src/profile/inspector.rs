@@ -9,8 +9,8 @@ use acacia_editor::package::{AssetKindClaim, AssetKindProvider, InspectorActionP
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::project::asset_document::AssetDocument;
 use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, OnImportFailure, import_project_asset, normalize_asset_stem,
-    open_project_dir_from_state, source_path_from_registry_path, write_project_file_atomically,
+    AssetFilesystemOperation, EditorProjectError, OnImportFailure, create_project_asset, normalize_asset_stem,
+    open_project_dir_from_state, source_path_from_registry_path,
 };
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::{EditorState, FieldHints, FieldRange, InspectorField};
@@ -417,25 +417,10 @@ pub fn create_zone_profile_asset(
     state: &mut EditorState,
     name: &str,
 ) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/zones/{stem}.acaciadata");
-    let file_path = project_dir.join(&relative_path);
-    if file_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(file_path.display().to_string()));
-    }
-    if let Some(parent) = file_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let content = format!("type = \"{}\"\n", ZoneProfile::TYPE_NAME);
-    write_project_file_atomically(&file_path, content.as_bytes())?;
-    let asset_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(id) => id,
-        Err(error) => {
-            let _ = std::fs::remove_file(&file_path);
-            return Err(error);
-        }
-    };
+    let asset_id = create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created zone profile {stem}."), "assets");
     Ok((relative_path, asset_id))
 }
@@ -462,21 +447,7 @@ pub fn clone_zone_profile_asset(
     })?;
 
     let relative_path = format!("assets/zones/{stem}.acaciadata");
-    let target_path = project_dir.join(&relative_path);
-    if target_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(target_path.display().to_string()));
-    }
-    if let Some(parent) = target_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    write_project_file_atomically(&target_path, &cloned_bytes)?;
-    let new_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(id) => id,
-        Err(error) => {
-            let _ = std::fs::remove_file(&target_path);
-            return Err(error);
-        }
-    };
+    let new_id = create_project_asset(service, state, &relative_path, &cloned_bytes)?;
     state.report_info(format!("Cloned zone profile to {stem}."), "assets");
     Ok((relative_path, new_id))
 }

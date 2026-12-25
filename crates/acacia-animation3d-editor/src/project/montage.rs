@@ -17,9 +17,11 @@ use acacia_editor::state::EditorState;
 
 use super::draft::{
     DraftSourceRevision, commit_draft_source_edit, load_imported as load_imported_asset, open_draft_source,
-    prepare_animation_draft_creation, read_imported as read_imported_asset, write_and_import_draft,
+    prepare_animation_draft_creation, read_imported as read_imported_asset,
 };
-use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError, open_project_dir_from_state};
+use acacia_editor::project::{
+    AssetFilesystemOperation, EditorProjectError, create_project_asset, open_project_dir_from_state,
+};
 
 const DEFAULT_SLOT: &str = "default";
 const FIRST_SECTION: &str = "Main";
@@ -48,7 +50,7 @@ pub(crate) fn create_montage_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MontageAuthoringError> {
-    let (path, relative_path, imported): (PathBuf, String, AnimationClip) = prepare_animation_draft_creation(
+    let (relative_path, imported): (String, AnimationClip) = prepare_animation_draft_creation(
         state,
         service.target(),
         name,
@@ -75,7 +77,12 @@ pub(crate) fn create_montage_asset(
             events: Vec::new(),
         }],
     })?;
-    write_and_import_draft(service, state, &path, &relative_path, document.source_bytes())
+    Ok(create_project_asset(
+        service,
+        state,
+        &relative_path,
+        document.source_bytes(),
+    )?)
 }
 
 pub(crate) fn read_montage_player(

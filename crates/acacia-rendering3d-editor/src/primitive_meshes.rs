@@ -4,9 +4,7 @@
 
 use acacia_core::AssetId;
 use acacia_editor::package::NewAssetTemplateProvider;
-use acacia_editor::project::{
-    EditorProjectError, import_project_asset, normalize_asset_stem, open_project_dir_from_state,
-};
+use acacia_editor::project::{EditorProjectError, create_project_asset, normalize_asset_stem};
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -62,7 +60,6 @@ fn create_primitive_mesh_asset(
     shape: &str,
     name: &str,
 ) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let mesh = match shape {
         "cube" => acacia_mesh::cube_mesh(),
         "sphere" => acacia_mesh::sphere_mesh(32, 16),
@@ -72,23 +69,9 @@ fn create_primitive_mesh_asset(
     };
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/meshes/{stem}.mesh");
-    let mesh_path = project_dir.join(&relative_path);
-    if mesh_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(mesh_path.display().to_string()));
-    }
-    if let Some(parent) = mesh_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let bytes =
         acacia_mesh::encode_mesh(&mesh).map_err(|error| EditorProjectError::AssetEncodeFailed(error.to_string()))?;
-    std::fs::write(&mesh_path, bytes)?;
-    let asset_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&mesh_path);
-            return Err(err);
-        }
-    };
+    let asset_id = create_project_asset(service, state, &relative_path, &bytes)?;
     state.report_info(format!("Created {shape} mesh {stem}."), "assets");
     Ok((relative_path, asset_id))
 }

@@ -10,8 +10,8 @@ use acacia_loader::development::decode_failures;
 use acacia_loader::{AssetError, AssetServer, DevelopmentCatalog};
 
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
-    open_project_dir_from_state, resolve_asset_source_file,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, normalize_asset_stem, open_project_dir_from_state,
+    resolve_asset_source_file,
 };
 use acacia_editor::state::EditorState;
 
@@ -52,15 +52,15 @@ where
     Ok((path, document))
 }
 
-/// Prepares a new `assets/animations/<stem>.acaciadata` destination and decodes
-/// its initial imported clip.
+/// The path of a new `assets/animations/<stem>.acaciadata`, which no file is at,
+/// and its initial imported clip.
 pub(crate) fn prepare_animation_draft_creation<C, E>(
     state: &EditorState,
     target: &ImportTarget,
     name: &str,
     clip: AssetId,
     source_error: impl Fn(String) -> E + Copy,
-) -> Result<(PathBuf, String, C), E>
+) -> Result<(String, C), E>
 where
     C: Asset + serde::de::DeserializeOwned,
     E: From<EditorProjectError>,
@@ -74,29 +74,7 @@ where
     }
     let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
     let imported = read_imported::<C, E>(state, &store, target, clip, source_error)?;
-    Ok((path, relative_path, imported))
-}
-
-/// Writes `bytes` to `path` and imports `relative_path`, removing the file if
-/// import fails so creation stays atomic.
-pub(crate) fn write_and_import_draft<E>(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    path: &Path,
-    relative_path: &str,
-    bytes: &[u8],
-) -> Result<AssetId, E>
-where
-    E: From<EditorProjectError> + From<std::io::Error>,
-{
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(path, bytes)?;
-    import_project_asset(service, state, relative_path, false).map_err(|error| {
-        let _ = std::fs::remove_file(path);
-        error.into()
-    })
+    Ok((relative_path, imported))
 }
 
 /// Commits an edited TOML `.acaciadata` draft back through `AssetDocument`

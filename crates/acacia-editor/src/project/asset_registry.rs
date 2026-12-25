@@ -168,18 +168,39 @@ pub fn register_project_asset(
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
-    let mut write = ProjectImportStore::begin_write(&project_dir)?;
+    let store = publish_registered_asset(service, &project_dir, &relative_path)?;
+    show_registered_asset(service, state, &project_dir, &store, &relative_path)
+}
+
+/// Publish the source at `relative_path` as an asset of the project, without
+/// importing it. Answers the store that holds it.
+pub(super) fn publish_registered_asset(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    relative_path: &str,
+) -> Result<ProjectImportStore, EditorProjectError> {
+    let mut write = ProjectImportStore::begin_write(project_dir)?;
     super::asset_lifecycle::register_project_source_asset(
         service,
         write.registry_mut(),
-        &relative_path,
-        acacia_asset::asset_type_for_path(&relative_path),
+        relative_path,
+        acacia_asset::asset_type_for_path(relative_path),
     )?;
-    let store = commit_project_asset_write(service, write)?;
+    commit_project_asset_write(service, write)
+}
+
+/// Fold the asset at `relative_path`, which `store` holds, into `state`.
+pub(super) fn show_registered_asset(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    project_dir: &Path,
+    store: &ProjectImportStore,
+    relative_path: &str,
+) -> Result<(), EditorProjectError> {
     state.set_assets(asset_entries_from_store(
         service,
-        &project_dir,
-        &store,
+        project_dir,
+        store,
         AssetLifecycleScan::Fast,
     )?);
     state.report_info(format!("Registered asset {relative_path}"), "assets");

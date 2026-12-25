@@ -2,8 +2,7 @@
 //! tracks, clips, keys and markers, its inspector rows and its scene preview.
 
 use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
-    open_project_dir_from_state,
+    AssetFilesystemOperation, EditorProjectError, create_project_asset, normalize_asset_stem,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::{ProjectImportService, TIMELINE_ASSET_TYPE};
@@ -63,16 +62,8 @@ pub fn create_timeline_asset(
     name: &str,
     duration: f32,
 ) -> Result<String, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/timelines/{stem}.acaciadata");
-    let timeline_path = project_dir.join(&relative_path);
-    if timeline_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(timeline_path.display().to_string()));
-    }
-    if let Some(parent) = timeline_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let duration = duration.max(0.0);
     let content = format!(
         "type = \"{TIMELINE_ASSET_TYPE}\"\n\
@@ -83,15 +74,11 @@ pub fn create_timeline_asset(
          markers = []\n\
          groups = []\n",
     );
-    std::fs::write(&timeline_path, content)?;
     // Import through the copy pipeline (not a bare registry reconcile) so the
     // `type = "TimelineAsset"` header is stamped onto the registry `type_name`;
     // that is what gives a built timeline kind `TimelineAsset` rather than the
     // generic `Data`.
-    if let Err(err) = import_project_asset(service, state, &relative_path, false) {
-        let _ = std::fs::remove_file(&timeline_path);
-        return Err(err);
-    }
+    create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created timeline {stem}."), "assets");
     Ok(relative_path)
 }

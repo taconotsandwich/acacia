@@ -2,8 +2,8 @@
 //! an ordinary text asset and edited one journaled rewrite at a time.
 
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, import_project_asset,
-    normalize_asset_stem, open_project_dir_from_state, write_project_file_atomically,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, create_project_asset,
+    normalize_asset_stem,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -33,23 +33,11 @@ pub fn create_tween_asset(
     state: &mut EditorState,
     name: &str,
 ) -> Result<String, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let path = format!("assets/tweens/{stem}.tween.json");
-    let file = project_dir.join(&path);
-    if file.exists() {
-        return Err(EditorProjectError::AssetPathExists(file.display().to_string()));
-    }
     let bytes = TweenDocument::read(&acacia_tween::engine::clip_serialize(&TweenClip::sequence()).map_err(invalid)?)?
         .encode()?;
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    write_project_file_atomically(&file, &bytes)?;
-    if let Err(error) = import_project_asset(service, state, &path, false) {
-        std::fs::remove_file(&file)?;
-        return Err(error);
-    }
+    create_project_asset(service, state, &path, &bytes)?;
     state.report_info(format!("Created tween {stem}."), "assets");
     Ok(path)
 }

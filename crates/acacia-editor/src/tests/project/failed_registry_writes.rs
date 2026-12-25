@@ -2,6 +2,9 @@
 //! that fail after it published them: the files and the registry agree
 //! either way.
 
+use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
+
 use super::*;
 
 /// An open project whose registry holds one source.
@@ -112,4 +115,48 @@ fn a_delete_the_registry_refuses_brings_the_file_back_from_the_trash() {
     let trash = acacia_paths::project_cache_dir(&project.project_dir).join("editor-trash");
     assert_eq!(std::fs::read_dir(trash).unwrap().count(), 0, "the trash is empty again");
     project.assert_untouched("player");
+}
+
+/// Put a link that leaves the project where the registered source was, so
+/// that listing the project's assets fails.
+#[cfg(unix)]
+fn break_asset_listing(project: &RegisteredSource) {
+    let outside = project._temp.path().join("outside.txt");
+    let source = project.project_dir.join(project.path);
+    std::fs::rename(&source, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, &source).unwrap();
+}
+
+/// A new asset the registry holds keeps its file when listing the assets
+/// fails afterwards.
+#[cfg(unix)]
+#[test]
+fn a_new_asset_the_registry_holds_keeps_its_file() {
+    let mut project = RegisteredSource::new("assets/custom/player.txt", "player");
+    enable_test_engine_package(&project.project_dir, "acacia-script-cs");
+    break_asset_listing(&project);
+    let RegisteredSource {
+        project_dir,
+        state,
+        service,
+        ..
+    } = &mut project;
+
+    let material = create_material_asset(service, state, "metal", [1.0; 4]).unwrap_err();
+    let data = create_data_asset(service, state, "AcaciaRenderer3DAsset", "Renderer").unwrap_err();
+    let script = create_project_script_asset(service, state, "PlayerController").unwrap_err();
+
+    for (error, path) in [
+        (material, "assets/materials/metal.acaciadata"),
+        (data, "assets/data/Renderer.acaciadata"),
+        (script, "assets/scripts/csharp/PlayerController.cs"),
+    ] {
+        assert!(
+            matches!(error, EditorProjectError::InvalidAssetPath(_)),
+            "{path}: {error}"
+        );
+        assert!(read_test_registry(project_dir).lookup_by_path(path).is_some(), "{path}");
+        assert!(project_dir.join(path).is_file(), "{path} has its file");
+    }
+    assert!(state.snapshot().are_scripts_dirty, "the new script waits for a build");
 }
