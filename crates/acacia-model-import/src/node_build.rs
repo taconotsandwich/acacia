@@ -9,10 +9,11 @@
 use std::collections::HashMap;
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 #[cfg(feature = "lights")]
 use acacia_light3d::luminous_power;
 use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D, stable_node_uuid};
+use glam::Vec3;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, NodeAttachment};
 use acacia_core::NodePose3D;
@@ -308,11 +309,12 @@ fn add_camera_component(components: &mut acacia_binary::Table, camera: &ModelCam
 fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight) -> Result<(), AssetRegistryError> {
     match light {
         ModelLight::Directional { color, intensity } => {
+            let (color, scale) = stored_light_color(*color);
             let (component, payload) = stable_component_payload(
                 "acacia.render3d.DirectionalLight3D",
                 &[
-                    ("color", vec3_value(*color)),
-                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    ("color", color),
+                    ("intensity", acacia_binary::Value::Float((*intensity * scale) as f64)),
                 ],
             )?;
             components.insert(component, payload);
@@ -324,11 +326,12 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
             intensity,
             range,
         } => {
+            let (color, scale) = stored_light_color(*color);
             let (component, payload) = stable_component_payload(
                 "acacia.render3d.PointLight3D",
                 &[
-                    ("color", vec3_value(*color)),
-                    ("intensity", local_light_power(*intensity, -1.0)?),
+                    ("color", color),
+                    ("intensity", local_light_power(*intensity * scale, -1.0)?),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                 ],
             )?;
@@ -341,11 +344,12 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
             inner_angle,
             outer_angle,
         } => {
+            let (color, scale) = stored_light_color(*color);
             let (component, payload) = stable_component_payload(
                 "acacia.render3d.SpotLight",
                 &[
-                    ("color", vec3_value(*color)),
-                    ("intensity", local_light_power(*intensity, outer_angle.cos())?),
+                    ("color", color),
+                    ("intensity", local_light_power(*intensity * scale, outer_angle.cos())?),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                     ("inner_angle", acacia_binary::Value::Float(*inner_angle as f64)),
                     ("outer_angle", acacia_binary::Value::Float(*outer_angle as f64)),
@@ -355,6 +359,16 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
         }
     }
     Ok(())
+}
+
+/// A light's linear `color` as its component stores it, encoded in sRGB, and
+/// the factor its intensity takes. The channels of a light component end at 1,
+/// so what a brighter color has above that goes into the intensity.
+fn stored_light_color(color: [f32; 3]) -> (acacia_binary::Value, f32) {
+    let color = Vec3::from(color);
+    let scale = color.max_element().max(1.0);
+    let encoded = Color::from_linear((color / scale).extend(1.0));
+    (vec3_value([encoded.r, encoded.g, encoded.b]), scale)
 }
 
 /// A point or spot light's luminous power in lumens, from its intensity in

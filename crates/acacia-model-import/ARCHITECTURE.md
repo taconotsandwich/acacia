@@ -80,6 +80,8 @@ node file takes the primary asset id; the rest are sub-assets.
    mesh's reference table (`encode_mesh_with_lod_refs`) carries each
    level's source vertices, which map that data onto the level. A skin
    keeps each vertex's strongest four weighted joints, scaled to sum to 1.
+7. A `ModelLight` color is linear light. The emitter stores it encoded in
+   sRGB, and what a channel has above 1 goes into the intensity.
 
 ## Dependencies
 
