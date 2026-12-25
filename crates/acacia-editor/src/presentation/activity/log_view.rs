@@ -158,3 +158,7 @@ impl LogView {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/presentation/activity/log_view.rs"]
+mod tests;
