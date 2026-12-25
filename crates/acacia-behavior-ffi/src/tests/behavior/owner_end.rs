@@ -20,16 +20,16 @@ use super::attach_script;
 use super::detach::install_dispatch;
 use super::native::{create, graph, running, tick};
 
-const HOLD: &str = "acacia.test.hold";
+pub(super) const HOLD: &str = "acacia.test.hold";
 
 /// The causes the held tasks of a brain exited with, on an entity that
 /// outlives the brain.
 #[derive(Clone, Debug, Default, acacia_ecs::Component)]
-struct Exits(Vec<ExitCause>);
+pub(super) struct Exits(pub(super) Vec<ExitCause>);
 
 /// The entity that has the [`Exits`] of the brains on this one.
 #[derive(Clone, Copy, Debug, acacia_ecs::Component)]
-struct Witness(#[entities] Entity);
+pub(super) struct Witness(#[entities] pub(super) Entity);
 
 /// Runs until it is ended.
 struct Hold;
@@ -55,13 +55,20 @@ fn world() -> World {
     let mut world = World::new();
     install_dispatch(&mut world);
     install_script_teardown_observer(&mut world);
+    world.insert_resource(NativeTaskSet::default());
+    register_hold(&mut world);
+    world
+}
+
+/// Registers the task that holds, and the components it reads and writes.
+pub(super) fn register_hold(world: &mut World) {
     world.register_component::<Exits>("Exits");
     world.register_component::<Witness>("Witness");
-    let mut tasks = NativeTaskSet::default();
     let hold = NativeTaskType::of(HOLD, || Hold).expect("the task type declares");
-    tasks.register(hold).expect("the task type registers");
-    world.insert_resource(tasks);
     world
+        .resource_mut::<NativeTaskSet>()
+        .register(hold)
+        .expect("the task type registers");
 }
 
 /// An entity whose script has a brain that holds a native task, and its
