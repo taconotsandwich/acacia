@@ -9,7 +9,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
+use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::preset::AudioPreset};
 use acacia_loader::Handle;
 
 fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
@@ -59,13 +59,13 @@ fn impulse(gain: f32) -> Handle<AudioClip> {
     handle
 }
 
-fn silence(engine: &mut MixerEngine, monitor: &VoiceMonitor) {
+fn silence(engine: &mut MixerEngine, monitor: &AudioVoiceMonitor) {
     let mut output = [0.0; 64];
     engine.render(&mut output, 64, 1, 1_000);
     assert_eq!(output, [0.0; 64]);
     assert_eq!(monitor.position_seconds(), 0.0);
     assert_eq!(monitor.played_seconds(), 0.0);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     }
     assert!(output.iter().all(|sample| (*sample - 0.125).abs() < 1e-5));
     assert!(monitor.played_seconds() > 0.0);
-    assert!(monitor.poll_marker().is_some());
+    assert!(monitor.read_marker().is_some());
 }
 
 #[test]

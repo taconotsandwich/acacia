@@ -1,6 +1,5 @@
 use crate::events::notices::drain_audio_engine_events;
-use acacia_audio_device::AudioNotice;
-use acacia_audio_device::notices::publish_notice_to_engine_queue;
+use acacia_audio_device::notices::EngineQueueNotice;
 use acacia_audio_io::{AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange};
 use acacia_ecs::World;
 use acacia_events::{ArenaReader, EngineEventQueue, EventId};
@@ -25,25 +24,16 @@ fn engine_event_batch_embeds_distinct_device_observations_inline() {
     };
     let mut world = World::new();
     let mut queue = EngineEventQueue::new();
-    assert!(publish_notice_to_engine_queue(
-        &mut queue,
-        &AudioNotice::DeviceListChanged(change),
-        48_000,
-        None,
-        false,
-    ));
-    assert!(publish_notice_to_engine_queue(
-        &mut queue,
-        &AudioNotice::DeviceListChanged(AudioDeviceListChange {
+    assert!(change.publish(&mut queue));
+    assert!(
+        AudioDeviceListChange {
             previous_generation: 7,
             generation: 8,
             previous: Vec::new().into(),
             current: vec![device].into(),
-        }),
-        48_000,
-        None,
-        false,
-    ));
+        }
+        .publish(&mut queue)
+    );
     world.insert_resource(queue);
     enter_world(&mut world, |_| {
         let (events, arena) = drain_audio_engine_events();

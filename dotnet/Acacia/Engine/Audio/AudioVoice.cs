@@ -322,7 +322,8 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         );
     }
 
-    internal unsafe AudioVoiceMonitor GetMonitor()
+    /// <summary>A monitor of this voice; dispose it when done.</summary>
+    public unsafe AudioVoiceMonitor GetMonitor()
     {
         if (Id.IsEmpty)
             throw new InvalidOperationException("Audio voice handle is empty.");

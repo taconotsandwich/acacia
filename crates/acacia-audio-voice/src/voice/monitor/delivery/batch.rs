@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::monitor::VoiceMonitorInternal;
+use crate::voice::monitor::AudioVoiceMonitorInternal;
 
 pub struct PlaybackBatch {
     publications: DspVec<Publication>,

@@ -5,7 +5,7 @@
 //! notifications waking it immediately on Apple/Windows/Android and an explicit polling
 //! interval as fallback. The browser has
 //! `devicechange` and needs no polling. Every change moves a generation, and
-//! the plugin turns that into one `AudioNotice::DeviceListChanged` per change.
+//! the plugin turns that into one `AudioDeviceListChange` event per change.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -167,7 +167,7 @@ impl DeviceCache {
 ///
 /// The list starts empty. [`refresh`](Self::refresh) fills it once and
 /// [`watch`](Self::watch) keeps it current; both make
-/// `AudioNotice::DeviceListChanged` fire for the first list and then for
+/// an `AudioDeviceListChange` event fire for the first list and then for
 /// every plug or unplug. Enumeration talks to the host, so on native
 /// targets the watcher runs it on a thread of its own.
 pub struct AudioDevices {

@@ -3,15 +3,15 @@ use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, AudioMemory};
 
-fn decision() -> crate::ConcurrencyDecision {
-    crate::ConcurrencyDecision {
-        kind: crate::ConcurrencyDecisionKind::Rejected,
-        playback: crate::ConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
+fn decision() -> crate::AudioConcurrencyDecision {
+    crate::AudioConcurrencyDecision {
+        kind: crate::AudioConcurrencyDecisionKind::Rejected,
+        playback: crate::AudioConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
         replacement: None,
         owner: 0,
-        scope: crate::ConcurrencyScope::Group,
+        scope: crate::AudioConcurrencyScope::Group,
         name: String::new(),
-        reason: crate::ConcurrencyReason::CountLimit,
+        reason: crate::AudioConcurrencyReason::CountLimit,
         rule: None,
         dsp_sample: 0,
         sample_rate: 48_000,
@@ -40,7 +40,7 @@ fn notice_names_are_admitted_before_copying_and_follow_single_queue_ownership() 
     assert_eq!(memory.usage(None).reserved_bytes, baseline + name.len() as u64);
     let drained = notices.drain().collect::<Vec<_>>();
     assert_eq!(drained.len(), 1);
-    assert!(matches!(&drained[0], AudioNotice::ConcurrencyDecision(d) if d.name == name));
+    assert!(matches!(&drained[0], PendingNotice::ConcurrencyDecision(d) if d.name == name));
     drop(drained);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     drop(notices);
@@ -75,17 +75,18 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     memory.set_limit(None, used).unwrap();
     let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for index in 0..MAX_PENDING_NOTICES + 5 {
-            notices.push(AudioNotice::Marker {
+            notices.push(PendingNotice::Marker(AudioMarker {
                 event: AudioEventId(1),
-                marker: index as u32,
+                index: index as u32,
                 dsp_sample: index as u64,
-            });
+            }));
         }
         for (offset, notice) in notices.drain().enumerate() {
-            assert!(matches!(notice, AudioNotice::Marker { marker, .. } if marker as usize == offset + 5));
+            assert!(matches!(notice, PendingNotice::Marker(marker) if marker.index as usize == offset + 5));
         }
-        notices.push(AudioNotice::OutputDeviceChanged);
-        assert_eq!(notices.drain().next(), Some(AudioNotice::OutputDeviceChanged));
+        let stopped = PendingNotice::EventStopped(AudioEventStopped { event: AudioEventId(1) });
+        notices.push(stopped.clone());
+        assert_eq!(notices.drain().next(), Some(stopped));
     });
     assert_eq!(measured.allocations, 0);
     assert_eq!(measured.deallocations, 0);
@@ -99,45 +100,39 @@ fn notices_encode_all_audio_variants_into_unified_engine_queue() {
     let sample_rate = 48_000;
     assert!(publish_notice_to_engine_queue(
         &mut queue,
-        &AudioNotice::Marker {
+        &PendingNotice::Marker(AudioMarker {
             event: AudioEventId(7),
-            marker: 2,
+            index: 2,
             dsp_sample: 96_000,
-        },
+        }),
         sample_rate,
         Some(("開頭", 0.5)),
         false,
     ));
     assert!(!publish_notice_to_engine_queue(
         &mut queue,
-        &AudioNotice::Marker {
+        &PendingNotice::Marker(AudioMarker {
             event: AudioEventId(7),
-            marker: 99,
+            index: 99,
             dsp_sample: 96_000,
-        },
+        }),
         sample_rate,
         None,
         false,
     ));
     assert!(publish_notice_to_engine_queue(
         &mut queue,
-        &AudioNotice::Beat {
+        &PendingNotice::Beat(AudioBeatEvent {
             beat: 4.0,
             bar: 2,
             beat_in_bar: 1,
             dsp_sample: 96_000,
-        },
+        }),
         sample_rate,
         None,
         false,
     ));
-    assert!(publish_notice_to_engine_queue(
-        &mut queue,
-        &AudioNotice::OutputDeviceChanged,
-        sample_rate,
-        None,
-        false,
-    ));
+    assert!(AudioOutputDeviceChanged.publish(&mut queue));
     let mut out = [acacia_events::FfiEngineEvent::default(); 8];
     let mut arena = [0u8; 512];
     let info = queue.read_batch(

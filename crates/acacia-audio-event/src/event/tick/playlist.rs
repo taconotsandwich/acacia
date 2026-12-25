@@ -17,7 +17,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::ConcurrencyPlayback;
+use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_event_model::{AudioEvent, playlist::MusicPlaylist, stinger::MusicSync};
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
@@ -212,7 +212,7 @@ impl AudioEvents {
         self.concurrency
             .lock()
             .members
-            .remove(&ConcurrencyPlayback::Event(current));
+            .remove(&AudioConcurrencyPlayback::Event(current));
         let entry = MusicEntry {
             event: next.event,
             seconds: next.seconds,

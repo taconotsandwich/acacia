@@ -3,7 +3,7 @@ use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
-use acacia_audio_voice::voice::monitor::{VoiceMonitor, VoiceMonitorInternal};
+use acacia_audio_voice::voice::monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal};
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
         buffer_size: 64,
         ..Default::default()
     });
-    let monitor = VoiceMonitor::new(&[1.25, 1.51], 1_000, 1.5, 0.0, &AudioMemory::default()).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[1.25, 1.51], 1_000, 1.5, 0.0, &AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
@@ -42,7 +42,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
     engine.render(&mut output, 64, 2, 1_000);
     assert_eq!(monitor.position_seconds(), 1.532);
     assert!((monitor.played_seconds() - 0.032).abs() < 1e-12);
-    let marker = monitor.poll_marker().unwrap();
+    let marker = monitor.read_marker().unwrap();
     assert_eq!((marker.index, marker.dsp_sample), (1, 20));
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
 }

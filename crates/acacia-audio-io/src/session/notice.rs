@@ -38,3 +38,6 @@ pub struct AudioSessionChange {
     pub reason: AudioSessionReason,
     pub recovery: AudioSessionRecovery,
 }
+
+/// Scripts read each transition as an event of this type.
+impl acacia_ecs::Event for AudioSessionChange {}

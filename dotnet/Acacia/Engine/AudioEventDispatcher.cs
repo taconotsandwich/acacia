@@ -152,10 +152,17 @@ internal static class AudioEventDispatcher
                             callback.Invoke(programmerInstance);
                 break;
             case EngineEventId.AudioEventStopped:
-                if (evt.U321 != 0 && TryGetInstance(evt.U320, out var released))
+                if (TryGetInstance(evt.U320, out var stopped))
                 {
-                    released.Invalidate();
-                    Unregister(released);
+                    // Callbacks run first: invalidating the instance disposes its subscriptions.
+                    var notice = new AudioEventStopped(stopped);
+                    foreach (var callback in stopped.StoppedCallbacks.ToArray())
+                        callback.Invoke(notice);
+                    if (evt.U321 != 0)
+                    {
+                        stopped.Invalidate();
+                        Unregister(stopped);
+                    }
                 }
                 break;
             case EngineEventId.AudioSubdivision:

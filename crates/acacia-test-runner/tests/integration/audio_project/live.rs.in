@@ -2,8 +2,8 @@ use super::evidence::failure;
 use super::live_support::{Fixture, InputProbe};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
-    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioFade,
-    AudioRenderState, AudioVoiceId, VoiceMonitor,
+    AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioFade,
+    AudioRenderState, AudioVoiceId, AudioVoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -31,15 +31,16 @@ enum Phase {
 struct LiveLifecycle {
     fixture: Option<Fixture>,
     voice: Option<AudioVoiceId>,
-    monitor: Option<VoiceMonitor>,
+    monitor: Option<AudioVoiceMonitor>,
     capture: Option<AudioInputSession>,
     recording: Option<AudioRecording>,
-    notices: Option<EventProbe<AudioNotice>>,
+    output_changes: Option<EventProbe<AudioOutputDeviceChanged>>,
+    output_failures: Option<EventProbe<AudioOutputDeviceFailed>>,
     phase: Phase,
     deadline: Option<Instant>,
     probe: InputProbe,
     checkpoint: (u64, f64),
-    notice_start: usize,
+    notice_start: (usize, usize),
 }
 
 impl LiveLifecycle {
@@ -55,7 +56,10 @@ impl LiveLifecycle {
                 .current_samples(),
             self.monitor.as_ref().unwrap().played_seconds(),
         );
-        self.notice_start = self.notices.as_ref().unwrap().count();
+        self.notice_start = (
+            self.output_changes.as_ref().unwrap().count(),
+            self.output_failures.as_ref().unwrap().count(),
+        );
     }
 
     fn preserved(&self, cx: &ScriptCtx<'_>) -> Result<(), TestFailure> {
@@ -66,8 +70,12 @@ impl LiveLifecycle {
         Expect::equal(AudioRenderState::Playing, monitor.read().state)
     }
 
-    fn saw(&self, wanted: AudioNotice) -> bool {
-        self.notices.as_ref().unwrap().values()[self.notice_start..].contains(&wanted)
+    fn saw_output_change(&self) -> bool {
+        self.output_changes.as_ref().unwrap().count() > self.notice_start.0
+    }
+
+    fn saw_output_failure(&self) -> bool {
+        self.output_failures.as_ref().unwrap().count() > self.notice_start.1
     }
 
     fn ready(&self, cx: &ScriptCtx<'_>) -> bool {
@@ -113,7 +121,8 @@ impl ScriptTest for LiveLifecycle {
         test: &mut TestContext,
     ) -> Result<(), TestFailure> {
         let fixture = Fixture::load()?;
-        self.notices = Some(test.watch_events::<AudioNotice>(cx));
+        self.output_changes = Some(test.watch_events::<AudioOutputDeviceChanged>(cx));
+        self.output_failures = Some(test.watch_events::<AudioOutputDeviceFailed>(cx));
         self.voice = Some(super::offline::play(cx)?);
         let mut audio = cx.resource_mut::<Audio>().unwrap();
         self.monitor = audio.voice_monitor(self.voice.unwrap());
@@ -253,7 +262,7 @@ impl ScriptTest for LiveLifecycle {
                     self.advance(Phase::Disconnected);
                 }
             }
-            Phase::Disconnected if self.saw(AudioNotice::OutputDeviceFailed) => {
+            Phase::Disconnected if self.saw_output_failure() => {
                 let audio = cx.resource::<Audio>().unwrap();
                 acacia_test::engine::observe_value(
                     test,
@@ -269,7 +278,7 @@ impl ScriptTest for LiveLifecycle {
                     .control(json!({"action": "start", "rate": 44100}))?;
                 self.advance(Phase::Recovering);
             }
-            Phase::Recovering if self.saw(AudioNotice::OutputDeviceChanged) && self.ready(cx) => {
+            Phase::Recovering if self.saw_output_change() && self.ready(cx) => {
                 self.preserved(cx)?;
                 self.fixture
                     .as_ref()
@@ -336,18 +345,26 @@ impl ScriptTest for LiveLifecycle {
                 .set_output_mode(AudioOutputMode::Manual)
                 .map_err(failure)?;
         }
-        if let Some(notices) = &self.notices {
+        if let (Some(changes), Some(failures)) = (&self.output_changes, &self.output_failures) {
+            let mut notices: Vec<(u64, u64, String)> = changes
+                .entries()
+                .iter()
+                .map(|notice| (notice.frame, notice.fixed_tick, format!("{:?}", notice.value)))
+                .chain(
+                    failures
+                        .entries()
+                        .iter()
+                        .map(|notice| (notice.frame, notice.fixed_tick, format!("{:?}", notice.value))),
+                )
+                .collect();
+            notices.sort_by_key(|(frame, fixed_tick, _)| (*frame, *fixed_tick));
             acacia_test::engine::observe_value(
                 test,
                 "notices",
                 notices
-                    .entries()
                     .iter()
-                    .map(|notice| {
-                        json!({
-                            "frame": notice.frame, "fixed_tick": notice.fixed_tick,
-                            "notice": format!("{:?}", notice.value),
-                        })
+                    .map(|(frame, fixed_tick, notice)| {
+                        json!({"frame": frame, "fixed_tick": fixed_tick, "notice": notice})
                     })
                     .collect::<Vec<_>>(),
             )?;

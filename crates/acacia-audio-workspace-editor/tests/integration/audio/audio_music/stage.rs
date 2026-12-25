@@ -6,7 +6,7 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio::{Audio, AudioEventId, AudioEvents, AudioNotice, BeatClock, engine::AudioState};
+use acacia_audio::{Audio, AudioEventId, AudioEvents, AudioMarker, BeatClock, engine::AudioState};
 
 use crate::audio_authoring::audio_event::stage::{Stage as Engine, wave};
 
@@ -70,14 +70,11 @@ impl Stage {
     /// Run a frame of the app, without rendering, and collect its notices.
     pub(in crate::audio_authoring) fn update(&mut self) {
         self.engine.app.update();
-        let Some(notices) = self.engine.app.world.read_events::<AudioNotice>() else {
+        let Some(markers) = self.engine.app.world.read_events::<AudioMarker>() else {
             return;
         };
-        for notice in notices.iter() {
-            if let AudioNotice::Marker { marker, dsp_sample, .. } = notice {
-                self.markers.push((*marker, *dsp_sample));
-            }
-        }
+        self.markers
+            .extend(markers.iter().map(|marker| (marker.index, marker.dsp_sample)));
     }
 
     /// Render `frames` a block at a time, reading each block as clip frames.

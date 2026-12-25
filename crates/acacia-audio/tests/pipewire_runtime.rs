@@ -6,6 +6,7 @@ mod workloads;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use acacia_audio::{AudioInputDeviceLost, AudioOutputDeviceChanged, AudioOutputDeviceFailed};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
@@ -20,7 +21,7 @@ static SERVER_TEST: Mutex<()> = Mutex::new(());
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
-    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioRenderState};
+    use acacia_audio::{AudioBackend, AudioClock, AudioRenderState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_second"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
@@ -33,7 +34,7 @@ fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
         let clock = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "default", "name": name}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+        wait_for_output_change(&mut app);
         backend_signal::read_signal(&mut app, &mut capture);
         assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
@@ -46,33 +47,51 @@ fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
     control(json!({"action": "remove_sink", "name": "acacia_second"}));
 }
 
-fn wait_for_notice(app: &mut acacia_app::App, expected: acacia_audio::AudioNotice) {
-    wait_for_notices(app, &[expected]);
+/// Updates `app` until `arrived` reports that every notice it watches for has come.
+fn wait_for_notices(app: &mut acacia_app::App, expected: &str, mut arrived: impl FnMut(&acacia_app::App) -> bool) {
+    crate::workloads::wait_until(&format!("PipeWire did not deliver {expected}"), None, || {
+        app.update();
+        arrived(app).then_some(())
+    })
 }
 
-fn wait_for_notices(app: &mut acacia_app::App, expected: &[acacia_audio::AudioNotice]) {
-    let mut seen = vec![false; expected.len()];
-    crate::workloads::wait_until(&format!("PipeWire did not deliver notices {expected:?}"), None, || {
-        app.update();
-        if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
-            for (index, notice) in expected.iter().enumerate() {
-                seen[index] |= notices.contains(notice);
-            }
-        }
-        if seen.iter().all(|found| *found) {
-            return Some(());
-        }
+fn wait_for_output_change(app: &mut acacia_app::App) {
+    wait_for_notices(app, "an output device change", |app| {
+        app.world
+            .read_events::<AudioOutputDeviceChanged>()
+            .is_some_and(|changes| !changes.is_empty())
+    });
+}
 
-        None
-    })
+fn wait_for_output_failure(app: &mut acacia_app::App) {
+    wait_for_notices(app, "an output device failure", |app| {
+        app.world
+            .read_events::<AudioOutputDeviceFailed>()
+            .is_some_and(|failures| !failures.is_empty())
+    });
+}
+
+/// Updates `app` until both the output failure and the loss of input `session` have come.
+fn wait_for_output_and_input_loss(app: &mut acacia_app::App, session: acacia_audio::AudioInputSessionId) {
+    let (mut failed, mut lost) = (false, false);
+    wait_for_notices(app, "the output failure and the input loss", |app| {
+        failed |= app
+            .world
+            .read_events::<AudioOutputDeviceFailed>()
+            .is_some_and(|failures| !failures.is_empty());
+        lost |= app
+            .world
+            .read_events::<AudioInputDeviceLost>()
+            .is_some_and(|losses| losses.contains(&AudioInputDeviceLost { session }));
+        failed && lost
+    });
 }
 
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     use acacia_audio::{
-        Audio, AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioRenderState,
-        engine::AudioState,
+        Audio, AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioRenderState, engine::AudioState,
     };
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let device = "pipewire:acacia_removable";
@@ -88,13 +107,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_removable"}));
-    wait_for_notices(
-        &mut app,
-        &[
-            AudioNotice::OutputDeviceFailed,
-            AudioNotice::InputDeviceLost { session: capture.id() },
-        ],
-    );
+    wait_for_output_and_input_loss(&mut app, capture.id());
     assert!(capture.error().is_some());
     assert!(capture.format().is_none());
     drop(capture);
@@ -103,7 +116,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .switch_output_device(Some(device), Some(AudioBackend::PipeWire))
         .unwrap();
-    wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+    wait_for_output_change(&mut app);
     assert_eq!(
         AudioState::of(&app.world.resource::<Audio>())
             .output_format()
@@ -175,7 +188,7 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
-    use acacia_audio::{Audio, AudioBackend, AudioClock, AudioNotice, AudioRenderState, engine::AudioState};
+    use acacia_audio::{Audio, AudioBackend, AudioClock, AudioRenderState, engine::AudioState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (mut app, mut capture, monitor) =
         backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
@@ -184,9 +197,9 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
         let clock = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "stop", "crash": true}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceFailed);
+        wait_for_output_failure(&mut app);
         control(json!({"action": "start", "rate": rate}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+        wait_for_output_change(&mut app);
         control(json!({"action": "connect"}));
         backend_signal::read_signal(&mut app, &mut capture);
         assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);

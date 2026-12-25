@@ -15,7 +15,7 @@ use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::AudioPlacement,
+    event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::AudioPlacement,
 };
 
 fn listener(x: f32) -> AudioListener {
@@ -153,7 +153,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
         .configure_concurrency(
             "space",
             ConcurrencySettings {
-                rule: ConcurrencyRule::StopFarthestThenPreventNew,
+                rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
                 ..Default::default()
             },
         )
@@ -193,7 +193,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
         .configure_concurrency(
             "space",
             ConcurrencySettings {
-                rule: ConcurrencyRule::StopFarthestThenPreventNew,
+                rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
                 ..Default::default()
             },
         )

@@ -2,7 +2,7 @@ use crate::event::EventInstance;
 use crate::event::instance::EventVoice;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 
 /// A playing segment's position and the output sample it holds there, so any
 /// later clip position converts to the sample the segment reaches it on.
@@ -141,7 +141,7 @@ fn continuous(started: u64, played: f64, speed: f64, rate: f64, clock: u64, bloc
 
 /// The renderer publishes played and position separately, so read until a block
 /// has not landed between them.
-fn consistent_progress(monitor: &VoiceMonitor) -> (f64, f64) {
+fn consistent_progress(monitor: &AudioVoiceMonitor) -> (f64, f64) {
     loop {
         let played = monitor.played_seconds();
         let position = monitor.position_seconds();

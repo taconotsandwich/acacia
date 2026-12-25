@@ -2,7 +2,8 @@
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
 use acacia_audio::{
-    AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
+    AudioConcurrencyRule, AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencySettings, DuckingMode,
+    FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -35,7 +36,7 @@ fn named<T: DeserializeOwned>(text: &str, kind: &'static str, expected: &'static
     })
 }
 
-pub fn parse_rule(text: &str) -> Result<ConcurrencyRule, MixerPlanError> {
+pub fn parse_rule(text: &str) -> Result<AudioConcurrencyRule, MixerPlanError> {
     named(text, "a concurrency rule", RULES)
 }
 
@@ -226,7 +227,7 @@ pub fn group_problems(config: &AudioMixerSettings, events: &[(String, AudioEvent
                 settings.max_count, config.virtual_voices
             ));
         }
-        if settings.rule == ConcurrencyRule::PreventNew && settings.steal_fade.seconds > 0.0 {
+        if settings.rule == AudioConcurrencyRule::PreventNew && settings.steal_fade.seconds > 0.0 {
             problems.push(format!(
                 "'{name}' prevents new members, so nothing is stolen and its steal fade never \
                  runs."

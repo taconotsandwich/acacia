@@ -6,8 +6,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::oscillator::AudioOscillatorOptions, voice::stream::StreamingVoiceProducer,
-    voice::stream::streaming_voice_with_latency,
+    voice::monitor::AudioVoiceMonitor, voice::oscillator::AudioOscillatorOptions,
+    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ struct Harness {
     mixer: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
     voice: AudioVoiceId,
-    monitor: VoiceMonitor,
+    monitor: AudioVoiceMonitor,
     _producer: Option<StreamingVoiceProducer>,
 }
 

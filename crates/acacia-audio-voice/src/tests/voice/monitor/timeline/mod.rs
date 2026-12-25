@@ -31,20 +31,20 @@ fn marker_publication_does_not_wait_for_a_reader_and_has_one_writer() {
     assert_eq!(operations.deallocations, 0);
     drop(reader);
     assert_eq!(
-        timeline.poll_marker(),
-        Some(VoiceMarker {
+        timeline.read_marker(),
+        Some(AudioVoiceMarker {
             index: 0,
             dsp_sample: 100
         })
     );
     assert_eq!(
-        timeline.poll_marker(),
-        Some(VoiceMarker {
+        timeline.read_marker(),
+        Some(AudioVoiceMarker {
             index: 1,
             dsp_sample: 148
         })
     );
-    assert!(timeline.poll_marker().is_none());
+    assert!(timeline.read_marker().is_none());
 }
 
 fn full_writer(positions: &[f64]) -> (PlaybackTimeline, MarkerWriter) {
@@ -62,7 +62,7 @@ fn full_writer(positions: &[f64]) -> (PlaybackTimeline, MarkerWriter) {
     let mut writer = timeline.take_marker_writer().unwrap();
     while !writer.is_full() {
         writer
-            .push(VoiceMarker {
+            .push(AudioVoiceMarker {
                 index: u32::MAX,
                 dsp_sample: 0,
             })
@@ -102,7 +102,7 @@ fn a_full_writer_counts_every_marker_the_block_crosses_as_dropped() {
             progress.end,
             progress.frames
         );
-        assert!(timeline.poll_marker().is_some_and(|marker| marker.index == u32::MAX));
+        assert!(timeline.read_marker().is_some_and(|marker| marker.index == u32::MAX));
     }
 }
 

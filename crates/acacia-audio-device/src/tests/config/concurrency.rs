@@ -5,8 +5,8 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{config::AudioMixerSettings, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
-    event::ducking::DuckingMode,
+    event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings,
+    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode,
 };
 
 fn group(name: &str) -> ConcurrencyGroupConfig {
@@ -29,7 +29,7 @@ fn settings_round_trip_every_value_of_a_group() {
         name: "Steps".to_string(),
         settings: ConcurrencySettings {
             max_count: 3,
-            rule: ConcurrencyRule::StopLowestPriorityThenPreventNew,
+            rule: AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
             limit_to_owner: true,
             retrigger_seconds: 0.25,
             steal_fade: AudioFade {
@@ -68,7 +68,7 @@ fn a_group_may_leave_out_what_has_a_default() {
     .unwrap();
     let config = AudioMixerSettings::from_value_table(&partial).unwrap();
     assert_eq!(config.concurrency[0].settings.max_count, 2);
-    assert_eq!(config.concurrency[0].settings.rule, ConcurrencyRule::PreventNew);
+    assert_eq!(config.concurrency[0].settings.rule, AudioConcurrencyRule::PreventNew);
 }
 
 #[test]

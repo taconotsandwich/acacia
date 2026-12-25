@@ -1,4 +1,4 @@
-use crate::voice::monitor::VoiceMonitorInternal;
+use crate::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
@@ -27,7 +27,7 @@ pub struct GroupStart {
     pub readiness: acacia_audio_capture_api::DecisionTrace,
     producers: [Option<crate::voice::stream::manual::PrimingSignal>; MAX_GROUP_VOICES + 1],
     _storage: acacia_audio_core::memory::MemoryReservation,
-    presets: [Option<crate::voice::monitor::VoiceMonitor>; MAX_GROUP_VOICES + 1],
+    presets: [Option<crate::voice::monitor::AudioVoiceMonitor>; MAX_GROUP_VOICES + 1],
     sample: AtomicU64,
     started_frame: AtomicU64,
     terminal_frame: AtomicU64,
@@ -78,7 +78,10 @@ impl GroupStart {
         Ok(())
     }
 
-    pub fn with_presets(mut self, mut monitors: impl Iterator<Item = crate::voice::monitor::VoiceMonitor>) -> Self {
+    pub fn with_presets(
+        mut self,
+        mut monitors: impl Iterator<Item = crate::voice::monitor::AudioVoiceMonitor>,
+    ) -> Self {
         self.presets = std::array::from_fn(|_| monitors.next());
         assert!(monitors.next().is_none(), "bounded group preset prerequisites");
         self
@@ -156,7 +159,7 @@ impl GroupStart {
                     .presets
                     .iter()
                     .flatten()
-                    .all(crate::voice::monitor::VoiceMonitor::preset_ready)
+                    .all(crate::voice::monitor::AudioVoiceMonitor::preset_ready)
         })
     }
 

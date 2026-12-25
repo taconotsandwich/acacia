@@ -99,7 +99,7 @@ pub enum AudioInputPermission {
     #[default]
     Undetermined,
     /// The system is asking; the answer arrives as
-    /// `AudioNotice::InputPermission`.
+    /// an `AudioInputPermissionChanged` event.
     Pending,
     Granted,
     /// The user refused. Android may ask once more; the other platforms send

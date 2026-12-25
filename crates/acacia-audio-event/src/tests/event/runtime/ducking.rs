@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 use acacia_audio_mixer::event::ducking::DuckingMode;
@@ -314,7 +314,7 @@ fn quietest_stealing_uses_gain_before_ducking_to_avoid_feedback() {
             "shared",
             ConcurrencySettings {
                 max_count: 2,
-                rule: ConcurrencyRule::StopQuietest,
+                rule: AudioConcurrencyRule::StopQuietest,
                 ducking: ConcurrencyDucking {
                     volume_scale: 0.1,
                     ..Default::default()

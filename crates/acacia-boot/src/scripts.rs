@@ -118,7 +118,21 @@ fn build_event_access_registry() -> EventAccessRegistry {
     let mut events = EventAccessRegistry::new();
     events.register::<acacia_events::EngineEvent>();
     #[cfg(feature = "acacia-audio")]
-    events.register::<acacia_audio::AudioNotice>();
+    {
+        events.register::<acacia_audio::AudioConcurrencyDecision>();
+        events.register::<acacia_audio::AudioMarker>();
+        events.register::<acacia_audio::AudioBeatEvent>();
+        events.register::<acacia_audio::AudioBarEvent>();
+        events.register::<acacia_audio::AudioSubdivisionEvent>();
+        events.register::<acacia_audio::AudioProgrammerRequest>();
+        events.register::<acacia_audio::AudioEventStopped>();
+        events.register::<acacia_audio::AudioDeviceListChange>();
+        events.register::<acacia_audio::AudioInputDeviceLost>();
+        events.register::<acacia_audio::AudioInputPermissionChanged>();
+        events.register::<acacia_audio::AudioOutputDeviceChanged>();
+        events.register::<acacia_audio::AudioOutputDeviceFailed>();
+        events.register::<acacia_audio::AudioSessionChange>();
+    }
     events
 }
 

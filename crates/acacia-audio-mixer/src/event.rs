@@ -5,7 +5,7 @@ pub mod snapshot;
 pub mod transition_status;
 pub mod virtual_behavior;
 pub use concurrency::{
-    ConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group, validate_name,
+    AudioConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group, validate_name,
 };
 pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub use late::TransitionLatePolicy;

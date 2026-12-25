@@ -33,7 +33,7 @@ internal static class AppleSession
                 ["recovery"] = change.Recovery.ToString(), ["dsp_seconds"] = Audio.DspTime,
             });
         });
-        double started = voice.Read().PlayedSeconds;
+        double started = voice.PlayedSeconds;
         try {
             foreach (bool paused in new[] { false, true }) {
                 Audio.Paused = paused;
@@ -70,7 +70,7 @@ internal static class AppleSession
             await Frozen(test, capture);
             await Resume(test, capture, false);
             await VerifyRecovery(phase, 2);
-            Expect.IsTrue(voice.Read().PlayedSeconds >= started);
+            Expect.IsTrue(voice.PlayedSeconds >= started);
             Expect.Equal(AudioRenderState.Playing, voice.Read().State);
             capture.Observe(test, "after_session_recovery");
             test.Observe("session_recovery", new Dictionary<string, object?> {

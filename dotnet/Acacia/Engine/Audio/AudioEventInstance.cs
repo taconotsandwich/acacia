@@ -18,11 +18,23 @@ public sealed partial class AudioEventInstance : IDisposable
     internal AssetId EventAsset { get; }
     internal bool LocallyReleased => _released;
     internal List<AudioCallback<AudioMarker>> MarkerCallbacks { get; } = new();
+    internal List<AudioCallback<AudioEventStopped>> StoppedCallbacks { get; } = new();
 
     public IDisposable OnMarker(Action<AudioMarker> callback)
     {
         ObjectDisposedException.ThrowIf(_released, this);
         return new AudioCallback<AudioMarker>(MarkerCallbacks, callback);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="callback"/> each time this instance stops and plays no more, during the dispatch of the
+    /// frame's engine events, as <see cref="OnMarker"/> does. When the engine also released the instance, the callback
+    /// runs before the instance is invalidated, which ends every subscription on it.
+    /// </summary>
+    public IDisposable OnStopped(Action<AudioEventStopped> callback)
+    {
+        ObjectDisposedException.ThrowIf(_released, this);
+        return new AudioCallback<AudioEventStopped>(StoppedCallbacks, callback);
     }
 
     /// <summary>
@@ -638,6 +650,8 @@ public sealed partial class AudioEventInstance : IDisposable
     {
         _released = true;
         foreach (var callback in MarkerCallbacks.ToArray())
+            callback.Dispose();
+        foreach (var callback in StoppedCallbacks.ToArray())
             callback.Dispose();
     }
 

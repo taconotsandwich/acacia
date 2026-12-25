@@ -35,7 +35,7 @@ use acacia_audio_spatial::{AmbisonicOptions, ListenerZoneFilter};
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
 use acacia_audio_voice::voice::granular::{GranularMonitor, GranularOptions};
 use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator};
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
@@ -143,7 +143,7 @@ impl Audio {
         self.state.voice_pan(voice_id)
     }
 
-    pub fn voice_monitor(&self, voice: AudioVoiceId) -> Option<VoiceMonitor> {
+    pub fn voice_monitor(&self, voice: AudioVoiceId) -> Option<AudioVoiceMonitor> {
         self.state.voice_monitor(voice)
     }
 

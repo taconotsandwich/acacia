@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::AudioOutputDeviceFailed;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -86,15 +86,7 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
     assert_eq!(control.0.current_generation(), control.1);
     drop(state_audio);
     app.world.swap_events();
-    assert_eq!(
-        app.world
-            .read_events::<AudioNotice>()
-            .unwrap()
-            .iter()
-            .filter(|notice| **notice == AudioNotice::OutputDeviceFailed)
-            .count(),
-        1
-    );
+    assert_eq!(app.world.read_events::<AudioOutputDeviceFailed>().unwrap().len(), 1);
 }
 
 #[test]
@@ -129,7 +121,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
     let clock = state.clock_handle();

@@ -3,24 +3,25 @@ use acacia_audio_clock::DspClock;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_device::event::concurrency::SharedConcurrency;
+use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{
-    AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyPlayback, ConcurrencyReason,
-    ConcurrencyScope,
+    AudioConcurrencyDecision, AudioConcurrencyDecisionKind, AudioConcurrencyPlayback, AudioConcurrencyReason,
+    AudioConcurrencyScope, AudioState,
 };
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_events::{ArenaReader, EngineEventQueue, EventId};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
-fn notice(index: usize) -> AudioNotice {
-    AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
-        kind: ConcurrencyDecisionKind::Rejected,
-        playback: ConcurrencyPlayback::Voice(AudioVoiceId(index as u32)),
+fn notice(index: usize) -> PendingNotice {
+    PendingNotice::ConcurrencyDecision(AudioConcurrencyDecision {
+        kind: AudioConcurrencyDecisionKind::Rejected,
+        playback: AudioConcurrencyPlayback::Voice(AudioVoiceId(index as u32)),
         replacement: None,
         owner: index as u64,
-        scope: ConcurrencyScope::Group,
+        scope: AudioConcurrencyScope::Group,
         name: format!("voice-{index}-聲"),
-        reason: ConcurrencyReason::CountLimit,
+        reason: AudioConcurrencyReason::CountLimit,
         rule: None,
         dsp_sample: index as u64,
         sample_rate: 48_000,
@@ -57,11 +58,11 @@ fn concurrency_decisions_encode_inline_and_drain_through_engine_events() {
             let s = evt.payload_offset as usize;
             let e = s + evt.payload_len as usize;
             let mut r = ArenaReader::new(&arena[s..e]);
-            assert_eq!(r.read_u8(), Some(ConcurrencyDecisionKind::Rejected as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyDecisionKind::Rejected as u8));
             assert_eq!(r.read_u8(), Some(1)); // Voice
             assert_eq!(r.read_u8(), Some(255)); // None
-            assert_eq!(r.read_u8(), Some(ConcurrencyScope::Group as u8));
-            assert_eq!(r.read_u8(), Some(ConcurrencyReason::CountLimit as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyScope::Group as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyReason::CountLimit as u8));
             assert_eq!(r.read_u8(), Some(255)); // None rule
             assert_eq!(r.read_str(), Some(format!("voice-{index}-聲").as_str()));
         }

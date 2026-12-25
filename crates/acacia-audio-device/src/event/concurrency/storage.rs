@@ -10,13 +10,13 @@ pub(in crate::event) struct GroupSettings {
 }
 
 pub struct AdmissionUndo {
-    pub(super) id: ConcurrencyPlayback,
+    pub(super) id: AudioConcurrencyPlayback,
     order: u64,
-    pub(super) victims: DspVec<(ConcurrencyPlayback, Member)>,
+    pub(super) victims: DspVec<(AudioConcurrencyPlayback, Member)>,
     history: DspVec<((u64, u64), Option<u64>)>,
-    members_storage: Option<Table<ConcurrencyPlayback, Member>>,
+    members_storage: Option<Table<AudioConcurrencyPlayback, Member>>,
     history_storage: Option<Table<(u64, u64), u64>>,
-    stops_storage: Option<Table<ConcurrencyPlayback, AudioFade>>,
+    stops_storage: Option<Table<AudioConcurrencyPlayback, AudioFade>>,
     ducking_storage: Option<DspVec<super::super::ducking::DuckCandidate>>,
 }
 
@@ -37,7 +37,7 @@ impl MemberSource {
 impl Concurrency {
     pub fn admit(
         &mut self,
-        id: ConcurrencyPlayback,
+        id: AudioConcurrencyPlayback,
         mut member: Member,
         victims: &Victims,
         now: u64,

@@ -1,7 +1,7 @@
 use super::gains::apply_voice_gains;
 use super::*;
 use crate::mixer::compensation::LatencyCompensation;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 use crate::mixer::graph::hdr::VoiceWindows;
 
@@ -414,7 +414,7 @@ fn process_voice(
             voice
                 .monitor
                 .as_ref()
-                .map(acacia_audio_voice::voice::monitor::VoiceMonitor::effect_meters),
+                .map(acacia_audio_voice::voice::monitor::AudioVoiceMonitor::effect_meters),
             Some(&scratch.effect_modulation),
             |key| {
                 context

@@ -374,7 +374,7 @@ pub(super) fn effective_source_rate(clip_sample_rate: u32, playback_rate: f32) -
 }
 
 fn record_playback_rate_progress(
-    monitor: &acacia_audio_voice::voice::monitor::VoiceMonitor,
+    monitor: &acacia_audio_voice::voice::monitor::AudioVoiceMonitor,
     progress: acacia_audio_voice::voice::monitor::RenderProgress,
     rates: &[f64],
     output_rate: u32,

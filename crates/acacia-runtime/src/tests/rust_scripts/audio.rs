@@ -3,8 +3,8 @@ mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    Audio, AudioBusId, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer,
-    AudioMixerSettings, AudioNotice, BeatClock, DspClock,
+    Audio, AudioBeatEvent, AudioBusId, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput,
+    AudioMixer, AudioMixerSettings, BeatClock, DspClock,
 };
 use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -37,7 +37,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     app.add_resource(config);
     app.add_resource(AudioInput::new());
     app.add_resource(AudioDevices::new());
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioBeatEvent>();
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
@@ -49,7 +49,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     );
     app.world.add_component(entity, pending);
     run_native_boot_attach(&mut app).unwrap();
-    app.world.send_event(AudioNotice::Beat {
+    app.world.send_event(AudioBeatEvent {
         beat: 26.0,
         bar: 7,
         beat_in_bar: 2,

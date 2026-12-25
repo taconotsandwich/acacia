@@ -2,8 +2,8 @@ use super::*;
 use crate::AudioState;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 fn clip() -> AudioClip {
     let mut clip = AudioClip::buffered(Arc::from([0.5; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
@@ -59,7 +59,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
         };
         render(&mut mixer);
         let markers = || {
-            std::iter::from_fn(|| monitor.poll_marker())
+            std::iter::from_fn(|| monitor.read_marker())
                 .map(|m| (m.index, m.dsp_sample))
                 .collect::<Vec<_>>()
         };
@@ -88,7 +88,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
     let rate = 48_000.0;
     for offset in [0.0, (frame - 2) as f64 / rate] {
         let start = (frame - 2) as f64 / rate - offset;
-        let monitor = VoiceMonitor::from_cues(
+        let monitor = AudioVoiceMonitor::from_cues(
             &cues,
             rate as u32,
             start + offset,
@@ -110,13 +110,13 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
             Some(&mut writer),
         );
         assert_eq!(
-            monitor.poll_marker(),
-            Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+            monitor.read_marker(),
+            Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
                 index: 0,
                 dsp_sample: 102
             })
         );
-        assert_eq!(monitor.poll_marker(), None);
+        assert_eq!(monitor.read_marker(), None);
     }
 }
 

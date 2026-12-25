@@ -10,7 +10,7 @@ fn render_markers(
     chunk: usize,
     streamed: bool,
     imported: bool,
-) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
+) -> Vec<acacia_audio_voice::voice::monitor::AudioVoiceMarker> {
     let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
@@ -74,10 +74,10 @@ fn render_markers(
     if let Some(producer) = producer {
         assert_eq!(producer.underrun_frames(), 0);
     }
-    std::iter::from_fn(|| monitor.poll_marker()).collect()
+    std::iter::from_fn(|| monitor.read_marker()).collect()
 }
 
-fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
+fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::voice::monitor::AudioVoiceMarker> {
     let effective_rate = (f64::from(rate) * f64::from(playback_rate)).max(1.0) as u64;
     let mut occurrences = vec![(0, 0)];
     for (index, position) in [(1, 7), (2, 9), (3, 18)] {
@@ -90,7 +90,7 @@ fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::vo
     occurrences.sort_unstable();
     occurrences
         .into_iter()
-        .map(|(frame, index)| acacia_audio_voice::voice::monitor::VoiceMarker {
+        .map(|(frame, index)| acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index,
             dsp_sample: (frame * 48_000).div_ceil(effective_rate),
         })

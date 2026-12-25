@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::monitor::{VoiceMonitorInternal, VoiceStatus};
+use crate::voice::monitor::{AudioVoiceMonitorInternal, AudioVoiceStatus};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioRenderState};
 
 #[test]
@@ -31,12 +31,12 @@ fn monitor_prepares_delivery_capacity_before_admission_and_routing_reuses_it() {
     let owner = acacia_audio_core::memory::arc_storage_bytes::<super::super::MonitorData>() as u64;
     memory.set_limit(Some(AudioMemoryCategory::Dsp), owner).unwrap();
     assert!(matches!(
-        VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory),
+        AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
-    let mut monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory).unwrap();
+    let mut monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory).unwrap();
     let delivery = DeliveryQueue::new(&memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes).unwrap();
@@ -54,7 +54,7 @@ fn queued_playback_retains_delivery_capacity_after_route_and_queue_release() {
     let queue_bytes = memory.usage(None).reserved_bytes;
     delivery.prepare(1, 0).unwrap();
     let payload_bytes = memory.usage(None).reserved_bytes - queue_bytes;
-    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
+    let mut monitor = AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes).unwrap();
     monitor.route_delivery(delivery.clone());
@@ -118,7 +118,7 @@ fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
     delivery.prepare(1, 0).unwrap();
     delivery.set_consumed(32);
     for _ in 0..1024 {
-        let mut monitor = VoiceMonitor::default();
+        let mut monitor = AudioVoiceMonitor::default();
         let public = monitor.clone();
         monitor.route_delivery(delivery.clone());
         monitor.update(AudioRenderState::Playing, 1024);
@@ -128,7 +128,7 @@ fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
         monitor.update(AudioRenderState::Stopped, 1024);
         assert_eq!(
             public.read(),
-            VoiceStatus {
+            AudioVoiceStatus {
                 state: AudioRenderState::Stopped,
                 dsp_sample: 32
             }

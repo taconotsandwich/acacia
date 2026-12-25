@@ -7,7 +7,7 @@ use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::mixer::BusCpuCost;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;
-use acacia_audio_voice::voice::monitor::VoiceStatus;
+use acacia_audio_voice::voice::monitor::AudioVoiceStatus;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +19,7 @@ pub struct AudioVoiceInspection {
     pub playback_rate: f32,
     pub pan: f32,
     pub priority: u8,
-    pub status: VoiceStatus,
+    pub status: AudioVoiceStatus,
     pub position_seconds: f64,
     pub played_seconds: f64,
     pub sustaining: bool,

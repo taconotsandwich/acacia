@@ -1,12 +1,17 @@
-use crate::voice::monitor::VoiceMonitorInternal;
+use crate::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_effects::time_pitch::TimePitchProcessor;
 
 #[test]
 fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
     let mut processor = TimePitchProcessor::new(1, 48_000, 2_048, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let monitor =
-        crate::voice::monitor::VoiceMonitor::new(&[0.05], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
+    let monitor = crate::voice::monitor::AudioVoiceMonitor::new(
+        &[0.05],
+        48_000,
+        0.0,
+        0.0,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     let mut writer = monitor.take_marker_writer().unwrap();
     let mut output = [0.0];
     let mut rendered = 0u64;
@@ -30,7 +35,7 @@ fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
         }
     }
     let mut iteration = 0;
-    while let Some(marker) = monitor.poll_marker() {
+    while let Some(marker) = monitor.read_marker() {
         let expected = 100 + ((2400.0 + iteration as f64 * 4800.0) / 0.7).ceil() as u64;
         assert_eq!(marker.dsp_sample, expected);
         iteration += 1;

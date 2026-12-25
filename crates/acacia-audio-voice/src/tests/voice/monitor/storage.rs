@@ -8,13 +8,13 @@ fn monitor_preparation_rolls_back_owner_positions_and_ring_on_budget_refusal() {
     for limit in [0, owner, owner + size_of::<(f64, u32)>() as u64] {
         memory.set_limit(Some(AudioMemoryCategory::Dsp), limit).unwrap();
         assert!(matches!(
-            VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory),
+            AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
-    let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > owner);
     let reader = monitor.clone();
@@ -27,7 +27,7 @@ fn monitor_preparation_rolls_back_owner_positions_and_ring_on_budget_refusal() {
 #[test]
 fn marker_writer_keeps_ring_and_box_admitted_after_last_monitor_drops() {
     let memory = AudioMemory::default();
-    let monitor = VoiceMonitor::new(&[0.0, 0.001], 48_000, 0.0, 0.0, &memory).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[0.0, 0.001], 48_000, 0.0, 0.0, &memory).unwrap();
     let mut writer = monitor.take_marker_writer().unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(monitor.take_marker_writer().is_none());
@@ -35,7 +35,7 @@ fn marker_writer_keeps_ring_and_box_admitted_after_last_monitor_drops() {
     let writer_bytes = memory.usage(None).reserved_bytes;
     assert!(writer_bytes > 0 && writer_bytes < retained);
     writer
-        .push(VoiceMarker {
+        .push(AudioVoiceMarker {
             index: 0,
             dsp_sample: 0,
         })
@@ -48,10 +48,10 @@ fn marker_writer_keeps_ring_and_box_admitted_after_last_monitor_drops() {
 #[test]
 fn marker_reader_keeps_ring_admitted_after_writer_is_reclaimed() {
     let memory = AudioMemory::default();
-    let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let mut writer = monitor.take_marker_writer().unwrap();
     let retained = memory.usage(None).reserved_bytes;
-    let marker = VoiceMarker {
+    let marker = AudioVoiceMarker {
         index: 0,
         dsp_sample: 7,
     };
@@ -59,7 +59,7 @@ fn marker_reader_keeps_ring_admitted_after_writer_is_reclaimed() {
     drop(writer);
     let reader_bytes = memory.usage(None).reserved_bytes;
     assert!(reader_bytes > 0 && reader_bytes < retained);
-    assert_eq!(monitor.poll_marker(), Some(marker));
+    assert_eq!(monitor.read_marker(), Some(marker));
     assert_eq!(memory.usage(None).reserved_bytes, reader_bytes);
     drop(monitor);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

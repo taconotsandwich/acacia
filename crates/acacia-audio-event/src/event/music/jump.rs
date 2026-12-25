@@ -20,8 +20,8 @@ use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_event_model::{AudioEvent, EventTransition, Instrument, TransitionDestination, stinger::MusicSync};
 use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
 
@@ -564,6 +564,9 @@ impl AudioEvents {
         instance.layer_start = None;
         instance.start_at = None;
         // The destination competes for concurrency now, not this tail.
-        self.concurrency.lock().members.remove(&ConcurrencyPlayback::Event(id));
+        self.concurrency
+            .lock()
+            .members
+            .remove(&AudioConcurrencyPlayback::Event(id));
     }
 }

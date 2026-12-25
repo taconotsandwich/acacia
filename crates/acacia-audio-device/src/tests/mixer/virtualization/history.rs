@@ -7,7 +7,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
-use acacia_audio_voice::voice::monitor::VoiceStatus;
+use acacia_audio_voice::voice::monitor::AudioVoiceStatus;
 
 fn impulse_clip(frames: usize) -> AudioClip {
     let mut samples = vec![0.0; frames];
@@ -86,7 +86,7 @@ fn a_virtual_voice_discards_its_inaudible_tail_at_the_demotion_sample() {
     render_without_memory_operations(&mut h, &mut [0.0; 2]);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 1
         }

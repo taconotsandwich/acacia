@@ -1,7 +1,7 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_audio::engine::AudioState;
-use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoiceId, VoiceMonitor};
+use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoiceId, AudioVoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
@@ -19,7 +19,7 @@ impl TweenTarget<f32> {
 pub(crate) struct AudioTarget {
     voice: AudioVoiceId,
     pitch: bool,
-    monitor: VoiceMonitor,
+    monitor: AudioVoiceMonitor,
 }
 
 impl AudioTarget {

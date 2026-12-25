@@ -2,7 +2,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::state::AudioCommandSender;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -76,7 +76,7 @@ pub struct TrackedVoice {
     pub(crate) automation: [acacia_audio_clock::clock::automation::AutomationTrack;
         2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
-    pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
+    pub(crate) monitor: acacia_audio_voice::voice::monitor::AudioVoiceMonitor,
     pub(crate) sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::effects::chain::EffectOrder,

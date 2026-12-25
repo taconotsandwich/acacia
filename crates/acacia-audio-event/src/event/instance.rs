@@ -10,7 +10,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::ParameterValue;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo};
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -35,7 +35,7 @@ pub(super) struct EventVoice {
     pub modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub id: AudioVoiceId,
-    pub monitor: VoiceMonitor,
+    pub monitor: AudioVoiceMonitor,
     pub volume: f32,
     pub playback_rate: f32,
     pub paused: bool,

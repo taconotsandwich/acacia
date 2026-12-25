@@ -4,11 +4,11 @@ use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 
-static MONITORS: SyncHandleTable<VoiceMonitor> = SyncHandleTable::new();
+static MONITORS: SyncHandleTable<AudioVoiceMonitor> = SyncHandleTable::new();
 
-fn monitor(handle: u64) -> Result<VoiceMonitor, StatusCode> {
+fn monitor(handle: u64) -> Result<AudioVoiceMonitor, StatusCode> {
     MONITORS
         .with(handle, Clone::clone)
         .ok_or_else(|| value::invalid("audio monitor handle is invalid"))
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_audio_voice_monitor_poll_marker(handle: u64, out: Out<'
             Err(_) => return -1,
         };
         let result = monitor(handle).map(|monitor| {
-            monitor.poll_marker().map(|marker| FfiAudioVoiceMarker {
+            monitor.read_marker().map(|marker| FfiAudioVoiceMarker {
                 dsp_sample: marker.dsp_sample,
                 index: marker.index,
             })

@@ -15,7 +15,7 @@ use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioVoiceId, Concu
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice_with_drift};
@@ -47,7 +47,7 @@ pub trait MonitorHost {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError>;
+    ) -> Result<(AudioVoiceId, AudioVoiceMonitor), AudioError>;
     fn voice_state(&self, voice: AudioVoiceId) -> AudioPlaybackState;
     fn stop(&mut self, voice: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError>;
 }
@@ -86,7 +86,7 @@ impl Default for AudioInputMonitorOptions {
 /// The monitor voice as the game sees it.
 pub(super) struct Monitor {
     voice: AudioVoiceId,
-    status: VoiceMonitor,
+    status: AudioVoiceMonitor,
 }
 
 impl SessionState {

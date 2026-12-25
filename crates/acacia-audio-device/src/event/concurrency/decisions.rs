@@ -1,21 +1,21 @@
-use super::{AdmissionUndo, Concurrency, ConcurrencyPlayback};
-use crate::AudioNotice;
+use super::{AdmissionUndo, AudioConcurrencyPlayback, Concurrency};
+use crate::notices::{EngineQueueNotice, PendingNotice};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table};
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum ConcurrencyDecisionKind {
+pub enum AudioConcurrencyDecisionKind {
     Rejected,
     Stolen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum ConcurrencyScope {
+pub enum AudioConcurrencyScope {
     Group,
     Event,
     Engine,
@@ -23,7 +23,7 @@ pub enum ConcurrencyScope {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum ConcurrencyReason {
+pub enum AudioConcurrencyReason {
     CountLimit,
     RetriggerDelay,
     ProtectedMembers,
@@ -36,16 +36,16 @@ pub enum ConcurrencyReason {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct ConcurrencyDecision {
-    pub kind: ConcurrencyDecisionKind,
+pub struct AudioConcurrencyDecision {
+    pub kind: AudioConcurrencyDecisionKind,
     /// Rejected playback is an attempted allocation, not an active voice handle.
-    pub playback: ConcurrencyPlayback,
-    pub replacement: Option<ConcurrencyPlayback>,
+    pub playback: AudioConcurrencyPlayback,
+    pub replacement: Option<AudioConcurrencyPlayback>,
     pub owner: u64,
-    pub scope: ConcurrencyScope,
+    pub scope: AudioConcurrencyScope,
     pub name: String,
-    pub reason: ConcurrencyReason,
-    pub rule: Option<ConcurrencyRule>,
+    pub reason: AudioConcurrencyReason,
+    pub rule: Option<AudioConcurrencyRule>,
     pub dsp_sample: u64,
     pub sample_rate: u32,
 }
@@ -59,10 +59,10 @@ pub struct ConcurrencyDiagnostics {
 }
 
 pub struct DecisionCause<N = String> {
-    pub scope: ConcurrencyScope,
+    pub scope: AudioConcurrencyScope,
     pub name: N,
-    pub reason: ConcurrencyReason,
-    pub rule: Option<ConcurrencyRule>,
+    pub reason: AudioConcurrencyReason,
+    pub rule: Option<AudioConcurrencyRule>,
 }
 
 pub struct PlannedStop {
@@ -71,7 +71,7 @@ pub struct PlannedStop {
     _name: Option<MemoryReservation>,
 }
 
-pub type Victims = Table<ConcurrencyPlayback, PlannedStop>;
+pub type Victims = Table<AudioConcurrencyPlayback, PlannedStop>;
 
 pub enum PlanError<'a> {
     Rejected(Rejection<'a>),
@@ -93,7 +93,7 @@ impl Concurrency {
     pub fn plan_stop(
         &self,
         victims: &mut Victims,
-        id: ConcurrencyPlayback,
+        id: AudioConcurrencyPlayback,
         fade: AudioFade,
         cause: Option<DecisionCause<&str>>,
     ) -> Result<(), AudioError> {
@@ -131,13 +131,13 @@ pub struct Rejection<'a> {
 impl<'a> Rejection<'a> {
     pub fn group(
         name: &'a str,
-        rule: Option<ConcurrencyRule>,
-        reason: ConcurrencyReason,
+        rule: Option<AudioConcurrencyRule>,
+        reason: AudioConcurrencyReason,
         message: &'static str,
     ) -> Self {
         Self {
             cause: DecisionCause {
-                scope: ConcurrencyScope::Group,
+                scope: AudioConcurrencyScope::Group,
                 name,
                 reason,
                 rule,
@@ -146,10 +146,10 @@ impl<'a> Rejection<'a> {
         }
     }
 
-    pub fn engine(reason: ConcurrencyReason, message: &'static str) -> Self {
+    pub fn engine(reason: AudioConcurrencyReason, message: &'static str) -> Self {
         Self {
             cause: DecisionCause {
-                scope: ConcurrencyScope::Engine,
+                scope: AudioConcurrencyScope::Engine,
                 name: "",
                 reason,
                 rule: None,
@@ -168,11 +168,11 @@ impl Concurrency {
         }
     }
 
-    pub fn reject(&mut self, id: ConcurrencyPlayback, owner: u64, rejection: Rejection<'_>) -> AudioError {
+    pub fn reject(&mut self, id: AudioConcurrencyPlayback, owner: u64, rejection: Rejection<'_>) -> AudioError {
         self.rejected = self.rejected.saturating_add(1);
         self.decisions.push_concurrency(
-            ConcurrencyDecision {
-                kind: ConcurrencyDecisionKind::Rejected,
+            AudioConcurrencyDecision {
+                kind: AudioConcurrencyDecisionKind::Rejected,
                 playback: id,
                 replacement: None,
                 owner,
@@ -195,8 +195,8 @@ impl Concurrency {
             };
             self.stolen = self.stolen.saturating_add(1);
             self.decisions.push_concurrency(
-                ConcurrencyDecision {
-                    kind: ConcurrencyDecisionKind::Stolen,
+                AudioConcurrencyDecision {
+                    kind: AudioConcurrencyDecisionKind::Stolen,
                     playback: id,
                     replacement: Some(undo.id),
                     owner: member.owner,
@@ -219,13 +219,13 @@ impl crate::AudioState {
     }
 
     /// Drain engine-wide concurrency decisions from the unified DSP bridge queue.
-    pub fn drain_concurrency_notices(&mut self) -> impl Iterator<Item = ConcurrencyDecision> {
+    pub fn drain_concurrency_notices(&mut self) -> impl Iterator<Item = AudioConcurrencyDecision> {
         self.concurrency
             .lock()
             .decisions
             .drain()
             .map(|notice| match notice {
-                AudioNotice::ConcurrencyDecision(decision) => decision,
+                PendingNotice::ConcurrencyDecision(decision) => decision,
                 _ => unreachable!("concurrency decision queue"),
             })
             .collect::<Vec<_>>()
@@ -236,14 +236,7 @@ impl crate::AudioState {
     pub fn flush_concurrency_to_engine_queue(&mut self, queue: &mut acacia_events::EngineEventQueue) -> usize {
         let mut count = 0;
         for decision in self.drain_concurrency_notices() {
-            let rate = decision.sample_rate;
-            if crate::event::notices::publish_notice_to_engine_queue(
-                queue,
-                &AudioNotice::ConcurrencyDecision(decision),
-                rate,
-                None,
-                false,
-            ) {
+            if decision.publish(queue) {
                 count += 1;
             }
         }

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 
@@ -32,7 +32,7 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
     assert!(retained > baseline + name.len() as u64);
     memory.set_limit(None, retained).unwrap();
     h.audio
-        .configure_concurrency(&name, settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency(&name, settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     h.audio.remove_concurrency(&name).unwrap();
@@ -52,7 +52,7 @@ fn refused_admission_preserves_victims_history_and_memory_at_each_growth_step() 
                 "shared",
                 ConcurrencySettings {
                     retrigger_seconds: 1.0,
-                    ..settings(ConcurrencyRule::StopOldest)
+                    ..settings(AudioConcurrencyRule::StopOldest)
                 },
             )
             .unwrap();

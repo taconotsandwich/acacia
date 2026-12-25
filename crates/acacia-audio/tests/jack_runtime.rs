@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioBackend, AudioClock, AudioInputSession, AudioRenderState, VoiceMonitor, engine::AudioState,
+    Audio, AudioBackend, AudioClock, AudioInputSession, AudioRenderState, AudioVoiceMonitor, engine::AudioState,
 };
 use serde_json::json;
 
@@ -53,7 +53,7 @@ impl Drop for DiscoveryProbe {
     }
 }
 
-fn duplex() -> (App, AudioInputSession, VoiceMonitor) {
+fn duplex() -> (App, AudioInputSession, AudioVoiceMonitor) {
     control(json!({"action": "restart"}));
     backend_signal::duplex(AudioBackend::Jack, "jack:output", "jack:input")
 }

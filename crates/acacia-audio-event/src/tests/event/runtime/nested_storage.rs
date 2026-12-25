@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
@@ -155,11 +155,11 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     for index in 0..acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES {
-        h.events.notices.push(AudioNotice::Marker {
+        h.events.notices.push(PendingNotice::Marker(AudioMarker {
             event: children[if index % 2 == 0 { 2 } else { 0 }],
-            marker: 0,
+            index: 0,
             dsp_sample: 0,
-        });
+        }));
     }
     let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(measured.allocations, 0);
@@ -174,7 +174,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
         .events
         .drain_notices()
         .map(|notice| match notice {
-            AudioNotice::ConcurrencyDecision(decision) => decision.name.capacity() as u64,
+            PendingNotice::ConcurrencyDecision(decision) => decision.name.capacity() as u64,
             _ => 0,
         })
         .sum::<u64>();

@@ -4,9 +4,9 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
+use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::source::VoiceSource};
 
 #[test]
 fn manual_calls_render_exactly_the_requested_frames_before_applying_the_next_control() {
@@ -37,7 +37,7 @@ fn manual_calls_render_exactly_the_requested_frames_before_applying_the_next_con
 #[test]
 fn manual_consumption_preserves_prepared_pcm_and_returns_the_same_mixer_to_realtime() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     play(
         &sender,
         &control,
@@ -114,7 +114,7 @@ fn a_new_generation_discards_queued_pcm_without_advancing_the_manual_clock() {
 #[test]
 fn manual_completion_and_markers_are_published_before_the_call_returns() {
     let (producer, consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[2.0 / 48_000.0],
         48_000,
         0.0,
@@ -135,7 +135,7 @@ fn manual_completion_and_markers_are_published_before_the_call_returns() {
     let mut renderer = ManualRenderer { producer, consumer };
     renderer.render_into(&mut [0.0; 3]);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 2);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 2);
     renderer.render_into(&mut [0.0; 8]);
     assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);
@@ -177,7 +177,7 @@ fn manual_drain_resets_generation_and_reclaims_stale_commands() {
 #[test]
 fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
     let (mut producer, mut consumer, sender, control) = bridge(64);
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     play(
         &sender,
         &control,
@@ -224,7 +224,7 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
 #[test]
 fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     let (mut producer, mut consumer, sender, control) = bridge(37);
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     let stretch = acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
         acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 4.0,
@@ -272,7 +272,7 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
 #[test]
 fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     play(
         &sender,
         &control,

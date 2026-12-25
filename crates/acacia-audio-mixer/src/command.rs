@@ -1,5 +1,5 @@
 use acacia_audio_spatial::PreparedSpatialParams;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::AudioFade;
@@ -49,7 +49,7 @@ pub struct VoiceStart {
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
+    pub monitor: Option<acacia_audio_voice::voice::monitor::AudioVoiceMonitor>,
     pub bus: AudioBusId,
     pub priority: u8,
     pub protected: bool,

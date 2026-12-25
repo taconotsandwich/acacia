@@ -7,8 +7,8 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
+use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::source::VoiceSource};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
@@ -134,7 +134,7 @@ fn bridge(
     RenderProducer,
     PreparedConsumer,
     Arc<DspClock>,
-    VoiceMonitor,
+    AudioVoiceMonitor,
     AudioRuntimeControl,
 ) {
     let config = AudioMixerSettings {
@@ -165,7 +165,7 @@ fn bridge(
     )
     .unwrap();
     producer.activate();
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[500.0 / rate as f32],
         rate,
         0.0,
@@ -226,7 +226,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
             assert_eq!(clock.current_samples(), consumed);
             assert!((monitor.played_seconds() - consumed as f64 / source_rate as f64).abs() < 1e-9);
             if consumed <= 500 {
-                assert!(monitor.poll_marker().is_none(), "lookahead published a marker early");
+                assert!(monitor.read_marker().is_none(), "lookahead published a marker early");
             }
             for (frame, pair) in output.as_chunks::<2>().0.iter().enumerate() {
                 assert_eq!(pair[0], pair[1]);

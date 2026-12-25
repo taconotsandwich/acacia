@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -63,7 +63,11 @@ fn bridge_plays_between_departure_and_destination_on_exact_samples() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
+            PendingNotice::Marker(AudioMarker {
+                index: marker,
+                dsp_sample,
+                ..
+            }) => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -173,7 +177,7 @@ fn seeking_during_a_bridge_preserves_live_control_of_the_departing_instrument() 
     assert!(
         !h.events
             .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::Marker { marker: 1, .. }))
+            .any(|notice| matches!(notice, PendingNotice::Marker(AudioMarker { index: 1, .. })))
     );
 }
 
@@ -294,11 +298,11 @@ fn tempo_edits_retime_departure_then_leave_the_bridge_duration_fixed() {
         Some(departure + 96)
     );
     assert!(h.events.drain_notices().any(|notice| notice
-        == AudioNotice::Marker {
+        == PendingNotice::Marker(AudioMarker {
             event: id,
-            marker: 1,
+            index: 1,
             dsp_sample: departure + 96,
-        }));
+        })));
 }
 
 #[test]

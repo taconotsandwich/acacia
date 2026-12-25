@@ -1,5 +1,5 @@
-use super::{MarkerWriter, RenderProgress, VoiceMonitor};
-use crate::voice::monitor::VoiceMonitorInternal;
+use super::{AudioVoiceMonitor, MarkerWriter, RenderProgress};
+use crate::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::vector::DspVec;
@@ -57,13 +57,13 @@ impl Default for DeliveryQueue {
 
 enum Publication {
     State {
-        monitor: VoiceMonitor,
+        monitor: AudioVoiceMonitor,
         state: AudioRenderState,
         sample: u64,
         delivered: bool,
     },
     Progress {
-        monitor: VoiceMonitor,
+        monitor: AudioVoiceMonitor,
         progress: RenderProgress,
         writer: Arc<MarkerDelivery>,
         consumed: Option<std::ops::Range<u64>>,
@@ -133,15 +133,10 @@ impl std::fmt::Debug for DeliveryQueue {
     }
 }
 
-impl VoiceMonitor {
-    pub fn route_delivery(&mut self, queue: DeliveryQueue) {
-        self.route_voice_delivery(queue, &mut None);
-    }
-
-    /// Routes the monitor of a voice built before it had a route. That voice
-    /// already holds the only marker writer, which moves to the route here, so
-    /// the markers it defers still reach the monitor and reach it once.
-    pub fn route_voice_delivery(&mut self, queue: DeliveryQueue, held: &mut Option<MarkerWriter>) {
+impl AudioVoiceMonitor {
+    /// Gives an unrouted monitor its route to `queue`, with the marker writer
+    /// from `held` or, when that is empty, the monitor's own.
+    pub(super) fn attach_delivery(&mut self, queue: DeliveryQueue, held: &mut Option<MarkerWriter>) {
         if self.1.is_none() {
             let writer = held.take().or_else(|| self.0.timeline.take_marker_writer());
             self.1 = Some(Arc::new(DeliveryRoute {

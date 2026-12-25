@@ -21,7 +21,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioBank, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
-    AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, BeatClock, Quantization, engine::AudioState,
+    AudioInspection, AudioMarker, AudioMixer, AudioMixerSettings, BeatClock, Quantization, engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -171,14 +171,11 @@ impl Stage {
     }
 
     fn collect(&mut self) {
-        let Some(notices) = self.app.world.read_events::<AudioNotice>() else {
+        let Some(markers) = self.app.world.read_events::<AudioMarker>() else {
             return;
         };
-        for notice in notices.iter() {
-            if let AudioNotice::Marker { marker, dsp_sample, .. } = notice {
-                self.markers.push((*marker, *dsp_sample));
-            }
-        }
+        self.markers
+            .extend(markers.iter().map(|marker| (marker.index, marker.dsp_sample)));
     }
 
     /// Render `frames` a block at a time, as a device would ask for them.

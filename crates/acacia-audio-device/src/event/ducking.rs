@@ -1,8 +1,8 @@
-use super::concurrency::{Concurrency, ConcurrencyPlayback};
+use super::concurrency::{AudioConcurrencyPlayback, Concurrency};
 use acacia_audio_mixer::event::ducking::DuckGains;
 
 pub(crate) struct DuckCandidate {
-    id: ConcurrencyPlayback,
+    id: AudioConcurrencyPlayback,
     owner: u64,
     order: u64,
     distance: f32,
@@ -10,7 +10,7 @@ pub(crate) struct DuckCandidate {
 }
 
 impl Concurrency {
-    pub fn ducking_gains(&mut self) -> impl Iterator<Item = (ConcurrencyPlayback, DuckGains)> + '_ {
+    pub fn ducking_gains(&mut self) -> impl Iterator<Item = (AudioConcurrencyPlayback, DuckGains)> + '_ {
         for member in self.members.values_mut() {
             member.ducking = [None; 8];
         }

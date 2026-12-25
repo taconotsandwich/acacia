@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -38,7 +38,7 @@ fn start(h: &mut Harness, id: AudioEventId) {
     h.events.start(id, Quantization::Immediate).unwrap();
 }
 
-fn settings(rule: ConcurrencyRule) -> ConcurrencySettings {
+fn settings(rule: AudioConcurrencyRule) -> ConcurrencySettings {
     ConcurrencySettings {
         rule,
         ..Default::default()
@@ -78,7 +78,7 @@ fn shared_groups_count_pending_paused_scheduled_and_released_instances() {
 
 #[test]
 fn oldest_uses_admission_order_and_quietest_refreshes_live_volume() {
-    for rule in [ConcurrencyRule::StopOldest, ConcurrencyRule::StopQuietest] {
+    for rule in [AudioConcurrencyRule::StopOldest, AudioConcurrencyRule::StopQuietest] {
         let mut h = Harness::new(8);
         h.audio
             .configure_concurrency(
@@ -112,8 +112,8 @@ fn oldest_uses_admission_order_and_quietest_refreshes_live_volume() {
 #[test]
 fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
     for rule in [
-        ConcurrencyRule::StopLowestPriority,
-        ConcurrencyRule::StopLowestPriorityThenPreventNew,
+        AudioConcurrencyRule::StopLowestPriority,
+        AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
     ] {
         for priority in [127, 128, 129] {
             let mut h = Harness::new(8);
@@ -123,7 +123,7 @@ fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
             let mut definition = event("b", &["shared"]);
             definition.priority = priority;
             let b = h.events.create(Arc::new(definition)).unwrap();
-            let accepted = priority > 128 || priority == 128 && rule == ConcurrencyRule::StopLowestPriority;
+            let accepted = priority > 128 || priority == 128 && rule == AudioConcurrencyRule::StopLowestPriority;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);
             assert_eq!(
                 h.events.state(a),
@@ -141,8 +141,8 @@ fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
 #[cfg(feature = "dimension-3d")]
 fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds() {
     for rule in [
-        ConcurrencyRule::StopFarthestThenOldest,
-        ConcurrencyRule::StopFarthestThenPreventNew,
+        AudioConcurrencyRule::StopFarthestThenOldest,
+        AudioConcurrencyRule::StopFarthestThenPreventNew,
     ] {
         for distance in [1.0, 2.0, 3.0] {
             let mut h = Harness::new(8);
@@ -169,7 +169,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
                 )
                 .unwrap();
             h.events.update_spatial(0.01, |_| None);
-            let accepted = distance < 2.0 || distance == 2.0 && rule == ConcurrencyRule::StopFarthestThenOldest;
+            let accepted = distance < 2.0 || distance == 2.0 && rule == AudioConcurrencyRule::StopFarthestThenOldest;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);
             assert_eq!(
                 h.events.state(a),
@@ -187,7 +187,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
 fn rejection_by_a_later_group_does_not_steal_from_earlier_groups_or_reset_cooldown() {
     let mut h = Harness::new(8);
     h.audio
-        .configure_concurrency("steal", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("steal", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     h.audio
         .configure_concurrency("reject", ConcurrencySettings::default())
@@ -219,7 +219,7 @@ fn several_groups_can_steal_distinct_victims_in_one_admission() {
     let mut h = Harness::new(8);
     for name in ["a", "b"] {
         h.audio
-            .configure_concurrency(name, settings(ConcurrencyRule::StopOldest))
+            .configure_concurrency(name, settings(AudioConcurrencyRule::StopOldest))
             .unwrap();
     }
     let a = create(&mut h, "a", &["a"]);
@@ -244,7 +244,7 @@ fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
             ConcurrencySettings {
                 limit_to_owner: true,
                 retrigger_seconds: 0.5,
-                ..settings(ConcurrencyRule::StopOldest)
+                ..settings(AudioConcurrencyRule::StopOldest)
             },
         )
         .unwrap();
@@ -284,7 +284,7 @@ fn stealing_fades_survive_command_backpressure_and_release_the_reservation_immed
             "shared",
             ConcurrencySettings {
                 steal_fade: AudioFade::linear(0.01),
-                ..settings(ConcurrencyRule::StopOldest)
+                ..settings(AudioConcurrencyRule::StopOldest)
             },
         )
         .unwrap();
@@ -354,7 +354,7 @@ fn configuration_and_authored_groups_validate_before_mutation() {
         .unwrap();
     assert!(
         h.audio
-            .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+            .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
             .is_err()
     );
     assert!(h.audio.remove_concurrency("shared").is_err());

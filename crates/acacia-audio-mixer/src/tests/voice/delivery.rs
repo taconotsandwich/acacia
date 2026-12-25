@@ -6,10 +6,10 @@ use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::{
     monitor::delivery::{DeliveryQueue, PlaybackBatch},
-    monitor::{VoiceMonitor, VoiceStatus},
+    monitor::{AudioVoiceMonitor, AudioVoiceStatus},
     source::VoiceSource,
 };
 use std::sync::Arc;
@@ -23,7 +23,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     let mut mixer = MixerEngine::new_from_config(&config);
     let delivery = DeliveryQueue::default();
     mixer.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 4.0 / 48_000.0],
         48_000,
         0.0,
@@ -53,7 +53,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     delivery.take(&mut batch);
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
     assert_eq!(monitor.position_seconds(), 0.0);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     batch.consume(0, 3);
     assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
     batch.consume(3, 4);
@@ -64,15 +64,15 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     batch.finish();
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 12
         }
     );
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 8);
-    assert!(monitor.poll_marker().is_none());
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 4);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 8);
+    assert!(monitor.read_marker().is_none());
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let delivery = DeliveryQueue::default();
     mixer.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0, &memory).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0, &memory).unwrap();
     // A jump builds its destination on the game thread, before the render side
     // gives its monitor a route, so the voice takes the only marker writer.
     let voice = crate::mixer::state::ActiveVoice::from_prepared(
@@ -129,11 +129,11 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     mixer.drain_reclaims();
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     batch.consume(0, 16);
     batch.finish();
     let mut samples = Vec::new();
-    while let Some(marker) = monitor.poll_marker() {
+    while let Some(marker) = monitor.read_marker() {
         samples.push(marker.dsp_sample);
     }
     assert_eq!(samples, [0, 4]);
@@ -142,7 +142,8 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
 
 #[test]
 fn retirement_stops_queued_voices_and_discards_unheard_markers() {
-    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut monitor =
+        AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     let public = monitor.clone();
     let delivery = DeliveryQueue::default();
     delivery.prepare(3, 0).unwrap();
@@ -164,12 +165,12 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     delivery.retire(32);
     assert_eq!(
         public.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 32
         }
     );
     delivery.set_consumed(512);
-    assert!(public.poll_marker().is_none());
+    assert!(public.read_marker().is_none());
     assert_eq!(public.read().state, AudioRenderState::Stopped);
 }

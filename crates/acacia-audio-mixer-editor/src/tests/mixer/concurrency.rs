@@ -1,8 +1,8 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
 use acacia_audio::{
-    AudioEvent, AudioFade, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode,
-    FadeShape,
+    AudioConcurrencyRule, AudioEvent, AudioFade, AudioMixerSettings, ConcurrencyDucking, ConcurrencySettings,
+    DuckingMode, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
@@ -22,7 +22,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = 
 
 const SETTINGS: ConcurrencySettings = ConcurrencySettings {
     max_count: 3,
-    rule: ConcurrencyRule::StopOldest,
+    rule: AudioConcurrencyRule::StopOldest,
     limit_to_owner: true,
     retrigger_seconds: 0.25,
     steal_fade: AudioFade {
@@ -138,18 +138,21 @@ fn a_group_reads_as_the_file_holds_it_and_defaults_when_it_does_not() {
 #[test]
 fn the_names_the_page_takes_are_the_files() {
     for (text, rule) in [
-        ("prevent_new", ConcurrencyRule::PreventNew),
-        ("stop_oldest", ConcurrencyRule::StopOldest),
+        ("prevent_new", AudioConcurrencyRule::PreventNew),
+        ("stop_oldest", AudioConcurrencyRule::StopOldest),
         (
             "stop_farthest_then_prevent_new",
-            ConcurrencyRule::StopFarthestThenPreventNew,
+            AudioConcurrencyRule::StopFarthestThenPreventNew,
         ),
-        ("stop_farthest_then_oldest", ConcurrencyRule::StopFarthestThenOldest),
-        ("stop_lowest_priority", ConcurrencyRule::StopLowestPriority),
-        ("stop_quietest", ConcurrencyRule::StopQuietest),
+        (
+            "stop_farthest_then_oldest",
+            AudioConcurrencyRule::StopFarthestThenOldest,
+        ),
+        ("stop_lowest_priority", AudioConcurrencyRule::StopLowestPriority),
+        ("stop_quietest", AudioConcurrencyRule::StopQuietest),
         (
             "stop_lowest_priority_then_prevent_new",
-            ConcurrencyRule::StopLowestPriorityThenPreventNew,
+            AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
         ),
     ] {
         assert_eq!(parse_rule(text).unwrap(), rule);

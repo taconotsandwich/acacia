@@ -2,7 +2,7 @@ use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
@@ -16,7 +16,7 @@ use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState};
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::scoring::VirtualVoice;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
@@ -29,7 +29,7 @@ struct PcmStreamBackend {
 }
 
 #[derive(Debug)]
-struct VoicePcmStreamCompletion(VoiceMonitor);
+struct VoicePcmStreamCompletion(AudioVoiceMonitor);
 
 impl AudioPcmStreamCompletionState for VoicePcmStreamCompletion {
     fn voice_finished(&self) -> bool {
@@ -182,7 +182,7 @@ impl AudioState {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError> {
+    ) -> Result<(AudioVoiceId, AudioVoiceMonitor), AudioError> {
         play.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
@@ -216,7 +216,7 @@ impl AudioState {
             bus: play.bus,
             playback_position: 0,
         };
-        let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
+        let monitor = AudioVoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
         let allocation = self.voice_pool.allocate_reversible(voice).inspect_err(|_| {
             self.diagnostics.reject_voice();
         })?;
@@ -329,7 +329,7 @@ impl MonitorHost for Audio {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError> {
+    ) -> Result<(AudioVoiceId, AudioVoiceMonitor), AudioError> {
         self.state.play_stream(stream, play)
     }
 

@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 
@@ -51,7 +51,7 @@ fn controllers_share_group_limits_and_stopping_one_preserves_the_other() {
 fn cross_controller_steals_cancel_a_command_before_it_can_execute() {
     let mut h = Harness::new(16);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let mut other = controller(&h);
     let mut definition = event("command", &["shared"]);
@@ -144,7 +144,7 @@ fn interleaved_ids_do_not_skip_new_nested_events_during_update() {
     let child = h.events.child(root).unwrap().unwrap();
     assert!(root.0 < foreign.0 && foreign.0 < child.0);
     assert!(h.events.drain_notices().any(|notice| matches!(notice,
-        AudioNotice::ProgrammerRequest { event, .. } if event == child)));
+        PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) if event == child)));
     assert_eq!(other.state(foreign), EventState::Created);
 }
 
@@ -156,7 +156,7 @@ fn quietest_stealing_reads_live_controls_from_another_controller() {
             "shared",
             ConcurrencySettings {
                 max_count: 2,
-                ..settings(ConcurrencyRule::StopQuietest)
+                ..settings(AudioConcurrencyRule::StopQuietest)
             },
         )
         .unwrap();

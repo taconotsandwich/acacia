@@ -101,14 +101,11 @@ internal static class AudioInspectionReader
             Float(value, "playback_rate"),
             Float(value, "pan"),
             value.GetProperty("priority").GetByte(),
-            new(
-                Read<AudioRenderState>(status.GetProperty("state")),
-                status.GetProperty("dsp_sample").GetUInt64(),
-                value.GetProperty("position_seconds").GetDouble(),
-                value.GetProperty("played_seconds").GetDouble(),
-                Bool(value, "sustaining"),
-                value.GetProperty("dropped_markers").GetUInt64()
-            ),
+            new(Read<AudioRenderState>(status.GetProperty("state")), status.GetProperty("dsp_sample").GetUInt64()),
+            value.GetProperty("position_seconds").GetDouble(),
+            value.GetProperty("played_seconds").GetDouble(),
+            Bool(value, "sustaining"),
+            value.GetProperty("dropped_markers").GetUInt64(),
             Bool(value, "looping"),
             loop.ValueKind == JsonValueKind.Null
                 ? null

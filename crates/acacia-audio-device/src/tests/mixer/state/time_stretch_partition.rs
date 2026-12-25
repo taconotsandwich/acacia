@@ -2,8 +2,8 @@ use super::*;
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 #[test]
@@ -17,7 +17,7 @@ fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_size
             let mut engines =
                 std::array::from_fn::<_, 2, _>(|_| MixerEngine::new_from_config(&AudioMixerSettings::default()));
             let monitors = std::array::from_fn::<_, 2, _>(|_| {
-                VoiceMonitor::new(
+                AudioVoiceMonitor::new(
                     &[0.0, 1000.0 / 48_000.0, 1500.0 / 48_000.0],
                     48_000,
                     0.0,
@@ -61,7 +61,7 @@ fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_size
                 assert_eq!(batch, single, "{quality:?}, looping {looping}, block {block}");
                 assert_eq!(monitors[0].position_seconds(), monitors[1].position_seconds());
                 let events = monitors.each_ref().map(|monitor| {
-                    std::iter::from_fn(|| monitor.poll_marker())
+                    std::iter::from_fn(|| monitor.read_marker())
                         .map(|marker| (marker.index, marker.dsp_sample))
                         .collect::<Vec<_>>()
                 });

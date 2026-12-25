@@ -1,6 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use std::sync::Arc;
 
 #[path = "monitor/timing.rs"]
@@ -16,10 +16,10 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::AudioPlaybackState};
+use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::source::AudioPlaybackState};
 
-fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> VoiceMonitor {
-    let monitor = VoiceMonitor::default();
+fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> AudioVoiceMonitor {
+    let monitor = AudioVoiceMonitor::default();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(id),
@@ -52,7 +52,7 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::VoiceStatus {
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 8
         }
@@ -141,7 +141,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         second.read(),
-        acacia_audio_voice::voice::monitor::VoiceStatus {
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 4
         }
@@ -166,7 +166,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
     for monitor in [active, scheduled] {
         assert_eq!(
             monitor.read(),
-            acacia_audio_voice::voice::monitor::VoiceStatus {
+            acacia_audio_voice::voice::monitor::AudioVoiceStatus {
                 state: AudioRenderState::Stopped,
                 dsp_sample: 7
             }
@@ -189,13 +189,13 @@ fn failed_enqueue_does_not_retain_a_monitor_or_consume_capacity() {
 
 #[test]
 fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     monitor.update(AudioRenderState::Stopped, 42);
     monitor.update(AudioRenderState::Playing, 43);
     monitor.update(AudioRenderState::Finished, 44);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::VoiceStatus {
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 42
         }
@@ -206,7 +206,7 @@ fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
 fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (_producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     let command = AudioCommand::PlayStream {
         voice_id: AudioVoiceId(1),
         stream,
@@ -230,7 +230,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
         monitor.read(),
-        acacia_audio_voice::voice::monitor::VoiceStatus {
+        acacia_audio_voice::voice::monitor::AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 4
         }

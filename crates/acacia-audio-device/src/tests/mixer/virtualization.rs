@@ -14,7 +14,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::VoiceStatus, voice::oscillator::AudioOscillatorOptions, voice::source::AudioPlaybackState,
+    voice::monitor::AudioVoiceStatus, voice::oscillator::AudioOscillatorOptions, voice::source::AudioPlaybackState,
 };
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
@@ -127,8 +127,8 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     h.render(8);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 3);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 7);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 3);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 7);
     h.audio.pause(low).unwrap();
     h.render(5);
     assert_eq!(monitor.read().state, AudioRenderState::Paused);
@@ -138,7 +138,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     h.render(6);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 16
         }
@@ -230,7 +230,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
     for monitor in monitors {
         assert_eq!(
             monitor.read(),
-            VoiceStatus {
+            AudioVoiceStatus {
                 state: AudioRenderState::Finished,
                 dsp_sample: 5
             }
@@ -265,14 +265,14 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
     h.render(8);
     assert_eq!(
         low_monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Virtualized,
             dsp_sample: 12
         }
     );
     assert_eq!(
         high_monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Playing,
             dsp_sample: 12
         }

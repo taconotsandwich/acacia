@@ -73,7 +73,7 @@ impl ActiveVoice {
             marker_writer: start
                 .monitor
                 .as_ref()
-                .and_then(acacia_audio_voice::voice::monitor::VoiceMonitor::take_marker_writer),
+                .and_then(acacia_audio_voice::voice::monitor::AudioVoiceMonitor::take_marker_writer),
             monitor: start.monitor,
             id,
             sample_source,

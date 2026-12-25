@@ -51,8 +51,8 @@ pub use state::{Audio, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, A
 pub(crate) mod reverb_zone_render_tests;
 
 pub use event::{
-    AudioNotice, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyPlayback,
-    ConcurrencyReason, ConcurrencyScope, concurrency, ducking, notices,
+    AudioConcurrencyDecision, AudioConcurrencyDecisionKind, AudioConcurrencyPlayback, AudioConcurrencyReason,
+    AudioConcurrencyScope, ConcurrencyDiagnostics, concurrency, ducking, notices,
 };
 
 pub mod pcm;

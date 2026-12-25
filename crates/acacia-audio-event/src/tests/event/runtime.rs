@@ -3,7 +3,8 @@ use acacia_audio_clock::AudioFade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
+use acacia_audio_device::notices::{AudioEventStopped, AudioMarker, AudioProgrammerRequest, PendingNotice};
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{AudioEvent, Instrument, Marker, SelectionMode, StealingMode};
 
@@ -218,25 +219,25 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     h.tick();
     assert!(h.events.instance(id).is_none());
     let notices: Vec<_> = h.events.drain_notices().collect();
-    assert!(notices.contains(&AudioNotice::Marker {
+    assert!(notices.contains(&PendingNotice::Marker(AudioMarker {
         event: id,
-        marker: 0,
+        index: 0,
         dsp_sample: 0
-    }));
-    assert!(notices.contains(&AudioNotice::Marker {
+    })));
+    assert!(notices.contains(&PendingNotice::Marker(AudioMarker {
         event: id,
-        marker: 1,
+        index: 1,
         dsp_sample: 240
-    }));
+    })));
     assert!(
         !notices
             .iter()
-            .any(|notice| matches!(notice, AudioNotice::Marker { marker: 2, .. }))
+            .any(|notice| matches!(notice, PendingNotice::Marker(AudioMarker { index: 2, .. })))
     );
     assert_eq!(
         notices
             .iter()
-            .filter(|notice| **notice == AudioNotice::EventStopped { event: id })
+            .filter(|notice| **notice == PendingNotice::EventStopped(AudioEventStopped { event: id }))
             .count(),
         1
     );
@@ -244,8 +245,12 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     let expected_published = notices
         .iter()
         .filter(|notice| match notice {
-            AudioNotice::Marker { event, marker, .. } => h.events.marker(*event, *marker).is_some(),
-            AudioNotice::ProgrammerRequest { event, .. } => h.events.instance(*event).is_some_and(|i| !i.is_released()),
+            PendingNotice::Marker(AudioMarker {
+                event, index: marker, ..
+            }) => h.events.marker(*event, *marker).is_some(),
+            PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) => {
+                h.events.instance(*event).is_some_and(|i| !i.is_released())
+            }
             _ => true,
         })
         .count();
@@ -291,7 +296,7 @@ fn programmer_requests_once_then_plays_the_supplied_clip() {
     assert_eq!(
         h.events
             .drain_notices()
-            .filter(|notice| matches!(notice, AudioNotice::ProgrammerRequest { .. }))
+            .filter(|notice| matches!(notice, PendingNotice::ProgrammerRequest(_)))
             .count(),
         1
     );

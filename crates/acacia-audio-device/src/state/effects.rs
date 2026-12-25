@@ -14,7 +14,7 @@ use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer_control::control::EffectControl;
 use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 impl AudioState {
     fn effect_voice(&self, voice: AudioVoiceId) -> Option<&TrackedVoice> {

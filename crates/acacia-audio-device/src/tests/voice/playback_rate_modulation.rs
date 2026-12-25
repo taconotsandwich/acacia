@@ -8,10 +8,10 @@ use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::VoiceMonitor,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::AudioVoiceMonitor,
     voice::oscillator::AudioOscillatorOptions, voice::preset::AudioPreset, voice::source::VoiceSource,
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
@@ -48,10 +48,10 @@ fn engine(
     source: Source,
     playback_rate: f32,
     modulator: Option<Modulator>,
-) -> (MixerEngine, VoiceMonitor, Option<StreamingVoiceProducer>) {
+) -> (MixerEngine, AudioVoiceMonitor, Option<StreamingVoiceProducer>) {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[72.0 / 48_000.0],
         48_000,
         0.0,
@@ -176,9 +176,9 @@ fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserv
         mixer.advance_clock(24);
         let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 71.5).abs() < 1e-5);
-        assert!(monitor.poll_marker().is_none());
+        assert!(monitor.read_marker().is_none());
         mixer.render(&mut output, 48, 1, 48_000);
-        let marker = monitor.poll_marker().unwrap();
+        let marker = monitor.read_marker().unwrap();
         assert_eq!(marker.dsp_sample, 97);
         let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 143.0).abs() < 1e-5);

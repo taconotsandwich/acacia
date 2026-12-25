@@ -2,8 +2,10 @@ use super::{Harness, definition};
 use crate::events::notices::{acacia_audio_event_get_marker_name, drain_audio_engine_events};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioNotice;
-use acacia_audio_device::notices::publish_notice_to_engine_queue;
+use acacia_audio_device::notices::{
+    AudioInputDeviceLost, AudioInputPermissionChanged, AudioOutputDeviceChanged, AudioOutputDeviceFailed,
+    AudioSubdivisionEvent, EngineQueueNotice, PendingNotice, publish_notice_to_engine_queue,
+};
 use acacia_audio_event_model::{Instrument, Marker};
 use acacia_ecs::World;
 use acacia_events::{
@@ -163,33 +165,31 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_ids_and_fie
     let mut world = World::new();
     let mut queue = EngineEventQueue::new();
     let sample_rate = 48_000;
-    for notice in [
-        AudioNotice::DeviceListChanged(Default::default()),
-        AudioNotice::InputDeviceLost {
+    assert!(acacia_audio_io::AudioDeviceListChange::default().publish(&mut queue));
+    assert!(
+        AudioInputDeviceLost {
             session: acacia_audio_io::AudioInputSessionId(42),
-        },
-        AudioNotice::InputPermission(Undetermined),
-        AudioNotice::InputPermission(Pending),
-        AudioNotice::InputPermission(Granted),
-        AudioNotice::InputPermission(Denied),
-        AudioNotice::OutputDeviceChanged,
-        AudioNotice::OutputDeviceFailed,
-        AudioNotice::Subdivision {
+        }
+        .publish(&mut queue)
+    );
+    for permission in [Undetermined, Pending, Granted, Denied] {
+        assert!(AudioInputPermissionChanged { permission }.publish(&mut queue));
+    }
+    assert!(AudioOutputDeviceChanged.publish(&mut queue));
+    assert!(AudioOutputDeviceFailed.publish(&mut queue));
+    assert!(publish_notice_to_engine_queue(
+        &mut queue,
+        &PendingNotice::Subdivision(AudioSubdivisionEvent {
             quantization: Quantization::NextSixteenthNote,
             index: 3,
             bar: 2,
             beat: 4.75,
             dsp_sample: 12_000,
-        },
-    ] {
-        assert!(publish_notice_to_engine_queue(
-            &mut queue,
-            &notice,
-            sample_rate,
-            None,
-            false
-        ));
-    }
+        }),
+        sample_rate,
+        None,
+        false
+    ));
     world.insert_resource(queue);
     let (batch, _) = enter_world(&mut world, |_| drain_audio_engine_events()).expect("no world is bound");
     assert_eq!(batch.len(), 9);
@@ -236,9 +236,10 @@ fn the_plugin_forwards_stream_only_notices_to_unified_engine_queue_once() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    app.world
-        .send_event(AudioNotice::InputPermission(AudioInputPermission::Granted));
-    app.world.send_event(AudioNotice::Beat {
+    app.world.send_event(AudioInputPermissionChanged {
+        permission: AudioInputPermission::Granted,
+    });
+    app.world.send_event(acacia_audio_device::notices::AudioBeatEvent {
         beat: 1.0,
         bar: 1,
         beat_in_bar: 0,
@@ -249,7 +250,7 @@ fn the_plugin_forwards_stream_only_notices_to_unified_engine_queue_once() {
     assert_eq!(
         batch.len(),
         1,
-        "only stream/device/permission notices are forwarded from ECS AudioNotice events"
+        "only stream/device/permission notices are forwarded from their ECS events"
     );
     assert_eq!(
         (batch[0].event_id, batch[0].u32_0),

@@ -35,8 +35,8 @@ public sealed class AudioInspectionTests
         var voice = Assert.Single(snapshot.Voices);
         Assert.Equal(new AudioVoiceId(1), voice.Id);
         Assert.Equal(AudioRenderState.Pending, voice.Status.State);
-        Assert.Equal(0, voice.Status.PositionSeconds);
-        Assert.False(voice.Status.Sustaining);
+        Assert.Equal(0, voice.PositionSeconds);
+        Assert.False(voice.Sustaining);
         Assert.Null(voice.GraphInputs);
         Assert.Null(voice.GraphId);
         var effect = Assert.Single(voice.Effects);

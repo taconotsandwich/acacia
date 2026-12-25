@@ -7,7 +7,7 @@ use std::sync::{
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
-/// The last rendered grain block. VoiceMonitor reports the generator's elapsed
+/// The last rendered grain block. AudioVoiceMonitor reports the generator's elapsed
 /// time; this reports its independent source playhead and grain pool occupancy.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct GranularStatus {

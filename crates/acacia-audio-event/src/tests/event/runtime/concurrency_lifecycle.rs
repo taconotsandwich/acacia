@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -93,7 +93,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
 
 #[test]
 fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
-    for rule in [ConcurrencyRule::PreventNew, ConcurrencyRule::StopOldest] {
+    for rule in [AudioConcurrencyRule::PreventNew, AudioConcurrencyRule::StopOldest] {
         let mut h = Harness::new(8);
         h.audio.configure_concurrency("shared", settings(rule)).unwrap();
         let handle = Handle::new(AssetId::new());
@@ -113,7 +113,7 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
         h.tick();
         h.tick();
         assert_eq!(h.events.state(command), EventState::Stopped);
-        if rule == ConcurrencyRule::PreventNew {
+        if rule == AudioConcurrencyRule::PreventNew {
             assert!(h.events.instance(command).unwrap().error().is_some());
             assert_eq!(h.events.instances.len(), 1);
         } else {
@@ -129,7 +129,7 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
 fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() {
     let mut h = Harness::new(8);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -157,7 +157,7 @@ fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() 
 fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
     let mut h = Harness::new(8);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopFarthestThenPreventNew))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopFarthestThenPreventNew))
         .unwrap();
     let current = create(&mut h, "current", &["shared"]);
     h.events

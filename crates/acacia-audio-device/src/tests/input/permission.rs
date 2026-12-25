@@ -1,5 +1,5 @@
 use super::*;
-use crate::AudioNotice;
+use crate::notices::AudioInputPermissionChanged;
 use acacia_audio_clock::AudioClock;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::AudioInput;
@@ -21,15 +21,11 @@ const DIALOG_UP: Observation = Observation {
 
 fn permission_notices(app: &mut App) -> Vec<AudioInputPermission> {
     app.world.swap_events();
-    app.world.read_events::<AudioNotice>().map_or_else(Vec::new, |events| {
-        events
-            .iter()
-            .filter_map(|notice| match notice {
-                AudioNotice::InputPermission(state) => Some(*state),
-                _ => None,
-            })
-            .collect()
-    })
+    app.world
+        .read_events::<AudioInputPermissionChanged>()
+        .map_or_else(Vec::new, |events| {
+            events.iter().map(|change| change.permission).collect()
+        })
 }
 
 #[test]
