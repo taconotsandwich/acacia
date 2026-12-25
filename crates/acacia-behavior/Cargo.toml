@@ -46,6 +46,7 @@ thiserror.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 # The brain tests attach `#[script]` owners to a `ScriptHarness` whose asset
@@ -53,7 +54,13 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-script-rs = { path = "../acacia-script-rs", features = ["assets"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
+criterion.workspace = true
 tempfile.workspace = true
+
+[[bench]]
+name = "behavior_agents"
+harness = false
+required-features = ["graph-authoring", "native-scripts"]
 
 [lints]
 workspace = true

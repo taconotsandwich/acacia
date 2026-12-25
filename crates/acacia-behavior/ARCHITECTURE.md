@@ -120,19 +120,19 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, each mounted with `#[path]`;
-  `src/tests/fsm/harness.rs` drives an `FsmRuntime` alone and
-  `src/tests/graph/authoring` writes task manifests to a `tempfile` directory
-  using `BEHAVIOR_TASK_MANIFEST_SCHEMA`. `src/tests/brain`
+- `src/tests/` mirrors the modules, each mounted with `#[path]`: `fsm/harness.rs`
+  drives an `FsmRuntime` alone, `graph/authoring` writes task manifests to a
+  `tempfile` directory, `engine` drives a test `NativeTask`, and `brain`
   (`graph-authoring,native-scripts`) runs a `#[script]` in a `ScriptHarness` on
-  graphs from that `Author`, served by `AssetServer`; `src/tests/engine` drives
-  a test `NativeTask`.
+  graphs from that `Author`, served by `AssetServer`. `benches/behavior_agents.rs`
+  (`behavior-agents` in `benchmarks.toml`, same features) counts the instructions
+  of up to 1,000 such scripts with `acacia-benchmark-support` and `criterion`.
 - Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`
-  (`graph-authoring`). `behavior.lifecycle.*`, `behavior.scheduling.`
-  `ownership`, `feedback-order` and `duplicate-advance`, and
-  `behavior.identity.` `reentry`, `stale-completion` and `invalidated-handle`
-  in `.config/just/verify/behavior.just` run tests in `vm::tests` and
-  `ecs::tests` by exact name.
+  (`graph-authoring`); `formal.reachability.benchmark-workloads` compiles the
+  bench. `behavior.lifecycle.*`, `behavior.scheduling.` `ownership`,
+  `feedback-order` and `duplicate-advance`, and `behavior.identity.` `reentry`,
+  `stale-completion` and `invalidated-handle` in `.config/just/verify/behavior.just`
+  run tests in `vm::tests` and `ecs::tests` by exact name.
 - From other crates: `behavior.scheduling.script-lifecycle` and
   `behavior.native-managed.*` (`acacia-script-cs`, `acacia-behavior-ffi`),
   `behavior.identity.inspection-revision` (`acacia-graph-editor`).

@@ -334,6 +334,8 @@ _lint-runtime *args:
         --features acacia-behavior-animation/animation2d \
         --features acacia-behavior-animation/animation3d \
         --features acacia-behavior-animation/graph-authoring \
+        --features acacia-behavior/graph-authoring \
+        --features acacia-behavior/native-scripts \
         --features acacia-bindgen/ui \
         --features acacia-boot-linkcheck/bare \
         {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
