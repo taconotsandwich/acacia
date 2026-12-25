@@ -2,7 +2,7 @@ use super::*;
 
 /// A package run of the fixture whose one mutant, `ORIGINAL`, is ledgered
 /// and comes to `summary`.
-fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (tempfile::TempDir, Output) {
+fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (Repository, Output) {
     let root = repository();
     fs::write(
         root.path().join("listed.json"),
@@ -20,7 +20,7 @@ fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (tempfile::TempD
     )
     .unwrap();
     fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     (root, output)
 }
 
@@ -99,7 +99,7 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
         format!("mutation-diff-fixture\t{moved}\tequivalent\tno caller observes it\n"),
     )
     .unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     assert_failed_with("stale ledger", &output, "names mutants their packages no longer have");
     assert!(String::from_utf8_lossy(&output.stderr).contains(&format!("mutation-diff-fixture\t{moved}")));
     assert!(!root.path().join("check-args").exists());
@@ -110,7 +110,7 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
         format!("mutation-diff-fixture\t{ORIGINAL}\tno caller observes it\n"),
     )
     .unwrap();
-    let output = run(root.path(), &[]);
+    let output = run(&root, &[]);
     assert_failed_with(
         "malformed ledger",
         &output,
@@ -121,7 +121,7 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
         format!("mutation-diff-fixture\t{ORIGINAL}\tslow\tno caller observes it\n"),
     )
     .unwrap();
-    let output = run(root.path(), &[]);
+    let output = run(&root, &[]);
     assert_failed_with(
         "unknown category",
         &output,
@@ -133,7 +133,7 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
 fn a_package_runs_on_its_sample_unless_a_shard_is_asked_for() {
     let root = repository();
     fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\n").unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     assert_failed_with("sampled package", &output, "cargo mutants failed");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -150,7 +150,7 @@ fn a_package_runs_on_its_sample_unless_a_shard_is_asked_for() {
 
     let root = repository();
     fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\n").unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture", "--shard", "1/2"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture", "--shard", "1/2"]);
     assert_failed_with("asked shard", &output, "cargo mutants failed");
     assert!(!String::from_utf8_lossy(&output.stdout).contains("The sample of"));
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
@@ -161,7 +161,7 @@ fn a_package_runs_on_its_sample_unless_a_shard_is_asked_for() {
 fn a_stale_or_malformed_sample_stops_the_run_before_its_baseline() {
     let root = repository();
     fs::write(root.path().join(SAMPLES), "gone\t4\nmutation-diff-fixture\t4\n").unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     assert_failed_with(
         "stale sample",
         &output,
@@ -171,7 +171,7 @@ fn a_stale_or_malformed_sample_stops_the_run_before_its_baseline() {
     assert!(!root.path().join("mutants-args").exists());
 
     fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\t76\n").unwrap();
-    let output = run(root.path(), &[]);
+    let output = run(&root, &[]);
     assert_failed_with(
         "malformed sample",
         &output,
@@ -207,7 +207,7 @@ fn gpu_and_audio_device_ledger_entries_follow_per_package_gpu_step_selection() {
         )
         .unwrap();
         fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
-        let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], plan, 0, true);
+        let mut command = fake_tools_command(&root, &["package", "mutation-diff-fixture"], plan, 0, true);
         if let Some(adapter) = adapter {
             command.env("MUTATION_GPU_ADAPTER", adapter);
         }

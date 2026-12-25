@@ -19,7 +19,7 @@ fn host_compilation_excludes_the_other_platform_module_but_keeps_the_host_module
     fs::write(root.path().join("other.rs"), "pub fn other() {}\n").unwrap();
     fs::write(root.path().join("host.rs"), "pub fn host() {}\n").unwrap();
     git(root.path(), &["add", "."]);
-    let output = fake_cargo_run(root.path(), &["sweep"]);
+    let output = fake_cargo_run(&root, &["sweep"]);
     assert_failed_with("recorded host scope", &output, "cargo mutants failed");
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
     let excluded: Vec<_> = args
@@ -65,7 +65,7 @@ fn gated_run(step: &str) -> (Vec<String>, Vec<String>) {
     fs::write(root.path().join("gated.rs"), "pub fn gated() -> bool { true }\n").unwrap();
     git(root.path(), &["add", "."]);
     let plan = format!(r#"{{"steps":[{{"id":"breadth.mutation-diff-fixture","command":{step}}}],"left_out":[]}}"#);
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], &plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], &plan, 0);
     assert_failed_with("recorded gated package", &output, "cargo mutants failed");
     let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
         .unwrap()
@@ -108,7 +108,7 @@ fn a_package_is_mutated_with_every_feature_its_breadth_steps_turn_on() {
 fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
     let root = repository();
     let output = fake_cargo_run(
-        root.path(),
+        &root,
         &[
             "package",
             "mutation-diff-fixture",
@@ -176,7 +176,7 @@ fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
         r#"{"id":"breadth.mutation-diff-fixture.full","env":{}},"#,
         r#"{"id":"breadth.mutation-diff-fixture-other","env":{}}],"left_out":[]}"#,
     );
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], plan, 0);
     assert_failed_with("recorded variant package", &output, "cargo mutants failed");
     let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
     let steps: Vec<_> = baseline
@@ -204,7 +204,7 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
         r#""list":["cargo","test","--package","mutation-diff-fixture","--no-default-features","--no-run"]},"#,
         r#"{"id":"fast.fixture-docs","kind":null,"group":"mutation-diff-fixture[]"}],"left_out":[]}"#,
     );
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], plan, 0);
     assert_failed_with("recorded named package", &output, "cargo mutants failed");
     assert!(
         String::from_utf8_lossy(&output.stdout).contains(
@@ -222,7 +222,7 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
     // A sweep plans every step of the host tiers, not only breadth ones, at
     // the core default.
     let root = repository();
-    let output = fake_cargo_run_with_plan(root.path(), &["sweep"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["sweep"], plan, 0);
     assert_failed_with("recorded named sweep", &output, "cargo mutants failed");
     let planned = fs::read_to_string(root.path().join("plan-args")).unwrap();
     assert_eq!(
@@ -240,7 +240,7 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
 
     let root = repository();
     let plan = r#"{"steps":[{"id":"fast.fixture-docs","kind":null,"group":"mutation-diff-fixture[]"}],"left_out":[]}"#;
-    let output = fake_cargo_run_with_plan(root.path(), &["sweep"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["sweep"], plan, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{stdout}");
     assert!(
@@ -258,7 +258,7 @@ fn left_out_test_package_stops_before_baseline_or_cargo_mutants() {
         r#""left_out":[{"id":"breadth.helper","missing_hosts":["windows"]}]}"#,
     );
     let output = fake_cargo_run_with_plan(
-        root.path(),
+        &root,
         &["package", "mutation-diff-fixture", "--test-package", "helper"],
         plan,
         0,
@@ -277,7 +277,7 @@ fn diff_scope_tests_with_the_environment_of_the_steps_its_baseline_ran() {
         r#""env":{"MUTATION_FIXTURE":"built by the baseline","CARGO_TARGET_DIR":"/baseline/target"}}],"#,
         r#""left_out":[]}"#,
     );
-    let output = fake_cargo_run_with_plan(root.path(), &["--base", "HEAD"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["--base", "HEAD"], plan, 0);
     assert_failed_with("recorded diff scope", &output, "cargo mutants failed");
     let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
     assert!(
@@ -300,7 +300,7 @@ fn diff_scope_tests_with_the_environment_of_the_steps_its_baseline_ran() {
 #[test]
 fn a_sweep_keeps_cargo_mutants_own_baseline() {
     let root = repository();
-    let output = fake_cargo_run(root.path(), &["sweep"]);
+    let output = fake_cargo_run(&root, &["sweep"]);
     assert_failed_with("recorded sweep", &output, "cargo mutants failed");
     assert!(!root.path().join("check-args").exists());
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
@@ -313,7 +313,7 @@ fn a_red_diff_baseline_stops_its_package_and_names_its_logs() {
     let root = repository();
     fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
     let output = fake_cargo_run_with_plan(
-        root.path(),
+        &root,
         &["--base", "HEAD"],
         r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
         1,
@@ -344,7 +344,7 @@ fn a_red_diff_baseline_stops_its_package_and_names_its_logs() {
 fn red_baseline_stops_before_cargo_mutants() {
     let root = repository();
     let output = fake_cargo_run_with_plan(
-        root.path(),
+        &root,
         &["package", "mutation-diff-fixture"],
         r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
         1,
@@ -404,7 +404,7 @@ fn a_package_whose_copy_cannot_be_prepared_fails_alone() {
         r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}},"#,
         r#"{"id":"breadth.second","env":{}}],"left_out":[]}"#
     );
-    let mut command = fake_tools_command(path, &["--base", "HEAD"], plan, 0, true);
+    let mut command = fake_tools_command(&root, &["--base", "HEAD"], plan, 0, true);
     command.env("MUTATION_BREAK_BUILD", "1");
     let output = command.output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -455,7 +455,7 @@ fn breadth_package_keeps_modules_gated_by_its_unprobed_nextest_and_group_only_st
         r#"{"id":"fixture.bench","kind":"nextest","group":"mutation-diff-fixture[bench] "#,
         r#"target-dir=target/bench"}],"left_out":[]}"#,
     );
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], plan, 0);
     assert_failed_with("recorded nextest-widened package", &output, "cargo mutants failed");
     let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
         .unwrap()
@@ -523,7 +523,7 @@ fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run(
     );
     fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "4").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], plan, 0);
     assert_failed_with(
         "unmutated baseline failure names feature set",
         &output,
@@ -547,7 +547,7 @@ fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run(
     );
     fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "4").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], split_plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], split_plan, 0);
     assert_failed_with(
         "split named steps unmutated baseline failure",
         &output,
@@ -566,7 +566,7 @@ fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run(
     fs::write(root.path().join("nav.rs"), "pub fn nav() -> bool { false }\n").unwrap();
     fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "4").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["--base", "HEAD"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["--base", "HEAD"], plan, 0);
     assert_failed_with(
         "diff unmutated baseline failure names package and feature set",
         &output,
@@ -582,7 +582,7 @@ fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run(
         r#""mutation-diff-fixture","--no-default-features","--features","nav"]},"#,
         r#"{"id":"fixture.nav","kind":"nextest","group":"mutation-diff-fixture[nav]"}],"left_out":[]}"#,
     );
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], exact_plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], exact_plan, 0);
     assert_failed_with("exact match skips baseline", &output, "cargo mutants failed");
     let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
         .unwrap()
@@ -649,7 +649,7 @@ fn gpu_host_runs_gpu_tier_steps_with_their_features_env_and_fixtures() {
 
     // Without a GPU: only the breadth step runs; GPU features, env and fixtures stay out.
     let (root, plan) = setup();
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], &plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["package", "mutation-diff-fixture"], &plan, 0);
     assert_failed_with("without gpu", &output, "cargo mutants failed");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("==> GPU tests: off (no usable GPU)\n"), "{stdout}");
@@ -670,7 +670,7 @@ fn gpu_host_runs_gpu_tier_steps_with_their_features_env_and_fixtures() {
 
     // With a GPU: the gpu-tier step joins the baseline, features, env and fixtures.
     let (root, plan) = setup();
-    let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], &plan, 0, true);
+    let mut command = fake_tools_command(&root, &["package", "mutation-diff-fixture"], &plan, 0, true);
     command.env(
         "MUTATION_GPU_ADAPTER",
         "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete",
@@ -714,7 +714,7 @@ fn gpu_host_runs_gpu_tier_steps_with_their_features_env_and_fixtures() {
 
     // A broken GPU probe (exit 1, not 77) stops the run before baseline or mutants.
     let (root, plan) = setup();
-    let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], &plan, 0, true);
+    let mut command = fake_tools_command(&root, &["package", "mutation-diff-fixture"], &plan, 0, true);
     command.env("MUTATION_GPU_PROBE_STATUS", "1");
     command.env("MUTATION_GPU_PROBE_STDERR", "vulkan loader failed");
     let output = command.output().unwrap();

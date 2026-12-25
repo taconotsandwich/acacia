@@ -13,7 +13,7 @@ use super::*;
 
 /// A package run whose plan names a build folder with a fixture in it.
 struct Folder {
-    root: tempfile::TempDir,
+    root: Repository,
     folder: PathBuf,
     plan: String,
 }
@@ -39,7 +39,7 @@ fn folder() -> Folder {
 
 impl Folder {
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = fake_tools_command(self.root.path(), args, &self.plan, 0, true);
+        let mut command = fake_tools_command(&self.root, args, &self.plan, 0, true);
         command.env("MUTATION_FREE_FOLDER", &self.folder);
         command
     }
@@ -127,6 +127,41 @@ fn a_run_killed_while_mutants_run_frees_the_fixtures() {
     child.wait().unwrap();
     Command::new("kill").args(["-KILL", mutants.trim()]).status().unwrap();
     assert!(run.is_freed(), "the folder outlived the killed run");
+    assert!(run.lock_is_free(), "the run kept its lock");
+}
+
+#[test]
+fn a_killed_run_leaves_no_temporary_copy_in_tmpdir() {
+    let outer = tempfile::tempdir().unwrap();
+    let tmpdir = outer.path().join("tmpdir");
+    fs::create_dir(&tmpdir).unwrap();
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "mutants::fixtures::a_run_killed_while_mutants_run_frees_the_fixtures",
+            "--nocapture",
+        ])
+        .env("TMPDIR", &tmpdir)
+        .env("TEMP", &tmpdir)
+        .env("TMP", &tmpdir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed;"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut left: Vec<_> = fs::read_dir(&tmpdir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    left.sort();
+    assert!(
+        left.is_empty(),
+        "temporary feature-coverage workspace outlived the test in {}: {left:?}",
+        tmpdir.display()
+    );
 }
 
 /// A run whose one step builds in `target`, a directory of the checkout, with
@@ -177,7 +212,7 @@ fn the_staged_worker_comes_from_the_inherited_target_directory_when_the_steps_na
     let plan = run
         .plan
         .replace(r#""env":{"CARGO_TARGET_DIR":"unused"}"#, r#""env":{}"#);
-    let mut command = fake_tools_command(&root, &["package", "mutation-diff-fixture"], &plan, 0, true);
+    let mut command = fake_tools_command(&run.root, &["package", "mutation-diff-fixture"], &plan, 0, true);
     command.env("CARGO_TARGET_DIR", "unused");
     let output = command.output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));

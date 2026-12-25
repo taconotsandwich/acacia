@@ -1,11 +1,11 @@
 use super::*;
 
 /// A package run where cargo-mutants exits `status` with `outcomes`.
-fn reported_run(outcomes: &str, status: u8) -> (tempfile::TempDir, Output) {
+fn reported_run(outcomes: &str, status: u8) -> (Repository, Output) {
     let root = repository();
     fs::write(root.path().join("outcomes.json"), outcomes).unwrap();
     fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     (root, output)
 }
 
@@ -66,7 +66,7 @@ fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
     let root = repository_of("acacia-render");
     fs::write(root.path().join("outcomes.json"), report([3, 0, 1, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "3").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["render"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["render"], plan, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -88,7 +88,7 @@ fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
     )
     .unwrap();
     fs::write(root.path().join("exit-status"), "2").unwrap();
-    let output = fake_cargo_run_with_plan(root.path(), &["render"], plan, 0);
+    let output = fake_cargo_run_with_plan(&root, &["render"], plan, 0);
     assert_failed_with(
         "render with a missed mutant",
         &output,
@@ -118,7 +118,7 @@ fn a_missed_mutant_whose_function_the_run_never_compiles_is_not_counted() {
     )
     .unwrap();
     fs::write(root.path().join("exit-status"), "2").unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -152,7 +152,7 @@ fn a_diff_whose_lines_hold_no_mutant_passes_and_never_reads_an_earlier_report() 
         r#"{"total_mutants":1,"missed":1,"caught":0,"timeout":0,"unviable":0}"#,
     )
     .unwrap();
-    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let output = fake_cargo_run(&root, &["--base", "HEAD"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -174,7 +174,7 @@ fn a_package_or_sweep_that_finds_no_mutant_fails_as_inert() {
     for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
         let root = repository();
         fs::write(root.path().join("no-mutants"), "").unwrap();
-        let output = fake_cargo_run(root.path(), scope);
+        let output = fake_cargo_run(&root, scope);
         assert_failed_with(
             scope[0],
             &output,
@@ -198,7 +198,7 @@ fn a_diff_whose_mutants_are_all_unviable_passes_but_a_package_or_sweep_fails_as_
 
     let root = repository();
     all_unviable(root.path());
-    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let output = fake_cargo_run(&root, &["--base", "HEAD"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -214,7 +214,7 @@ fn a_diff_whose_mutants_are_all_unviable_passes_but_a_package_or_sweep_fails_as_
     for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
         let root = repository();
         all_unviable(root.path());
-        let output = fake_cargo_run(root.path(), scope);
+        let output = fake_cargo_run(&root, scope);
         assert_failed_with(
             scope[0],
             &output,
@@ -240,7 +240,7 @@ fn attribute_led_functions_are_counted_only_when_compiled() {
         report([0, 2, 0, 0], &[(kept, "MissedMutant"), (gone, "MissedMutant")]),
     )
     .unwrap();
-    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
     assert_failed_with(
         "compiled attribute-led function",
         &output,
@@ -276,7 +276,7 @@ fn a_missed_constant_without_a_function_is_printed_and_stays_counted() {
             serde_json::from_str(&report([0, mutants.len() as u64, 0, 0], &mutants)).unwrap();
         outcomes["outcomes"][0]["scenario"]["Mutant"]["function"] = serde_json::Value::Null;
         fs::write(root.path().join("outcomes.json"), outcomes.to_string()).unwrap();
-        let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+        let output = fake_cargo_run(&root, &["package", "mutation-diff-fixture"]);
         assert_failed_with(
             "missed constant",
             &output,
