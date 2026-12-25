@@ -9,6 +9,7 @@ mod capture_clouds;
 mod capture_sh;
 mod cloud_depth;
 mod cloud_temporal;
+mod ground;
 mod readback;
 use readback::read_texture_rgba;
 pub(crate) mod clouds;
@@ -274,6 +275,22 @@ fn sky_view_matches_the_cpu_model() {
         return;
     };
     sky_view::check_sky_view(&gpu);
+}
+
+#[test]
+fn portable_sun_lights_the_sky_and_the_ground_alike() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    ground::check_sunlight(&gpu);
+}
+
+#[test]
+fn sun_lights_the_sky_and_the_ground_alike() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    ground::check_sunlight(&gpu);
 }
 
 #[test]

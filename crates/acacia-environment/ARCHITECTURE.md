@@ -135,7 +135,8 @@ With `runtime-render`, in `PreRender`:
   descriptors and the plugin.
 - `src/tests/gpu/` is `gpu_tests`: the tables, sky view, aerial
   perspective, capture with clouds and spherical harmonics, cloud depth
-  and temporal convergence, checked against the CPU model.
+  and temporal convergence, checked against the CPU model; a sun's light
+  on the ground, against the sky's.
 - `tests/integration/` (needs `runtime`) validates loaded cloud and fog.
 - Steps: `breadth.acacia-environment`, `gpu.environment-luts`,
   `gpu.environment-cloud-noise`. Lighting under the atmosphere runs in
