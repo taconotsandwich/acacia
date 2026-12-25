@@ -26,7 +26,7 @@ impl EditorState {
         match expansion_result {
             Ok(expansion) => {
                 self.expanded_nodes = expansion.nodes.into();
-                self.expansion = expansion.meta;
+                self.expansion = expansion.meta.into();
                 for failure in expansion.failures {
                     self.report_error_once(
                         format!("node-instance:{}:{}", failure.node_id, failure.discriminator()),
@@ -40,7 +40,7 @@ impl EditorState {
             }
             Err(error) => {
                 self.expanded_nodes = Revised::default();
-                self.expansion.clear();
+                self.expansion = Revised::default();
                 self.report_error(format!("Node instance expansion failed: {error}"), "node-instance");
             }
         }

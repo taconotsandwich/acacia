@@ -27,7 +27,7 @@ impl EditorState {
         self.world_document = None;
         self.nodes = Revised::default();
         self.expanded_nodes = Revised::default();
-        self.expansion.clear();
+        self.expansion = Revised::default();
         self.node_asset_sources.clear();
         self.saved_nodes = Revised::default();
         self.assets = Revised::default();
@@ -153,7 +153,7 @@ impl EditorState {
         self.world_document = None;
         self.nodes = Revised::default();
         self.expanded_nodes = Revised::default();
-        self.expansion.clear();
+        self.expansion = Revised::default();
         self.node_asset_sources.clear();
         self.saved_nodes = Revised::default();
         self.selected_node_id.clear();

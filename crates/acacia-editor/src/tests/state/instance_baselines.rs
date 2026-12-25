@@ -98,3 +98,14 @@ fn a_closed_world_has_no_members() {
         assert!(state.snapshot().instance_baselines.get(&instance()).is_none());
     }
 }
+
+#[test]
+fn snapshots_of_an_unchanged_world_share_the_components() {
+    let state = world(typed_node_asset_file_with_child(100.0));
+    let (first, second) = (state.snapshot(), state.snapshot());
+    let components = |snapshot: &EditorPanelSnapshot| -> *const acacia_binary::Table {
+        snapshot.instance_baselines.get(&instance()).unwrap()
+    };
+
+    assert!(std::ptr::eq(components(&first), components(&second)));
+}
