@@ -30,7 +30,7 @@ fn setup_world() -> World {
     world
 }
 
-fn test_graph(state_size: u32) -> Arc<AnimationGraph> {
+fn test_graph(state_size: u32) -> Arc<AnimationGraph3D> {
     Arc::new(engine::graph_new(
         AssetId::NIL,
         Vec::new(),

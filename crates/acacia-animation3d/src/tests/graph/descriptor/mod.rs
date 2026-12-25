@@ -71,7 +71,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     write_u32(&mut bytes, 2);
     write_u32(&mut bytes, 0);
 
-    let loader = AnimationGraphLoader;
+    let loader = AnimationGraph3DLoader;
     let mut ctx = LoadContext::new(graph_id);
     let compiled = loader.load(&bytes, &mut ctx).expect("load graph");
 
@@ -98,7 +98,7 @@ fn encode_clip_graph_descriptor_loads_single_clip_graph() {
     let clip_id = AssetId::new();
     let bytes = encode_clip_graph_descriptor(skeleton_id, clip_id);
 
-    let loader = AnimationGraphLoader;
+    let loader = AnimationGraph3DLoader;
     let mut ctx = LoadContext::new(graph_id);
     let compiled = loader.load(&bytes, &mut ctx).expect("load graph");
 

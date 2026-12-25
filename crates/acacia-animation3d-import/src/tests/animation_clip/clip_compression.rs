@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::AnimationClip;
+use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::skeleton::BoneTransform;
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
@@ -48,7 +48,7 @@ value = [1.0, 1.0, 1.0]
 
 /// Import a clip whose `skeleton` names an imported skeleton with
 /// `bone_names`, declared through import analysis as a project import is.
-fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<AnimationClip, String> {
+fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<AnimationClip3D, String> {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let (clip_id, skeleton_id) = (AssetId::new(), AssetId::new());
@@ -218,7 +218,7 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
         );
         let result = execute(&request).map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
-        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         Ok(acacia_curve::engine::curve_is_compressed(
             &acacia_animation3d::engine::clip_tracks(&clip)
                 .resident()
@@ -272,7 +272,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
     assert_eq!(result.outputs.len(), 5);
     let primary = &result.outputs[0];
     let bytes = fs::read(&primary.output_path).unwrap();
-    let clip: acacia_animation3d::AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+    let clip: acacia_animation3d::AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
     let acacia_animation3d::ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) else {
         panic!("segmented")
     };

@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationFullBodyIKEffectorDescriptor, AnimationGraphLoader, AnimationIKChainNodeDescriptor,
+    AnimationFullBodyIKEffectorDescriptor, AnimationGraph3DLoader, AnimationIKChainNodeDescriptor,
     AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor,
     AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationStateDescriptor,
 };
@@ -237,7 +237,7 @@ fn foot_placement_round_trips() {
 fn authored_foot_placement_compiles_without_physics_but_loads_only_with_it() {
     let output = compile(&authored_foot_placement()).expect("compile authored foot placement");
 
-    let loaded = AnimationGraphLoader.load(&output.bytes, &mut LoadContext::new(AssetId::new()));
+    let loaded = AnimationGraph3DLoader.load(&output.bytes, &mut LoadContext::new(AssetId::new()));
 
     #[cfg(feature = "physics")]
     loaded.expect("load authored foot placement");

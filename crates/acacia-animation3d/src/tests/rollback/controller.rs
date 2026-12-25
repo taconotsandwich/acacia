@@ -1,11 +1,11 @@
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{
     AnimationSeekEvents, ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, StateTarget,
 };
 use crate::graph::node::GraphNode;
-use crate::montage::{BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection};
+use crate::montage::{BlendParams, Montage3D, Montage3DLoader, MontageInstance, MontagePhase, MontageSection};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::evaluation::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
@@ -25,28 +25,28 @@ fn curve<T: Serialize>(a: T, b: T) -> Curve<T> {
 }
 
 struct Fixture {
-    skeleton: Skeleton,
+    skeleton: Skeleton3D,
     animator: Animator3D,
     server: AssetServer,
-    graph: Arc<AnimationGraph>,
+    graph: Arc<AnimationGraph3D>,
 }
 
 fn fixture() -> Fixture {
     let skeleton_id = AssetId::new();
     let clips = [AssetId::new(), AssetId::new()];
     let mut server = AssetServer::new();
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    server.register_loader(crate::skeleton::SkeletonLoader);
+    server.register_loader(crate::skeleton::Skeleton3DLoader);
     crate::test_assets::load(&mut server, skeleton_id, &skeleton);
-    server.register_loader(AnimationClipLoader);
-    server.register_loader(MontageLoader);
+    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(Montage3DLoader);
     for (index, clip_id) in clips.into_iter().enumerate() {
-        let mut clip = AnimationClip::new(skeleton_id, 5.0, 30.0);
+        let mut clip = AnimationClip3D::new(skeleton_id, 5.0, 30.0);
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: 0,
             translations: curve(Vec3::ZERO, Vec3::X * (index + 1) as f32),
@@ -140,7 +140,7 @@ fn fixture() -> Fixture {
     let graph = handle.get().unwrap();
     let mut animator = Animator3D::from_graph_handle(handle);
     let montage_id = AssetId::new();
-    let montage = Montage {
+    let montage = Montage3D {
         slot: "overlay".into(),
         duration: 5.0,
         root_motion: true,

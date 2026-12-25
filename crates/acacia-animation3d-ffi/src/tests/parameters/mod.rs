@@ -1,5 +1,5 @@
 use acacia_animation3d::components::Animator3D;
-use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
@@ -163,7 +163,7 @@ fn a_name_the_graph_lacks_waits_only_for_a_graph_that_can_arrive() {
     let mut scene = Scene::new();
     let id = AssetId::new();
     let mut animator = engine::animator_new(id, 0, &ParameterLayout::default());
-    let handle = Handle::<AnimationGraph>::new(id);
+    let handle = Handle::<AnimationGraph3D>::new(id);
     engine::animator_set_graph_handle(&mut animator, handle.clone());
     let entity = scene.spawn_with(animator);
     assert_eq!(kind_of(entity, "speed").0, StatusCode::InvalidArgument);

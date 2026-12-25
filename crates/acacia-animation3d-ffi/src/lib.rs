@@ -356,7 +356,7 @@ mod state_playback;
 pub use state_playback::{acacia_animator3d_play_state, acacia_animator3d_seek_state, acacia_animator3d_then_state};
 
 mod skeleton;
-pub use skeleton::{acacia_skeleton_bone_count, acacia_skeleton_get_bone_index};
+pub use skeleton::{acacia_skeleton3d_bone_count, acacia_skeleton3d_get_bone_index};
 
 #[cfg(test)]
 #[path = "tests/timing.rs"]
@@ -466,8 +466,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animation_set_cadence,
         acacia_animator3d_configure_diagnostics,
         acacia_animator3d_diagnostics,
-        acacia_skeleton_bone_count,
-        acacia_skeleton_get_bone_index,
+        acacia_skeleton3d_bone_count,
+        acacia_skeleton3d_get_bone_index,
         acacia_animator3d_play_state,
         acacia_animator3d_then_state,
         acacia_animator3d_seek_state,

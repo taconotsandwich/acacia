@@ -5,8 +5,8 @@ use crate::graph::node::{
 };
 use glam::Quat;
 
-fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
-    AnimationGraph {
+fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph3D {
+    AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::RestPose { out: 0 }, node, GraphNode::Output { input: 1 }],
         parameter_layout: ParameterLayout {
@@ -23,7 +23,7 @@ fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
     }
 }
 
-fn run_constraint(skeleton: &Skeleton, graph: &AnimationGraph, lod: u8) -> (Animator3D, PoseOutput) {
+fn run_constraint(skeleton: &Skeleton3D, graph: &AnimationGraph3D, lod: u8) -> (Animator3D, PoseOutput) {
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = lod;
     let (pose, _) = evaluate(
@@ -175,7 +175,7 @@ fn foot_placement_keeps_its_feet_chains_and_hip() {
     let names = [
         "root", "hip", "l_foot", "r_foot", "l_thigh", "l_shin", "l_ankle", "r_thigh", "r_shin", "r_ankle", "tail",
     ];
-    let mut skeleton = Skeleton::new(
+    let mut skeleton = Skeleton3D::new(
         names.map(str::to_owned).to_vec(),
         vec![-1, 0, 0, 0, 0, 4, 5, 0, 7, 8, 0],
         vec![BoneTransform::IDENTITY; names.len()],
@@ -248,7 +248,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
 #[test]
 fn chain_node_soft_reach_changes_extension_without_stretching_bones() {
     let origin = Vec3::new(2.0, 0.0, 1.0);
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["base".into(), "hinge".into(), "tool".into()],
         vec![-1, 0, 1],
         vec![

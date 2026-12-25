@@ -5,7 +5,7 @@ use acacia_loader::AssetServer;
 
 #[test]
 fn loader_and_lod_reject_the_same_malformed_hierarchies() {
-    let mutations: [fn(&mut Skeleton); 8] = [
+    let mutations: [fn(&mut Skeleton3D); 8] = [
         |skeleton| skeleton.bone_count += 1,
         |skeleton| {
             skeleton.bone_names.pop();
@@ -33,12 +33,12 @@ fn loader_and_lod_reject_the_same_malformed_hierarchies() {
         ));
         let id = AssetId::new();
         let mut server = AssetServer::new();
-        server.register_loader(SkeletonLoader);
+        server.register_loader(Skeleton3DLoader);
         crate::test_assets::add_asset_catalog(
             &mut server,
-            &[(&format!("project://assets/{id}.acaciadata"), id, Skeleton::TYPE_NAME)],
+            &[(&format!("project://assets/{id}.acaciadata"), id, Skeleton3D::TYPE_NAME)],
         );
-        let handle = server.load_from_bytes::<Skeleton>(id, &crate::asset_codec::encode(&skeleton).unwrap());
+        let handle = server.load_from_bytes::<Skeleton3D>(id, &crate::asset_codec::encode(&skeleton).unwrap());
         assert_eq!(handle.state(), AssetState::Failed);
         assert!(
             acacia_loader::engine::handle_error(&handle)
@@ -56,7 +56,7 @@ fn invalid_negative_parent_is_not_a_root() {
     assert!(!skeleton.validate_parent_ordering());
     assert_eq!(skeleton.validate(), Err(SkeletonError::Parent { bone: 0, parent: -2 }));
     assert!(
-        Skeleton::new(Vec::new(), Vec::new(), Vec::new(), Vec::new())
+        Skeleton3D::new(Vec::new(), Vec::new(), Vec::new(), Vec::new())
             .validate()
             .is_ok()
     );
@@ -68,7 +68,7 @@ fn unsigned_leaf_indices_survive_loading_lod_and_socket_traversal() {
     // index need not fit i16 when its parent is still representable.
     let count = i16::MAX as usize + 2;
     let leaf = (count - 1) as u16;
-    let mut skeleton = Skeleton::new(
+    let mut skeleton = Skeleton3D::new(
         vec!["bone".into(); count],
         vec![0; count],
         vec![BoneTransform::IDENTITY; count],
@@ -79,7 +79,7 @@ fn unsigned_leaf_indices_survive_loading_lod_and_socket_traversal() {
     skeleton.rest_pose[leaf as usize].translation = Vec3::Y;
     skeleton.validate().unwrap();
     let mut server = AssetServer::new();
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     let handle = crate::test_assets::load(&mut server, AssetId::new(), &skeleton);
     let loaded = handle.get().unwrap();
     let lod = SkeletonLod::compile(&loaded, [leaf]).unwrap();

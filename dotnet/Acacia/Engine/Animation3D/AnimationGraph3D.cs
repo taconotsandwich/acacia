@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;
 
-internal sealed class AnimationGraph
+internal sealed class AnimationGraph3D
 {
     private readonly List<AnimationParameterDescriptor> _parameters = new();
     private readonly Dictionary<string, AnimationParameterId> _parameterNames = new(StringComparer.Ordinal);
@@ -15,19 +15,19 @@ internal sealed class AnimationGraph
     private uint _nextNodeId = 1;
     private AnimationNodeId _output;
 
-    private AnimationGraph(string name, AssetRef<SkeletonAsset> skeleton)
+    private AnimationGraph3D(string name, AssetRef<Skeleton3DAsset> skeleton)
     {
         Name = name;
         SkeletonId = skeleton;
     }
 
     public string Name { get; }
-    public AssetRef<SkeletonAsset> SkeletonId { get; }
+    public AssetRef<Skeleton3DAsset> SkeletonId { get; }
 
-    public static AnimationGraph Create(string name, AssetRef<SkeletonAsset> skeleton = default)
+    public static AnimationGraph3D Create(string name, AssetRef<Skeleton3DAsset> skeleton = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return new AnimationGraph(name, skeleton);
+        return new AnimationGraph3D(name, skeleton);
     }
 
     public AnimationFloat Float(string name, float defaultValue = 0f)

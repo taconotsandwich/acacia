@@ -13,7 +13,7 @@ use crate::graph::eval::{EvalContext, evaluate};
 use crate::graph::node::AnimationAxisLimit;
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 use super::builders::*;
 use super::nodes_basic::asset;
@@ -195,13 +195,13 @@ fn solved_root_degrees(limits: Vec<(&str, GraphValue)>) -> Vec3 {
 }
 
 /// Root, spine and hand, one unit apart along +Y.
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     let bone = |y: f32| BoneTransform {
         translation: Vec3::new(0.0, y, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    Skeleton::new(
+    Skeleton3D::new(
         vec!["Root".into(), "Spine".into(), "Hand".into()],
         vec![-1, 0, 1],
         vec![bone(0.0), bone(1.0), bone(1.0)],

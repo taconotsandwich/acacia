@@ -2,7 +2,7 @@ use crate::{
     presentation::retarget::{bone_label, diagnostics, stamp},
     retarget_authoring::{
         BonePath, RetargetBoneMapping, RetargetEditorSnapshot, RetargetMap, RetargetMapEdit, RetargetRootMotion,
-        RetargetTranslation, Skeleton, UnmappedBonePolicy,
+        RetargetTranslation, Skeleton3D, UnmappedBonePolicy,
     },
     session::RetargetEditing,
 };
@@ -233,8 +233,8 @@ fn command(
         return Ok(session.open_retarget_map(asset));
     }
     if id == "retarget-create" {
-        let source = next_asset(&snapshot, Skeleton::TYPE_NAME, None)?;
-        let target = next_asset(&snapshot, Skeleton::TYPE_NAME, Some(source))?;
+        let source = next_asset(&snapshot, Skeleton3D::TYPE_NAME, None)?;
+        let target = next_asset(&snapshot, Skeleton3D::TYPE_NAME, Some(source))?;
         return Ok(session.create_retarget_map(
             if name.trim().is_empty() {
                 "Retarget"

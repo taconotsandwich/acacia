@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip, BoneTrack};
+use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 /// `root`, then joints `c0..` up +Y whose consecutive distances are
 /// `segments`, then `tail` below the root.
-fn chain_skeleton(segments: &[f32]) -> Skeleton {
+fn chain_skeleton(segments: &[f32]) -> Skeleton3D {
     let mut names = vec!["root".to_string()];
     let mut parents = vec![-1];
     let mut rest = vec![BoneTransform::IDENTITY];
@@ -28,7 +28,7 @@ fn chain_skeleton(segments: &[f32]) -> Skeleton {
         ..BoneTransform::IDENTITY
     });
     let count = names.len();
-    Skeleton::new(names, parents, rest, vec![Mat4::IDENTITY; count])
+    Skeleton3D::new(names, parents, rest, vec![Mat4::IDENTITY; count])
 }
 
 /// The path of chain joint `c{index}`.
@@ -73,7 +73,7 @@ pub(super) fn chain_descriptor(source_joints: usize, target_joints: usize) -> Re
     }
 }
 
-pub(super) fn retarget(map: &RetargetMap, source: &Skeleton, target: &Skeleton, pose: &PoseBuffer) -> PoseBuffer {
+pub(super) fn retarget(map: &RetargetMap, source: &Skeleton3D, target: &Skeleton3D, pose: &PoseBuffer) -> PoseBuffer {
     let mut output = PoseBuffer::new(0);
     map.bind(source, target)
         .unwrap()
@@ -82,7 +82,7 @@ pub(super) fn retarget(map: &RetargetMap, source: &Skeleton, target: &Skeleton, 
     output
 }
 
-pub(super) fn model_rotations(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Quat> {
+pub(super) fn model_rotations(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Quat> {
     let mut rotations: Vec<Quat> = Vec::with_capacity(pose.transforms.len());
     for (transform, &parent) in pose.transforms.iter().zip(&skeleton.parent_indices) {
         let parent = usize::try_from(parent).map_or(Quat::IDENTITY, |parent| rotations[parent]);
@@ -92,7 +92,7 @@ pub(super) fn model_rotations(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Qua
 }
 
 /// Each bone's model-space rotation relative to its rest.
-fn model_deltas(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Quat> {
+fn model_deltas(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Quat> {
     let rest = model_rotations(skeleton, &PoseBuffer::from_rest_pose(skeleton));
     model_rotations(skeleton, pose)
         .into_iter()
@@ -470,7 +470,7 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
     descriptor.chains[0].translation = RetargetTranslation::ScaledDelta;
     descriptor.chains[0].relative_scale = true;
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
-    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
     for bone in 0..source.bone_count {
         let rest = source.rest_pose[bone as usize];
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
-use acacia_animation3d::graph::node::{AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
+use acacia_animation3d::graph::node::{AnimationGraph3D, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
 use acacia_animation3d::systems::evaluation::{
     AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
 };
-use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
+use acacia_animation3d::{ParameterLayout, Skeleton3D, SkinningData};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
@@ -124,7 +124,7 @@ pub struct MotionDatabasePlayer {
     server: AssetServer,
     database_id: AssetId,
     skeleton_id: AssetId,
-    skeleton: Arc<Skeleton>,
+    skeleton: Arc<Skeleton3D>,
     rest: RetargetPoseFrame,
     clips: Vec<AssetId>,
     frame_count: u32,
@@ -148,7 +148,7 @@ impl MotionDatabasePlayer {
         server: AssetServer,
         database: &MotionDatabase,
         skeleton_id: AssetId,
-        skeleton: Skeleton,
+        skeleton: Skeleton3D,
     ) -> Result<Self, MotionDatabaseAuthoringError> {
         let incompatible = MotionDatabaseAuthoringError::Incompatible;
         let database_id = AssetId::new();
@@ -254,7 +254,7 @@ impl MotionDatabasePlayer {
     }
 
     /// The one node a motion database plays through, with the search being tried.
-    fn graph(&self, settings: &MotionSearchSettings) -> AnimationGraph {
+    fn graph(&self, settings: &MotionSearchSettings) -> AnimationGraph3D {
         const VELOCITY: u16 = 0;
         const FACING: u16 = 1;
         let world = |[x, z]: [f32; 2]| Vec3::new(x, 0.0, z);

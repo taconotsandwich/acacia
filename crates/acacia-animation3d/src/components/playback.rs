@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::Animator3D;
 use crate::graph::descriptor::AnimationSlot;
 use crate::graph::eval::ActiveMontageSample;
-use crate::montage::{Montage, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement};
+use crate::montage::{Montage3D, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement};
 
 /// How many fading montages one slot keeps; the oldest beyond this is cut.
 pub const MAX_OUTGOING_MONTAGES_PER_SLOT: usize = 4;
@@ -28,7 +28,7 @@ pub struct OutgoingMontage {
 
 /// A montage asset as an advancing playback finds it.
 pub enum MontageAssetState {
-    Ready(Arc<Montage>),
+    Ready(Arc<Montage3D>),
     /// Still loading: the playback waits, without advancing or contributing.
     Loading,
     /// Failed, missing or never identifiable: the playback ends as `TargetLost`.
@@ -47,7 +47,7 @@ impl Animator3D {
     /// queries whether or not this one was accepted.
     pub(crate) fn play_loaded_montage(
         &mut self,
-        montage: &Montage,
+        montage: &Montage3D,
         montage_id: AssetId,
         options: MontagePlayOptions,
     ) -> PlaybackHandle {
@@ -60,7 +60,7 @@ impl Animator3D {
     pub(crate) fn play_montage_as(
         &mut self,
         handle: PlaybackHandle,
-        montage: &Montage,
+        montage: &Montage3D,
         montage_id: AssetId,
         options: MontagePlayOptions,
     ) {
@@ -153,7 +153,7 @@ impl Animator3D {
     pub(crate) fn jump_loaded_montage_to_section(
         &mut self,
         handle: PlaybackHandle,
-        montage: &Montage,
+        montage: &Montage3D,
         section: &str,
     ) -> Result<(), MontageSectionError> {
         let instance = self.active_instance_mut(handle)?;
@@ -167,7 +167,7 @@ impl Animator3D {
     pub(crate) fn montage_set_next_section(
         &mut self,
         handle: PlaybackHandle,
-        montage: &Montage,
+        montage: &Montage3D,
         from: &str,
         to: &str,
     ) -> Result<(), MontageSectionError> {
@@ -309,7 +309,7 @@ impl Animator3D {
 }
 
 /// Tick one instance and describe its pose, unless it just finished.
-fn advance_instance(instance: &mut MontageInstance, dt: f32, montage: &Montage) -> Option<ActiveMontageSample> {
+fn advance_instance(instance: &mut MontageInstance, dt: f32, montage: &Montage3D) -> Option<ActiveMontageSample> {
     let previous_cursor = instance.cursor;
     let left_section = instance.tick(dt, montage);
     if instance.is_finished() {

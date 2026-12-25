@@ -7,7 +7,7 @@ internal sealed class AnimationGraphDescriptor
 {
     internal AnimationGraphDescriptor(
         string name,
-        AssetRef<SkeletonAsset> skeleton,
+        AssetRef<Skeleton3DAsset> skeleton,
         IReadOnlyList<AnimationParameterDescriptor> parameters,
         IReadOnlyList<AnimationSlot> slots,
         IReadOnlyList<AnimationNodeDescriptor> nodes,
@@ -23,7 +23,7 @@ internal sealed class AnimationGraphDescriptor
     }
 
     public string Name { get; }
-    public AssetRef<SkeletonAsset> SkeletonId { get; }
+    public AssetRef<Skeleton3DAsset> SkeletonId { get; }
     public IReadOnlyList<AnimationParameterDescriptor> Parameters { get; }
     public IReadOnlyList<AnimationSlot> Slots { get; }
     public IReadOnlyList<AnimationNodeDescriptor> Nodes { get; }

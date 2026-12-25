@@ -11,7 +11,7 @@ use acacia_ecs::{Deactivated, IncludeInactive};
 
 #[cfg(feature = "runtime-render")]
 use crate::components::Animator3D;
-use crate::components::SocketAttachment;
+use crate::components::SocketAttachment3D;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::update_mode::AnimationUpdateMode;
 
@@ -106,7 +106,7 @@ pub(crate) fn transform_propagation() -> Box<dyn System> {
             component_changed::<Transform3D>()
                 .or(component_changed::<WorldTransform3D>())
                 .or(component_changed::<Parent>())
-                .or(component_changed::<SocketAttachment>()),
+                .or(component_changed::<SocketAttachment3D>()),
         )
         .into_boxed_system()
 }
@@ -117,7 +117,7 @@ pub(crate) fn transform_propagation() -> Box<dyn System> {
 pub(crate) fn install_detachment_hooks(world: &mut World) {
     for type_id in [
         ComponentTypeId::of::<Parent>(),
-        ComponentTypeId::of::<SocketAttachment>(),
+        ComponentTypeId::of::<SocketAttachment3D>(),
     ] {
         world.on_remove(
             type_id,

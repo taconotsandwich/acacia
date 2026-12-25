@@ -14,7 +14,7 @@ use acacia_render3d::{MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMes
 
 use crate::morph::{MorphTargetData, MorphWeights};
 #[cfg(feature = "runtime-render")]
-use crate::skinning::Skin;
+use crate::skinning::Skin3D;
 
 use super::evaluation::{
     AnimationControllerOutputCache, MorphRenderResources, MorphTargetSyncItem, SkinnedMeshSyncItem,
@@ -56,13 +56,13 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         if skin_ref.skin.get().is_none() {
-            match server.get_handle::<Skin>(skin_id) {
+            match server.get_handle::<Skin3D>(skin_id) {
                 Some(handle) => {
                     skin_ref.skin = handle;
                 }
                 _ => {
                     if skin_ref.skin.state() == AssetState::NotLoaded && server.has_catalog_entry(skin_id) {
-                        skin_ref.skin = server.load::<Skin>(skin_id);
+                        skin_ref.skin = server.load::<Skin3D>(skin_id);
                     }
                 }
             }

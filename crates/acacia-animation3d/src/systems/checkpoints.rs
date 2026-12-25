@@ -15,8 +15,8 @@ use acacia_loader::Handle;
 
 use super::AnimationSnapshot;
 use crate::components::{Animator3D, SkeletonRef};
-use crate::graph::node::AnimationGraph;
-use crate::skeleton::Skeleton;
+use crate::graph::node::AnimationGraph3D;
+use crate::skeleton::Skeleton3D;
 
 /// Why a checkpoint could not be captured, polled or restored.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -124,8 +124,8 @@ pub(crate) enum Pending {
 struct Captured {
     snapshot: AnimationSnapshot,
     // The snapshot pins sampled dependencies; these retain its primary assets.
-    _graph: Handle<AnimationGraph>,
-    _skeleton: Handle<Skeleton>,
+    _graph: Handle<AnimationGraph3D>,
+    _skeleton: Handle<Skeleton3D>,
 }
 
 struct Entry {

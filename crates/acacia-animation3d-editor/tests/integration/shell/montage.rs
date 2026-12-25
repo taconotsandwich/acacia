@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d_editor::montage_authoring::{Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement};
+use acacia_animation3d_editor::montage_authoring::{Montage3D, MontageEditorSnapshot, PlaybackStop, SlotReplacement};
 use acacia_core::{Asset, Entity};
 use acacia_curve::Ease;
 use acacia_editor::session::EditorSession;
@@ -484,7 +484,7 @@ fn only_an_authored_montage_offers_to_open() {
             .snapshot
             .assets
             .iter()
-            .any(|asset| asset.id == id && asset.kind == Montage::TYPE_NAME)
+            .any(|asset| asset.id == id && asset.kind == Montage3D::TYPE_NAME)
     );
 
     let selected = panel

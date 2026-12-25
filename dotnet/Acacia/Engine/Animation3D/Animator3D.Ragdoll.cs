@@ -33,14 +33,14 @@ public sealed partial class Animator3D
             );
             var value = (RagdollPhase)phase;
             EnumGuards.ThrowIfUndefined(value, nameof(RagdollPhase));
-            AnimationGraph.RequireFinite(weight, nameof(RagdollState.Weight));
+            AnimationGraph3D.RequireFinite(weight, nameof(RagdollState.Weight));
             return new RagdollState(value, weight, ReadBoolByte(ownsRootMotion, nameof(RagdollState.OwnsRootMotion)));
         }
     }
 
     private void TransitionRagdoll(bool simulate, float blendSeconds)
     {
-        AnimationGraph.RequireFinite(blendSeconds, nameof(blendSeconds));
+        AnimationGraph3D.RequireFinite(blendSeconds, nameof(blendSeconds));
         if (blendSeconds < 0f)
             throw new ArgumentOutOfRangeException(nameof(blendSeconds));
         ThrowIfFailed(

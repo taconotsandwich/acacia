@@ -14,7 +14,7 @@ use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
 use crate::graph::descriptor::AnimationParameterKind;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 
 mod preview;
 mod reader;
@@ -68,7 +68,7 @@ impl InspectionProvider for AnimatorInspectionProvider {
     }
 }
 
-impl AnimationGraph {
+impl AnimationGraph3D {
     /// A fingerprint of everything evaluation reads from this graph, so two
     /// compiles of one authored revision agree and an edit that changes the
     /// compiled graph differs.

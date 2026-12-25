@@ -5,7 +5,7 @@ use super::*;
 
 mod ownership;
 
-pub fn compile_descriptor(descriptor: &AnimationGraphDescriptor) -> Result<AnimationGraph, DescriptorCompileError> {
+pub fn compile_descriptor(descriptor: &AnimationGraphDescriptor) -> Result<AnimationGraph3D, DescriptorCompileError> {
     if descriptor.nodes.is_empty() {
         return Err(DescriptorCompileError::EmptyGraph);
     }
@@ -84,7 +84,7 @@ pub fn compile_descriptor(descriptor: &AnimationGraphDescriptor) -> Result<Anima
         source_id: 0,
     });
 
-    Ok(AnimationGraph {
+    Ok(AnimationGraph3D {
         skeleton_id: descriptor.skeleton_id,
         nodes,
         parameter_layout,

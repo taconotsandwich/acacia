@@ -38,10 +38,10 @@ impl Fixture {
                 .unwrap()
                 .asset_id
         };
-        let source_clip = id_of(&source, AnimationClip::TYPE_NAME);
+        let source_clip = id_of(&source, AnimationClip3D::TYPE_NAME);
         let document = RetargetMapDocument::new(RetargetMapDescriptor {
-            source_skeleton: id_of(&source, Skeleton::TYPE_NAME),
-            target_skeleton: id_of(&target, Skeleton::TYPE_NAME),
+            source_skeleton: id_of(&source, Skeleton3D::TYPE_NAME),
+            target_skeleton: id_of(&target, Skeleton3D::TYPE_NAME),
             mappings: [vec!["root"], vec!["root", "joint"]]
                 .into_iter()
                 .map(|path| RetargetBoneMapping {

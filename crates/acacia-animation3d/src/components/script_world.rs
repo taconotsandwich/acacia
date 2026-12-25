@@ -24,10 +24,10 @@ use glam::{Quat, Vec3};
 
 use super::{Animator3D, GraphInstanceError, SkeletonRef};
 use crate::engine;
-use crate::graph::node::AnimationGraph;
-use crate::montage::{Montage, MontageSectionError, SlotReplacement};
+use crate::graph::node::AnimationGraph3D;
+use crate::montage::{Montage3D, MontageSectionError, SlotReplacement};
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::{BoneIndex, Skeleton};
+use crate::skeleton::{BoneIndex, Skeleton3D};
 use crate::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 
 impl CallAccess for Animator3D {
@@ -60,13 +60,13 @@ impl Animator3D {
     pub fn set_graph_instance(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
-        graph: AssetRef<AnimationGraph>,
+        graph: AssetRef<AnimationGraph3D>,
     ) -> Result<(), GraphInstanceError> {
         if graph.is_nil() {
             return Err(GraphInstanceError::EmptyGraph);
         }
         let graph = ctx
-            .load_asset_by_id::<AnimationGraph>(graph.id())
+            .load_asset_by_id::<AnimationGraph3D>(graph.id())
             .map_err(|_| GraphInstanceError::UnresolvedGraph)?;
         let animator = ctx
             .get_on_mut::<Self>(entity)
@@ -129,7 +129,7 @@ impl Animator3D {
     /// finite or the montage is not loaded.
     pub fn play_montage(
         &mut self,
-        montage: &AssetHandle<Montage>,
+        montage: &AssetHandle<Montage3D>,
         replacement: SlotReplacement,
         speed: f32,
         owner: PlaybackOwner,
@@ -146,7 +146,7 @@ impl Animator3D {
     /// `montage`.
     pub fn play_montage_authored(
         &mut self,
-        montage: &AssetHandle<Montage>,
+        montage: &AssetHandle<Montage3D>,
         speed: f32,
         owner: PlaybackOwner,
     ) -> Option<PlaybackHandle> {
@@ -174,7 +174,7 @@ impl Animator3D {
             .and_then(|animator| engine::animator_active_montage_id(&animator, handle))
             .ok_or(MontageSectionError::NotActive)?;
         let montage = ctx
-            .load_asset_by_id::<Montage>(montage_id)
+            .load_asset_by_id::<Montage3D>(montage_id)
             .map_err(|_| MontageSectionError::NotActive)?;
         let animator = ctx.get_on_mut::<Self>(entity).ok_or(MontageSectionError::NotActive)?;
         montage
@@ -222,7 +222,7 @@ fn root_motion(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<RootMotionDelta> {
 
 /// The skeleton asset of `entity`, through the host's asset table: a script
 /// reads the loader handle's id, never its payload.
-fn skeleton(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skeleton>> {
+fn skeleton(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skeleton3D>> {
     let id = ctx.get_on::<SkeletonRef>(entity)?.skeleton.id();
     ctx.load_asset_by_id(id).ok()
 }

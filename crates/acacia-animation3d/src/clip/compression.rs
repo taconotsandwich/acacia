@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{AnimationClip, ClipTracks};
+use super::{AnimationClip3D, ClipTracks};
 #[cfg(any(feature = "authoring", test))]
 use super::{BoneTrack, ClipTrackStorage, RootMotionTrack};
 #[cfg(any(feature = "authoring", test))]
@@ -212,7 +212,7 @@ fn curve<T: AclCurveValue>(source: &Curve<T>, error: f32, path: String) -> Resul
     compress_curve(source, error).map_err(|source| ClipCompressionError::Curve { track: path, source })
 }
 
-impl AnimationClip {
+impl AnimationClip3D {
     /// Bake a lossless authored clip into the same runtime clip type. Metadata,
     /// absent channels, and event times are preserved; source data is immutable.
     #[cfg(any(feature = "authoring", test))]

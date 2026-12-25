@@ -12,14 +12,14 @@ use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
 use super::*;
-use crate::clip::{AnimationClip, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
 use crate::graph::parameter::{AnimationBool, AnimationFloat};
-use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::runtime_plugin::AnimationRuntimePlugin;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
 
 mod history;
@@ -61,7 +61,7 @@ struct Scene {
 
 fn ramp(server: &mut AssetServer, skeleton: AssetId, duration: f32, mode: LoopMode) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip::new(skeleton, duration, 30.0);
+    let mut clip = AnimationClip3D::new(skeleton, duration, 30.0);
     clip.loop_mode = mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -135,7 +135,7 @@ fn scene(inspected: bool) -> Scene {
     let skeleton = crate::test_assets::load(
         &mut server,
         skeleton_id,
-        &Skeleton::new(
+        &Skeleton3D::new(
             vec!["root".into()],
             vec![-1],
             vec![BoneTransform::IDENTITY],

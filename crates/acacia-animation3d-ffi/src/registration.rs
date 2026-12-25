@@ -7,8 +7,8 @@ pub fn register() {
     struct Package;
     crate::commands::register();
     acacia_scripting_core::requested_assets::register::<Package>(&[
-        <acacia_animation3d::AnimationClip as acacia_core::Asset>::TYPE_NAME,
-        <acacia_animation3d::montage::Montage as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation3d::montage::Montage3D as acacia_core::Asset>::TYPE_NAME,
         <acacia_animation3d::MorphTargetData as acacia_core::Asset>::TYPE_NAME,
         "acacia.animation3d.animationgraph",
         "acacia.animation3d.skeleton",
@@ -37,9 +37,9 @@ fn component_probe(world: &World, entity: Entity, kind: u32) -> Option<(Componen
     }
 }
 
-fn animation_clip(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClipInfo> {
-    let asset = acacia_scripting_core::assets::loaded_asset::<acacia_animation3d::AnimationClip>(handle)?;
-    Some(acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClipInfo {
+fn animation_clip(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClip3DInfo> {
+    let asset = acacia_scripting_core::assets::loaded_asset::<acacia_animation3d::AnimationClip3D>(handle)?;
+    Some(acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClip3DInfo {
         duration: asset.duration(),
         sample_rate: asset.sample_rate(),
         track_count: asset.track_count(),

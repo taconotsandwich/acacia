@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_animation3d::graph::eval::{AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
-use acacia_animation3d::montage::{Montage, MontagePlayOptions};
+use acacia_animation3d::montage::{Montage3D, MontagePlayOptions};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
 use acacia_value::Value;
@@ -33,7 +33,7 @@ pub enum AnimationCommand {
     PlayMontage {
         entity: Entity,
         handle: PlaybackHandle,
-        montage: Arc<Montage>,
+        montage: Arc<Montage3D>,
         montage_id: AssetId,
         options: MontagePlayOptions,
     },

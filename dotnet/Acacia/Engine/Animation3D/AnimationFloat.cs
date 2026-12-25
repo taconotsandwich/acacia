@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>
-/// A float parameter of an animation graph, as <see cref="AnimationGraphAsset.Float"/> names it.
+/// A float parameter of an animation graph, as <see cref="AnimationGraph3DAsset.Float"/> names it.
 /// </summary>
 public readonly record struct AnimationFloat
 {

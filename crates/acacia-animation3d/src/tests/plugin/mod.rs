@@ -6,7 +6,7 @@ use acacia_node::NodePlugin;
 use glam::{Quat, Vec3};
 
 use super::AnimationPlugin3D;
-use crate::components::{Animator3D, SocketAttachment};
+use crate::components::{Animator3D, SocketAttachment3D};
 use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
@@ -44,7 +44,7 @@ fn socket_attachment_requires_global_transform() {
     let socket_entity = app.world.spawn();
     app.world.add_component(
         socket_entity,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity,
             bone_index: 0,
             local_offset: BoneTransform {
@@ -93,7 +93,7 @@ fn socket_nodes_are_placed_by_their_socket() {
     let socket = app.world.spawn();
     app.world.add_component(
         socket,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity,
             bone_index: 0,
             local_offset: BoneTransform {

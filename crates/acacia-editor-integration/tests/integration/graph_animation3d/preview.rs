@@ -2,7 +2,7 @@
 //! the preview panel's buttons against the artifact the build imported.
 
 use acacia_animation3d_editor::pose_preview::PoseGraphPreviewView;
-use acacia_animation3d_editor::retarget_authoring::{AnimationClip, Skeleton};
+use acacia_animation3d_editor::retarget_authoring::{AnimationClip3D, Skeleton3D};
 use acacia_animation3d_editor::session::PosePreviewing;
 use acacia_api_desc::DescriptorKey;
 use acacia_core::{Asset, AssetId};
@@ -142,9 +142,9 @@ pub(super) fn import_two_clip_rig(temp: &tempfile::TempDir, thread: &SessionThre
                     .asset_id
             };
             (
-                id_of(Skeleton::TYPE_NAME, None),
-                id_of(AnimationClip::TYPE_NAME, Some("animation/0.acaciadata")),
-                id_of(AnimationClip::TYPE_NAME, Some("animation/1.acaciadata")),
+                id_of(Skeleton3D::TYPE_NAME, None),
+                id_of(AnimationClip3D::TYPE_NAME, Some("animation/0.acaciadata")),
+                id_of(AnimationClip3D::TYPE_NAME, Some("animation/1.acaciadata")),
             )
         })
         .unwrap();

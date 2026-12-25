@@ -2,7 +2,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
 use crate::graph::descriptor::AnimationParameterKind;
-use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::graph::parameter::AnimationFloat;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
@@ -153,7 +153,7 @@ fn owned_values_are_bounded_but_an_owner_can_still_update_its_own() {
 fn a_parameter_removed_by_a_graph_reload_drops_its_overrides() {
     let mut animator = animator();
     set(&mut animator, A, 7.0);
-    let graph = Arc::new(AnimationGraph {
+    let graph = Arc::new(AnimationGraph3D {
         skeleton_id: acacia_core::AssetId::NIL,
         nodes: vec![GraphNode::RestPose { out: 0 }],
         parameter_layout: ParameterLayout::default(),
@@ -218,12 +218,12 @@ fn a_graph_is_pending_only_while_it_can_still_arrive() {
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
          content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
          keys = [\"project://assets/graph.acaciadata\"]\n",
-        AnimationGraph::TYPE_NAME
+        AnimationGraph3D::TYPE_NAME
     );
     cataloged.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
     assert!(waiting.is_graph_pending(&cataloged), "a load can start");
 
-    let handle = Handle::<AnimationGraph>::new(id);
+    let handle = Handle::<AnimationGraph3D>::new(id);
     waiting.set_graph_handle(handle.clone());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(waiting.is_graph_pending(&empty), "a load is running");
@@ -231,7 +231,7 @@ fn a_graph_is_pending_only_while_it_can_still_arrive() {
     assert!(acacia_loader::engine::handle_set_missing(&handle));
     assert!(!waiting.is_graph_pending(&cataloged), "the load ended");
 
-    let graph = Arc::new(AnimationGraph {
+    let graph = Arc::new(AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::RestPose { out: 0 }],
         parameter_layout: layout(),

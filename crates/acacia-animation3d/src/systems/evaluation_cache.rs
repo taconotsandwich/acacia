@@ -6,12 +6,12 @@ use acacia_core::playback::PlaybackResult;
 use acacia_loader::AssetServer;
 use glam::Mat4;
 
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::components::Animator3D;
 use crate::graph::eval::ActiveMontageSample;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::pose::PoseArena;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 use super::cadence::AnimationCadence;
 use super::evaluation_samples::SampledSection;
@@ -28,7 +28,7 @@ pub(super) struct AnimationEntityEvaluationScratch {
     pub(super) model_space: Vec<Mat4>,
     pub(super) active_montages: HashMap<String, Vec<ActiveMontageSample>>,
     pub(super) ended_montages: Vec<(String, PlaybackResult)>,
-    pub(super) sampled_assets: Vec<(Arc<AnimationClip>, f32, f32)>,
+    pub(super) sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
     pub(super) sampled_sections: Vec<SampledSection>,
     pub(super) combined_morph_weights: HashMap<String, f32>,
     pub(super) last_seen_frame: u64,
@@ -79,7 +79,12 @@ impl Default for AnimationEntityEvaluationScratch {
 }
 
 impl AnimationEntityEvaluationScratch {
-    pub(super) fn needs_evaluation(&self, skeleton: &Skeleton, graph: &AnimationGraph, animator: &Animator3D) -> bool {
+    pub(super) fn needs_evaluation(
+        &self,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
+        animator: &Animator3D,
+    ) -> bool {
         let graph_identity = std::ptr::from_ref(graph).addr();
         let graph_is_continuous = if graph_identity == self.graph_identity {
             self.graph_is_continuous
@@ -102,8 +107,8 @@ impl AnimationEntityEvaluationScratch {
 
     pub(super) fn finish_evaluation(
         &mut self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
+        skeleton: &Skeleton3D,
+        graph: &AnimationGraph3D,
         animator: &Animator3D,
         pose_changed: bool,
     ) {
@@ -125,8 +130,8 @@ impl AnimationEntityEvaluationScratch {
 
     pub(super) fn finish_without_evaluation(
         &mut self,
-        skeleton: &Skeleton,
-        graph: Option<&AnimationGraph>,
+        skeleton: &Skeleton3D,
+        graph: Option<&AnimationGraph3D>,
         animator: &Animator3D,
         pose_changed: bool,
     ) {
@@ -145,7 +150,7 @@ impl AnimationEntityEvaluationScratch {
     }
 }
 
-pub(super) fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
+pub(super) fn graph_requires_continuous_evaluation(graph: &AnimationGraph3D) -> bool {
     graph.nodes.iter().any(|node| {
         matches!(
             node,

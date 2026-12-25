@@ -12,7 +12,7 @@ use glam::{Mat4, Vec3};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, asset_can_arrive};
 use crate::graph::eval::PhysicsWorld3D;
 use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::compute_model_space_bone;
 use crate::update_mode::AnimationUpdateMode;
 
@@ -23,7 +23,7 @@ use super::socket_attachments::global_transform_to_mat4;
 struct ControlPlan {
     entity: Entity,
     control: RagdollControl,
-    skeleton: Arc<Skeleton>,
+    skeleton: Arc<Skeleton3D>,
     shift: Vec3,
     bodies: Vec<(Entity, BodyType, Option<WorldTransform3D>)>,
 }
@@ -183,7 +183,7 @@ fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
 
 /// Work out the body frames of a mapping once its skeleton is there, from
 /// the placements `place_bodies` took against the skeleton's rest pose.
-fn derive_body_offsets(world: &mut World, entity: Entity, skeleton: &Skeleton) -> Result<(), RagdollError> {
+fn derive_body_offsets(world: &mut World, entity: Entity, skeleton: &Skeleton3D) -> Result<(), RagdollError> {
     let offsets = {
         let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
         if mapping.has_body_offsets() {
@@ -200,7 +200,7 @@ fn derive_body_offsets(world: &mut World, entity: Entity, skeleton: &Skeleton) -
 
 /// The controller's skeleton, `None` while its load can still finish, or why
 /// it has none: a missing, failed or unnamed skeleton never arrives.
-fn controller_skeleton(world: &World, entity: Entity) -> Result<Option<Arc<Skeleton>>, RagdollError> {
+fn controller_skeleton(world: &World, entity: Entity) -> Result<Option<Arc<Skeleton3D>>, RagdollError> {
     let reference = world.get_component::<SkeletonRef>(entity);
     let handle = reference.as_ref().map(|reference| &reference.skeleton);
     if let Some(skeleton) = handle.and_then(|handle| handle.get()) {
@@ -222,7 +222,7 @@ fn controller_skeleton(world: &World, entity: Entity) -> Result<Option<Arc<Skele
 fn plan(
     world: &World,
     entity: Entity,
-    skeleton: Arc<Skeleton>,
+    skeleton: Arc<Skeleton3D>,
     mut control: RagdollControl,
     owners: &HashMap<Entity, usize>,
     dt: f32,

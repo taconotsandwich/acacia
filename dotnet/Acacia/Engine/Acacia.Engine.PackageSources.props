@@ -493,23 +493,23 @@
     <Compile Include="Animation/PlaybackStop.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
-    <Compile Include="Animation3D/AnimationClipAsset.cs" />
+    <Compile Include="Animation3D/AnimationClip3DAsset.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/RetargetMapAsset.cs" />
     <Compile Include="Animation3D/AnimationGraphBinary.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace1DBuilder.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace2DBuilder.cs" />
-    <Compile Include="Animation3D/AnimationGraphAsset.cs" />
+    <Compile Include="Animation3D/AnimationGraph3DAsset.cs" />
     <Compile Include="Animation3D/AnimationPlaybackChannelBuilder.cs" />
     <Compile Include="Animation3D/BoneMaskAsset.cs" />
     <Compile Include="Animation3D/MirrorMappingAsset.cs" />
     <Compile Include="Animation3D/MorphTargetDataAsset.cs" />
     <Compile Include="Animation3D/MotionDatabaseAsset.cs" />
     <Compile Include="Animation3D/ParameterLayoutAsset.cs" />
-    <Compile Include="Animation3D/SkeletonAsset.cs" />
-    <Compile Include="Animation3D/SkinAsset.cs" />
-    <Compile Include="Animation3D/AnimationGraph.cs" />
+    <Compile Include="Animation3D/Skeleton3DAsset.cs" />
+    <Compile Include="Animation3D/Skin3DAsset.cs" />
+    <Compile Include="Animation3D/AnimationGraph3D.cs" />
     <Compile Include="Animation3D/AnimationAdditiveBlendNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationAxisLimit.cs" />
     <Compile Include="Animation3D/AnimationAxisLimitKind.cs" />
@@ -591,7 +591,7 @@
     <Compile Include="Animation3D/SlotReplacement.cs" />
     <Compile Include="Animation3D/Animator3D.Playback.cs" />
     <Compile Include="Animation3D/PoseParameterLookup.cs" />
-    <Compile Include="Animation3D/MontageAsset.cs" />
+    <Compile Include="Animation3D/Montage3DAsset.cs" />
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">

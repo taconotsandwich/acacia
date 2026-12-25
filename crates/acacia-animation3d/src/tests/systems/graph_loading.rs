@@ -1,16 +1,16 @@
 #[derive(Clone)]
 struct ReloadingGraphLoader {
-    graph: std::sync::Arc<std::sync::RwLock<AnimationGraph>>,
+    graph: std::sync::Arc<std::sync::RwLock<AnimationGraph3D>>,
 }
 
 impl AssetLoader for ReloadingGraphLoader {
-    type Asset = AnimationGraph;
+    type Asset = AnimationGraph3D;
 
     fn load(
         &self,
         _bytes: &[u8],
         _ctx: &mut LoadContext,
-    ) -> Result<AnimationGraph, AssetError> {
+    ) -> Result<AnimationGraph3D, AssetError> {
         Ok(self
             .graph
             .read()
@@ -32,7 +32,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
     let graph_id = AssetId::new();
     let clip_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 4.0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -55,10 +55,10 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
             graph: graph.clone(),
         });
         add_test_graph_catalog(&mut server, graph_id);
-        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        let graph_handle = server.load_from_bytes::<AnimationGraph3D>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
@@ -98,7 +98,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
 
     let graph_id = AssetId::new();
     let clip_id = AssetId::new();
-    let make_graph = |cursor_offset| AnimationGraph {
+    let make_graph = |cursor_offset| AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -140,10 +140,10 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
             graph: std::sync::Arc::clone(&loader_graph),
         });
         add_test_graph_catalog(&mut server, graph_id);
-        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        let graph_handle = server.load_from_bytes::<AnimationGraph3D>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
@@ -212,7 +212,7 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
     let authored_skeleton_id = AssetId::new();
     let entity_skeleton_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 4.0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: authored_skeleton_id,
         nodes: vec![
             GraphNode::SampleClip {
@@ -235,10 +235,10 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
             graph: graph.clone(),
         });
         add_test_graph_catalog(&mut server, graph_id);
-        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        let graph_handle = server.load_from_bytes::<AnimationGraph3D>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
@@ -334,7 +334,7 @@ keys = ["project://assets/graphs/simple.acag-test"]
     let handle = {
         let server = app.world.resource::<AssetServer>();
         server
-            .get_handle::<AnimationGraph>(graph_id)
+            .get_handle::<AnimationGraph3D>(graph_id)
             .expect("catalog graph should create an AssetServer handle")
     };
     let start = std::time::Instant::now();
@@ -437,7 +437,7 @@ fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
 
     let server = app.world.resource::<AssetServer>();
     assert!(server
-        .get_handle::<AnimationGraph>(graph_id)
+        .get_handle::<AnimationGraph3D>(graph_id)
         .is_none());
 }
 
@@ -449,7 +449,7 @@ fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manu
 
     let skeleton = make_test_skeleton(1);
     let missing_graph_id = AssetId::new();
-    let missing_graph = Handle::<AnimationGraph>::new(missing_graph_id);
+    let missing_graph = Handle::<AnimationGraph3D>::new(missing_graph_id);
     acacia_loader::engine::handle_set_missing(&missing_graph);
     let missing_entity = app.world.spawn();
     app.world.insert(

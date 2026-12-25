@@ -12,11 +12,11 @@ use glam::{Quat, Vec3};
 
 use super::{animator, two_bone_skeleton};
 use crate::components::{GraphInstanceError, SkeletonRef};
-use crate::graph::descriptor::AnimationGraphLoader;
-use crate::graph::node::AnimationGraph;
+use crate::graph::descriptor::AnimationGraph3DLoader;
+use crate::graph::node::AnimationGraph3D;
 use crate::root_motion::RootMotionDelta;
 use crate::script::{AnimationCheckpointError, Animator3D, BoneIndex};
-use crate::skeleton::SkeletonLoader;
+use crate::skeleton::Skeleton3DLoader;
 use crate::systems::AnimationCheckpoints;
 
 /// A checkpoint queued, the root motion, and the bone count and a bone index.
@@ -59,7 +59,7 @@ fn read_animator(cx: &ScriptCtx<'_>, node: Entity) -> AnimatorRead {
 #[script(access(call_write(Animator3D)))]
 #[derive(Clone, Default)]
 struct GraphBinder {
-    graph: AssetRef<AnimationGraph>,
+    graph: AssetRef<AnimationGraph3D>,
     bound: Option<(Result<(), GraphInstanceError>, Result<bool, AnimationCheckpointError>)>,
 }
 
@@ -127,7 +127,7 @@ fn scene(server: AssetServer, skeleton: SkeletonRef) -> (ScriptHarness, Entity) 
 /// [`scene`] with a loaded two-bone skeleton.
 fn skeleton_scene() -> (ScriptHarness, Entity) {
     let mut server = AssetServer::new();
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     let skeleton = crate::test_assets::load(&mut server, AssetId::new(), &two_bone_skeleton());
     scene(server, SkeletonRef { skeleton })
 }
@@ -135,12 +135,12 @@ fn skeleton_scene() -> (ScriptHarness, Entity) {
 /// [`scene`] whose server files `graph` as an animation graph.
 fn graph_scene(graph: AssetId) -> (ScriptHarness, Entity) {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationGraphLoader);
+    server.register_loader(AnimationGraph3DLoader);
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[("project://graph.acaciadata", graph, AnimationGraph::TYPE_NAME)],
+        &[("project://graph.acaciadata", graph, AnimationGraph3D::TYPE_NAME)],
     );
-    let _handle = server.load::<AnimationGraph>(graph);
+    let _handle = server.load::<AnimationGraph3D>(graph);
     let skeleton = SkeletonRef {
         skeleton: acacia_loader::Handle::new(AssetId::new()),
     };

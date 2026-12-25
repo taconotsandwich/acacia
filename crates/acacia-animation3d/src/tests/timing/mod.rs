@@ -14,12 +14,12 @@ use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::{MeshFilter, SkinnedMeshRenderer};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip, LoopMode};
+use crate::clip::{AnimationClip3D, LoopMode};
 #[cfg(feature = "runtime-render")]
 use crate::components::SkinRef;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::eval::SampledClipRange;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::lod_mode::AnimationLodMode;
 use crate::morph::MorphWeights;
 #[cfg(feature = "runtime-render")]
@@ -27,9 +27,9 @@ use crate::morph::{MorphTargetData, MorphTargetRef};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 #[cfg(feature = "runtime-render")]
-use crate::skinning::Skin;
+use crate::skinning::Skin3D;
 use crate::skinning::SkinningData;
 use crate::tags::AnimationTagEvent;
 use crate::update_mode::AnimationUpdateMode;
@@ -198,7 +198,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     let skeleton = crate::test_assets::load(
         &mut app.world.resource_mut::<AssetServer>(),
         ids.skeleton,
-        &Skeleton::new(
+        &Skeleton3D::new(
             vec!["root".into()],
             vec![-1],
             vec![BoneTransform::IDENTITY],
@@ -210,7 +210,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         CurveInterpolation::Linear,
     );
     let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
-    let mut clip = AnimationClip::new(skeleton.id(), 1.0, 30.0);
+    let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -239,7 +239,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), clip_id, &clip);
     let graph = loaded_as(
         ids.graph,
-        AnimationGraph {
+        AnimationGraph3D {
             skeleton_id: skeleton.id(),
             nodes: vec![
                 GraphNode::SampleClip {

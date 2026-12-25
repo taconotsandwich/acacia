@@ -1,6 +1,6 @@
 use super::*;
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationGraphLoader, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
+    AnimationGraph3DLoader, AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
     encode_animation_graph_descriptor,
 };
 use acacia_loader::{AssetLoader, LoadContext};
@@ -17,12 +17,12 @@ const STATE_BYTES: usize = OFFSET as usize + FOOT_PLACEMENT_STATE_BYTES as usize
 
 /// A root, hips a metre above it and two legs of two 0.45 m bones with the
 /// knees slightly forward, which puts both feet 0.1 above the root.
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     let bone = |x: f32, y: f32, z: f32| BoneTransform {
         translation: Vec3::new(x, y, z),
         ..BoneTransform::IDENTITY
     };
-    Skeleton::new(
+    Skeleton3D::new(
         [
             "root",
             "hips",
@@ -147,7 +147,7 @@ fn only_a_runtime_with_physics_loads_foot_placement() {
     let compiled = compile_descriptor(&descriptor).expect("compile foot placement");
     assert_eq!(compiled.state_size, FOOT_PLACEMENT_STATE_BYTES);
 
-    let loaded = AnimationGraphLoader.load(
+    let loaded = AnimationGraph3DLoader.load(
         &encode_animation_graph_descriptor(&descriptor),
         &mut LoadContext::new(AssetId::new()),
     );

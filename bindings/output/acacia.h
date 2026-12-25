@@ -3324,8 +3324,8 @@ acacia_status_code acacia_animator3d_set_owned_int(acacia_entity entity, uint64_
 acacia_status_code acacia_animator3d_set_owned_vec3(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, const acacia_vec3* value);
 acacia_status_code acacia_animator3d_is_montage_active(acacia_entity entity, const uint8_t* slot_ptr, int32_t slot_len, uint8_t* out);
 acacia_status_code acacia_animator3d_montage_jump(acacia_entity entity, acacia_playback_handle handle, const uint8_t* section_ptr, int32_t section_len);
-acacia_status_code acacia_skeleton_bone_count(acacia_entity entity, uint32_t* out);
-acacia_status_code acacia_skeleton_get_bone_index(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
+acacia_status_code acacia_skeleton3d_bone_count(acacia_entity entity, uint32_t* out);
+acacia_status_code acacia_skeleton3d_get_bone_index(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
 acacia_status_code acacia_animator3d_capture_checkpoint(acacia_entity entity, uint64_t* out);
 acacia_status_code acacia_animation_checkpoint_status(uint64_t id);
 acacia_status_code acacia_animation_checkpoint_restore(uint64_t id);
@@ -3377,9 +3377,9 @@ acacia_status_code acacia_material_asset_base_color(uint64_t handle, float* out_
 float acacia_material_asset_metallic(uint64_t handle);
 float acacia_material_asset_roughness(uint64_t handle);
 acacia_status_code acacia_material_diffusion_profile_values(uint64_t handle, float* out_ptr);
-float acacia_animation_clip_duration(uint64_t handle);
-float acacia_animation_clip_sample_rate(uint64_t handle);
-int32_t acacia_animation_clip_track_count(uint64_t handle);
+float acacia_animation_clip3d_duration(uint64_t handle);
+float acacia_animation_clip3d_sample_rate(uint64_t handle);
+int32_t acacia_animation_clip3d_track_count(uint64_t handle);
 int32_t acacia_texture_atlas_sprite_count(uint64_t handle);
 int32_t acacia_texture_atlas_sprite_name_at(uint64_t handle, int32_t index, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_texture_atlas_sprite_id_at(uint64_t handle, int32_t index, uint8_t* out_asset_id_ptr);

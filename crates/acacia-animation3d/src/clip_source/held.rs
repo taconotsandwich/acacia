@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_core::playback::PlaybackHandle;
 
 use crate::pose::PoseBuffer;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 /// One sampler of a graph evaluation: a clip sampler by the state-blob offset
 /// of its cursor, a montage by its playback. Samplers of one clip hold poses
@@ -46,7 +46,7 @@ impl HeldPoses {
         self.montages.retain(|_, held| held.used);
     }
 
-    pub(super) fn store(&mut self, sampler: ClipSampler, skeleton: &Skeleton, pose: &PoseBuffer) {
+    pub(super) fn store(&mut self, sampler: ClipSampler, skeleton: &Skeleton3D, pose: &PoseBuffer) {
         self.bind(skeleton);
         let held = match sampler {
             ClipSampler::Cursor(offset) => self.cursors.entry(offset).or_default(),
@@ -58,7 +58,7 @@ impl HeldPoses {
 
     /// Writes the held pose into `pose`; false when this sampler holds none
     /// for the current layout.
-    pub(super) fn restore(&mut self, sampler: ClipSampler, skeleton: &Skeleton, pose: &mut PoseBuffer) -> bool {
+    pub(super) fn restore(&mut self, sampler: ClipSampler, skeleton: &Skeleton3D, pose: &mut PoseBuffer) -> bool {
         self.bind(skeleton);
         let held = match sampler {
             ClipSampler::Cursor(offset) => self.cursors.get_mut(&offset),
@@ -74,7 +74,7 @@ impl HeldPoses {
         }
     }
 
-    fn bind(&mut self, skeleton: &Skeleton) {
+    fn bind(&mut self, skeleton: &Skeleton3D) {
         let identity = std::ptr::from_ref(skeleton).addr();
         if identity != self.skeleton {
             self.skeleton = identity;

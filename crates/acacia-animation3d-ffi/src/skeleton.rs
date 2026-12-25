@@ -11,7 +11,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// Get the number of bones in the entity's skeleton.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_skeleton3d_bone_count(entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
+pub unsafe extern "C" fn acacia_skeleton3d_get_bone_index(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,

@@ -68,7 +68,7 @@ pub struct BoneLodLevel {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Skeleton {
+pub struct Skeleton3D {
     pub(crate) bone_names: Vec<String>,
     /// Parent index per bone. -1 indicates a root bone.
     pub(crate) parent_indices: Vec<i16>,
@@ -79,18 +79,18 @@ pub struct Skeleton {
     pub(crate) bone_lods: Vec<BoneLodLevel>,
 }
 
-impl acacia_core::Resource for Skeleton {}
-impl acacia_core::Asset for Skeleton {
+impl acacia_core::Resource for Skeleton3D {}
+impl acacia_core::Asset for Skeleton3D {
     const TYPE_NAME: &'static str = "acacia.animation3d.skeleton";
 }
 
-pub struct SkeletonLoader;
+pub struct Skeleton3DLoader;
 
-impl AssetLoader for SkeletonLoader {
-    type Asset = Skeleton;
+impl AssetLoader for Skeleton3DLoader {
+    type Asset = Skeleton3D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skeleton, AssetError> {
-        let skeleton: Skeleton =
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skeleton3D, AssetError> {
+        let skeleton: Skeleton3D =
             crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         skeleton
             .validate()
@@ -103,7 +103,7 @@ impl AssetLoader for SkeletonLoader {
     }
 }
 
-impl Skeleton {
+impl Skeleton3D {
     /// Create a new skeleton from the fundamental arrays.
     ///
     /// `bone_count` is derived from the length of `bone_names`.

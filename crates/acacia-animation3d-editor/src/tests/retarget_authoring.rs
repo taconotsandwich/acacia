@@ -27,7 +27,7 @@ fn document() -> RetargetMapDocument {
     .unwrap()
 }
 
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     acacia_animation3d::engine::skeleton_new(
         vec!["root".into()],
         vec![-1],

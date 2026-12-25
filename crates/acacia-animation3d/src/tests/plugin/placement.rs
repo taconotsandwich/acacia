@@ -131,7 +131,7 @@ fn a_node_that_leaves_its_socket_goes_back_under_its_local_transform() {
     let skeleton_entity = app.world.spawn();
     app.world.insert(
         node,
-        SocketAttachment {
+        SocketAttachment3D {
             skeleton_entity,
             bone_index: 0,
             local_offset: BoneTransform {
@@ -149,7 +149,7 @@ fn a_node_that_leaves_its_socket_goes_back_under_its_local_transform() {
         "a socket's node stays put"
     );
 
-    app.world.remove_component::<SocketAttachment>(node);
+    app.world.remove_component::<SocketAttachment3D>(node);
     app.update();
     assert_eq!((x(&app, node), x(&app, child)), (1.0, 11.0));
 }
@@ -181,7 +181,7 @@ fn the_pass_is_skipped_until_a_node_may_have_moved() {
         ("a node that has a socket", &|app| {
             app.world.insert(
                 child,
-                SocketAttachment {
+                SocketAttachment3D {
                     skeleton_entity,
                     bone_index: 0,
                     local_offset: BoneTransform {
@@ -193,7 +193,7 @@ fn the_pass_is_skipped_until_a_node_may_have_moved() {
             );
         }),
         ("a node that lost its socket", &|app| {
-            app.world.remove_component::<SocketAttachment>(child);
+            app.world.remove_component::<SocketAttachment3D>(child);
         }),
         ("a node that lost its parent", &|app| app.world.remove_parent(child)),
         ("a node with a parent", &|app| app.world.set_parent(child, parent)),

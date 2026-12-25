@@ -19,7 +19,7 @@ fn test_graph_node_sample_clip() {
 
 #[test]
 fn test_compiled_graph_default() {
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: ParameterLayout::default(),
@@ -41,7 +41,7 @@ fn a_graph_names_a_parameter_only_with_the_kind_it_declares() {
     parameter_layout.int_names.insert("combo".into(), 0);
     parameter_layout.trigger_names.insert("jump".into(), 0);
     parameter_layout.vec3_names.insert("aim".into(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout,

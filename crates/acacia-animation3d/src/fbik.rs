@@ -8,7 +8,7 @@ use glam::{Mat4, Quat, Vec3};
 use crate::graph::node::{AnimationAxisLimit, FullBodyIKConfig, FullBodyIKRootBehavior};
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseBuffer;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 // ---------------------------------------------------------------------------
 // Public solver entry point
@@ -19,7 +19,7 @@ use crate::skeleton::{BoneTransform, Skeleton};
 /// Modifies the pose in-place to satisfy multiple effector targets simultaneously.
 /// Uses iterative constraint projection.
 pub fn solve_full_body_ik(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &mut PoseBuffer,
     config: &FullBodyIKConfig,
     params: &AnimationParameters,
@@ -226,7 +226,7 @@ fn rotation_from_model_mat4(m: &Mat4) -> Quat {
 }
 
 /// Forward kinematic pass: compute model-space Mat4 for all bones.
-fn compute_model_space(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
+fn compute_model_space(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Mat4> {
     let bone_count = skeleton.bone_count as usize;
     let mut model = vec![Mat4::IDENTITY; bone_count];
 
@@ -319,7 +319,7 @@ fn clamp_axis(angle: f32, limit: &AnimationAxisLimit) -> f32 {
 /// Pre-pull root: compute weighted average displacement from all effectors
 /// and translate the root bone by that average.
 fn pre_pull_root(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     model_space: &mut [Mat4],
     config: &FullBodyIKConfig,
     params: &AnimationParameters,
@@ -356,7 +356,7 @@ fn pre_pull_root(
 /// nearest fork (or chain_depth ancestors), and pre-rotate each chain rigidly
 /// toward its target for faster convergence.
 fn pull_chains(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     model_space: &mut [Mat4],
     config: &FullBodyIKConfig,
     params: &AnimationParameters,
@@ -422,7 +422,7 @@ fn pull_chains(
 }
 
 /// Check if bone `child` is a descendant of bone `ancestor` in the skeleton hierarchy.
-fn is_descendant_of(skeleton: &Skeleton, child: usize, ancestor: usize) -> bool {
+fn is_descendant_of(skeleton: &Skeleton3D, child: usize, ancestor: usize) -> bool {
     let mut current = child;
     loop {
         let parent_idx = skeleton.parent_indices[current];
@@ -444,7 +444,7 @@ fn is_descendant_of(skeleton: &Skeleton, child: usize, ancestor: usize) -> bool 
 /// Propagate a displacement up the chain from a moved bone toward ancestors.
 /// Each ancestor rotates to point toward the updated child position.
 fn propagate_up_chain(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     model_space: &mut [Mat4],
     start_bone: u16,
     chain_depth: u16,

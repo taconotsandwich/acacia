@@ -14,7 +14,7 @@ use glam::Vec3;
 use crate::engine;
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::graph::parameter::{
     AnimationBool, AnimationFloat, AnimationInt, AnimationParameters, AnimationTrigger, AnimationVector3,
     ParameterLayout,
@@ -22,8 +22,8 @@ use crate::graph::parameter::{
 use crate::lod_mode::AnimationLodMode;
 use crate::montage::MontageInstance;
 use crate::root_motion::RootMotionMode;
-use crate::skeleton::{BoneTransform, Skeleton};
-use crate::skinning::Skin;
+use crate::skeleton::{BoneTransform, Skeleton3D};
+use crate::skinning::Skin3D;
 use crate::tags::ActiveTagTracker;
 use crate::update_mode::AnimationUpdateMode;
 
@@ -56,7 +56,7 @@ pub enum GraphInstanceError {
 // SkeletonRef
 // ---------------------------------------------------------------------------
 
-/// References a shared [`Skeleton`] asset for this entity.
+/// References a shared [`Skeleton3D`] asset for this entity.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.SkeletonRef",
@@ -66,10 +66,10 @@ pub enum GraphInstanceError {
 )]
 pub struct SkeletonRef {
     #[node_component(rename = "Skeleton")]
-    pub skeleton: Handle<Skeleton>,
+    pub skeleton: Handle<Skeleton3D>,
 }
 
-/// References a shared [`Skin`] asset for the mesh on this entity.
+/// References a shared [`Skin3D`] asset for the mesh on this entity.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.animation.SkinRef",
@@ -79,7 +79,7 @@ pub struct SkeletonRef {
 )]
 pub struct SkinRef {
     #[node_component(rename = "Skin")]
-    pub skin: Handle<Skin>,
+    pub skin: Handle<Skin3D>,
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +197,7 @@ pub struct Animator3D {
     #[node_component(skip, default = Vec::new())]
     parameter_overrides: Vec<OverriddenParameter>,
     #[node_component(skip, default = None)]
-    last_synced_graph: Option<Arc<AnimationGraph>>,
+    last_synced_graph: Option<Arc<AnimationGraph3D>>,
     #[node_component(skip, default = 0)]
     pub(crate) restore_revision: u64,
     #[node_component(skip, default = 0)]
@@ -227,7 +227,7 @@ impl Animator3D {
         }
     }
 
-    pub(crate) fn from_graph_handle(graph: Handle<AnimationGraph>) -> Self {
+    pub(crate) fn from_graph_handle(graph: Handle<AnimationGraph3D>) -> Self {
         let Some(compiled) = graph.get() else {
             return Self {
                 graph_instance: GraphInstance::from_handle(graph, 0),
@@ -280,7 +280,7 @@ impl Animator3D {
             && asset_can_arrive(&self.graph_instance.graph, server)
     }
 
-    pub(crate) fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
+    pub(crate) fn set_graph_handle(&mut self, graph: Handle<AnimationGraph3D>) {
         if self.graph_instance.graph_id() != graph.id() {
             self.lose_play_channels();
             self.last_synced_graph = None;
@@ -289,7 +289,7 @@ impl Animator3D {
     }
 
     /// Whether [`Self::sync_to_graph`] would leave this animator as it is.
-    pub(crate) fn is_synced_to(&self, graph: &Arc<AnimationGraph>) -> bool {
+    pub(crate) fn is_synced_to(&self, graph: &Arc<AnimationGraph3D>) -> bool {
         self.last_synced_graph
             .as_ref()
             .is_some_and(|synced| Arc::ptr_eq(synced, graph))
@@ -299,7 +299,7 @@ impl Animator3D {
 
     /// Synchronize state storage and parameters with the loaded graph, carrying
     /// equivalent node state across reloads of the same graph asset.
-    pub(crate) fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
+    pub(crate) fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph3D>) {
         if let Some(previous) = self.last_synced_graph.take()
             && !Arc::ptr_eq(&previous, graph)
         {
@@ -393,7 +393,7 @@ impl Animator3D {
 
     /// The animation graph this animator runs, or a nil reference when it
     /// has none bound.
-    pub fn graph_instance(&self) -> AssetRef<AnimationGraph> {
+    pub fn graph_instance(&self) -> AssetRef<AnimationGraph3D> {
         AssetRef::new(self.graph_instance.graph_id())
     }
 
@@ -589,13 +589,13 @@ pub(crate) fn asset_can_arrive<T: acacia_core::Asset>(handle: &Handle<T>, server
 }
 
 // ---------------------------------------------------------------------------
-// SocketAttachment
+// SocketAttachment3D
 // ---------------------------------------------------------------------------
 
 /// Attaches an entity to a specific bone on a skeleton entity, applying a
 /// local offset relative to the bone's world transform.
 #[derive(Debug, Clone, Component)]
-pub struct SocketAttachment {
+pub struct SocketAttachment3D {
     #[entities]
     pub skeleton_entity: Entity,
     pub bone_index: u16,

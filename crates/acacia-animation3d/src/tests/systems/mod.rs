@@ -11,20 +11,20 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use acacia_render3d::{MeshFilter, MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip, LoopMode};
-use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D};
+use crate::clip::{AnimationClip3D, LoopMode};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment3D, TransformAnimationTarget3D};
 use crate::graph::eval::SampledClipRange;
-use crate::graph::node::AnimationGraph;
+use crate::graph::node::AnimationGraph3D;
 use crate::graph::parameter::{AnimationFloat, AnimationInt, AnimationTrigger};
-use crate::montage::Montage;
+use crate::montage::Montage3D;
 #[cfg(feature = "runtime-render")]
 use crate::morph::ScriptedMorphWeights;
 use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights};
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 #[cfg(feature = "runtime-render")]
-use crate::skinning::Skin;
+use crate::skinning::Skin3D;
 use crate::skinning::SkinningData;
 use crate::socket::SocketAttachmentCache;
 

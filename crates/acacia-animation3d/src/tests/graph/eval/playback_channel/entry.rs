@@ -46,7 +46,7 @@ const RUN_CHANNEL: u32 = 3;
 
 /// `idle` shows the rest pose; `run` shows a four-second loop at twice its
 /// speed.
-fn idle_and_run() -> (Player, AssetId, AnimationGraph) {
+fn idle_and_run() -> (Player, AssetId, AnimationGraph3D) {
     let mut server = clip_server();
     let run = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 2.0);
     let parameters = vec![AnimationParameterDescriptor::float(

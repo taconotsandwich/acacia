@@ -1,7 +1,7 @@
 use super::*;
 use glam::{Mat4, Quat, Vec3};
 
-fn make_test_skeleton() -> Skeleton {
+fn make_test_skeleton() -> Skeleton3D {
     let rest_pose = vec![
         BoneTransform {
             translation: Vec3::new(0.0, 1.0, 0.0),
@@ -19,7 +19,7 @@ fn make_test_skeleton() -> Skeleton {
             scale: Vec3::splat(0.9),
         },
     ];
-    Skeleton::new(
+    Skeleton3D::new(
         vec!["Root".into(), "Spine".into(), "Head".into()],
         vec![-1, 0, 1],
         rest_pose,

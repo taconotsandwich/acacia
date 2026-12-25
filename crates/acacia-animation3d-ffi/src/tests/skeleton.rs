@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::{BoneTransform, Skeleton, components::SkeletonRef};
+use acacia_animation3d::{BoneTransform, Skeleton3D, components::SkeletonRef};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -30,7 +30,7 @@ fn loaded_skeleton_distinguishes_root_from_a_missing_bone() {
             assert_eq!(
                 // SAFETY: `name` is live UTF-8 of the given length and `index` a live local.
                 unsafe {
-                    acacia_skeleton_get_bone_index(
+                    acacia_skeleton3d_get_bone_index(
                         entity.into(),
                         name.as_ptr(),
                         name.len() as i32,
@@ -54,12 +54,12 @@ fn unavailable_skeleton_is_an_error_not_a_missing_bone() {
     let lookup = |world: &mut World, index: &mut i32| {
         // SAFETY: the name is a 4-byte literal and `index` a live local.
         enter_world(world, |_| unsafe {
-            acacia_skeleton_get_bone_index(entity.into(), b"root".as_ptr(), 4, Out::from(index))
+            acacia_skeleton3d_get_bone_index(entity.into(), b"root".as_ptr(), 4, Out::from(index))
         })
         .expect("no world is bound")
     };
     assert_ne!(lookup(&mut world, &mut index), StatusCode::Ok);
-    let skeleton = Handle::<Skeleton>::new(AssetId::new());
+    let skeleton = Handle::<Skeleton3D>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&skeleton);
     world.insert(entity, SkeletonRef { skeleton });
     assert_eq!(lookup(&mut world, &mut index), StatusCode::InvalidArgument);

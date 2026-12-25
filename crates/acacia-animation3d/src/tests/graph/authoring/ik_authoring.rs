@@ -11,7 +11,7 @@ use crate::graph::authoring::{
     AnimationGraphDescriptorKeys as Keys, IKEdit, IKEditError, IKRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton,
     ik_solve, is_ik_node,
 };
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 use super::builders::*;
 use super::nodes_basic::asset;
@@ -21,13 +21,13 @@ const MID: usize = 1;
 const TIP: usize = 2;
 
 /// root -> mid -> tip straight up, one unit each, and `side` beside `mid`.
-fn skeleton() -> Skeleton {
+fn skeleton() -> Skeleton3D {
     let bone = |y: f32| BoneTransform {
         translation: Vec3::new(0.0, y, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    Skeleton::new(
+    Skeleton3D::new(
         vec!["root".into(), "mid".into(), "tip".into(), "side".into()],
         vec![-1, 0, 1, 0],
         vec![bone(0.0), bone(1.0), bone(1.0), bone(0.5)],
@@ -35,7 +35,7 @@ fn skeleton() -> Skeleton {
     )
 }
 
-fn model_position(skeleton: &Skeleton, pose: &[BoneTransform], bone: usize) -> Vec3 {
+fn model_position(skeleton: &Skeleton3D, pose: &[BoneTransform], bone: usize) -> Vec3 {
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.len());
     for (index, transform) in pose.iter().enumerate() {
         let parent = skeleton.parent_indices[index];

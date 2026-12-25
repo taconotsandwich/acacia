@@ -1,8 +1,8 @@
-/// Build a loaded `Skin` handle so `sync_skinned_mesh_renderers` sees an asset.
-fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin> {
+/// Build a loaded `Skin3D` handle so `sync_skinned_mesh_renderers` sees an asset.
+fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin3D> {
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
-    assert!(acacia_loader::engine::handle_set_loaded(&handle, Skin {
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, Skin3D {
         skeleton_id,
         influences: acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::default()]).unwrap(),
         bind_correction,
@@ -10,7 +10,7 @@ fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin>
     handle
 }
 
-fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
+fn sync_one_skin(skin: Handle<Skin3D>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");

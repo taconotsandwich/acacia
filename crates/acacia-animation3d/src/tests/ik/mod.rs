@@ -1,12 +1,12 @@
 use super::*;
 use crate::pose::PoseBuffer;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 mod soft_reach;
 
 /// Build a chain of `bones` joints along the Y axis, one unit apart, with
 /// bone 0 at the origin.
-fn make_chain_skeleton(bones: usize) -> (Skeleton, PoseBuffer) {
+fn make_chain_skeleton(bones: usize) -> (Skeleton3D, PoseBuffer) {
     let rest: Vec<BoneTransform> = (0..bones)
         .map(|bone| BoneTransform {
             translation: if bone == 0 { Vec3::ZERO } else { Vec3::Y },
@@ -14,7 +14,7 @@ fn make_chain_skeleton(bones: usize) -> (Skeleton, PoseBuffer) {
             scale: Vec3::ONE,
         })
         .collect();
-    let skel = Skeleton::new(
+    let skel = Skeleton3D::new(
         (0..bones).map(|bone| format!("Bone{bone}")).collect(),
         (0..bones as i16).map(|bone| bone - 1).collect(),
         rest.clone(),
@@ -101,7 +101,7 @@ fn test_fabrik_converges() {
     assert!(error < 0.1, "FABRIK should converge near target, got error = {error}");
 }
 
-type ChainSolver = fn(&Skeleton, &mut PoseBuffer, &[u16], Vec3, Option<Vec3>, u8, f32, f32);
+type ChainSolver = fn(&Skeleton3D, &mut PoseBuffer, &[u16], Vec3, Option<Vec3>, u8, f32, f32);
 
 const CHAIN: [u16; 4] = [0, 1, 2, 3];
 const TOLERANCE: f32 = 0.001;
@@ -199,14 +199,14 @@ fn chain_pole_turns_interior_joints_to_its_side_and_keeps_the_end() {
 /// rest of the chain off the axis.
 const SKIPPING_CHAIN: [u16; 4] = [0, 1, 3, 4];
 
-fn make_skipping_chain_skeleton() -> (Skeleton, PoseBuffer) {
+fn make_skipping_chain_skeleton() -> (Skeleton3D, PoseBuffer) {
     let (skel, mut pose) = make_chain_skeleton(5);
     pose.transforms[2].rotation = Quat::from_rotation_z(0.5);
     (skel, pose)
 }
 
 /// Distances between consecutive joints of `chain`.
-fn link_lengths(skel: &Skeleton, pose: &PoseBuffer, chain: &[u16]) -> Vec<f32> {
+fn link_lengths(skel: &Skeleton3D, pose: &PoseBuffer, chain: &[u16]) -> Vec<f32> {
     let model = compute_model_transforms(skel, pose);
     chain
         .windows(2)

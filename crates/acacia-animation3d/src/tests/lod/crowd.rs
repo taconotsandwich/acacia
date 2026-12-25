@@ -9,7 +9,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
     let graph_handle = acacia_loader::Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&graph_handle);
     assert!(acacia_loader::engine::handle_set_loaded(&graph_handle, graph.clone()));
-    let skeleton_handle = server.get_handle::<Skeleton>(graph.skeleton_id).unwrap();
+    let skeleton_handle = server.get_handle::<Skeleton3D>(graph.skeleton_id).unwrap();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_resource(server);

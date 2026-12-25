@@ -226,7 +226,7 @@ fn the_skin_type_name_is_the_skin_assets() {
 
     assert_eq!(
         crate::build::stale_outputs::SKIN_TYPE_NAME,
-        acacia_animation3d::Skin::TYPE_NAME
+        acacia_animation3d::Skin3D::TYPE_NAME
     );
 }
 
@@ -270,7 +270,7 @@ fn a_skin_baked_with_four_joints_a_vertex_is_imported_again_from_source() {
     let (digest, bytes) = published_output_by_id(project.path(), &target, skin);
     assert_ne!(digest, stale);
     let fresh =
-        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin>(&bytes).expect("the fresh skin decodes");
+        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin3D>(&bytes).expect("the fresh skin decodes");
     assert!(acacia_animation3d::engine::skin_influences(&fresh).vertex_count() > 0);
     service.shutdown().unwrap();
 }

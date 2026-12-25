@@ -22,7 +22,7 @@ fn flat_world() -> PhysicsWorld3D {
     world(Some(STANDING.y), Some(STANDING.y))
 }
 
-fn context<'a>(skeleton: &'a Skeleton, world: &'a PhysicsWorld3D, delta_time: f32) -> EvalContext<'a> {
+fn context<'a>(skeleton: &'a Skeleton3D, world: &'a PhysicsWorld3D, delta_time: f32) -> EvalContext<'a> {
     EvalContext {
         delta_time,
         physics_world: Some(world),
@@ -32,7 +32,7 @@ fn context<'a>(skeleton: &'a Skeleton, world: &'a PhysicsWorld3D, delta_time: f3
 }
 
 /// `context` for the character scaled uniformly by `scale` about its root.
-fn scaled_context<'a>(skeleton: &'a Skeleton, world: &'a PhysicsWorld3D, scale: f32) -> EvalContext<'a> {
+fn scaled_context<'a>(skeleton: &'a Skeleton3D, world: &'a PhysicsWorld3D, scale: f32) -> EvalContext<'a> {
     EvalContext {
         entity_global: Some(Mat4::from_scale_rotation_translation(
             Vec3::splat(scale),
@@ -57,7 +57,7 @@ fn run(frames: usize, input: &[BoneTransform], state: &mut [u8], ctx: &EvalConte
 
 /// The rest pose with each leg raised whole by its lift, which to the node is a
 /// swing: the foot that far above the flat ground the animation assumes.
-fn lifted(skeleton: &Skeleton, left: f32, right: f32) -> Vec<BoneTransform> {
+fn lifted(skeleton: &Skeleton3D, left: f32, right: f32) -> Vec<BoneTransform> {
     let mut pose = skeleton.rest_pose.clone();
     pose[2].translation.y += left;
     pose[5].translation.y += right;
@@ -68,7 +68,7 @@ fn hip_offset(state: &[u8]) -> f32 {
     read_f32(state, OFFSET)
 }
 
-fn model_position(skeleton: &Skeleton, pose: &[BoneTransform], bone: u16) -> Vec3 {
+fn model_position(skeleton: &Skeleton3D, pose: &[BoneTransform], bone: u16) -> Vec3 {
     compute_model_space_bone(skeleton, pose, bone).w_axis.truncate()
 }
 

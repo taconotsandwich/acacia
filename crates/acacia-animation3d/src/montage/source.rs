@@ -18,13 +18,13 @@ pub struct MontageSource {
 impl MontageSource {
     pub fn new(montage: MontageDescriptor) -> Self {
         Self {
-            type_name: Montage::TYPE_NAME.into(),
+            type_name: Montage3D::TYPE_NAME.into(),
             montage,
         }
     }
 
     pub fn validate_header(&self) -> Result<(), InvalidMontage> {
-        if self.type_name != Montage::TYPE_NAME {
+        if self.type_name != Montage3D::TYPE_NAME {
             return Err(invalid("the authored source has the wrong asset type"));
         }
         Ok(())
@@ -112,7 +112,7 @@ impl MontageDescriptor {
     pub fn compile(
         &self,
         clip_duration: impl Fn(&AnimationClipSource) -> Option<f32>,
-    ) -> Result<Montage, InvalidMontage> {
+    ) -> Result<Montage3D, InvalidMontage> {
         self.validate()?;
         for section in &self.sections {
             let Some(duration) = clip_duration(&section.clip) else {
@@ -128,7 +128,7 @@ impl MontageDescriptor {
                 )));
             }
         }
-        Ok(Montage {
+        Ok(Montage3D {
             slot: self.slot.clone(),
             sections: self.sections.iter().map(MontageSectionDescriptor::compile).collect(),
             duration: self.sections.iter().map(|s| s.clip_end - s.clip_start).sum(),

@@ -7,7 +7,7 @@ use acacia_node::{NodeComponent, NodeComponentDescriptor};
 
 use crate::graph::parameter::ParameterLayout;
 use crate::lod_mode::AnimationLodMode;
-use crate::montage::{BlendParams, Montage};
+use crate::montage::{BlendParams, Montage3D};
 use crate::root_motion::RootMotionMode;
 
 const ANIMATOR_KEYS: [&str; 6] = ["Graph", "Speed", "LodMode", "LodLevel", "UpdateMode", "Clock"];
@@ -63,12 +63,12 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
     assert!(!animator.is_tag_active("unused"));
 }
 
-fn empty_montage() -> Montage {
+fn empty_montage() -> Montage3D {
     let blend = BlendParams {
         duration: 0.0,
         curve: Ease::Linear,
     };
-    Montage {
+    Montage3D {
         slot: "Test".to_string(),
         sections: Vec::new(),
         duration: 0.0,

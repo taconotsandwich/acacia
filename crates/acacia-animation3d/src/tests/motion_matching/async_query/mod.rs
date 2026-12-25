@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use glam::Mat4;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -22,7 +22,7 @@ fn test_config() -> MotionMatchConfig {
 
 /// Two frames of one clip, each a single trajectory sample (position, facing).
 fn test_database(clip_id: AssetId) -> MotionDatabase {
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],

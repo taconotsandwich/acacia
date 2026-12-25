@@ -11,7 +11,7 @@ impl RetargetMap {
     /// with [`Self::bind_validated`] for as long as these assets stay loaded.
     pub(crate) fn project_lod(
         &self,
-        source: &Skeleton,
+        source: &Skeleton3D,
         target: &SkeletonLod,
     ) -> Result<(SkeletonLod, Self), RetargetError> {
         self.validate_skeletons(source, target.source())?;

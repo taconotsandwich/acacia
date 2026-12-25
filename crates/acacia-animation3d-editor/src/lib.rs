@@ -47,7 +47,7 @@ mod shell;
 mod world_view;
 
 #[cfg(all(feature = "graph", feature = "shell"))]
-pub use animation::AnimationGraph;
+pub use animation::AnimationGraph3D;
 #[cfg(all(feature = "graph", feature = "shell"))]
 pub use animation_inspector::model::{
     AnimationInspection, AnimationInspectorError, AnimationRow, EntrySelection, PreviewState,

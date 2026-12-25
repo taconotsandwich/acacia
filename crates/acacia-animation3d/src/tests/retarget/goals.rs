@@ -1,6 +1,6 @@
 use super::chains::{chain_descriptor, joint, keys, model_rotations, retarget, same_rotation};
 use super::*;
-use crate::clip::{AnimationClip, BoneTrack};
+use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::retarget::RetargetGoalSpace::{ChainRoot, Model};
@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// `root`, `tail` below it, then joints `c0..` with `c0` at `hip` and each
 /// next one `segments` further up +Y. Joint `c{k}` is bone `k + 2`, so a LOD
 /// that culls the tail shifts every joint's index.
-fn limb(hip: Vec3, segments: &[f32]) -> Skeleton {
+fn limb(hip: Vec3, segments: &[f32]) -> Skeleton3D {
     let count = segments.len() + 3;
     let names = ["root".to_string(), "tail".to_string()]
         .into_iter()
@@ -26,7 +26,7 @@ fn limb(hip: Vec3, segments: &[f32]) -> Skeleton {
             ..BoneTransform::IDENTITY
         })
         .collect();
-    Skeleton::new(names, parents, rest, vec![Mat4::IDENTITY; count])
+    Skeleton3D::new(names, parents, rest, vec![Mat4::IDENTITY; count])
 }
 
 /// The three source joints onto target joints `c0..=c{tip}`.
@@ -41,7 +41,7 @@ fn goal(space: RetargetGoalSpace, weight: f32) -> Option<RetargetGoal> {
 }
 
 /// The rest pose with joint `c{k}` turned by `angle` about +Z for each pair.
-fn bent(skeleton: &Skeleton, bends: &[(usize, f32)]) -> PoseBuffer {
+fn bent(skeleton: &Skeleton3D, bends: &[(usize, f32)]) -> PoseBuffer {
     let mut pose = PoseBuffer::from_rest_pose(skeleton);
     for &(joint, angle) in bends {
         pose.transforms[joint + 2].rotation = Quat::from_rotation_z(angle);
@@ -52,8 +52,8 @@ fn bent(skeleton: &Skeleton, bends: &[(usize, f32)]) -> PoseBuffer {
 /// Compiles `descriptor` and retargets `pose` with it into a valid pose.
 fn retarget_with(
     descriptor: &RetargetMapDescriptor,
-    source: &Skeleton,
-    target: &Skeleton,
+    source: &Skeleton3D,
+    target: &Skeleton3D,
     pose: &PoseBuffer,
 ) -> PoseBuffer {
     let map = descriptor.compile(source, target).unwrap();
@@ -67,7 +67,7 @@ fn retarget_with(
     output
 }
 
-fn positions(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Vec3> {
+fn positions(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Vec3> {
     let mut models: Vec<Mat4> = Vec::with_capacity(pose.transforms.len());
     for (transform, &parent) in pose.transforms.iter().zip(&skeleton.parent_indices) {
         let parent = usize::try_from(parent).map_or(Mat4::IDENTITY, |parent| models[parent]);
@@ -100,8 +100,13 @@ fn bits(pose: &PoseBuffer) -> Vec<u32> {
 
 /// Samples a clip that bends every source bone through `map` at three times,
 /// in full and on the target LOD that requires bone `required`.
-fn sampled(map: &RetargetMap, source: &Skeleton, target: &Skeleton, required: u16) -> Vec<(PoseBuffer, PoseBuffer)> {
-    let mut clip = AnimationClip::new(map.source_skeleton(), 1.0, 30.0);
+fn sampled(
+    map: &RetargetMap,
+    source: &Skeleton3D,
+    target: &Skeleton3D,
+    required: u16,
+) -> Vec<(PoseBuffer, PoseBuffer)> {
+    let mut clip = AnimationClip3D::new(map.source_skeleton(), 1.0, 30.0);
     for bone in 0..source.bone_count {
         let translation = source.rest_pose[bone as usize].translation;
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
@@ -147,7 +152,7 @@ fn goals_bring_the_chain_tip_where_copied_rotations_miss() {
         translation_scale: 2.0,
         ..leg(tip, goal)
     };
-    let solved = |descriptor: RetargetMapDescriptor, target: &Skeleton| {
+    let solved = |descriptor: RetargetMapDescriptor, target: &Skeleton3D| {
         positions(target, &retarget_with(&descriptor, &source, target, &pose))
     };
 

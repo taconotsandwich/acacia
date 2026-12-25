@@ -1,6 +1,6 @@
 use super::*;
 use crate::graph::parameter::AnimationFloat;
-use crate::montage::{BlendParams, Montage, MontageSection};
+use crate::montage::{BlendParams, Montage3D, MontageSection};
 use acacia_curve::Ease;
 
 #[derive(Debug, Clone, Copy)]
@@ -81,12 +81,12 @@ enum Input {
     Montage,
 }
 
-fn montage(ids: SceneIds) -> Montage {
+fn montage(ids: SceneIds) -> Montage3D {
     let instant = BlendParams {
         duration: 0.0,
         curve: Ease::Linear,
     };
-    Montage {
+    Montage3D {
         slot: "upper".into(),
         sections: vec![MontageSection {
             name: "only".into(),
@@ -251,7 +251,7 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
     let clip = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip>(ids.clip)
+        .get_handle::<AnimationClip3D>(ids.clip)
         .unwrap();
     let mut jumped = clip.get().unwrap().as_ref().clone();
     jumped.tracks.resident_mut().unwrap().bones[0].translations = Curve::new(

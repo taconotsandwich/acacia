@@ -3,12 +3,12 @@ use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 
 use crate::montage_authoring::{
-    AnimationClipSource, BlendParams, Montage, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
+    AnimationClipSource, BlendParams, Montage3D, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
     MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase, MontagePreviewAction,
     MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult, PlaybackStop,
     SlotReplacement,
 };
-use crate::retarget_authoring::{AnimationClip, Skeleton};
+use crate::retarget_authoring::{AnimationClip3D, Skeleton3D};
 
 use super::*;
 use crate::retarget_authoring::RetargetEditorSnapshot;
@@ -49,8 +49,8 @@ impl Project {
         };
         Self {
             _temp: temp,
-            skeleton: artifact(Skeleton::TYPE_NAME),
-            clip: artifact(AnimationClip::TYPE_NAME),
+            skeleton: artifact(Skeleton3D::TYPE_NAME),
+            clip: artifact(AnimationClip3D::TYPE_NAME),
             session,
             project_dir,
         }
@@ -118,7 +118,7 @@ impl Project {
         assert!(applied.is_success(), "{applied:?}");
     }
 
-    fn imported(&self, id: AssetId) -> Montage {
+    fn imported(&self, id: AssetId) -> Montage3D {
         let store = ProjectImportStore::open(&self.project_dir).unwrap();
         let service = self.session.project_import_service().unwrap();
         let bytes = store.read_output(service.target(), id).unwrap().unwrap();
@@ -315,7 +315,7 @@ fn a_section_retargeted_by_a_map_previews_on_the_rig_the_map_targets() {
     let other = other
         .artifacts
         .iter()
-        .find(|artifact| artifact.type_name == Skeleton::TYPE_NAME)
+        .find(|artifact| artifact.type_name == Skeleton3D::TYPE_NAME)
         .unwrap()
         .asset_id;
     let map = project.session.create_retarget_map("Walk", project.skeleton, other);

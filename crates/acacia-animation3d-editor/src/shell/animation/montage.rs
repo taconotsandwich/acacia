@@ -2,7 +2,7 @@ use acacia_curve::Ease;
 
 use crate::{
     montage_authoring::{
-        Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor, PlaybackStop,
+        Montage3D, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor, PlaybackStop,
         SlotReplacement,
     },
     presentation::montage::{preview_status, stamp},
@@ -38,7 +38,7 @@ impl MontagePanel {
     ) {
         let view = snapshot.extensions.get::<MontageEditorSnapshot>();
         self.fields.set_stamp(view.map(stamp).unwrap_or_default());
-        let selected = is_editable_acaciadata_selected::<Montage>(snapshot);
+        let selected = is_editable_acaciadata_selected::<Montage3D>(snapshot);
         for (key, value) in [
             ("montage-open", view.is_some()),
             ("montage-closed", view.is_none()),

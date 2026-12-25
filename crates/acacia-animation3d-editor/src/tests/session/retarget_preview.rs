@@ -1,8 +1,8 @@
 use acacia_core::{Asset, AssetId};
 
 use crate::retarget_authoring::{
-    AnimationClip, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDescriptor, RetargetMapDocument,
-    RetargetMapEdit, Skeleton, UnmappedBonePolicy,
+    AnimationClip3D, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDescriptor, RetargetMapDocument,
+    RetargetMapEdit, Skeleton3D, UnmappedBonePolicy,
 };
 
 use super::*;
@@ -43,9 +43,9 @@ impl MapProject {
         };
         Self {
             _temp: temp,
-            source: id_of(&source, Skeleton::TYPE_NAME),
-            target: id_of(&target, Skeleton::TYPE_NAME),
-            clip: id_of(&source, AnimationClip::TYPE_NAME),
+            source: id_of(&source, Skeleton3D::TYPE_NAME),
+            target: id_of(&target, Skeleton3D::TYPE_NAME),
+            clip: id_of(&source, AnimationClip3D::TYPE_NAME),
             session,
         }
     }

@@ -13,19 +13,19 @@ fn app() -> App {
     app
 }
 
-fn controller(app: &mut App, skeleton: Handle<Skeleton>) -> Entity {
+fn controller(app: &mut App, skeleton: Handle<Skeleton3D>) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });
     entity
 }
 
-fn loading() -> Handle<Skeleton> {
+fn loading() -> Handle<Skeleton3D> {
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     handle
 }
 
-fn is_missing(result: Result<Option<Arc<Skeleton>>, RagdollError>) -> bool {
+fn is_missing(result: Result<Option<Arc<Skeleton3D>>, RagdollError>) -> bool {
     matches!(result, Err(RagdollError::Transform(message)) if message == "missing controller skeleton")
 }
 
@@ -37,7 +37,7 @@ fn a_skeleton_still_loading_holds_the_plan_back_without_a_fault() {
 
     assert!(matches!(controller_skeleton(&app.world, entity), Ok(None)));
 
-    let skeleton = Skeleton::new(
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],

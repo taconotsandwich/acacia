@@ -13,7 +13,7 @@ use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
 /// Replace the scene's animator with one playing `graph`, loaded as the
 /// scene's graph asset.
-fn play(app: &mut App, entity: Entity, ids: SceneIds, graph: AnimationGraph) {
+fn play(app: &mut App, entity: Entity, ids: SceneIds, graph: AnimationGraph3D) {
     let mut animator = Animator3D::from_graph_handle(loaded_as(ids.graph, graph));
     animator.root_motion_mode = RootMotionMode::Transform;
     app.world.insert(entity, animator);
@@ -49,7 +49,7 @@ fn blend_scene() -> (App, Entity, SceneIds, AssetId) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let other = AssetId::new();
     let mut server = app.world.resource_mut::<AssetServer>();
-    let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
+    let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     crate::test_assets::load(&mut server, other, source.get().unwrap().as_ref());
     let parameter_layout = ParameterLayout {
         float_names: HashMap::from([("mix".into(), 0), ("speed".into(), 1)]),
@@ -57,7 +57,7 @@ fn blend_scene() -> (App, Entity, SceneIds, AssetId) {
         float_defaults: vec![0.25, 2.0],
         ..ParameterLayout::default()
     };
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![
             GraphNode::SampleClip {
@@ -283,7 +283,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
     let mut server = app.world.resource_mut::<AssetServer>();
-    let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
+    let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let mut clip = source.get().unwrap().as_ref().clone();
     clip.tags = vec![AnimationTag {
         name: "late".into(),

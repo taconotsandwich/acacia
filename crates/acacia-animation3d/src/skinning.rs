@@ -6,7 +6,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Mat4, Quat};
 use serde::{Deserialize, Serialize};
 
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 /// Per-vertex bone influences for one skinned mesh, plus that mesh's bind pose
 /// relative to the skeleton's.
@@ -18,23 +18,23 @@ use crate::skeleton::{BoneTransform, Skeleton};
 /// when the mesh binds exactly like the skeleton, which is every single-skin
 /// model.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Skin {
+pub struct Skin3D {
     pub(crate) skeleton_id: AssetId,
     pub(crate) influences: SkinInfluences,
     pub(crate) bind_correction: Vec<Mat4>,
 }
 
-impl Resource for Skin {}
-impl Asset for Skin {
+impl Resource for Skin3D {}
+impl Asset for Skin3D {
     const TYPE_NAME: &'static str = "acacia.animation3d.skin";
 }
 
-pub struct SkinLoader;
+pub struct Skin3DLoader;
 
-impl AssetLoader for SkinLoader {
-    type Asset = Skin;
+impl AssetLoader for Skin3DLoader {
+    type Asset = Skin3D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skin, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skin3D, AssetError> {
         crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
     }
 
@@ -65,7 +65,7 @@ pub struct SkinningData {
 /// compute model-space transforms, then multiply by inverse bind matrices.
 ///
 /// Returns one Mat4 per bone: `model_space[i] * skeleton.inverse_bind_matrices[i]`
-pub fn compute_skinning_matrices(skeleton: &Skeleton, local_transforms: &[BoneTransform]) -> Vec<Mat4> {
+pub fn compute_skinning_matrices(skeleton: &Skeleton3D, local_transforms: &[BoneTransform]) -> Vec<Mat4> {
     let mut model_space = Vec::new();
     let mut output = Vec::new();
     compute_skinning_matrices_into(skeleton, local_transforms, &mut model_space, &mut output);
@@ -77,7 +77,7 @@ pub fn compute_skinning_matrices(skeleton: &Skeleton, local_transforms: &[BoneTr
 /// `model_space` is temporary hierarchy scratch and `output` receives the
 /// final skinning palette. Both vectors retain their allocations across calls.
 pub fn compute_skinning_matrices_into(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     local_transforms: &[BoneTransform],
     model_space: &mut Vec<Mat4>,
     output: &mut Vec<Mat4>,
@@ -94,7 +94,7 @@ pub fn compute_skinning_matrices_into(
 }
 
 pub(crate) fn compute_model_space_into(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     local_transforms: &[BoneTransform],
     model_space: &mut Vec<Mat4>,
 ) {
@@ -117,7 +117,7 @@ pub(crate) fn compute_model_space_into(
 
 /// Compute model-space transform for a single bone (for socket attachments).
 /// Walks up the parent chain from the given bone to root.
-pub fn compute_model_space_bone(skeleton: &Skeleton, local_transforms: &[BoneTransform], bone_index: u16) -> Mat4 {
+pub fn compute_model_space_bone(skeleton: &Skeleton3D, local_transforms: &[BoneTransform], bone_index: u16) -> Mat4 {
     // Collect the chain from bone to root.
     let mut chain = Vec::new();
     let mut current = bone_index as usize;
@@ -144,7 +144,7 @@ pub fn compute_model_space_bone(skeleton: &Skeleton, local_transforms: &[BoneTra
 /// A dual quaternion (real, dual) from a rotation Q and translation T:
 /// - real = Q
 /// - dual = 0.5 * Quat(tx, ty, tz, 0) * Q
-pub fn compute_skinning_dual_quats(skeleton: &Skeleton, local_transforms: &[BoneTransform]) -> Vec<(Quat, Quat)> {
+pub fn compute_skinning_dual_quats(skeleton: &Skeleton3D, local_transforms: &[BoneTransform]) -> Vec<(Quat, Quat)> {
     let skinning_matrices = compute_skinning_matrices(skeleton, local_transforms);
 
     skinning_matrices

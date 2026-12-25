@@ -1,4 +1,4 @@
-use super::Skeleton;
+use super::Skeleton3D;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SkeletonError {
@@ -8,7 +8,7 @@ pub enum SkeletonError {
     Parent { bone: usize, parent: i16 },
 }
 
-impl Skeleton {
+impl Skeleton3D {
     /// Validate the shared hierarchy contract before sampling, LOD or physics
     /// traverses parent indices. Roots use exactly -1; parents precede children.
     pub(crate) fn validate(&self) -> Result<(), SkeletonError> {

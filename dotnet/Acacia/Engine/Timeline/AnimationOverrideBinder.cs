@@ -6,7 +6,7 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Built-in binder for <see cref="TimelineAnimationOverrideClip"/>. While the clip is active,
-/// the named <c>AnimationGraph</c> float parameter is driven by the clip's curve; the binder
+/// the named <c>AnimationGraph3D</c> float parameter is driven by the clip's curve; the binder
 /// snapshots the pre-override value on enter and restores it on exit so the underlying graph's
 /// own parameter resumes once the timeline releases control.
 /// </summary>

@@ -9,7 +9,7 @@ use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::super::values::property;
 use super::form::{IKRow, IKRowKind, ik_rows};
 use super::ik_skeleton;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 /// One thing wrong with a node, at the row it belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +34,7 @@ impl Issues {
 
 /// Everything wrong with `node` in `document`. `skeleton` is the graph's loaded
 /// skeleton, without which only the rules that need no bones are checked.
-pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&Skeleton>) -> Vec<IKIssue> {
+pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&Skeleton3D>) -> Vec<IKIssue> {
     let mut issues = Issues { list: Vec::new() };
     if ik_skeleton(document).is_none() {
         issues.push(Keys::PROPERTY_SKELETON, "Choose the skeleton in this graph's settings.");
@@ -56,7 +56,7 @@ pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&S
     issues.list
 }
 
-fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Skeleton>, row: &IKRow) {
+fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Skeleton3D>, row: &IKRow) {
     match row.kind {
         IKRowKind::Bone => match row.value.parse::<usize>() {
             Err(_) => issues.push(&row.path, format!("{} needs a bone.", row.title)),
@@ -183,7 +183,7 @@ impl Form<'_> {
 }
 
 /// Whether `bone` hangs below `ancestor`.
-fn is_below(skeleton: &Skeleton, bone: usize, ancestor: usize) -> bool {
+fn is_below(skeleton: &Skeleton3D, bone: usize, ancestor: usize) -> bool {
     let mut current = bone;
     while let Some(&parent) = skeleton.parent_indices.get(current) {
         let Ok(parent) = usize::try_from(parent) else {
@@ -199,7 +199,7 @@ fn is_below(skeleton: &Skeleton, bone: usize, ancestor: usize) -> bool {
 
 /// Every solver keeps a chain's lengths by rotating each bone about its parent,
 /// which only holds for bones ordered down one branch of the skeleton.
-fn descends(issues: &mut Issues, skeleton: Option<&Skeleton>, path: &str, label: &str, bones: &[usize]) {
+fn descends(issues: &mut Issues, skeleton: Option<&Skeleton3D>, path: &str, label: &str, bones: &[usize]) {
     for (index, bone) in bones.iter().enumerate() {
         if bones[..index].contains(bone) {
             issues.push(path, format!("{label} names bone {bone} twice."));
@@ -238,7 +238,7 @@ fn unit(issues: &mut Issues, form: &Form<'_>, path: &str, label: &str) {
     }
 }
 
-fn two_bone(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
+fn two_bone(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton3D>) {
     let bones: Vec<usize> = [
         Keys::PROPERTY_ROOT_BONE,
         Keys::PROPERTY_MID_BONE,
@@ -252,7 +252,7 @@ fn two_bone(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
     }
 }
 
-fn chain(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
+fn chain(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton3D>) {
     let path = Keys::PROPERTY_BONE_CHAIN;
     if form.list_len(path) < 2 {
         issues.push(path, "Bone Chain needs at least two bones.");
@@ -268,7 +268,7 @@ fn chain(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
     unit(issues, form, Keys::PROPERTY_SOFT_REACH, "Soft Reach Fraction");
 }
 
-fn look_at(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
+fn look_at(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton3D>) {
     let path = Keys::PROPERTY_BONE_CHAIN;
     let count = form.list_len(path);
     if count == 0 {
@@ -295,7 +295,7 @@ fn look_at(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
     above_zero(issues, form, Keys::PROPERTY_SPEED, "Speed");
 }
 
-fn foot_placement(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
+fn foot_placement(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton3D>) {
     let hip = form.bone(Keys::PROPERTY_HIP_BONE);
     for (foot_path, chain_path, side) in [
         (Keys::PROPERTY_LEFT_FOOT_BONE, Keys::PROPERTY_LEFT_IK_CHAIN, "Left"),

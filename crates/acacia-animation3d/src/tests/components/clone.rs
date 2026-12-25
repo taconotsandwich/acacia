@@ -15,8 +15,8 @@ fn children(world: &World, parent: Entity) -> Vec<Entity> {
     world.get::<Children>(parent).expect("parent has children").0.to_vec()
 }
 
-fn socket(skeleton_entity: Entity) -> SocketAttachment {
-    SocketAttachment {
+fn socket(skeleton_entity: Entity) -> SocketAttachment3D {
+    SocketAttachment3D {
         skeleton_entity,
         bone_index: 2,
         local_offset: BoneTransform {
@@ -44,12 +44,15 @@ fn a_socketed_weapon_inside_a_cloned_character_follows_the_copy_s_skeleton() {
         panic!("the copy has the skeleton and the weapon");
     };
     let attachment = world
-        .get::<SocketAttachment>(weapon_copy)
+        .get::<SocketAttachment3D>(weapon_copy)
         .expect("the weapon copy is socketed");
     assert_eq!(attachment.skeleton_entity, skeleton_copy);
     assert_eq!(attachment.bone_index, 2);
     assert_eq!(attachment.local_offset.translation, Vec3::X);
-    assert_eq!(world.get::<SocketAttachment>(weapon).unwrap().skeleton_entity, skeleton);
+    assert_eq!(
+        world.get::<SocketAttachment3D>(weapon).unwrap().skeleton_entity,
+        skeleton
+    );
 }
 
 #[test]
@@ -61,7 +64,7 @@ fn a_cloned_weapon_stays_on_a_skeleton_the_clone_did_not_copy() {
 
     let copy = world.clone_entity_recursive(weapon, None).expect("live weapon clones");
 
-    assert_eq!(world.get::<SocketAttachment>(copy).unwrap().skeleton_entity, skeleton);
+    assert_eq!(world.get::<SocketAttachment3D>(copy).unwrap().skeleton_entity, skeleton);
 }
 
 #[test]

@@ -12,10 +12,10 @@ public class AnimationSoftReachTests
     [InlineData(float.PositiveInfinity)]
     public void InvalidFractionsAreRejectedByTheBuilderAndBinaryWriter(float fraction)
     {
-        var graph = AnimationGraph.Create("SoftReach");
+        var graph = AnimationGraph3D.Create("SoftReach");
         var target = graph.Vector3("target");
         var weight = graph.Float("weight", 1f);
-        var source = graph.Clip(AssetRef<AnimationClipAsset>.From(AssetId.New()));
+        var source = graph.Clip(AssetRef<AnimationClip3DAsset>.From(AssetId.New()));
         BoneIndex[] chain = [0, 1, 2];
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             graph.IKChain(source, chain, target, weight, softReach: fraction)

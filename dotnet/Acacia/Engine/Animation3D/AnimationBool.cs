@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>
-/// A bool parameter of an animation graph, as <see cref="AnimationGraphAsset.Bool"/> names it.
+/// A bool parameter of an animation graph, as <see cref="AnimationGraph3DAsset.Bool"/> names it.
 /// </summary>
 public readonly record struct AnimationBool
 {

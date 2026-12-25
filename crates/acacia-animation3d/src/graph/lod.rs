@@ -6,10 +6,10 @@ use std::sync::Arc;
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
 
-use crate::graph::node::{AnimationGraph, GraphNode, MirrorMapping};
+use crate::graph::node::{AnimationGraph3D, GraphNode, MirrorMapping};
 use crate::motion_matching::database::MotionDatabase;
 use crate::retarget::RetargetMap;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 /// A graph's reference to an asset whose content adds bones to a LOD level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,7 +63,7 @@ impl LodAsset {
 
 /// The assets whose content [`derive_lod_bones`] reads for `graph`, each once,
 /// in node order.
-pub fn lod_dependencies(graph: &AnimationGraph) -> Vec<LodDependency> {
+pub fn lod_dependencies(graph: &AnimationGraph3D) -> Vec<LodDependency> {
     let mut dependencies = Vec::new();
     let mut add = |dependency: LodDependency| {
         if dependency.id() != AssetId::NIL && !dependencies.contains(&dependency) {
@@ -105,8 +105,8 @@ pub fn lod_dependencies(graph: &AnimationGraph) -> Vec<LodDependency> {
 /// not bind adds nothing. Bones outside the skeleton are ignored.
 pub fn derive_lod_bones(
     skeleton_id: AssetId,
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
+    skeleton: &Skeleton3D,
+    graph: &AnimationGraph3D,
     lod_level: u8,
     assets: &[LodAsset],
     entity_bones: &[u16],
@@ -163,7 +163,7 @@ struct Kept<'a> {
 }
 
 impl<'a> Kept<'a> {
-    fn new(skeleton: &'a Skeleton) -> Self {
+    fn new(skeleton: &'a Skeleton3D) -> Self {
         Self {
             parents: &skeleton.parent_indices,
             kept: vec![false; skeleton.bone_count as usize],

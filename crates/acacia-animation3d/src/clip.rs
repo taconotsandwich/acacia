@@ -1,9 +1,9 @@
-// Batch 2: AnimationClip, BoneTrack, LoopMode, AdditiveMode
+// Batch 2: AnimationClip3D, BoneTrack, LoopMode, AdditiveMode
 
 use serde::{Deserialize, Serialize};
 
 use crate::pose::PoseBuffer;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::sync::SyncMarker;
 use crate::tags::AnimationTag;
 use acacia_curve::Curve;
@@ -248,7 +248,7 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimationClip {
+pub struct AnimationClip3D {
     magic: u32,
     version: u16,
     pub(crate) skeleton_id: AssetId,
@@ -262,18 +262,18 @@ pub struct AnimationClip {
     pub(crate) loop_mode: LoopMode,
 }
 
-impl acacia_core::Resource for AnimationClip {}
-impl acacia_core::Asset for AnimationClip {
+impl acacia_core::Resource for AnimationClip3D {}
+impl acacia_core::Asset for AnimationClip3D {
     const TYPE_NAME: &'static str = "acacia.animation3d.animationclip3d";
 }
 
-pub struct AnimationClipLoader;
+pub struct AnimationClip3DLoader;
 
-impl AssetLoader for AnimationClipLoader {
-    type Asset = AnimationClip;
+impl AssetLoader for AnimationClip3DLoader {
+    type Asset = AnimationClip3D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {
-        let clip: AnimationClip =
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
+        let clip: AnimationClip3D =
             crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         clip.validate_tracks()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
@@ -285,7 +285,7 @@ impl AssetLoader for AnimationClipLoader {
     }
 }
 
-impl AnimationClip {
+impl AnimationClip3D {
     /// Clip duration in seconds.
     pub fn duration(&self) -> f32 {
         self.duration
@@ -359,7 +359,7 @@ impl AnimationClip {
     pub(crate) fn sample(
         &self,
         time: f32,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         output: &mut PoseBuffer,
     ) -> Result<(), ClipStreamError> {
         let t = self.wrap_time(time);

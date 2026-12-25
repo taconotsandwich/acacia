@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack};
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingContext};
@@ -16,7 +16,7 @@ use crate::motion_matching::database::MotionDatabaseLoader;
 #[cfg(feature = "authoring")]
 use crate::motion_matching::features::FeatureWeights;
 use crate::pose::{PoseArena, PoseBuffer};
-use crate::skeleton::SkeletonLoader;
+use crate::skeleton::Skeleton3DLoader;
 use crate::test_assets::load;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::Entity;
@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 struct Fixture {
-    target: Arc<Skeleton>,
+    target: Arc<Skeleton3D>,
     descriptor: RetargetMapDescriptor,
     server: AssetServer,
     clip: AnimationClipSource,
@@ -46,7 +46,7 @@ fn fixture() -> Fixture {
     let map = descriptor.compile(&source, &target).unwrap();
     let map_id = AssetId::new();
     let clip_id = AssetId::new();
-    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -65,9 +65,9 @@ fn fixture() -> Fixture {
         rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     let mut server = AssetServer::new();
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     server.register_loader(RetargetMapLoader);
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(MotionDatabaseLoader);
     load(&mut server, descriptor.source_skeleton, &source);
     load(&mut server, descriptor.target_skeleton, &target);
@@ -177,7 +177,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     }
     let source = fixture
         .server
-        .get_handle::<AnimationClip>(clip.clip_id)
+        .get_handle::<AnimationClip3D>(clip.clip_id)
         .unwrap()
         .get()
         .unwrap();

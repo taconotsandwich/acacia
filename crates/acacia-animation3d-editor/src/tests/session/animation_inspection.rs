@@ -12,7 +12,7 @@ use acacia_graph::{GraphElementId, GraphSourceDocument};
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
 
-use crate::retarget_authoring::{AnimationClip, Skeleton};
+use crate::retarget_authoring::{AnimationClip3D, Skeleton3D};
 
 use super::*;
 use crate::test_rig as rig;
@@ -59,8 +59,8 @@ impl AnimatedProject {
             let mut named = artifacts.filter(|artifact| artifact.type_name == name);
             named.next().unwrap().asset_id
         };
-        let skeleton = id_of(Skeleton::TYPE_NAME);
-        let clip = id_of(AnimationClip::TYPE_NAME);
+        let skeleton = id_of(Skeleton3D::TYPE_NAME);
+        let clip = id_of(AnimationClip3D::TYPE_NAME);
         let authored = authored_graph(skeleton, clip, clip);
         std::fs::create_dir_all(root.join("assets/graphs")).unwrap();
         let source = GraphSourceDocument::from_graph(authored.graph.clone()).unwrap();

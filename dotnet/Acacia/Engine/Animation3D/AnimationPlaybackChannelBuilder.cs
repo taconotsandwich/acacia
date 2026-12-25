@@ -4,12 +4,12 @@ namespace Acacia.Engine.Animation3D;
 
 internal sealed class AnimationPlaybackChannelBuilder
 {
-    private readonly AnimationGraph _graph;
+    private readonly AnimationGraph3D _graph;
     private readonly List<AnimationStateDescriptor> _states = new();
     private AnimationNodeId? _id;
     private AnimationPose? _built;
 
-    internal AnimationPlaybackChannelBuilder(AnimationGraph graph) => _graph = graph;
+    internal AnimationPlaybackChannelBuilder(AnimationGraph3D graph) => _graph = graph;
 
     /// <summary>Adds a state like <see cref="State"/> and returns what plays it.</summary>
     public AnimationState AddState(string name, AnimationPose pose, params string[] tags)

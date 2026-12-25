@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::blend;
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::clip_source::{AnimationClipSource, ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext};
 use crate::debug::{AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug};
 use crate::fbik;
@@ -27,7 +27,7 @@ use crate::motion_matching::lod::{MotionMatchLodConfig, effective_query_rate};
 use crate::motion_matching::query::{frame_cost, nearest_frame, query_database};
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 use crate::sync::{SyncGroupConfig, compute_sync_time};
 
 mod blending;
@@ -59,7 +59,7 @@ use state_blob::*;
 pub struct EvalContext<'a> {
     pub sampling: ClipSamplingContext,
     pub delta_time: f32,
-    pub skeleton: &'a Skeleton,
+    pub skeleton: &'a Skeleton3D,
     pub asset_server: Option<&'a AssetServer>,
     pub physics_world: Option<&'a PhysicsWorld3D>,
     pub entity_global: Option<Mat4>,

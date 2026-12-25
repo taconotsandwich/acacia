@@ -74,8 +74,8 @@ fn drawn(app: &App, entity: Entity) -> Vec<BoneTransform> {
 }
 
 /// A graph that holds the scene skeleton at rest.
-fn rest_graph(ids: SceneIds) -> Handle<AnimationGraph> {
-    loaded(AnimationGraph {
+fn rest_graph(ids: SceneIds) -> Handle<AnimationGraph3D> {
+    loaded(AnimationGraph3D {
         skeleton_id: ids.skeleton,
         nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
         parameter_layout: ParameterLayout::default(),
@@ -398,7 +398,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
     let clip = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip>(ids.clip)
+        .get_handle::<AnimationClip3D>(ids.clip)
         .unwrap();
     let mut points = clip.get().unwrap().as_ref().clone();
     points.tags = (0..10)

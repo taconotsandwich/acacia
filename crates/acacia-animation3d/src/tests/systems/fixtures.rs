@@ -1,8 +1,8 @@
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
-use crate::clip::{AnimationClipLoader, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, GraphNode, MotionMatchConfig};
 use crate::graph::parameter::ParameterLayout;
-use crate::montage::{BlendParams, MontageLoader, MontageSection};
+use crate::montage::{BlendParams, Montage3DLoader, MontageSection};
 use crate::morph::{scoped_morph_target_name, MorphTarget, MorphTrack};
 use crate::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
@@ -20,17 +20,17 @@ use glam::Quat;
 
 #[derive(Clone)]
 struct TestGraphLoader {
-    graph: AnimationGraph,
+    graph: AnimationGraph3D,
 }
 
 impl AssetLoader for TestGraphLoader {
-    type Asset = AnimationGraph;
+    type Asset = AnimationGraph3D;
 
     fn load(
         &self,
         _bytes: &[u8],
         _ctx: &mut LoadContext,
-    ) -> Result<AnimationGraph, AssetError> {
+    ) -> Result<AnimationGraph3D, AssetError> {
         Ok(self.graph.clone())
     }
 
@@ -39,7 +39,7 @@ impl AssetLoader for TestGraphLoader {
     }
 }
 
-fn make_test_skeleton(bone_count: u16) -> Skeleton {
+fn make_test_skeleton(bone_count: u16) -> Skeleton3D {
     let parent_indices: Vec<i16> = (0..bone_count as i16)
         .map(|i| if i == 0 { -1 } else { i - 1 })
         .collect();
@@ -52,7 +52,7 @@ fn make_test_skeleton(bone_count: u16) -> Skeleton {
         })
         .collect();
 
-    Skeleton::new(
+    Skeleton3D::new(
         (0..bone_count).map(|i| format!("Bone{i}")).collect(),
         parent_indices,
         rest_pose,
@@ -73,9 +73,9 @@ fn assert_mat4_approx_eq(actual: Mat4, expected: Mat4) {
     }
 }
 
-fn make_simple_graph() -> AnimationGraph {
+fn make_simple_graph() -> AnimationGraph3D {
     // A minimal graph: one SampleClip node feeding an Output node.
-    AnimationGraph {
+    AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -129,8 +129,8 @@ fn keyframe<T>(time: f32, value: T) -> CurveKey<T> {
     CurveKey::new(time, value)
 }
 
-fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
+fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -153,8 +153,8 @@ fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
     clip
 }
 
-fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
+fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
@@ -172,12 +172,12 @@ fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
     clip
 }
 
-fn server_with_clips(clips: &[(AssetId, AnimationClip)]) -> AssetServer {
+fn server_with_clips(clips: &[(AssetId, AnimationClip3D)]) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     for (id, clip) in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip>(*id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(*id, &bytes);
         assert_eq!(handle.state(), AssetState::Loaded);
     }
     server

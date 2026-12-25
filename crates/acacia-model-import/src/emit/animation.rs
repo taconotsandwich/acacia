@@ -1,13 +1,13 @@
 use crate::document::{ModelAnimation, ModelBoneTrack, ModelDocument, ModelMorphTrack};
 use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
-    AnimationClip, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack, engine,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack, engine,
     scoped_morph_target_name,
 };
 use acacia_core::AssetId;
 use acacia_curve::Curve;
 
-pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip {
+pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = engine::clip_new(skeleton_id, animation.duration, animation.sample_rate);
     *engine::clip_tracks_mut(&mut clip) =
         acacia_animation3d::ClipTrackStorage::Resident(acacia_animation3d::ClipTracks {
@@ -54,9 +54,9 @@ pub(super) fn resolve_compression(
 /// Sparse clips need not animate every overridden track; each clip applies
 /// the overrides for the tracks it has.
 pub(super) fn compress_clip(
-    clip: AnimationClip,
+    clip: AnimationClip3D,
     settings: &ResolvedClipCompression,
-) -> Result<AnimationClip, ClipCompressionError> {
+) -> Result<AnimationClip3D, ClipCompressionError> {
     clip.compressed(&settings.for_tracks(engine::clip_tracks(&clip).resident()?))
 }
 

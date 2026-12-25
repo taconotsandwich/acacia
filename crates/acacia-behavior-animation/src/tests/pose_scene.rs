@@ -10,10 +10,10 @@ use acacia_animation3d::graph::descriptor::{
     AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
     encode_animation_graph_descriptor,
 };
-use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::montage::{BlendParams, Montage};
+use acacia_animation3d::graph::node::AnimationGraph3D;
+use acacia_animation3d::montage::{BlendParams, Montage3D};
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::{AnimationClip, Animator3D, BoneTransform, ParameterLayout, TagPayload};
+use acacia_animation3d::{AnimationClip3D, Animator3D, BoneTransform, ParameterLayout, TagPayload};
 use acacia_core::playback::{PlaybackEntry, PlaybackHandle, PlaybackOwner, PlaybackResult};
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_curve::Ease;
@@ -51,7 +51,7 @@ impl Scene {
 
     /// A pose clip that plays once for `seconds`, tagged `tag` throughout.
     fn pose_clip(&mut self, seconds: f32, tag: &str) -> AssetId {
-        let mut clip: AnimationClip = acacia_animation3d::engine::clip_new(AssetId::NIL, seconds, 30.0);
+        let mut clip: AnimationClip3D = acacia_animation3d::engine::clip_new(AssetId::NIL, seconds, 30.0);
         *acacia_animation3d::engine::clip_loop_mode_mut(&mut clip) = LoopMode::Once;
         acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation3d::engine::animation_tag_new(
             tag.to_string(),
@@ -59,8 +59,8 @@ impl Scene {
             seconds,
             TagPayload::None,
         ));
-        let bytes = acacia_binary::typed_payload::encode(AnimationClip::TYPE_NAME, &clip).expect("the clip encodes");
-        self.load::<AnimationClip>("acaciadata", &bytes)
+        let bytes = acacia_binary::typed_payload::encode(AnimationClip3D::TYPE_NAME, &clip).expect("the clip encodes");
+        self.load::<AnimationClip3D>("acaciadata", &bytes)
     }
 
     /// A one-section montage of `clip` for the rig's slot.
@@ -87,8 +87,8 @@ impl Scene {
             false,
             Default::default(),
         );
-        let bytes = acacia_binary::typed_payload::encode(Montage::TYPE_NAME, &montage).expect("the montage encodes");
-        self.load::<Montage>("acaciadata", &bytes)
+        let bytes = acacia_binary::typed_payload::encode(Montage3D::TYPE_NAME, &montage).expect("the montage encodes");
+        self.load::<Montage3D>("acaciadata", &bytes)
     }
 
     /// Gives `entity` a pose animator on `graph` with a two-bone skeleton.
@@ -208,7 +208,7 @@ impl PoseRig {
             output: AnimationNodeId(20),
             source_nodes: Vec::new(),
         };
-        let graph = scene.load::<AnimationGraph>("acaciadata", &encode_animation_graph_descriptor(&descriptor));
+        let graph = scene.load::<AnimationGraph3D>("acaciadata", &encode_animation_graph_descriptor(&descriptor));
         scene.pose_animator(entity, graph);
         Self { entity, clip }
     }

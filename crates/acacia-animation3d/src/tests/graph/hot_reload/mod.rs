@@ -1,13 +1,13 @@
 use super::*;
 use crate::graph::eval::InertializeRuntimeState;
-use crate::graph::node::{AnimationGraph, BlendEntry2D, GraphNode, StateDebugInfo};
+use crate::graph::node::{AnimationGraph3D, BlendEntry2D, GraphNode, StateDebugInfo};
 use crate::graph::parameter::ParameterLayout;
 use crate::inertialization::InertializationState;
 use acacia_core::AssetId;
 
 #[test]
 fn test_transfer_state_fresh() {
-    let old_graph = AnimationGraph {
+    let old_graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: ParameterLayout::default(),
@@ -16,7 +16,7 @@ fn test_transfer_state_fresh() {
         state_size: 16,
         state_metadata: Vec::new(),
     };
-    let new_graph = AnimationGraph {
+    let new_graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: Vec::new(),
         parameter_layout: ParameterLayout::default(),
@@ -40,7 +40,7 @@ fn test_transfer_state_fresh() {
 #[test]
 fn test_transfer_state_matches_node_identity_not_offsets() {
     let clip_id = AssetId::new();
-    let mut old_graph = AnimationGraph {
+    let mut old_graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -126,8 +126,8 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
     assert!(!new_instance.runtime.inertializers.contains_key(&4));
 }
 
-fn blend_space_2d(entries: Vec<BlendEntry2D>, state_size: u32) -> AnimationGraph {
-    AnimationGraph {
+fn blend_space_2d(entries: Vec<BlendEntry2D>, state_size: u32) -> AnimationGraph3D {
+    AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::BlendSpace2D {
             entries,

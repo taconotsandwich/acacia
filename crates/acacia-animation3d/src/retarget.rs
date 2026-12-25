@@ -4,7 +4,7 @@ use glam::{Mat3, Quat};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 mod apply;
 mod chains;
@@ -237,13 +237,13 @@ impl RetargetMap {
 
     /// Whether the target side of this map is `target`, the skeleton asset
     /// `target_id`, as compiled. Binding also validates the source side.
-    pub(crate) fn targets(&self, target_id: AssetId, target: &Skeleton) -> bool {
+    pub(crate) fn targets(&self, target_id: AssetId, target: &Skeleton3D) -> bool {
         self.target_skeleton == target_id
             && self.target_bone_count == target.bone_count
             && self.target_signature == validation::skeleton_signature(target)
     }
 
-    pub(crate) fn validate_skeletons(&self, source: &Skeleton, target: &Skeleton) -> Result<(), RetargetError> {
+    pub(crate) fn validate_skeletons(&self, source: &Skeleton3D, target: &Skeleton3D) -> Result<(), RetargetError> {
         self.validate()?;
         for (side, skeleton, expected, count) in [
             (

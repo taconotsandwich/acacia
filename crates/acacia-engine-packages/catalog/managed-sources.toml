@@ -519,23 +519,23 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation3d"]]
 files = [
-  "Animation3D/AnimationClipAsset.cs",
+  "Animation3D/AnimationClip3DAsset.cs",
   "Animation3D/AnimationClipSource.cs",
   "Animation3D/LoopMode.cs",
   "Animation3D/RetargetMapAsset.cs",
   "Animation3D/AnimationGraphBinary.cs",
   "Animation3D/AnimationBlendSpace1DBuilder.cs",
   "Animation3D/AnimationBlendSpace2DBuilder.cs",
-  "Animation3D/AnimationGraphAsset.cs",
+  "Animation3D/AnimationGraph3DAsset.cs",
   "Animation3D/AnimationPlaybackChannelBuilder.cs",
   "Animation3D/BoneMaskAsset.cs",
   "Animation3D/MirrorMappingAsset.cs",
   "Animation3D/MorphTargetDataAsset.cs",
   "Animation3D/MotionDatabaseAsset.cs",
   "Animation3D/ParameterLayoutAsset.cs",
-  "Animation3D/SkeletonAsset.cs",
-  "Animation3D/SkinAsset.cs",
-  "Animation3D/AnimationGraph.cs",
+  "Animation3D/Skeleton3DAsset.cs",
+  "Animation3D/Skin3DAsset.cs",
+  "Animation3D/AnimationGraph3D.cs",
   "Animation3D/AnimationAdditiveBlendNodeDescriptor.cs",
   "Animation3D/AnimationAxisLimit.cs",
   "Animation3D/AnimationAxisLimitKind.cs",
@@ -617,7 +617,7 @@ files = [
   "Animation3D/SlotReplacement.cs",
   "Animation3D/Animator3D.Playback.cs",
   "Animation3D/PoseParameterLookup.cs",
-  "Animation3D/MontageAsset.cs",
+  "Animation3D/Montage3DAsset.cs",
   "Animation3D/RootMotionMode.cs",
 ]
 

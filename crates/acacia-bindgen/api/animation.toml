@@ -279,7 +279,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Bind an AnimationGraph by asset id to the entity's Animator3D and reset its runtime graph state."
+doc = "Bind an AnimationGraph3D by asset id to the entity's Animator3D and reset its runtime graph state."
 
 [[functions]]
 name = "acacia_animator3d_graph"
@@ -288,7 +288,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_asset_id_ptr", type = "*mut u8" },
 ]
-doc = "Write the asset id of the AnimationGraph bound to the entity's Animator3D."
+doc = "Write the asset id of the AnimationGraph3D bound to the entity's Animator3D."
 
 [[functions]]
 name = "acacia_animator3d_get_speed"
@@ -612,7 +612,7 @@ doc = "Jump to a named section within an active montage. It stays active and com
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_skeleton_bone_count"
+name = "acacia_skeleton3d_bone_count"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -621,7 +621,7 @@ params = [
 doc = "Get the number of bones in the entity's skeleton."
 
 [[functions]]
-name = "acacia_skeleton_get_bone_index"
+name = "acacia_skeleton3d_get_bone_index"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

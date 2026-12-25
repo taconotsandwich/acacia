@@ -2,13 +2,13 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
-use crate::{AnimationClipSource, BoneTransform, ClipSamplingScratch, MorphTrack, PoseBuffer, Skeleton};
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack};
+use crate::{AnimationClipSource, BoneTransform, ClipSamplingScratch, MorphTrack, PoseBuffer, Skeleton3D};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip) {
-    let skeleton = Skeleton::new(
+fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
+    let skeleton = Skeleton3D::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
@@ -41,7 +41,7 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip) {
             .collect(),
         mode,
     );
-    let mut clip = AnimationClip::new(AssetId::NIL, 4.0, 32.0);
+    let mut clip = AnimationClip3D::new(AssetId::NIL, 4.0, 32.0);
     let tracks = clip.tracks.resident_mut().unwrap();
     tracks.bones.push(BoneTrack {
         bone_index: 0,
@@ -86,7 +86,7 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
             };
             assert!(baked.clip.tracks.resident().is_err());
             let mut server = AssetServer::new();
-            server.register_loader(AnimationClipLoader);
+            server.register_loader(AnimationClip3DLoader);
             server.register_loader(ClipSegmentLoader);
             let manifest = crate::test_assets::load(&mut server, id, &baked.clip);
             assert!(manifest.get().is_some());
@@ -182,7 +182,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
     let mut bad = baked.clip.clone();
     bad.version += 1;
     assert!(
-        AnimationClipLoader
+        AnimationClip3DLoader
             .load(&crate::asset_codec::encode(&bad).unwrap(), &mut LoadContext::new(id))
             .is_err()
     );
@@ -199,7 +199,7 @@ fn sampling_refuses_a_different_payload_with_the_same_asset_id() {
     let id = AssetId::new();
     let baked = source.segmented(id, "", 1.0).unwrap();
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(ClipSegmentLoader);
     let _clip = crate::test_assets::load(&mut server, id, &baked.clip);
     let _wrong = server.load_from_bytes::<ClipSegment>(baked.segments[0].id, &baked.segments[1].bytes);

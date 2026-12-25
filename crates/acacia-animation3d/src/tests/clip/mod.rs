@@ -9,8 +9,8 @@ fn kf<T>(time: f32, value: T) -> CurveKey<T> {
     CurveKey::new(time, value)
 }
 
-fn make_skeleton(bone_count: u16) -> Skeleton {
-    Skeleton::new(
+fn make_skeleton(bone_count: u16) -> Skeleton3D {
+    Skeleton3D::new(
         (0..bone_count).map(|i| format!("bone_{i}")).collect(),
         (0..bone_count as i16).map(|i| if i == 0 { -1 } else { 0 }).collect(),
         vec![BoneTransform::IDENTITY; bone_count as usize],
@@ -18,8 +18,8 @@ fn make_skeleton(bone_count: u16) -> Skeleton {
     )
 }
 
-fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip {
-    let mut clip = AnimationClip::new(AssetId::default(), duration, 30.0);
+fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(AssetId::default(), duration, 30.0);
     clip.loop_mode = loop_mode;
     clip
 }
@@ -203,7 +203,7 @@ fn test_animation_clip_loader_round_trip() {
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
-    let loader = AnimationClipLoader;
+    let loader = AnimationClip3DLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("load clip");
 
@@ -219,9 +219,9 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
     // World hydration and the editor viewport seed clips with no catalog entry
     // for the skeleton, so a clip must not wait for it.
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(AnimationClipLoader);
-    let clip = AnimationClip::new(AssetId::new(), 1.0, 30.0);
-    let handle = server.load_from_bytes::<AnimationClip>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
+    server.register_loader(AnimationClip3DLoader);
+    let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
+    let handle = server.load_from_bytes::<AnimationClip3D>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
     server.process_dependencies();
     assert_eq!(
         handle.state(),

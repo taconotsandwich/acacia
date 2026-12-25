@@ -1,6 +1,6 @@
 use super::*;
 use acacia_animation3d::asset_codec;
-use acacia_animation3d::clip::{AnimationClip, LoopMode, RootMotionTrack};
+use acacia_animation3d::clip::{AnimationClip3D, LoopMode, RootMotionTrack};
 use acacia_animation3d::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use acacia_animation3d::motion_matching::builder::{BUILDER_VERSION, MotionDatabaseBuildConfig, build_database};
 use acacia_animation3d::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
@@ -10,7 +10,7 @@ use acacia_animation3d::motion_matching::source::{MotionDatabaseClip, MotionData
 use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetTranslation, UnmappedBonePolicy,
 };
-use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton3D};
 use acacia_animation3d::{AnimationClipSource, BoneTrack, LoadedClipSource};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
@@ -35,7 +35,7 @@ fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetR
     crate::test_support::execute(&MotionDatabaseImporter, request)
 }
 
-fn skeleton(leg: f32) -> Skeleton {
+fn skeleton(leg: f32) -> Skeleton3D {
     acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "foot".into()],
         vec![-1, 0],
@@ -58,7 +58,7 @@ fn curve<T>(from: T, to: T, duration: f32) -> Curve<T> {
 }
 
 /// A clip moving its root bone from the origin to `end`.
-fn clip(skeleton: AssetId, duration: f32, end: Vec3, loop_mode: LoopMode) -> AnimationClip {
+fn clip(skeleton: AssetId, duration: f32, end: Vec3, loop_mode: LoopMode) -> AnimationClip3D {
     let mut clip = acacia_animation3d::engine::clip_new(skeleton, duration, 30.0);
     *acacia_animation3d::engine::clip_loop_mode_mut(&mut clip) = loop_mode;
     acacia_animation3d::engine::clip_tracks_mut(&mut clip)
@@ -138,7 +138,7 @@ impl Fixture {
         self.project.insert(key, id);
     }
 
-    fn walk_clip(&self) -> AnimationClip {
+    fn walk_clip(&self) -> AnimationClip3D {
         let mut clip = clip(self.target, 1.0, Vec3::X, LoopMode::Loop);
         *acacia_animation3d::engine::clip_root_motion_mut(&mut clip) = Some(RootMotionTrack {
             translations: curve(Vec3::ZERO, Vec3::Z, 1.0),
@@ -147,7 +147,7 @@ impl Fixture {
         clip
     }
 
-    fn run_clip(&self) -> AnimationClip {
+    fn run_clip(&self) -> AnimationClip3D {
         clip(self.from, 0.5, Vec3::Z * 0.5, LoopMode::Once)
     }
 

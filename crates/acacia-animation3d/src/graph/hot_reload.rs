@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::{
-    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES, LOOK_AT_BONE_STATE_BYTES,
+    AnimationGraph3D, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES, LOOK_AT_BONE_STATE_BYTES,
     MOTION_MATCH_STATE_BYTES, PLAYBACK_CHANNEL_STATE_BYTES,
 };
 
@@ -13,8 +13,8 @@ use crate::graph::node::{
 /// by equivalent node kinds. Unmatched nodes keep default state.
 pub fn transfer_state(
     old_instance: &GraphInstance,
-    old_graph: &AnimationGraph,
-    new_graph: &AnimationGraph,
+    old_graph: &AnimationGraph3D,
+    new_graph: &AnimationGraph3D,
 ) -> GraphInstance {
     let mut new_instance = GraphInstance::from_handle(old_instance.graph.clone(), new_graph.state_size);
 

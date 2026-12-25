@@ -5,13 +5,13 @@ namespace Acacia.Engine.Animation3D;
 
 internal sealed class AnimationBlendSpace2DBuilder
 {
-    private readonly AnimationGraph _graph;
+    private readonly AnimationGraph3D _graph;
     private readonly AnimationFloat _x;
     private readonly AnimationFloat _y;
     private readonly List<AnimationBlendSpace2DEntry> _entries = new();
     private AnimationPose? _built;
 
-    internal AnimationBlendSpace2DBuilder(AnimationGraph graph, AnimationFloat x, AnimationFloat y)
+    internal AnimationBlendSpace2DBuilder(AnimationGraph3D graph, AnimationFloat x, AnimationFloat y)
     {
         _graph = graph;
         _x = x;
@@ -21,7 +21,7 @@ internal sealed class AnimationBlendSpace2DBuilder
     public AnimationBlendSpace2DBuilder Entry(Vector2 position, AnimationClipSource clip)
     {
         EnsureNotBuilt();
-        AnimationGraph.RequireFinite(position, nameof(position));
+        AnimationGraph3D.RequireFinite(position, nameof(position));
         clip.Validate(nameof(clip));
         _entries.Add(new AnimationBlendSpace2DEntry(position, clip));
         return this;

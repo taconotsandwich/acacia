@@ -11,14 +11,14 @@ use crate::ik;
 use crate::motion_matching::features::MotionFeatureSchema;
 use crate::motion_matching::trajectory::{Steering, entity_trajectory};
 use crate::pose::PoseBuffer;
-use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skeleton::{BoneTransform, Skeleton3D};
 
 use super::EvalContext;
 use super::state_blob::{read_f32, write_f32};
 
 const LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED: f32 = 1e-8;
 
-fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
+fn compute_model_transforms(skeleton: &Skeleton3D, pose: &PoseBuffer) -> Vec<Mat4> {
     let count = skeleton.bone_count as usize;
     let mut model = Vec::with_capacity(count);
     for i in 0..count {
@@ -103,7 +103,7 @@ fn model_to_local(model: &Mat4, parent_model: &Mat4) -> BoneTransform {
 }
 
 fn set_bone_model_rotation(
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     pose: &mut PoseBuffer,
     bone_index: usize,
     model_space: &[Mat4],

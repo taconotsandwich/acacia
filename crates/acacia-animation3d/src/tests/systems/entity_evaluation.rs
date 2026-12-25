@@ -42,7 +42,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
     let clip = make_translation_clip(AssetId::NIL, 6.0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -60,9 +60,9 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
         state_metadata: Vec::new(),
     };
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-    let handle = server.load_from_bytes::<AnimationClip>(clip_id, &bytes);
+    let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), AssetState::Loaded);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
@@ -124,7 +124,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
     let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("blend".to_string(), 0);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -275,7 +275,7 @@ fn test_evaluate_single_entity_updates_animation_tags_from_sampled_clips() {
         payload: TagPayload::None,
     });
     let server = server_with_clips(&[(clip_id, clip)]);
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -365,7 +365,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         end_time: 0.75,
         payload: TagPayload::None,
     });
-    let montage = Montage {
+    let montage = Montage3D {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Attack".to_string(),
@@ -391,8 +391,8 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     };
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
-    server.register_loader(MontageLoader);
+    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(Montage3DLoader);
     add_asset_catalog(
         &mut server,
         &[
@@ -415,15 +415,15 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     );
     for (id, clip) in [(source_id, &source), (montage_clip_id, &montage_clip)] {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip>(id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip3D>(id, &bytes);
         assert_eq!(handle.state(), AssetState::Loaded);
     }
     let montage_bytes = crate::asset_codec::encode(&montage).expect("serialize montage");
-    let montage_handle = server.load_from_bytes::<Montage>(montage_id, &montage_bytes);
+    let montage_handle = server.load_from_bytes::<Montage3D>(montage_id, &montage_bytes);
     server.process_dependencies();
     assert_eq!(montage_handle.state(), AssetState::Loaded);
 
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -502,7 +502,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     database.frame_count = 1;
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(MotionDatabaseLoader);
     add_asset_catalog(
         &mut server,
@@ -520,14 +520,14 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
         ],
     );
     let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-    let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
+    let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
     assert_eq!(clip_handle.state(), AssetState::Loaded);
     let database_bytes = crate::asset_codec::encode(&database).expect("serialize motion database");
     let database_handle = server.load_from_bytes::<MotionDatabase>(db_id, &database_bytes);
     server.process_dependencies();
     assert_eq!(database_handle.state(), AssetState::Loaded);
 
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::MotionMatch {
@@ -610,7 +610,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     let clip_id = AssetId::new();
     let mut clip = make_translation_clip(AssetId::NIL, 10.0);
     clip.loop_mode = LoopMode::PingPong;
-    let graph = AnimationGraph {
+    let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
@@ -628,9 +628,9 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
         state_metadata: Vec::new(),
     };
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-    let handle = server.load_from_bytes::<AnimationClip>(clip_id, &bytes);
+    let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), AssetState::Loaded);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);

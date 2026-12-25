@@ -7,8 +7,8 @@ use std::sync::Arc;
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
 use acacia_animation3d::graph::eval::{AnimationFade, AnimationRestart, AnimationSync, FollowOnOptions, StateTarget};
-use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::montage::{Montage, SlotReplacement};
+use acacia_animation3d::graph::node::AnimationGraph3D;
+use acacia_animation3d::montage::{Montage3D, SlotReplacement};
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
 use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::{ExitCause, LayerStatus};
@@ -127,12 +127,12 @@ struct MontageConfig {
 /// Plays a montage on the animator once it loads, owned by the task.
 struct PlayMontage {
     config: MontageConfig,
-    asset: Option<Handle<Montage>>,
+    asset: Option<Handle<Montage3D>>,
     run: Option<PlaybackRun>,
 }
 
 impl PlayMontage {
-    fn start(&mut self, context: &mut NativeTaskContext<'_, '_>, montage: Arc<Montage>) -> LayerStatus {
+    fn start(&mut self, context: &mut NativeTaskContext<'_, '_>, montage: Arc<Montage3D>) -> LayerStatus {
         let config = self.config;
         let Some((entity, handle)) = read_animator(
             context,
@@ -185,7 +185,7 @@ impl NativeTask for PlayMontage {
             self.asset = context
                 .world()
                 .resource::<AssetServer>()
-                .map(|server| server.load::<Montage>(self.config.montage));
+                .map(|server| server.load::<Montage3D>(self.config.montage));
         }
         let Some(asset) = &self.asset else {
             return self.did_not_load();
@@ -396,7 +396,7 @@ impl NativeTask for QueueState {
 
 /// The optional `Graph` field the editor reads a node's choices from.
 pub(crate) fn graph_field() -> BehaviorTaskField {
-    BehaviorTaskField::asset_ref::<AnimationGraph>("Graph", false)
+    BehaviorTaskField::asset_ref::<AnimationGraph3D>("Graph", false)
 }
 
 fn mode_field() -> BehaviorTaskField {
@@ -424,7 +424,7 @@ pub(crate) fn task_types() -> [NativeTaskType; 5] {
                 target_field(),
                 mode_field(),
                 graph_field(),
-                BehaviorTaskField::asset_ref::<Montage>("Montage", false),
+                BehaviorTaskField::asset_ref::<Montage3D>("Montage", false),
             ],
             |reader| SlotConfig {
                 slot: text(reader, "Slot"),
@@ -440,7 +440,7 @@ pub(crate) fn task_types() -> [NativeTaskType; 5] {
                 target_field(),
                 mode_field(),
                 graph_field(),
-                BehaviorTaskField::asset_ref::<Montage>("Montage", false),
+                BehaviorTaskField::asset_ref::<Montage3D>("Montage", false),
             ],
             |reader| TagConfig {
                 tag: text(reader, "Tag"),
@@ -452,7 +452,7 @@ pub(crate) fn task_types() -> [NativeTaskType; 5] {
         NativeTaskType::of_configured(
             PLAY_MONTAGE,
             &[
-                BehaviorTaskField::asset_ref::<Montage>("Montage", true),
+                BehaviorTaskField::asset_ref::<Montage3D>("Montage", true),
                 target_field(),
                 playback_field(false),
                 BehaviorTaskField::float("Speed", false, 1.0),
@@ -461,7 +461,7 @@ pub(crate) fn task_types() -> [NativeTaskType; 5] {
                 on_exit_field(),
             ],
             |reader| MontageConfig {
-                montage: reader.asset_ref::<Montage>("Montage").id(),
+                montage: reader.asset_ref::<Montage3D>("Montage").id(),
                 target: reader.identifier("Target"),
                 playback: reader.identifier("Playback"),
                 speed: reader.float("Speed"),

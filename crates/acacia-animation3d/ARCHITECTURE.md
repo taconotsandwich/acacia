@@ -23,10 +23,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
-| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton`, `BoneIndex` and the skeleton's LOD layouts; `Skin` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
-| `clip`, `clip_source` | `AnimationClip` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
-| `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
-| `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
+| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D`, `BoneIndex` and the skeleton's LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
+| `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
+| `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
+| `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
 | `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`; `RagdollMapping`, authored bone, body and weight rows with a recovery root, each body's placement against the controller taken on the first prepare that finds both with a world transform, before any check or skeleton, kept row by row and in `AnimationSnapshot`, and turned into its frame in its bone's space against the rest pose once every row has one and the skeleton loads; `RagdollControl`, the runtime state `AnimationRuntimePlugin` requires beside each mapping; `RagdollState` |
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints`, `benchmarks`; canonical checkpoint encoding |
@@ -37,7 +37,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Key types
 
-- `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each writing its own `u8` slot of a `PoseArena`,
+- `AnimationGraph3D`: a compiled graph: `GraphNode`s in evaluation order, each writing its own `u8` slot of a `PoseArena`,
   so a graph holds at most 255 nodes, plus the `ParameterLayout`, the per-entity state size and per-node debug metadata.
   Scripts name its parameters through it (`float`, `bool`, `int`, `trigger`, `vector3`) as typed handles and never
   build a graph.
@@ -65,7 +65,7 @@ Package: `acacia-animation3d`. Zone: runtime.
    each `View` animator's level from the last render LOD, and
    `AnimationPlugin3D` adds `Phase::PreRender` sets for controller outputs,
    transform targets, skinning and morph sync and sockets, ordered before
-   `FrustumCull` and `CollectDrawLists`, and registers `SocketAttachment`
+   `FrustumCull` and `CollectDrawLists`, and registers `SocketAttachment3D`
    in `WorldPlacedComponents`, so world pose reads keep the socket's pose.
 4. With `physics`, `AnimationRagdollPrepare`, `AnimationPhysicsDrive` and
    `AnimationPhysicsBlend` order themselves around the 3D physics step.
@@ -83,11 +83,11 @@ Package: `acacia-animation3d`. Zone: runtime.
    keeps at most `MAX_OUTGOING_MONTAGES_PER_SLOT` fading montages.
 4. A graph reload keeps what plays where it can: `transfer_state` matches nodes by debug metadata, not state offsets; a
    playback whose channel the reloaded graph lacks is lost.
-5. Skeleton bones are parent-before-child (`Skeleton::validate`); skinning
+5. Skeleton bones are parent-before-child (`Skeleton3D::validate`); skinning
    and IK rely on it. Bone LOD compacts the evaluated skeleton, but
    authored bone indices and masks address the full one.
 6. `TransformAnimationTarget3D` binds to the nearest ancestor controller, so each instance of a model drives its own.
-7. `AnimationGraphLoader` refuses a `FootPlacement` node unless the crate
+7. `AnimationGraph3DLoader` refuses a `FootPlacement` node unless the crate
    is built with `physics`.
 8. Checkpoints are canonical (`state_codec`), and restoring against
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).

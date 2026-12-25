@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// Build a simple 3-bone chain: Root -> Spine -> Hand.
 /// Root at origin, Spine at (0,1,0), Hand at (0,2,0).
-fn make_chain_skeleton() -> Skeleton {
+fn make_chain_skeleton() -> Skeleton3D {
     let rest = vec![
         BoneTransform {
             translation: Vec3::ZERO,
@@ -25,7 +25,7 @@ fn make_chain_skeleton() -> Skeleton {
             scale: Vec3::ONE,
         },
     ];
-    Skeleton::new(
+    Skeleton3D::new(
         vec!["Root".into(), "Spine".into(), "Hand".into()],
         vec![-1, 0, 1],
         rest,

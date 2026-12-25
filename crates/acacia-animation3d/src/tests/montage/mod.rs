@@ -10,8 +10,8 @@ fn montage_id() -> AssetId {
     AssetId::NIL
 }
 
-fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
-    Montage {
+fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage3D {
+    Montage3D {
         slot: "UpperBody".to_string(),
         sections: vec![
             MontageSection {

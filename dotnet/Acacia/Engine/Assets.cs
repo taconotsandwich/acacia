@@ -104,21 +104,21 @@ public static partial class Assets
         );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterAssetServerAsset<AnimationGraphAsset>("acacia.animation3d.animationgraph", static (id, _) =>
-            new AnimationGraphAsset(id)
+        RegisterAssetServerAsset<AnimationGraph3DAsset>("acacia.animation3d.animationgraph", static (id, _) =>
+            new AnimationGraph3DAsset(id)
         );
-        RegisterCatalogType<SkeletonAsset>("acacia.animation3d.skeleton");
+        RegisterCatalogType<Skeleton3DAsset>("acacia.animation3d.skeleton");
         RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
         RegisterCatalogType<MirrorMappingAsset>("acacia.animation3d.mirrormapping");
         RegisterCatalogType<MotionDatabaseAsset>("acacia.animation3d.motiondatabase");
         RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
-        RegisterCatalogType<SkinAsset>("acacia.animation3d.skin");
+        RegisterCatalogType<Skin3DAsset>("acacia.animation3d.skin");
         RegisterCatalogType<RetargetMapAsset>("acacia.animation3d.retargetmap");
-        RegisterAssetServerAsset<AnimationClipAsset>("acacia.animation3d.animationclip3d", static (id, handle) =>
-            new AnimationClipAsset(id, handle)
+        RegisterAssetServerAsset<AnimationClip3DAsset>("acacia.animation3d.animationclip3d", static (id, handle) =>
+            new AnimationClip3DAsset(id, handle)
         );
-        RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) =>
-            new MontageAsset(id, handle)
+        RegisterAssetServerAsset<Montage3DAsset>("acacia.animation3d.montage", static (id, handle) =>
+            new Montage3DAsset(id, handle)
         );
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) =>
             new MorphTargetDataAsset(id, handle)

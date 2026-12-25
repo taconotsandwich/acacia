@@ -1,4 +1,4 @@
-use super::{BoneTransform, Skeleton};
+use super::{BoneTransform, Skeleton3D};
 
 mod outputs;
 use outputs::BoneOutput;
@@ -7,8 +7,8 @@ use outputs::BoneOutput;
 /// only evaluation uses the parent-closed, compact `skeleton`.
 #[derive(Debug, Clone)]
 pub struct SkeletonLod {
-    source: Skeleton,
-    skeleton: Skeleton,
+    source: Skeleton3D,
+    skeleton: Skeleton3D,
     bones: Vec<u16>,
     indices: Vec<Option<u16>>,
     outputs: Vec<BoneOutput>,
@@ -23,7 +23,7 @@ pub enum BoneLodError {
 }
 
 impl SkeletonLod {
-    pub fn compile(source: &Skeleton, required: impl IntoIterator<Item = u16>) -> Result<Self, BoneLodError> {
+    pub fn compile(source: &Skeleton3D, required: impl IntoIterator<Item = u16>) -> Result<Self, BoneLodError> {
         source.validate()?;
         let count = source.bone_count as usize;
         let mut retained = vec![false; count];
@@ -53,7 +53,7 @@ impl SkeletonLod {
         for (compact, &bone) in bones.iter().enumerate() {
             indices[bone as usize] = Some(compact as u16);
         }
-        let skeleton = Skeleton::new(
+        let skeleton = Skeleton3D::new(
             bones
                 .iter()
                 .map(|&bone| source.bone_names[bone as usize].clone())
@@ -84,10 +84,10 @@ impl SkeletonLod {
         })
     }
 
-    pub fn source(&self) -> &Skeleton {
+    pub fn source(&self) -> &Skeleton3D {
         &self.source
     }
-    pub fn skeleton(&self) -> &Skeleton {
+    pub fn skeleton(&self) -> &Skeleton3D {
         &self.skeleton
     }
     pub fn bones(&self) -> &[u16] {

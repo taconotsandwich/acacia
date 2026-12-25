@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::graph::node::MotionMatchConfig;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 const GROUPS: usize = 4;
 
@@ -93,7 +93,7 @@ impl MotionFeatureSchema {
     /// A schema for `skeleton` with identity normalization.
     pub fn new(
         skeleton_id: AssetId,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         pose_bones: Vec<u16>,
         trajectory_times: Vec<f32>,
         weights: FeatureWeights,
@@ -152,7 +152,7 @@ impl MotionFeatureSchema {
     }
 
     /// Whether the database can be evaluated on `skeleton`, the animator's full skeleton.
-    pub fn matches(&self, skeleton: &Skeleton) -> bool {
+    pub fn matches(&self, skeleton: &Skeleton3D) -> bool {
         self.skeleton_fingerprint == crate::retarget::skeleton_signature(skeleton) && self.bones_fit(skeleton)
     }
 
@@ -161,7 +161,7 @@ impl MotionFeatureSchema {
     /// previous pose.
     pub fn encode(
         &self,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         pose: &PoseBuffer,
         previous: Option<&PoseBuffer>,
         dt: f32,
@@ -210,7 +210,7 @@ impl MotionFeatureSchema {
     /// Append the unnormalized features of one frame to `out`.
     pub(crate) fn extract(
         &self,
-        skeleton: &Skeleton,
+        skeleton: &Skeleton3D,
         pose: &PoseBuffer,
         previous: Option<&PoseBuffer>,
         dt: f32,
@@ -293,11 +293,11 @@ impl MotionFeatureSchema {
         ]
     }
 
-    fn bones_fit(&self, skeleton: &Skeleton) -> bool {
+    fn bones_fit(&self, skeleton: &Skeleton3D) -> bool {
         self.pose_bones.iter().all(|bone| *bone < skeleton.bone_count)
     }
 
-    fn bone_positions(&self, skeleton: &Skeleton, pose: &PoseBuffer, model: &mut Vec<Mat4>) -> Vec<Vec3> {
+    fn bone_positions(&self, skeleton: &Skeleton3D, pose: &PoseBuffer, model: &mut Vec<Mat4>) -> Vec<Vec3> {
         crate::skinning::compute_model_space_into(skeleton, &pose.transforms, model);
         self.pose_bones
             .iter()

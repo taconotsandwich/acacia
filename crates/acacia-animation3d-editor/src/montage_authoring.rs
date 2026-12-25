@@ -1,7 +1,7 @@
 pub use acacia_animation3d::clip_source::AnimationClipSource;
 pub use acacia_animation3d::montage::{
-    BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontagePhase,
-    MontageSectionDescriptor, MontageSource, SlotReplacement,
+    BlendParams, InvalidMontage, Montage3D, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
+    MontagePhase, MontageSectionDescriptor, MontageSource, SlotReplacement,
 };
 pub use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 pub use acacia_curve::Ease;
@@ -113,7 +113,7 @@ impl MontageDocument {
     pub fn compile(
         &self,
         clip_duration: impl Fn(&AnimationClipSource) -> Option<f32>,
-    ) -> Result<Montage, MontageAuthoringError> {
+    ) -> Result<Montage3D, MontageAuthoringError> {
         Ok(self.source.montage.compile(clip_duration)?)
     }
 

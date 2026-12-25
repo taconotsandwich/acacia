@@ -22,7 +22,7 @@ mod encode;
 #[cfg(feature = "graph-authoring")]
 pub(crate) use asset::referenced_assets;
 pub(super) use asset::{ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC};
-pub use asset::{AnimationGraphLoader, encode_clip_graph_descriptor};
+pub use asset::{AnimationGraph3DLoader, encode_clip_graph_descriptor};
 pub use compile::compile_descriptor;
 pub(crate) use decode::decode_animation_graph_descriptor;
 pub use encode::encode_animation_graph_descriptor;

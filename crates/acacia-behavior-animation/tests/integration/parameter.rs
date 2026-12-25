@@ -2,7 +2,7 @@
 
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_behavior::LayerStatus;
 use acacia_core::AssetId;
 use glam::Vec3;
@@ -88,7 +88,7 @@ fn a_graph_that_cannot_arrive_makes_every_parameter_unknown() {
     let nothing = scene.spawn();
     scene.pose_animator(nothing, AssetId::new());
     let broken = scene.spawn();
-    let unloadable = scene.unloadable::<AnimationGraph>();
+    let unloadable = scene.unloadable::<AnimationGraph3D>();
     scene.pose_animator(broken, unloadable);
 
     for entity in [nothing, broken] {

@@ -87,7 +87,7 @@ binder = "MethodCallBinder"
 
 [[track_types]]
 name = "AnimationOverride"
-target_component = "AnimationGraph"
+target_component = "AnimationGraph3D"
 value_type = "f32"
 binder = "AnimationOverrideBinder"
 

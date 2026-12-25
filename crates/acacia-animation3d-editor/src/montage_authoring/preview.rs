@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
-use acacia_animation3d::clip::AnimationClipLoader;
+use acacia_animation3d::clip::AnimationClip3DLoader;
 use acacia_animation3d::clip::streaming::ClipSegmentLoader;
 use acacia_animation3d::components::{Animator3D, PoseOutput};
-use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
-use acacia_animation3d::montage::{Montage, MontageInstance, MontageLoader, MontagePlayOptions};
+use acacia_animation3d::graph::node::{AnimationGraph3D, GraphNode};
+use acacia_animation3d::montage::{Montage3D, Montage3DLoader, MontageInstance, MontagePlayOptions};
 use acacia_animation3d::retarget::RetargetMapLoader;
-use acacia_animation3d::skeleton::SkeletonLoader;
+use acacia_animation3d::skeleton::Skeleton3DLoader;
 use acacia_animation3d::systems::evaluation::{AnimationEvalOptions, evaluate_single_entity};
-use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
+use acacia_animation3d::{ParameterLayout, Skeleton3D, SkinningData};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackStop};
 use acacia_ecs::Entity;
@@ -70,11 +70,11 @@ pub struct MontagePreviewSnapshot {
 /// never from the running game's server.
 pub(crate) fn preview_server() -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader);
+    server.register_loader(AnimationClip3DLoader);
     server.register_loader(ClipSegmentLoader);
-    server.register_loader(MontageLoader);
+    server.register_loader(Montage3DLoader);
     server.register_loader(RetargetMapLoader);
-    server.register_loader(SkeletonLoader);
+    server.register_loader(Skeleton3DLoader);
     server
 }
 
@@ -82,11 +82,11 @@ pub(crate) fn preview_server() -> AssetServer {
 /// animator, so no world, no tag event and no running playback is touched.
 pub struct MontagePlayer {
     server: AssetServer,
-    montage: Arc<Montage>,
+    montage: Arc<Montage3D>,
     montage_id: AssetId,
-    skeleton: Skeleton,
+    skeleton: Skeleton3D,
     rest: RetargetPoseFrame,
-    graph: AnimationGraph,
+    graph: AnimationGraph3D,
     natural_duration: f32,
     animator: Animator3D,
     handle: PlaybackHandle,
@@ -110,15 +110,15 @@ impl MontagePlayer {
     /// montage names.
     pub fn new(
         server: AssetServer,
-        montage: Montage,
+        montage: Montage3D,
         skeleton_id: AssetId,
-        skeleton: Skeleton,
+        skeleton: Skeleton3D,
     ) -> Result<Self, MontageAuthoringError> {
         let source_error = |error: String| MontageAuthoringError::MontageSource(error);
         let montage_id = AssetId::new();
         let bytes =
             acacia_animation3d::asset_codec::encode(&montage).map_err(|error| source_error(error.to_string()))?;
-        server.load_from_bytes::<Montage>(montage_id, &bytes);
+        server.load_from_bytes::<Montage3D>(montage_id, &bytes);
         server.process_dependencies();
         for section in acacia_animation3d::engine::montage_sections(&montage) {
             acacia_animation3d::engine::montage_section_clip(section)
@@ -309,7 +309,7 @@ impl MontagePlayer {
 
 /// From the entry along the authored links, once around if they repeat, then the
 /// fade out.
-fn natural_duration(montage: &Montage) -> f32 {
+fn natural_duration(montage: &Montage3D) -> f32 {
     let sections = acacia_animation3d::engine::montage_sections(montage);
     let mut visited = vec![false; sections.len()];
     let mut next = (!sections.is_empty()).then_some(0);

@@ -5,7 +5,7 @@ use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping};
 use acacia_animation3d::{
-    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
+    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton3D, SkinningData,
 };
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
@@ -169,7 +169,7 @@ fn body_position(app: &App, body: Entity) -> Vec3 {
 
 /// Put `controller`'s skeleton back to loading, as a spawned prefab's is;
 /// loading the returned skeleton into the returned handle finishes it.
-fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton>, Skeleton) {
+fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton3D>, Skeleton3D) {
     let mut reference = app.world.get_component_mut::<SkeletonRef>(controller).unwrap();
     let skeleton = reference.skeleton.get().unwrap().as_ref().clone();
     let held = Handle::new(reference.skeleton.id());

@@ -74,7 +74,11 @@ impl AnimatorState {
         self.graph_id
     }
 
-    pub(crate) fn validate_skeleton(&self, graph: &AnimationGraph, bone_count: u16) -> Result<(), AnimationStateError> {
+    pub(crate) fn validate_skeleton(
+        &self,
+        graph: &AnimationGraph3D,
+        bone_count: u16,
+    ) -> Result<(), AnimationStateError> {
         validation::validate_runtime(&self.runtime, graph, Some(bone_count))
     }
 }

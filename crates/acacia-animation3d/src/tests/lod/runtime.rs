@@ -10,14 +10,14 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip, BoneTrack, LoopMode};
-use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment};
-use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment3D};
+use crate::graph::node::{AnimationGraph3D, GraphNode};
 use crate::graph::parameter::ParameterLayout;
 #[cfg(feature = "runtime-render")]
 use crate::lod_mode::AnimationLodMode;
 use crate::motion_matching::lod::MotionMatchLodConfig;
-use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton, SkeletonLod};
+use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D, SkeletonLod};
 use crate::skinning::SkinningData;
 
 #[path = "constraints.rs"]
@@ -48,8 +48,8 @@ mod view;
 #[path = "workload.rs"]
 mod workload;
 
-fn skeleton() -> Skeleton {
-    let mut skeleton = Skeleton::new(
+fn skeleton() -> Skeleton3D {
+    let mut skeleton = Skeleton3D::new(
         ["root", "branch", "unused", "head", "finger"]
             .map(str::to_owned)
             .to_vec(),
@@ -75,8 +75,8 @@ fn skeleton() -> Skeleton {
 
 /// Ten bones: the chains 1-2-3 and 4-5-6-7 and the leaves 8 and 9 hang from
 /// the root. Level 1 requires bone 9 and level 2 bone 3.
-fn body() -> Skeleton {
-    let mut skeleton = Skeleton::new(
+fn body() -> Skeleton3D {
+    let mut skeleton = Skeleton3D::new(
         (0..10).map(|bone| format!("bone_{bone}")).collect(),
         vec![-1, 0, 1, 2, 0, 4, 5, 6, 0, 0],
         (0..10)
@@ -95,14 +95,14 @@ fn body() -> Skeleton {
     skeleton
 }
 
-fn clip(id: AssetId, offset: f32) -> AnimationClip {
+fn clip(id: AssetId, offset: f32) -> AnimationClip3D {
     animated_clip(id, 5, offset)
 }
 
 /// Moves each of the first `bones` bones along +X from its index plus
 /// `offset`, by 2 over the 2 second loop.
-fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip {
-    let mut clip = AnimationClip::new(id, 2.0, 30.0);
+fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
+    let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
     clip.loop_mode = LoopMode::Loop;
     for bone in 0..bones {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
@@ -136,8 +136,8 @@ use super::simulation::animation_evaluate;
 use crate::systems::benchmarks::lod::{graph, server};
 
 fn evaluate(
-    skeleton: &Arc<Skeleton>,
-    graph: &AnimationGraph,
+    skeleton: &Arc<Skeleton3D>,
+    graph: &AnimationGraph3D,
     animator: &mut Animator3D,
     scratch: &mut AnimationEntityEvaluationScratch,
     server: Option<&AssetServer>,

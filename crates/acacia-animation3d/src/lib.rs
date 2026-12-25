@@ -81,7 +81,7 @@ pub mod node_descriptors;
 // Re-exports (only types that exist so far; expanded as batches complete)
 #[cfg(feature = "runtime")]
 pub use clip::{
-    AnimationClip, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks, LoopMode,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks, LoopMode,
     RootMotionErrorBounds, TransformErrorBounds,
 };
 #[cfg(feature = "runtime")]
@@ -123,9 +123,9 @@ pub use retarget::{
 #[cfg(feature = "runtime")]
 pub use runtime_plugin::AnimationRuntimePlugin;
 #[cfg(feature = "runtime")]
-pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton};
+pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton3D};
 #[cfg(feature = "runtime")]
-pub use skinning::{Skin, SkinLoader, SkinningData};
+pub use skinning::{Skin3D, Skin3DLoader, SkinningData};
 #[cfg(feature = "runtime")]
 pub use systems::cadence::AnimationEvaluationCadence;
 #[cfg(feature = "runtime")]

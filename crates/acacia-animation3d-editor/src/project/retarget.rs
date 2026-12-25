@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::clip::streaming::ClipSegment;
-use acacia_animation3d::{AnimationClip, ClipTrackStorage, Skeleton};
+use acacia_animation3d::{AnimationClip3D, ClipTrackStorage, Skeleton3D};
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
@@ -49,7 +49,7 @@ pub(crate) fn read_retarget_skeletons(
     state: &EditorState,
     target: &ImportTarget,
     document: &RetargetMapDocument,
-) -> Result<(Skeleton, Skeleton), RetargetAuthoringError> {
+) -> Result<(Skeleton3D, Skeleton3D), RetargetAuthoringError> {
     let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
     read_skeleton_pair(state, &store, target, document)
 }
@@ -59,7 +59,7 @@ fn read_skeleton_pair(
     store: &ProjectImportStore,
     target: &ImportTarget,
     document: &RetargetMapDocument,
-) -> Result<(Skeleton, Skeleton), RetargetAuthoringError> {
+) -> Result<(Skeleton3D, Skeleton3D), RetargetAuthoringError> {
     Ok((
         read_imported(state, store, target, document.descriptor().source_skeleton)?,
         read_imported(state, store, target, document.descriptor().target_skeleton)?,
@@ -75,7 +75,7 @@ pub(crate) fn read_retarget_preview(
     // All dependencies come from one committed generation and the active target.
     let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
     let (source, destination) = read_skeleton_pair(state, &store, target, document)?;
-    let clip: AnimationClip = read_imported(state, &store, target, clip_id)?;
+    let clip: AnimationClip3D = read_imported(state, &store, target, clip_id)?;
     let mut segments = Vec::new();
     if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
         for reference in index.segments() {

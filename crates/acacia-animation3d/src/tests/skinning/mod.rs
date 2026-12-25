@@ -7,8 +7,8 @@ fn approx_eq_mat4(a: &Mat4, b: &Mat4) -> bool {
     a_cols.iter().zip(b_cols.iter()).all(|(x, y)| (x - y).abs() < 1e-5)
 }
 
-fn make_identity_skeleton(bone_count: usize, parent_indices: Vec<i16>) -> Skeleton {
-    Skeleton::new(
+fn make_identity_skeleton(bone_count: usize, parent_indices: Vec<i16>) -> Skeleton3D {
+    Skeleton3D::new(
         (0..bone_count).map(|i| format!("Bone{i}")).collect(),
         parent_indices,
         vec![BoneTransform::IDENTITY; bone_count],
@@ -160,14 +160,14 @@ fn skin_codec_round_trips_influences_and_bind_correction() {
         })
         .chain([acacia_core::SkinInfluence { joint: 9, weight: 1.0 }])
         .collect();
-    let skin = Skin {
+    let skin = Skin3D {
         skeleton_id: AssetId::new(),
         influences: SkinInfluences::new(vec![6, 0, 1], list).unwrap(),
         bind_correction: vec![Mat4::from_rotation_z(0.25)],
     };
 
     let bytes = crate::asset_codec::encode(&skin).expect("encode skin");
-    let decoded: Skin = crate::asset_codec::decode(&bytes).expect("decode skin");
+    let decoded: Skin3D = crate::asset_codec::decode(&bytes).expect("decode skin");
 
     assert_eq!(decoded.skeleton_id, skin.skeleton_id);
     assert_eq!(decoded.influences, skin.influences);
@@ -235,13 +235,13 @@ fn four_joint_skin_bytes_fail_to_load_as_a_deserialize_error() {
     ];
 
     for old in &skins {
-        let bytes = acacia_binary::typed_payload::encode(Skin::TYPE_NAME, old).expect("encode the old shape");
+        let bytes = acacia_binary::typed_payload::encode(Skin3D::TYPE_NAME, old).expect("encode the old shape");
         assert!(matches!(
-            crate::asset_codec::decode::<Skin>(&bytes),
+            crate::asset_codec::decode::<Skin3D>(&bytes),
             Err(acacia_binary::BinaryError::Deserialize(_))
         ));
         assert!(matches!(
-            SkinLoader.load(&bytes, &mut LoadContext::new(AssetId::new())),
+            Skin3DLoader.load(&bytes, &mut LoadContext::new(AssetId::new())),
             Err(AssetError::Deserialize(_))
         ));
     }

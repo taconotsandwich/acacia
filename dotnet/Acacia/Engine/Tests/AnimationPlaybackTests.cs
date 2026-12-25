@@ -130,10 +130,10 @@ public class AnimationPlaybackTests
     [Fact]
     public void AddStateNamesItsChannelAndIndexInAuthoringOrder()
     {
-        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
-        var graph = AnimationGraph.Create(
+        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:idle"));
+        var graph = AnimationGraph3D.Create(
             "Played",
-            AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"))
+            AssetRef<Skeleton3DAsset>.From(AssetId.FromStableName("skeleton:hero"))
         );
         var pose = graph.Clip(clip);
         var builder = graph.PlaybackChannel();
@@ -159,10 +159,10 @@ public class AnimationPlaybackTests
     {
         AnimationGraphDescriptor Build(bool addState)
         {
-            var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
-            var graph = AnimationGraph.Create(
+            var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:idle"));
+            var graph = AnimationGraph3D.Create(
                 "Ids",
-                AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"))
+                AssetRef<Skeleton3DAsset>.From(AssetId.FromStableName("skeleton:hero"))
             );
             var pose = graph.Clip(clip);
             var builder = graph.PlaybackChannel();

@@ -3,7 +3,7 @@
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
 use acacia_animation3d::graph::eval::{AnimationFade, AnimationRestart, AnimationSync, StateTarget};
-use acacia_animation3d::montage::Montage;
+use acacia_animation3d::montage::Montage3D;
 use acacia_behavior::{LayerStatus, ParallelPolicy};
 use acacia_core::playback::{PlaybackOwner, PlaybackResult};
 use acacia_core::{AssetId, Entity};
@@ -151,7 +151,7 @@ fn a_queued_state_refuses_what_the_animator_would() {
 #[test]
 fn a_montage_that_will_not_load_fails_as_missing() {
     let (mut scene, rig) = rigged();
-    let missing = scene.unloadable::<Montage>();
+    let missing = scene.unloadable::<Montage3D>();
     let mut brain = Brain::new(&mut scene, rig.entity, play_montage(missing, KEY));
 
     assert_eq!(brain.run_to_end(&mut scene), LayerStatus::Failure);

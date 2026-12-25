@@ -5,13 +5,13 @@ use std::sync::Arc;
 use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
-use crate::clip::AnimationClip;
+use crate::clip::AnimationClip3D;
 use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingScratch, LoadedClipSource};
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema, TrajectoryPoint};
 use crate::motion_matching::source::MOTION_DATABASE_SOURCE_SCHEMA;
 use crate::pose::PoseBuffer;
-use crate::skeleton::Skeleton;
+use crate::skeleton::Skeleton3D;
 
 /// Revision of what the builder bakes. Import actions name it, so bump it
 /// whenever the same inputs would bake different bytes.
@@ -38,7 +38,7 @@ pub struct MotionDatabaseBuildConfig {
 /// samples past the end of a non-looping clip stop at its last root position.
 pub fn build_database(
     skeleton_id: AssetId,
-    skeleton: &Skeleton,
+    skeleton: &Skeleton3D,
     clips: &[(AnimationClipSource, LoadedClipSource)],
     config: &MotionDatabaseBuildConfig,
 ) -> Result<MotionDatabase, MotionDatabaseBuildError> {
@@ -142,7 +142,7 @@ pub enum MotionDatabaseBuildError {
     },
 }
 
-fn bone_index(skeleton: &Skeleton, name: &str) -> Result<u16, MotionDatabaseBuildError> {
+fn bone_index(skeleton: &Skeleton3D, name: &str) -> Result<u16, MotionDatabaseBuildError> {
     let mut matches = skeleton.bone_names.iter().enumerate().filter(|(_, bone)| *bone == name);
     match (matches.next(), matches.next()) {
         (Some((index, _)), None) => Ok(index as u16),
@@ -152,7 +152,7 @@ fn bone_index(skeleton: &Skeleton, name: &str) -> Result<u16, MotionDatabaseBuil
 }
 
 fn sample_pose(
-    skeleton: &Arc<Skeleton>,
+    skeleton: &Arc<Skeleton3D>,
     clip: &LoadedClipSource,
     time: f32,
     scratch: &mut ClipSamplingScratch,
@@ -162,7 +162,7 @@ fn sample_pose(
     Ok(pose)
 }
 
-fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip, time: f32, sample_dt: f32) -> TagMask {
+fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip3D, time: f32, sample_dt: f32) -> TagMask {
     let mut mask = 0;
     for tag in &clip.tags {
         let index = match tag_names.iter().position(|name| name == &tag.name) {

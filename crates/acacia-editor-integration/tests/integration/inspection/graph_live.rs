@@ -10,7 +10,7 @@ use acacia_animation3d::engine::{graph_revision, skeleton_new};
 use acacia_animation3d::graph::authoring::{
     AnimationGraphDescriptorKeys as AnimKeys, animation_graph_domain, compile_authored_animation_graph,
 };
-use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton3D};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget, ImporterActionIdentity,
@@ -442,7 +442,7 @@ fn publish_skeleton(root: &Path, path: &str, bytes: Vec<u8>) -> AssetId {
     let mut write = ProjectImportStore::begin_write(root).unwrap();
     let skeleton_id = write
         .registry_mut()
-        .register_authored_source(path, Skeleton::TYPE_NAME)
+        .register_authored_source(path, Skeleton3D::TYPE_NAME)
         .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{skeleton_id}.bin"));
@@ -477,7 +477,7 @@ fn publish_skeleton(root: &Path, path: &str, bytes: Vec<u8>) -> AssetId {
             outputs: vec![ManifestOutput {
                 asset_id: skeleton_id,
                 subasset: None,
-                type_name: Skeleton::TYPE_NAME.to_owned(),
+                type_name: Skeleton3D::TYPE_NAME.to_owned(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],
