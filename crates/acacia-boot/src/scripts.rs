@@ -100,39 +100,12 @@ fn build_resource_access_registry() -> ResourceAccessRegistry {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<AppExit>();
     resources.register::<acacia_app::Time>();
-    #[cfg(feature = "acacia-audio")]
-    {
-        resources.register::<acacia_audio::Audio>();
-        resources.register::<acacia_audio::AudioMixer>();
-        resources.register::<acacia_audio::AudioEvents>();
-        resources.register::<acacia_audio::BeatClock>();
-        resources.register::<acacia_audio::AudioClock>();
-        resources.register::<acacia_audio::AudioMixerSettings>();
-        resources.register::<acacia_audio::AudioInput>();
-        resources.register::<acacia_audio::AudioDevices>();
-    }
     resources
 }
 
 fn build_event_access_registry() -> EventAccessRegistry {
     let mut events = EventAccessRegistry::new();
     events.register::<acacia_events::EngineEvent>();
-    #[cfg(feature = "acacia-audio")]
-    {
-        events.register::<acacia_audio::AudioConcurrencyDecision>();
-        events.register::<acacia_audio::AudioMarker>();
-        events.register::<acacia_audio::AudioBeatEvent>();
-        events.register::<acacia_audio::AudioBarEvent>();
-        events.register::<acacia_audio::AudioSubdivisionEvent>();
-        events.register::<acacia_audio::AudioProgrammerRequest>();
-        events.register::<acacia_audio::AudioEventStopped>();
-        events.register::<acacia_audio::AudioDeviceListChange>();
-        events.register::<acacia_audio::AudioInputDeviceLost>();
-        events.register::<acacia_audio::AudioInputPermissionChanged>();
-        events.register::<acacia_audio::AudioOutputDeviceChanged>();
-        events.register::<acacia_audio::AudioOutputDeviceFailed>();
-        events.register::<acacia_audio::AudioSessionChange>();
-    }
     events
 }
 
@@ -255,7 +228,3 @@ fn record_failure(world: &mut World, failure: String) {
         failures.0.push(failure);
     }
 }
-
-#[cfg(all(test, feature = "acacia-audio"))]
-#[path = "tests/scripts/audio.rs"]
-mod audio_tests;

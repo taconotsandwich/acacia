@@ -98,7 +98,7 @@ every call lands in the sub-crate that defines it.
   `acacia-audio-event-model`, `acacia-audio-bank`, `acacia-audio-device`,
   `acacia-audio-event`; `acacia-audio-plugin-api` in tests.
 - Dependents: `acacia-runtime` (its `acacia-audio` feature), `acacia`,
-  `acacia-boot`, `acacia-build`, `acacia-tween`, `acacia-tween-ffi`,
+  `acacia-build`, `acacia-tween`, `acacia-tween-ffi`,
   `acacia-video`, `acacia-video-import`,
   `acacia-editor-manifest`, the audio editor crates, and
   `acacia-audio-ffi` in its test features.
