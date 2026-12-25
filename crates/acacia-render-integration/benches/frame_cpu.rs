@@ -9,7 +9,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_benchmark_support::{Instructions, criterion_case};
 use acacia_ecs::{Entity, IntoSystem, System, WorldTransform3D};
 use acacia_gpu::{FrameUploadBatch, GpuDevice, TextureStore};
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_material::{DrawLists, prepare_lights};
 use acacia_render::{FrameTarget, FrameTargetDescriptor};
@@ -97,7 +97,7 @@ fn count_lights(b: &mut Bencher<'_, Instructions>, gpu: &GpuDevice, count: u32, 
                 app.world
                     .add_component(entity, light.expect("a valid light").with_casts_shadows(false));
             } else {
-                let light = SpotLight::default().with_intensity(1.0e7);
+                let light = SpotLight3D::default().with_intensity(1.0e7);
                 app.world
                     .add_component(entity, light.expect("a valid light").with_casts_shadows(false));
             }

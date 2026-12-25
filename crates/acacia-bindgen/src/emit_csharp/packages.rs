@@ -75,7 +75,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "Camera3D"
         | "DirectionalLight3D"
         | "PointLight3D"
-        | "SpotLight"
+        | "SpotLight3D"
         | "RectLight"
         | "DiscLight"
         | "ReflectionProbe"

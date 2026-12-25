@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_image::{ImageFormat, Texture};
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, RenderingPath};
@@ -221,10 +221,10 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
             );
         }
         Light::Spot => {
-            app.world.register_component::<SpotLight>("SpotLight");
+            app.world.register_component::<SpotLight3D>("SpotLight3D");
             app.world.add_component(
                 entity,
-                SpotLight::default()
+                SpotLight3D::default()
                     .with_intensity(intensity)
                     .unwrap()
                     .with_range(8.0)

@@ -38,7 +38,7 @@ pub mod units;
 pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
 pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
-pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight};
+pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
 #[cfg(any(feature = "authoring", test))]
 pub use data_source::LightingDataSourceError;
 pub use environment_lighting::{AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting};
@@ -83,7 +83,7 @@ impl Plugin for LightPlugin3D {
     fn build(&self, app: &mut App) {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         app.world.register_component::<PointLight3D>("PointLight3D");
-        app.world.register_component::<SpotLight>("SpotLight");
+        app.world.register_component::<SpotLight3D>("SpotLight3D");
         app.world.register_component::<RectLight>("RectLight");
         app.world.register_component::<DiscLight>("DiscLight");
         app.world.register_component::<ReflectionProbe>("ReflectionProbe");

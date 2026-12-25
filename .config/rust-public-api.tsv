@@ -4957,33 +4957,33 @@ acacia-light3d	Acacia.Engine	method	Shadows	set_atlas_size	self|fallible	script
 acacia-light3d	Acacia.Engine	method	Shadows	set_cascade_count	self|fallible	script
 acacia-light3d	Acacia.Engine	method	Shadows	set_filter	self	script
 acacia-light3d	Acacia.Engine	method	Shadows	set_quality	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	casts_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	color	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	contact_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	inner_angle	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	intensity	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	outer_angle	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	range	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_casts_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_color	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_contact_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_inner_angle	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_intensity	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_outer_angle	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_range	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_shadow_resolution	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	set_source_radius	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	shadow_resolution	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	source_radius	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_casts_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_color	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_contact_shadows	self	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_inner_angle	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_intensity	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_outer_angle	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_range	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_shadow_resolution	self|fallible	script
-acacia-light3d	Acacia.Engine	method	SpotLight	with_source_radius	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	color	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	inner_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	intensity	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	outer_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	range	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_color	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_inner_angle	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_intensity	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_outer_angle	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_range	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_shadow_resolution	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	set_source_radius	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	source_radius	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_color	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_inner_angle	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_intensity	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_outer_angle	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_range	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_shadow_resolution	self|fallible	script
+acacia-light3d	Acacia.Engine	method	SpotLight3D	with_source_radius	self|fallible	script
 acacia-light3d	Acacia.Engine	struct	DirectionalLight3D			script
 acacia-light3d	Acacia.Engine	struct	DiscLight			script
 acacia-light3d	Acacia.Engine	struct	LightingBakeProfile		pub_fields=samples,bounces,seed,lightmap_texels_per_unit,lightmap_max_size,denoise_lightmaps	script
@@ -4995,7 +4995,7 @@ acacia-light3d	Acacia.Engine	struct	RectLight			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbe			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbeData			script
 acacia-light3d	Acacia.Engine	struct	Shadows			script
-acacia-light3d	Acacia.Engine	struct	SpotLight			script
+acacia-light3d	Acacia.Engine	struct	SpotLight3D			script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	None	unit	script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	Primary	unit	script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	Secondary	unit	script

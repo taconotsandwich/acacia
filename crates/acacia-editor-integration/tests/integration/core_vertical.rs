@@ -183,7 +183,7 @@ fn core_node_registry_contains_initial_authoring_components() {
         "MeshRenderer",
         "DirectionalLight3D",
         "PointLight3D",
-        "SpotLight",
+        "SpotLight3D",
         "Collider3D",
         "Rigidbody3D",
         "CharacterController3D",

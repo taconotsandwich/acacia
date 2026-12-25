@@ -283,7 +283,7 @@ const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
 /// and the cameras.
 const ICON_COMPONENTS: [GizmoIconComponent; 6] = [
     light_icon("acacia.render3d.PointLight3D"),
-    light_icon("acacia.render3d.SpotLight"),
+    light_icon("acacia.render3d.SpotLight3D"),
     light_icon("acacia.render3d.DirectionalLight3D"),
     light_icon("acacia.render3d.RectLight"),
     light_icon("acacia.render3d.DiscLight"),

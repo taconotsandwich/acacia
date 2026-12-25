@@ -3,7 +3,7 @@ use acacia_app::SettingsProvider;
 use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
@@ -148,7 +148,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_color(Color::new(0.8, 0.9, 1.0, 1.0))
             .unwrap()
             .with_intensity(700.0)
@@ -209,7 +209,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(loaded_app.world.get_component::<BillboardRenderer>(loaded).is_some());
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<PointLight3D>(loaded).is_some());
-    assert!(loaded_app.world.get_component::<SpotLight>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<SpotLight3D>(loaded).is_some());
     let sun = loaded_app.world.get_component::<DirectionalLight3D>(loaded).unwrap();
     assert!(!sun.casts_shadows());
     assert!(sun.contact_shadows());
@@ -219,7 +219,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(point.contact_shadows());
     assert_eq!(point.source_radius(), 0.15);
     assert_eq!(point.shadow_resolution(), 256);
-    let spot = loaded_app.world.get_component::<SpotLight>(loaded).unwrap();
+    let spot = loaded_app.world.get_component::<SpotLight3D>(loaded).unwrap();
     assert!(!spot.casts_shadows());
     assert_eq!(spot.source_radius(), 0.25);
     assert_eq!(spot.shadow_resolution(), 128);

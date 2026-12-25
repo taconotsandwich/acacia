@@ -54,9 +54,9 @@ csharp_type = "global::Acacia.Engine.Lighting3D.PointLight3D"
 
 [[managed_components]]
 id = 15
-name = "SpotLight"
+name = "SpotLight3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight"
+csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight3D"
 
 [[managed_components]]
 id = 16

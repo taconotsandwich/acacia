@@ -5,9 +5,9 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>A spot light that emits light in a cone from a single point.</summary>
-public sealed partial class SpotLight : Component3D
+public sealed partial class SpotLight3D : Component3D
 {
-    internal SpotLight(Entity entity)
+    internal SpotLight3D(Entity entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity);
@@ -24,7 +24,7 @@ public sealed partial class SpotLight : Component3D
     {
         Light3DException.ThrowIfFailed(
             NativeMethods.acacia_spot_light3d_set(Entity, (nint)(&data)),
-            "Native SpotLight call failed"
+            "Native SpotLight3D call failed"
         );
     }
 
@@ -219,6 +219,6 @@ public sealed partial class SpotLight : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native SpotLight call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native SpotLight3D call failed", status));
     }
 }

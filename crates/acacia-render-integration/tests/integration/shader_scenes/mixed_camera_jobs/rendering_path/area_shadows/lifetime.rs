@@ -4,7 +4,7 @@ use acacia_core::Color;
 use acacia_app::App;
 use acacia_ecs::{Entity, World};
 use acacia_gpu::{BufferStore, GpuTextureId, TextureStore};
-use acacia_light3d::{PointLight3D, ShadowState, SpotLight};
+use acacia_light3d::{PointLight3D, ShadowState, SpotLight3D};
 use acacia_material::light_buffer::{GpuLight3D, LightBuffer3D};
 use acacia_material::shadow_feature::AcaciaShadowFeature;
 use acacia_render::engine::RhiRenderGraph;
@@ -237,7 +237,7 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         let marker = (2.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
-            SpotLight::default()
+            SpotLight3D::default()
                 .with_color(Color::new(marker, 1.0, 1.0, 1.0))
                 .unwrap()
                 .with_casts_shadows(true),
@@ -278,7 +278,7 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     );
     let handle = map_handle(&app);
     app.world
-        .get_component_mut::<SpotLight>(spots[0])
+        .get_component_mut::<SpotLight3D>(spots[0])
         .unwrap()
         .set_casts_shadows(false);
     render(&mut app, &target, &gpu);

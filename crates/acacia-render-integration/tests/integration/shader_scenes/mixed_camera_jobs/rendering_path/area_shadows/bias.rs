@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::Color;
 
 use acacia_ecs::Active;
-use acacia_light3d::SpotLight;
+use acacia_light3d::SpotLight3D;
 use acacia_render3d::MeshRenderer;
 
 pub(super) fn authored_slope(app: &mut acacia_app::App, slope_bias: f32) {
@@ -180,7 +180,7 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            SpotLight::default()
+            SpotLight3D::default()
                 .with_color(Color::RED)
                 .unwrap()
                 .with_intensity(4000.0)

@@ -11,7 +11,9 @@ use acacia_gpu::api::{
     RenderPassColorAttachment, RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureStore};
-use acacia_light3d::{AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight, luminous_intensity};
+use acacia_light3d::{
+    AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D, luminous_intensity,
+};
 use acacia_material::{AcaciaLightClustersFeature, CameraUniformBuffer, GpuLight3D, LightBuffer3D};
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::Camera3D;
@@ -393,7 +395,7 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
     let mut app = lit_app(&gpu, false);
     let spot = app.world.spawn();
     app.world
-        .add_component(spot, SpotLight::default().with_casts_shadows(false));
+        .add_component(spot, SpotLight3D::default().with_casts_shadows(false));
     app.world.add_component(spot, WorldTransform3D::identity());
 
     let lights = uploaded_lights(&mut app, &gpu);

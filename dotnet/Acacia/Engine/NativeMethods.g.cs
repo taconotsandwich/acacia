@@ -27706,7 +27706,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the SpotLight component from an entity.</summary>
+    /// <summary>Read the SpotLight3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_spot_light3d_get_native(Entity entity, IntPtr @out);
@@ -27730,7 +27730,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Replace the SpotLight component an entity already has.</summary>
+    /// <summary>Replace the SpotLight3D component an entity already has.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_spot_light3d_set_native(Entity entity, IntPtr data);

@@ -346,7 +346,7 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
         } => {
             let (color, scale) = stored_light_color(*color);
             let (component, payload) = stable_component_payload(
-                "acacia.render3d.SpotLight",
+                "acacia.render3d.SpotLight3D",
                 &[
                     ("color", color),
                     ("intensity", local_light_power(*intensity * scale, outer_angle.cos())?),

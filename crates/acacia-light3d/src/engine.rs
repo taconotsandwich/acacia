@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3};
 
 use crate::area::{DiscLight, RectLight};
 use crate::bake_profile::LightingBakeProfile;
-use crate::components::{DirectionalLight3D, PointLight3D, SpotLight};
+use crate::components::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use crate::error::Light3DError;
 use crate::lightmap_data::LightmapData;
 use crate::probe_volume::ProbeVolume;
@@ -228,31 +228,31 @@ pub fn apply_set_point_light_3d_shadow_resolution(target: &mut PointLight3D, sha
     target.shadow_resolution = shadow_resolution;
 }
 
-pub fn check_set_spot_light_color(_current: &SpotLight, color: Color) -> Result<Color, Light3DError> {
+pub fn check_set_spot_light_3d_color(_current: &SpotLight3D, color: Color) -> Result<Color, Light3DError> {
     check_color(color)
 }
 
-pub fn apply_set_spot_light_color(target: &mut SpotLight, color: Color) {
+pub fn apply_set_spot_light_3d_color(target: &mut SpotLight3D, color: Color) {
     target.color = Vec3::new(color.r, color.g, color.b);
 }
 
-pub fn check_set_spot_light_intensity(_current: &SpotLight, intensity: f32) -> Result<f32, Light3DError> {
+pub fn check_set_spot_light_3d_intensity(_current: &SpotLight3D, intensity: f32) -> Result<f32, Light3DError> {
     check_non_negative(intensity, Light3DError::IntensityOutOfRange)
 }
 
-pub fn apply_set_spot_light_intensity(target: &mut SpotLight, intensity: f32) {
+pub fn apply_set_spot_light_3d_intensity(target: &mut SpotLight3D, intensity: f32) {
     target.intensity = intensity;
 }
 
-pub fn check_set_spot_light_range(_current: &SpotLight, range: f32) -> Result<f32, Light3DError> {
+pub fn check_set_spot_light_3d_range(_current: &SpotLight3D, range: f32) -> Result<f32, Light3DError> {
     check_positive(range, Light3DError::RangeOutOfRange)
 }
 
-pub fn apply_set_spot_light_range(target: &mut SpotLight, range: f32) {
+pub fn apply_set_spot_light_3d_range(target: &mut SpotLight3D, range: f32) {
     target.range = range;
 }
 
-pub fn check_set_spot_light_inner_angle(current: &SpotLight, inner_angle: f32) -> Result<f32, Light3DError> {
+pub fn check_set_spot_light_3d_inner_angle(current: &SpotLight3D, inner_angle: f32) -> Result<f32, Light3DError> {
     let inner_angle = check_spot_angle(inner_angle)?;
     if inner_angle > current.outer_angle {
         return Err(Light3DError::InnerAngleExceedsOuter);
@@ -260,11 +260,11 @@ pub fn check_set_spot_light_inner_angle(current: &SpotLight, inner_angle: f32) -
     Ok(inner_angle)
 }
 
-pub fn apply_set_spot_light_inner_angle(target: &mut SpotLight, inner_angle: f32) {
+pub fn apply_set_spot_light_3d_inner_angle(target: &mut SpotLight3D, inner_angle: f32) {
     target.inner_angle = inner_angle;
 }
 
-pub fn check_set_spot_light_outer_angle(current: &SpotLight, outer_angle: f32) -> Result<f32, Light3DError> {
+pub fn check_set_spot_light_3d_outer_angle(current: &SpotLight3D, outer_angle: f32) -> Result<f32, Light3DError> {
     let outer_angle = check_spot_angle(outer_angle)?;
     if current.inner_angle > outer_angle {
         return Err(Light3DError::InnerAngleExceedsOuter);
@@ -272,26 +272,26 @@ pub fn check_set_spot_light_outer_angle(current: &SpotLight, outer_angle: f32) -
     Ok(outer_angle)
 }
 
-pub fn apply_set_spot_light_outer_angle(target: &mut SpotLight, outer_angle: f32) {
+pub fn apply_set_spot_light_3d_outer_angle(target: &mut SpotLight3D, outer_angle: f32) {
     target.outer_angle = outer_angle;
 }
 
-pub fn check_set_spot_light_source_radius(_current: &SpotLight, source_radius: f32) -> Result<f32, Light3DError> {
+pub fn check_set_spot_light_3d_source_radius(_current: &SpotLight3D, source_radius: f32) -> Result<f32, Light3DError> {
     check_non_negative(source_radius, Light3DError::SourceRadiusOutOfRange)
 }
 
-pub fn apply_set_spot_light_source_radius(target: &mut SpotLight, source_radius: f32) {
+pub fn apply_set_spot_light_3d_source_radius(target: &mut SpotLight3D, source_radius: f32) {
     target.source_radius = source_radius;
 }
 
-pub fn check_set_spot_light_shadow_resolution(
-    _current: &SpotLight,
+pub fn check_set_spot_light_3d_shadow_resolution(
+    _current: &SpotLight3D,
     shadow_resolution: u32,
 ) -> Result<u32, Light3DError> {
     check_shadow_resolution(shadow_resolution)
 }
 
-pub fn apply_set_spot_light_shadow_resolution(target: &mut SpotLight, shadow_resolution: u32) {
+pub fn apply_set_spot_light_3d_shadow_resolution(target: &mut SpotLight3D, shadow_resolution: u32) {
     target.shadow_resolution = shadow_resolution;
 }
 

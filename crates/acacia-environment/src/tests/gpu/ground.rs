@@ -4,7 +4,7 @@
 use acacia_app::App;
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice};
-use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_material::{GpuLight3D, LightBuffer3D, prepare_lights};
 use glam::Vec3;
 
@@ -48,7 +48,7 @@ pub(super) fn check_sunlight(gpu: &GpuDevice) {
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         app.world.register_component::<PointLight3D>("PointLight3D");
-        app.world.register_component::<SpotLight>("SpotLight");
+        app.world.register_component::<SpotLight3D>("SpotLight3D");
         app.world.register_component::<RectLight>("RectLight");
         app.world.register_component::<DiscLight>("DiscLight");
         spawn_light(

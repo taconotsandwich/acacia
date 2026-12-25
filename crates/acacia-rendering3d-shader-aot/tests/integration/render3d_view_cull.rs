@@ -453,7 +453,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     use acacia_core::Frustum;
     use acacia_gpu::{BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool};
     use acacia_light3d::shadow::{LocalShadowKind, SPOT_MULTIVIEW_VIEWS, ShadowConfig, ShadowState};
-    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
+    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
     use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes};
     use acacia_mesh::MeshVertexAttributes;
     use acacia_render::{MultiviewSupport, engine::RhiRenderGraph};
@@ -512,7 +512,10 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     let spot = app.world.spawn();
     app.world.add_component(
         spot,
-        SpotLight::default().with_range(30.0).unwrap().with_casts_shadows(true),
+        SpotLight3D::default()
+            .with_range(30.0)
+            .unwrap()
+            .with_casts_shadows(true),
     );
     app.world.add_component(
         spot,

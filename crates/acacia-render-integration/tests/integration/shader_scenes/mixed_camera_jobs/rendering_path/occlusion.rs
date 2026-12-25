@@ -134,7 +134,7 @@ pub(super) fn local_shadow_scene(
     if spot {
         app.world.add_component(
             light,
-            acacia_light3d::SpotLight::default()
+            acacia_light3d::SpotLight3D::default()
                 .with_intensity(4000.0)
                 .unwrap()
                 .with_source_radius(source_radius)

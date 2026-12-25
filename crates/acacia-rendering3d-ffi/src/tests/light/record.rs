@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_light3d::{PointLight3D, SpotLight};
+use acacia_light3d::{PointLight3D, SpotLight3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -104,14 +104,14 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
 #[test]
 fn a_spot_record_takes_cones_narrower_and_wider_than_the_default() {
     let mut world = World::new();
-    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<SpotLight3D>("SpotLight3D");
     let entity = world.spawn();
-    world.add_component(entity, SpotLight::default());
+    world.add_component(entity, SpotLight3D::default());
     for (inner_angle, outer_angle) in [(0.05, 0.1), (1.0, 1.2), (0.0, 0.0)] {
         let data = FfiSpotLight3D {
             inner_angle,
             outer_angle,
-            ..encode_spot(&SpotLight::default())
+            ..encode_spot(&SpotLight3D::default())
         };
         assert_eq!(
             reads(&mut world, || crate::light::acacia_spot_light3d_set(
@@ -120,7 +120,7 @@ fn a_spot_record_takes_cones_narrower_and_wider_than_the_default() {
             )),
             (StatusCode::Ok, 255)
         );
-        let light = world.get_component::<SpotLight>(entity).unwrap();
+        let light = world.get_component::<SpotLight3D>(entity).unwrap();
         assert_eq!((light.inner_angle(), light.outer_angle()), (inner_angle, outer_angle));
     }
 }

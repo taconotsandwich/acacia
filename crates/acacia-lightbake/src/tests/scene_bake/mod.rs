@@ -4,7 +4,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use acacia_core::{AssetId, Color};
 use acacia_ecs::Entity;
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight, luminous_intensity,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
@@ -241,7 +241,7 @@ fn lights_gather_in_the_renderers_units() {
     let spot = spawn_at(&mut app, Vec3::Y, down, 1.0);
     app.world.add_component(
         spot,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_intensity(100.0)
             .unwrap()
             .with_range(5.0)
@@ -267,7 +267,7 @@ fn lights_gather_in_the_renderers_units() {
         .unwrap();
     app.world.add_component(round, disc.clone());
 
-    let spot_light = app.world.get_component::<SpotLight>(spot).unwrap().clone();
+    let spot_light = app.world.get_component::<SpotLight3D>(spot).unwrap().clone();
     assert_eq!(
         gather_lights(&app.world),
         vec![
@@ -323,7 +323,7 @@ fn every_kind_of_light_bakes_the_linear_light_of_its_srgb_color() {
                 .add_component(entity, <$light>::default().with_color(color).unwrap());
         )*};
     }
-    spawn!(DirectionalLight3D, PointLight3D, SpotLight, RectLight, DiscLight);
+    spawn!(DirectionalLight3D, PointLight3D, SpotLight3D, RectLight, DiscLight);
     let lights = gather_lights(&app.world);
     assert_eq!(lights.len(), 5);
     for light in lights {

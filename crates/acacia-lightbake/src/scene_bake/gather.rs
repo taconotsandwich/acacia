@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 use acacia_ecs::{Active, Entity, World, WorldTransform3D};
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight, luminous_intensity,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
 use acacia_material::{LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
@@ -121,7 +121,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
             radius: light.source_radius(),
         });
     }
-    for (entity, light) in instances::<SpotLight, _>(world, Clone::clone) {
+    for (entity, light) in instances::<SpotLight3D, _>(world, Clone::clone) {
         let transform = global(world, entity);
         let cos_outer = light.outer_angle().cos();
         lights.push(BakeLight::Spot {
