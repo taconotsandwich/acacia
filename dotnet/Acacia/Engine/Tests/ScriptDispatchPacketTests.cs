@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using Xunit;
@@ -52,8 +53,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
             Assert.Equal(1, received);
             // A once delivery leaves the handle to the slot that owns it.
-            Assert.Same(faultingListener, MarshalHelper.GetTarget<UI.UIListener>(faulting));
-            Assert.Same(nextListener, MarshalHelper.GetTarget<UI.UIListener>(next));
+            Assert.Same(faultingListener, MarshalHelper.GetTarget(faulting));
+            Assert.Same(nextListener, MarshalHelper.GetTarget(next));
         }
         finally
         {
@@ -233,8 +234,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
 
-            Assert.Null(MarshalHelper.GetTarget<object>(released));
-            Assert.Same(keptTarget, MarshalHelper.GetTarget<object>(kept));
+            Assert.Null(MarshalHelper.GetTarget(released));
+            Assert.Same(keptTarget, MarshalHelper.GetTarget(kept));
         }
         finally
         {
@@ -258,7 +259,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             );
             Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(withContext));
 
-            Assert.Same(target, MarshalHelper.GetTarget<object>(held));
+            Assert.Same(target, MarshalHelper.GetTarget(held));
         }
         finally
         {
@@ -300,6 +301,45 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         for (int i = 0; i < handles.Length; i++)
             BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(CanonicalEntryOffset + 8 * i), handles[i]);
         return packet;
+    }
+
+    [Fact]
+    public void EventDrainAllocatesTheSameAfterTheSharedPoolLosesItsArrays()
+    {
+        if (!NativeFfiFixture.IsAvailable("events.drain", "acacia_events_drain"))
+            return;
+        for (int frame = 0; frame < 8; frame++)
+            EngineEventDispatcher.DrainAndDispatchAll();
+        long steady = MeasureEventDrainAllocation();
+
+        EmptySharedPool<FfiEngineEvent>();
+        EmptySharedPool<byte>();
+
+        Assert.Equal(steady, MeasureEventDrainAllocation());
+    }
+
+    /// <summary>
+    /// Leaves the shared pool as a collection does when it finds memory short: with no array to
+    /// hand out. An array rented and never returned is gone, and a rent that allocates took the last.
+    /// </summary>
+    internal static void EmptySharedPool<T>()
+    {
+        for (int length = 16; length <= 4096; length *= 2)
+        {
+            long before;
+            do
+            {
+                before = GC.GetAllocatedBytesForCurrentThread();
+                _ = ArrayPool<T>.Shared.Rent(length);
+            } while (GC.GetAllocatedBytesForCurrentThread() == before);
+        }
+    }
+
+    private static long MeasureEventDrainAllocation()
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        EngineEventDispatcher.DrainAndDispatchAll();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [Fact]

@@ -32,14 +32,13 @@ public static class MarshalHelper
     }
 
     /// <summary>Retrieve the behaviour from a GCHandle integer value.</summary>
-    public static AcaciaScript? GetBehaviour(ulong handleValue) => GetTarget<AcaciaScript>(handleValue);
+    public static AcaciaScript? GetBehaviour(ulong handleValue) => GetTarget(handleValue) as AcaciaScript;
 
-    /// <summary>
-    /// The object a live handle this helper allocated holds, when it is a
-    /// <typeparamref name="T"/>; null for any other value.
-    /// </summary>
-    internal static T? GetTarget<T>(ulong handleValue)
-        where T : class
+    /// <summary>The object a live handle this helper allocated holds; null for any other value.</summary>
+    // Every dispatched callback resolves its script here, so the caller casts, to a type it names.
+    // The runtime looks a cast to a type parameter up in a table that it drops when it unloads an
+    // assembly, as a script reload does, and the next such cast allocates that table again.
+    internal static object? GetTarget(ulong handleValue)
     {
         if (handleValue == 0)
             return null;
@@ -48,7 +47,7 @@ public static class MarshalHelper
             if (!Allocated.Contains(handleValue))
                 return null;
             var handle = System.Runtime.InteropServices.GCHandle.FromIntPtr((IntPtr)handleValue);
-            return handle.Target as T;
+            return handle.Target;
         }
     }
 
