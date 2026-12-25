@@ -101,7 +101,7 @@ impl<'w> Document<'w> {
                     Vec::new(),
                     Box::new(move |world| {
                         if let Err(error) = write(world) {
-                            log_refused_write(world, operation, canvas, element, error);
+                            log_refused_write(world, None, operation, canvas, element, error);
                         }
                     }),
                 );

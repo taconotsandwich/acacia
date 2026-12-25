@@ -610,7 +610,11 @@ fn managed_window_remounted_document_and_element_throw_on_same_canvas_swap() {
             .iter()
             .find_map(|(canvas, document)| {
                 (*canvas != entity)
-                    .then(|| document.element_handle(&app.world, "remount-swap").map(|el| (*canvas, el)))
+                    .then(|| {
+                        document
+                            .element_handle(&app.world, "remount-swap")
+                            .map(|el| (*canvas, el))
+                    })
                     .flatten()
             })
             .expect("First.html mounted on window canvas")

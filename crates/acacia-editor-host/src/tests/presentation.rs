@@ -741,6 +741,26 @@ fn a_write_refused_at_replay_reports_its_surface_owner() {
         "window owner must be named in replay refusal: {messages:?}"
     );
 
+    for inspector_id in [
+        "component-editor:a|script://GameAssembly/Game.Turret",
+        "field-drawer:a|script://GameAssembly/Game.Turret|Range",
+    ] {
+        world.insert_resource(EditorWindowCanvases([(inspector_id.into(), canvas)].into()));
+        assert_eq!(proxy.record(refused_op()), Ok(()));
+        let messages = logged(LogLevel::Error, || {
+            apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+        });
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(
+            messages[0].contains(&format!("inspector GUI '{inspector_id}'")),
+            "inspector GUI owner must be named in replay refusal: {messages:?}"
+        );
+        assert!(
+            !messages[0].contains("editor window"),
+            "inspector GUI must not be reported as an editor window: {messages:?}"
+        );
+    }
+
     world.insert_resource(EditorWindowCanvases::default());
     world.insert_resource(EditorOverlayCanvases(
         [("world".into(), [("fixture.stats".into(), canvas)].into())].into(),

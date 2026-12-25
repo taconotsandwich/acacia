@@ -552,8 +552,8 @@ pub(crate) fn forward_placements(world: &mut World) {
 /// The canvases editor code presents on, each with a document mounted on it.
 ///
 /// The shell makes a canvas in `EarlyUpdate` and its document mounts in
-/// `LateUpdate`. Editor code fills a surface once, when it is handed the
-/// canvas, so a canvas without a document waits for the frame after its mount.
+/// `LateUpdate`; `forward_placements` presents mount changes once layout
+/// settles so editor code never sees an unmounted canvas.
 #[derive(Default)]
 struct MountedCanvases {
     windows: BTreeMap<String, Entity>,

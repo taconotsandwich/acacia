@@ -9,7 +9,7 @@ pub mod style;
 
 pub use api::{CssStyleDeclaration, DeferredDomOp, Document, DomTokenList, Element, PushDomOp};
 pub use element::CheckVisibilityOptions;
-pub use refused::{log_refused_write, log_refused_write_for};
+pub use refused::log_refused_write;
 pub use rows::{UICollectionRow, UICollectionRows};
 
 #[cfg(test)]

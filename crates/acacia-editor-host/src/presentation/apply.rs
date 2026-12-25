@@ -3,13 +3,13 @@
 
 use std::ops::Range;
 
+use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
 use acacia_ui_api::{UICommandError, UITextRange};
-use acacia_ui_mount::dom::log_refused_write_for;
-use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
+use acacia_ui_mount::dom::log_refused_write;
 use acacia_ui_mount::dom::ops::{
     blur_element, class_replace, close_popup, remove_attribute, resolve_canvas, scroll_into_view, set_attribute,
     set_expanded, set_input_mode, set_read_only, set_text_content, set_value_string, show_modal, show_popover,
@@ -71,7 +71,14 @@ pub fn apply_editor_dom_ops(world: &mut World, ops: &[EditorDomOp]) {
             .and_then(|canvas| apply_one(world, canvas, target, op));
         if let Err(error) = applied {
             let owner = canvas_owner(world, owner_canvas);
-            log_refused_write_for(world, owner.as_deref(), &operation_name(op), owner_canvas, element, error);
+            log_refused_write(
+                world,
+                owner.as_deref(),
+                &operation_name(op),
+                owner_canvas,
+                element,
+                error,
+            );
         }
     }
 }
@@ -81,6 +88,9 @@ fn canvas_owner(world: &World, canvas: Entity) -> Option<String> {
     if let Some(windows) = world.get_resource::<EditorWindowCanvases>()
         && let Some((id, _)) = windows.0.iter().find(|(_, entry)| **entry == canvas)
     {
+        if id.starts_with("component-editor:") || id.starts_with("field-drawer:") {
+            return Some(format!("inspector GUI '{id}'"));
+        }
         return Some(format!("editor window '{id}'"));
     }
     if let Some(overlays) = world.get_resource::<EditorOverlayCanvases>()

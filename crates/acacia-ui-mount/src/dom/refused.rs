@@ -9,14 +9,8 @@ use crate::UIDocumentStore;
 use crate::components::UIElement;
 
 /// Log that the queued `operation` on `canvas`, or on an `element` of it, was
-/// refused with `error` when it ran.
-pub fn log_refused_write(world: &World, operation: &str, canvas: Entity, element: Option<Entity>, error: impl Display) {
-    log_refused_write_for(world, None, operation, canvas, element, error);
-}
-
-/// Log that the queued `operation` on `canvas`, or on an `element` of it, was
 /// refused with `error` when it ran, naming `owner` when known.
-pub fn log_refused_write_for(
+pub fn log_refused_write(
     world: &World,
     owner: Option<&str>,
     operation: &str,
