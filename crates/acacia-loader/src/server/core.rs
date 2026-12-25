@@ -64,6 +64,8 @@ impl AssetServer {
             #[cfg(feature = "authoring")]
             project_imports: None,
             #[cfg(feature = "authoring")]
+            dropped_dependencies: None,
+            #[cfg(feature = "authoring")]
             pending_import_refresh: std::sync::Mutex::new(HashSet::new()),
             #[cfg(feature = "authoring")]
             active_import_loads: Arc::new(std::sync::Mutex::new(HashSet::new())),

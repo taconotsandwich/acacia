@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `server` | `AssetServer`, `AssetEvent`; child modules `core` (handle issue), `loading` (load path and dependencies), `reload`, `residency` (release and eviction), and under `authoring` `project_imports` (dependency-first project import refreshes over `published_outputs`) |
+| `server` | `AssetServer`, `AssetEvent`; child modules `core` (handle issue), `loading` (load path and dependencies), `reload`, `residency` (release and eviction), and under `authoring` `project_imports` (dependency-first project import refreshes over `published_outputs`, and the dependencies every mount leaves out, `set_dropped_dependencies`, fixed once imports are mounted) |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
 | `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` (private payload fields behind accessors) and their loaders; `FloatCurveLoader` (`std`); `ArtifactReader` |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |

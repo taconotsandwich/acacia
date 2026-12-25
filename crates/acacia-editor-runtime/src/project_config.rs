@@ -5,7 +5,10 @@ use acacia_app::App;
 use acacia_app::settings::SettingsFile;
 use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayError;
-use acacia_engine_packages::{engine_package_runs_in_role, engine_packages_for_role, engine_packages_read_settings};
+use acacia_engine_packages::{
+    ResolvedEnginePackages, RoleAssetTypes, engine_package_runs_in_role, engine_packages_for_role,
+    engine_packages_read_settings,
+};
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -66,14 +69,21 @@ pub(super) fn launch_defaults(project_root: &Path) -> Result<BTreeMap<String, St
     Ok(load_manifest(project_root, "the game's launch values")?.launch)
 }
 
+/// The engine packages the project enables and every package they require, as
+/// a build of the project resolves them.
+fn project_packages(project_root: &Path) -> Result<ResolvedEnginePackages, PlayError> {
+    load_manifest(project_root, "the game's packages")?
+        .resolve_engine_packages()
+        .map_err(|error| PlayError::backend(format!("failed to resolve the game's packages: {error}")))
+}
+
 /// The engine packages the project's game of `role` runs: those it enables
 /// and every package they require, without the ones only the other role runs.
 pub(super) fn engine_packages(project_root: &Path, role: RuntimeRole) -> Result<Vec<String>, PlayError> {
-    let manifest = load_manifest(project_root, "the game's packages")?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|error| PlayError::backend(format!("failed to resolve the game's packages: {error}")))?;
-    Ok(engine_packages_for_role(&packages, role.is_server()))
+    Ok(engine_packages_for_role(
+        &project_packages(project_root)?,
+        role.is_server(),
+    ))
 }
 
 /// Load the project's authored settings into the game of `role`, but for the
@@ -97,6 +107,16 @@ pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Re
         .map_err(|error| PlayError::backend(format!("failed to resolve play-mode clock packages: {error}")))?;
     acacia_runtime::configure_fixed_timestep(app, packages.enabled())
         .map_err(|error| PlayError::backend(error.to_string()))
+}
+
+/// Have every later [`mount_project_imports`] leave out the dependencies that
+/// a build of the project for `role` leaves out of its catalog.
+pub(super) fn drop_role_dependencies(app: &mut App, project_root: &Path, role: RuntimeRole) -> Result<(), PlayError> {
+    let types = RoleAssetTypes::new(&project_packages(project_root)?, role.is_server());
+    app.world
+        .resource_mut::<acacia_loader::AssetServer>()
+        .set_dropped_dependencies(move |asset, dependency| types.drops_dependency(asset, dependency));
+    Ok(())
 }
 
 /// Serve the project's imported assets to `app`, which already carries an

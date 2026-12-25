@@ -245,6 +245,71 @@ fn settle_all(server: &AssetServer, expected: &[(&Handle<GameData>, &str)]) {
     }
 }
 
+/// Publish game data that depends on a material, which no loader reads, and
+/// answer the ids of both.
+fn publish_game_with_material(project: &Path, bytes: &[u8]) -> [AssetId; 2] {
+    let target = ImportTarget::editor();
+    let material: (&str, &str, &[u8], &[AssetId]) = ("assets/stone.acaciadata", "Material", b"stone", &[]);
+    let stone = publish_records(project, &target, &[material])[0];
+    let dependencies = [stone];
+    let game = ("assets/game.acaciadata", "GameData", bytes, dependencies.as_slice());
+    publish_records(project, &target, &[material, game]).try_into().unwrap()
+}
+
+#[test]
+fn every_mount_leaves_out_the_dependencies_the_server_drops() {
+    let project = tempfile::tempdir().unwrap();
+    let [_, game] = publish_game_with_material(project.path(), b"first");
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    server.set_dropped_dependencies(|asset, dependency| (asset, dependency) == ("GameData", "Material"));
+    mount(&mut server, project.path());
+    assert_eq!(server.dependencies_of(game), []);
+    let handle = server.load::<GameData>(game);
+    settle(&server, &handle, "first");
+
+    publish_game_with_material(project.path(), b"second");
+    mount(&mut server, project.path());
+    assert_eq!(server.dependencies_of(game), []);
+    settle(&server, &handle, "second");
+}
+
+#[test]
+fn a_dependency_the_server_does_not_drop_still_needs_a_loader() {
+    let project = tempfile::tempdir().unwrap();
+    let [stone, game] = publish_game_with_material(project.path(), b"first");
+    let mut unset = AssetServer::new();
+    let mut other_pair = AssetServer::new();
+    other_pair.set_dropped_dependencies(|asset, dependency| (asset, dependency) == ("Material", "GameData"));
+    for server in [&mut unset, &mut other_pair] {
+        server.register_loader(GameLoader);
+        mount(server, project.path());
+        assert_eq!(server.dependencies_of(game), [stone]);
+        let handle = server.load::<GameData>(game);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while handle.state() == AssetState::Loading {
+            assert!(Instant::now() < deadline, "the load did not end");
+            server.process_dependencies();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(
+            matches!(handle.error().as_deref(), Some(AssetError::NoLoader(_))),
+            "{:?}",
+            handle.error()
+        );
+    }
+}
+
+#[test]
+#[should_panic(expected = "call set_dropped_dependencies before the first mount_project_imports")]
+fn dropped_dependencies_do_not_change_once_imports_are_mounted() {
+    let project = tempfile::tempdir().unwrap();
+    publish_game_with_material(project.path(), b"first");
+    let mut server = AssetServer::new();
+    mount(&mut server, project.path());
+    server.set_dropped_dependencies(|_, _| true);
+}
+
 #[test]
 fn import_refreshes_reload_dependencies_before_dependents() {
     for catalog_deps in [true, false] {

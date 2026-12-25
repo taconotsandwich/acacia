@@ -210,6 +210,7 @@ impl RuntimePlayBackend {
             session_extension::install(&mut app, want_native_scripts && !want_scripts && !headless);
             // A game without a picture has no use for the project's shaders.
             let presenter = presenter::linked().filter(|_| !headless);
+            project_config::drop_role_dependencies(&mut app, project_root, self.role)?;
             project_config::mount_project_imports(&mut app, project_root, presenter)?;
 
             // Apply the project's authored settings before the world loads, exactly as
