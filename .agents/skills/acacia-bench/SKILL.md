@@ -1,12 +1,12 @@
 ---
 name: acacia-bench
-description: Runs Acacia's benchmarks with just bench - the benchmarks.toml registry of sets, targets, runners, metrics and capabilities, list, check, build, run, show, functions and compare, named baselines and the result store, reading verdicts and exit codes, and registering a new Cargo bench. Use when measuring performance, comparing against a baseline, or adding or changing a benchmark.
+description: Runs Acacia's benchmarks with just bench - the benchmarks.toml registry of sets, targets, runners, metrics and capabilities, list, check, build, run, show, functions, compare, record and gate, named baselines and the result store, reading verdicts and exit codes, and registering a new Cargo bench. Use when measuring performance, comparing against a baseline, or adding or changing a benchmark.
 ---
 
 # Benchmarks
 
 ```bash
-just bench <list|check|build|run|show|compare> [<set>|<target>] [options]
+just bench <list|check|build|run|show|compare|record|gate> [<set>|<target>] [options]
 just bench functions <case>
 just bench --help
 ```
@@ -44,17 +44,19 @@ under Valgrind), `cargo-criterion`, `cargo-example`, `cargo-counter`,
 | `show [<set>\|<target>]` | Prints the saved latest run again: its values, failures and absences. Builds and measures nothing |
 | `functions <case>` | Prints the functions the instructions of a counted case are in, from its latest run; after a run with `--baseline`, first the functions that moved |
 | `compare [<set>\|<target>] --baseline <name>` | Compares the latest run with a named baseline |
+| `record [<set>\|<target>] --baseline <name> --reason '<text>'` | Runs, then saves the results as the baseline `<name>` |
+| `gate [<set>\|<target>] --baseline <name>` | Runs, then compares: exits 0 when it judged at least one sample and found no regression. Refuses to start without the baseline |
 
 Options:
 
 | Option | With | Does |
 |---|---|---|
-| `--repeat <n>` | `run` | Independent repeats, 1 to 30; default 5 |
-| `--quiet` | `run` | Attests that the host is reserved, which relative timing needs |
+| `--repeat <n>` | `run`, `record`, `gate` | Independent repeats, 1 to 30; default 5 |
+| `--quiet` | `run`, `record`, `gate` | Attests that the host is reserved, which relative timing needs |
 | `--baseline <name>` | `run` | Runs the baseline's retained programs beside the candidate, for paired timing |
-| `--baseline <name>` | `compare` | Required: the baseline to compare with |
+| `--baseline <name>` | `compare`, `gate`, `record` | Required: the baseline to compare with, or to save |
 | `--set-baseline --reason '<text>'` | `compare` | Saves the latest run as the baseline `<name>` |
-| `--engine-profile <selector>` | `build`, `run` | Engine package profile selector (`core`, `2d`, `3d`, comma list, or `.toml` path) for crates whose `default` enables every package; defaults to `core` |
+| `--engine-profile <selector>` | `build`, `run`, `record`, `gate` | Engine package profile selector (`core`, `2d`, `3d`, comma list, or `.toml` path) for crates whose `default` enables every package; defaults to `core` |
 
 Baseline names start with an ASCII letter or digit, then letters, digits,
 `-`, `_` or single dots.
@@ -79,8 +81,7 @@ nothing else is needed to scope a run to the host.
 
 1. At the base commit, in its own worktree, record a baseline:
    ```bash
-   just bench run <set>
-   just bench compare <set> --baseline <name> --set-baseline --reason '<host and why>'
+   just bench record <set> --baseline <name> --reason '<host and why>'
    ```
 2. At the change:
    ```bash
@@ -94,8 +95,8 @@ score; compare on the machine that recorded it. Targets in crates whose
 `default` enables every engine package build without `default` features—at
 `--engine-profile <selector>` when passed, or at `core` by default. A target
 whose `required-features`, closed over package dependencies, need a package
-the profile lacks is refused and names the missing packages; pass a comma
-list of `acacia-*` ids that holds them. Those
+the profile lacks is `UNAVAILABLE` and names the missing packages; to
+measure it, pass a comma list of `acacia-*` ids that holds them. Those
 targets fingerprint their enabled engine packages, so baselines are per
 profile and `compare` refuses comparing runs across profiles.
 
@@ -103,6 +104,10 @@ A target or set without its own baseline `<name>` is judged by the newest
 baseline of that name another selection recorded for its targets, and the
 command prints which file it used. One baseline of `instructions` so
 serves every counted target.
+
+Counted cases are measured side by side, one per core within the free
+memory, and print a `COUNTED` line each as they end. Timed targets and
+those that need a graphics card run one case at a time.
 
 ## Finding where a cost is
 
