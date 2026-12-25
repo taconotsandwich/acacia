@@ -50,6 +50,7 @@ mod hierarchy;
 mod inspector_gestures;
 #[path = "inspector_scripts.rs"]
 mod inspector_scripts;
+mod instance_baselines;
 #[path = "instance_components.rs"]
 mod instance_components;
 pub(crate) mod instance_script_fields;
