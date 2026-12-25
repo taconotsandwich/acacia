@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 | `native/bridge.cpp` | `acacia_acl_create`, `_destroy`, `_data`, `_size`, `_key`, and with `ACACIA_ACL_AUTHORING`, `acacia_acl_encode` |
 | `native/wasm-shim/` | Freestanding C++17 standard header shims used when compiling for `wasm32-unknown-unknown` |
 | `native/tests.cpp` | Standalone C++ check of the authoring path and out-of-range key reads |
-| `build.rs` | Checks the vendored sources, compiles `native/bridge.cpp` with `cc` (freestanding without exceptions/RTTI on `wasm32-unknown-unknown`), defines `ACACIA_ACL_AUTHORING` under `authoring` |
+| `build.rs` | Checks the vendored sources of a checkout, compiles `native/bridge.cpp` with `cc` (freestanding without exceptions/RTTI on `wasm32-unknown-unknown`), defines `ACACIA_ACL_AUTHORING` under `authoring` |
 
 ## Key types
 
@@ -64,14 +64,16 @@ data pass the same checks.
    `static_assert`s ACL's header sizes, so a different vendored ACL fails to
    compile instead of misreading data.
 4. The crate refuses big-endian targets at compile time.
-5. `build.rs` never downloads or changes sources: it runs CMake on
-   `.config/vendor/sources.cmake` in check-only mode and fails with a
-   request to run `just vendor` when the vendored ACL or RTM is missing.
+5. `build.rs` never downloads or changes sources: in a checkout it runs CMake
+   on `.config/vendor/sources.cmake` in check-only mode and fails with a
+   request to run `just vendor` when the vendored ACL or RTM is missing. The
+   source a bundle ships, which `engine-build.json` at its root marks, was
+   checked by the bundle's own build, so building a game needs no CMake.
 
 ## Dependencies
 
 - No workspace crates. External: `serde`, `thiserror`, and `cc` at build
-  time; CMake on the build host.
+  time; CMake where a checkout is built.
 - Dependents: `acacia-animation3d`, which turns on this crate's
   `authoring` feature from its own `authoring` feature and in its tests.
 

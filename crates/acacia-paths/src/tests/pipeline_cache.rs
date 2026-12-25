@@ -254,3 +254,32 @@ fn saving_replaces_target_atomically_without_leaving_staging_files() {
         assert_eq!(names, [".lock".to_string(), target]);
     }
 }
+
+#[test]
+fn a_started_program_is_told_the_directory_of_this_process() {
+    let expected = std::env::var_os(DIRECTORY_ENV).map_or_else(
+        || crate::AcaciaPaths::discover().unwrap().cache_dir().join("pipelines"),
+        PathBuf::from,
+    );
+    let mut command = Command::new("game");
+    share_directory(&mut command);
+    let told: Vec<_> = command.get_envs().collect();
+    assert_eq!(
+        told,
+        [(std::ffi::OsStr::new(DIRECTORY_ENV), Some(expected.as_os_str()))]
+    );
+}
+
+#[test]
+fn a_started_program_keeps_the_directory_it_was_given() {
+    for variable in [DIRECTORY_ENV, crate::HOME_ENV] {
+        let mut command = Command::new("game");
+        command.env(variable, "/elsewhere");
+        share_directory(&mut command);
+        let told: Vec<_> = command.get_envs().collect();
+        assert_eq!(
+            told,
+            [(std::ffi::OsStr::new(variable), Some(std::ffi::OsStr::new("/elsewhere")))]
+        );
+    }
+}

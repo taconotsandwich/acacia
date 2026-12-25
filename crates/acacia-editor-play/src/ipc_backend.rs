@@ -114,6 +114,7 @@ impl IpcPlayBackend {
     }
 
     pub(crate) fn spawn_command(command: &mut Command, timeout: Duration) -> Result<Self, PlayError> {
+        acacia_paths::pipeline_cache::share_directory(command);
         // Without the channel, Play shows its frames through the ring's CPU
         // copy.
         let mut frames = match FrameHandleSender::for_child(command) {

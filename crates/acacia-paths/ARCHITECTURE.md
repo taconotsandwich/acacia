@@ -25,11 +25,11 @@ Package: none. Zone: runtime.
 |---|---|
 | crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `project_builds_dir`, `editor_scripts_native_dir`, `editor_server_scripts_native_dir`, `editor_script_metadata_assembly_list`, `editor_server_script_metadata_assembly_list`, `project_path_key`, `find_workspace_root` |
 | `engine_root` | `engine_source_root`, `engine_output_root` and `ManagedToolSource`, exported from the crate root |
-| `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the engine library built for tests beside it with its run-path entry to the native libraries (`test_runtime_library`, `test_runtime_library_name`, `test_runtime_rpath`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
+| `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the .NET SDK (`dotnet_toolchain_dir`) and nasm (`nasm_dir`) an install builds games with, the caches beside a prefix tree (`cache_dir`), the engine library built for tests beside it with its run-path entry to the native libraries (`test_runtime_library`, `test_runtime_library_name`, `test_runtime_rpath`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names: by project (`editor_control_socket`, `editor_control_sockets`) and by process (`process_control_socket_name`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
 | `private_file` | `create_private_file`: a file only the current user can open |
-| `pipeline_cache` | `DiskPipelineCache`, the GPU pipeline cache file; left out on wasm32 |
+| `pipeline_cache` | `DiskPipelineCache`, the GPU pipeline cache file; `share_directory`, which gives a started program this process's pipeline cache directory; left out on wasm32 |
 | `project_relative` | `normalize_project_relative_path`, `existing_project_relative_file`, `writable_project_relative_file` and `ProjectRelativePathError`: the check every path a project's own files name passes |
 
 ## Key types
@@ -64,10 +64,9 @@ Package: none. Zone: runtime.
    script builds for a server, which no importer reads.
    `editor_scripts_native_dir` names both builds' weaver output directory
    and `editor_server_scripts_native_dir` the one beside it that holds the
-   scripts of a project's dedicated server.
-   Build products sit beside `PROJECT_MACHINE_LOCAL_DIR`, under
-   `project_builds_dir`, so every tool that ignores or walks them names
-   one root.
+   scripts of a project's dedicated server. Build products sit beside
+   `PROJECT_MACHINE_LOCAL_DIR`, under `project_builds_dir`, so every tool
+   that ignores or walks them names one root.
 3. On Unix `ensure_runtime_dir` creates the directory mode 0700 and
    refuses one that is not a directory, belongs to another user or is
    open to others, so a directory planted by another local user cannot
@@ -80,18 +79,16 @@ Package: none. Zone: runtime.
    launch path before the canonical one, so a linked CLI stays with the
    install it was started from. `acacia-dev-bundle` stages bundles from
    the same `Bundle` and `Tool` table every tool looks them up in.
-5. `atomic_write` writes a unique sibling, syncs it, renames it over the
-   target and syncs the directory; on Windows the rename is `MoveFileExW`
-   with write-through.
-6. `create_private_file` creates mode 0600 on Unix; on Windows the file is
-   opened unshared until a protected DACL with only the current user's
-   entry is in place.
+5. `atomic_write` writes a unique sibling, syncs it, renames it over the target
+   (on Windows with a write-through `MoveFileExW`) and syncs the directory.
+6. `create_private_file` creates mode 0600 on Unix; on Windows the file stays
+   unshared until a protected DACL with only the current user's entry is in place.
 7. `DiskPipelineCache::load` returns `None` for any file whose magic, key,
    length or SHA-256 does not match. `save` writes under an exclusive
    `.lock` through a temporary file and atomic rename without `sync_all`
-   barriers (because corrupt or torn cache files are safely discarded on
-   load), prunes the oldest files to stay under 64 files and 128 MiB,
-   and refuses empty payloads and payloads over `MAX_PIPELINE_CACHE_BYTES`.
+   barriers (a corrupt or torn file is discarded on load), prunes the oldest
+   files to stay under 64 files and 128 MiB, and refuses empty payloads and
+   payloads over `MAX_PIPELINE_CACHE_BYTES`.
 8. `engine_source_root` is the engine source a tool builds games
    against: an install's `Bundle::engine_source_dir`, or else the checkout
    the crate was compiled from (`CARGO_MANIFEST_DIR`). This is the one
@@ -106,15 +103,19 @@ Package: none. Zone: runtime.
 9. `ManagedToolSource` is the one rule for where a tool takes the managed
    engine assembly, source generator and weaver: `ACACIA_ENGINE_DIR` when
    set and not empty, else an install's `Bundle::dotnet_dir` only, else
-   the checkout's whole-engine .NET build, which the caller builds first.
-   A prebuilt directory is read as it is and never mixed with a
-   checkout's build. acacia-build and acacia-editor read it.
-10. A path a project names is untrusted, since a project can come from
-    anywhere. `project_relative` takes one only when it is relative, has no
-    `..`, drive or share, and is free of control characters, with `\` read
-    as `/` on every platform; then the file, or for one not yet written its
-    nearest existing folder, must canonicalize inside the canonical project
-    folder, so a link inside the project cannot lead a write out of it.
+   the checkout's whole-engine .NET build, which the caller builds first. A
+   prebuilt directory is read as it is, never mixed with a checkout's build.
+10. A path a project names is untrusted, since a project can come from anywhere.
+    `project_relative` takes one only when it is relative and has no `..`,
+    drive, share or control character, reading `\` as `/`; then the file, or for
+    one not yet written its nearest existing folder, must canonicalize inside
+    the canonical project folder, so no link inside the project leads a write
+    out of it.
+11. An installed engine keeps its caches with it: `discover` answers
+    `Bundle::cache_dir` when the running tool's install has that folder, which only
+    the normal Linux installation makes, else the platform's cache; `ACACIA_HOME`
+    comes before both. A game such a tool starts lies outside the install, so its
+    command is told the directory (`share_directory`), unless it names its own.
 
 ## Dependencies
 
@@ -124,9 +125,9 @@ Package: none. Zone: runtime.
 - Dependents: runtime crates (`acacia-app`, `acacia-asset`, `acacia-node`,
   `acacia-storage`, `acacia-scripting-ffi`, `acacia-terrain`,
   `acacia-rhi-ash`, `acacia-rhi-wgpu`) and the tools (`acacia-project`,
-  `acacia-build`, `acacia-cli`, `acacia-pkg`, `acacia-import`,
-  `acacia-rendering-shader-aot`, `acacia-launcher`, `acacia-play-child`,
-  the editor crates, `acacia-dev-bundle`).
+  `acacia-build`, `acacia-cli`, `acacia-pkg`, `acacia-import`, `acacia-run`,
+  `acacia-rendering-shader-aot`, `acacia-launcher`, `acacia-play-child`, the editor
+  crates, `acacia-dev-bundle`, `acacia-engine-identity` with `capture`).
 
 ## Testing
 
@@ -136,11 +137,10 @@ Package: none. Zone: runtime.
 - `src/tests/lib/mod.rs` reruns its own test binary as a child process for
   `ACACIA_HOME` discovery and `find_workspace_root`, which read the
   process environment and working directory.
-- `src/tests/engine_root/mod.rs` holds the engine source and output
-  roots, with a child process for the cache `ACACIA_HOME` names, and the
-  managed tool sources.
-- `src/tests/lib/user_files.rs` holds the files named under an explicit
-  root, apart from discovery.
+- `src/tests/engine_root/mod.rs` holds the engine source and output roots,
+  with a child process for the cache `ACACIA_HOME` names, and the managed tool
+  sources; `src/tests/lib/user_files.rs` the files named under an explicit
+  root.
 - Step: `breadth.acacia-paths`.
 
 ## Entry points

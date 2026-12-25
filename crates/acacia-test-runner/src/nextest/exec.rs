@@ -314,7 +314,7 @@ fn run_package_group(
     Ok(results)
 }
 
-fn nextest_subcommand(
+pub(super) fn nextest_subcommand(
     nextest: &PinnedNextest,
     subcommand: &str,
     manifest_abs: &Path,
@@ -331,6 +331,9 @@ fn nextest_subcommand(
         .args(["--color", "never", "--no-pager", "--user-config-file", "none"])
         .current_dir(workspace_root)
         .env("CARGO_TERM_COLOR", "never");
+    acacia_engine_identity::toolchain::link_system_libraries(&mut command);
+    acacia_engine_identity::toolchain::use_shipped_nasm(&mut command);
+    acacia_paths::pipeline_cache::share_directory(&mut command);
     command
 }
 

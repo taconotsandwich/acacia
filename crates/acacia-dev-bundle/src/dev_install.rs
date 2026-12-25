@@ -38,7 +38,7 @@ mod slot_uninstall;
 use layout::BundleLayout;
 pub(crate) use links::{LinkState, create_symlink, read_link_state};
 use metadata::BundleShape;
-pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
+pub(crate) use ownership::{path_entry_exists, remove_dir_if_empty, sibling_transaction_path, transaction_token};
 
 pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), InstallError> {
     for ancestor in path.ancestors() {
@@ -121,11 +121,11 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
             let root = acacia_dev_support::workspace_root()?;
             match shape {
                 BundleShape::App => {
-                    crate::dev_bundle::finish_native_libs(&root, &Bundle::macos(staged.join("Contents")))?;
+                    crate::dev_bundle::finish_bundle_copy(&root, &Bundle::macos(staged.join("Contents")))?;
                     crate::dev_bundle::seal_dev_app(&acacia_paths::engine_output_root(&root)?, staged)
                 }
                 BundleShape::Tree => {
-                    crate::dev_bundle::finish_native_libs(&root, &Bundle::prefix(staged.to_path_buf()))?;
+                    crate::dev_bundle::finish_bundle_copy(&root, &Bundle::prefix(staged.to_path_buf()))?;
                     Ok(())
                 }
             }

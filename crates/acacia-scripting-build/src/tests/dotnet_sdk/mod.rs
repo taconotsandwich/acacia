@@ -56,16 +56,14 @@ fn host_detection_rejects_unpublished_operating_systems_and_architectures() {
 fn completion_marker_does_not_replace_required_sdk_files() {
     let directory = tempfile::tempdir().unwrap();
     let resolved = manifest::load_embedded(Host::detect().unwrap()).unwrap();
-    let root = directory.path().join("root");
-    let cli_home = directory.path().join("cli-home");
+    let root = directory.path().join("sdk");
     std::fs::create_dir(&root).unwrap();
-    std::fs::create_dir(&cli_home).unwrap();
     std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(&resolved)).unwrap();
     for missing in [
         root.join(resolved.host.executable_name()),
         root.join("sdk").join(&resolved.version).join("dotnet.dll"),
     ] {
-        let error = install::resolve_for_test(&root, &cli_home, &resolved, &Default::default()).unwrap_err();
+        let error = install::resolve_for_test(&root, directory.path(), &resolved, &Default::default()).unwrap_err();
         let DotnetSdkError::InvalidInstall(message) = error else {
             panic!("expected a missing SDK file, got {error}");
         };
@@ -146,9 +144,9 @@ fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
 fn complete_cached_install_is_reused_without_network() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    seed_complete_install(temporary.path(), &resolved, "10.0.403");
 
-    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
+    let sdk = install::ensure(temporary.path(), None, resolved, &Default::default()).unwrap();
 
     assert_eq!(sdk.version(), "10.0.403");
     assert_eq!(sdk.host(), "linux-x64");
@@ -162,12 +160,12 @@ fn complete_cached_install_is_reused_without_network() {
 fn find_reports_a_complete_install_without_creating_anything() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let root = seed_complete_install(temporary.path(), &resolved, "10.0.403");
     let before = std::fs::read_dir(temporary.path().join(install::cache_identity(&resolved)))
         .unwrap()
         .count();
 
-    assert_eq!(install::find(temporary.path(), &resolved), Some(root));
+    assert_eq!(install::find(temporary.path(), None, &resolved).unwrap(), Some(root));
     assert_eq!(
         std::fs::read_dir(temporary.path().join(install::cache_identity(&resolved)))
             .unwrap()
@@ -182,7 +180,7 @@ fn find_reports_an_absent_cache_as_none_and_creates_nothing() {
     let temporary = tempfile::tempdir().unwrap();
     let cache_root = temporary.path().join("cache");
 
-    assert_eq!(install::find(&cache_root, &fixture_resolved()), None);
+    assert_eq!(install::find(&cache_root, None, &fixture_resolved()).unwrap(), None);
     assert!(!cache_root.exists());
 }
 
@@ -191,15 +189,15 @@ fn find_reports_an_absent_cache_as_none_and_creates_nothing() {
 fn find_reports_a_partial_install_as_none() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let root = seed_complete_install(temporary.path(), &resolved, "10.0.403");
     std::fs::remove_file(root.join("sdk/10.0.403/dotnet.dll")).unwrap();
 
-    assert_eq!(install::find(temporary.path(), &resolved), None);
+    assert_eq!(install::find(temporary.path(), None, &resolved).unwrap(), None);
 
     std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::remove_file(root.join(".acacia-dotnet-sdk-complete")).unwrap();
 
-    assert_eq!(install::find(temporary.path(), &resolved), None);
+    assert_eq!(install::find(temporary.path(), None, &resolved).unwrap(), None);
 }
 
 #[test]
@@ -214,7 +212,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
     symlink(&target, temporary.path().join(install::cache_identity(&resolved))).unwrap();
 
     assert!(matches!(
-        install::ensure(temporary.path(), fixture_resolved(), &Default::default()),
+        install::ensure(temporary.path(), None, fixture_resolved(), &Default::default()),
         Err(DotnetSdkError::InvalidInstall(_))
     ));
     assert_eq!(std::fs::read_dir(target).unwrap().count(), 0);
@@ -225,8 +223,8 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
 fn command_uses_only_the_absolute_private_sdk_identity() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
-    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
+    seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let sdk = install::ensure(temporary.path(), None, resolved, &Default::default()).unwrap();
 
     let command = sdk.command_in(temporary.path());
     assert_eq!(command.get_program(), sdk.executable());
@@ -270,8 +268,8 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
 fn hostfxr_path_and_marker_are_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
-    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
+    seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let sdk = install::ensure(temporary.path(), None, resolved, &Default::default()).unwrap();
     let output = temporary.path().join("player");
     std::fs::create_dir(&output).unwrap();
     let runtime_config = output.join("GameAssembly.runtimeconfig.json");
@@ -303,10 +301,10 @@ fn hostfxr_path_and_marker_are_exact_and_idempotent() {
 fn reported_sdk_version_must_match_the_exact_pin() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let (root, cli_home) = seed_complete_install(temporary.path(), &resolved, "10.0.301");
+    let root = seed_complete_install(temporary.path(), &resolved, "10.0.301");
 
     assert!(matches!(
-        install::resolve_for_test(&root, &cli_home, &resolved, &Default::default()),
+        install::resolve_for_test(&root, root.parent().unwrap(), &resolved, &Default::default()),
         Err(DotnetSdkError::InvalidInstall(_))
     ));
 }
@@ -316,27 +314,37 @@ fn reported_sdk_version_must_match_the_exact_pin() {
 fn wasm_tools_install_is_private_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
-    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
+    seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let sdk = install::ensure(temporary.path(), None, resolved, &Default::default()).unwrap();
 
-    sdk.ensure_wasm_tools(&Default::default()).unwrap();
-    let invocations = sdk.root().join("workload-invocations");
+    let pristine = acacia_fs::walk_files(sdk.root(), acacia_fs::WalkOptions::default()).unwrap();
+
+    let wasm = sdk.ensure_wasm_tools(&Default::default()).unwrap();
+    assert_eq!(wasm.root(), sdk.root().with_file_name("sdk-wasm"));
+    assert_eq!(wasm.executable(), wasm.root().join("dotnet"));
+    assert_eq!((wasm.version(), wasm.cli_home()), (sdk.version(), sdk.cli_home()));
+    let invocations = wasm.root().join("workload-invocations");
     assert_eq!(
         std::fs::read_to_string(&invocations).unwrap(),
         "workload\ninstall\nwasm-tools\n--skip-manifest-update\n"
     );
     assert_eq!(
-        std::fs::read_to_string(sdk.root().join(super::workload::WASM_TOOLS_MARKER)).unwrap(),
+        std::fs::read_to_string(wasm.root().join(super::workload::WASM_TOOLS_MARKER)).unwrap(),
         format!(
             "schema={}\nsdk_version=10.0.403\nworkload=wasm-tools\n",
             super::workload::WORKLOAD_MARKER_SCHEMA
         )
     );
 
-    sdk.ensure_wasm_tools(&Default::default()).unwrap();
+    assert_eq!(sdk.ensure_wasm_tools(&Default::default()).unwrap(), wasm);
     assert_eq!(
         std::fs::read_to_string(invocations).unwrap(),
         "workload\ninstall\nwasm-tools\n--skip-manifest-update\n"
+    );
+    assert_eq!(
+        acacia_fs::walk_files(sdk.root(), acacia_fs::WalkOptions::default()).unwrap(),
+        pristine,
+        "the workload went into the SDK itself"
     );
 }
 
@@ -345,15 +353,80 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
 fn failed_wasm_tools_install_does_not_publish_completion() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
-    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
-    std::fs::write(sdk.root().join("fail-workload"), b"").unwrap();
+    seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let sdk = install::ensure(temporary.path(), None, resolved, &Default::default()).unwrap();
+    let fail = sdk.root().join("fail-workload");
+    std::fs::write(&fail, b"").unwrap();
 
     assert!(matches!(
         sdk.ensure_wasm_tools(&Default::default()),
         Err(DotnetSdkError::WorkloadNonZeroExit { status, .. }) if !status.success()
     ));
-    assert!(!sdk.root().join(super::workload::WASM_TOOLS_MARKER).exists());
+    let marker = sdk
+        .root()
+        .with_file_name("sdk-wasm")
+        .join(super::workload::WASM_TOOLS_MARKER);
+    assert!(!marker.exists());
+
+    std::fs::remove_file(fail).unwrap();
+    let wasm = sdk.ensure_wasm_tools(&Default::default()).unwrap();
+    assert!(marker.is_file());
+    assert!(
+        !wasm.root().join("fail-workload").exists(),
+        "the retry kept files of the failed copy"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_shipped_sdk_is_used_in_place_of_the_cache_without_a_download() {
+    let temporary = tempfile::tempdir().unwrap();
+    let resolved = fixture_resolved();
+    let cache = temporary.path().join("cache");
+    let shipped = temporary.path().join("engine/lib/dotnet-toolchain");
+    seed_sdk(&shipped, &resolved, "10.0.403");
+    let cached = seed_complete_install(&cache, &resolved, "10.0.403");
+    let shipped_files = acacia_fs::walk_files(&shipped, acacia_fs::WalkOptions::default()).unwrap();
+
+    assert_eq!(
+        install::find(&cache, Some(&shipped), &resolved).unwrap(),
+        Some(shipped.clone())
+    );
+    let sdk = install::ensure(&cache, Some(&shipped), fixture_resolved(), &Default::default()).unwrap();
+    assert_eq!(sdk.root(), shipped.canonicalize().unwrap());
+    let identity = cached.parent().unwrap().canonicalize().unwrap();
+    assert_eq!(sdk.cli_home(), identity.join("cli-home"));
+
+    std::fs::remove_dir_all(&cached).unwrap();
+    let wasm = sdk.ensure_wasm_tools(&Default::default()).unwrap();
+    assert_eq!(wasm.root(), identity.join("sdk-wasm"));
+    assert!(!cached.exists(), "an install with an SDK provisioned another one");
+    assert_eq!(
+        acacia_fs::walk_files(&shipped, acacia_fs::WalkOptions::default()).unwrap(),
+        shipped_files
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_damaged_shipped_sdk_is_an_error_not_a_reason_to_use_another() {
+    let temporary = tempfile::tempdir().unwrap();
+    let resolved = fixture_resolved();
+    let shipped = temporary.path().join("engine/lib/dotnet-toolchain");
+    seed_sdk(&shipped, &resolved, "10.0.403");
+    std::fs::remove_file(shipped.join("sdk/10.0.403/dotnet.dll")).unwrap();
+    let cache = temporary.path().join("cache");
+    seed_complete_install(&cache, &resolved, "10.0.403");
+
+    let found = install::find(&cache, Some(&shipped), &resolved).unwrap_err();
+    let ensured = install::ensure(&cache, Some(&shipped), resolved, &Default::default()).unwrap_err();
+    for error in [found, ensured] {
+        let DotnetSdkError::InvalidInstall(message) = error else {
+            panic!("expected an invalid install, got {error}");
+        };
+        assert!(message.contains(&shipped.display().to_string()), "{message}");
+        assert!(message.contains("install the engine again"), "{message}");
+    }
 }
 
 fn fixture_manifest(url: &str, sha512: &str) -> String {
@@ -370,13 +443,18 @@ fn fixture_resolved() -> ResolvedManifest {
 }
 
 #[cfg(unix)]
-fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reported_version: &str) -> (PathBuf, PathBuf) {
-    let identity = cache_root.join(install::cache_identity(manifest));
-    let root = identity.join("root");
-    let cli_home = identity.join("cli-home");
+fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reported_version: &str) -> PathBuf {
+    let root = cache_root.join(install::cache_identity(manifest)).join("sdk");
+    seed_sdk(&root, manifest, reported_version);
+    root
+}
+
+/// A complete stand-in SDK at `root` whose `dotnet` reports
+/// `reported_version` and records every other call.
+#[cfg(unix)]
+fn seed_sdk(root: &Path, manifest: &ResolvedManifest, reported_version: &str) {
     std::fs::create_dir_all(root.join("sdk/10.0.403")).unwrap();
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
-    std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
     acacia_process_supervisor::write_executable(&executable, format!(
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nprintf '%s\\n' \"$@\" >> \"$DOTNET_ROOT/workload-invocations\"\nif [ -f \"$DOTNET_ROOT/fail-workload\" ]; then\nexit 42\nfi\n"
@@ -384,7 +462,6 @@ fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reporte
     std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::write(root.join("host/fxr/10.0.10/libhostfxr.so"), b"fixture hostfxr").unwrap();
     std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(manifest)).unwrap();
-    (root, cli_home)
 }
 
 #[cfg(unix)]
@@ -508,7 +585,7 @@ fn loopback_provision_downloads_once_publishes_and_reuses_private_sdk_offline() 
 
     let spec = fixture_manifest(&url, &digest);
     let resolved = manifest::load_fixture(spec.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
-    let first = install::ensure(cache_root.path(), resolved.clone(), &Default::default()).unwrap();
+    let first = install::ensure(cache_root.path(), None, resolved.clone(), &Default::default()).unwrap();
 
     assert_eq!(requests.load(Ordering::Acquire), 1);
     assert!(first.root().join(".acacia-dotnet-sdk-complete").is_file());
@@ -524,7 +601,7 @@ fn loopback_provision_downloads_once_publishes_and_reuses_private_sdk_offline() 
     stop.store(true, Ordering::Release);
     server.join().unwrap();
 
-    let second = install::ensure(cache_root.path(), resolved, &Default::default()).unwrap();
+    let second = install::ensure(cache_root.path(), None, resolved, &Default::default()).unwrap();
     assert_eq!(second.root(), first.root());
     assert_eq!(second.executable(), first.executable());
     assert_eq!(requests.load(Ordering::Acquire), 1);
@@ -553,7 +630,7 @@ fn untrusted_sdk_archives_are_rejected_without_publication_escape_or_temp_files(
         let spec = fixture_manifest(&url, &sha);
         let resolved = manifest::load_fixture(spec.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
 
-        let err = install::ensure(&cache_root, resolved.clone(), &Default::default()).unwrap_err();
+        let err = install::ensure(&cache_root, None, resolved.clone(), &Default::default()).unwrap_err();
         stop.store(true, std::sync::atomic::Ordering::Release);
         server.join().unwrap();
 
@@ -604,7 +681,7 @@ fn download_network_and_content_encoding_errors_preserve_typed_sources() {
     let closed_spec = fixture_manifest(&closed_url, ZERO_SHA512);
     let closed_resolved =
         manifest::load_fixture(closed_spec.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
-    let net_err = install::ensure(cache_root.path(), closed_resolved, &Default::default()).unwrap_err();
+    let net_err = install::ensure(cache_root.path(), None, closed_resolved, &Default::default()).unwrap_err();
     assert!(
         matches!(&net_err, DotnetSdkError::Network { url, .. } if url == &closed_url),
         "{net_err:?}"
@@ -632,7 +709,7 @@ fn download_network_and_content_encoding_errors_preserve_typed_sources() {
                   Content-Length: 6\r\nConnection: close\r\n\r\nabcdef",
             );
         });
-        let err = install::ensure(cache_root.path(), encoded_resolved, &Default::default()).unwrap_err();
+        let err = install::ensure(cache_root.path(), None, encoded_resolved, &Default::default()).unwrap_err();
         server.join().unwrap();
         err
     });

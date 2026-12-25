@@ -5,7 +5,7 @@ use std::{
 
 use acacia_paths::durable_fs::atomic_write;
 
-use crate::install_error::InstallError;
+use crate::{dev_install::remove_dir_if_empty, install_error::InstallError};
 
 pub(crate) const NUGET_SOURCE_NAME: &str = "Acacia";
 const NUGET_SDK_PACKAGE_DIR: &str = "acacia.sdk";
@@ -64,9 +64,13 @@ pub(crate) fn register_nuget_source(
 }
 
 /// Remove the `Acacia` NuGet package source from `config_path` only when it
-/// still points at `expected_source_dir`. Returns `Ok(true)` if removed.
+/// still points at `expected_source_dir`, and with it every `acacia.sdk` package
+/// that NuGet cached under `packages_dir`, which come from no other source. A
+/// configuration that is still as `register_nuget_source` created it is removed
+/// whole. Returns `Ok(true)` if removed.
 pub(crate) fn unregister_nuget_source_if_matching(
     config_path: &Path,
+    packages_dir: Option<&Path>,
     expected_source_dir: &Path,
 ) -> Result<bool, InstallError> {
     let existing = match fs::read_to_string(config_path) {
@@ -83,6 +87,21 @@ pub(crate) fn unregister_nuget_source_if_matching(
     let Some(updated) = remove_matching_source_from_config(&existing, expected_source_dir)? else {
         return Ok(false);
     };
+    if let Some(packages) = packages_dir {
+        remove_cached_sdk(&packages.join(NUGET_SDK_PACKAGE_DIR))?;
+        remove_dir_if_empty(packages)?;
+    }
+    if existing == default_nuget_config(expected_source_dir) {
+        fs::remove_file(config_path).map_err(|source| InstallError::IO {
+            action: "remove",
+            path: config_path.to_path_buf(),
+            source,
+        })?;
+        for directory in config_path.ancestors().skip(1).take(2) {
+            remove_dir_if_empty(directory)?;
+        }
+        return Ok(true);
+    }
     atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::IO {
         action: "write",
         path: config_path.to_path_buf(),
@@ -92,15 +111,20 @@ pub(crate) fn unregister_nuget_source_if_matching(
 }
 
 fn evict_cached_sdk_package(packages_dir: &Path, sdk_version: &str) -> Result<(), InstallError> {
-    let version_dir = packages_dir
-        .join(NUGET_SDK_PACKAGE_DIR)
-        .join(sdk_version.to_ascii_lowercase());
-    if !version_dir.exists() {
+    remove_cached_sdk(
+        &packages_dir
+            .join(NUGET_SDK_PACKAGE_DIR)
+            .join(sdk_version.to_ascii_lowercase()),
+    )
+}
+
+fn remove_cached_sdk(dir: &Path) -> Result<(), InstallError> {
+    if !dir.exists() {
         return Ok(());
     }
-    fs::remove_dir_all(&version_dir).map_err(|source| InstallError::IO {
+    fs::remove_dir_all(dir).map_err(|source| InstallError::IO {
         action: "remove cached SDK",
-        path: version_dir,
+        path: dir.to_path_buf(),
         source,
     })
 }

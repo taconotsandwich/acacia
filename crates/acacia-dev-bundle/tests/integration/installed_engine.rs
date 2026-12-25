@@ -1,14 +1,15 @@
 //! An installed engine builds a C# sample and a native-plugin sample, for the
-//! client and the dedicated server, with no engine checkout in reach, and
-//! writes only where the user's own directories are.
+//! client and the dedicated server, with no engine checkout in reach, no .NET
+//! SDK but its own and no development packages, and writes only where the
+//! user's own directories are.
 //!
 //! The test exports the checkout it was built from (its tracked files,
 //! `vendor/` and the engine stamp, without `.git`), installs a CLI-only dev
 //! bundle built from that export into a read-only prefix, and deletes the
 //! export with everything its build wrote. The installed CLI then runs with a
 //! cleared environment in which the user's directories are the sandbox's
-//! ACACIA_HOME, CARGO_HOME, rustup home, `~/.nuget`, temporary directory and
-//! projects.
+//! ACACIA_HOME, CARGO_HOME, rustup home, temporary directory and projects, and
+//! the home itself stays empty.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -28,11 +29,11 @@ use acacia_project::{
     scaffold::{PackageScaffoldOptions, create_project_with_packages},
 };
 
-/// The engine packages the two samples enable, and so the bundle's.
-const SAMPLE_PACKAGES: &str = "acacia-script-cs,acacia-script-rs";
+/// The engine packages the two samples enable, and so the bundle's. Audio and
+/// input link the operating system's sound and device libraries, and 3D
+/// animation compiles the C++ sources the bundle ships.
+const SAMPLE_PACKAGES: &str = "acacia-animation3d,acacia-audio,acacia-input,acacia-script-cs,acacia-script-rs";
 const SLOT: &str = "isolation";
-/// What the builds may leave in the user's home: NuGet's package folder.
-const HOME_WRITES: [&str; 1] = [".nuget"];
 
 #[test]
 #[ignore = "exports the engine, installs a CLI bundle built from it and builds two samples with it; \
@@ -64,7 +65,9 @@ fn an_installed_engine_builds_samples_without_a_checkout_or_stray_writes() {
         &csharp,
         "csharp",
         PackageScaffoldOptions {
-            engine_packages: vec!["acacia-script-cs".to_string()],
+            engine_packages: ["acacia-animation3d", "acacia-audio", "acacia-input", "acacia-script-cs"]
+                .map(str::to_string)
+                .to_vec(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -100,14 +103,25 @@ fn an_installed_engine_builds_samples_without_a_checkout_or_stray_writes() {
         names(["acacia", "cargo", "home", "projects", "rustup", "tmp"]),
         "the user's directories"
     );
+    let toolchains = AcaciaPaths::from_root(user.root.join("acacia"))
+        .cache_dir()
+        .join("toolchains/dotnet");
+    for identity in entries(&toolchains) {
+        assert_eq!(
+            entries(&toolchains.join(&identity)),
+            names(["cli-home"]),
+            "the builds use the SDK of the install, so the cache holds only the home of its commands"
+        );
+    }
     let stray: Vec<String> = entries(&user.home)
-        .difference(&names(HOME_WRITES))
+        .iter()
         .flat_map(|name| files_under(&user.home.join(name)))
         .map(|file| file.strip_prefix(&user.home).unwrap().display().to_string())
         .collect();
-    assert!(
-        stray.is_empty(),
-        "the builds wrote into the home, where only {HOME_WRITES:?} is theirs:\n{}",
+    assert_eq!(
+        entries(&user.home),
+        names([]),
+        "the builds wrote into the user's home:\n{}",
         stray.join("\n")
     );
 }
@@ -169,7 +183,6 @@ impl User {
         for directory in ["acacia", "cargo", "home", "projects", "rustup", "tmp"] {
             fs::create_dir_all(root.join(directory)).unwrap();
         }
-        seed_dotnet_sdk(&root.join("acacia"));
         Self {
             root: root.to_path_buf(),
             home: root.join("home"),
@@ -181,7 +194,9 @@ impl User {
     /// toolchain this test was built with, never a rustup proxy, and the
     /// system's tools. The sandbox may lie below a directory whose cargo
     /// configuration names a compiler wrapper; an empty `RUSTC_WRAPPER`
-    /// keeps every compile in that toolchain.
+    /// keeps every compile in that toolchain. `PKG_CONFIG` and `CMAKE` name no
+    /// program, so a build that needs a development package or CMake fails
+    /// here as it does for a user who has none.
     fn command(&self, program: &Path) -> Command {
         let cargo = PathBuf::from(env::var_os("CARGO").expect("cargo names itself in CARGO for the tests it runs"));
         let toolchain = cargo.parent().expect("cargo lives in its toolchain's bin directory");
@@ -202,7 +217,9 @@ impl User {
             .env("CARGO_HOME", self.root.join("cargo"))
             .env("RUSTUP_HOME", self.root.join("rustup"))
             .env("TMPDIR", self.root.join("tmp"))
-            .env("RUSTC_WRAPPER", "");
+            .env("RUSTC_WRAPPER", "")
+            .env("PKG_CONFIG", self.root.join("no-pkg-config"))
+            .env("CMAKE", self.root.join("no-cmake"));
         command
     }
 }

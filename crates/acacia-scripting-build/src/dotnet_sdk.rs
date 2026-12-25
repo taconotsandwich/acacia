@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_paths::{AcaciaPathError, AcaciaPaths};
+use acacia_paths::{AcaciaPathError, AcaciaPaths, install::InstallLayout};
 
 #[path = "dotnet_sdk/control.rs"]
 mod control;
@@ -89,6 +89,8 @@ pub struct DotnetSdk {
     executable: PathBuf,
     version: String,
     host: String,
+    /// The writable directory of this SDK's pin, which `root` may lie outside.
+    cache_dir: PathBuf,
     cli_home: PathBuf,
     nuget_packages: Option<PathBuf>,
 }
@@ -152,7 +154,10 @@ impl DotnetSdk {
         command
     }
 
-    pub fn ensure_wasm_tools(&self, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
+    /// The SDK a browser build runs: a copy of this one in the cache with the
+    /// `wasm-tools` workload installed, made on first use. This SDK stays as
+    /// Microsoft ships it, which an engine install does too.
+    pub fn ensure_wasm_tools(&self, control: &DotnetSdkControl) -> Result<Self, DotnetSdkError> {
         workload::ensure_wasm_tools(self, control)
     }
 
@@ -173,12 +178,9 @@ impl DotnetSdk {
         let (sdk_home, nuget_packages) =
             crate::acacia_sdk::prepare_private_sdk_home(&self.cli_home, feed_dir, version, fallback)?;
         Ok(Self {
-            root: self.root.clone(),
-            executable: self.executable.clone(),
-            version: self.version.clone(),
-            host: self.host.clone(),
             cli_home: sdk_home,
             nuget_packages: Some(nuget_packages),
+            ..self.clone()
         })
     }
 
@@ -220,14 +222,15 @@ impl DotnetSdk {
         executable: PathBuf,
         version: String,
         host: String,
-        cli_home: PathBuf,
+        cache_dir: PathBuf,
     ) -> Self {
         Self {
             root,
             executable,
             version,
             host,
-            cli_home,
+            cli_home: cache_dir.join(install::CLI_HOME_DIRECTORY),
+            cache_dir,
             nuget_packages: None,
         }
     }
@@ -241,14 +244,27 @@ pub fn pinned_global_json() -> &'static str {
     manifest::pinned_global_json()
 }
 
+/// The .NET SDK the engine pins: the one inside the install this process runs
+/// from, or, when that ships none, the one in the cache, downloaded on first
+/// use.
 pub fn ensure_pinned_dotnet_sdk(control: &DotnetSdkControl) -> Result<DotnetSdk, DotnetSdkError> {
     let (cache_root, resolved) = pinned_cache()?;
-    install::ensure(&cache_root, resolved, control)
+    install::ensure(&cache_root, shipped_root().as_deref(), resolved, control)
 }
 
+/// The root of the SDK [`ensure_pinned_dotnet_sdk`] would answer without a
+/// download, or `None`.
 pub fn find_pinned_dotnet_sdk() -> Result<Option<PathBuf>, DotnetSdkError> {
     let (cache_root, resolved) = pinned_cache()?;
-    Ok(install::find(&cache_root, &resolved))
+    install::find(&cache_root, shipped_root().as_deref(), &resolved)
+}
+
+/// Where the install this process runs from ships its SDK, when it does.
+fn shipped_root() -> Option<PathBuf> {
+    InstallLayout::current()?
+        .bundle()
+        .map(acacia_paths::install::Bundle::dotnet_toolchain_dir)
+        .filter(|root| root.is_dir())
 }
 
 fn pinned_cache() -> Result<(PathBuf, manifest::ResolvedManifest), DotnetSdkError> {

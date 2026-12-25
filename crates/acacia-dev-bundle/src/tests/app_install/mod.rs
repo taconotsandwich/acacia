@@ -99,16 +99,23 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
             .unwrap()
             .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\"")
     );
+    let cache = layout.cache.as_ref().unwrap();
+    assert_eq!(*cache, layout.prefix.join("share/acacia/engine-cache"));
+    assert_eq!(fs::read_dir(cache).unwrap().count(), 0);
+    fs::create_dir(cache.join("native-builds")).unwrap();
+    fs::write(cache.join("native-builds/runtime"), "compiled").unwrap();
     fs::write(source.join("bin/acacia-launcher-app"), "replacement release").unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
         fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"replacement release"
     );
+    assert_eq!(fs::read(cache.join("native-builds/runtime")).unwrap(), b"compiled");
     assert!(transaction::uninstall(&layout).unwrap());
     assert!(!transaction::uninstall(&layout).unwrap());
     assert!(!layout.payload.exists());
     assert!(!layout.receipt.exists());
+    assert!(!cache.exists());
     assert!(!layout.desktop.as_ref().unwrap().exists());
     assert_eq!(snapshot(&dev), before_dev);
     assert_eq!(snapshot(&bin), before_bin);
@@ -124,6 +131,7 @@ fn mac_install_materializes_binaries_and_keeps_ownership_outside_the_signed_app(
     let binary = root.path().join("cargo-output");
     fs::rename(&link, &binary).unwrap();
     symlink(&binary, &link).unwrap();
+    assert_eq!(layout.cache, None, "a macOS app keeps its caches in the user's Library");
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |app| {
         assert_eq!(app.extension().unwrap(), "app");
@@ -419,6 +427,39 @@ fn app_install_registers_and_unregisters_local_nuget_source_in_home() {
     );
 
     assert!(transaction::uninstall(&layout).unwrap());
-    let uninstalled_config = fs::read_to_string(nuget_config).unwrap();
-    assert!(!uninstalled_config.contains(r#"key="Acacia""#), "{uninstalled_config}");
+    assert!(!nuget_config.exists());
+}
+
+#[test]
+fn uninstall_leaves_no_lock_and_no_folder_of_its_own() {
+    for platform in [TargetPlatform::Ubuntu, TargetPlatform::MacOS] {
+        let root = tempfile::tempdir().unwrap();
+        let layout = layout(root.path(), platform);
+        let source = stage(root.path(), platform, b"release");
+
+        let lock = layout.lock().unwrap();
+        transaction::install(&source, &layout, |_| Ok(())).unwrap();
+        assert!(transaction::uninstall(&layout).unwrap());
+        layout.remove_lock(lock).unwrap();
+        assert_eq!(snapshot(&layout.prefix), BTreeMap::new());
+        assert!(!layout.prefix.join("share/acacia").exists());
+        assert!(layout.prefix.is_dir());
+
+        let lock = layout.lock().unwrap();
+        let slot = layout.payload.with_file_name("dev-bundles");
+        fs::create_dir(&slot).unwrap();
+        layout.remove_lock(lock).unwrap();
+        assert!(slot.is_dir());
+        layout.lock().unwrap();
+    }
+}
+
+#[test]
+fn a_removed_lock_file_is_told_from_the_one_in_place() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("lock");
+    let file = fs::File::create(&path).unwrap();
+    assert!(layout::has_name(&file).unwrap());
+    fs::remove_file(&path).unwrap();
+    assert!(!layout::has_name(&file).unwrap());
 }

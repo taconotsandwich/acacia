@@ -242,7 +242,7 @@ fn version(
     let (variable, fallback, flag) = program;
     let mut command = Command::new(std::env::var_os(variable).unwrap_or_else(|| fallback.into()));
     command.arg(flag).current_dir(working_dir);
-    acacia_engine_identity::toolchain::configure(&mut command, &engine.root)?;
+    acacia_engine_identity::toolchain::pin(&mut command, &engine.root)?;
     let selection = command
         .get_envs()
         .find(|(name, _)| *name == "RUSTUP_TOOLCHAIN")

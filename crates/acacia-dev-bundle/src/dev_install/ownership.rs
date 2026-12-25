@@ -104,6 +104,19 @@ pub(super) fn remove_owned_directory(path: &Path, owner: &BundleReceipt) -> Resu
     })
 }
 
+/// Removes the directory at `path` unless something is in it.
+pub(crate) fn remove_dir_if_empty(path: &Path) -> Result<(), InstallError> {
+    match fs::remove_dir(path) {
+        Ok(()) => Ok(()),
+        Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::DirectoryNotEmpty) => Ok(()),
+        Err(source) => Err(InstallError::IO {
+            action: "remove",
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
+}
+
 pub(crate) fn path_entry_exists(path: &Path) -> Result<bool, InstallError> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),

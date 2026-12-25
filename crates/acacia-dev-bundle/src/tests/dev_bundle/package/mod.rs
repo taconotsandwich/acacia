@@ -402,6 +402,14 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         0,
         "the extracted CLI must keep its executable bit"
     );
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        let nasm = Command::new(extract_dir.join("acacia-0.1.0/lib/nasm/nasm"))
+            .arg("-v")
+            .output()
+            .expect("run the archived nasm");
+        assert!(nasm.status.success());
+        assert!(extract_dir.join("acacia-0.1.0/lib/nasm/LICENSE").is_file());
+    }
     let worker_meta = std::fs::symlink_metadata(&extracted_worker).unwrap();
     assert!(worker_meta.file_type().is_file());
     assert_ne!(worker_meta.permissions().mode() & 0o111, 0);

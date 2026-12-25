@@ -2735,6 +2735,7 @@ dependencies = [
 name = "acacia-engine-identity"
 version = "0.1.0"
 dependencies = [
+ "acacia-paths",
  "acacia-tracing-test-support",
  "serde",
  "serde_json",
@@ -5238,6 +5239,7 @@ dependencies = [
  "acacia-build",
  "acacia-fs",
  "acacia-inspection",
+ "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-web-bundle-server",
@@ -5996,6 +5998,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-build",
  "acacia-download",
+ "acacia-engine-identity",
  "acacia-file-lock",
  "acacia-gpu-test-support",
  "acacia-import",

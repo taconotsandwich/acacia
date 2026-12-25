@@ -14,6 +14,8 @@ mod dotnet;
 mod error;
 #[path = "dev_bundle/file_ops.rs"]
 mod file_ops;
+#[path = "dev_bundle/finish.rs"]
+mod finish;
 #[path = "dev_bundle/native_libs.rs"]
 mod native_libs;
 #[path = "dev_bundle/options.rs"]
@@ -45,8 +47,8 @@ use cargo::{build_bundle_bins, cargo_target_dir, run_engine_cargo_clean};
 use dotnet::{ManagedBuild, build_dotnet, clean_dotnet, pinned_dotnet};
 pub use error::BundleError;
 use file_ops::remove_dir_if_exists;
+pub(crate) use finish::finish_bundle_copy;
 pub use native_libs::NativeLibsError;
-pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
 pub use plan::BuildSelectorSource;

@@ -1,5 +1,6 @@
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -10,8 +11,8 @@ use serde_json::json;
 use crate::{
     InstallError,
     dev_install::{
-        canonicalize_available_path, path_entry_exists as entry_exists, validate_managed_directory,
-        validate_stable_prefix,
+        canonicalize_available_path, path_entry_exists as entry_exists, remove_dir_if_empty,
+        validate_managed_directory, validate_stable_prefix,
     },
     target_platform::{BundleTargetPlatform, TargetPlatform},
 };
@@ -27,6 +28,9 @@ pub(super) struct Layout {
     /// User-level NuGet configuration and package cache under HOME, when known.
     pub(super) nuget_config: Option<PathBuf>,
     pub(super) nuget_packages: Option<PathBuf>,
+    /// Where the installed engine keeps its caches, when it has a folder of
+    /// its own beside the payload for them (`Bundle::cache_dir`).
+    pub(super) cache: Option<PathBuf>,
     pub(super) platform: TargetPlatform,
     lock: PathBuf,
 }
@@ -58,12 +62,14 @@ impl Layout {
         } else {
             prefix.join("share/acacia")
         };
+        let payload = state.join(if platform.is_macos() {
+            "acacia.app"
+        } else {
+            "application"
+        });
         Ok(Self {
-            payload: state.join(if platform.is_macos() {
-                "acacia.app"
-            } else {
-                "application"
-            }),
+            cache: bundle_at(platform, &payload).cache_dir(),
+            payload,
             receipt: state.join(".acacia-application.json"),
             desktop: platform
                 .is_linux()
@@ -81,7 +87,11 @@ impl Layout {
 
     pub(super) fn validate(&self) -> Result<(), InstallError> {
         validate_stable_prefix(&self.prefix)?;
-        for path in [&self.payload, &self.receipt].into_iter().chain(self.desktop.iter()) {
+        for path in [&self.payload, &self.receipt]
+            .into_iter()
+            .chain(&self.desktop)
+            .chain(&self.cache)
+        {
             crate::dev_install::validate_outside_dev_slots(path)?;
             for parent in path
                 .ancestors()
@@ -116,11 +126,34 @@ impl Layout {
             source,
         })?;
         regular_file(&self.lock)?;
-        FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
+        let lock = FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
             owner: "application operation",
             path: self.lock.clone(),
             source,
-        })
+        })?;
+        let named = has_name(lock.file()).map_err(|source| InstallError::IO {
+            action: "inspect",
+            path: self.lock.clone(),
+            source,
+        })?;
+        // An uninstall that ends between the open and the lock removes the
+        // file, and the next operation would lock another one of that name.
+        if named { Ok(lock) } else { self.lock() }
+    }
+
+    /// Ends an uninstall, which leaves neither `lock` nor, where the folder
+    /// around it is the engine's own, that folder once it is empty.
+    pub(super) fn remove_lock(&self, lock: FileLock) -> Result<(), InstallError> {
+        fs::remove_file(&self.lock).map_err(|source| InstallError::IO {
+            action: "remove",
+            path: self.lock.clone(),
+            source,
+        })?;
+        drop(lock);
+        if self.platform.is_macos() {
+            return Ok(());
+        }
+        remove_dir_if_empty(self.lock.parent().unwrap())
     }
 
     pub(super) fn installed(&self) -> Result<Option<Receipt>, InstallError> {
@@ -166,11 +199,7 @@ impl Layout {
 
     /// The engine install rooted at `root`, shaped as this platform stages it.
     pub(super) fn bundle_at(&self, root: &Path) -> Bundle {
-        if self.platform.is_macos() {
-            Bundle::macos(root.join("Contents"))
-        } else {
-            Bundle::prefix(root.to_path_buf())
-        }
+        bundle_at(self.platform, root)
     }
 
     /// The installed CLI, which the command link points at.
@@ -191,6 +220,14 @@ impl Layout {
             let encoded = format!("\"{quoted}\"").replace('\\', "\\\\");
             format!("[Desktop Entry]\nType=Application\nName=Acacia\nExec={encoded}\nTerminal=false\nCategories=Development;\n")
         })
+    }
+}
+
+fn bundle_at(platform: TargetPlatform, root: &Path) -> Bundle {
+    if platform.is_macos() {
+        Bundle::macos(root.join("Contents"))
+    } else {
+        Bundle::prefix(root.to_path_buf())
     }
 }
 
@@ -272,6 +309,18 @@ fn regular_file(path: &Path) -> Result<(), InstallError> {
             path: path.to_path_buf(),
         })
     }
+}
+
+/// Whether an open file still has a name in some directory.
+#[cfg(unix)]
+pub(super) fn has_name(file: &File) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(file.metadata()?.nlink() > 0)
+}
+
+#[cfg(not(unix))]
+pub(super) fn has_name(_file: &File) -> io::Result<bool> {
+    Ok(true)
 }
 
 /// The directory's inode. The device number stays out of it: macOS renumbers

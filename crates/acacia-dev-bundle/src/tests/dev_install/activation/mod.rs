@@ -180,6 +180,5 @@ fn dev_slot_activation_switches_and_uninstall_cleans_local_nuget_source() {
     assert!(!after_switch.contains(&first_source.display().to_string()));
 
     super::super::slot_uninstall::uninstall_bundle_slot(&layout, &second.id).unwrap();
-    let after_uninstall = fs::read_to_string(nuget_config).unwrap();
-    assert!(!after_uninstall.contains(r#"key="Acacia""#), "{after_uninstall}");
+    assert!(!nuget_config.exists());
 }

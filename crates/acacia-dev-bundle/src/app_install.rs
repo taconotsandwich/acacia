@@ -83,7 +83,7 @@ pub(crate) fn install(
     }
     let output = build_bundle(release_build_args(), overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
-        crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
+        crate::dev_bundle::finish_bundle_copy(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
             package::sign_macos_app(&output_root, staged, signing)?;
         }
@@ -111,15 +111,19 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {
     if options.help {
         println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
         println!();
-        println!("Remove the normal Acacia application, its desktop entry, and the");
-        println!("~/.local/bin/acacia link it made, while that link still points into it.");
+        println!("Remove the normal Acacia application with the .NET SDK in it, the caches it");
+        println!("kept beside it on Linux, its desktop entry, its NuGet source with the packages");
+        println!("NuGet cached from it, and the ~/.local/bin/acacia link it made, while that link");
+        println!("still points into it.");
         println!("Development slots, their command links, projects, and preferences are preserved.");
         return Ok(());
     }
     let platform = TargetPlatform::parse(host_target_platform()?)?;
     let layout = current_layout(options.prefix.as_deref(), platform)?;
-    let _lock = layout.lock()?;
-    if transaction::uninstall(&layout)? {
+    let lock = layout.lock()?;
+    let uninstalled = transaction::uninstall(&layout)?;
+    layout.remove_lock(lock)?;
+    if uninstalled {
         println!("uninstalled Acacia from {}", layout.payload.display());
     } else {
         println!("Acacia is not installed at {}", layout.payload.display());
@@ -137,6 +141,8 @@ fn print_install_help(command: &str) {
     println!();
     println!("Build and install the full release application for this host.");
     println!("macOS: /Applications/acacia.app. Linux: ~/.local/share/acacia/application.");
+    println!("It carries the .NET SDK it builds C# with. On Linux it keeps its caches beside");
+    println!("itself in engine-cache, which reinstalling keeps and uninstalling removes.");
     println!("Its CLI is linked as ~/.local/bin/acacia unless something else is already there.");
     println!("Linux also gets an application-menu entry. Development slots and links are preserved.");
     println!("Install also replaces an existing normal installation; reinstall requires one.");

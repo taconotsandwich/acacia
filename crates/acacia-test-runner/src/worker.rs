@@ -60,6 +60,7 @@ impl WorkerClient {
             crate::TestTarget::Native => {
                 let executable = image.executable.as_ref().ok_or("native image has no executable")?;
                 let mut command = Command::new(executable);
+                acacia_paths::pipeline_cache::share_directory(&mut command);
                 command.arg("--project-tests").envs(environment);
                 (
                     LineChannel::spawn(&mut command, timeout).map_err(|error| error.to_string())?,

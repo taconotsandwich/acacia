@@ -42,6 +42,17 @@ pub(super) fn install(
     let command = link_command(layout, &mut transaction)?;
     let receipt = Receipt::for_directory(&staged, desktop, command.clone())?;
     transaction.write(&layout.receipt, &receipt.text())?;
+    if let Some(cache) = &layout.cache
+        && !path_entry_exists(cache)?
+    {
+        let empty = transaction.directory.join("cache");
+        fs::create_dir(&empty).map_err(|source| InstallError::IO {
+            action: "create",
+            path: empty.clone(),
+            source,
+        })?;
+        transaction.replace(cache, Some(empty));
+    }
     layout.installed()?;
     transaction.commit()?;
     if let Some(config_path) = &layout.nuget_config {
@@ -94,10 +105,10 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, InstallError> {
     };
     let mut transaction = Transaction::new(layout)?;
     transaction.replace(&layout.payload, None);
-    if let Some(path) = &layout.desktop
-        && path_entry_exists(path)?
-    {
-        transaction.replace(path, None);
+    for path in [&layout.desktop, &layout.cache].into_iter().flatten() {
+        if path_entry_exists(path)? {
+            transaction.replace(path, None);
+        }
     }
     if let Some(path) = &receipt.command {
         let target = layout.command_target();
@@ -111,7 +122,11 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, InstallError> {
     transaction.commit()?;
     if let Some(config_path) = &layout.nuget_config {
         let sdk_source = layout.bundle_at(&layout.payload).dotnet_sdk_source_dir();
-        crate::nuget_source::unregister_nuget_source_if_matching(config_path, &sdk_source)?;
+        crate::nuget_source::unregister_nuget_source_if_matching(
+            config_path,
+            layout.nuget_packages.as_deref(),
+            &sdk_source,
+        )?;
     }
     Ok(true)
 }

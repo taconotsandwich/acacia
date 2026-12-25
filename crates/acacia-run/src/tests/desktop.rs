@@ -22,6 +22,25 @@ fn player_runs_from_its_bundle_directory_and_propagates_failures() {
 
 #[cfg(unix)]
 #[test]
+fn a_game_keeps_its_pipelines_where_the_tool_does() {
+    let _guard = crate::run::tests::lock_script_spawn_test();
+    let mut tool = Command::new("tool");
+    acacia_paths::pipeline_cache::share_directory(&mut tool);
+    let mut game = Command::new("/bin/sh");
+    game.args(["-c", "exit 0"]);
+    drop(RunningProcess::spawn(&mut game).unwrap());
+
+    let environment: Vec<_> = game.get_envs().collect();
+    for variable in tool.get_envs() {
+        assert!(
+            environment.contains(&variable),
+            "{variable:?} is not in {environment:?}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn smoke_requires_a_live_player_and_stops_it_after_the_deadline() {
     let _guard = crate::run::tests::lock_script_spawn_test();
     let directory = tempfile::tempdir().unwrap();

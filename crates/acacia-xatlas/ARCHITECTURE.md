@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 | `math` | `#[unsafe(no_mangle)]` float functions over `libm` that the C++ code calls instead of the platform C library |
 | `native/bridge.cpp` | `acacia_xatlas_generate`, `acacia_xatlas_copy`, `acacia_xatlas_destroy` |
 | `native/upstream.cpp` | Includes the upstream `xatlas.cpp` with the math and `qsort` names redirected |
-| `build.rs` | Checks the vendored source through `.config/vendor/sources.cmake`, then compiles both C++ files with `cc` |
+| `build.rs` | Checks the vendored source of a checkout through `.config/vendor/sources.cmake`, then compiles both C++ files with `cc` |
 
 ## Key types
 
@@ -58,7 +58,9 @@ Package: none. Zone: tooling.
 
 - No workspace crate except `acacia-ffi-abi` on Windows MSVC, whose
   `native_export` exports the `math` functions from the host image.
-  Builds with `cc` and needs CMake for the source check.
+  Builds with `cc`. In a checkout it needs CMake for the source check; the
+  source a bundle ships (`engine-build.json` at its root) was checked by the
+  bundle's own build.
 - Dependent: `acacia-model-import`, from
   `crates/acacia-model-import/src/lightmap_uv.rs` under its `mesh`
   feature.

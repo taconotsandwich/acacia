@@ -71,7 +71,7 @@ pub(super) fn build_web_csharp_project(
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
     let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
 
-    dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
+    let dotnet = &dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
     let mut arguments = [
         "-c",

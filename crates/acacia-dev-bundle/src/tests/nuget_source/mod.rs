@@ -92,20 +92,52 @@ fn unregister_removes_acacia_only_when_value_matches_expected_source() {
     fs::create_dir_all(&app_source).unwrap();
     fs::create_dir_all(&slot_source).unwrap();
 
-    assert!(!unregister_nuget_source_if_matching(&config, &app_source).unwrap());
+    let unregister = |source: &Path| unregister_nuget_source_if_matching(&config, None, source).unwrap();
+    assert!(!unregister(&app_source));
 
+    let own = r#"<configuration>
+  <packageSources>
+    <add key="CompanyFeed" value="https://feed.example" />
+  </packageSources>
+</configuration>
+"#;
+    fs::write(&config, own).unwrap();
     register_nuget_source(&config, None, &slot_source, "0.1.0").unwrap();
-    assert!(!unregister_nuget_source_if_matching(&config, &app_source).unwrap());
+    assert!(!unregister(&app_source));
     assert!(
         fs::read_to_string(&config)
             .unwrap()
             .contains(&slot_source.display().to_string())
     );
 
-    assert!(unregister_nuget_source_if_matching(&config, &slot_source).unwrap());
-    let after = fs::read_to_string(&config).unwrap();
-    assert!(!after.contains(r#"key="Acacia""#));
-    assert!(after.contains(r#"key="nuget.org""#));
+    assert!(unregister(&slot_source));
+    assert_eq!(fs::read_to_string(&config).unwrap(), own);
+}
+
+#[test]
+fn unregister_removes_the_configuration_and_the_packages_that_only_the_engine_put_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let config = user_nuget_config_path(&home);
+    let packages = user_nuget_packages_dir(&home);
+    let source = dir.path().join("app/lib/dotnet/nuget");
+    fs::create_dir_all(&source).unwrap();
+    let unregister = || unregister_nuget_source_if_matching(&config, Some(&packages), &source).unwrap();
+    let cached = packages.join("acacia.sdk/0.0.9");
+
+    register_nuget_source(&config, Some(&packages), &source, "0.1.0").unwrap();
+    fs::create_dir_all(&cached).unwrap();
+    assert!(unregister());
+    assert_eq!(fs::read_dir(&home).unwrap().count(), 0);
+
+    register_nuget_source(&config, Some(&packages), &source, "0.1.0").unwrap();
+    fs::create_dir_all(&cached).unwrap();
+    let other = packages.join("system.io.hashing");
+    fs::create_dir_all(&other).unwrap();
+    assert!(unregister());
+    assert!(!config.exists());
+    assert!(!packages.join("acacia.sdk").exists());
+    assert!(other.is_dir());
 }
 
 #[test]
