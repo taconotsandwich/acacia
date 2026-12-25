@@ -61,6 +61,34 @@ fn enabled_state_tracks_insert_replace_and_remove() {
 }
 
 #[test]
+#[cfg(feature = "managed-data")]
+fn only_the_record_of_a_running_script_holds_live_fields() {
+    type Replace = fn(&mut PendingScriptFields);
+    let replacements: [Replace; 4] = [
+        |pending| pending.insert_authored_fields("Enemy".to_string(), vec![2]),
+        |pending| pending.insert_materialized("Enemy".to_string(), vec![2]),
+        |pending| pending.insert_existing_native("Enemy".to_string()),
+        |pending| {
+            pending.remove("Enemy");
+        },
+    ];
+    for replace in replacements {
+        let mut pending = PendingScriptFields::default();
+        pending.insert_materialized("Enemy".to_string(), vec![0]);
+        pending.insert_live_fields_with_enabled("Enemy".to_string(), vec![1], false);
+        assert_eq!(pending.scripts["Enemy"], [1]);
+        assert_eq!(pending.origin("Enemy"), Some(PendingScriptFieldOrigin::AuthoredFields));
+        assert_eq!(pending.is_enabled("Enemy"), Some(false));
+        assert!(pending.holds_live_fields("Enemy"));
+        assert!(!pending.holds_live_fields("Player"));
+
+        replace(&mut pending);
+
+        assert!(!pending.holds_live_fields("Enemy"));
+    }
+}
+
+#[test]
 fn bundled_pending_fields_can_be_located_and_consumed_by_column_name() {
     use acacia_ecs::command::Bundle;
 

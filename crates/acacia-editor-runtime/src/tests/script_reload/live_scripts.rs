@@ -179,8 +179,8 @@ fn refuse(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, Stri
     Err("a service does not stop".to_owned())
 }
 
-/// Fails as the managed runtime does once it detached the scripts: each has a
-/// placeholder that keeps its fields, and a record to attach it again.
+/// Fails as the managed runtime does once it detached the scripts: each waits
+/// with its fields by name.
 fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
     let live = ScriptTypeId::from_raw_unchecked(LIVE_ID);
     let entity = app
@@ -190,9 +190,10 @@ fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptR
         .map(|(entity, ..)| entity)
         .next()
         .expect("the game has a script");
-    app.world.resource_mut::<ManagedScriptStore>().neutralize(entity, live);
+    app.world.resource_mut::<ManagedScriptStore>().remove(entity, live);
+    acacia_scripting_core::managed_component::remove(&mut app.world, entity, live);
     let mut pending = PendingScriptFields::default();
-    pending.insert_existing_native(LIVE.to_owned());
+    pending.insert_live_fields_with_enabled(LIVE.to_owned(), speed_fields(7), true);
     app.world.add_component(entity, pending);
     Err("the new assembly does not load".to_owned())
 }
@@ -233,14 +234,17 @@ fn records(world: &World, entity: Entity) -> Vec<Record> {
     records
 }
 
-fn author(world: &mut World, entity: Entity, script: &str, speed: i64) {
+fn speed_fields(speed: i64) -> Vec<u8> {
     let fields = acacia_binary::Table::from_iter([("Speed".to_owned(), acacia_binary::Value::Integer(speed))]);
-    let bytes = acacia_binary::binary_value::encode_table(&fields).unwrap();
+    acacia_binary::binary_value::encode_table(&fields).unwrap()
+}
+
+fn author(world: &mut World, entity: Entity, script: &str, speed: i64) {
     let mut pending = world
         .get_component::<PendingScriptFields>(entity)
         .map(|pending| pending.clone())
         .unwrap_or_default();
-    pending.insert_authored_fields_with_enabled(script.to_owned(), bytes, false);
+    pending.insert_authored_fields_with_enabled(script.to_owned(), speed_fields(speed), false);
     world.add_component(entity, pending);
 }
 
@@ -269,14 +273,14 @@ fn a_reload_that_fails_after_the_detach_leaves_the_scripts_for_the_next_attach()
 
     reload(&mut backend, fail_after_the_detach).unwrap_err();
 
-    assert_eq!(handle(game(&backend), entity), Some(0));
+    assert_eq!(handle(game(&backend), entity), None);
     assert_eq!(
         records(game(&backend), entity),
         [(
             LIVE.to_owned(),
-            Vec::new(),
+            speed_fields(7),
             true,
-            PendingScriptFieldOrigin::ExistingNativeStorage
+            PendingScriptFieldOrigin::AuthoredFields
         )]
     );
 

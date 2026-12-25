@@ -93,6 +93,9 @@ Package: `acacia-core`. Zone: runtime.
    change together.
 9. A `ReplicationPolicy` that predicts or interpolates must also be
    replicated; `from_wire_bits` refuses anything else.
+10. A `PendingScriptFields` record of live fields has the form of an
+    authored one, but its numbers may be infinite or NaN. The mark that
+    tells them apart is in memory only: no file, packet or route holds it.
 
 ## Dependencies
 

@@ -18,11 +18,11 @@ use acacia_scripting_core::{ManagedScriptStore, ScriptTypeId, managed_component}
 use crate::managed_scripts::test_support::{enter_managed_play_test, start_managed_play};
 use crate::{ManagedPlayError, ManagedPlayReloadError};
 
-const LIVE: &str = "ScriptTestAssembly.AwakeFieldReader";
+pub(super) const LIVE: &str = "ScriptTestAssembly.AwakeFieldReader";
 const ARRIVING: &str = "ScriptTestAssembly.FieldBoundaryProbe";
 const WITHOUT_TYPE: &str = "ScriptTestAssembly.NotInThisAssembly";
 /// Its type is loaded, but it binds only to a node with a 2D transform.
-const UNBINDABLE: &str = "ScriptTestAssembly.Descriptor2DScript";
+pub(super) const UNBINDABLE: &str = "ScriptTestAssembly.Descriptor2DScript";
 
 /// A game with one node, which carries the script [`LIVE`].
 fn game_with_a_live_script() -> (App, Entity) {
@@ -69,7 +69,7 @@ fn type_id(world: &World, script: &str) -> ScriptTypeId {
     ScriptTypeId::from_raw_unchecked(field_map.get_by_name(script).expect("the script's metadata").type_id)
 }
 
-fn is_live(world: &World, entity: Entity, script: &str) -> bool {
+pub(super) fn is_live(world: &World, entity: Entity, script: &str) -> bool {
     world
         .resource::<ManagedScriptStore>()
         .get(entity, type_id(world, script))
@@ -98,7 +98,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Diagnostics {
 }
 
 /// What `action` returns, and the diagnostics it warns with.
-fn with_diagnostics<T>(action: impl FnOnce() -> T) -> (T, Vec<String>) {
+pub(super) fn with_diagnostics<T>(action: impl FnOnce() -> T) -> (T, Vec<String>) {
     let diagnostics = Diagnostics::default();
     let subscriber = tracing_subscriber::registry().with(diagnostics.clone());
     let result = tracing::subscriber::with_default(subscriber, action);

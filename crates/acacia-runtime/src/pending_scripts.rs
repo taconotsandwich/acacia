@@ -47,13 +47,17 @@ impl ManagedScriptAttachReport {
         ))
     }
 
-    /// Which scripts wait for their type, if any do.
+    /// Which scripts wait for their type, if any do. The same scripts give the
+    /// same text, whatever attached beside them, so a warning is told from the
+    /// last one by it.
     pub(crate) fn waiting_diagnostic(&self) -> Option<String> {
         (!self.waiting.is_empty()).then(|| {
+            let mut waiting = self.waiting.iter().map(String::as_str).collect::<Vec<_>>();
+            waiting.sort_unstable();
             format!(
                 "{} authored managed script(s) wait for their type: {}",
-                self.waiting.len(),
-                self.waiting.join("; ")
+                waiting.len(),
+                waiting.join("; ")
             )
         })
     }

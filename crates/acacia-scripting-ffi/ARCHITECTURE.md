@@ -95,10 +95,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
    aliases a live managed instance.
 10. `acacia_script_exchange` bounds the packet length and catches panics; a panic or fatal status
     goes to `report_packet_fatal` instead of unwinding across the C ABI.
-11. The `component_exists!` probe checks at compile time that the
-    bindgen enablement flag matches `Component::ENABLEABLE`.
-12. Hook registries are keyed by owner `TypeId`; a second registration by
-    the same owner does nothing.
+11. The `component_exists!` probe checks at compile time that the bindgen enablement flag matches `Component::ENABLEABLE`.
+12. Hook registries are keyed by owner `TypeId`; a second registration by the same owner does nothing.
 13. The managed asset catalog request table recognizes core (`acacia-core`)
     asset ids by default; each optional package registers its own catalog
     ids through `acacia_scripting_core::requested_assets::register`, and
@@ -109,6 +107,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
     A zone export that panics keeps the handles already given out: both hosts run in `resource_scope`.
 17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
 18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game; no player carries it.
+19. A registration set that commits without the type of a script that holds no instance, or with that type refused, drops its
+    storage and leaves it waiting with its fields by name, read under the field map the storage was made with.
 
 ## Dependencies
 

@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use acacia_script_fields::field_map::{FieldMapResource, reflection::replace_script_reference_fields};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -62,11 +60,14 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
     };
     let accepted = accepted_registrations(&registrations, &quarantined);
 
-    // A quarantined type is still declared by the managed assembly, so the
-    // whole staged set -- not just the accepted subset -- decides what a reload
-    // removed. That keeps a quarantined script's native storage and pending
-    // records in place for the reload that repairs it.
-    let removed_neutralized = match preflight_removed_script_storage(world, &registrations) {
+    // Storage has the layout of the registration it was made under. A script
+    // whose type goes, quarantined types among them, waits with its fields by
+    // name instead, so a type that comes back may have another layout.
+    let removed = {
+        let active = world.get_resource::<FieldMapResource>();
+        preflight_removed_script_storage(world, &registrations, &accepted, active.as_deref().unwrap_or(field_map))
+    };
+    let removed_neutralized = match removed {
         Ok(entries) => entries,
         Err(status) => {
             abort_registration_set_in_world(world);
@@ -99,19 +100,12 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
             store.remove(removed.entity, removed.type_id);
         }
     }
-    let mut touched_pending_entities = HashSet::new();
     for removed in removed_neutralized {
-        if let Some(mut pending) = world.get_component_mut::<PendingScriptFields>(removed.entity) {
-            pending.remove(&removed.type_name);
-            touched_pending_entities.insert(removed.entity);
-        }
-    }
-    for entity in touched_pending_entities {
-        let remove_component = world
-            .get_component::<PendingScriptFields>(entity)
-            .is_some_and(|pending| pending.is_empty());
-        if remove_component {
-            world.remove_component::<PendingScriptFields>(entity);
+        acacia_scripting_core::managed_component::remove(world, removed.entity, removed.type_id);
+        if let Some(record) = removed.record
+            && let Some(mut pending) = world.get_component_mut::<PendingScriptFields>(removed.entity)
+        {
+            pending.insert_live_fields_with_enabled(record.type_name, record.fields, record.enabled);
         }
     }
     record_script_quarantine(world, quarantined);

@@ -38,8 +38,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     pending.insert_materialized_with_enabled("Game.Materialized".to_string(), vec![4, 5], false);
     world.add_component(entity, pending);
 
-    let mut snapshot = ManagedScriptRetrySnapshot::capture(&world);
-    snapshot.stage_existing_native(entity, "Game.Reload".to_string(), false);
+    let snapshot = ManagedScriptRetrySnapshot::capture(&world);
 
     world.insert_resource(ManagedScriptStore::new());
     world.remove_component::<PendingScriptFields>(entity);
@@ -84,11 +83,6 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
         );
         assert_eq!(pending.scripts["Game.Materialized"], [4, 5]);
         assert_eq!(pending.is_enabled("Game.Materialized"), Some(false));
-        assert_eq!(
-            pending.origin("Game.Reload"),
-            Some(PendingScriptFieldOrigin::ExistingNativeStorage)
-        );
-        assert_eq!(pending.is_enabled("Game.Reload"), Some(false));
         assert!(pending.scripts.contains_key("Game.Later"));
     }
 

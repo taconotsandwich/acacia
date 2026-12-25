@@ -60,8 +60,8 @@ pub use dynamic_field::conversion::{dynamic_binary_to_value, dynamic_value_to_bi
 pub use dynamic_field::validation::{validate_dynamic_field_payload, validate_dynamic_role_payload};
 #[cfg(feature = "managed-data")]
 pub use fixed_blob::{
-    FixedBlobApplyError, apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob,
-    value_table_to_blob,
+    FixedBlobApplyError, apply_value_table_to_blob, blob_to_value_table, try_apply_live_value_table_to_blob,
+    try_apply_value_table_to_blob, value_table_to_blob,
 };
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::index::{build_hash_collection_index, validate_standalone};

@@ -1,3 +1,5 @@
+use acacia_script_fields::DynamicFieldValue;
+
 use super::support::*;
 
 #[test]
@@ -55,46 +57,190 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
     .expect("no world is bound");
 }
 
+/// Registers a type with the field `Value`, and gives a new entity storage of
+/// that type with a `Value` of 9.
+fn stored_script(scope: &mut WorldScope, name: &str) -> (FieldBlobEntry, acacia_core::Entity) {
+    let entry = fixed_i32_field_map_entry(name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
+        StatusCode::Ok
+    );
+    let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+    let entity = scope.with_mut(|world| {
+        PendingScriptFields::register(world);
+        let entity = insert_registration_test_script(world, type_id, 0);
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .fixed_fields_mut(entity, type_id)
+            .expect("the script has storage")
+            .copy_from_slice(&9i32.to_le_bytes());
+        entity
+    });
+    (entry, entity)
+}
+
+/// `name` waits on `entity` with its fields by name, and nothing is left of
+/// the storage it had.
+fn assert_waits_by_field_name(world: &World, entity: acacia_core::Entity, name: &str, entry: &FieldBlobEntry) {
+    let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+    let marker = acacia_scripting_core::managed_component::component_id(world, type_id).expect("the script's marker");
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, type_id));
+    assert!(!world.has_component_by_id(entity, marker));
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("the script waits");
+    assert_eq!(pending.scripts[name], authored_fields("Value = 9"));
+    assert!(pending.holds_live_fields(name));
+    assert_eq!(pending.is_enabled(name), Some(false));
+}
+
 #[test]
-fn registration_set_commit_purges_removed_neutralized_storage() {
+fn a_removed_type_leaves_its_scripts_waiting_with_their_fields_by_name() {
+    type StoreRecord = fn(&mut PendingScriptFields, &str);
+    let records: [StoreRecord; 2] = [
+        |pending, name| {
+            pending.insert_existing_native(name.to_owned());
+            pending.set_enabled(name, false);
+        },
+        |pending, name| pending.insert_materialized_with_enabled(name.to_owned(), 9i32.to_le_bytes().to_vec(), false),
+    ];
+    for record in records {
+        let mut world = setup_world();
+        enter_world(&mut world, |scope| {
+            let name = "Game.RemovedNeutralizedScript";
+            let (entry, entity) = stored_script(scope, name);
+            let retained_name = "Game.RetainedPendingScript";
+            let retained_payload = authored_fields("value = 7");
+            let mut pending = PendingScriptFields::default();
+            record(&mut pending, name);
+            pending.insert_authored_fields(retained_name.to_owned(), retained_payload.clone());
+            scope.with_mut(|world| world.add_component(entity, pending));
+
+            assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
+
+            scope.with_mut(|world| {
+                let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+                assert!(!world.resource::<ScriptTypeMap>().is_registered(type_id));
+                assert!(world.resource::<FieldMapResource>().get_by_id(entry.type_id).is_none());
+                assert_waits_by_field_name(world, entity, name, &entry);
+                let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+                assert_eq!(pending.scripts[retained_name], retained_payload);
+                assert!(!pending.holds_live_fields(retained_name));
+            });
+        })
+        .expect("no world is bound");
+    }
+}
+
+/// Commits a set in which the assembly declares the type `name` and its
+/// metadata lacks it.
+fn quarantine(name: &str, entry: &FieldBlobEntry) {
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    assert_eq!(
+        register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint),
+        StatusCode::Ok
+    );
+    let path = write_field_map(&[], &[]);
+    assert_eq!(call_field_map_load(&path), StatusCode::Ok);
+    remove_field_map_pair(&path);
+}
+
+#[test]
+fn a_live_script_of_a_quarantined_type_runs_on() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
-        let name = "Game.RemovedNeutralizedScript";
+        let name = "Game.QuarantinedLiveScript";
         let entry = fixed_i32_field_map_entry(name, "Value");
         assert_eq!(
             load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
             StatusCode::Ok
         );
         let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
-        let entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 0));
-        let retained_name = "Game.RetainedPendingScript";
+        let entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 77));
+
+        quarantine(name, &entry);
+
+        scope.with_mut(|world| {
+            assert!(world.resource::<ScriptQuarantine>().reason(name).is_some());
+            let store = world.resource::<ManagedScriptStore>();
+            let script = store.get(entity, type_id).expect("the script is still attached");
+            assert_eq!(script.slot().gc_handle, 77);
+            assert_eq!(script.fixed_fields().len(), 4);
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_quarantined_type_leaves_its_scripts_waiting_with_their_fields_by_name() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let name = "Game.QuarantinedNeutralizedScript";
+        let (entry, entity) = stored_script(scope, name);
         let mut pending = PendingScriptFields::default();
         pending.insert_existing_native(name.to_owned());
-        let retained_payload = authored_fields("value = 7");
-        pending.insert_authored_fields(retained_name.to_owned(), retained_payload.clone());
-        scope.with_mut(PendingScriptFields::register);
+        pending.set_enabled(name, false);
         scope.with_mut(|world| world.add_component(entity, pending));
+
+        quarantine(name, &entry);
+
         scope.with_mut(|world| {
-            assert!(world.resource::<ManagedScriptStore>().contains(entity, type_id));
+            assert!(world.resource::<ScriptQuarantine>().reason(name).is_some());
+            assert_waits_by_field_name(world, entity, name, &entry);
         });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn storage_nothing_waits_for_goes_with_its_type() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let name = "Game.AuthoredNeutralizedScript";
+        let (entry, entity) = stored_script(scope, name);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored_fields(name.to_owned(), authored_fields("Value = 3"));
+        scope.with_mut(|world| world.add_component(entity, pending));
 
         assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
-        scope.with_mut(|world| assert!(!world.resource::<ScriptTypeMap>().is_registered(type_id)));
+
         scope.with_mut(|world| {
-            assert!(world.resource::<FieldMapResource>().get_by_id(entry.type_id).is_none());
-        });
-        scope.with_mut(|world| {
+            let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
             assert!(!world.resource::<ManagedScriptStore>().contains(entity, type_id));
+            let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+            assert_eq!(pending.scripts[name], authored_fields("Value = 3"));
+            assert!(!pending.holds_live_fields(name));
         });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_type_whose_scripts_cannot_be_read_is_not_removed() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let name = "Game.UnreadableNeutralizedScript";
+        let (entry, entity) = stored_script(scope, name);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_existing_native(name.to_owned());
         scope.with_mut(|world| {
-            let pending = world
-                .get_component::<PendingScriptFields>(entity)
-                .expect("unrelated pending script must remain");
-            assert!(pending.origin(name).is_none());
-            assert_eq!(
-                pending.scripts.get(retained_name).map(Vec::as_slice),
-                Some(retained_payload.as_slice())
-            );
+            world.add_component(entity, pending);
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .dynamic_fields_mut(entity)
+                .expect("the script has dynamic storage")
+                .set(entry.type_id, "Unknown".to_owned(), DynamicFieldValue::binary(vec![1]));
+        });
+
+        assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::InvalidArgument);
+
+        let error = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(error.contains(name) && error.contains("Unknown"), "{error}");
+        scope.with_mut(|world| {
+            assert!(world.resource::<ScriptTypeMap>().is_registered(type_id));
+            assert!(!world.resource::<ScriptTypeMap>().registration_set_active());
+            assert!(world.resource::<ManagedScriptStore>().contains(entity, type_id));
         });
     })
     .expect("no world is bound");

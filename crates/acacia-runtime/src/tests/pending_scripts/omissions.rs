@@ -229,6 +229,26 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
     assert!(FREED_HANDLES.lock().unwrap().is_empty());
 }
 
+/// The report is what a warning is compared by, so a script that attaches
+/// beside those that wait must not change what it says of them.
+#[test]
+fn the_same_waiting_scripts_give_the_same_diagnostic() {
+    let _serial = TEST_LOCK.lock().unwrap();
+    ENTER_MODE.store(ENTER_RETURN_A, Ordering::Release);
+    let mut world = test_world(&[TYPE_A]);
+    for name in [TYPE_A, TYPE_MISSING, TYPE_MISSING] {
+        let entity = world.spawn();
+        add_pending(&mut world, entity, &[name]);
+    }
+
+    let beside_an_attach = attach_pending_managed_scripts_report(&mut world);
+    let alone = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!((beside_an_attach.attached, alone.attached), (1, 0));
+    assert_eq!(alone.waiting.len(), 2);
+    assert_eq!(beside_an_attach.waiting_diagnostic(), alone.waiting_diagnostic());
+}
+
 /// A quarantined type is dropped from the engine registry, so once the managed
 /// host stops creating instances for it the response that omits it must reach
 /// the same individually recoverable lane a deleted script takes: the authored
