@@ -130,8 +130,8 @@ pub(super) fn coreclr_declarations(
         }
         // The old code is gone and the new code has not started, so a plugin
         // never sees editor code that outlives it or that came before it.
-        let libraries = serde_json::to_vec(&after_stop()?)
-            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let libraries =
+            serde_json::to_vec(&after_stop()?).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         let libraries_len = i32::try_from(libraries.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
         let mut committed_ptr: *mut u8 = std::ptr::null_mut();
         let mut committed_len: i32 = 0;

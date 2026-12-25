@@ -43,13 +43,9 @@ pub trait DeclarationProducer {
         engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        self.reload_declarations(
-            extra_plugin_assembly,
-            window_state,
-            engine_packages,
-            validate,
-            &|| Ok(NativeLibraries::new()),
-        )
+        self.reload_declarations(extra_plugin_assembly, window_state, engine_packages, validate, &|| {
+            Ok(NativeLibraries::new())
+        })
     }
 }
 

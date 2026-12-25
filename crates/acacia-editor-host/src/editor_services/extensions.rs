@@ -163,11 +163,9 @@ impl EditorServices {
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
     ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
-        self.reload_extensions_with(
-            assembly,
-            crate::managed_editor::default_declaration_producer(),
-            &|| self.linked_declarations(),
-        )
+        self.reload_extensions_with(assembly, crate::managed_editor::default_declaration_producer(), &|| {
+            self.linked_declarations()
+        })
     }
 
     /// [`Self::reload_extensions`] with explicit `managed` producer and

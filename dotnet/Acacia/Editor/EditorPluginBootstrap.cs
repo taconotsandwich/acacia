@@ -224,7 +224,11 @@ internal static partial class EditorPluginBootstrap
         *resultJsonLen = 0;
         try
         {
-            WriteResult(CommitPendingSession(DecodeString(librariesJsonPtr, librariesJsonLen)), resultJsonPtr, resultJsonLen);
+            WriteResult(
+                CommitPendingSession(DecodeString(librariesJsonPtr, librariesJsonLen)),
+                resultJsonPtr,
+                resultJsonLen
+            );
             return 0;
         }
         catch (Exception ex)

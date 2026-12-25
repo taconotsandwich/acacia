@@ -80,11 +80,7 @@ impl SessionFrame {
                 .into_iter()
                 .chain(self.window_close_prompts)
                 .collect(),
-            notifications: older
-                .notifications
-                .into_iter()
-                .chain(self.notifications)
-                .collect(),
+            notifications: older.notifications.into_iter().chain(self.notifications).collect(),
             close_requested: self.close_requested || older.close_requested,
             presentation: older.presentation.into_iter().chain(self.presentation).collect(),
             ..self

@@ -225,10 +225,7 @@ fn restored_windows_see_fields_written_by_unload_hooks() {
     producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
-    assert_eq!(
-        drain(&marker),
-        "first:unloading\nnext:enable written-in-unloading\n"
-    );
+    assert_eq!(drain(&marker), "first:unloading\nnext:enable written-in-unloading\n");
 
     shutdown_startup_session().unwrap();
 }
