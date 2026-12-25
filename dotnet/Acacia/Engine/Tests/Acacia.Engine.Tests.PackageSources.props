@@ -49,6 +49,7 @@
     <Compile Include="EngineAccessProbeScript.cs" />
     <Compile Include="EntityFrameCacheTests.cs" />
     <Compile Include="FfiMetricsTests.cs" />
+    <Compile Include="GameplayAssemblyLoadContextTests.cs" />
     <Compile Include="GeometryTests.cs" />
     <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
     <Compile Include="LaunchValuesTests.cs" />

@@ -165,14 +165,16 @@ pub enum ManagedPlayReloadError {
     Shutdown(#[from] ManagedPlayShutdownError),
     #[error("{0}")]
     Detach(#[from] ManagedScriptDetachError),
-    #[error("reload prepare failed with code {code}")]
-    PrepareFailed { code: i32 },
+    /// The rebuilt scripts cannot be loaded. The running ones were not
+    /// touched, and play goes on with them.
+    #[error("the rebuilt scripts cannot be loaded: {0}")]
+    PrepareFailed(#[source] acacia_script_cs::hosting::runtime::ScriptingError),
     #[error("reload serialize failed with code {code}")]
     SerializeFailed { code: i32 },
     #[error("failed to enter world pointer while completing script reload")]
     CompleteWorldContextUnavailable,
-    #[error("reload complete failed with code {code}")]
-    CompleteFailed { code: i32 },
+    #[error("the rebuilt scripts cannot be started: {0}")]
+    CompleteFailed(#[source] acacia_script_cs::hosting::runtime::ScriptingError),
     #[error("CoreCLR runtime was removed during script reload")]
     RuntimeRemoved,
     #[error("failed to re-resolve script dispatchers: {0}")]

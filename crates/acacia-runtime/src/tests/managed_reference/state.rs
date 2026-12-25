@@ -192,5 +192,7 @@ mod foreign;
 mod generic;
 mod lifecycle;
 #[cfg(not(target_arch = "wasm32"))]
+mod reload_edits;
+#[cfg(not(target_arch = "wasm32"))]
 mod waiting_scripts;
 mod woven_collections;

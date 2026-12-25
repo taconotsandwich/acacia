@@ -40,6 +40,9 @@ public static partial class TestHelper
         }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "is_loaded_from_its_file")]
+    public static int IsLoadedFromItsFile() => File.Exists(typeof(TestHelper).Assembly.Location) ? 1 : 0;
+
     [UnmanagedCallersOnly(EntryPoint = "verify_entry_package_serializer_composition")]
     public static int VerifyEntryPackageSerializerComposition()
     {

@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AcaciaGameAssembly>true</AcaciaGameAssembly>
   </PropertyGroup>
+  <!-- The edit of this library alone, which ScriptTestAssembly hands on. -->
+  <PropertyGroup Condition="'$(ScriptEdit)' == 'EDITED_LIBRARY'">
+    <DefineConstants>$(DefineConstants);$(ScriptEdit)</DefineConstants>
+    <OutputPath>$(BaseOutputPath)$(ScriptEdit)/</OutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(ScriptEdit)/</IntermediateOutputPath>
+  </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
   </ItemGroup>

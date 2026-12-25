@@ -36,7 +36,7 @@ fn game_with_a_live_script() -> (App, Entity) {
     (app, entity)
 }
 
-fn author(world: &mut World, entity: Entity, script: &str, field: &str, value: Value, enabled: bool) {
+pub(super) fn author(world: &mut World, entity: Entity, script: &str, field: &str, value: Value, enabled: bool) {
     let mut pending = world
         .get_component::<PendingScriptFields>(entity)
         .map(|pending| pending.clone())

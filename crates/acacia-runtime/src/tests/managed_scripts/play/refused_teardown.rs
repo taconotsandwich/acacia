@@ -289,7 +289,7 @@ fn play_until_reload(world: &mut World) -> (Entity, ManagedScriptRetrySnapshot) 
 fn fail_reload(world: &mut World, snapshot: &ManagedScriptRetrySnapshot) -> ManagedPlayError {
     let error = rollback_failed_managed_reload_preserving_retry(
         world,
-        ManagedPlayReloadError::PrepareFailed { code: 7 },
+        ManagedPlayReloadError::SerializeFailed { code: 7 },
         snapshot,
     );
     match error {

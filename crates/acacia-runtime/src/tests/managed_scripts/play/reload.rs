@@ -386,13 +386,13 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
 
     let message = rollback_failed_managed_reload_preserving_retry(
         &mut world,
-        crate::ManagedPlayReloadError::PrepareFailed { code: 7 },
+        crate::ManagedPlayReloadError::SerializeFailed { code: 7 },
         &retry_snapshot,
     );
 
     assert!(matches!(
         message,
-        ManagedPlayError::ReloadStage(crate::ManagedPlayReloadError::PrepareFailed { code: 7 })
+        ManagedPlayError::ReloadStage(crate::ManagedPlayReloadError::SerializeFailed { code: 7 })
     ));
     assert!(std::error::Error::source(&message).is_some());
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());

@@ -13,7 +13,9 @@ public sealed partial class FieldBoundaryProbe : AcaciaScript, IAwake
 
     public void Awake()
     {
-        string? assemblyDir = Path.GetDirectoryName(typeof(FieldBoundaryProbe).Assembly.Location);
+        // Play loads this assembly from bytes, which leaves it no location. The engine beside it
+        // comes from its file.
+        string? assemblyDir = Path.GetDirectoryName(typeof(AcaciaScript).Assembly.Location);
         if (string.IsNullOrEmpty(assemblyDir))
             return;
         string targetFile = Path.Combine(assemblyDir, "field_boundary_probe_target.txt");
