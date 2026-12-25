@@ -1,11 +1,12 @@
 //! Engine-facing 2D sprite/atlas construction, GPU/internal state accessors,
-//! and validated `check_*` / `apply_*` writes for [`Camera2D`] and [`SpriteRenderer`].
+//! and validated `check_*` / `apply_*` writes for [`Camera2D`],
+//! [`SpriteRenderer`], and [`ParallaxLayer`].
 
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_core::{Color, Entity};
+use acacia_core::{ClockId, Color, Entity};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -19,6 +20,8 @@ use glam::{Vec2, Vec4};
 use crate::camera2d::Camera2D;
 #[cfg(feature = "render")]
 use crate::renderer::{SpriteRenderer, SpriteRendererFlags};
+#[cfg(feature = "render")]
+use crate::sort::{ParallaxLayer, ParallaxLayerError};
 use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, TextureAtlas};
 
 /// Engine-side full field bundle for constructing a [`Sprite`].
@@ -358,4 +361,61 @@ pub fn check_sprite_color(color: Color, name: &'static str) -> Result<Color, Spr
     } else {
         Err(SpriteColorOutOfRange(name))
     }
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_scroll_factor(_current: &ParallaxLayer, factor: Vec2) -> Result<Vec2, ParallaxLayerError> {
+    if factor.is_finite() {
+        Ok(factor)
+    } else {
+        Err(ParallaxLayerError::ScrollFactorOutOfRange)
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_scroll_factor(target: &mut ParallaxLayer, factor: Vec2) {
+    target.scroll_factor = factor;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_repeat_size(_current: &ParallaxLayer, size: Vec2) -> Result<Vec2, ParallaxLayerError> {
+    if size.is_finite() && size.x >= 0.0 && size.y >= 0.0 {
+        Ok(size)
+    } else {
+        Err(ParallaxLayerError::RepeatSizeOutOfRange)
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_repeat_size(target: &mut ParallaxLayer, size: Vec2) {
+    target.repeat_size = size;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_autoscroll(_current: &ParallaxLayer, velocity: Vec2) -> Result<Vec2, ParallaxLayerError> {
+    if velocity.is_finite() {
+        Ok(velocity)
+    } else {
+        Err(ParallaxLayerError::AutoscrollOutOfRange)
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_autoscroll(target: &mut ParallaxLayer, velocity: Vec2) {
+    target.autoscroll = velocity;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_clock(_current: &ParallaxLayer, clock: &str) -> Result<ClockId, ParallaxLayerError> {
+    ClockId::new(clock).map_err(|_| ParallaxLayerError::InvalidClock)
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_clock(target: &mut ParallaxLayer, clock: ClockId) {
+    target.clock = clock;
+}
+
+#[cfg(feature = "render")]
+pub const fn parallax_layer_clock_id(layer: &ParallaxLayer) -> ClockId {
+    layer.clock
 }

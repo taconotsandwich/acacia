@@ -1,0 +1,56 @@
+[[functions]]
+name = "acacia_parallax_layer_add"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Attach a default ParallaxLayer component to an entity. Returns AlreadyExists when one is already present."
+
+[[functions]]
+name = "acacia_parallax_layer_remove"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Remove an entity's ParallaxLayer component. Returns ComponentNotFound when absent."
+
+[[functions]]
+name = "acacia_parallax_layer_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ParallaxLayer" },
+]
+doc = "Read the entity's ParallaxLayer scroll_factor, repeat_size, and autoscroll fields."
+
+[[functions]]
+name = "acacia_parallax_layer_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ParallaxLayer" },
+]
+doc = "Validate and write the entity's ParallaxLayer scroll_factor, repeat_size, and autoscroll fields."
+
+[[functions]]
+name = "acacia_parallax_layer_get_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the clock domain name driving an entity's ParallaxLayer autoscroll."
+
+[[functions]]
+name = "acacia_parallax_layer_set_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Validate and assign the clock domain name driving an entity's ParallaxLayer autoscroll."
+
+[[functions]]
+name = "acacia_parallax_layer_last_error"
+returns = "u8"
+params = []
+doc = "Return the ParallaxLayerError ordinal from the most recent failed ParallaxLayer write on this thread, or 255 when none."

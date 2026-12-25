@@ -1722,6 +1722,10 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Rendering2D/Camera2D.cs" />
     <Compile Include="Enablement/Camera2D.g.cs" />
+    <Compile Include="Rendering2D/ParallaxLayer.cs" />
+    <Compile Include="Rendering2D/ParallaxLayerError.cs" />
+    <Compile Include="Rendering2D/ParallaxLayerException.cs" />
+    <Compile Include="Enablement/ParallaxLayer.g.cs" />
     <Compile Include="Rendering2D/PixelFramingMode.cs" />
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />

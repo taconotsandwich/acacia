@@ -15,12 +15,14 @@ pub(crate) mod sprite_batch;
 pub(crate) mod world_lighting;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{Aabb3D, AssetId, Entity, FilterMode, Frustum, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
+use acacia_loader::{AssetServer, Handle};
 use acacia_render::CullingParams;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use glam::{Vec2, Vec3};
@@ -80,6 +82,35 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     collect_sprites_for_view(world, view.as_ref())
 }
 
+pub(crate) fn resolve_sprite_asset(handle: &Handle<Sprite>, server: Option<&AssetServer>) -> Option<Arc<Sprite>> {
+    if let Some(sprite) = handle.get() {
+        return Some(sprite);
+    }
+    let server = server?;
+    let canonical = server.get_handle::<Sprite>(handle.id()).or_else(|| {
+        server
+            .has_catalog_entry(handle.id())
+            .then(|| server.load::<Sprite>(handle.id()))
+    })?;
+    canonical.get()
+}
+
+pub(crate) fn resolve_atlas_asset(
+    handle: &Handle<TextureAtlas>,
+    server: Option<&AssetServer>,
+) -> Option<Arc<TextureAtlas>> {
+    if let Some(atlas) = handle.get() {
+        return Some(atlas);
+    }
+    let server = server?;
+    let canonical = server.get_handle::<TextureAtlas>(handle.id()).or_else(|| {
+        server
+            .has_catalog_entry(handle.id())
+            .then(|| server.load::<TextureAtlas>(handle.id()))
+    })?;
+    canonical.get()
+}
+
 /// Perform 2D frustum and render-layer visibility culling against `world` for
 /// script [`CullingParams`].
 pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
@@ -96,19 +127,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
     };
     let mut sprite_overrides = Vec::new();
     snapshot_into(world, &mut sprite_overrides);
-    let asset_server = world.get_resource::<acacia_loader::AssetServer>();
-    let resolve_sprite = |sprite_handle: &acacia_loader::Handle<Sprite>| -> Option<std::sync::Arc<Sprite>> {
-        if let Some(sprite) = sprite_handle.get() {
-            return Some(sprite);
-        }
-        let server = asset_server.as_ref()?;
-        let canonical = server.get_handle::<Sprite>(sprite_handle.id()).or_else(|| {
-            server
-                .has_catalog_entry(sprite_handle.id())
-                .then(|| server.load::<Sprite>(sprite_handle.id()))
-        })?;
-        canonical.get()
-    };
+    let asset_server = world.get_resource::<AssetServer>();
 
     let mut visible = Vec::new();
     world.query_each::<(
@@ -127,7 +146,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         }
         let sprite_handle =
             resolve_effective_sprite(&sprite_overrides, world, entity).unwrap_or_else(|| renderer.sprite.clone());
-        let Some(sprite) = resolve_sprite(&sprite_handle) else {
+        let Some(sprite) = resolve_sprite_asset(&sprite_handle, asset_server.as_deref()) else {
             return;
         };
         let visual = if any_previous {
@@ -135,19 +154,26 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         } else {
             *transform
         };
-        let effective_position = visual.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
-        let affine = compose_affine(
-            effective_position,
-            visual.rotation(),
-            visual.scale(),
-            sprite_size_world(&sprite),
-        );
-        let bounds = quad_bounds(affine, effective_pivot(renderer, &sprite));
-        let aabb = Aabb3D::new(
-            Vec3::new(bounds.min().x, bounds.min().y, 0.0),
-            Vec3::new(bounds.max().x, bounds.max().y, 0.0),
-        );
-        if frustum.intersects_aabb(&aabb) {
+        let size_world = sprite_size_world(&sprite);
+        let pivot = effective_pivot(renderer, &sprite);
+        let parallax_val = parallax.copied().unwrap_or_default();
+        let mut any_copy_visible = false;
+        parallax_val.for_each_copy_offset(|_, copy_offset| {
+            if any_copy_visible {
+                return;
+            }
+            let effective_position = visual.position() + copy_offset;
+            let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+            let bounds = quad_bounds(affine, pivot);
+            let aabb = Aabb3D::new(
+                Vec3::new(bounds.min().x, bounds.min().y, 0.0),
+                Vec3::new(bounds.max().x, bounds.max().y, 0.0),
+            );
+            if frustum.intersects_aabb(&aabb) {
+                any_copy_visible = true;
+            }
+        });
+        if any_copy_visible {
             visible.push(entity);
         }
     });
@@ -173,32 +199,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         .map(|ppu| *ppu)
         .unwrap_or_default();
     let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
-    let asset_server = world.get_resource::<acacia_loader::AssetServer>();
-
-    let resolve_atlas = |atlas_handle: &acacia_loader::Handle<TextureAtlas>| -> Option<std::sync::Arc<TextureAtlas>> {
-        if let Some(atlas) = atlas_handle.get() {
-            return Some(atlas);
-        }
-        let server = asset_server.as_ref()?;
-        let canonical = server.get_handle::<TextureAtlas>(atlas_handle.id()).or_else(|| {
-            server
-                .has_catalog_entry(atlas_handle.id())
-                .then(|| server.load::<TextureAtlas>(atlas_handle.id()))
-        })?;
-        canonical.get()
-    };
-    let resolve_sprite = |sprite_handle: &acacia_loader::Handle<Sprite>| -> Option<std::sync::Arc<Sprite>> {
-        if let Some(sprite) = sprite_handle.get() {
-            return Some(sprite);
-        }
-        let server = asset_server.as_ref()?;
-        let canonical = server.get_handle::<Sprite>(sprite_handle.id()).or_else(|| {
-            server
-                .has_catalog_entry(sprite_handle.id())
-                .then(|| server.load::<Sprite>(sprite_handle.id()))
-        })?;
-        canonical.get()
-    };
+    let asset_server = world.get_resource::<AssetServer>();
 
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
@@ -210,7 +211,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     };
 
     let mut atlas_seen = HashSet::new();
-    let mut visible_entities: Vec<(Entity, acacia_loader::Handle<Sprite>)> = Vec::new();
+    let mut visible_copies: Vec<(Entity, usize, Vec2, Handle<Sprite>)> = Vec::new();
     world.query_each::<(
         Entity,
         &SpriteRenderer,
@@ -227,35 +228,38 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
         let sprite_handle =
             resolve_effective_sprite(&sprite_overrides, world, entity).unwrap_or_else(|| renderer.sprite.clone());
-        let Some(sprite) = resolve_sprite(&sprite_handle) else {
+        let Some(sprite) = resolve_sprite_asset(&sprite_handle, asset_server.as_deref()) else {
             return;
         };
-        let Some(_atlas) = resolve_atlas(&sprite.atlas) else {
+        let Some(_atlas) = resolve_atlas_asset(&sprite.atlas, asset_server.as_deref()) else {
             return;
         };
-        let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let visual = if any_previous {
             acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
         } else {
             *transform
         };
-        let effective_position = visual.position() + parallax;
-        if let Some(viewport) = viewport {
-            let affine = compose_affine(
-                effective_position,
-                visual.rotation(),
-                visual.scale(),
-                sprite_size_world(&sprite),
-            );
-            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(viewport) {
-                return;
+        let size_world = sprite_size_world(&sprite);
+        let pivot = effective_pivot(renderer, &sprite);
+        let parallax_val = parallax.copied().unwrap_or_default();
+        let mut pushed_any = false;
+        parallax_val.for_each_copy_offset(|copy_idx, copy_offset| {
+            let effective_position = visual.position() + copy_offset;
+            if let Some(viewport) = viewport {
+                let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+                if !quad_bounds(affine, pivot).intersects_open(viewport) {
+                    return;
+                }
+            }
+            visible_copies.push((entity, copy_idx, copy_offset, sprite_handle.clone()));
+            pushed_any = true;
+        });
+        if pushed_any {
+            let atlas_id = sprite.atlas.id();
+            if atlas_seen.insert(atlas_id) {
+                output.atlases.push(atlas_id);
             }
         }
-        let atlas_id = sprite.atlas.id();
-        if atlas_seen.insert(atlas_id) {
-            output.atlases.push(atlas_id);
-        }
-        visible_entities.push((entity, sprite_handle));
     });
 
     output.atlases.sort_by_key(|id| id.value());
@@ -274,18 +278,16 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
     }
 
-    let mut sprites_with_entity: Vec<(Entity, CollectedSprite)> = Vec::with_capacity(visible_entities.len());
-    for (entity, effective_sprite) in visible_entities {
-        let Some(row) =
-            world.query_one::<(&SpriteRenderer, &WorldTransform2D, Option<&ParallaxOffset>), Active, ()>(entity)
-        else {
+    let mut sprites_with_entity: Vec<(Entity, usize, CollectedSprite)> = Vec::with_capacity(visible_copies.len());
+    for (entity, copy_idx, copy_offset, effective_sprite) in visible_copies {
+        let Some(row) = world.query_one::<(&SpriteRenderer, &WorldTransform2D), Active, ()>(entity) else {
             continue;
         };
-        let (renderer, transform, parallax) = row.get();
-        let Some(sprite) = resolve_sprite(&effective_sprite) else {
+        let (renderer, transform) = row.get();
+        let Some(sprite) = resolve_sprite_asset(&effective_sprite, asset_server.as_deref()) else {
             continue;
         };
-        let Some(atlas) = resolve_atlas(&sprite.atlas) else {
+        let Some(atlas) = resolve_atlas_asset(&sprite.atlas, asset_server.as_deref()) else {
             continue;
         };
         let visual = if any_previous {
@@ -293,7 +295,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         } else {
             *transform
         };
-        let effective_position = visual.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let effective_position = visual.position() + copy_offset;
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
         let sort_key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
         let instance = build_instance(
@@ -310,6 +312,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(sprite.atlas.id())));
         sprites_with_entity.push((
             entity,
+            copy_idx,
             CollectedSprite {
                 entity,
                 sort_key,
@@ -324,8 +327,10 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         ));
     }
 
-    sprites_with_entity.sort_unstable_by_key(|(e, s)| (s.sort_key, *e));
-    output.sprites.extend(sprites_with_entity.into_iter().map(|(_, s)| s));
+    sprites_with_entity.sort_unstable_by_key(|(e, copy_idx, s)| (s.sort_key, *e, *copy_idx));
+    output
+        .sprites
+        .extend(sprites_with_entity.into_iter().map(|(_, _, s)| s));
     output
 }
 

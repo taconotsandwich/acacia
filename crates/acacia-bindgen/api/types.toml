@@ -125,6 +125,19 @@ fields = [
 ]
 
 [[types]]
+name = "ParallaxLayer"
+kind = "struct"
+csharp_name = "FfiParallaxLayer"
+fields = [
+    { name = "scroll_factor_x", type = "f32" },
+    { name = "scroll_factor_y", type = "f32" },
+    { name = "repeat_size_x", type = "f32" },
+    { name = "repeat_size_y", type = "f32" },
+    { name = "autoscroll_x", type = "f32" },
+    { name = "autoscroll_y", type = "f32" },
+]
+
+[[types]]
 name = "ComponentTypeId"
 kind = "struct"
 fields = [

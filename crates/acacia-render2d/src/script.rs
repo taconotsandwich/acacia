@@ -5,6 +5,10 @@ pub use crate::Camera2D;
 #[cfg(feature = "render")]
 pub use crate::FLAG_VISIBLE;
 #[cfg(feature = "render")]
+pub use crate::ParallaxLayer;
+#[cfg(feature = "render")]
+pub use crate::ParallaxLayerError;
+#[cfg(feature = "render")]
 pub use crate::PivotMode;
 #[cfg(feature = "render")]
 pub use crate::PixelFramingMode;

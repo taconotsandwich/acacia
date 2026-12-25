@@ -87,7 +87,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "Decal"
         | "SkinnedMeshRenderer"
         | "BillboardRenderer" => Some("acacia-rendering3d"),
-        "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
+        "SpriteRenderer" | "Camera2D" | "ParallaxLayer" => Some("acacia-rendering2d"),
         "SpriteAnimator" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "Tilemap3D" => Some("acacia-tilemap3d"),
@@ -158,7 +158,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiDecal"
         | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
         "FfiShapePointStyle" => Some("acacia-terrain2d"),
-        "FfiCamera2D" => Some("acacia-rendering2d"),
+        "FfiCamera2D" | "FfiParallaxLayer" => Some("acacia-rendering2d"),
         "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult3D" | "FfiRayHit" => {
             Some("acacia-collections")
         }

@@ -2755,6 +2755,19 @@ internal unsafe struct FfiCamera2D
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParallaxLayer
+{
+    public float ScrollFactorX;
+    public float ScrollFactorY;
+    public float RepeatSizeX;
+    public float RepeatSizeY;
+    public float AutoscrollX;
+    public float AutoscrollY;
+}
+
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct ComponentTypeId
 {

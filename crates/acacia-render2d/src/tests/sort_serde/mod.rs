@@ -4,13 +4,10 @@ use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
-/// The `DescriptorId` and both `FieldId`s of `ParallaxLayer`, spelled out.
+/// The `DescriptorId` and `FieldId`s of `ParallaxLayer`, spelled out.
 ///
-/// These UUIDs are a cross-process contract: baked node files and the
-/// managed side address this component and its fields by them. They are the
-/// values the hand-written descriptor produced before the derive replaced
-/// it, so any change to the descriptor key, the field names or the field
-/// order that would silently re-seed them fails here instead.
+/// `ScrollX` (field 0) and `ScrollY` (field 1) keep their historical UUIDv5s so
+/// existing `.node` files and managed descriptors stay compatible.
 const PARALLAX_DESCRIPTOR_PIN: &str = "\
 key acacia.render2d.ParallaxLayer
 id 69967e89-7414-5160-923c-7a66d23ce5ff
@@ -18,11 +15,26 @@ field 0 ScrollX
   id 3b92cf7a-305c-5001-968d-2b1d41e9e760
 field 1 ScrollY
   id 11aa0e7a-c91a-50a6-ac09-b2580b4ad6f0
+field 2 RepeatSizeX
+  id f7528fca-99d0-5b25-9c22-ea899834cfa4
+field 3 RepeatSizeY
+  id a94d42f7-76ea-5164-a361-0b3fc84c8337
+field 4 AutoscrollX
+  id e087ad08-2eeb-5428-b293-eb026602c221
+field 5 AutoscrollY
+  id 825da618-295b-5c08-a150-c55112f46e30
+field 6 Clock
+  id 67dad48b-37ef-5178-a25d-8775ccf40f91
 ";
 
 /// The authored table a freshly added `ParallaxLayer` starts from.
 const PARALLAX_DEFAULT_VALUE_PIN: &str = "\
 table
+  AutoscrollX = float 0.0
+  AutoscrollY = float 0.0
+  Clock = string \"game\"
+  RepeatSizeX = float 0.0
+  RepeatSizeY = float 0.0
   ScrollX = float 1.0
   ScrollY = float 1.0
 ";
@@ -43,8 +55,8 @@ fn parallax_authored_default_is_unchanged() {
     );
 }
 
-/// A table carrying neither key decodes to the factor that moves a layer
-/// with the camera, not to the vector type's own zero.
+/// A table carrying no keys decodes to `Scroll = (1, 1)`, `RepeatSize = (0, 0)`,
+/// `Autoscroll = (0, 0)`, and `Clock = "game"`.
 #[test]
 fn absent_scroll_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
@@ -56,8 +68,41 @@ fn absent_scroll_keys_decode_to_their_own_defaults() {
     let descriptor = registry.get_by_name("ParallaxLayer").unwrap();
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
-    let layer = world.get_component::<ParallaxLayer>(entity).unwrap();
-    assert_eq!(layer.scroll_factor, Vec2::ONE);
+    let layer = *world.get_component::<ParallaxLayer>(entity).unwrap();
+    assert_eq!(layer.scroll_factor(), Vec2::ONE);
+    assert_eq!(layer.repeat_size(), Vec2::ZERO);
+    assert_eq!(layer.autoscroll(), Vec2::ZERO);
+    assert_eq!(layer.clock(), "game");
+}
+
+/// Saved `.node` files containing only `ScrollX` and `ScrollY` load cleanly
+/// with `RepeatSize = (0, 0)`, `Autoscroll = (0, 0)`, and `Clock = "game"`.
+#[test]
+fn legacy_scroll_only_table_loads_with_new_defaults_and_rejects_negative_repeat() {
+    let mut world = World::new();
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    let mut registry = NodeComponentRegistry::new();
+    register_parallax_layer_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("ParallaxLayer").unwrap();
+
+    let legacy = Table::from([
+        ("ScrollX".to_owned(), Value::Float(0.25)),
+        ("ScrollY".to_owned(), Value::Float(0.75)),
+    ]);
+    let entity = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(legacy)).unwrap();
+    let layer = *world.get_component::<ParallaxLayer>(entity).unwrap();
+    assert_eq!(layer.scroll_factor(), Vec2::new(0.25, 0.75));
+    assert_eq!(layer.repeat_size(), Vec2::ZERO);
+    assert_eq!(layer.autoscroll(), Vec2::ZERO);
+    assert_eq!(layer.clock(), "game");
+
+    let bad_repeat = Table::from([("RepeatSizeX".to_owned(), Value::Float(-1.0))]);
+    let bad_entity = world.spawn();
+    assert!((descriptor.deserialize_fn)(&mut world, bad_entity, &Value::Table(bad_repeat)).is_err());
+
+    let bad_clock = Table::from([("Clock".to_owned(), Value::String(String::new()))]);
+    assert!((descriptor.deserialize_fn)(&mut world, bad_entity, &Value::Table(bad_clock)).is_err());
 }
 
 #[test]
@@ -88,9 +133,15 @@ fn parallax_descriptor_round_trips() {
     let e = world.spawn();
     world.add_component(
         e,
-        ParallaxLayer {
-            scroll_factor: Vec2::new(0.5, 0.7),
-        },
+        ParallaxLayer::default()
+            .with_scroll_factor(Vec2::new(0.5, 0.7))
+            .unwrap()
+            .with_repeat_size(Vec2::new(64.0, 32.0))
+            .unwrap()
+            .with_autoscroll(Vec2::new(-12.0, 3.5))
+            .unwrap()
+            .with_clock("real")
+            .unwrap(),
     );
 
     let d = registry.get_by_name("ParallaxLayer").unwrap();
@@ -99,5 +150,8 @@ fn parallax_descriptor_round_trips() {
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
     let p = world.get_component::<ParallaxLayer>(loaded).unwrap();
-    assert_eq!(p.scroll_factor, Vec2::new(0.5, 0.7));
+    assert_eq!(p.scroll_factor(), Vec2::new(0.5, 0.7));
+    assert_eq!(p.repeat_size(), Vec2::new(64.0, 32.0));
+    assert_eq!(p.autoscroll(), Vec2::new(-12.0, 3.5));
+    assert_eq!(p.clock(), "real");
 }

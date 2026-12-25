@@ -1844,6 +1844,10 @@ requirements = [["acacia-rendering2d"]]
 files = [
   "Rendering2D/Camera2D.cs",
   "Enablement/Camera2D.g.cs",
+  "Rendering2D/ParallaxLayer.cs",
+  "Rendering2D/ParallaxLayerError.cs",
+  "Rendering2D/ParallaxLayerException.cs",
+  "Enablement/ParallaxLayer.g.cs",
   "Rendering2D/PixelFramingMode.cs",
   "Rendering2D/PixelScalingMode.cs",
   "Rendering2D/PixelSnapMode.cs",
@@ -3763,6 +3767,12 @@ files = [
   "SourceGeneratorTests.DefaultsAndReferences.cs",
   "SourceGeneratorTests.EditorTools.cs",
   "SourceGeneratorTests.MaterialBindings.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"]]
+files = [
+  "ParallaxLayerTests.cs",
 ]
 
 [[projects.groups]]

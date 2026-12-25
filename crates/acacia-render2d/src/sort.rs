@@ -4,7 +4,7 @@
 //! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
 //! the sprite feature applies when it emits instances.
 
-use acacia_core::{Entity, Resource, SettingSchema};
+use acacia_core::{ClockId, Entity, Resource, SettingSchema};
 use acacia_ecs::{Component, World};
 use acacia_render::AcaciaRendererConfig;
 use acacia_render::config::settings::{f32_field, setting_f32, settings_block};
@@ -25,9 +25,45 @@ pub struct YSort;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 pub struct IsometricSort;
 
-/// Parallax scrolling: the parallax systems in [`crate::parallax`] compute a
-/// sidecar `ParallaxOffset` of `camera_position * (1 - scroll_factor)` so a
-/// sprite's apparent motion relative to the camera scales by `scroll_factor`.
+/// Validation failure when configuring a [`ParallaxLayer`].
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
+pub enum ParallaxLayerError {
+    /// `scroll_factor` contains a non-finite component.
+    #[error("parallax scroll_factor components must be finite")]
+    ScrollFactorOutOfRange,
+    /// `repeat_size` contains a non-finite or negative component.
+    #[error("parallax repeat_size components must be finite and non-negative")]
+    RepeatSizeOutOfRange,
+    /// `autoscroll` contains a non-finite component.
+    #[error("parallax autoscroll components must be finite")]
+    AutoscrollOutOfRange,
+    /// `clock` is empty, exceeds 64 UTF-8 bytes, or contains invalid characters or surrounding whitespace.
+    #[error("parallax clock must be a valid non-empty clock name")]
+    InvalidClock,
+}
+
+const fn default_parallax_scroll_factor() -> Vec2 {
+    Vec2::ONE
+}
+
+/// 2D parallax scrolling, periodic view-filling repeat, and clock-driven
+/// autoscroll for the [`SpriteRenderer`] on the same entity.
+///
+/// The parallax systems in [`crate::parallax`] compute a non-mutating sidecar
+/// [`crate::parallax::ParallaxOffset`] of `camera_position * (1 - scroll_factor)`
+/// plus any accumulated `autoscroll` phase:
+/// - `1.0` (default) stays in its place in the world (no parallax).
+/// - `0.0` stays in its place on the screen (pinned to the 2D camera).
+/// - Values in `(0.0, 1.0)` scroll slower than the foreground as distant planes.
+/// - Values above `1.0` scroll faster than the foreground as close planes.
+///
+/// When `repeat_size` is positive on an axis, `Camera2D` views automatically
+/// wrap and duplicate the entity's sprite across the visible viewport (up to
+/// [`crate::parallax::MAX_PARALLAX_COPIES`] copies centred on the sprite's
+/// bounds). In `World3D` views there is no 2D camera viewport to tile across,
+/// so a single copy is drawn; with both `repeat_size > 0` and non-zero
+/// `autoscroll`, that copy drifts across one period and wraps back.
 #[derive(
     Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
@@ -39,18 +75,124 @@ pub struct IsometricSort;
 )]
 #[component(enableable)]
 pub struct ParallaxLayer {
-    /// Multiplier on camera movement. `1.0` moves with the camera (no
-    /// parallax); `0.0` is fixed (background card); `< 1.0` appears farther
-    /// (background); `> 1.0` appears closer (foreground foliage).
+    /// Camera scroll multiplier (`1.0` stays in its place in the world without
+    /// parallax; `0.0` stays in its place on the screen).
+    #[serde(default = "default_parallax_scroll_factor")]
     #[node_component(rename = "Scroll", group = crate::sort_serde::ParallaxScrollKeys)]
-    pub scroll_factor: Vec2,
+    pub(crate) scroll_factor: Vec2,
+    /// Periodic repeat step in 2D world units (`0.0` disables repeating on that
+    /// axis); under a pixel-snapped `Camera2D`, a period that is not a whole
+    /// number of art pixels can leave a one-pixel gap or overlap between copies.
+    #[serde(default)]
+    #[node_component(rename = "RepeatSize", group = crate::sort_serde::ParallaxRepeatSizeKeys)]
+    pub(crate) repeat_size: Vec2,
+    #[serde(default)]
+    #[node_component(rename = "Autoscroll", group = crate::sort_serde::ParallaxAutoscrollKeys)]
+    pub(crate) autoscroll: Vec2,
+    #[serde(default)]
+    #[node_component(rename = "Clock", default = ClockId::GAME)]
+    pub(crate) clock: ClockId,
 }
 
 impl Default for ParallaxLayer {
     fn default() -> Self {
         Self {
             scroll_factor: Vec2::ONE,
+            repeat_size: Vec2::ZERO,
+            autoscroll: Vec2::ZERO,
+            clock: ClockId::GAME,
         }
+    }
+}
+
+impl ParallaxLayer {
+    /// Camera movement multiplier (`(1.0, 1.0)` stays in its place in the world,
+    /// `(0.0, 0.0)` stays in its place on the screen).
+    #[inline]
+    pub const fn scroll_factor(&self) -> Vec2 {
+        self.scroll_factor
+    }
+
+    /// Set the camera movement multiplier. Both components must be finite.
+    pub fn set_scroll_factor(&mut self, factor: Vec2) -> Result<(), ParallaxLayerError> {
+        let valid = crate::engine::check_set_scroll_factor(self, factor)?;
+        crate::engine::apply_set_scroll_factor(self, valid);
+        Ok(())
+    }
+
+    /// Builder form of [`ParallaxLayer::set_scroll_factor`].
+    pub fn with_scroll_factor(mut self, factor: Vec2) -> Result<Self, ParallaxLayerError> {
+        self.set_scroll_factor(factor)?;
+        Ok(self)
+    }
+
+    /// Periodic repeat step in 2D world units (`0.0` disables repeating on that
+    /// axis).
+    ///
+    /// In `Camera2D` views, positive axes automatically emit enough copies to
+    /// cover the camera viewport. Under a pixel-snapped `Camera2D`, a
+    /// `repeat_size` that is not a whole number of art pixels can leave a
+    /// one-pixel gap or overlap between adjacent copies. In `World3D` views
+    /// only one copy is drawn; when combined with non-zero
+    /// [`ParallaxLayer::autoscroll`], that copy drifts one repeat period and
+    /// jumps back.
+    #[inline]
+    pub const fn repeat_size(&self) -> Vec2 {
+        self.repeat_size
+    }
+
+    /// Set the periodic repeat step in 2D world units. Both components must be
+    /// finite and `>= 0.0` (`0.0` disables repeating on that axis).
+    pub fn set_repeat_size(&mut self, size: Vec2) -> Result<(), ParallaxLayerError> {
+        let valid = crate::engine::check_set_repeat_size(self, size)?;
+        crate::engine::apply_set_repeat_size(self, valid);
+        Ok(())
+    }
+
+    /// Builder form of [`ParallaxLayer::set_repeat_size`].
+    pub fn with_repeat_size(mut self, size: Vec2) -> Result<Self, ParallaxLayerError> {
+        self.set_repeat_size(size)?;
+        Ok(self)
+    }
+
+    /// Continuous drift velocity in 2D world units per second.
+    #[inline]
+    pub const fn autoscroll(&self) -> Vec2 {
+        self.autoscroll
+    }
+
+    /// Set the continuous drift velocity in 2D world units per second. Both
+    /// components must be finite.
+    pub fn set_autoscroll(&mut self, velocity: Vec2) -> Result<(), ParallaxLayerError> {
+        let valid = crate::engine::check_set_autoscroll(self, velocity)?;
+        crate::engine::apply_set_autoscroll(self, valid);
+        Ok(())
+    }
+
+    /// Builder form of [`ParallaxLayer::set_autoscroll`].
+    pub fn with_autoscroll(mut self, velocity: Vec2) -> Result<Self, ParallaxLayerError> {
+        self.set_autoscroll(velocity)?;
+        Ok(self)
+    }
+
+    /// Name of the `Time` clock domain driving [`ParallaxLayer::autoscroll`]
+    /// (`"game"` by default).
+    #[inline]
+    pub fn clock(&self) -> &str {
+        self.clock.as_str()
+    }
+
+    /// Set the `Time` clock domain driving [`ParallaxLayer::autoscroll`].
+    pub fn set_clock(&mut self, clock: &str) -> Result<(), ParallaxLayerError> {
+        let valid = crate::engine::check_set_clock(self, clock)?;
+        crate::engine::apply_set_clock(self, valid);
+        Ok(())
+    }
+
+    /// Builder form of [`ParallaxLayer::set_clock`].
+    pub fn with_clock(mut self, clock: &str) -> Result<Self, ParallaxLayerError> {
+        self.set_clock(clock)?;
+        Ok(self)
     }
 }
 

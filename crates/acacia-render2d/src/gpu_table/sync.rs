@@ -10,7 +10,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::{ComponentHook, World};
 use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
-use acacia_loader::{AssetEvent, AssetServer, Handle};
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use bytemuck::cast_slice;
 use glam::Vec2;
@@ -20,7 +20,8 @@ use crate::atlas_upload::SpriteAtlasTextures;
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::frame_prep::SpriteNormalMapBindings;
 use crate::instance::pack_flags_atlas;
-use crate::parallax::ParallaxOffset;
+use crate::parallax::{ParallaxOffset, ParallaxPhase};
+use crate::render_feature::{resolve_atlas_asset, resolve_sprite_asset};
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
@@ -521,12 +522,7 @@ impl SpriteGpuTable {
         self.slot_atlas_id[idx] = new_atlas;
     }
 
-    fn remove_entity(&mut self, entity: Entity) {
-        self.pending_assets.remove(&entity);
-        self.overridden_entities.remove(&entity);
-        let Some(slot) = self.entity_to_slot.remove(&entity) else {
-            return;
-        };
+    fn free_raw_slot(&mut self, slot: u32) {
         let idx = slot as usize;
         self.set_slot_interpolated(slot, false);
         self.record_slot_stats(idx, false, 0, None);
@@ -535,16 +531,30 @@ impl SpriteGpuTable {
         self.slot_normal_asset[idx] = None;
         self.slot_effective_sprite[idx] = None;
         self.slot_was_drawable[idx] = false;
+        self.slot_copy_coord[idx] = [0, 0];
         self.free_slots.push(slot);
         self.dirty_slots.push(slot);
     }
 
-    fn alloc_slot(&mut self, entity: Entity) -> u32 {
-        if let Some(&slot) = self.entity_to_slot.get(&entity) {
-            return slot;
+    fn free_entity_extra_slots(&mut self, entity: Entity) {
+        if let Some(extra) = self.entity_extra_slots.remove(&entity) {
+            for slot in extra {
+                self.free_raw_slot(slot);
+            }
         }
+    }
+
+    fn remove_entity(&mut self, entity: Entity) {
+        self.pending_assets.remove(&entity);
+        self.overridden_entities.remove(&entity);
+        self.free_entity_extra_slots(entity);
+        if let Some(slot) = self.entity_to_slot.remove(&entity) {
+            self.free_raw_slot(slot);
+        }
+    }
+
+    fn alloc_raw_slot(&mut self, entity: Entity) -> u32 {
         if let Some(slot) = self.free_slots.pop() {
-            self.entity_to_slot.insert(entity, slot);
             self.slot_to_entity[slot as usize] = Some(entity);
             return slot;
         }
@@ -559,8 +569,86 @@ impl SpriteGpuTable {
         self.slot_interpolated_pos.push(NOT_INTERPOLATED_POS);
         self.slot_seen_interpolated.push(false);
         self.slot_layer_mask.push(0);
+        self.slot_copy_coord.push([0, 0]);
+        slot
+    }
+
+    fn alloc_slot(&mut self, entity: Entity) -> u32 {
+        if let Some(&slot) = self.entity_to_slot.get(&entity) {
+            return slot;
+        }
+        let slot = self.alloc_raw_slot(entity);
         self.entity_to_slot.insert(entity, slot);
         slot
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_copy_slot(
+        &mut self,
+        slot: u32,
+        entity: Entity,
+        coord: [i32; 2],
+        copy_offset: Vec2,
+        renderer: &SpriteRenderer,
+        transform: &WorldTransform2D,
+        layer_mask: u32,
+        sort_mode: u32,
+        sprite: &Sprite,
+        atlas: &TextureAtlas,
+        atlas_id: AssetId,
+        atlas_idx: u32,
+        atlas_ready: bool,
+        normal_asset: Option<AssetId>,
+        normal_idx: u32,
+        effective_sprite_id: AssetId,
+        wrapped_this_frame: bool,
+    ) {
+        let idx = slot as usize;
+        let was_drawable = self.slot_was_drawable[idx];
+        let now_visible = renderer.is_visible();
+        let now_drawable = now_visible && atlas_ready;
+        let same_coord = self.slot_copy_coord[idx] == coord;
+
+        let previous = if !wrapped_this_frame && same_coord && was_drawable && now_drawable {
+            let old = self.records[idx];
+            Some((old.prev_r0, old.prev_r1, old.prev_pivot_packed))
+        } else {
+            None
+        };
+
+        let new_record = build_gpu_sprite_record(
+            entity,
+            renderer,
+            transform,
+            copy_offset,
+            layer_mask,
+            sort_mode,
+            sprite,
+            atlas,
+            atlas_idx,
+            atlas_ready,
+            normal_idx,
+            previous,
+        );
+
+        let transform_changed = !wrapped_this_frame
+            && same_coord
+            && was_drawable
+            && now_drawable
+            && (new_record.r0 != self.records[idx].r0
+                || new_record.r1 != self.records[idx].r1
+                || new_record.pivot_packed != self.records[idx].pivot_packed);
+        if transform_changed {
+            self.prev_moved_slots.push(slot);
+        }
+
+        self.record_slot_stats(idx, now_visible, layer_mask, Some(atlas_id));
+        self.records[idx] = new_record;
+        self.slot_copy_coord[idx] = coord;
+        self.slot_normal_asset[idx] = normal_asset;
+        self.slot_effective_sprite[idx] = Some(effective_sprite_id);
+        self.slot_was_drawable[idx] = now_drawable;
+        self.dirty_slots.push(slot);
     }
 
     fn update_entity(
@@ -586,10 +674,13 @@ impl SpriteGpuTable {
         let (renderer, transform, parallax, layers, ysort, iso) = row.get();
         let renderer = renderer.clone();
         let raw_transform = *transform;
-        let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let parallax_opt = parallax.copied();
         let layer_mask = layers.copied().unwrap_or_default().0;
         let sort_mode = sort_mode_for(ysort.is_some(), iso.is_some());
         drop(row);
+        let wrapped_this_frame = world
+            .get_component::<ParallaxPhase>(entity)
+            .is_some_and(|phase| phase.wrapped_this_frame);
         let is_interpolated = any_previous && has_interpolated_pose_2d_in_ancestry(world, entity);
         let transform = if is_interpolated {
             visual_world_transform_2d(world, entity, &raw_transform, visual_alpha)
@@ -600,14 +691,15 @@ impl SpriteGpuTable {
         let effective_handle = resolve_effective_sprite(&self.contributors_scratch, world, entity)
             .unwrap_or_else(|| renderer.sprite.clone());
         let asset_server = world.get_resource::<AssetServer>();
-        let Some(sprite) = resolve_sprite(&effective_handle, asset_server.as_deref()) else {
+        let Some(sprite) = resolve_sprite_asset(&effective_handle, asset_server.as_deref()) else {
             self.pending_assets.insert(entity);
             return;
         };
-        let Some(atlas) = resolve_atlas(&sprite.atlas, asset_server.as_deref()) else {
+        let Some(atlas) = resolve_atlas_asset(&sprite.atlas, asset_server.as_deref()) else {
             self.pending_assets.insert(entity);
             return;
         };
+        drop(asset_server);
         self.pending_assets.remove(&entity);
 
         let atlas_id = sprite.atlas.id();
@@ -615,6 +707,7 @@ impl SpriteGpuTable {
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(atlas_id)));
+        drop(atlas_textures);
         let atlas_idx = atlas_index.register(atlas_id, atlas_texture, atlas.alpha_mode, atlas.filter_mode);
         let atlas_ready = atlas_texture.is_some_and(|tex| tex != GpuTextureId::PLACEHOLDER);
 
@@ -629,50 +722,80 @@ impl SpriteGpuTable {
             None => SpriteNormalIndex::DEFAULT_SLOT,
         };
 
-        let slot = self.alloc_slot(entity);
-        let idx = slot as usize;
-        let was_drawable = self.slot_was_drawable[idx];
-        let now_visible = renderer.is_visible();
-        let now_drawable = now_visible && atlas_ready;
-
-        let previous = if was_drawable && now_drawable {
-            let old = self.records[idx];
-            Some((old.prev_r0, old.prev_r1, old.prev_pivot_packed))
-        } else {
-            None
-        };
-
-        let new_record = build_gpu_sprite_record(
-            entity,
-            &renderer,
-            &transform,
-            parallax,
-            layer_mask,
-            sort_mode,
-            &sprite,
-            &atlas,
-            atlas_idx,
-            atlas_ready,
-            normal_idx,
-            previous,
-        );
-
-        let transform_changed = was_drawable
-            && now_drawable
-            && (new_record.r0 != self.records[idx].r0
-                || new_record.r1 != self.records[idx].r1
-                || new_record.pivot_packed != self.records[idx].pivot_packed);
-        if transform_changed {
-            self.prev_moved_slots.push(slot);
+        let repeating_active = parallax_opt.is_some_and(|p| p.copies.period != Vec2::ZERO);
+        if !repeating_active {
+            self.free_entity_extra_slots(entity);
         }
 
-        self.set_slot_interpolated(slot, is_interpolated);
-        self.record_slot_stats(idx, now_visible, layer_mask, Some(atlas_id));
-        self.records[idx] = new_record;
-        self.slot_normal_asset[idx] = normal_asset;
-        self.slot_effective_sprite[idx] = Some(effective_handle.id());
-        self.slot_was_drawable[idx] = now_drawable;
-        self.dirty_slots.push(slot);
+        let parallax_val = parallax_opt.unwrap_or_default();
+        let total_copies = parallax_val.copies.total_copies().max(1);
+        let effective_sprite_id = effective_handle.id();
+
+        let primary_slot = self.alloc_slot(entity);
+        self.set_slot_interpolated(primary_slot, is_interpolated);
+
+        if total_copies > 1 {
+            let needed_extra = total_copies - 1;
+            let current_extra_len = self.entity_extra_slots.get(&entity).map_or(0, Vec::len);
+            if current_extra_len < needed_extra {
+                let mut newly_allocated = Vec::with_capacity(needed_extra - current_extra_len);
+                for _ in current_extra_len..needed_extra {
+                    newly_allocated.push(self.alloc_raw_slot(entity));
+                }
+                self.entity_extra_slots
+                    .entry(entity)
+                    .or_default()
+                    .extend(newly_allocated);
+            }
+        }
+
+        parallax_val.for_each_copy_with_coord(|copy_idx, coord, copy_offset| {
+            let slot = if copy_idx == 0 {
+                primary_slot
+            } else {
+                self.entity_extra_slots[&entity][copy_idx - 1]
+            };
+            self.write_copy_slot(
+                slot,
+                entity,
+                coord,
+                copy_offset,
+                &renderer,
+                &transform,
+                layer_mask,
+                sort_mode,
+                &sprite,
+                &atlas,
+                atlas_id,
+                atlas_idx,
+                atlas_ready,
+                normal_asset,
+                normal_idx,
+                effective_sprite_id,
+                wrapped_this_frame,
+            );
+        });
+
+        if repeating_active {
+            let active_extra = total_copies.saturating_sub(1);
+            let trailing_slots: Vec<u32> = self
+                .entity_extra_slots
+                .get(&entity)
+                .map_or_else(Vec::new, |extra| extra[active_extra..].to_vec());
+            for slot in trailing_slots {
+                let idx = slot as usize;
+                let was_live = self.slot_was_visible[idx]
+                    || self.records[idx].layer_mask != 0
+                    || (self.records[idx].sort_meta & super::FLAG_VISIBLE) != 0;
+                if was_live {
+                    self.record_slot_stats(idx, false, 0, None);
+                    self.records[idx].layer_mask = 0;
+                    self.records[idx].sort_meta &= !super::FLAG_VISIBLE;
+                    self.slot_was_drawable[idx] = false;
+                    self.dirty_slots.push(slot);
+                }
+            }
+        }
     }
 
     fn refresh_atlas_metadata(&mut self, atlas_index: &SpriteAtlasIndex) {
@@ -730,30 +853,4 @@ fn normal_bindings_fingerprint(map: &HashMap<AssetId, GpuTextureId>) -> u64 {
         fp ^= entry.wrapping_mul(0xBF58_476D_1CE4_E5B9);
     }
     fp
-}
-
-fn resolve_sprite(handle: &Handle<Sprite>, server: Option<&AssetServer>) -> Option<Arc<Sprite>> {
-    if let Some(sprite) = handle.get() {
-        return Some(sprite);
-    }
-    let server = server?;
-    let canonical = server.get_handle::<Sprite>(handle.id()).or_else(|| {
-        server
-            .has_catalog_entry(handle.id())
-            .then(|| server.load::<Sprite>(handle.id()))
-    })?;
-    canonical.get()
-}
-
-fn resolve_atlas(handle: &Handle<TextureAtlas>, server: Option<&AssetServer>) -> Option<Arc<TextureAtlas>> {
-    if let Some(atlas) = handle.get() {
-        return Some(atlas);
-    }
-    let server = server?;
-    let canonical = server.get_handle::<TextureAtlas>(handle.id()).or_else(|| {
-        server
-            .has_catalog_entry(handle.id())
-            .then(|| server.load::<TextureAtlas>(handle.id()))
-    })?;
-    canonical.get()
 }
