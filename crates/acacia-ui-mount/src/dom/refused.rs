@@ -11,6 +11,19 @@ use crate::components::UIElement;
 /// Log that the queued `operation` on `canvas`, or on an `element` of it, was
 /// refused with `error` when it ran.
 pub fn log_refused_write(world: &World, operation: &str, canvas: Entity, element: Option<Entity>, error: impl Display) {
+    log_refused_write_for(world, None, operation, canvas, element, error);
+}
+
+/// Log that the queued `operation` on `canvas`, or on an `element` of it, was
+/// refused with `error` when it ran, naming `owner` when known.
+pub fn log_refused_write_for(
+    world: &World,
+    owner: Option<&str>,
+    operation: &str,
+    canvas: Entity,
+    element: Option<Entity>,
+    error: impl Display,
+) {
     let document = world
         .get_resource::<UIDocumentStore>()
         .and_then(|store| Some(store.get(canvas)?.ui_document().source_document.clone()))
@@ -23,5 +36,14 @@ pub fn log_refused_write(world: &World, operation: &str, canvas: Entity, element
         },
         Some((element, None)) => format!(" on {element:?}, which is gone,"),
     };
-    tracing::error!(target: "acacia_ui::dom", "UI write {operation}{target} in {document} failed: {error}");
+    match owner {
+        Some(owner) => tracing::error!(
+            target: "acacia_ui::dom",
+            "{owner}: UI write {operation}{target} in {document} failed: {error}"
+        ),
+        None => tracing::error!(
+            target: "acacia_ui::dom",
+            "UI write {operation}{target} in {document} failed: {error}"
+        ),
+    }
 }

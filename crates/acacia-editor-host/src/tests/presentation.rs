@@ -715,3 +715,55 @@ fn a_write_refused_at_replay_is_logged_and_leaves_the_others_to_land() {
     let state = store.get(canvas).unwrap();
     assert_eq!(presentation_text(&world, state, note).unwrap(), "updated");
 }
+
+#[test]
+fn a_write_refused_at_replay_reports_its_surface_owner() {
+    use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
+
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let c_bits = entity_to_u64(canvas);
+    let note = entity_to_u64(proxy.get_element_by_id(canvas, "note").unwrap());
+    let refused_op = || EditorDomOp::SetChecked {
+        canvas: c_bits,
+        element: note,
+        value: true,
+    };
+
+    world.insert_resource(EditorWindowCanvases([("fixture.palette".into(), canvas)].into()));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor window 'fixture.palette'"),
+        "window owner must be named in replay refusal: {messages:?}"
+    );
+
+    world.insert_resource(EditorWindowCanvases::default());
+    world.insert_resource(EditorOverlayCanvases(
+        [("world".into(), [("fixture.stats".into(), canvas)].into())].into(),
+    ));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor overlay 'fixture.stats' in viewport 'world'"),
+        "overlay owner must be named in replay refusal: {messages:?}"
+    );
+
+    world.insert_resource(EditorOverlayCanvases::default());
+    world.insert_resource(EditorSettingsPageCanvas(Some((4, canvas))));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor settings page 4"),
+        "settings page owner must be named in replay refusal: {messages:?}"
+    );
+}
