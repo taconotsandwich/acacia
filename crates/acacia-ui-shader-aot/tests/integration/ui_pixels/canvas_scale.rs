@@ -256,3 +256,95 @@ fn constant_physical_size_draws_css_pixels_at_the_monitor_density() {
     assert_pixel(&unknown, [12, 12], [255, 0, 0, 255], 1);
     assert_pixel(&unknown, [28, 28], [0, 0, 0, 255], 1);
 }
+
+fn render_integer_scaled_boxes(gpu: &GpuDevice, scale_factor: f64) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document(
+        "integer-scale.html",
+        r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#red { position: absolute; left: 4px; top: 4px; width: 2px; height: 2px; background-color: rgb(255, 0, 0); }
+#green { position: absolute; left: 6px; top: 4px; width: 2px; height: 2px; background-color: rgb(0, 255, 0); }
+</style></head><body><div id="red"></div><div id="green"></div></body></html>"#,
+        &manifest,
+    )
+    .unwrap();
+    let document = Handle::<NodeAsset>::new(acacia_core::AssetId::new());
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(&document, compiled));
+    let mut world = World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor,
+        ..Default::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    // 64x64 physical target against [20, 20] reference (64 / 20 = 3.2) floors to k = 3,
+    // expanding layout_size to (64 / 3, 64 / 3) so every 1x1 layout pixel maps to 3x3 physical pixels.
+    world.add_component(
+        entity,
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_reference_resolution([20.0, 20.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::Expand)
+            .with_integer_scale(true)
+            .with_depth_test(false),
+    );
+    ui_canvas_sync_system(&mut world);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
+    render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+        world.insert_resource(WindowState {
+            width: SIZE,
+            height: SIZE,
+            scale_factor,
+            ..Default::default()
+        });
+        world.insert_resource(entries);
+    })
+}
+
+#[test]
+fn integer_scaled_canvas_draws_exact_whole_pixel_blocks_across_fractional_viewports() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let one_x = render_integer_scaled_boxes(&gpu, 1.0);
+    let fractional_hidpi = render_integer_scaled_boxes(&gpu, 1.5);
+    assert_eq!(
+        one_x, fractional_hidpi,
+        "physical-pixel quantization must draw identical pixels regardless of OS logical DPI scale"
+    );
+
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let expected = if (12..18).contains(&x) && (12..18).contains(&y) {
+                [255, 0, 0, 255]
+            } else if (18..24).contains(&x) && (12..18).contains(&y) {
+                [0, 255, 0, 255]
+            } else {
+                [0, 0, 0, 255]
+            };
+            assert_pixel(&one_x, [x, y], expected, 1);
+        }
+    }
+}

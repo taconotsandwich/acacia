@@ -22,6 +22,7 @@ use {
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
     acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
     acacia_ui_draw::ui_paint_system,
 };
 use acacia_ui_core::UINodeDocument;

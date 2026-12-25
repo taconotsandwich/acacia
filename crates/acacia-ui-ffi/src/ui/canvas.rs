@@ -36,6 +36,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
                 world_size_y: world_size[1],
                 depth_test: u8::from(canvas.depth_test()),
                 face_camera: u8::from(canvas.face_camera()),
+                integer_scale: u8::from(canvas.integer_scale()),
             });
             StatusCode::Ok
         })
@@ -115,6 +116,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
                     canvas.set_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y]);
                     canvas.set_screen_match_mode(screen_match_mode);
                     canvas.set_match_width_or_height(ffi.match_width_or_height);
+                    canvas.set_integer_scale(ffi.integer_scale != 0);
                     canvas.set_pixels_per_unit(ffi.pixels_per_unit);
                     canvas.set_world_size([ffi.world_size_x, ffi.world_size_y]);
                     canvas.set_depth_test(ffi.depth_test != 0);
@@ -211,6 +213,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
                 .with_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y])
                 .with_screen_match_mode(screen_match_mode)
                 .with_match_width_or_height(ffi.match_width_or_height)
+                .with_integer_scale(ffi.integer_scale != 0)
                 .with_pixels_per_unit(ffi.pixels_per_unit)
                 .with_world_size([ffi.world_size_x, ffi.world_size_y])
                 .with_depth_test(ffi.depth_test != 0)

@@ -2993,6 +2993,7 @@ struct acacia_ffi_ui_canvas {
     float world_size_y;
     uint8_t depth_test;
     uint8_t face_camera;
+    uint8_t integer_scale;
 };
 
 struct acacia_ffi_ui_canvas_mount {

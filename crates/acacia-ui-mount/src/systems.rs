@@ -210,14 +210,17 @@ impl UIFrameContext {
 pub fn ui_frame_context_system(world: &mut World) {
     let mut context = world.remove_resource::<UIFrameContext>().unwrap_or_default();
     context.rebuild(world);
-    world.insert_resource(context);
-    let resources = world.resources();
-    let time = resources.borrow::<acacia_app::Time>();
-    if let Some(mut store) = resources.borrow_mut::<crate::mounted::UIDocumentStore>() {
-        for (_, state) in store.iter_mut() {
-            state.scroll_clock_secs = clock_time_secs(time.as_deref(), state.clock);
+    {
+        let resources = world.resources();
+        let time = resources.borrow::<acacia_app::Time>();
+        if let Some(mut store) = resources.borrow_mut::<crate::mounted::UIDocumentStore>() {
+            for (_, state) in store.iter_mut() {
+                state.scroll_clock_secs = clock_time_secs(time.as_deref(), state.clock);
+                state.target_pixel_scale = layout::canvas_target_pixel_scale(state, &context);
+            }
         }
     }
+    world.insert_resource(context);
 }
 
 enum UIFrameContextRead<'a> {

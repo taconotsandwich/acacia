@@ -18,21 +18,12 @@ const MIN_PIXEL_SCALE: f64 = 0.0001;
 /// Resolved whole-number physical-pixel scale and CSS layout box for a
 /// screen-space canvas.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct IntegerCanvasScale {
+pub(crate) struct IntegerCanvasScale {
     /// Whole physical target pixels per CSS layout pixel (`>= 1`).
-    pub factor: NonZeroU32,
-    /// Target surface extent in whole physical pixels (`>= 1.0` on each axis).
-    pub physical_size: [f32; 2],
+    pub(crate) factor: NonZeroU32,
     /// Canvas layout viewport `(width, height)` in CSS layout pixels
     /// (`physical_size / factor`, `>= 1.0` on each axis).
-    pub layout_size: (f32, f32),
-}
-
-impl IntegerCanvasScale {
-    /// Whole physical target pixels per CSS layout pixel (`>= 1`).
-    pub const fn scale_factor(self) -> u32 {
-        self.factor.get()
-    }
+    pub(crate) layout_size: (f32, f32),
 }
 
 fn sanitize_extent(value: f32) -> f64 {
@@ -63,7 +54,7 @@ fn sanitize_pixel_scale(scale: f32) -> f64 {
 /// `factor` to `1` (`1:1` physical pixels), and extreme sliver aspect ratios
 /// cap `factor` at `min(physical_width, physical_height)` so both axes always
 /// share the same square integer pixel scale without per-axis clamping.
-pub fn resolve_integer_canvas_scale(
+pub(crate) fn resolve_integer_canvas_scale(
     viewport_width: f32,
     viewport_height: f32,
     pixel_scale: f32,
@@ -115,7 +106,6 @@ pub fn resolve_integer_canvas_scale(
 
     IntegerCanvasScale {
         factor,
-        physical_size: [physical_width as f32, physical_height as f32],
         layout_size: (layout_width, layout_height),
     }
 }

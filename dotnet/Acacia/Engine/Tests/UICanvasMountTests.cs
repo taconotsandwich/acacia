@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -43,5 +44,58 @@ public class UICanvasMountTests
         Assert.Throws<InvalidEntityException>(() => dead.EffectiveClock);
         Assert.Throws<InvalidEntityException>(() => dead.Clock = "ui");
         Assert.Throws<InvalidEntityException>(() => dead.Clock = null);
+    }
+
+    [Fact]
+    public void IntegerScale_RejectsDeadEntitiesAndRoundTripsThroughNativeCanvas()
+    {
+        var property = typeof(UICanvas).GetProperty(nameof(UICanvas.IntegerScale))!;
+        Assert.Equal(typeof(bool), property.PropertyType);
+        Assert.True(property.CanRead);
+        Assert.True(property.CanWrite);
+
+        var dead = new UICanvas(default);
+        Assert.Throws<InvalidEntityException>(() => dead.IntegerScale);
+        Assert.Throws<InvalidEntityException>(() => dead.IntegerScale = true);
+
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "UI canvas integer scale",
+                "acacia_test_world_install",
+                "acacia_entity_create",
+                "acacia_ui_canvas_add",
+                "acacia_ui_canvas_get",
+                "acacia_ui_canvas_set"
+            )
+        )
+        {
+            return;
+        }
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var entity = NativeMethods.acacia_entity_create();
+            var canvas = UICanvas.Add(
+                entity,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ScaleWithScreenSize,
+                new Vector2(320f, 180f),
+                CanvasScreenMatchMode.Expand,
+                0.5f
+            );
+            Assert.False(canvas.IntegerScale);
+
+            canvas.IntegerScale = true;
+            Assert.True(canvas.IntegerScale);
+
+            canvas.IntegerScale = false;
+            Assert.False(canvas.IntegerScale);
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

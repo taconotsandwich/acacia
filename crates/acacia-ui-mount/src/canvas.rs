@@ -248,6 +248,11 @@ pub struct UICanvas {
     pub(crate) screen_match_mode: CanvasScreenMatchMode,
     #[node_component(rename = "MatchWidthOrHeight", default = 0.5_f32)]
     pub(crate) match_width_or_height: f32,
+    /// When `true` on an unmounted screen-space [`CanvasScaleMode::ScaleWithScreenSize`]
+    /// canvas, quantize the scale factor in whole physical target pixels (`>= 1`)
+    /// so every CSS layout pixel maps to an exact `k x k` square of physical pixels.
+    #[node_component(rename = "IntegerScale")]
+    pub(crate) integer_scale: bool,
     #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
     pub(crate) pixels_per_unit: f32,
     #[node_component(rename = "WorldSize", default = [1.0_f32, 1.0_f32])]
@@ -276,6 +281,7 @@ impl Default for UICanvas {
             reference_resolution: [960.0, 540.0],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
+            integer_scale: false,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
             depth_test: true,
@@ -437,6 +443,20 @@ impl UICanvas {
     #[must_use]
     pub const fn with_match_width_or_height(mut self, match_width_or_height: f32) -> Self {
         self.match_width_or_height = match_width_or_height;
+        self
+    }
+
+    pub const fn integer_scale(&self) -> bool {
+        self.integer_scale
+    }
+
+    pub fn set_integer_scale(&mut self, integer_scale: bool) {
+        self.integer_scale = integer_scale;
+    }
+
+    #[must_use]
+    pub const fn with_integer_scale(mut self, integer_scale: bool) -> Self {
+        self.integer_scale = integer_scale;
         self
     }
 

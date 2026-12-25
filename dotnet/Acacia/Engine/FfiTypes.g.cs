@@ -2894,6 +2894,7 @@ internal unsafe struct FfiUICanvas
     public float WorldSizeY;
     public byte DepthTest;
     public byte FaceCamera;
+    public byte IntegerScale;
 }
 
 #endif

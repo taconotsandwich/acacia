@@ -34,7 +34,7 @@ pub use viewport::{
     screen_camera_viewport_for_state, screen_camera_viewports_into, window_keyboard_insets_into,
     window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into, window_scale_factors_into,
 };
-pub(crate) use viewport::{canvas_size, window_color_schemes_into};
+pub(crate) use viewport::{canvas_size, canvas_target_pixel_scale, window_color_schemes_into};
 #[cfg(test)]
 pub use viewport::{canvas_viewport_size, screen_space_rect};
 
@@ -67,6 +67,7 @@ pub fn ui_layout_system(world: &mut World) {
         super::mount::place_with_motion(world, entity, &frame_context, preferences, batch.as_deref_mut());
         UIDocumentStore::with_instance_mut(world, entity, |world, state| {
             replaced::sync_replaced_intrinsic_sizes(world, state, entity);
+            state.target_pixel_scale = canvas_target_pixel_scale(state, &frame_context);
             let Some((canvas_w, canvas_h)) = canvas_size(state, &frame_context) else {
                 return;
             };

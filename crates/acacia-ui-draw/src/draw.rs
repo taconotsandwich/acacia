@@ -36,12 +36,20 @@ use acacia_ui_mount::systems::text::resolve_glyph_raster_mode;
 /// holds none of them, and is painted again.
 pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
     let faces = fonts.face_count();
-    let canvases: Vec<(Entity, f32, f32, acacia_ui_mount::canvas::RenderMode)> = world
+    let canvases: Vec<(Entity, f32, f32, f32, acacia_ui_mount::canvas::RenderMode)> = world
         .get_resource::<UIDocumentStore>()
         .map(|store| {
             store
                 .iter()
-                .map(|(_, state)| (state.root(), state.atlas_scale, state.device_ratio(), state.render_mode))
+                .map(|(_, state)| {
+                    (
+                        state.root(),
+                        state.atlas_scale,
+                        state.glyph_raster_scale(GlyphRasterMode::Pixel),
+                        state.device_ratio(),
+                        state.render_mode,
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -49,7 +57,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
     let mut next_updates: Vec<(Entity, DrawShapes)> = Vec::new();
     {
         let views = UIWorldViews::new(world);
-        for &(root, scale, device_ratio, render_mode) in &canvases {
+        for &(root, smooth_scale, pixel_scale, device_ratio, render_mode) in &canvases {
             let mut stack = vec![root];
             while let Some(node) = stack.pop() {
                 if let Some(kids) = views.children.get(node) {
@@ -62,6 +70,11 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
                     continue;
                 };
                 let raster_mode = resolve_glyph_raster_mode(render_mode, style.text_rendering, style.font_smoothing);
+                let scale = if raster_mode == GlyphRasterMode::Pixel {
+                    pixel_scale
+                } else {
+                    smooth_scale
+                };
                 let font = (style.font_family.as_str(), style.font_weight, style.line_height);
                 if list.shapes.as_ref().is_some_and(|shapes| {
                     shapes.scale == scale

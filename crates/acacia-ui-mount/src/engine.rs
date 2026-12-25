@@ -11,7 +11,6 @@ use glam::Vec2;
 
 use crate::dom::api::{Document, Element, PushDomOp};
 use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
-pub use crate::integer_scale::{IntegerCanvasScale, resolve_integer_canvas_scale};
 use crate::media_preferences::{UIMediaPreferences, UIMediaPreferencesError, positive_finite};
 use crate::presentation::{check, presentation_number, set_presentation_number};
 

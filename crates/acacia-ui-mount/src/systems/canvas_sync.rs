@@ -110,6 +110,7 @@ impl UICanvasBuildConfig {
 struct CanvasUpdate {
     entity: Entity,
     config: UICanvasBuildConfig,
+    integer_scale: bool,
     physical_size_scale: f32,
     mount: Option<UICanvasMount>,
     reloaded: Option<(Arc<NodeAsset>, Option<String>)>,
@@ -122,6 +123,7 @@ struct CanvasMountPlan {
     ui_document: Arc<UINodeDocument>,
     document_key: Option<String>,
     config: UICanvasBuildConfig,
+    integer_scale: bool,
     physical_size_scale: f32,
     mount: Option<UICanvasMount>,
 }
@@ -241,6 +243,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                             target_window,
                             ..UICanvasBuildConfig::from_canvas(canvas)
                         },
+                        integer_scale: canvas.integer_scale(),
                         physical_size_scale,
                         mount,
                         reloaded,
@@ -297,6 +300,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                         target_window,
                         ..UICanvasBuildConfig::from_canvas(canvas)
                     },
+                    integer_scale: canvas.integer_scale(),
                     physical_size_scale,
                     mount,
                 });
@@ -326,6 +330,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let old_reference_resolution = state.reference_resolution;
             let old_screen_match_mode = state.screen_match_mode;
             let old_match_width_or_height = state.match_width_or_height;
+            let old_integer_scale = state.integer_scale;
             let old_pixels_per_unit = state.pixels_per_unit;
             let old_world_size = state.world_size;
             let old_world_placement = state.world_placement;
@@ -342,6 +347,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             state.reference_resolution = update.config.reference_resolution;
             state.screen_match_mode = update.config.screen_match_mode;
             state.match_width_or_height = update.config.match_width_or_height;
+            state.integer_scale = update.integer_scale;
             state.pixels_per_unit = update.config.pixels_per_unit;
             state.world_size = update.config.world_size;
             state.depth_test = update.config.depth_test;
@@ -356,6 +362,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 || old_reference_resolution != state.reference_resolution
                 || old_screen_match_mode != state.screen_match_mode
                 || old_match_width_or_height != state.match_width_or_height
+                || old_integer_scale != state.integer_scale
                 || old_pixels_per_unit != state.pixels_per_unit
                 || old_world_size != state.world_size
                 || old_world_placement != state.world_placement
@@ -384,6 +391,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             plan.document_key.as_deref(),
             plan.config,
         );
+        state.integer_scale = plan.integer_scale;
         state.physical_size_scale = plan.physical_size_scale;
         state.mount = plan.mount.map(CanvasMount::new);
         UIDocumentStore::mount(world, plan.entity, state);
@@ -618,6 +626,8 @@ pub(super) fn replace_canvas_state_document_with_key(
     );
     replacement.adopt_identity_of(state);
     replacement.mount = state.mount;
+    replacement.integer_scale = state.integer_scale;
+    replacement.target_pixel_scale = state.target_pixel_scale;
     replacement.physical_size_scale = state.physical_size_scale;
     replacement.dispatch_queue = Arc::clone(&state.dispatch_queue);
     state.unmount(world);

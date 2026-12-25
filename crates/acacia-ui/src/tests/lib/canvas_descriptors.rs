@@ -351,6 +351,59 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
     assert!((descriptor.deserialize_fn)(&mut app.world, bad_e, &bad_value).is_err());
 }
 
+#[test]
+fn canvas_integer_scale_defaults_false_when_omitted_and_round_trips() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UIPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+
+    // Legacy saved tables without IntegerScale load with integer_scale() == false.
+    let legacy_e = app.world.spawn();
+    let mut legacy_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    assert!(
+        legacy_value
+            .as_table_mut()
+            .unwrap()
+            .remove("IntegerScale")
+            .is_some()
+    );
+    (descriptor.deserialize_fn)(&mut app.world, legacy_e, &legacy_value).unwrap();
+    assert!(!app.world.get_component::<UICanvas>(legacy_e).unwrap().integer_scale());
+
+    // Explicit IntegerScale = true round-trips through serialize/deserialize.
+    let enabled_e = app.world.spawn();
+    let mut enabled_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    enabled_value
+        .as_table_mut()
+        .unwrap()
+        .insert("IntegerScale".to_string(), acacia_binary::Value::Boolean(true));
+    (descriptor.deserialize_fn)(&mut app.world, enabled_e, &enabled_value).unwrap();
+    assert!(app.world.get_component::<UICanvas>(enabled_e).unwrap().integer_scale());
+
+    let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&app.world, enabled_e)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        encoded.as_table().unwrap().get("IntegerScale"),
+        Some(&acacia_binary::Value::Boolean(true))
+    );
+
+    // Non-boolean IntegerScale value is rejected.
+    let invalid_e = app.world.spawn();
+    let mut invalid_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    invalid_value.as_table_mut().unwrap().insert(
+        "IntegerScale".to_string(),
+        acacia_binary::Value::String("true".to_string()),
+    );
+    assert!((descriptor.deserialize_fn)(&mut app.world, invalid_e, &invalid_value).is_err());
+}
+
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
 fn mount(

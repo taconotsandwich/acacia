@@ -50,6 +50,7 @@ pub struct FfiFfiUICanvas {
     pub world_size_y: f32,
     pub depth_test: u8,
     pub face_camera: u8,
+    pub integer_scale: u8,
 }
 
 #[repr(C)]

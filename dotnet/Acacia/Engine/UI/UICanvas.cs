@@ -80,6 +80,7 @@ public sealed partial class UICanvas : Component
             data.WorldSizeY = 1.0f;
             data.DepthTest = 1;
             data.FaceCamera = 0;
+            data.IntegerScale = 0;
             ThrowIfFailed(NativeMethods.acacia_ui_canvas_add(entity, (nint)(&data)), "Failed to add UICanvas");
         }
         return new UICanvas(entity);
@@ -291,6 +292,22 @@ public sealed partial class UICanvas : Component
         }
     }
 
+    /// <summary>
+    /// Whether an unmounted screen-space <see cref="CanvasScaleMode.ScaleWithScreenSize"/> canvas quantizes its scale
+    /// factor in whole physical target pixels (<c>&gt;= 1</c>) so every CSS layout pixel maps to a <c>k x k</c> block
+    /// of physical pixels.
+    /// </summary>
+    public bool IntegerScale
+    {
+        get => ReadBoolByte(ReadData().IntegerScale, nameof(IntegerScale));
+        set
+        {
+            var data = ReadData();
+            data.IntegerScale = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
     /// <summary>UI pixels represented by one world unit for world-space canvases.</summary>
     public float PixelsPerUnit
     {
@@ -453,6 +470,7 @@ public sealed partial class UICanvas : Component
         }
         _ = ReadBoolByte(data.DepthTest, nameof(FfiUICanvas.DepthTest));
         _ = ReadBoolByte(data.FaceCamera, nameof(FfiUICanvas.FaceCamera));
+        _ = ReadBoolByte(data.IntegerScale, nameof(FfiUICanvas.IntegerScale));
     }
 
     private static bool ReadBoolByte(byte value, string name)
