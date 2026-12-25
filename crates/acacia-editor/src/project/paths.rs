@@ -6,7 +6,8 @@ use acacia_paths::project_relative::normalize_project_relative_path;
 
 use crate::state::EditorState;
 
-use super::{EditorProjectError, journal::AssetFileMove};
+use super::EditorProjectError;
+use super::journal::{AssetFileMove, take_back_files};
 
 #[path = "paths/registry.rs"]
 mod registry;
@@ -41,36 +42,29 @@ pub fn registry_source_file(project_dir: &Path, registry_path: &str) -> Option<P
 pub(super) fn apply_asset_file_moves(moves: impl IntoIterator<Item = AssetFileMove>) -> Result<(), EditorProjectError> {
     let mut completed = Vec::new();
     for file_move in moves {
-        if !file_move.from.exists() {
-            rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::IO(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("asset file {} was not found", file_move.from.display()),
-            )));
-        }
-        if file_move.to.exists() {
-            rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::AssetPathExists(file_move.to.display().to_string()));
-        }
-        if let Some(parent) = file_move.to.parent()
-            && let Err(err) = std::fs::create_dir_all(parent)
-        {
-            rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::IO(err));
-        }
-        if let Err(err) = std::fs::rename(&file_move.from, &file_move.to) {
-            rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::IO(err));
+        if let Err(error) = apply_asset_file_move(&file_move) {
+            return Err(take_back_files(error, &[], &completed));
         }
         completed.push(file_move);
     }
     Ok(())
 }
 
-pub(super) fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
-    for file_move in completed.iter().rev() {
-        let _ = std::fs::rename(&file_move.to, &file_move.from);
+fn apply_asset_file_move(file_move: &AssetFileMove) -> Result<(), EditorProjectError> {
+    if !file_move.from.exists() {
+        return Err(EditorProjectError::IO(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("asset file {} was not found", file_move.from.display()),
+        )));
     }
+    if file_move.to.exists() {
+        return Err(EditorProjectError::AssetPathExists(file_move.to.display().to_string()));
+    }
+    if let Some(parent) = file_move.to.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::rename(&file_move.from, &file_move.to)?;
+    Ok(())
 }
 
 pub fn write_project_file_atomically(path: &Path, contents: &[u8]) -> Result<(), EditorProjectError> {

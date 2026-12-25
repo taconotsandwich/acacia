@@ -8,6 +8,7 @@ use acacia_paths::project_relative::{existing_project_relative_file, writable_pr
 
 use crate::state::{AssetEntry, EditorState};
 
+use super::journal::take_back_files;
 use super::paths::{
     apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
     normalize_asset_path, open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
@@ -290,16 +291,27 @@ fn move_project_asset_journaled_with_write(
         return Err(EditorProjectError::AssetPathExists(target_path.to_owned()));
     }
     let script_rename = prepare_script_class_rename(id, &source_file_path, target_path, &source_file, &target_file)?;
-    let file_move = AssetFileMove {
-        from: source_file.clone(),
-        to: target_file.clone(),
+    let moves = vec![AssetFileMove {
+        from: source_file,
+        to: target_file,
+    }];
+    apply_asset_file_moves(moves.iter().cloned())?;
+    let rewrite = script_rename.rewrite.as_ref();
+    let published = rewrite
+        .map_or(Ok(()), |rewrite| {
+            write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)
+        })
+        .and_then(|()| commit_project_asset_write(service, write));
+    let store = match published {
+        Ok(store) => store,
+        Err(error) => {
+            let written: Vec<_> = rewrite
+                .map(|rewrite| (rewrite.file.clone(), rewrite.before_bytes.as_deref()))
+                .into_iter()
+                .collect();
+            return Err(take_back_files(error, &written, &moves));
+        }
     };
-    apply_asset_file_moves([file_move.clone()])?;
-    if let Some(rewrite) = &script_rename.rewrite {
-        write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
-    }
-
-    let store = commit_project_asset_write(service, write)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Move asset {source_file_path}"),
@@ -317,7 +329,7 @@ fn move_project_asset_journaled_with_write(
         project_dir: project_dir.to_path_buf(),
         before_generation_sha256,
         after_generation_sha256,
-        moves: vec![file_move],
+        moves,
         rewrites: script_rename.rewrite.into_iter().collect(),
     })
 }
@@ -399,9 +411,9 @@ pub fn delete_project_asset_journaled(
             to: trash_file,
         });
     }
-    apply_asset_file_moves(moves.clone())?;
+    apply_asset_file_moves(moves.iter().cloned())?;
 
-    let store = commit_project_asset_write(service, write)?;
+    let store = commit_project_asset_write(service, write).map_err(|error| take_back_files(error, &[], &moves))?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Delete asset {asset_id}"),
