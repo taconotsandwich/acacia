@@ -167,7 +167,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Acacia.Editor", elementType.Namespace);
         Assert.Equal("EditorElement", elementType.Name);
         Assert.False(typeof(Node).IsAssignableFrom(elementType));
-        Assert.Empty(elementType.GetProperties().Where(property => property.CanWrite && !property.CanRead));
+        Assert.DoesNotContain(elementType.GetProperties(), property => property.CanWrite && !property.CanRead);
 
         foreach (
             var forbidden in new[]

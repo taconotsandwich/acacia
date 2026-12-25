@@ -9,18 +9,18 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void InspectorGui_AddsTheDefaultFieldsOnceWhereCalled()
     {
-        var before = new InspectorGui([new NodeRef("node")]);
+        var before = new InspectorGui([new NodeRef("node")], () => { });
         before.AddDefaultFields();
         before.Load("Editor/Turret.html");
         Assert.Equal(InspectorDefaultFields.BeforeDocument, before.DefaultFields);
         Assert.Throws<InvalidOperationException>(before.AddDefaultFields);
 
-        var after = new InspectorGui([new NodeRef("node")]);
+        var after = new InspectorGui([new NodeRef("node")], () => { });
         after.Load("Editor/Turret.html");
         after.AddDefaultFields();
         Assert.Equal(InspectorDefaultFields.AfterDocument, after.DefaultFields);
 
-        var without = new InspectorGui([new NodeRef("node")]);
+        var without = new InspectorGui([new NodeRef("node")], () => { });
         without.Load("Editor/Turret.html");
         Assert.Null(without.DefaultFields);
     }
