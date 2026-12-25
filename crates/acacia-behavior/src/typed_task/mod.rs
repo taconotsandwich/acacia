@@ -33,6 +33,9 @@ pub(crate) enum BehaviorBindingProblemKind {
     UnknownField,
     /// A configuration value references an asset that does not resolve to the field's type.
     UnresolvedAsset,
+    /// An engine task writes a component the brain's script does not declare.
+    #[cfg(feature = "native-scripts")]
+    UndeclaredWrite,
 }
 
 /// One reason a graph cannot bind, reported before the graph runs.

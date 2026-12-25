@@ -72,6 +72,17 @@ impl BehaviorRuntimeSet {
         Some(id)
     }
 
+    /// Lets go of `handle` in the set of `entity`, and of a set it leaves empty.
+    #[cfg(feature = "native-scripts")]
+    pub(crate) fn remove_on(world: &mut World, entity: Entity, handle: &BehaviorInstanceHandle) {
+        let emptied = world
+            .get_component_mut::<Self>(entity)
+            .is_some_and(|mut set| set.remove_handle(handle) && set.is_empty());
+        if emptied {
+            world.remove_component::<Self>(entity);
+        }
+    }
+
     pub fn insert(&mut self, instance: BehaviorInstance) -> BehaviorInstanceId {
         self.insert_handle(BehaviorInstanceHandle::new(instance))
     }
@@ -119,6 +130,13 @@ impl BehaviorRuntimeSet {
         self.free.push(index);
         self.len -= 1;
         Some(removed)
+    }
+
+    /// Lets go of the instance `handle` shares, if the set holds it.
+    #[cfg(feature = "native-scripts")]
+    fn remove_handle(&mut self, handle: &BehaviorInstanceHandle) -> bool {
+        let id = self.handles().find_map(|(id, held)| held.is(handle).then_some(id));
+        id.is_some_and(|id| self.remove(id).is_some())
     }
 
     /// Removes every instance `owner` holds, ending each execution and its

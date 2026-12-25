@@ -1,9 +1,13 @@
-//! `AgentBrain`: a Rust script's self-ticking behavior brain, driving the VM
-//! directly as the managed `AgentBrain` drives it through the C ABI.
+//! `AgentBrain`: a Rust script's self-ticking behavior brain. It drives an
+//! execution the host keeps, through the world's `BehaviorSeam`, as the
+//! managed `AgentBrain` drives one through the C ABI.
 
 mod asset;
+mod binding;
+mod drive;
 mod error;
 mod events;
+mod execution;
 mod leaves;
 mod task;
 
@@ -11,15 +15,14 @@ mod task;
 #[path = "../tests/brain/mod.rs"]
 mod tests;
 
-use std::any::Any;
 use std::ops::{Deref, DerefMut};
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::panic::resume_unwind;
 use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetRef;
 use acacia_script_host::callbacks::{FixedUpdate, OnDestroy, OnDisable, OnEnable, Update};
-use acacia_script_host::ctx::{Assets, ScriptCtx};
+use acacia_script_host::ctx::ScriptCtx;
 
 pub use error::{AgentBrainError, BehaviorContractError};
 pub use events::{
@@ -29,18 +32,17 @@ pub use leaves::{LeafProvider, LeafTable};
 pub use task::{BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry, BehaviorTaskType};
 
 use self::asset::load_graph;
-use self::leaves::Leaf;
-use self::task::TaskFactory;
+use self::binding::BoundGraph;
+use self::drive::root_state_name;
+use self::execution::Execution;
 use crate::blackboard::Blackboard;
-use crate::graph::{RegionBody, RegionId, StateId};
-use crate::typed_task::{BehaviorBindingProblem, BehaviorBindingProblemKind, TaskActivations, TaskConfig};
+use crate::engine::{InstanceState, Operation};
+use crate::graph::StateId;
+use crate::typed_task::TaskActivations;
 use crate::{
-    BehaviorClock, BehaviorGraph, BehaviorOutcome, BehaviorOwner, BehaviorVm, ExecutionId, ExecutionPhase, ExitCause,
-    LayerStatus, LeafKind, LeafRequest, LeafResult, PausePolicy, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
+    BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExecutionPhase, ExitCause, LayerStatus, PausePolicy,
+    VmError,
 };
-
-/// A panic a notification raised, held until the operation has finished.
-type HeldPanic = Option<Box<dyn Any + Send>>;
 
 type Handler<L, A> = fn(&mut AgentBrain<L>, &mut ScriptCtx<'_>, &A);
 
@@ -52,8 +54,9 @@ type Handler<L, A> = fn(&mut AgentBrain<L>, &mut ScriptCtx<'_>, &A);
 /// context. The owning script forwards [`Update`], [`FixedUpdate`],
 /// [`OnEnable`], [`OnDisable`] and [`OnDestroy`] to the brain, which advances
 /// on the one clock it owns (frame by default). A declared-access owner
-/// declares `resource_read(Time)`: the brain reads the frame and fixed-step
-/// counters from it.
+/// declares `resource_read(Time)`, for the frame and fixed-step counters the
+/// brain reads, and in `write` every component the engine tasks of its graph
+/// write; a graph that writes another is refused.
 ///
 /// The first advance, or [`ensure_initialized`](Self::ensure_initialized),
 /// loads the assigned graph, binds its leaves and builds the execution. A
@@ -107,30 +110,8 @@ impl<L> Default for Handlers<L> {
     }
 }
 
-/// How the brain answers the leaf at one index of its graph.
-enum Binding<L> {
-    Leaf(Leaf<L>),
-    Task(TaskFactory),
-}
-
-impl<L> Clone for Binding<L> {
-    fn clone(&self) -> Self {
-        match self {
-            Self::Leaf(leaf) => Self::Leaf(*leaf),
-            Self::Task(factory) => Self::Task(Arc::clone(factory)),
-        }
-    }
-}
-
-/// A graph bound to the brain's leaves.
-struct BoundGraph<L> {
-    asset: Arc<BehaviorGraph>,
-    bindings: Vec<Binding<L>>,
-}
-
 struct Runner<L> {
-    owner: BehaviorOwner,
-    vm: BehaviorVm,
+    execution: Execution,
     active: BoundGraph<L>,
     revision: u64,
     /// The graph a swap in progress activates once the VM moves to its revision.
@@ -217,33 +198,27 @@ impl<L: LeafProvider> AgentBrain<L> {
     /// The state of the root region, or `None` before the first evaluation or
     /// when the root is a behavior tree.
     pub fn current_state(&self) -> Option<&str> {
-        let runner = self.runner.as_ref()?;
-        root_state_name(runner.vm.graph(), runner.vm.current_state()?)
+        self.root_state(|state| state.current)
     }
 
     /// The state the root region left last, or `None`.
     pub fn previous_state(&self) -> Option<&str> {
-        let runner = self.runner.as_ref()?;
-        root_state_name(runner.vm.graph(), runner.vm.previous_state()?)
+        self.root_state(|state| state.previous)
     }
 
     /// The root region's latest status, [`LayerStatus::Running`] before the first evaluation.
     pub fn status(&self) -> LayerStatus {
-        self.runner
-            .as_ref()
-            .map_or(LayerStatus::Running, |runner| runner.vm.status())
+        self.state().map_or(LayerStatus::Running, |state| state.status)
     }
 
     /// Whether the execution can still advance; [`ExecutionPhase::Active`] before initialization.
     pub fn phase(&self) -> ExecutionPhase {
-        self.runner
-            .as_ref()
-            .map_or(ExecutionPhase::Active, |runner| runner.vm.phase())
+        self.state().map_or(ExecutionPhase::Active, |state| state.phase)
     }
 
     /// Whether [`pause`](Self::pause) froze the execution.
     pub fn is_paused(&self) -> bool {
-        self.runner.as_ref().is_some_and(|runner| runner.vm.is_paused())
+        self.state().is_some_and(|state| state.paused)
     }
 
     /// The clock that owns the execution.
@@ -259,7 +234,7 @@ impl<L: LeafProvider> AgentBrain<L> {
     /// The owner's stable offset within [`tick_interval`](Self::tick_interval),
     /// zero before initialization.
     pub fn tick_phase(&self) -> u32 {
-        self.runner.as_ref().map_or(0, |runner| runner.vm.tick_phase())
+        self.state().map_or(0, |state| state.tick_phase)
     }
 
     /// What happens to the time that passes while the brain is paused.
@@ -270,12 +245,12 @@ impl<L: LeafProvider> AgentBrain<L> {
     /// How many ticks were refused because another source owns the clock or
     /// the step already advanced.
     pub fn rejected_ticks(&self) -> u32 {
-        self.runner.as_ref().map_or(0, |runner| runner.vm.rejected_ticks())
+        self.state().map_or(0, |state| state.rejected_ticks)
     }
 
     /// How many accepted outcomes were dropped because their activation ended first.
     pub fn dropped_feedback(&self) -> u32 {
-        self.runner.as_ref().map_or(0, |runner| runner.vm.dropped_feedback())
+        self.state().map_or(0, |state| state.dropped_feedback)
     }
 
     /// Whether the task leaf being answered became active in this evaluation.
@@ -333,7 +308,7 @@ impl<L: LeafProvider> AgentBrain<L> {
             return Ok(());
         }
         let asset = load_graph(cx, self.graph)?;
-        let bound = self.bind(cx, self.graph, asset)?;
+        let bound = BoundGraph::bind(cx, self.graph, asset)?;
         self.adopt(cx, bound, false)
     }
 
@@ -348,7 +323,7 @@ impl<L: LeafProvider> AgentBrain<L> {
         preserve_state: bool,
     ) -> Result<(), AgentBrainError> {
         let asset = load_graph(cx, graph)?;
-        let bound = self.bind(cx, graph, asset)?;
+        let bound = BoundGraph::bind(cx, graph, asset)?;
         if self.runner.is_none() {
             self.graph = graph;
             return self.adopt(cx, bound, false);
@@ -370,8 +345,7 @@ impl<L: LeafProvider> AgentBrain<L> {
         if self.clock == BehaviorClock::Manual {
             self.apply_pending_swap(cx)?;
         }
-        let first = self.runner_mut()?.vm.begin_tick(delta_time);
-        self.drive(cx, first)
+        self.drive(cx, Operation::Tick(delta_time))
     }
 
     /// Assign the clock that owns the execution, how many of its steps make
@@ -392,11 +366,8 @@ impl<L: LeafProvider> AgentBrain<L> {
             }
             .into());
         }
-        if let Some(runner) = &mut self.runner {
-            let tick_phase = runner.owner.tick_phase(tick_interval);
-            runner
-                .vm
-                .configure_clock(clock, tick_interval, tick_phase, pause_policy)?;
+        if let Some(runner) = &self.runner {
+            runner.execution.configure_clock(clock, tick_interval, pause_policy)?;
         }
         self.clock = clock;
         self.tick_interval = tick_interval;
@@ -408,8 +379,8 @@ impl<L: LeafProvider> AgentBrain<L> {
     /// [`on_feedback`](Self::on_feedback) handlers at the start of a later
     /// evaluation. Posting never runs the graph, so a leaf may post.
     pub fn post_feedback(&mut self, execution: ExecutionId, kind: FeedbackKind, value: u64) -> FeedbackResult {
-        match &mut self.runner {
-            Some(runner) => FeedbackResult::of(runner.vm.post_feedback(
+        match &self.runner {
+            Some(runner) => FeedbackResult::of(runner.execution.post_feedback(
                 execution,
                 BehaviorOutcome {
                     kind: kind.value(),
@@ -424,19 +395,16 @@ impl<L: LeafProvider> AgentBrain<L> {
     pub fn force_state(&mut self, cx: &mut ScriptCtx<'_>, state: &str) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        let runner = self.runner_mut()?;
-        let graph = runner.vm.graph();
-        let root = graph.region(graph.root_region()).name().to_string();
-        let first = runner.vm.begin_force_state(&root, state);
-        self.drive(cx, first)
+        let graph = Arc::clone(&self.runner()?.active.asset);
+        let region = graph.region(graph.root_region()).name();
+        self.drive(cx, Operation::ForceState { region, state })
     }
 
     /// Force the finite-state region `region` to `state`, bypassing its transitions.
     pub fn force_state_in(&mut self, cx: &mut ScriptCtx<'_>, region: &str, state: &str) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        let first = self.runner_mut()?.vm.begin_force_state(region, state);
-        self.drive(cx, first)
+        self.drive(cx, Operation::ForceState { region, state })
     }
 
     /// Restart the graph from its initial state with new activations, ending
@@ -447,22 +415,21 @@ impl<L: LeafProvider> AgentBrain<L> {
         if self.stopped_by_disable {
             return Ok(());
         }
-        let first = self.runner_mut()?.vm.begin_reset();
-        self.drive(cx, first)
+        self.drive(cx, Operation::Reset)
     }
 
     /// Freeze the execution; every activation stays alive until [`resume`](Self::resume).
     pub fn pause(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        Ok(self.runner_mut()?.vm.pause()?)
+        Ok(self.runner()?.execution.set_paused(true)?)
     }
 
     /// Continue the execution [`pause`](Self::pause) froze.
     pub fn resume(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), AgentBrainError> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
-        Ok(self.runner_mut()?.vm.resume()?)
+        Ok(self.runner()?.execution.set_paused(false)?)
     }
 
     /// End every activation and stop the execution until [`reset`](Self::reset)
@@ -471,8 +438,7 @@ impl<L: LeafProvider> AgentBrain<L> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
         self.stopped_by_disable = false;
-        let first = self.runner_mut()?.vm.begin_stop(ExitCause::Cancelled);
-        self.drive(cx, first)
+        self.drive(cx, Operation::Stop(ExitCause::Cancelled))
     }
 
     fn require_idle(&self) -> Result<(), AgentBrainError> {
@@ -483,94 +449,29 @@ impl<L: LeafProvider> AgentBrain<L> {
         }
     }
 
-    fn runner_mut(&mut self) -> Result<&mut Runner<L>, AgentBrainError> {
-        self.runner
-            .as_mut()
-            .ok_or(AgentBrainError::Vm(VmError::RuntimeInvariant(
-                "the brain has no execution",
-            )))
+    fn state(&self) -> Option<InstanceState> {
+        self.runner.as_ref().map(|runner| runner.execution.state())
     }
 
-    /// Binds every leaf `asset` requires, in the graph's leaf order, or names
-    /// every one it cannot bind.
-    fn bind(
-        &self,
-        cx: &ScriptCtx<'_>,
-        graph: AssetRef<BehaviorGraph>,
-        asset: Arc<BehaviorGraph>,
-    ) -> Result<BoundGraph<L>, AgentBrainError> {
-        let mut table = LeafTable::new();
-        L::bind_leaves(&mut table);
-        if let Some(name) = table.duplicate() {
-            return Err(AgentBrainError::DuplicateLeaf(name.to_string()));
-        }
-        let mut registry = BehaviorTaskRegistry::default();
-        L::register_task_types(&mut registry)?;
-        let asset_type = |asset| Assets::get_catalog_type(cx, asset).map_err(|error| error.to_string());
-        let mut problems = Vec::new();
-        let mut bindings = Vec::with_capacity(asset.required_leaves().len());
-        for requirement in asset.required_leaves() {
-            let name = requirement.name();
-            let binding = match requirement.config() {
-                Some(bytes) => {
-                    let config = TaskConfig::decode(bytes).ok_or_else(|| AgentBrainError::GraphUnavailable {
-                        graph,
-                        reason: format!("typed task node '{name}' carries configuration the runtime cannot read"),
-                    })?;
-                    match registry.get(name) {
-                        Some(task_type) => task_type.bind(&config, &asset_type, &mut problems).map(Binding::Task),
-                        None => {
-                            let message = format!("Task type '{name}' is not registered.");
-                            let kind = BehaviorBindingProblemKind::MissingTaskType;
-                            problems.push(BehaviorBindingProblem::new(kind, name, None, message));
-                            None
-                        }
-                    }
-                }
-                None => match table.get(name, requirement.kind()) {
-                    Some(leaf) => Some(Binding::Leaf(leaf)),
-                    None => {
-                        let message = format!(
-                            "{:?} '{name}' is not defined; bind a matching leaf in `LeafProvider::bind_leaves`, \
-                             or assign a graph that matches this brain.",
-                            requirement.kind()
-                        );
-                        let kind = BehaviorBindingProblemKind::MissingLeaf;
-                        problems.push(BehaviorBindingProblem::new(kind, name, None, message));
-                        None
-                    }
-                },
-            };
-            bindings.extend(binding);
-        }
-        if problems.is_empty() {
-            Ok(BoundGraph { asset, bindings })
-        } else {
-            Err(BehaviorContractError::new(std::any::type_name::<L>(), asset, problems).into())
-        }
+    fn root_state(&self, state: fn(InstanceState) -> Option<StateId>) -> Option<&str> {
+        let runner = self.runner.as_ref()?;
+        root_state_name(&runner.active.asset, state(runner.execution.state())?)
     }
 
     /// Builds a fresh execution of `bound` from its initial state.
     fn adopt(
         &mut self,
         cx: &mut ScriptCtx<'_>,
-        bound: BoundGraph<L>,
+        mut bound: BoundGraph<L>,
         raise_event: bool,
     ) -> Result<(), AgentBrainError> {
-        let owner = BehaviorOwner::new(cx.entity(), brain_type_id::<L>(), 0);
-        let mut vm = BehaviorVm::new((*bound.asset).clone());
-        vm.configure_clock(
-            self.clock,
-            self.tick_interval,
-            owner.tick_phase(self.tick_interval),
-            self.pause_policy,
-        )?;
+        let execution = Execution::open(cx, &bound.asset, std::mem::take(&mut bound.engine_tasks));
+        execution.configure_clock(self.clock, self.tick_interval, self.pause_policy)?;
         let previous_asset = self.runner.take().map(|runner| runner.active.asset);
         let new_asset = Arc::clone(&bound.asset);
         self.runner = Some(Runner {
-            owner,
-            revision: vm.graph_revision(),
-            vm,
+            revision: execution.state().revision,
+            execution,
             active: bound,
             candidate: None,
             activations: TaskActivations::default(),
@@ -582,7 +483,7 @@ impl<L: LeafProvider> AgentBrain<L> {
     }
 
     fn apply_pending_swap(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), AgentBrainError> {
-        let Some(pending) = self.pending_swap.take() else {
+        let Some(mut pending) = self.pending_swap.take() else {
             return Ok(());
         };
         let Some(runner) = &mut self.runner else {
@@ -591,11 +492,13 @@ impl<L: LeafProvider> AgentBrain<L> {
         };
         let previous_asset = Arc::clone(&runner.active.asset);
         let new_asset = Arc::clone(&pending.bound.asset);
-        let first = runner
-            .vm
-            .begin_swap((*pending.bound.asset).clone(), pending.preserve_state);
+        let operation = Operation::Swap {
+            graph: &new_asset,
+            preserve_state: pending.preserve_state,
+            tasks: std::mem::take(&mut pending.bound.engine_tasks),
+        };
         runner.candidate = Some(pending.bound);
-        let result = self.drive(cx, first);
+        let result = self.drive(cx, operation);
         let runner = self.runner_mut()?;
         let activated = runner.candidate.take().is_none();
         if activated {
@@ -640,233 +543,15 @@ impl<L: LeafProvider> AgentBrain<L> {
         self.require_idle()?;
         self.ensure_initialized(cx)?;
         self.apply_pending_swap(cx)?;
-        let runner = self.runner_mut()?;
-        if runner.vm.phase() == ExecutionPhase::Stopped {
+        if self.phase() == ExecutionPhase::Stopped {
             return Ok(());
         }
-        let first = runner.vm.begin_step(source, step, delta_time);
-        self.drive(cx, first)
-    }
-
-    /// Answers every yield of the operation `first` began until it completes.
-    /// A failure cancels the suspension, so the VM can take the next
-    /// operation; a panic in a notification is raised once the teardown is done.
-    fn drive(&mut self, cx: &mut ScriptCtx<'_>, first: Result<VmYield, VmError>) -> Result<(), AgentBrainError> {
-        let first = first?;
-        let mut held: HeldPanic = None;
-        self.dispatch.driving = true;
-        let outcome = catch_unwind(AssertUnwindSafe(|| self.drive_to_completion(cx, first, &mut held)));
-        self.dispatch = Dispatch::default();
-        let result = match outcome {
-            Ok(result) => result,
-            Err(payload) => {
-                self.cancel_suspension();
-                resume_unwind(payload)
-            }
+        let operation = Operation::Step {
+            clock: source,
+            step,
+            delta_time,
         };
-        if result.is_err() {
-            self.cancel_suspension();
-        }
-        if let Some(payload) = held {
-            resume_unwind(payload);
-        }
-        result
-    }
-
-    fn cancel_suspension(&mut self) {
-        if let Some(runner) = &mut self.runner {
-            // An operation that already finished has nothing to cancel.
-            runner.vm.cancel_operation().ok();
-        }
-    }
-
-    fn drive_to_completion(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        mut next: VmYield,
-        held: &mut HeldPanic,
-    ) -> Result<(), AgentBrainError> {
-        loop {
-            self.follow_revision()?;
-            next = match next {
-                VmYield::Leaf(request) => self.answer_leaf(cx, request, held)?,
-                VmYield::StateChanged(change) => {
-                    self.deliver_state_changed(cx, change);
-                    self.runner_mut()?.vm.continue_event()?
-                }
-                VmYield::TaskExited(exit) => {
-                    self.deliver_task_exit(cx, exit, held);
-                    self.runner_mut()?.vm.continue_event()?
-                }
-                VmYield::Feedback(feedback) => {
-                    self.deliver_feedback(cx, feedback);
-                    self.runner_mut()?.vm.continue_event()?
-                }
-                VmYield::Complete(_) => return Ok(()),
-            };
-        }
-    }
-
-    /// Moves to the candidate's bindings once a swap activates its revision.
-    fn follow_revision(&mut self) -> Result<(), AgentBrainError> {
-        let runner = self.runner_mut()?;
-        let revision = runner.vm.graph_revision();
-        if revision == runner.revision {
-            return Ok(());
-        }
-        let candidate = runner.candidate.take().ok_or(VmError::RuntimeInvariant(
-            "the VM moved to a graph revision the brain did not bind",
-        ))?;
-        runner.active = candidate;
-        runner.revision = revision;
-        Ok(())
-    }
-
-    fn answer_leaf(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        request: LeafRequest,
-        held: &mut HeldPanic,
-    ) -> Result<VmYield, AgentBrainError> {
-        let runner = self.runner_mut()?;
-        let binding = runner
-            .active
-            .bindings
-            .get(request.index as usize)
-            .cloned()
-            .ok_or(VmError::RuntimeInvariant(
-                "the VM asked for a leaf the graph does not have",
-            ))?;
-        let delta_time = runner.vm.evaluation_delta();
-        self.dispatch.execution = request.execution;
-        self.dispatch.delta_time = delta_time;
-        self.dispatch.just_entered = request.just_entered;
-        let result = match (binding, request.kind) {
-            (Binding::Leaf(Leaf::Condition(condition)), LeafKind::Condition) => {
-                LeafResult::Condition(condition(self, cx))
-            }
-            (Binding::Leaf(Leaf::Task(task)), LeafKind::Task) => LeafResult::Task(task(self, cx)),
-            (Binding::Leaf(Leaf::Action(action)), LeafKind::Action) => {
-                if request.exit_action {
-                    notify(held, || action(self, cx));
-                } else {
-                    action(self, cx);
-                }
-                LeafResult::Action
-            }
-            (Binding::Task(factory), LeafKind::Task) => {
-                let execution = request
-                    .execution
-                    .ok_or(VmError::RuntimeInvariant("a task leaf has no activation"))?;
-                let Self { runner, scratch, .. } = self;
-                let runner = runner
-                    .as_mut()
-                    .ok_or(VmError::RuntimeInvariant("the brain has no execution"))?;
-                let mut context = BehaviorTaskContext::new(cx, execution, delta_time, scratch);
-                let (task, entered) = runner.activations.activate(execution, || factory());
-                if entered {
-                    task.enter(&mut context);
-                }
-                LeafResult::Task(task.tick(&mut context))
-            }
-            _ => return Err(VmError::RuntimeInvariant("the VM asked for a leaf of another kind").into()),
-        };
-        self.dispatch.just_entered = false;
-        Ok(self.runner_mut()?.vm.submit(result)?)
-    }
-
-    fn deliver_state_changed(&mut self, cx: &mut ScriptCtx<'_>, change: VmStateChange) {
-        let Some(runner) = &self.runner else {
-            return;
-        };
-        let graph = runner.vm.graph();
-        let region = graph.region(change.region);
-        let args = StateChangedEventArgs {
-            region: region.name().to_string(),
-            from_state: change
-                .from
-                .and_then(|state| state_name(graph, change.region, state))
-                .map(str::to_string),
-            to_state: state_name(graph, change.region, change.to)
-                .unwrap_or_default()
-                .to_string(),
-            transition_priority: change.priority,
-            was_forced: change.forced,
-            execution: change.execution,
-        };
-        let mut index = 0;
-        while let Some(&handler) = self.handlers.state_changed.get(index) {
-            handler(self, cx, &args);
-            index += 1;
-        }
-    }
-
-    fn deliver_task_exit(&mut self, cx: &mut ScriptCtx<'_>, exit: TaskExit, held: &mut HeldPanic) {
-        let Some(runner) = &self.runner else {
-            return;
-        };
-        let task = runner
-            .vm
-            .graph()
-            .required_leaves()
-            .get(exit.index as usize)
-            .map_or_else(String::new, |leaf| leaf.name().to_string());
-        let args = TaskExitEventArgs {
-            task,
-            execution: exit.execution,
-            status: exit.status,
-            cause: exit.cause,
-            graph_revision: runner.revision,
-        };
-        notify(held, || {
-            let Self { runner, scratch, .. } = self;
-            if let Some(runner) = runner
-                && let Some(mut task) = runner.activations.remove(exit.execution)
-            {
-                let mut context = BehaviorTaskContext::new(cx, exit.execution, 0.0, scratch);
-                task.exit(&mut context, exit.cause);
-            }
-        });
-        let mut index = 0;
-        while let Some(&handler) = self.handlers.task_exit.get(index) {
-            notify(held, || handler(self, cx, &args));
-            index += 1;
-        }
-    }
-
-    fn deliver_feedback(&mut self, cx: &mut ScriptCtx<'_>, feedback: VmFeedback) {
-        let args = FeedbackEventArgs {
-            execution: feedback.execution,
-            kind: FeedbackKind::new(feedback.outcome.kind),
-            value: feedback.outcome.value,
-        };
-        let Self { runner, scratch, .. } = self;
-        if let Some(task) = runner
-            .as_mut()
-            .and_then(|runner| runner.activations.get_mut(args.execution))
-        {
-            let mut context = BehaviorTaskContext::new(cx, args.execution, 0.0, scratch);
-            task.feedback(&mut context, args.kind, args.value);
-        }
-        let mut index = 0;
-        while let Some(&handler) = self.handlers.feedback.get(index) {
-            handler(self, cx, &args);
-            index += 1;
-        }
-    }
-
-    /// Ends the task activations no exit from the VM will report, latest first.
-    fn exit_activations(&mut self, cx: &mut ScriptCtx<'_>, cause: ExitCause, held: &mut HeldPanic) {
-        let Self { runner, scratch, .. } = self;
-        let Some(runner) = runner else {
-            return;
-        };
-        while let Some((execution, mut task)) = runner.activations.pop() {
-            notify(held, || {
-                let mut context = BehaviorTaskContext::new(cx, execution, 0.0, scratch);
-                task.exit(&mut context, cause);
-            });
-        }
+        self.drive(cx, operation)
     }
 
     fn fail(result: Result<(), AgentBrainError>) {
@@ -874,29 +559,6 @@ impl<L: LeafProvider> AgentBrain<L> {
             panic!("{}: {error}", std::any::type_name::<Self>());
         }
     }
-}
-
-/// Runs a notification, holding the first panic it raises until the operation ends.
-fn notify(held: &mut HeldPanic, run: impl FnOnce()) {
-    if let Err(payload) = catch_unwind(AssertUnwindSafe(run)) {
-        held.get_or_insert(payload);
-    }
-}
-
-fn state_name(graph: &BehaviorGraph, region: RegionId, state: StateId) -> Option<&str> {
-    match graph.region(region).body() {
-        RegionBody::Fsm(fsm) => fsm.states().get(state.value()).map(|state| state.name()),
-        RegionBody::BehaviorTree(_) => None,
-    }
-}
-
-fn root_state_name(graph: &BehaviorGraph, state: StateId) -> Option<&str> {
-    state_name(graph, graph.root_region(), state)
-}
-
-/// The identity that spreads brains of one leaf type over a tick interval.
-fn brain_type_id<L>() -> u64 {
-    acacia_core::fnv1a64(std::any::type_name::<L>().as_bytes())
 }
 
 /// The frame and fixed-step counters, or `None` when the owner cannot see `Time`.
@@ -946,34 +608,31 @@ impl<L: LeafProvider> OnEnable for AgentBrain<L> {
 /// Stops the execution, because a disabled owner no longer advances it.
 impl<L: LeafProvider> OnDisable for AgentBrain<L> {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
-        let Some(runner) = &mut self.runner else {
-            return;
-        };
-        if runner.vm.phase() != ExecutionPhase::Active {
+        if self.state().is_none_or(|state| state.phase != ExecutionPhase::Active) {
             return;
         }
         self.stopped_by_disable = true;
-        let first = runner.vm.begin_stop(ExitCause::Disabled);
-        Self::fail(self.drive(cx, first));
+        Self::fail(self.drive(cx, Operation::Stop(ExitCause::Disabled)));
     }
 }
 
 /// Ends the execution and every activation it still holds.
 impl<L: LeafProvider> OnDestroy for AgentBrain<L> {
     fn on_destroy(&mut self, cx: &mut ScriptCtx) {
-        let Some(runner) = &mut self.runner else {
+        let Some(state) = self.state() else {
             return;
         };
-        let stopped = if runner.vm.phase() == ExecutionPhase::Active {
-            let first = runner.vm.begin_stop(ExitCause::Cancelled);
-            self.drive(cx, first)
+        let stopped = if state.phase == ExecutionPhase::Active {
+            self.drive(cx, Operation::Stop(ExitCause::Cancelled))
         } else {
             Ok(())
         };
         let mut held = None;
         self.exit_activations(cx, ExitCause::Cancelled, &mut held);
-        self.runner = None;
         self.pending_swap = None;
+        if let Some(runner) = self.runner.take() {
+            runner.execution.close(cx, ExitCause::Cancelled);
+        }
         if let Some(payload) = held {
             resume_unwind(payload);
         }

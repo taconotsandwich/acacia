@@ -1,6 +1,8 @@
 //! The execution of one brain, as its holders share it.
 
 use std::sync::Arc;
+#[cfg(feature = "native-scripts")]
+use std::sync::Weak;
 
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
@@ -39,5 +41,29 @@ impl BehaviorInstanceHandle {
                  runs it"
             )
         })
+    }
+
+    /// The handle without a hold on the instance.
+    #[cfg(feature = "native-scripts")]
+    pub(crate) fn downgrade(&self) -> WeakInstanceHandle {
+        WeakInstanceHandle(Arc::downgrade(&self.0))
+    }
+
+    /// Whether both handles share one instance.
+    #[cfg(feature = "native-scripts")]
+    pub(super) fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// A [`BehaviorInstanceHandle`] that does not keep its instance.
+#[cfg(feature = "native-scripts")]
+pub(crate) struct WeakInstanceHandle(Weak<Mutex<BehaviorInstance>>);
+
+#[cfg(feature = "native-scripts")]
+impl WeakInstanceHandle {
+    /// The handle, unless every holder has let go of the instance.
+    pub(crate) fn upgrade(&self) -> Option<BehaviorInstanceHandle> {
+        self.0.upgrade().map(BehaviorInstanceHandle)
     }
 }

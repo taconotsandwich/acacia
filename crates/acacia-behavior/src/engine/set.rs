@@ -61,6 +61,7 @@ impl NativeTaskSet {
     ) -> Result<NativeTaskBindings, NativeTaskBindError> {
         let mut problems = Vec::new();
         let mut tasks = Vec::new();
+        let mut writes = Vec::new();
         for (index, requirement) in (0_u32..).zip(graph.required_leaves()) {
             let name = requirement.name();
             let Some(bytes) = requirement.config().filter(|_| name.starts_with(NATIVE_TASK_PREFIX)) else {
@@ -73,11 +74,11 @@ impl NativeTaskSet {
                 continue;
             };
             match self.types.get(name) {
-                Some(task_type) => tasks.extend(
-                    task_type
-                        .bind(&config, asset_type, &mut problems)
-                        .map(|factory| (index, factory)),
-                ),
+                Some(task_type) => {
+                    let factory = task_type.bind(&config, asset_type, &mut problems);
+                    tasks.extend(factory.map(|factory| (index, factory)));
+                    writes.extend(task_type.writes().iter().map(|component| (index, *component)));
+                }
                 None => {
                     let message =
                         format!("Task type '{name}' is not registered; no engine package of this game has it.");
@@ -87,7 +88,7 @@ impl NativeTaskSet {
             }
         }
         if problems.is_empty() {
-            Ok(NativeTaskBindings { tasks })
+            Ok(NativeTaskBindings { tasks, writes })
         } else {
             Err(NativeTaskBindError { problems })
         }
@@ -108,9 +109,16 @@ impl fmt::Debug for NativeTaskSet {
 #[derive(Clone, Default)]
 pub struct NativeTaskBindings {
     tasks: Vec<(u32, NativeTaskFactory)>,
+    writes: Vec<(u32, &'static str)>,
 }
 
 impl NativeTaskBindings {
+    /// The components the bound tasks write, by leaf index and component
+    /// name, for a host that checks them against what its script declares.
+    pub fn writes(&self) -> impl Iterator<Item = (u32, &'static str)> + '_ {
+        self.writes.iter().copied()
+    }
+
     pub(crate) fn factory(&self, index: u32) -> Option<&NativeTaskFactory> {
         self.tasks
             .iter()
@@ -124,6 +132,7 @@ impl fmt::Debug for NativeTaskBindings {
         formatter
             .debug_struct("NativeTaskBindings")
             .field("leaves", &leaves)
+            .field("writes", &self.writes)
             .finish()
     }
 }
@@ -141,6 +150,12 @@ impl NativeTaskBindError {
     #[cfg(test)]
     pub(crate) fn problems(&self) -> &[BehaviorBindingProblem] {
         &self.problems
+    }
+
+    /// The problems, for a host that reports them with those of its own leaves.
+    #[cfg(feature = "native-scripts")]
+    pub(crate) fn into_problems(self) -> Vec<BehaviorBindingProblem> {
+        self.problems
     }
 
     fn message(&self) -> String {
