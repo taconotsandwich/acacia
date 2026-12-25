@@ -327,6 +327,59 @@ where
     T::deserialize(value)
 }
 
+struct StackDecimalBuf {
+    bytes: [u8; 64],
+    len: usize,
+}
+
+impl StackDecimalBuf {
+    const fn new() -> Self {
+        Self { bytes: [0; 64], len: 0 }
+    }
+
+    fn as_str(&self) -> Option<&str> {
+        core::str::from_utf8(&self.bytes[..self.len]).ok()
+    }
+}
+
+impl fmt::Write for StackDecimalBuf {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        let remaining = self.bytes.len().checked_sub(self.len).ok_or(fmt::Error)?;
+        if text.len() > remaining {
+            return Err(fmt::Error);
+        }
+        self.bytes[self.len..self.len + text.len()].copy_from_slice(text.as_bytes());
+        self.len += text.len();
+        Ok(())
+    }
+}
+
+/// Convert an `f32` to the `f64` parsed from its shortest round-trip decimal
+/// representation (for example `0.3_f32` becomes `0.3_f64`), so decimal text
+/// formats emit the minimal `f32` literal while `(out as f32)` preserves the
+/// exact `f32` bit pattern.
+#[must_use]
+pub fn f32_to_decimal_f64(value: f32) -> f64 {
+    if !value.is_finite() || value == 0.0 || (value as i32) as f32 == value {
+        return f64::from(value);
+    }
+    let mut buf = StackDecimalBuf::new();
+    if fmt::Write::write_fmt(&mut buf, format_args!("{value:e}")).is_ok()
+        && let Some(text) = buf.as_str()
+        && let Ok(parsed) = text.parse::<f64>()
+        && (parsed as f32).to_bits() == value.to_bits()
+    {
+        return parsed;
+    }
+    f64::from(value)
+}
+
+/// Encode an `f32` in a [`Value`] through [`f32_to_decimal_f64`].
+#[must_use]
+pub fn f32_to_value(value: f32) -> Value {
+    Value::Float(f32_to_decimal_f64(value))
+}
+
 #[cfg(test)]
 #[path = "tests/value/mod.rs"]
 mod tests;

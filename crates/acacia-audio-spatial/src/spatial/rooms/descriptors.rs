@@ -56,7 +56,7 @@ impl DescriptorFieldGroup for OptionalName {
 }
 
 fn floats<const N: usize>(values: [f32; N]) -> Value {
-    Value::Array(values.map(|value| Value::Float(f64::from(value))).to_vec())
+    Value::Array(values.map(acacia_binary::f32_to_value).to_vec())
 }
 
 fn numbers<const N: usize>(component: &str, key: &str, value: &Value) -> Result<[f32; N], NodeError> {

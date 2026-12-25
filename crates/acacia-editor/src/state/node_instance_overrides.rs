@@ -181,12 +181,7 @@ pub(super) fn remove_override_transform(overrides: &mut acacia_binary::Table, no
 }
 
 fn toml_f32_array_value<const N: usize>(values: [f32; N]) -> acacia_binary::Value {
-    acacia_binary::Value::Array(
-        values
-            .into_iter()
-            .map(|value| acacia_binary::Value::Float(value as f64))
-            .collect(),
-    )
+    acacia_binary::Value::Array(values.into_iter().map(acacia_binary::f32_to_value).collect())
 }
 
 pub(super) fn transform_3d_override_table(
@@ -204,10 +199,7 @@ pub(super) fn transform_3d_override_table(
 pub(super) fn transform_2d_override_table(transform: &TransformData2D) -> acacia_binary::Table {
     let mut table = acacia_binary::Table::new();
     table.insert("position".to_string(), toml_f32_array_value(transform.position));
-    table.insert(
-        "rotation".to_string(),
-        acacia_binary::Value::Float(transform.rotation as f64),
-    );
+    table.insert("rotation".to_string(), acacia_binary::f32_to_value(transform.rotation));
     table.insert("scale".to_string(), toml_f32_array_value(transform.scale));
     table
 }

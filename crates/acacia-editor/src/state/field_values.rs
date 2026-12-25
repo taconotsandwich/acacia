@@ -57,7 +57,12 @@ pub(crate) fn parse_component_field_value(
         FieldType::U16 => parse_integer_in(0..=i64::from(u16::MAX), value, component, field),
         FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
         FieldType::U64 => parse_u64(value, component, field),
-        FieldType::F32 | FieldType::F64 => value
+        FieldType::F32 => value
+            .trim()
+            .parse::<f32>()
+            .map(acacia_binary::f32_to_value)
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::F64 => value
             .trim()
             .parse::<f64>()
             .map(acacia_binary::Value::Float)
@@ -87,10 +92,10 @@ pub(crate) fn parse_component_field_value(
             }
             let mut items = Vec::with_capacity(parts.len());
             for part in parts {
-                let parsed = part.trim().parse::<f64>().map_err(|_| {
+                let parsed = part.trim().parse::<f32>().map_err(|_| {
                     invalid_component_input(component, field, value, "expected 3 or 4 numeric color components")
                 })?;
-                items.push(acacia_binary::Value::Float(parsed));
+                items.push(acacia_binary::f32_to_value(parsed));
             }
             Ok(acacia_binary::Value::Array(items))
         }
@@ -180,8 +185,8 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>,
 
     let mut items = Vec::with_capacity(n);
     for part in parts {
-        let parsed = part.trim().parse::<f64>().map_err(|err| err.to_string())?;
-        items.push(acacia_binary::Value::Float(parsed));
+        let parsed = part.trim().parse::<f32>().map_err(|err| err.to_string())?;
+        items.push(acacia_binary::f32_to_value(parsed));
     }
     Ok(items)
 }

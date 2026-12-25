@@ -186,7 +186,7 @@ impl DescriptorFieldGroup for MorphWeightsTable {
         for (name, weight) in value {
             let mut entry = Table::new();
             entry.insert("Name".to_string(), Value::String(name.clone()));
-            entry.insert("Weight".to_string(), Value::Float(*weight as f64));
+            entry.insert("Weight".to_string(), acacia_binary::f32_to_value(*weight));
             weights.push(Value::Table(entry));
         }
         table.insert(field.to_string(), Value::Array(weights));

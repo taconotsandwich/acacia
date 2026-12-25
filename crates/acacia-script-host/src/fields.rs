@@ -220,7 +220,7 @@ field_value!(u8, read_u8, U8, |v| Value::Integer(i64::from(*v)));
 field_value!(u16, read_u16, U16, |v| Value::Integer(i64::from(*v)));
 field_value!(u32, read_u32, U32, |v| Value::Integer(i64::from(*v)));
 field_value!(u64, read_u64, U64, |v| Value::from_u64(*v));
-field_value!(f32, read_f32, F32, |v| Value::Float(f64::from(*v)));
+field_value!(f32, read_f32, F32, |v| acacia_binary::f32_to_value(*v));
 field_value!(f64, read_f64, F64, |v| Value::Float(*v));
 field_value!(char, read_char, Char, |v| Value::String(v.to_string()));
 field_value!(String, read_string, String, |v| Value::String(v.clone()));
@@ -232,7 +232,7 @@ field_value!(Quat, read_quat, Quat, |v| authored_components(&[v.x, v.y, v.z, v.w
 /// A vector/quaternion's authored form: an array of its components as floats
 /// (`[x, y, z]` / `[x, y, z, w]`), matching what the strict readers accept.
 fn authored_components(components: &[f32]) -> Value {
-    Value::Array(components.iter().map(|&c| Value::Float(f64::from(c))).collect())
+    Value::Array(components.iter().map(|&c| acacia_binary::f32_to_value(c)).collect())
 }
 
 /// A reference's authored form: its UUID as a hyphenated string, with the nil

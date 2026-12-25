@@ -98,7 +98,7 @@ impl Serializer for ValueSerializer {
     }
 
     fn serialize_f32(self, value: f32) -> Result<Self::Ok, Self::Error> {
-        self.serialize_f64(value.into())
+        self.serialize_f64(super::f32_to_decimal_f64(value))
     }
 
     fn serialize_f64(self, value: f64) -> Result<Self::Ok, Self::Error> {

@@ -25,7 +25,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `BinaryError`; re-exports the value types |
-| `value` | `Value`, `Table`, `ValueError`, `to_value`, `from_value`; the serde bridges in `src/value/ser.rs` and `src/value/de.rs` |
+| `value` | `Value`, `Table`, `ValueError`, `f32_to_decimal_f64`, `f32_to_value`, `to_value`, `from_value`; the serde bridges in `src/value/ser.rs` and `src/value/de.rs` |
 | `binary_io` | `checked_u16_len`, `checked_u32_len`, the `read_*` and `write_*` functions, `ByteWriter`, `ByteReader` |
 | `binary_value` | `encode`, `encode_table`, `decode`, `decode_table`, `ValueDecode`, `EntryResolver` |
 | `typed_payload` | `encode`, `decode`, `decode_prefix` |

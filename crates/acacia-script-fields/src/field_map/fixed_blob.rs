@@ -18,7 +18,7 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
                 // f32
                 if offset + 4 <= blob.len() {
                     let v = f32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
-                    acacia_binary::Value::Float(v as f64)
+                    acacia_binary::f32_to_value(v)
                 } else {
                     continue;
                 }
@@ -90,10 +90,7 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
                 if offset + 8 <= blob.len() {
                     let x = f32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
                     let y = f32::from_le_bytes(blob[offset + 4..offset + 8].try_into().unwrap());
-                    acacia_binary::Value::Array(vec![
-                        acacia_binary::Value::Float(x as f64),
-                        acacia_binary::Value::Float(y as f64),
-                    ])
+                    acacia_binary::Value::Array(vec![acacia_binary::f32_to_value(x), acacia_binary::f32_to_value(y)])
                 } else {
                     continue;
                 }
@@ -105,9 +102,9 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
                     let y = f32::from_le_bytes(blob[offset + 4..offset + 8].try_into().unwrap());
                     let z = f32::from_le_bytes(blob[offset + 8..offset + 12].try_into().unwrap());
                     acacia_binary::Value::Array(vec![
-                        acacia_binary::Value::Float(x as f64),
-                        acacia_binary::Value::Float(y as f64),
-                        acacia_binary::Value::Float(z as f64),
+                        acacia_binary::f32_to_value(x),
+                        acacia_binary::f32_to_value(y),
+                        acacia_binary::f32_to_value(z),
                     ])
                 } else {
                     continue;
@@ -121,10 +118,10 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
                     let z = f32::from_le_bytes(blob[offset + 8..offset + 12].try_into().unwrap());
                     let w = f32::from_le_bytes(blob[offset + 12..offset + 16].try_into().unwrap());
                     acacia_binary::Value::Array(vec![
-                        acacia_binary::Value::Float(x as f64),
-                        acacia_binary::Value::Float(y as f64),
-                        acacia_binary::Value::Float(z as f64),
-                        acacia_binary::Value::Float(w as f64),
+                        acacia_binary::f32_to_value(x),
+                        acacia_binary::f32_to_value(y),
+                        acacia_binary::f32_to_value(z),
+                        acacia_binary::f32_to_value(w),
                     ])
                 } else {
                     continue;

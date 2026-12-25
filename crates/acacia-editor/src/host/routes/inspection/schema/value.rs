@@ -37,9 +37,13 @@ fn property_value_from_toml(
         | FieldType::U16
         | FieldType::U32
         | FieldType::U64 => property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None),
-        FieldType::F32 | FieldType::F64 => {
-            property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None)
-        }
+        FieldType::F32 => property_canonical_value(
+            Value::Float(acacia_binary::f32_to_decimal_f64(
+                toml_number(value).unwrap_or(0.0) as f32
+            )),
+            None,
+        ),
+        FieldType::F64 => property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(toml_vec2(value).unwrap_or(Vec2::ZERO)), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(toml_vec3(value).unwrap_or(Vec3::ZERO)), None),
@@ -108,7 +112,11 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             ),
             None,
         ),
-        FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
+        FieldType::F32 => property_canonical_value(
+            Value::Float(acacia_binary::f32_to_decimal_f64(value.as_f64().unwrap_or(0.0) as f32)),
+            None,
+        ),
+        FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(json_vec2(value).unwrap_or(Vec2::ZERO)), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(json_vec3(value).unwrap_or(Vec3::ZERO)), None),

@@ -169,3 +169,27 @@ fn u64_serde_round_trips_across_signed_boundary() {
     assert!(from_value::<u64>(Value::Integer(-1)).is_err());
     assert!(from_value::<u64>(Value::String("18446744073709551616".to_owned())).is_err());
 }
+
+#[test]
+fn f32_to_decimal_f64_preserves_shortest_decimal_and_f32_bits() {
+    assert_eq!(f32_to_decimal_f64(0.1_f32), 0.1_f64);
+    assert_eq!(f32_to_decimal_f64(0.3_f32), 0.3_f64);
+    assert_eq!(f32_to_decimal_f64(-1.2_f32), -1.2_f64);
+    assert_eq!(to_value(0.3_f32).unwrap(), Value::Float(0.3_f64));
+    assert_eq!(to_value(f64::from(0.3_f32)).unwrap(), Value::Float(f64::from(0.3_f32)));
+    for sample in [
+        0.0_f32,
+        -0.0_f32,
+        0.1_f32,
+        0.3_f32,
+        -1.2_f32,
+        f32::from_bits(1),
+        -f32::from_bits(1),
+        f32::MIN_POSITIVE,
+        f32::MAX,
+        f32::MIN,
+    ] {
+        let converted = f32_to_decimal_f64(sample);
+        assert_eq!((converted as f32).to_bits(), sample.to_bits(), "{sample}");
+    }
+}

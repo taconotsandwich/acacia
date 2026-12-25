@@ -42,7 +42,7 @@ pub(super) fn component_default_table(descriptor: &ComponentDescriptor) -> acaci
         .filter(|field| field.visibility.serializable)
         .filter_map(|field| {
             let default = descriptor_value_to_toml(&field.default_value.as_ref()?.0)?;
-            Some((field.name.clone(), default))
+            Some((field.name.clone(), normalize_f32_for_type(&field.ty, &default)))
         })
         .collect()
 }
@@ -93,7 +93,40 @@ pub(super) fn script_descriptor_value_to_toml(
     value: &serde_json::Value,
     field_type: &FieldType,
 ) -> Option<acacia_binary::Value> {
-    descriptor_value_to_toml_inner(value, false, matches!(field_type, FieldType::Array { .. }))
+    let converted = descriptor_value_to_toml_inner(value, false, matches!(field_type, FieldType::Array { .. }))?;
+    Some(normalize_f32_for_type(field_type, &converted))
+}
+
+/// Normalize `f32`-backed scalars and vector/color components to their shortest
+/// round-trip decimal `f64` without materializing omitted table keys, leaving
+/// `FieldType::F64` values exact.
+pub(super) fn normalize_f32_for_type(ty: &FieldType, value: &acacia_binary::Value) -> acacia_binary::Value {
+    match (ty, value) {
+        (FieldType::F32, acacia_binary::Value::Float(number)) => acacia_binary::f32_to_value(*number as f32),
+        (FieldType::F32, acacia_binary::Value::Integer(number)) => acacia_binary::f32_to_value(*number as f32),
+        (
+            FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color,
+            acacia_binary::Value::Array(items),
+        ) => acacia_binary::Value::Array(
+            items
+                .iter()
+                .map(|item| normalize_f32_for_type(&FieldType::F32, item))
+                .collect(),
+        ),
+        (FieldType::Array { element }, acacia_binary::Value::Array(items)) => {
+            acacia_binary::Value::Array(items.iter().map(|item| normalize_f32_for_type(element, item)).collect())
+        }
+        (FieldType::Table { fields }, acacia_binary::Value::Table(table)) => {
+            let mut normalized = table.clone();
+            for field in fields {
+                if let Some(entry) = normalized.get(&field.name).cloned() {
+                    normalized.insert(field.name.clone(), normalize_f32_for_type(&field.ty, &entry));
+                }
+            }
+            acacia_binary::Value::Table(normalized)
+        }
+        _ => value.clone(),
+    }
 }
 
 fn descriptor_value_to_toml_inner(

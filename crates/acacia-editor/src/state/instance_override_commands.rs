@@ -92,12 +92,23 @@ impl EditorState {
         field: &str,
         parsed: acacia_binary::Value,
     ) -> Result<(), EditorStateError> {
+        let field_ty = self
+            .find_component_descriptor(component)
+            .and_then(|descriptor| descriptor.fields.iter().find(|candidate| candidate.name == field))
+            .map(|descriptor| descriptor.ty.clone());
+        let parsed = match &field_ty {
+            Some(ty) => super::component_tables::normalize_f32_for_type(ty, &parsed),
+            None => parsed,
+        };
         let baseline = meta
             .source_baseline_components
             .get(component)
             .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get(field))
-            .cloned();
+            .map(|value| match &field_ty {
+                Some(ty) => super::component_tables::normalize_f32_for_type(ty, value),
+                None => value.clone(),
+            });
         let delta = if baseline.as_ref() == Some(&parsed) {
             None
         } else {

@@ -104,7 +104,8 @@ impl EditorState {
             .find_script_behavior(script)
             .expect("the field type resolved its script");
         canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
-        let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
+        let clamped = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
+        let value = super::component_tables::normalize_f32_for_type(&ty, &clamped);
         self.write_script_field_edit(&node, script, field, ScriptFieldEdit { segments, value }, "")
     }
 
@@ -249,7 +250,8 @@ impl EditorState {
                     invalid_script_field(script, field, value, "field path does not match the script's shape")
                 })?;
                 let parsed = parse_component_field_value(leaf_ty, value, script, field)?;
-                clamp_to_range(fields, &segments, parsed)
+                let clamped = clamp_to_range(fields, &segments, parsed);
+                super::component_tables::normalize_f32_for_type(leaf_ty, &clamped)
             }
             None => {
                 if nested {

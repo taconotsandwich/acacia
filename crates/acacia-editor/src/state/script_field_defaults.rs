@@ -31,14 +31,16 @@ pub(super) fn script_field_value(field: &FieldDescriptor, stored: Option<&Value>
 fn complete_value(ty: &FieldType, value: &Value) -> Value {
     match (ty, value) {
         (FieldType::U64, value) if value.as_u64().is_some() => Value::from_u64(value.as_u64().expect("checked above")),
-        (FieldType::F32 | FieldType::F64, Value::Integer(value)) => Value::Float(*value as f64),
+        (FieldType::F32, Value::Float(value)) => acacia_binary::f32_to_value(*value as f32),
+        (FieldType::F32, Value::Integer(value)) => acacia_binary::f32_to_value(*value as f32),
+        (FieldType::F64, Value::Integer(value)) => Value::Float(*value as f64),
         (
             FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color,
             Value::Array(values),
         ) => Value::Array(
             values
                 .iter()
-                .map(|value| complete_value(&FieldType::F64, value))
+                .map(|value| complete_value(&FieldType::F32, value))
                 .collect(),
         ),
         (FieldType::Table { fields }, Value::Table(table)) => {

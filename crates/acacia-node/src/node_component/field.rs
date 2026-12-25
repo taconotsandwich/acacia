@@ -211,7 +211,7 @@ impl<T: Asset> DescriptorField for AssetRef<T> {
 }
 
 macro_rules! float_field {
-    ($ty:ty, $field_type:expr) => {
+    ($ty:ty, $field_type:expr, $encode:expr) => {
         impl DescriptorField for $ty {
             fn descriptor_field_type() -> FieldType {
                 $field_type
@@ -222,7 +222,7 @@ macro_rules! float_field {
             }
 
             fn encode_field(&self) -> Value {
-                Value::Float(*self as f64)
+                ($encode)(*self)
             }
 
             fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
@@ -236,8 +236,8 @@ macro_rules! float_field {
     };
 }
 
-float_field!(f32, FieldType::F32);
-float_field!(f64, FieldType::F64);
+float_field!(f32, FieldType::F32, acacia_binary::f32_to_value);
+float_field!(f64, FieldType::F64, Value::Float);
 
 impl DescriptorField for [f32; 2] {
     fn descriptor_field_type() -> FieldType {

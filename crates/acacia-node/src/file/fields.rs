@@ -54,7 +54,7 @@ fn encode_field_table(
             }
             _ => {
                 let field_id = FieldId::from_component_field(&descriptor.key, &path.join("."));
-                encoded.insert(field_id.to_string(), value.clone());
+                encoded.insert(field_id.to_string(), normalize_component_field_value(&field.ty, value));
             }
         }
     }
@@ -74,6 +74,37 @@ fn encode_field_table(
     }
 
     Ok(())
+}
+
+fn normalize_component_field_value(ty: &FieldType, value: &acacia_binary::Value) -> acacia_binary::Value {
+    match (ty, value) {
+        (FieldType::F32, acacia_binary::Value::Float(number)) => acacia_binary::f32_to_value(*number as f32),
+        (
+            FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color,
+            acacia_binary::Value::Array(items),
+        ) => acacia_binary::Value::Array(
+            items
+                .iter()
+                .map(|item| normalize_component_field_value(&FieldType::F32, item))
+                .collect(),
+        ),
+        (FieldType::Array { element }, acacia_binary::Value::Array(items)) => acacia_binary::Value::Array(
+            items
+                .iter()
+                .map(|item| normalize_component_field_value(element, item))
+                .collect(),
+        ),
+        (FieldType::Table { fields }, acacia_binary::Value::Table(table)) => {
+            let mut normalized = table.clone();
+            for field in fields {
+                if let Some(entry) = normalized.get(&field.name).cloned() {
+                    normalized.insert(field.name.clone(), normalize_component_field_value(&field.ty, &entry));
+                }
+            }
+            acacia_binary::Value::Table(normalized)
+        }
+        _ => value.clone(),
+    }
 }
 
 pub(super) fn field_path_by_id(descriptor: &ComponentDescriptor, field_id: FieldId) -> Option<Vec<String>> {
