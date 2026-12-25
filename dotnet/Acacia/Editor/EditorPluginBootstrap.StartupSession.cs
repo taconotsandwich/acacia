@@ -49,6 +49,7 @@ internal static partial class EditorPluginBootstrap
         private readonly unsafe delegate* unmanaged[Cdecl]<ulong, void> _refresh;
         private readonly ulong _session;
         private bool _started;
+        private volatile bool _notifyWrites;
 
         private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
@@ -71,7 +72,7 @@ internal static partial class EditorPluginBootstrap
 
         private unsafe void NotifyManagedWrite()
         {
-            if (_refresh is not null)
+            if (_notifyWrites && _refresh is not null)
                 _refresh(_session);
         }
 
@@ -251,6 +252,7 @@ internal static partial class EditorPluginBootstrap
                 }
 
                 _host.Windows.CompleteInitialization();
+                _notifyWrites = true;
 
                 Declarations = CreateDeclarations(
                     _assemblies,
@@ -306,6 +308,7 @@ internal static partial class EditorPluginBootstrap
 
         private IReadOnlyList<EditorWindowState> Retire(bool capture, Action<string> warn)
         {
+            _notifyWrites = false;
             if (_bridge is null)
             {
                 return Array.Empty<EditorWindowState>();
