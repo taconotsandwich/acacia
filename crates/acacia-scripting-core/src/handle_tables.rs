@@ -1,7 +1,5 @@
 //! Thread-safe handle tables for async operations exposed to scripts.
 
-use alloc::format;
-use alloc::string::String;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -49,15 +47,6 @@ impl<T> AsyncOpTable<T> {
         if let Some(map) = guard.as_mut() {
             map.clear();
         }
-    }
-
-    /// Discards all operations, surfacing lock poison as `Err` with `label`.
-    pub fn try_clear(&self, label: &str) -> Result<(), String> {
-        let mut guard = self.0.lock().map_err(|_| format!("{label} poisoned"))?;
-        if let Some(map) = guard.as_mut() {
-            map.clear();
-        }
-        Ok(())
     }
 }
 

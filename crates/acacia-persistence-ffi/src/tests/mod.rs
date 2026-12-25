@@ -898,9 +898,15 @@ fn resetting_the_administrative_state_discards_save_async_operations() {
         flush_store();
         assert_eq!(acacia_save_async_is_complete(handle), 1);
 
-        reset_administrative_state().unwrap();
+        reset_administrative_state();
 
         assert_eq!(acacia_save_async_is_complete(handle), 0);
         assert_eq!(acacia_save_async_dispose(handle), StatusCode::InvalidHandle);
+
+        let next = exists_async("slot_0");
+        flush_store();
+        assert_ne!(next, handle);
+        assert_eq!(take_result(handle).0, StatusCode::InvalidHandle);
+        assert_eq!(take_result(next), (StatusCode::Ok, Vec::new(), 0));
     });
 }

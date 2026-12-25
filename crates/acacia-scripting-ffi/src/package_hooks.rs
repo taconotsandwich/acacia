@@ -10,11 +10,6 @@ pub enum AdministrativeResetError {
     /// A global lock protecting administrative state was poisoned.
     #[error("administrative reset failed: {resource} lock is poisoned")]
     LockPoisoned { resource: &'static str },
-    /// A package reset hook failed with an underlying error.
-    #[error("{source}")]
-    Hook {
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
 }
 
 pub type AdministrativeResetHook = fn() -> Result<(), AdministrativeResetError>;

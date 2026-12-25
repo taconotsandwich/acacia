@@ -130,12 +130,7 @@ pub extern "C" fn acacia_test_persistence_world_uninstall(handle: u64) -> u8 {
             return 0;
         }
         set_store(None);
-        match reset_administrative_state() {
-            Ok(()) => 1,
-            Err(error) => {
-                set_last_error(&error.to_string());
-                0
-            }
-        }
+        reset_administrative_state();
+        1
     })
 }

@@ -16,7 +16,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `slots` | The blocking save slot exports |
-| `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle, options writes among them |
+| `async_ops` | The async save exports: the store's `SaveTask` and then its result, in a `SyncHandleTable`, options writes among them |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | `test_fixtures` | A pinned world whose store keeps its keys in memory, also set for threads with no world bound, with `test-fixtures` |
 | crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, the store the runtime sets (`set_store`), error mapping, slot names, write arguments and the slot list layout, output buffers, the export table, `register` |
@@ -24,7 +24,6 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Key types
 
 - `DOMAIN_FFI_EXPORTS`: the `persistence` export table.
-- `PersistenceResetError`: typed error returned by `reset_administrative_state`.
 
 ## Invariants and decisions
 
@@ -53,7 +52,8 @@ Package: `acacia-persistence`. Zone: runtime.
    cross in `encode_slots`'s little-endian layout, thumbnails included,
    which `SaveSystem` in C# reads.
 5. `register` installs `reset_administrative_state`, which drops every
-   async operation, as an administrative reset hook. An operation already
+   async operation, as an administrative reset hook. The handles stay
+   refused, also once new operations start. An operation already
    started still runs on its store's worker. The set store is not reset
    state: the runtime's install sets it and its persistence shutdown hook
    clears it, before its flush; one runtime per process sets it.
@@ -68,7 +68,7 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Dependencies
 
 - `acacia-storage`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `thiserror`.
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`.
   Dependent: `acacia-runtime` (`acacia-persistence`).
 
 ## Features

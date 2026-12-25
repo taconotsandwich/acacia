@@ -68,18 +68,10 @@ fn options() -> Result<Options, StatusCode> {
     }
 }
 
-/// Failure returned by [`reset_administrative_state`].
-#[derive(Debug, thiserror::Error)]
-pub enum PersistenceResetError {
-    /// The save async operation table lock was poisoned.
-    #[error("{detail}")]
-    AsyncOpTablePoisoned { detail: String },
-}
-
 /// Drop every async operation handle, as leaving Play does. The store the
 /// runtime set stays: its owner is the runtime's install and shutdown.
-pub fn reset_administrative_state() -> Result<(), PersistenceResetError> {
-    async_ops::discard_all_save_async_ops().map_err(|detail| PersistenceResetError::AsyncOpTablePoisoned { detail })
+pub fn reset_administrative_state() {
+    async_ops::discard_all_save_async_ops();
 }
 
 fn map_error(error: PersistenceError) -> StatusCode {
@@ -305,11 +297,8 @@ acacia_scripting_core::domain_ffi_exports! {
 pub fn register() {
     struct Persistence;
     acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(|| {
-        reset_administrative_state().map_err(|error| {
-            acacia_scripting_ffi::package_hooks::AdministrativeResetError::Hook {
-                source: Box::new(error),
-            }
-        })
+        reset_administrative_state();
+        Ok(())
     });
     retain_domain_ffi_exports();
 }
