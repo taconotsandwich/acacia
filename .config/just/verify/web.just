@@ -20,6 +20,17 @@ web-project-tests-managed: import-fixture-worker
 web-project-tests-managed-schemes: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-window --test integration managed_web_project::managed_scheme_changes_drain_in_the_browser_player -- --ignored --exact
 
+# managed browser saves and options written to the page's storage
+[private, group("test-framework")]
+[metadata("id=web.project-tests-managed-saves", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=acacia-persistence,acacia-rendering")]
+[env("CARGO_INCREMENTAL", "0")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+web-project-tests-managed-saves: import-fixture-worker
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-window,acacia-persistence --test integration managed_web_project::managed_saves_and_options_are_written_in_the_browser_player -- --ignored --exact
+
 # managed browser camera readback and retained PNG evidence
 [private, group("test-framework")]
 [metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=every")]

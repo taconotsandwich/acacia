@@ -5,9 +5,10 @@ use std::any::Any;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_core::{PersistenceError, SaveTask, TaskHandle};
+use web_time::Instant;
 
 type Job = Box<dyn FnOnce() + Send>;
 
