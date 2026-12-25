@@ -51,6 +51,7 @@ acacia-script-host = { path = "../acacia-script-host" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring", "dimension-2d", "dimension-3d"] }
 acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
+acacia-spline-ffi = { path = "../acacia-spline-ffi", features = ["dimension-2d", "dimension-3d"] }
 crossbeam-channel.workspace = true
 glam.workspace = true
 xxhash-rust.workspace = true

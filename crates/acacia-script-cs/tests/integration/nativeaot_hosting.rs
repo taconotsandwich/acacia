@@ -152,6 +152,7 @@ mod ffi_retain {
 fn nativeaot_load_and_init() {
     // Managed imports resolve through this test binary's main program handle.
     std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
+    acacia_spline_ffi::register();
     ffi_retain::retain_generated_ffi_exports();
     let metadata = emit_engine_metadata();
     let build = build_nativeaot();
