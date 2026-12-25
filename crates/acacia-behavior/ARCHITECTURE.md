@@ -132,10 +132,10 @@ Package: `acacia-behavior`. Zone: runtime.
   a test `NativeTask`. `src/tests/brain` (`graph-authoring,native-scripts`) runs
   `#[script]`s in a `ScriptHarness` on graphs from the `Author` of
   `src/tests/graph/authoring`, served by `AssetServer`.
-- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`
-  (`graph-authoring`); `behavior.lifecycle.*`, `behavior.scheduling.*` and
-  `behavior.identity.*` in `.config/just/verify/behavior.just` run tests of this
-  crate, `acacia-behavior-ffi` and `acacia-graph-editor` by exact name.
+- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`, and
+  `breadth.acacia-behavior.rust-brain` (the `brain` and `inspection` tests); the
+  `behavior.*` steps of `.config/just/verify/behavior.just` run tests of this
+  crate, `acacia-behavior-ffi` and `acacia-behavior-editor` by exact name.
 
 ## Entry points
 
