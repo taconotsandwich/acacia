@@ -16,6 +16,7 @@ use super::super::catalog::{
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::claims;
 use super::nodes::{leaf_property, node_kind, property, tree_parents};
+use crate::engine::NATIVE_TASK_PREFIX;
 
 const CATEGORY_TASKS: &str = "Tasks";
 const CATEGORY_CONDITIONS: &str = "Conditions";
@@ -177,6 +178,9 @@ pub(super) fn check_tasks(catalog: &BehaviorTaskCatalog, graph: &GraphDocument, 
 }
 
 fn absent_reason(catalog: &BehaviorTaskCatalog, id: &str) -> String {
+    if id.starts_with(NATIVE_TASK_PREFIX) {
+        return format!("no engine package of this project has task '{id}'");
+    }
     match catalog.status() {
         BehaviorTaskManifestStatus::Loaded => {
             format!("the project's scripts declare no task '{id}'")

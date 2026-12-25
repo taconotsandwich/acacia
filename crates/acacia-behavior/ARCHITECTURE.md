@@ -30,7 +30,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
 | `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
 | `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
-| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld`, and the `NativeTaskRuntime` of each `BehaviorInstance`. `src/script.rs` holds the opt-in script re-exports |
+| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld` (a task's component, resource and liveness reads, and its writes), and the `NativeTaskRuntime` of each `BehaviorInstance`. `src/script.rs` holds the opt-in script re-exports |
 
 ## Key types
 
@@ -104,8 +104,8 @@ Package: `acacia-behavior`. Zone: runtime.
   `acacia-graph`, `acacia-binary`, `base64`, `serde`, `serde_json`;
   `inspection` adds `acacia-inspection` and `acacia-binary`; `native-scripts`
   adds `acacia-script-host`, `acacia-tree`, `acacia-binary` and `base64`.
-- Dependents: `acacia-behavior-ffi`, `-editor`, `acacia-graph-import`,
-  `acacia-graph-editor`, `acacia-runtime`, `acacia` (as `behavior`).
+- Dependents: `acacia-behavior-ffi`, `-editor`, `-animation`, `acacia-runtime`,
+  `acacia-graph-import`, `acacia-graph-editor`, `acacia` (as `behavior`).
 
 ## Features
 

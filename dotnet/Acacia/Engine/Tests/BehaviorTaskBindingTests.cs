@@ -75,6 +75,21 @@ public class BehaviorTaskBindingTests
     }
 
     [Fact]
+    public void AnEngineTask_IsLeftToTheWorldAndKeepsItsLeafIndex()
+    {
+        BehaviorLeafBinding[] bindings = BehaviorGraphBinding.BindLeaves(
+            Asset(Sequence(Task("acacia.test.absent", BehaviorTaskConfig.Empty), Recording(Limit(1)))),
+            new LeafTable(),
+            typeof(BindingOwner)
+        );
+
+        Assert.Equal(["acacia.test.absent", "test.recording"], bindings.Select(binding => binding.Requirement.Name));
+        Assert.Null(bindings[0].TaskFactory);
+        Assert.Null(bindings[0].Task);
+        Assert.NotNull(bindings[1].TaskFactory);
+    }
+
+    [Fact]
     public void AMissingRequiredValue_IsNamed()
     {
         BehaviorBindingProblem problem = OneProblem(Recording(BehaviorTaskConfig.Empty));

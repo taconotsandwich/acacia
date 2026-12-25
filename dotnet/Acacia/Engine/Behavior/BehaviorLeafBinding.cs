@@ -6,6 +6,9 @@ namespace Acacia.Engine.Behavior;
 
 internal readonly struct BehaviorLeafBinding
 {
+    // Mirrors NATIVE_TASK_PREFIX of acacia-behavior.
+    private const string NativeTaskPrefix = "acacia.";
+
     private BehaviorLeafBinding(
         LeafRequirement requirement,
         Func<bool>? condition = null,
@@ -42,7 +45,10 @@ internal readonly struct BehaviorLeafBinding
         BehaviorGuards.RequireLeafKind(requirement.Kind, nameof(requirement));
         if (requirement.Config is { } config)
         {
-            return new BehaviorLeafBinding(requirement, taskFactory: BindTaskType(requirement, config, problems));
+            // The world binds and runs its own tasks; the empty binding only keeps their leaf index.
+            return requirement.Name.StartsWith(NativeTaskPrefix, StringComparison.Ordinal)
+                ? new BehaviorLeafBinding(requirement)
+                : new BehaviorLeafBinding(requirement, taskFactory: BindTaskType(requirement, config, problems));
         }
 
         switch (requirement.Kind)

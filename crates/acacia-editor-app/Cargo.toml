@@ -312,6 +312,7 @@ editor-package-acacia-animation3d = [
     "acacia-animation3d-editor/host",
     "acacia-animation3d-editor/shell",
     "acacia-animation3d-editor/world-view",
+    "acacia-behavior-editor?/animation3d",
     "dep:acacia-animation3d-editor",
 ]
 editor-package-acacia-timeline = [
@@ -542,6 +543,7 @@ editor-package-acacia-animation2d = [
     "acacia-editor-shaders/acacia-animation2d",
     "acacia-animation2d-editor/world-view",
     "acacia-animation3d-editor?/animation2d",
+    "acacia-behavior-editor?/animation2d",
     "acacia-rendering2d-editor/animation2d",
     "dep:acacia-animation2d-editor",
 ]

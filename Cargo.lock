@@ -1274,10 +1274,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-behavior-animation"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-value",
+ "glam 0.34.2",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-behavior-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -1290,10 +1309,12 @@ dependencies = [
  "acacia-graph-editor",
  "acacia-inspection",
  "acacia-paths",
+ "acacia-project",
  "acacia-script-rs",
  "base64 0.23.1",
  "linkme",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -2333,6 +2354,7 @@ dependencies = [
  "acacia-audio",
  "acacia-audio-session-editor",
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-behavior-editor",
  "acacia-binary",
  "acacia-console",
@@ -5217,6 +5239,7 @@ dependencies = [
  "acacia-audio-ffi",
  "acacia-audio-mixer",
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-behavior-ffi",
  "acacia-binary",
  "acacia-cloth",

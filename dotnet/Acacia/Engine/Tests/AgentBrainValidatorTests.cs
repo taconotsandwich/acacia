@@ -52,6 +52,22 @@ public class AgentBrainValidatorTests
     }
 
     [Fact]
+    public void Brain_BindsAnyTargetButItsOwner()
+    {
+        var brain = DetachedScripts.Create<DetachedBrain>();
+        var target = new TaskTarget(1);
+
+        brain.BindTarget(target, new Entity(0x0000_0001_0000_0002UL));
+        brain.UnbindTarget(target);
+        brain.UnbindTarget(target);
+
+        var bound = Assert.Throws<ArgumentException>(() => brain.BindTarget(default, default));
+        var unbound = Assert.Throws<ArgumentException>(() => brain.UnbindTarget(default));
+        Assert.Equal("target", bound.ParamName);
+        Assert.Equal("target", unbound.ParamName);
+    }
+
+    [Fact]
     public void Brain_SatisfyingContract_BindsAllRequiredLeaves()
     {
         var brain = BrainTestHarness.CreateBrain<EnemyBrain>();

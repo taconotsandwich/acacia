@@ -1,7 +1,7 @@
-//! The first acceptance milestone as a project runs it. A script build declares the engine's
-//! sprite task, the machine is authored on that declaration, a 2D node binds the machine and an
-//! `SpriteAnimator`, and the compiled child runs the saved world while the Behavior and Animation
-//! Inspectors answer through the routes their windows use.
+//! The first acceptance milestone as a project runs it. A script build declares the brain, the
+//! machine is authored on its conditions and the engine's sprite task, a 2D node binds the
+//! machine and a `SpriteAnimator`, and the compiled child runs the saved world while the Behavior
+//! and Animation Inspectors answer through the routes their windows use.
 //!
 //! A behavior graph has no preview of its own: its brain needs the managed runtime, so what
 //! interrupts a playback and reads its result here is Play. The clip's own preview runs a real
@@ -360,7 +360,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         let built = editor.session().borrow_mut().build_scripts();
         assert!(built.is_success(), "{}", built.message);
     }
-    // The palette holds the task the build wove, with no manifest written out by hand.
+    // The palette holds the leaves of the build it reads, and the engine's own tasks.
     install_linked_editors(&editor, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
 
     // The clip, its preview, and the machine playing it. The task's row offers the clip and no

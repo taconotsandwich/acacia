@@ -64,6 +64,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     private bool _initialized;
     private bool _stoppedByDisable;
 
+    // What each bound target names. The brain keeps them because its runner starts later and may be replaced.
+    private readonly Dictionary<TaskTarget, Entity> _targets = [];
+
     // A swap requested via SetGraph, applied at the next tick of the brain's clock.
     private PendingSwap? _pendingSwap;
 
@@ -224,6 +227,39 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <param name="value">The sender's outcome value.</param>
     public FeedbackResult PostFeedback(ExecutionId execution, FeedbackKind kind, ulong value) =>
         _runner?.PostFeedback(execution, kind, value) ?? FeedbackResult.StaleExecution;
+
+    /// <summary>
+    /// Binds a target to an entity, for the engine tasks whose <c>Target</c> field names it. Binding it
+    /// again replaces the entity. The binding survives restarts and graph replacement, and can be made
+    /// before the brain has a graph.
+    /// </summary>
+    /// <remarks>
+    /// A task reads its target when it starts. One whose target is unbound, or names an entity that is
+    /// gone, fails and logs why.
+    /// </remarks>
+    /// <param name="target">The target to bind.</param>
+    /// <param name="entity">The entity it names.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="target"/> is the default, which always means this brain's own entity.
+    /// </exception>
+    public void BindTarget(TaskTarget target, Entity entity)
+    {
+        BehaviorGuards.RequireBindableTarget(target, nameof(target));
+        _runner?.BindTarget(target, entity);
+        _targets[target] = entity;
+    }
+
+    /// <summary>Forgets the entity a target names. A target that is not bound stays unbound.</summary>
+    /// <param name="target">The target to unbind.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="target"/> is the default, which always means this brain's own entity.
+    /// </exception>
+    public void UnbindTarget(TaskTarget target)
+    {
+        BehaviorGuards.RequireBindableTarget(target, nameof(target));
+        _runner?.UnbindTarget(target);
+        _targets.Remove(target);
+    }
 
     /// <summary>Starts a new execution when this brain's own disable stopped the previous one.</summary>
     void IOnEnable.OnEnable()
@@ -475,6 +511,11 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
         _runner = new BehaviorRunner(this, asset, table, Scratch);
         _activeAsset = asset;
         _runner.ConfigureClock(_clock, _tickInterval, _pausePolicy);
+        foreach ((TaskTarget target, Entity entity) in _targets)
+        {
+            _runner.BindTarget(target, entity);
+        }
+
         RebindRunnerEvents();
         previousRunner?.Dispose();
 

@@ -93,7 +93,7 @@ coreclr-project-tests-audio-timeline: import-fixture-worker
 [metadata("id=coreclr.editor-behavior-authored", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-editor-behavior-authored: coreclr-engine-build
-    cargo test -p acacia-editor-integration --features acacia-behavior,acacia-graph --test integration --locked -- behavior_authored:: --test-threads=1
+    cargo test -p acacia-editor-integration --features acacia-behavior,acacia-graph,acacia-animation2d,acacia-animation3d --test integration --locked -- behavior_authored:: --test-threads=1
 
 # In-process CoreCLR Play input injection through the editor host
 [private, group("coreclr")]

@@ -198,6 +198,20 @@ internal sealed partial class BehaviorRunner
         ThrowIfNativeFailed(status, "Native behavior pause change failed");
     }
 
+    // The default entity, which none ever is, unbinds the target.
+    private void BindTargetNative(TaskTarget target, Entity entity)
+    {
+        StatusCode status = NativeMethods.acacia_behavior_bind_target(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            target.Value,
+            entity
+        );
+        ThrowIfNativeFailed(status, "Native behavior target binding failed");
+    }
+
     private unsafe FfiBehaviorYield ForceStateNative(string region, string state)
     {
         byte[] regionBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(region);

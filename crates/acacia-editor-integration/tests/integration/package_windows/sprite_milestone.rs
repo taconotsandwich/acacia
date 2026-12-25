@@ -30,7 +30,6 @@ use serde_json::{Value, json};
 use super::animation_inspection::{MENU, NOTHING, WINDOW, routed};
 use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
-    write_current_manifest,
 };
 use super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, create, services};
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
@@ -44,32 +43,6 @@ const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
 const PLAY_SPRITE_CLIP_NODE: &str = "acacia.behavior.task.acacia.animation2d.play-sprite-clip";
 const SPRITE_KIND: &str = "acacia.render2d.sprite";
 const CLIP_PATH: &str = "assets/animations/SpriteClip.acaciadata";
-const MANIFEST: &str = r#"{
-  "tasks": [{
-    "id": "acacia.animation2d.play-sprite-clip",
-    "fullName": "Acacia.Engine.Animation2D.PlaySpriteClipTask",
-    "name": "PlaySpriteClipTask",
-    "category": "Animation", "tooltip": "Plays a sprite clip on a SpriteAnimator.",
-    "fields": [
-      {"name": "Clip", "kind": "assetRef",
-       "assetType": "acacia.animation2d.spriteanimationclip", "required": true},
-      {"name": "Target", "kind": "identifier",
-       "identifierType": "Acacia.Engine.Animation.AnimatorTarget",
-       "required": false, "default": 0},
-      {"name": "Playback", "kind": "identifier",
-       "identifierType": "Acacia.Engine.Animation.PlaybackKey",
-       "required": false, "default": 0},
-      {"name": "Speed", "kind": "float", "required": false, "default": 1.0},
-      {"name": "Replacement", "kind": "choice",
-       "enumType": "Acacia.Engine.Animation2D.SpriteReplacement",
-       "values": ["Interrupt", "Reject"], "required": false, "default": "Interrupt"},
-      {"name": "Completion", "kind": "choice",
-       "enumType": "Acacia.Engine.Animation.AnimationTaskCompletion",
-       "values": ["WhenFinished", "WhenStarted"], "required": false, "default": "WhenFinished"}
-    ]
-  }],
-  "leaves": []
-}"#;
 
 /// Two imported sprites, by asset id.
 fn import_sprites(session: &mut EditorSession, project: &Path) -> Vec<String> {
@@ -355,7 +328,6 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("milestone");
     let services_a = services(&project, &PACKAGES);
-    write_current_manifest(&project, MANIFEST);
     install_linked_editors(&services_a, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     let clip_source = project.join(CLIP_PATH);
 

@@ -20,7 +20,13 @@ mod animation3d_rendering3d;
     any(feature = "acacia-input", feature = "acacia-rendering")
 ))]
 mod audio_play;
-#[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
+#[cfg(all(
+    unix,
+    feature = "acacia-behavior",
+    feature = "acacia-graph",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d"
+))]
 pub mod behavior_authored;
 #[cfg(all(
     feature = "acacia-audio",

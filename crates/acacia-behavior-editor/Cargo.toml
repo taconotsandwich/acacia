@@ -10,8 +10,12 @@ ignored = ["acacia-editor-runtime"]
 
 [features]
 runtime = ["dep:acacia-editor-runtime"]
+animation2d = ["acacia-behavior-animation?/animation2d"]
+animation3d = ["acacia-behavior-animation?/animation3d"]
 graph = [
     "acacia-behavior/graph-authoring",
+    "dep:acacia-behavior-animation",
+    "acacia-behavior-animation/graph-authoring",
     "dep:acacia-binary",
     "acacia-binary/typed-payload-encoding",
     "dep:acacia-editor-build",
@@ -22,6 +26,7 @@ graph = [
     "acacia-graph-editor/inspector",
     "dep:acacia-inspection",
     "dep:acacia-paths",
+    "dep:acacia-project",
     "dep:acacia-script-rs",
     "dep:base64",
     "dep:linkme",
@@ -33,6 +38,7 @@ graph = [
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-behavior = { path = "../acacia-behavior", default-features = false, features = ["inspection"] }
+acacia-behavior-animation = { path = "../acacia-behavior-animation", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
@@ -40,6 +46,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 base64 = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
@@ -57,6 +64,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-inspection = { path = "../acacia-inspection" }
+tempfile.workspace = true
 
 [[test]]
 name = "integration"

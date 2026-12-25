@@ -194,6 +194,25 @@ internal sealed partial class BehaviorRunner : IDisposable
         return ReadFeedbackResult(result);
     }
 
+    /// <summary>
+    /// Binds a target to an entity, for the engine tasks whose <c>Target</c> field names it. It runs
+    /// nothing, so it is safe from anywhere, including a leaf.
+    /// </summary>
+    public void BindTarget(TaskTarget target, Entity entity)
+    {
+        BehaviorGuards.RequireBindableTarget(target, nameof(target));
+        RequireNotDisposed();
+        BindTargetNative(target, entity);
+    }
+
+    /// <summary>Forgets the entity a target names.</summary>
+    public void UnbindTarget(TaskTarget target)
+    {
+        BehaviorGuards.RequireBindableTarget(target, nameof(target));
+        RequireNotDisposed();
+        BindTargetNative(target, default);
+    }
+
     /// <summary>Forces the root FSM region to a state.</summary>
     public void ForceState(string state)
     {

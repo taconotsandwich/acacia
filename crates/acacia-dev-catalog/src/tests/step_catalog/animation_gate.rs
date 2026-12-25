@@ -74,6 +74,7 @@ const PROMISES: &[&str] = &[
     "animation.assets.save-reopen.timeline",
     "animation.assets.references.clip-dependencies",
     "animation.assets.references.managed-binding",
+    "animation.assets.references.managed-binding-pose",
     "animation.assets.reimport.montage",
     "animation.assets.reimport.timeline",
     "animation.assets.reimport.clip-copy",

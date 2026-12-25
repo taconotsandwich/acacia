@@ -35,6 +35,7 @@ ACACIA205 | Acacia.Behavior | Error | Invalid or duplicate behavior task identif
 ACACIA206 | Acacia.Behavior | Error | Invalid behavior task configuration
 ACACIA207 | Acacia.Behavior | Error | Unsupported behavior task configuration field
 ACACIA208 | Acacia.Behavior | Error | Invalid behavior task configuration default
+ACACIA209 | Acacia.Behavior | Error | Reserved behavior task identifier
 ACACIA301 | Acacia.Materials | Error | Invalid project material binding descriptor
 ACACIA302 | Acacia.Materials | Error | Duplicate project material managed type
 ACACIA401 | Acacia.Morphs | Error | Invalid morph binding descriptor

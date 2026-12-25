@@ -231,6 +231,19 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_behavior_bind_target"
+package = "acacia-behavior"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type_id", type = "u64" },
+    { name = "attachment_identity", type = "u64" },
+    { name = "handle", type = "u64" },
+    { name = "target", type = "u32" },
+    { name = "bound", type = "Entity" },
+]
+
+[[functions]]
 name = "acacia_behavior_force_state"
 package = "acacia-behavior"
 returns = "StatusCode"

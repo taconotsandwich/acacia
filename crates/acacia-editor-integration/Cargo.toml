@@ -161,6 +161,8 @@ acacia-animation2d = [
     "dep:acacia-animation2d-editor",
     "dep:acacia-animation2d",
     "acacia-animation3d-editor?/animation2d",
+    "acacia-behavior-animation?/animation2d",
+    "acacia-behavior-editor?/animation2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
@@ -271,6 +273,7 @@ acacia-graph = [
     "acacia-graph-editor/host",
     "acacia-animation3d-editor?/graph",
     "acacia-animation3d-editor?/shell",
+    "acacia-behavior-animation?/graph-authoring",
     "acacia-behavior-editor?/graph",
     "acacia-behavior?/graph-authoring",
     "acacia-rendering-editor?/graph",
@@ -333,6 +336,8 @@ acacia-animation3d = [
     "dep:acacia-curve",
     "dep:acacia-animation3d-editor",
     "acacia-animation3d-editor/routes",
+    "acacia-behavior-animation?/animation3d",
+    "acacia-behavior-editor?/animation3d",
     "acacia-fbx?/animation",
 ]
 acacia-timeline = [
@@ -402,6 +407,7 @@ acacia-behavior = [
     "acacia-runtime/acacia-behavior",
     "acacia-editor-manifest?/editor-package-acacia-behavior",
     "acacia-editor-shaders?/acacia-behavior",
+    "dep:acacia-behavior-animation",
     "dep:acacia-behavior-editor",
     "dep:acacia-behavior",
 ]
@@ -478,6 +484,7 @@ acacia-animation2d = { path = "../acacia-animation2d", default-features = false,
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-behavior = { path = "../acacia-behavior", features = ["inspection"], optional = true }
+acacia-behavior-animation = { path = "../acacia-behavior-animation", optional = true }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
