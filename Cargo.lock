@@ -1855,6 +1855,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-benchmark-support",
+ "acacia-browser-test-support",
  "acacia-build",
  "acacia-core",
  "acacia-dev-support",
@@ -1870,6 +1871,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-scripting-build",
  "acacia-shader",
+ "acacia-web-bundle-server",
  "serde",
  "serde_json",
  "sha2",
