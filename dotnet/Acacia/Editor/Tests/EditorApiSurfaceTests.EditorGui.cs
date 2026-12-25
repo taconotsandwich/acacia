@@ -216,7 +216,68 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Acacia.Editor", styleType.Namespace);
         Assert.Equal("EditorStyleDeclaration", styleType.Name);
         Assert.Empty(styleType.GetMember("GetPropertyValue", BindingFlags.Instance | BindingFlags.Public));
-        Assert.Equal(typeof(bool), styleType.GetMethod("RemoveProperty")!.ReturnType);
+        Assert.Equal(typeof(void), styleType.GetMethod("SetProperty")!.ReturnType);
+        Assert.Equal(typeof(void), styleType.GetMethod("RemoveProperty")!.ReturnType);
+
+        Assert.Equal(typeof(UIDocumentInstanceId), docType.GetProperty("DocumentInstance")!.PropertyType);
+        foreach (
+            var method in new[]
+            {
+                "SetBinding",
+                "ApplyBindings",
+                "ReplaceCollection",
+                "ApplyCollectionDiff",
+                "ClearFocus",
+            }
+        )
+        {
+            Assert.Equal(typeof(void), docType.GetMethod(method)!.ReturnType);
+        }
+
+        foreach (
+            var method in new[]
+            {
+                "SetScrollOffset",
+                "SetTextContent",
+                "SetAttribute",
+                "RemoveAttribute",
+                "SetHidden",
+                "SetEnabled",
+                "SetDisabled",
+                "SetValue",
+                "SetValueAsNumber",
+                "SetChecked",
+                "SetReadOnly",
+                "SetInputMode",
+                "SetExpanded",
+                "SetSelectedIndex",
+                "SetSelectedKey",
+                "SetSelectedKeys",
+                "SetTextSelection",
+                "ReplaceSelection",
+                "SetTextRanges",
+                "SetTreeExpanded",
+                "SetState",
+                "ReplaceDrawList",
+                "SetImage",
+                "Focus",
+                "Blur",
+                "ShowModal",
+                "Close",
+                "ShowPopover",
+                "HidePopover",
+                "TogglePopover",
+                "ScrollIntoView",
+            }
+        )
+        {
+            Assert.Equal(typeof(void), elementType.GetMethod(method)!.ReturnType);
+        }
+
+        foreach (var method in new[] { "Add", "Remove", "Set", "Replace" })
+        {
+            Assert.Equal(typeof(void), classListType.GetMethod(method)!.ReturnType);
+        }
     }
 
     [Fact]

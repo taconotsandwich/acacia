@@ -25,13 +25,13 @@ public sealed class PresentationProbeWindow : EditorWindow
             var gain = ui.GetElementById("probe-gain")!;
             var mute = ui.GetElementById("probe-mute")!;
             var status = ui.GetElementById("probe-status")!;
-            var took = ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
-            took &= note.ClassList.Add("tall");
-            took &= note.SetState("armed", true);
-            took &= ui.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
-            took &= ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
-            took &= ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
-            took &= ui.ApplyCollectionDiff(Rows, [
+            ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
+            note.ClassList.Add("tall");
+            note.SetState("armed", true);
+            ui.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
+            ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
+            ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
+            ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Insert(Row(Key("inserted"), "row inserted"), Key(1)),
                 UICollectionChange.Update(Key(2), [Label("row 2 updated")]),
                 UICollectionChange.Move(Key(3)),
@@ -40,7 +40,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             gain.SetValueAsNumber(0.25);
             mute.SetChecked(true);
             mute.SetEnabled(false);
-            if (took) status.SetTextContent("applied");
+            status.SetTextContent("applied");
         });
         gui.OnAction("probe-restore", action =>
         {
