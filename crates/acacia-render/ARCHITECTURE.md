@@ -109,7 +109,7 @@ Package: `acacia-rendering`. Zone: runtime.
 13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
 14. Public culling masks are `acacia_app::RenderLayerMask`; `CurrentRenderCamera` and GPU data keep the raw `u32`.
-15. Render target settings layer pipeline settings < quality level < `Graphics`; every writer lays `Graphics` over.
+15. Render target settings layer pipeline < quality < `Graphics`. In `World2D`, `AcaciaImmediateOverlayFeature` draws `batch_2d` plus `Overlay` `batch_3d`; depth-tested 3D stays out.
 
 ## Dependencies
 

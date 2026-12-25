@@ -149,9 +149,15 @@ impl ViewportRenderer {
         }
     }
 
-    /// Queue the tool's depth-tested shapes and meshes for the editor frame
-    /// about to render. Immediate draws clear after each frame.
+    /// Queue the tool's non-overlay shapes and meshes for the editor frame
+    /// about to render: depth-tested in the 3D view, or on top in the 2D view.
+    /// Immediate draws clear after each frame.
     pub(super) fn queue_tool_shapes(&mut self) {
+        let depth_mode = if self.editor_2d_view_rect().is_some() {
+            GizmoDepthMode::Overlay
+        } else {
+            GizmoDepthMode::DepthTested
+        };
         let Self {
             app,
             tool_shapes,
@@ -167,7 +173,7 @@ impl ViewportRenderer {
             return;
         };
         let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-        let mut scoped = scoped.with_depth_mode(GizmoDepthMode::DepthTested);
+        let mut scoped = scoped.with_depth_mode(depth_mode);
         for shape in tool_shapes.iter() {
             match *shape {
                 ToolShape::Line {

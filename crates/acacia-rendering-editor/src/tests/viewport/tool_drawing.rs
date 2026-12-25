@@ -523,3 +523,31 @@ fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
         "non-overlay tool shapes must be depth-tested"
     );
 }
+
+#[test]
+fn extension_gizmos_skip_queueing_during_frame_override() {
+    struct NoopOverride;
+    impl acacia_editor_host::world_view::FrameOverride for NoopOverride {
+        fn draw(
+            &self,
+            _app: &mut acacia_app::App,
+        ) -> Result<(), acacia_editor_host::world_view::FrameOverrideError> {
+            Ok(())
+        }
+    }
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.app.add_plugin(acacia_gizmos::GizmosPlugin);
+    renderer.frame_override = Some(Box::new(NoopOverride));
+    renderer.set_extension_gizmos(vec![acacia_editor_protocol::viewport::GizmoShape::Line {
+        from: [0.0; 3],
+        to: [1.0, 0.0, 0.0],
+        color: [1.0, 0.0, 0.0, 1.0],
+    }]);
+    renderer.queue_extension_gizmos();
+    let batch = collect_gizmo_batch(&mut renderer);
+    assert!(
+        batch.segments.is_empty(),
+        "extension gizmos must not queue during a frame override"
+    );
+}

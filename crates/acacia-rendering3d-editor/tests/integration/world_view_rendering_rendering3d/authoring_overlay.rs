@@ -159,3 +159,51 @@ fn the_active_tools_lines_paint_the_overlay() {
         "a tool that draws nothing should leave no overlay"
     );
 }
+
+#[test]
+fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(64, 64);
+    if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
+        return;
+    }
+    acacia_rendering_editor::viewport::test_support::scene_view2d::spawn_red_cube(&mut r, 1.0);
+    let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 50;
+    let count_yellow = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().filter(|px| is_yellow(**px)).count();
+    let yellow = [1.0, 1.0, 0.0, 1.0];
+
+    // Default editor camera sits at (1, 1, 1) looking at the origin.
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [0.55, 0.7, 0.85],
+        to: [0.85, 0.7, 0.55],
+        color: yellow,
+    }]);
+    let front_pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let front_yellow = count_yellow(&front_pixels);
+    assert!(
+        front_yellow > 0,
+        "a gizmo line in front of the cube must be visible (got {front_yellow} yellow pixels)"
+    );
+
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [-0.85, -0.7, -0.55],
+        to: [-0.55, -0.7, -0.85],
+        color: yellow,
+    }]);
+    let behind_pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let behind_yellow = count_yellow(&behind_pixels);
+    assert_eq!(
+        behind_yellow, 0,
+        "a gizmo line behind the cube must be occluded (got {behind_yellow} yellow pixels)"
+    );
+}

@@ -16,12 +16,18 @@ impl ViewportRenderer {
         self.extension_gizmos = shapes;
     }
 
-    /// Queue the gizmo drawers' shapes into [`Gizmos3D`] depth-tested against
-    /// the 3D world. Immediate draws clear after each frame.
+    /// Queue the gizmo drawers' shapes into [`Gizmos3D`]: depth-tested
+    /// against the 3D world in the 3D view, or drawn on top in the 2D view.
+    /// Skipped during a frame override. Immediate draws clear after each frame.
     pub(super) fn queue_extension_gizmos(&mut self) {
-        if self.extension_gizmos.is_empty() {
+        if self.extension_gizmos.is_empty() || self.frame_override.is_some() {
             return;
         }
+        let depth_mode = if self.editor_2d_view_rect().is_some() {
+            GizmoDepthMode::Overlay
+        } else {
+            GizmoDepthMode::DepthTested
+        };
         let scale = self.scale_factor as f32;
         let axes_colors = self.palette().axes().map(|token| {
             let [r, g, b, a] = rgba_f32(token);
@@ -34,7 +40,7 @@ impl ViewportRenderer {
             return;
         };
         let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-        let mut scoped = scoped.with_depth_mode(GizmoDepthMode::DepthTested);
+        let mut scoped = scoped.with_depth_mode(depth_mode);
         for shape in extension_gizmos.iter() {
             match shape {
                 &GizmoShape::Line { from, to, color } => {
