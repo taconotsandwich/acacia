@@ -67,9 +67,19 @@ gpu-shell-viewport-model:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+gpu-host-play-cpu: import-fixture-worker
+    cargo test -p acacia-rendering-editor --no-default-features --features host,test-support,test-control,import-worker-fixtures --lib --locked -- --skip viewport::test_support::capture --skip tests::render_errors:: --skip render_tick_gpu_tests::game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target --nocapture
+
+# Game View sizes the real Play child presents
+[private, group("gpu")]
+[metadata("id=gpu.host-play-child", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "play-packages=acacia-rendering,acacia-window")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child")]
-gpu-host-play-cpu: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-rendering-editor --no-default-features --features host,test-support,test-control,import-worker-fixtures --lib --locked -- --skip viewport::test_support::capture --skip tests::render_errors:: --nocapture
+gpu-host-play-child: import-fixture-worker editor-play-child-fixture
+    cargo test -p acacia-rendering-editor --no-default-features --features host,test-support,test-control,import-worker-fixtures --lib --locked -- --exact render_tick_gpu_tests::game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target --nocapture
 
 # editor UI frame cost harness on an offscreen target
 [private, group("gpu")]
@@ -106,7 +116,7 @@ gpu-integration-package-parity:
 
 # Built player vs Game View frame capture parity
 [private, group("gpu")]
-[metadata("id=gpu.integration-project-frames", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,project-play-build", "kind=libtest", "packages=every")]
+[metadata("id=gpu.integration-project-frames", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,project-play-build", "kind=libtest", "packages=every", "play-packages=acacia-rendering2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -155,7 +165,7 @@ gpu-integration-animation3d-rendering3d: import-fixture-worker
 
 # Animation inspector Play-child session over linked GPU
 [private, group("gpu")]
-[metadata("id=gpu.integration-package-windows-play", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.integration-package-windows-play", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every", "play-packages=acacia-animation2d,acacia-animation3d,acacia-graph,acacia-import-gltf")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

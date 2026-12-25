@@ -31,14 +31,14 @@ Package: none. Zone: dev.
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `CargoInventoryError`, `ManifestTargetSettingError`, `SourceModelError`, `ItemMacroRuleError`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection`, `CargoSelectionError` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` (`SourceModulesError`) of every member target, each file placed with whether only test builds compile it; packages whose sources test a host-distinguishing cfg (`PlatformCfgsError`); GPU test sources (`GpuSourcesError`) and their host gates |
 | `package_steps`, `covering` | `package_steps`, `PackageStepsError`, `check_step`: which engine packages a step's cargo command turns on; `covering`, `Covering`, `CoveringError`, `reach`, `dependents`: the steps that check a change to some paths, the policy tests among them for any changed `Cargo.toml` or `Cargo.lock`; `src/covering/managed.rs`: `Project`, `ManagedProjectError`, `projects`, `holders` and `reach` of the C# projects outside the workspace |
-| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default), scoped host command rewriting, and leaving out a `needs=dotnet` step whose `packages=` the profile lacks or whose tests it does not build (`src/engine_profile/dotnet_tests.rs`) |
+| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default), scoped host command rewriting, and leaving out a step whose Play child needs a package the profile lacks, or a `needs=dotnet` step whose `packages=` it lacks or whose tests it does not build (`src/engine_profile/dotnet_tests.rs`) |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
 
 - `CatalogStep`: id, tiers, host gate, probes, needs, resources, runner
-  kind, engine packages, profile state, environment, command, lines, and
-  the steps it waits for.
+  kind, engine packages, Play child packages, profile state, environment,
+  command, lines, and the steps it waits for.
 - `Row`: one generated step: cargo arguments, timeout, host, tiers,
   environment, waits and a `RowKind` (a libtest row with its suites and
   `Capability`, or a feature check with its lanes).
@@ -110,10 +110,10 @@ with the benchmark features and active engine profile of its packages.
 13. Under a narrow engine profile, default-features commands for the
     scoped hosts `scoped_host_context` maps are rewritten to
     `--no-default-features --features` for the profile's packages. A row
-    whose tests need features the profile lacks is left out, as is a
-    `dotnet test` step whose filter names only tests in sources that
-    `managed-sources.toml` keeps out of the build. One whose tests cannot
-    be told runs, so a misspelled filter still fails.
+    whose tests need features the profile lacks is left out, as are a step
+    whose `play-packages=` it lacks and a `dotnet test` step whose filter
+    names only tests in sources `managed-sources.toml` keeps out of the
+    build. If its tests cannot be told, it runs: a misspelled filter fails.
 14. `resolve_profile` alone applies the verifier's default profile: no
     selector resolves the bundled `DEFAULT_ENGINE_PROFILE` (`core`) as
     `default`, a given selector wins as `given`, and `full` runs only when

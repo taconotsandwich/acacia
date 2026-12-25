@@ -20,6 +20,7 @@ const METADATA_KEYS: &[&str] = &[
     "optional",
     "fixtures",
     "packages",
+    "play-packages",
     "profile",
     "engine-profile",
     "rows",

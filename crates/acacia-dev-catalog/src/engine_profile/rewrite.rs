@@ -79,6 +79,9 @@ pub fn rewrite_step(
     if step.id.starts_with("feature-coverage.") {
         return RewriteOutcome::Unchanged;
     }
+    if let Some(reason) = play_child_lacks(step, profile) {
+        return RewriteOutcome::LeftOut(reason);
+    }
     if dotnet_packages_outside(step, profile) {
         return RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned());
     }
@@ -90,6 +93,14 @@ pub fn rewrite_step(
             RewriteOutcome::Rewritten { command, lines }
         }
     }
+}
+
+/// The reason `step` is left out when the staged Play child of `profile` lacks
+/// an engine package that the projects its tests play need.
+fn play_child_lacks(step: &CatalogStep, profile: &ResolvedEnginePackages) -> Option<String> {
+    let lacks = step.play_packages.iter().map(String::as_str);
+    let lacks = lacks.filter(|id| !profile.contains(id)).collect::<Vec<_>>();
+    (!lacks.is_empty()).then(|| format!("{OUTSIDE_PROFILE_REASON}: its Play child lacks {}", lacks.join(" ")))
 }
 
 /// Whether `step` builds C# and names an engine package `profile` does not

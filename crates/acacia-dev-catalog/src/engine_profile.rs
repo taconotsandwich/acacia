@@ -32,7 +32,8 @@ pub const ACACIA_ENGINE_PROFILE: &str = "ACACIA_ENGINE_PROFILE";
 pub const FULL_ONLY_REASON: &str = "full only";
 
 /// Left-out reason for a step whose packages or targets lie outside the
-/// active engine profile.
+/// active engine profile. A step whose Play child lacks packages also names
+/// them.
 pub const OUTSIDE_PROFILE_REASON: &str = "outside profile";
 
 /// Resolved engine profile payload printed by `acacia-dev-catalog engine-profile`.

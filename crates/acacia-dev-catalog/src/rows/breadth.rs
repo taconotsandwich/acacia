@@ -38,6 +38,7 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-app",
     "acacia-import",
     "acacia-input-editor",
+    "acacia-rendering-editor",
     "acacia-rendering3d-editor",
     "acacia-tweening-editor",
     "acacia-zone-editor",
@@ -251,10 +252,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), BreadthPolicy
         Fixture::None => true,
         Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::ImportWorkerAndPlayChild => {
-            matches!(
-                package,
-                "acacia-editor-cli" | "acacia-editor-host" | "acacia-rendering-editor"
-            )
+            matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
         Fixture::ImportWorkerAndManagedEditor => {
             matches!(

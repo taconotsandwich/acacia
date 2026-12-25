@@ -89,6 +89,7 @@ pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogSt
         resources: Vec::new(),
         kind: kind.map(str::to_owned),
         packages: Vec::new(),
+        play_packages: Vec::new(),
         profile_full: false,
         rewritten: false,
         left_out_reason: None,

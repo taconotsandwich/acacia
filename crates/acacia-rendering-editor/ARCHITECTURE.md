@@ -140,9 +140,9 @@ Package: `acacia-rendering`. Zone: tooling.
 - `src/tests/`: viewport, runtime UI, render errors and `shader.rs` (`graph`).
   Game View resize publishes an empty editor import manifest.
   `tests/integration/` covers Play (`runtime`: `present`, GPU `runtime_present`).
-- Steps: `breadth.acacia-rendering-editor` (`import-worker`, `play-child`),
+- Steps: `breadth.acacia-rendering-editor` (`import-worker`),
   `gpu.project-tests-viewport-capture`, `gpu.host-play-cpu`,
-  `gpu.runtime-present`, `gpu.render-frame-outcomes`.
+  `gpu.host-play-child`, `gpu.runtime-present`, `gpu.render-frame-outcomes`.
 
 ## Entry points
 

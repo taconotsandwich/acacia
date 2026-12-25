@@ -2,7 +2,7 @@ use std::fmt;
 
 use acacia_dev_support::step_needs::StepNeedError;
 
-use super::{EVERY_PACKAGE, HOSTS, KINDS, RESOURCES};
+use super::{EVERY_PACKAGE, HOSTS, KINDS, PLAY_CHILD_FIXTURE, RESOURCES};
 
 /// Failure while validating a verifier recipe in the justfile `verify` module.
 #[derive(Debug)]
@@ -31,6 +31,7 @@ pub enum RecipeError {
     AllPackagesWithOthers { recipe: String },
     UnknownPackage { recipe: String, package: String },
     DuplicatePackage { recipe: String, package: String },
+    PlayPackagesWithoutPlayChild { recipe: String },
     InvalidProfile { recipe: String, profile: String },
     PostDependenciesUnsupported { recipe: String },
     DependencyWithArguments { recipe: String, dependency: String },
@@ -110,6 +111,9 @@ impl fmt::Display for RecipeError {
                 )
             }
             Self::DuplicatePackage { recipe, package } => write!(f, "{recipe}: package `{package}` is named twice"),
+            Self::PlayPackagesWithoutPlayChild { recipe } => {
+                write!(f, "{recipe}: `play-packages` needs the `{PLAY_CHILD_FIXTURE}` fixture")
+            }
             Self::InvalidProfile { recipe, profile } => write!(f, "{recipe}: profile `{profile}` must be `full`"),
             Self::PostDependenciesUnsupported { recipe } => {
                 write!(f, "{recipe}: dependencies after `&&` are not supported")
@@ -201,6 +205,7 @@ impl std::error::Error for RecipeError {
             | Self::AllPackagesWithOthers { .. }
             | Self::UnknownPackage { .. }
             | Self::DuplicatePackage { .. }
+            | Self::PlayPackagesWithoutPlayChild { .. }
             | Self::InvalidProfile { .. }
             | Self::PostDependenciesUnsupported { .. }
             | Self::DependencyWithArguments { .. }

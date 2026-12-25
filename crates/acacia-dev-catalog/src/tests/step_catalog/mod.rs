@@ -56,13 +56,17 @@ fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, StepCatalogError> {
         .expect("a dump");
     // Only a rows recipe or a narrow profile reads the workspace, and these
     // have neither.
-    let fixtures = BTreeMap::from([(
-        "import-worker".to_owned(),
-        BTreeMap::from([(
-            "ACACIA_IMPORT_FIXTURE_WORKER_PATH".to_owned(),
-            "target/fixture-worker".to_owned(),
-        )]),
-    )]);
+    let fixture = |variable: &str, path: &str| BTreeMap::from([(variable.to_owned(), path.to_owned())]);
+    let fixtures = BTreeMap::from([
+        (
+            "import-worker".to_owned(),
+            fixture("ACACIA_IMPORT_FIXTURE_WORKER_PATH", "target/fixture-worker"),
+        ),
+        (
+            "play-child".to_owned(),
+            fixture("ACACIA_PLAY_CHILD_PATH", "target/fixture-play-child"),
+        ),
+    ]);
     parse(Path::new("/nonexistent"), &dump, &fixtures, None)
 }
 
@@ -90,6 +94,8 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "kind=libtest",
                 "optional=true",
                 "packages=acacia-audio,acacia-ui",
+                "fixtures=play-child",
+                "play-packages=acacia-graph,acacia-behavior",
             ] },
         ],
         "body": [
@@ -124,10 +130,15 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 resources: owned(&["gpu", "ui-session"]),
                 kind: Some("libtest".to_owned()),
                 packages: owned(&["acacia-audio", "acacia-ui"]),
+                play_packages: owned(&["acacia-graph", "acacia-behavior"]),
                 profile_full: false,
                 rewritten: false,
                 left_out_reason: None,
                 env: BTreeMap::from([
+                    (
+                        "ACACIA_PLAY_CHILD_PATH".to_owned(),
+                        EnvValue::Workspace("target/fixture-play-child".to_owned()),
+                    ),
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
                     ("NOT_FROM_HOST".to_owned(), EnvValue::Literal("other".to_owned()),),
                     ("OUTPUT".to_owned(), EnvValue::Workspace("target/out.json".to_owned()),),
@@ -163,6 +174,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
     assert_eq!(
         steps[0].command_words(),
         [
+            "ACACIA_PLAY_CHILD_PATH=<workspace>/target/fixture-play-child",
             "FROM_HOST=this",
             "NOT_FROM_HOST=other",
             "OUTPUT=<workspace>/target/out.json",
@@ -279,6 +291,26 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=acacia-ui,acacia-ui"]) }),
             |e| matches!(e, Inv(R::DuplicatePackage { package, .. }) if package == "acacia-ui"),
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "fixtures=play-child", "play-packages=every"]) }),
+            |e| matches!(e, Inv(R::UnknownPackage { package, .. }) if package == "every"),
+        ),
+        (
+            json!({ "a": metadata(&[
+                "id=fixture.step", "host=any", "fixtures=play-child", "play-packages=acacia-ui,acacia-ui",
+            ]) }),
+            |e| matches!(e, Inv(R::DuplicatePackage { package, .. }) if package == "acacia-ui"),
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "play-packages=acacia-ui"]) }),
+            |e| matches!(e, Inv(R::PlayPackagesWithoutPlayChild { .. })),
+        ),
+        (
+            json!({ "a": metadata(&[
+                "id=fixture.step", "host=any", "fixtures=import-worker", "play-packages=acacia-ui",
+            ]) }),
+            |e| matches!(e, Inv(R::PlayPackagesWithoutPlayChild { .. })),
         ),
         (json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }), |e| {
             matches!(e, Inv(R::ConflictingRecipeKind { other: "rows", .. }))

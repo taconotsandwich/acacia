@@ -65,7 +65,7 @@ editor-audio-qualification: import-fixture-worker
 
 # the editor's live audio client joined to the real Play child
 [private, group("editor")]
-[metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest", "play-packages=acacia-audio")]
 [metadata("fixtures=play-child")]
 editor-audio-live-play: editor-play-child-fixture
     cargo test -p acacia-audio-session-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
@@ -143,15 +143,25 @@ editor-integration-ux-snapshots: import-fixture-worker
 editor-integration-ui-ux-snapshots: import-fixture-worker
     cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-ui,acacia-rendering3d --test integration -- ui_ux_snapshots::
 
-# Cross-package runtime and IPC inspection sessions, and the animation inspector in Play
+# Cross-package runtime inspection sessions and the animation inspector
 [private, group("editor")]
 [metadata("id=editor.integration-inspection", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+editor-integration-inspection: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- inspection:: --skip package_windows::animation_inspection::play:: --skip inspection::animation_sessions::a_compiled_play_child_says_what_its_animators_are_doing --skip inspection::ui_sessions::runtime_and_ipc_play_child_ui_inspection_share_full_transport_parity
+
+# Inspection sessions of the real Play child
+[private, group("editor")]
+[metadata("id=editor.integration-inspection-play", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every", "play-packages=acacia-animation2d,acacia-animation3d,acacia-ui")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child")]
-editor-integration-inspection: import-fixture-worker editor-play-child-fixture
-    cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- inspection::
+editor-integration-inspection-play: import-fixture-worker editor-play-child-fixture
+    cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- --exact inspection::animation_sessions::a_compiled_play_child_says_what_its_animators_are_doing inspection::ui_sessions::runtime_and_ipc_play_child_ui_inspection_share_full_transport_parity
 
 # Graph panel 3D animation authoring and Animation panel preview tests
 [private, group("editor")]

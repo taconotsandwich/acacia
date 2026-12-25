@@ -319,6 +319,7 @@ impl Reader<'_> {
             resources: Vec::new(),
             kind: None,
             packages: Vec::new(),
+            play_packages: Vec::new(),
             profile_full: false,
             rewritten: false,
             left_out_reason: None,
