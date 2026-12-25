@@ -84,9 +84,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
    through the nearest back face within half a grid step, or takes the
    light of its neighbours (`MIN_VALIDITY`); two-sided surfaces never
    count against a probe.
-6. Materials bake as Lambertian base colour (darkened by metalness) and
-   emission only; a renderer whose mesh is not imported stops the bake
-   (`MissingMesh`).
+6. Materials bake as Lambertian base colour (the linear light of its
+   sRGB, darkened by metalness) and emission only; a renderer whose
+   mesh is not imported stops the bake (`MissingMesh`).
 7. Cancellation is cooperative: `BakeControl::checkpoint` runs between
    batches and phases, and a cancelled bake returns no partial result.
 
