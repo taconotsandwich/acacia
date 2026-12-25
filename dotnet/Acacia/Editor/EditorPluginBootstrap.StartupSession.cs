@@ -54,7 +54,7 @@ internal static partial class EditorPluginBootstrap
         {
             _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
             _refresh = _startupRefresh;
-            _session = _startupSession;
+            _session = _startupSessionToken;
             _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             _projectIdentity = paths.State?.ProjectIdentity
@@ -62,7 +62,7 @@ internal static partial class EditorPluginBootstrap
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
                 NotifyManagedWrite,
-                context: new EditorSessionContext(_startupWake, _startupSession)
+                context: new EditorSessionContext(_startupWake, _startupSessionToken)
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);

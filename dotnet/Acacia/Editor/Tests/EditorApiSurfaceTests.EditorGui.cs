@@ -385,11 +385,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.True(gui.IsMounted);
             Assert.True(doc.IsMounted);
 
-            host.Windows.Present(
-                new Dictionary<string, ulong>(),
-                events: null,
-                new Dictionary<string, ulong>()
-            );
+            host.Windows.Present(new Dictionary<string, ulong>(), events: null, new Dictionary<string, ulong>());
             Assert.False(gui.IsMounted);
             Assert.False(doc.IsMounted);
             Assert.Throws<InvalidOperationException>(() => _ = gui.Document);

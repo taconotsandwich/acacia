@@ -75,7 +75,7 @@ internal static partial class EditorPluginBootstrap
 
     internal static PresentSettingsPageRequest DecodePresentSettingsPage(string json) =>
         JsonSerializer.Deserialize<PresentSettingsPageRequest>(json, JsonOptions)
-            ?? throw new ArgumentException("Settings page presentation payload must be an object.");
+        ?? throw new ArgumentException("Settings page presentation payload must be an object.");
 
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
     public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>

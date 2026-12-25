@@ -14,12 +14,7 @@ public sealed class EditorDocument
     private readonly long _mountGeneration;
     private readonly UIDocumentInstanceId _documentInstance;
 
-    internal EditorDocument(
-        EditorGui gui,
-        Entity canvas,
-        long mountGeneration,
-        UIDocumentInstanceId documentInstance
-    )
+    internal EditorDocument(EditorGui gui, Entity canvas, long mountGeneration, UIDocumentInstanceId documentInstance)
     {
         _gui = gui;
         _inner = new Document(canvas);
@@ -38,7 +33,9 @@ public sealed class EditorDocument
     /// <summary>Canvas entity this document addresses.</summary>
     public Entity Canvas => _inner.Canvas;
 
-    /// <summary>Whether this document's mount is still live; false after a remount or unmount without throwing.</summary>
+    /// <summary>
+    /// Whether this document's mount is still live; false after a remount or unmount without throwing.
+    /// </summary>
     public bool IsMounted => _gui.IsCurrent(_mountGeneration);
 
     /// <summary>Identity of the mounted document instance this handle belongs to.</summary>

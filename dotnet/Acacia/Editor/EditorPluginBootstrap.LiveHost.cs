@@ -45,7 +45,7 @@ internal static partial class EditorPluginBootstrap
     private static unsafe delegate* unmanaged[Cdecl]<ulong, void> _startupRefresh;
 
     [ThreadStatic]
-    private static ulong _startupSession;
+    private static ulong _startupSessionToken;
 
     /// <summary>
     /// Bind the calls that wake and mark the session thread <paramref name="session"/>
@@ -62,7 +62,7 @@ internal static partial class EditorPluginBootstrap
     {
         _startupWake = wake;
         _startupRefresh = refresh;
-        _startupSession = session;
+        _startupSessionToken = session;
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]

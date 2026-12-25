@@ -4,14 +4,21 @@ using Acacia.Engine;
 using Acacia.Engine.Input;
 using Acacia.Engine.UI;
 
-[EditorWindow("fixture.presentation-probe", Title = "Probe", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple)]
+[EditorWindow(
+    "fixture.presentation-probe",
+    Title = "Probe",
+    Category = "Tools",
+    Dock = DockArea.Right,
+    Instances = EditorWindowInstances.Multiple
+)]
 public sealed class PresentationProbeWindow : EditorWindow
 {
     private static readonly UICollectionId Rows = UICollectionId.FromName("rows");
 
     private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
     private static UICollectionKey Key(string value) => new(UICollectionKeyKind.Text, 0, value);
-    private static UICollectionField Label(string value) => new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
+    private static UICollectionField Label(string value) =>
+        new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
     private static UICollectionRecord Row(UICollectionKey key, string value) => new(key, [Label(value)]);
 
     protected override void CreateGui(EditorGui gui)

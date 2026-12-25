@@ -18,7 +18,9 @@ public sealed class EditorShortcutChordTests
     [InlineData("Backslash")]
     public void Runtime_registration_accepts_native_chord_spellings(string chord)
     {
-        using var bridge = EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { })));
+        using var bridge = EditorApi.InstallBridge(
+            new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
+        );
         EditorCommands.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
 
         EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord));
@@ -39,7 +41,9 @@ public sealed class EditorShortcutChordTests
     [InlineData("é")]
     public void Runtime_registration_refuses_invalid_chords(string chord)
     {
-        using var bridge = EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { })));
+        using var bridge = EditorApi.InstallBridge(
+            new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
+        );
         EditorCommands.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
 
         Assert.Throws<ArgumentException>(() =>

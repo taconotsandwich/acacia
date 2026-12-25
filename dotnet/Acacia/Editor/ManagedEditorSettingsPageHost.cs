@@ -75,12 +75,7 @@ internal sealed class ManagedEditorSettingsPageHost
     /// canvas raised since the last call. A canvas mounted for an earlier
     /// showing is ignored.
     /// </summary>
-    internal void Present(
-        ulong instance,
-        ulong canvas,
-        IReadOnlyList<WireUIEvent>? events,
-        ulong documentInstance
-    )
+    internal void Present(ulong instance, ulong canvas, IReadOnlyList<WireUIEvent>? events, ulong documentInstance)
     {
         if (_shown is not { } entry)
         {
