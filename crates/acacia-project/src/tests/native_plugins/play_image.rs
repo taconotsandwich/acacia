@@ -1,7 +1,7 @@
 use super::*;
 use crate::native_plugins::DeclaredNativePlugin;
+use acacia_process_supervisor::write_executable;
 use acacia_script_manifest::{SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
-use std::os::unix::fs::PermissionsExt;
 
 #[path = "play_image/process_fixture.rs"]
 mod process_fixture;
@@ -72,8 +72,12 @@ fn manifest_emission() -> String {
 }
 
 fn emitter(build: &ProjectImageBuild, body: &str) {
-    std::fs::write(&build.binary, format!("#!/bin/sh\nif [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n{body}\n")).unwrap();
-    std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let source = format!(
+        "#!/bin/sh\n\
+         if [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n\
+         {body}\n"
+    );
+    write_executable(&build.binary, source.as_bytes()).unwrap();
 }
 
 #[test]
@@ -305,8 +309,7 @@ esac
         state = state.to_str().unwrap(),
         manifest_emission = manifest_emission(),
     );
-    std::fs::write(&build.binary, source).unwrap();
-    std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    write_executable(&build.binary, source.as_bytes()).unwrap();
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     let scripts = std::fs::read(&first.manifest).unwrap();

@@ -267,8 +267,7 @@ cp {program:?} "$5/debug/$7""#,
 }
 
 fn write_script(path: &Path, body: &str) {
-    std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    write_executable(path, format!("#!/bin/sh\n{body}\n").as_bytes()).unwrap();
 }
 
 fn written_project(switches: &str) -> (tempfile::TempDir, ProjectManifest) {

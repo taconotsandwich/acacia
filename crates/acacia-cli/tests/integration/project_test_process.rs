@@ -2,7 +2,6 @@ use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, new_session_
 use std::{
     fs,
     io::Write as _,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     thread,
@@ -185,12 +184,16 @@ game = { path = "scripts", importers = false }
         fs::write(scripts.join("src/lib.rs"), "").unwrap();
         acacia_project::cargo_workspace::write_default(&project, &["scripts"]).unwrap();
         let compiler = directory.path().join("blocked-cargo");
-        fs::write(
+        acacia_process_supervisor::write_executable(
             &compiler,
-            "#!/bin/sh\nsleep 120 &\nprintf '[%s,%s]' \"$$\" \"$!\" > \"$ACACIA_CLI_COMPILER_MARKER.tmp\"\nmv \"$ACACIA_CLI_COMPILER_MARKER.tmp\" \"$ACACIA_CLI_COMPILER_MARKER\"\nwait\n",
+            concat!(
+                "#!/bin/sh\nsleep 120 &\n",
+                "printf '[%s,%s]' \"$$\" \"$!\" > \"$ACACIA_CLI_COMPILER_MARKER.tmp\"\n",
+                "mv \"$ACACIA_CLI_COMPILER_MARKER.tmp\" \"$ACACIA_CLI_COMPILER_MARKER\"\nwait\n",
+            )
+            .as_bytes(),
         )
         .unwrap();
-        fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755)).unwrap();
         let compiler_marker = directory.path().join("compiler-pids.json");
         let stdout = directory.path().join("stdout");
         let stderr = directory.path().join("stderr");

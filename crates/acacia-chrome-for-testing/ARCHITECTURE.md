@@ -13,8 +13,8 @@ Package: none. Zone: tooling.
   fetches the pinned build into the local folder the worktrees share,
   `acacia_local_env` in `.config/just/local-env` exports the variable, and
   the Fedora image sets it in `containers/fedora/Containerfile`.
-- Depends on no workspace crate: it is in the utility set of
-  `acacia-dev-policy`'s `ci_tools_do_not_link_engine_crates`.
+- Depends on no workspace crate outside its tests: it is in the utility
+  set of `acacia-dev-policy`'s `ci_tools_do_not_link_engine_crates`.
 
 ## Layout
 
@@ -47,7 +47,9 @@ Package: none. Zone: tooling.
 
 ## Dependencies
 
-- No workspace or external dependencies; `tempfile` in tests.
+- No workspace or external dependencies; in tests
+  `acacia-process-supervisor`, which writes the fake browsers they run, and
+  `tempfile`.
 - Dependents: `acacia-browser-test-support`, `acacia-web-bundle-server`
   (`browser`), `acacia-dev-probe` (the `chrome-for-testing` probe) and
   `acacia-dev-check` (`just check toolchain`).

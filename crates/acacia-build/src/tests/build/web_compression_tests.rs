@@ -6,8 +6,6 @@ struct WebCompressionProject {
 
 impl WebCompressionProject {
     fn new() -> Self {
-        use std::os::unix::fs::PermissionsExt;
-
         let cli = std::env::var_os("ACACIA_TEST_CLI")
             .map(PathBuf::from)
             .expect("ACACIA_TEST_CLI must name the current acacia CLI binary");
@@ -18,12 +16,16 @@ impl WebCompressionProject {
         let dir = tempfile::tempdir().unwrap();
         let compiler_log = dir.path().join("compiler.log");
         let wrapper = dir.path().join("C compiler");
-        std::fs::write(
+        acacia_process_supervisor::write_executable(
             &wrapper,
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$ACACIA_TEST_COMPILER_LOG\"\nexec \"$ACACIA_TEST_WASM_CC\" \"$@\"\n",
+            concat!(
+                "#!/bin/sh\n",
+                "printf '%s\\n' \"$*\" >> \"$ACACIA_TEST_COMPILER_LOG\"\n",
+                "exec \"$ACACIA_TEST_WASM_CC\" \"$@\"\n",
+            )
+            .as_bytes(),
         )
         .unwrap();
-        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::create_dir(dir.path().join(".cargo")).unwrap();
         let env = std::collections::BTreeMap::from([
             ("CC_wasm32_unknown_unknown", wrapper.to_str().unwrap()),

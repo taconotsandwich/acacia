@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 use acacia_editor::package::PresetCounts;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
@@ -15,7 +13,7 @@ fn startup_failure_keeps_the_editor_session_alive_in_edit_with_one_error() {
     )
     .unwrap();
     let child = temp.path().join("failing-play-child");
-    std::fs::write(
+    acacia_process_supervisor::write_executable(
         &child,
         r#"#!/bin/sh
 id=0
@@ -28,10 +26,10 @@ while IFS= read -r request; do
     esac
     printf '{"id":%s,"response":%s}\n' "$id" "$response"
 done
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o700)).unwrap();
     let user_files = temp.path().join("user");
     let project = temp.path().to_path_buf();
     let (thread, _logs) = live_session_of(move || {

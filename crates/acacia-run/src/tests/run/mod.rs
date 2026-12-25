@@ -420,8 +420,7 @@ fn resolve_java_home_never_returns_empty_path() {
 
 /// Held by every test that starts a process, and by those that cannot run
 /// beside one. Until its `exec`, a child holds a copy of each descriptor this
-/// process has open: a script still open for writing cannot be run, and a
-/// closed listener still accepts connections.
+/// process has open, so a closed listener still accepts connections.
 #[cfg(unix)]
 pub(crate) fn lock_script_spawn_test() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -439,10 +438,8 @@ pub(crate) fn wait_until(mut condition: impl FnMut() -> bool) {
 
 #[cfg(unix)]
 pub(crate) fn write_unix_script(dir: &Path, name: &str, body: &str) -> std::path::PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(&path, format!("#!/bin/sh\n{body}\n").as_bytes()).unwrap();
     path
 }
 

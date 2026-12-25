@@ -580,7 +580,6 @@ fn linux_build_inputs_are_noops_on_macos_and_windows_in_both_modes() {
 #[cfg(unix)]
 #[test]
 fn a_matching_ffmpeg_receipt_still_requires_a_runnable_program() {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new();
     let args = ["-DACACIA_LOCAL_TOOLS=ffmpeg", "-DACACIA_LOCAL_CHECK_ONLY=ON"];
     let receipt = fixture.receipt("osx-arm64", "ffmpeg");
@@ -588,10 +587,9 @@ fn a_matching_ffmpeg_receipt_still_requires_a_runnable_program() {
     fs::create_dir_all(prefix.join("bin")).unwrap();
     fs::write(prefix.join(".acacia-local"), receipt).unwrap();
     let program = prefix.join("bin/ffmpeg");
-    fs::write(&program, "#!/bin/sh\nexit 0\n").unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(&program, "#!/bin/sh\nexit 0\n".as_bytes()).unwrap();
     assert_success(&fixture.run("osx-arm64", &args));
-    fs::write(&program, "#!/bin/sh\nexit 1\n").unwrap();
+    acacia_process_supervisor::write_executable(&program, "#!/bin/sh\nexit 1\n".as_bytes()).unwrap();
     let broken = fixture.run("osx-arm64", &args);
     assert!(!broken.status.success());
     assert!(stderr(&broken).contains("ffmpeg 1.0.0: missing or stale"));

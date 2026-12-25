@@ -1323,6 +1323,7 @@ dependencies = [
  "acacia-file-lock",
  "acacia-fs",
  "acacia-paths",
+ "acacia-process-supervisor",
  "cargo_metadata",
  "clap",
  "serde",
@@ -1526,6 +1527,7 @@ dependencies = [
 name = "acacia-chrome-for-testing"
 version = "0.1.0"
 dependencies = [
+ "acacia-process-supervisor",
  "tempfile",
 ]
 
@@ -1841,6 +1843,7 @@ dependencies = [
  "acacia-native-libs",
  "acacia-node",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-rhi",
  "acacia-scripting-build",
@@ -1860,6 +1863,7 @@ dependencies = [
  "acacia-dev-catalog",
  "acacia-dev-fixtures",
  "acacia-dev-support",
+ "acacia-process-supervisor",
  "acacia-validation",
  "clap",
  "serde",
@@ -1907,6 +1911,7 @@ dependencies = [
  "acacia-dev-catalog",
  "acacia-dev-support",
  "acacia-engine-packages",
+ "acacia-process-supervisor",
  "cargo_metadata",
  "serde_json",
  "syn 3.0.9",

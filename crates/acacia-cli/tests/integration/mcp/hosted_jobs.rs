@@ -68,8 +68,6 @@ async fn waiting_tool(tools: &Path) -> u32 {
 #[cfg(feature = "build")]
 #[tokio::test]
 async fn a_build_is_answered_at_once_and_followed_to_its_end() {
-    use std::os::unix::fs::PermissionsExt;
-
     crate::support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
     let project = project();
     let root = project.path();
@@ -79,8 +77,7 @@ async fn a_build_is_answered_at_once_and_followed_to_its_end() {
         let tool = tools.path().join(tool);
         let script = "#!/bin/sh\necho 'a tool prints'\n: > \"${0%/*}/started\"\n\
                       while [ ! -e \"${0%/*}/finish\" ]; do /bin/sleep 0.05; done\nexit 1\n";
-        fs::write(&tool, script).unwrap();
-        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+        acacia_process_supervisor::write_executable(&tool, script.as_bytes()).unwrap();
     }
     let inherited = std::env::var_os("PATH").unwrap();
     let path = std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&inherited));

@@ -144,14 +144,13 @@ fn cmake_check_names_the_missing_linux_pin_and_creates_nothing() {
 #[cfg(unix)]
 #[test]
 fn a_receipted_cmake_is_the_command_only_on_its_own_platform() {
-    use std::os::unix::fs::PermissionsExt;
     for (host, platform, executable) in BOOTSTRAPPED {
         let bootstrap = Bootstrap::pinned();
         let prefix = bootstrap.path("local/cmake/4.0.0");
         let program = prefix.join(executable);
         fs::create_dir_all(program.parent().unwrap()).unwrap();
-        fs::write(&program, "#!/bin/sh\n[ \"$1\" = --version ]\n").unwrap();
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        acacia_process_supervisor::write_executable(&program, "#!/bin/sh\n[ \"$1\" = --version ]\n".as_bytes())
+            .unwrap();
         fs::write(
             prefix.join(".acacia-local"),
             format!("cmake 4.0.0\n{platform}\nSHA256={}\n", Bootstrap::hash(platform)),

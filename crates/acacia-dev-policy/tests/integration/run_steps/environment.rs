@@ -1,15 +1,18 @@
 use super::*;
-use std::os::unix::fs::PermissionsExt;
 
 pub(super) fn install_checker(root: &Path) {
     fs::create_dir(root.join("preflight-bin")).unwrap();
     let cargo = root.join("preflight-bin/cargo");
-    fs::write(&cargo, r#"#!/bin/sh
+    acacia_process_supervisor::write_executable(
+        &cargo,
+        r#"#!/bin/sh
 jq -cn --arg executable "$RUN_STEPS_CHECKER" '{reason:"compiler-artifact",target:{name:"acacia-dev-check",kind:["bin"]},executable:$executable}'
-"#).unwrap();
-    fs::set_permissions(cargo, fs::Permissions::from_mode(0o755)).unwrap();
+"#
+        .as_bytes(),
+    )
+    .unwrap();
     let checker = root.join("checker");
-    fs::write(
+    acacia_process_supervisor::write_executable(
         &checker,
         r#"#!/bin/sh
 for need in "$@"; do
@@ -19,10 +22,10 @@ for need in "$@"; do
     fi
 done
 printf '[]\n'
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    fs::set_permissions(checker, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 fn catalog() -> Catalog {

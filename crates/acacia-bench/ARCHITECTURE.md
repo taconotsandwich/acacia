@@ -109,7 +109,8 @@ one target.
 - `acacia-dev-support`, `acacia-paths` (the project's `builds` and
   `caches` folder names managed discovery skips); with `cli`, `acacia-engine-packages`, `acacia-fs`,
   `acacia-file-lock`, `sha2`, `clap` and `syn`. `cargo_metadata`, `serde`,
-  `thiserror`, `toml`.
+  `thiserror`, `toml`. In tests, `acacia-process-supervisor`
+  (`write_executable` for the programs they run).
 - Dependents: `acacia-dev-catalog` (registry only, without `cli`).
 
 ## Features

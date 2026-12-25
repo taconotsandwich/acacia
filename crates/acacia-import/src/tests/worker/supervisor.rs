@@ -233,19 +233,19 @@ fn max_workers_two_allows_a_second_request_while_one_worker_is_busy() {
 #[cfg(unix)]
 #[test]
 fn startup_timeout_kills_the_silent_process_tree() {
-    use std::os::unix::fs::PermissionsExt;
-
     let project = tempfile::tempdir().unwrap();
     let executable = project.path().join("silent-worker");
     let pids_path = PathBuf::from(format!("{}.pids", executable.to_string_lossy()));
-    std::fs::write(
+    acacia_process_supervisor::write_executable(
         &executable,
-        b"#!/bin/sh\npids=\"${0}.pids\"\ntemporary=\"${pids}.tmp\"\nsleep 30 &\nchild=$!\nprintf '%s %s\\n' \"$$\" \"$child\" > \"$temporary\"\nmv \"$temporary\" \"$pids\"\nwait \"$child\"\n",
+        concat!(
+            "#!/bin/sh\npids=\"${0}.pids\"\ntemporary=\"${pids}.tmp\"\nsleep 30 &\nchild=$!\n",
+            "printf '%s %s\\n' \"$$\" \"$child\" > \"$temporary\"\n",
+            "mv \"$temporary\" \"$pids\"\nwait \"$child\"\n",
+        )
+        .as_bytes(),
     )
     .unwrap();
-    let mut permissions = executable.metadata().unwrap().permissions();
-    permissions.set_mode(0o755);
-    std::fs::set_permissions(&executable, permissions).unwrap();
     let initialization = acacia_import_protocol::WorkerInitialization::new(
         ENGINE_IDENTITY,
         ImportTarget::default(),

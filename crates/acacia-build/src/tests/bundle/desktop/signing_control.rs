@@ -1,9 +1,8 @@
 use super::*;
 use crate::bundle_test_paths::{bundle_paths, linked_paths, project_manifest, write_linked_executable};
 use crate::platform::TargetPlatform;
-use acacia_process_supervisor::ProcessRunErrorKind;
+use acacia_process_supervisor::{ProcessRunErrorKind, write_executable};
 use std::{
-    os::unix::fs::PermissionsExt,
     process::Command,
     time::{Duration, Instant},
 };
@@ -84,15 +83,15 @@ fn signing_control_child() {
     std::fs::create_dir(&tools).unwrap();
     let binary = tools.join(&tool);
     let running = directory.join("tool-running");
-    std::fs::write(
+    write_executable(
         &binary,
         format!(
             "#!/bin/sh\nprintf 'tool entered'\nsleep 30 &\n: > '{}'\nwait\n",
             running.display()
-        ),
+        )
+        .as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
     let previous = output.join("TestGame.app/previous.txt");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last good bundle").unwrap();

@@ -20,7 +20,6 @@ fn kani_invocation_computes_positive_group_timeout() {
     use acacia_dev_support::dev_tools::PINS;
     use acacia_dev_support::kani_setup::CBMC_VERSION;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
 
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
@@ -70,8 +69,7 @@ fn kani_invocation_computes_positive_group_timeout() {
         version = version,
         CBMC_VERSION = CBMC_VERSION,
     );
-    fs::write(&cargo_bin, script).unwrap();
-    fs::set_permissions(&cargo_bin, fs::Permissions::from_mode(0o755)).unwrap();
+    acacia_process_supervisor::write_executable(&cargo_bin, script.as_bytes()).unwrap();
 
     let mut paths = vec![bin.path().to_path_buf()];
     if let Some(existing) = std::env::var_os("PATH") {

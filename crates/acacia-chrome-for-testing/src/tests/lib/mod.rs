@@ -45,18 +45,13 @@ fn a_nonexistent_path_is_misconfigured_and_named() {
     assert!(reason.contains(&path.display().to_string()), "{reason}");
 }
 
-// One test writes and spawns every fake browser, so no other test in this
-// binary forks while a file it just wrote is still open for writing.
 #[cfg(unix)]
 #[test]
 fn only_the_pinned_version_is_located() {
-    use std::{fs, os::unix::fs::PermissionsExt};
-
     let directory = tempfile::tempdir().unwrap();
     let browser = |name: &str, script: &str| {
         let path = directory.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        acacia_process_supervisor::write_executable(&path, format!("#!/bin/sh\n{script}\n").as_bytes()).unwrap();
         path
     };
     let wrong = browser("wrong", "echo 'Google Chrome for Testing 1.0.0.0'");

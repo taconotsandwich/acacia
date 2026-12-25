@@ -133,21 +133,20 @@ fn windows_bundle_cancellation_precedes_input_access() {
 #[cfg(unix)]
 #[test]
 fn windows_runtime_lookup_deadline_stops_child_processes() {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     let temp = tempfile::tempdir().unwrap();
     let gcc = temp.path().join("gcc");
     let running = temp.path().join("running");
-    std::fs::write(
+    acacia_process_supervisor::write_executable(
         &gcc,
         format!(
             "#!/bin/sh\nprintf 'tool entered\\n'\nsleep 30 &\n: > '{}'\nwait\n",
             running.display()
-        ),
+        )
+        .as_bytes(),
     )
     .unwrap();
-    std::fs::set_permissions(&gcc, std::fs::Permissions::from_mode(0o755)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(1);
     let enforced = std::sync::Mutex::new(deadline);
     let error = runtime_dll_path(&gcc, "libstdc++-6.dll", Some(deadline), &|| {

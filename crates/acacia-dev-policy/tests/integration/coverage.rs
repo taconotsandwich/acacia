@@ -1,9 +1,10 @@
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
 };
+
+use acacia_process_supervisor::write_executable;
 
 fn real_just() -> PathBuf {
     let path = std::env::var_os("PATH").expect("PATH must be set");
@@ -11,11 +12,6 @@ fn real_just() -> PathBuf {
         .map(|dir| dir.join("just"))
         .find(|candidate| candidate.is_file())
         .expect("just must be on PATH")
-}
-
-fn write_executable(path: &Path, contents: &str) {
-    fs::write(path, contents).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 struct CoverageHarness {
@@ -99,8 +95,10 @@ _coverage-report)
     exit 90
     ;;
 esac
-"#,
-        );
+"#
+            .as_bytes(),
+        )
+        .unwrap();
         write_executable(
             &bin.join("cargo"),
             r#"#!/usr/bin/env bash
@@ -117,8 +115,10 @@ case "${1-} ${2-}" in
     exit 91
     ;;
 esac
-"#,
-        );
+"#
+            .as_bytes(),
+        )
+        .unwrap();
         Self { dir }
     }
 

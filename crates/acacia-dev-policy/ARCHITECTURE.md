@@ -121,7 +121,7 @@ Package: none. Zone: dev.
 - Dev-dependencies: `acacia-dev-catalog` (`CargoInventory`,
   `FeaturePredicate` and `rows::EXCLUDED_PACKAGES` for warning gates,
   `source_modules` for the ratchet and the compile-time root test), `serde_json`,
-  `tempfile`.
+  `acacia-process-supervisor` (`write_executable` for fake tools), `tempfile`.
 - The tests run `cargo`, `just` and `bash` on the host.
 - Listed in `TOOLS`, so its normal and build closure is held to the dev
   tool set by its own `ci_tools_do_not_link_engine_crates`.

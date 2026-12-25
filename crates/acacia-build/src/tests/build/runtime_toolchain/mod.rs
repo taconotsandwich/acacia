@@ -5,7 +5,8 @@ fn linux_cross_tool_resolver_accepts_both_common_prefixes() {
     for prefix in ["x86_64-linux-gnu", "x86_64-unknown-linux-gnu"] {
         let temp = tempfile::tempdir().unwrap();
         let tool = temp.path().join(format!("{prefix}-gcc"));
-        write_executable(&tool);
+        // Resolution takes only a file with an executable mode bit.
+        acacia_process_supervisor::write_executable(&tool, std::io::empty()).unwrap();
 
         assert_eq!(find_linux_cross_tool("gcc", [temp.path().to_path_buf()]), Some(tool));
     }
@@ -91,18 +92,6 @@ fn llvm_ar_is_found_beside_the_host_target_libdir() {
         .join(format!("llvm-ar{}", std::env::consts::EXE_SUFFIX));
     std::fs::write(&llvm_ar, []).unwrap();
     assert_eq!(llvm_ar_beside_target_libdir(libdir), Some(llvm_ar));
-}
-
-/// Cross-tool resolution requires an executable mode bit, so a fixture tool
-/// has to be written as one rather than as an empty regular file.
-fn write_executable(path: &std::path::Path) {
-    std::fs::write(path, []).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
 }
 
 #[test]

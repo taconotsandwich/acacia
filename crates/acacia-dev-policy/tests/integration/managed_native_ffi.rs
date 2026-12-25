@@ -1,5 +1,7 @@
 use std::{env, fs, path::Path};
 
+use acacia_process_supervisor::write_executable;
+
 use super::line_endings::bash_command;
 
 #[test]
@@ -11,18 +13,15 @@ fn windows_managed_libraries_are_staged_with_dll_names() {
     fs::create_dir_all(&scripts).unwrap();
     fs::create_dir(&bin).unwrap();
     for name in ["managed-native-ffi", "require-produced"] {
-        fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../.config/just")
-                .join(name),
-            scripts.join(name),
-        )
-        .unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../.config/just")
+            .join(name);
+        write_executable(&scripts.join(name), fs::File::open(source).unwrap()).unwrap();
     }
     let startup = root.join("startup.sh");
     fs::write(&startup, "uname() { printf 'MINGW64_NT-10.0\\n'; }\n").unwrap();
     let cargo = bin.join("cargo");
-    fs::write(
+    write_executable(
         &cargo,
         r#"#!/usr/bin/env bash
 set -eu
@@ -50,16 +49,10 @@ printf 'native fixture' >"$artifact"
 jq --binary -nc --arg target "$target" --arg path "$artifact" \
     '{reason:"compiler-artifact",target:{name:$target,kind:["cdylib"]},profile:{test:false},filenames:[$path]}'
 printf '{"reason":"build-finished","success":true}\n'
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        for script in [&cargo, &scripts.join("require-produced")] {
-            fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-    }
     let path = env::join_paths(std::iter::once(bin).chain(env::split_paths(&env::var_os("PATH").unwrap()))).unwrap();
     let features_log = root.join("runtime-features.txt");
     for (args, output, plugin, expected_features) in [
@@ -115,16 +108,13 @@ fn managed_editor_ffi_stages_editor_library_and_clears_build_target() {
     fs::create_dir_all(&scripts).unwrap();
     fs::create_dir(&bin).unwrap();
     for name in ["managed-editor-ffi", "require-produced"] {
-        fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../.config/just")
-                .join(name),
-            scripts.join(name),
-        )
-        .unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../.config/just")
+            .join(name);
+        write_executable(&scripts.join(name), fs::File::open(source).unwrap()).unwrap();
     }
     let cargo = bin.join("cargo");
-    fs::write(
+    write_executable(
         &cargo,
         r#"#!/usr/bin/env bash
 set -eu
@@ -146,16 +136,10 @@ printf 'editor fixture' >"$artifact"
 jq --binary -nc --arg path "$artifact" \
     '{reason:"compiler-artifact",target:{name:"acacia_editor",kind:["cdylib"]},profile:{test:false},filenames:[$path]}'
 printf '{"reason":"build-finished","success":true}\n'
-"#,
+"#
+        .as_bytes(),
     )
     .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        for script in [&cargo, &scripts.join("require-produced")] {
-            fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-    }
     let path = env::join_paths(std::iter::once(bin).chain(env::split_paths(&env::var_os("PATH").unwrap()))).unwrap();
     let features_log = root.join("editor-features.txt");
     let startup = root.join("startup.sh");
