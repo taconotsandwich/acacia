@@ -271,6 +271,12 @@ pub enum ReferenceTableError {
     InvalidSchema(String),
     #[error("unknown concrete type ID {0:#018x}")]
     UnknownConcreteType(u64),
+    #[error("reference type {concrete_type_id:#018x} has the layout {next:?}, but a stored row of it has {previous:?}")]
+    ReferenceLayoutChanged {
+        concrete_type_id: u64,
+        previous: ReferenceLayoutId,
+        next: ReferenceLayoutId,
+    },
     #[error("reference type {full_name:?} ({concrete_type_id:#018x}) is not factory eligible")]
     ReferenceTypeNotFactoryEligible { concrete_type_id: u64, full_name: String },
     #[error("unknown {owner_kind:?} serialized type {owner_type_id:#018x}")]

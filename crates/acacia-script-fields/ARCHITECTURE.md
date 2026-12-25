@@ -87,7 +87,10 @@ Package: `acacia-core`. Zone: runtime.
    persistence read Rust script fields without depending on a script
    backend.
 7. `commit_staged` refuses a staged table from another owner or one based
-   on a stale revision (`ReferenceTableError`).
+   on a stale revision (`ReferenceTableError`). A reload may bring a
+   schema that differs in what the scripts it adds or removes use, and in
+   nothing else; `ScriptReferenceTable::after_reload` moves the tables to
+   it, with the types of the rows a waiting script holds.
 8. The `field_map.bin` format is strict: the `ACSF` magic and
    `FIELD_MAP_VERSION` only. The weaver, this loader and the managed reader
    change together.

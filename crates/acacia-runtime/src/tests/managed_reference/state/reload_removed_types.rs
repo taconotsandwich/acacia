@@ -18,6 +18,13 @@ const REMOVED: &str = "CHANGED_SCRIPT_REMOVED";
 /// The edit that gives [`CHANGED`] the field `Armor` in place of `Speed`.
 const OTHER_FIELDS: &str = "CHANGED_SCRIPT_FIELDS";
 
+const WRITER: &str = "ScriptTestAssembly.ReferenceWriter";
+const AURA: &str = "ScriptTestAssembly.AuraScript";
+/// The edit that takes [`AURA`] out of the assembly.
+const AURA_REMOVED: &str = "AURA_SCRIPT_REMOVED";
+/// `AuraScript.StoredStrength`: what the reference holds that it stores.
+const STORED_STRENGTH: i64 = 4;
+
 /// A game with [`LIVE`] and an enabled [`CHANGED`] on its first node and a
 /// disabled [`CHANGED`] on its second.
 fn play() -> Game {
@@ -233,4 +240,42 @@ fn a_reload_that_fails_after_a_type_went_puts_its_values_back_by_name() {
         assert_eq!(game.fields(entity, CHANGED), awoken(renamed_fields(before)));
     }
     assert!(!is_enabled(&game, disabled, CHANGED));
+}
+
+/// The reference types of [`AURA`] go from the metadata with it, while the
+/// script beside it goes on writing references of its own.
+#[test]
+fn a_script_that_waits_keeps_its_references() {
+    let _managed_play_guard = enter_managed_play_test();
+    let mut game = Game::play(|world, [node, _]| {
+        author(world, node, WRITER, "Observed", Value::Integer(0), true);
+        author(world, node, AURA, "ObservedStrength", Value::Integer(0), true);
+    });
+    let node = game.nodes[0];
+    let mut updates = 0;
+    let mut runs_on = |game: &mut Game| {
+        for _ in 0..2 {
+            game.run_frame();
+            assert_eq!(game.fields(node, WRITER)["Observed"], Value::Integer(updates));
+            updates += 1;
+        }
+    };
+    runs_on(&mut game);
+    assert_eq!(game.fields(node, AURA)["ObservedStrength"], Value::Integer(0));
+
+    build(&game, Some(AURA_REMOVED));
+    for _ in 0..2 {
+        crate::reload_managed_play(&mut game.app).expect("a script takes its reference types with it");
+        assert!(waiting(&game.app.world, node, AURA).is_some());
+        runs_on(&mut game);
+    }
+
+    build(&game, None);
+    crate::reload_managed_play(&mut game.app).expect("the script is back");
+
+    assert_eq!(
+        game.fields(node, AURA)["ObservedStrength"],
+        Value::Integer(STORED_STRENGTH)
+    );
+    runs_on(&mut game);
 }

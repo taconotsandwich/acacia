@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {
-    acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry},
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry, ScriptReferenceTable},
     acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, StatusCode},
 };
 
@@ -217,12 +217,27 @@ pub unsafe extern "C" fn acacia_script_field_map_load(path_ptr: *const u8, path_
                 return registration_error(format!("paired script reference metadata cannot be installed: {error}"));
             }
 
+            let reference_tables = match ScriptReferenceTable::after_reload(world, &fmr.reference_schema()) {
+                Ok(tables) => tables,
+                Err(error) => {
+                    abort_registration_set_in_world(world);
+                    return registration_error(format!(
+                        "paired reference metadata does not hold the references in the world: {error}"
+                    ));
+                }
+            };
+
             let status = validate_and_commit_registration_set(world, &fmr);
             if status != StatusCode::Ok {
                 return status;
             }
             world.insert_resource(reference_fields);
             world.insert_resource(fmr);
+            for (entity, table) in reference_tables {
+                *world
+                    .get_component_mut::<ScriptReferenceTable>(entity)
+                    .expect("a registration removes no reference table") = table;
+            }
 
             StatusCode::Ok
         }) {
