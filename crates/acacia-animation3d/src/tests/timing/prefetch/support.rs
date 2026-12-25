@@ -4,6 +4,7 @@ use super::*;
 use crate::clip::streaming::SegmentedClip;
 use crate::clip_source::ClipStreamingBudget;
 use crate::graph::descriptor::*;
+use acacia_animation_core::{AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId};
 use acacia_loader::MemoryProvider;
 
 /// Split the loaded clip `source` into `seconds`-long pose segments owned by

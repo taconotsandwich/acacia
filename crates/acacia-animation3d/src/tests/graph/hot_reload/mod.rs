@@ -1,8 +1,8 @@
 use super::*;
 use crate::graph::eval::InertializeRuntimeState;
 use crate::graph::node::{AnimationGraph3D, BlendEntry2D, GraphNode, StateDebugInfo};
-use crate::graph::parameter::ParameterLayout;
 use crate::inertialization::InertializationState;
+use acacia_animation_core::ParameterLayout;
 use acacia_core::AssetId;
 
 #[test]

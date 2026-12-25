@@ -1,6 +1,8 @@
 use super::*;
-use crate::graph::parameter::ParameterLayout;
-use crate::montage::{BlendParams, MontagePhase, MontageSection};
+use crate::montage::BlendParams;
+use crate::montage::MontagePhase;
+use crate::montage::MontageSection3D;
+use acacia_animation_core::ParameterLayout;
 use acacia_core::playback::PLAYBACK_RESULT_RETENTION;
 use acacia_curve::Ease;
 
@@ -13,8 +15,8 @@ fn blend(duration: f32) -> BlendParams {
     }
 }
 
-fn section(name: &str, next: Option<&str>) -> MontageSection {
-    MontageSection {
+fn section(name: &str, next: Option<&str>) -> MontageSection3D {
+    MontageSection3D {
         name: name.to_string(),
         clip: AssetId::NIL.into(),
         clip_start: 0.0,

@@ -2,11 +2,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_graph::{GraphNode, GraphValue, VariableId};
 
-use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFullBodyIKEffectorDescriptor,
-    AnimationParameterId, AnimationStateDescriptor,
-};
+use crate::graph::descriptor::AnimationBlendSpace1DEntry;
+use crate::graph::descriptor::AnimationBlendSpace2DEntry;
+use crate::graph::descriptor::AnimationFullBodyIKEffectorDescriptor;
+use crate::graph::descriptor::AnimationStateDescriptor;
 use crate::graph::node::{AnimationAxisLimit, AnimationFullBodyIKBoneSetting};
+use acacia_animation_core::AnimationParameterId;
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::values::*;
@@ -99,7 +100,7 @@ pub(super) fn states(node: &GraphNode) -> ValueResult<Vec<AnimationStateDescript
             }
             Ok(AnimationStateDescriptor {
                 name,
-                pose: crate::graph::descriptor::AnimationNodeId(0),
+                pose: acacia_animation_core::AnimationNodeId(0),
                 tags,
             })
         })

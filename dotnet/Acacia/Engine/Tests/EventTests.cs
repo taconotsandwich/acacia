@@ -584,18 +584,18 @@ public class EventTests : IDisposable
 
         Swap();
 
-        var tags = Read<Animation3D.AnimationTagEvent>();
+        var tags = Read<Animation.AnimationTagEvent>();
         Assert.Equal(2, tags.Count);
         Assert.Equal("HitBox", tags[0].TagName);
-        Assert.Equal(Animation3D.TagEventType.Enter, tags[0].EventType);
-        Assert.Equal(25.5f, Assert.IsType<Animation3D.TagPayloadValue.Float>(tags[0].Payload["damage"]).Value);
-        Assert.Equal(-3, Assert.IsType<Animation3D.TagPayloadValue.Int>(tags[0].Payload["combo"]).Value);
-        Assert.True(Assert.IsType<Animation3D.TagPayloadValue.Bool>(tags[0].Payload["crit"]).Value);
-        Assert.Equal("heavy", Assert.IsType<Animation3D.TagPayloadValue.String>(tags[0].Payload["label"]).Value);
-        var vec = Assert.IsType<Animation3D.TagPayloadValue.Vector3>(tags[0].Payload["dir"]).Value;
+        Assert.Equal(Animation.TagEventType.Enter, tags[0].EventType);
+        Assert.Equal(25.5f, Assert.IsType<Animation.TagPayloadValue.Float>(tags[0].Payload["damage"]).Value);
+        Assert.Equal(-3, Assert.IsType<Animation.TagPayloadValue.Int>(tags[0].Payload["combo"]).Value);
+        Assert.True(Assert.IsType<Animation.TagPayloadValue.Bool>(tags[0].Payload["crit"]).Value);
+        Assert.Equal("heavy", Assert.IsType<Animation.TagPayloadValue.String>(tags[0].Payload["label"]).Value);
+        var vec = Assert.IsType<Animation.TagPayloadValue.Vector3>(tags[0].Payload["dir"]).Value;
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), vec);
-        Assert.Equal(refAsset, Assert.IsType<Animation3D.TagPayloadValue.AssetRef>(tags[0].Payload["fx"]).Value);
-        Assert.Equal(Animation3D.TagEventType.Exit, tags[1].EventType);
+        Assert.Equal(refAsset, Assert.IsType<Animation.TagPayloadValue.AssetRef>(tags[0].Payload["fx"]).Value);
+        Assert.Equal(Animation.TagEventType.Exit, tags[1].EventType);
         Assert.Empty(tags[1].Payload);
 
         var anim2d = Read<Animation2D.SpriteAnimatorFinishedEvent>();

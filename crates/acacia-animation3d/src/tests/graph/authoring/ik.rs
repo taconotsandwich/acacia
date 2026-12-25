@@ -8,12 +8,14 @@ use acacia_graph::{GraphElementId, GraphValue, VariableId};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationParameterId, compile_descriptor};
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::compile_descriptor;
 use crate::graph::eval::{EvalContext, evaluate};
 use crate::graph::node::AnimationAxisLimit;
-use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::AnimationParameterId;
+use acacia_animation_core::AnimationParameters;
 
 use super::builders::*;
 use super::nodes_basic::asset;

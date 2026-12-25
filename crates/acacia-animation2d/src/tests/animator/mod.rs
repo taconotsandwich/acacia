@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::PlaybackDirection;
+use acacia_animation_core::PlaybackDirection;
 use acacia_core::AssetId;
 
 fn make_animation(

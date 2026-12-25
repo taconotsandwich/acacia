@@ -4,11 +4,15 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::clip_source::AnimationClipSource;
-use crate::graph::parameter::{
-    AnimationBool, AnimationFloat, AnimationInt, AnimationTrigger, AnimationVector3, ParameterLayout,
+use crate::graph::parameter::AnimationVector3;
+use acacia_animation_core::engine::{
+    animation_bool_named, animation_float_named, animation_int_named, animation_trigger_named,
+    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index,
+    parameter_layout_trigger_index, parameter_layout_vec3_index,
 };
-use crate::pose::BoneMask;
-use crate::sync::SyncGroupConfig;
+use acacia_animation_core::{
+    AnimationBool, AnimationFloat, AnimationInt, AnimationTrigger, BoneMask, ParameterLayout, SyncGroupConfig,
+};
 
 pub const PLAYBACK_CHANNEL_STATE_BYTES: u32 = 14;
 pub const PLAYBACK_CHANNEL_NO_TARGET: u16 = u16::MAX;
@@ -171,35 +175,27 @@ impl acacia_core::Asset for AnimationGraph3D {
 impl AnimationGraph3D {
     /// The float parameter named `name`, if the graph declares one.
     pub fn float(&self, name: &str) -> Option<AnimationFloat> {
-        self.parameter_layout
-            .float_index(name)
-            .map(|_| AnimationFloat::named(name))
+        parameter_layout_float_index(&self.parameter_layout, name).map(|_| animation_float_named(name))
     }
 
     /// The bool parameter named `name`, if the graph declares one.
     pub fn bool(&self, name: &str) -> Option<AnimationBool> {
-        self.parameter_layout
-            .bool_index(name)
-            .map(|_| AnimationBool::named(name))
+        parameter_layout_bool_index(&self.parameter_layout, name).map(|_| animation_bool_named(name))
     }
 
     /// The int parameter named `name`, if the graph declares one.
     pub fn int(&self, name: &str) -> Option<AnimationInt> {
-        self.parameter_layout.int_index(name).map(|_| AnimationInt::named(name))
+        parameter_layout_int_index(&self.parameter_layout, name).map(|_| animation_int_named(name))
     }
 
     /// The trigger parameter named `name`, if the graph declares one.
     pub fn trigger(&self, name: &str) -> Option<AnimationTrigger> {
-        self.parameter_layout
-            .trigger_index(name)
-            .map(|_| AnimationTrigger::named(name))
+        parameter_layout_trigger_index(&self.parameter_layout, name).map(|_| animation_trigger_named(name))
     }
 
     /// The three-component vector parameter named `name`, if the graph declares one.
     pub fn vector3(&self, name: &str) -> Option<AnimationVector3> {
-        self.parameter_layout
-            .vec3_index(name)
-            .map(|_| AnimationVector3::named(name))
+        parameter_layout_vec3_index(&self.parameter_layout, name).map(|_| AnimationVector3::named(name))
     }
 }
 

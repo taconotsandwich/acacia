@@ -5,7 +5,8 @@
 //! the *consumer* of the sprite asset layer — render2d pins the contributor
 //! seam itself with a stub in `render_feature::tests`.
 
-use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip, engine};
+use acacia_animation_core::PlaybackDirection;
+use acacia_animation2d::{AnimationPlugin2D, SpriteAnimationClip, engine};
 use acacia_app::App;
 use acacia_core::{AssetId, FilterMode, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;

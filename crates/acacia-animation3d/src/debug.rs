@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::graph::eval::SampledClipRange;
 use crate::graph::node::MotionMatchConfig;
-use crate::graph::parameter::AnimationParameters;
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::query::{MotionMatchResult, rank_database};
+use acacia_animation_core::AnimationParameters;
 
 /// Records a snapshot of each evaluation of the animator on the same entity.
 ///

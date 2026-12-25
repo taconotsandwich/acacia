@@ -6,6 +6,11 @@ using Acacia.Engine.Zones;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 using Acacia.Engine.Audio;
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED
+using Acacia.Engine.Animation;
+#elif ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+using Acacia.Engine.Animation;
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
 using Acacia.Engine.Animation2D;
 #endif
@@ -103,15 +108,20 @@ public static partial class Assets
             new VideoClipAsset(id, handle)
         );
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED
+        RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
+        RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
+#elif ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+        RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
+        RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
         RegisterAssetServerAsset<AnimationGraph3DAsset>("acacia.animation3d.animationgraph", static (id, _) =>
             new AnimationGraph3DAsset(id)
         );
         RegisterCatalogType<Skeleton3DAsset>("acacia.animation3d.skeleton");
-        RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
         RegisterCatalogType<MirrorMappingAsset>("acacia.animation3d.mirrormapping");
         RegisterCatalogType<MotionDatabaseAsset>("acacia.animation3d.motiondatabase");
-        RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
         RegisterCatalogType<Skin3DAsset>("acacia.animation3d.skin");
         RegisterCatalogType<RetargetMapAsset>("acacia.animation3d.retargetmap");
         RegisterAssetServerAsset<AnimationClip3DAsset>("acacia.animation3d.animationclip3d", static (id, handle) =>

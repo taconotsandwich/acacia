@@ -95,8 +95,8 @@ pub(crate) fn imported_clip_view(asset: &AssetEntry, player: &ClipPreviewPlayer)
             .map(|tag| {
                 (
                     tag.name.clone(),
-                    acacia_animation3d::engine::animation_tag_start_time(tag),
-                    acacia_animation3d::engine::animation_tag_end_time(tag),
+                    acacia_animation_core::engine::animation_tag_start_time(tag),
+                    acacia_animation_core::engine::animation_tag_end_time(tag),
                 )
             })
             .collect(),

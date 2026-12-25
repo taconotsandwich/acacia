@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use acacia_animation3d::SlotReplacement;
+use acacia_animation_core::SlotReplacement;
 use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{

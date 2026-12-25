@@ -19,9 +19,9 @@ use super::super::schema::node_kind;
 use super::form::{IKRowKind, ik_rows};
 use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::eval::{EvalContext, evaluate};
-use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::AnimationParameters;
 
 /// A long enough step that a node easing toward its target arrives in one
 /// evaluation.

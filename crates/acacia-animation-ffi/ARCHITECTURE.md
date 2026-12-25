@@ -1,0 +1,58 @@
+# acacia-animation-ffi
+
+Shared C ABI exports and package hooks for 2D and 3D animation: generational
+handle-table ownership of `AnimationCheckpoint` tokens, `RootMotionMode`
+conversions, and shared catalog asset request registration.
+
+Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports `acacia_animation_checkpoint_status`,
+  `acacia_animation_checkpoint_restore` and
+  `acacia_animation_checkpoint_release` over the generational `SyncHandleTable`
+  of `acacia_animation_core::AnimationCheckpoint` handles.
+- Exposes `checkpoints::issue_domain` so 2D and 3D animator FFI crates issue
+  checkpoint tokens bound to the calling world's `IssuedIds` resource.
+- Registers `BoneMask` and `ParameterLayout` requestable catalog keys and the
+  `before_dispatch` checkpoint schedule hook once for both animation packages.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs`, `checkpoints` | `domain_ffi_exports!` table; `OWNERS` handle table, `IssuedIds`, `install`, `issue_domain` and the three checkpoint exports |
+| `conversions`, `registration` | `RootMotionMode` <-> `FfiRootMotionMode`; `register` |
+| `ffi_types` | Includes `src/ffi_types_animation.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation_core.toml` |
+
+## Key types
+
+- `IssuedIds`: world resource tracking issued handle ids so dropping a world
+  releases all C# checkpoint pins belonging to that engine instance.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is listed in `domain_ffi_exports!`.
+2. C# holds a generational `u64` id into `OWNERS`, never a native address, so a
+   managed finalizer can call `acacia_animation_checkpoint_release` without an
+   active world pointer, and cross-world access is rejected via `IssuedIds`.
+3. `acacia-runtime` calls `register` at most once under
+   `any(feature = "acacia-animation2d", feature = "acacia-animation3d")`.
+
+## Dependencies
+
+- `acacia-animation-core`, `acacia-app`, `acacia-core`, `acacia-ecs`,
+  `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`.
+- Dependents: `acacia-runtime`, `acacia-animation3d-ffi`.
+
+## Testing
+
+- Unit tests in `src/tests/` cover checkpoint lifecycle, generational handle
+  invalidation, cross-world isolation, `RootMotionMode` round-trips and
+  requestable asset catalog types.
+- Covered by `breadth.acacia-animation-ffi`.
+
+## Entry points
+
+- `acacia_animation_checkpoint_status`, `acacia_animation_checkpoint_restore`,
+  `acacia_animation_checkpoint_release`; `register`; `checkpoints::issue_domain`.

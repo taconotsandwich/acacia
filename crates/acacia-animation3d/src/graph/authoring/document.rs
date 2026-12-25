@@ -6,7 +6,7 @@ use acacia_graph::{
 };
 use acacia_value::Value;
 
-use crate::graph::descriptor::{
+use acacia_animation_core::{
     AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind, AnimationSlotDescriptor,
     AnimationSlotId,
 };

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
+use acacia_animation_core::AnimationParameterKind;
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::descriptor::AnimationParameterKind;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
 use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::{ExitCause, LayerStatus};
@@ -75,7 +75,10 @@ impl Prepared {
         let parameter = &*self.parameter;
         let Some((entity, lookup)) =
             read_animator(context, self.task, self.target, NO_ANIMATOR, |animator: &Animator3D| {
-                match engine::parameter_layout_kind_of(engine::animator_parameter_layout(animator), parameter) {
+                match acacia_animation_core::engine::parameter_layout_kind_of(
+                    engine::animator_parameter_layout(animator),
+                    parameter,
+                ) {
                     Some(kind) => Lookup::Found(kind),
                     None if server
                         .as_deref()

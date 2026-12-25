@@ -22,17 +22,12 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
         .unwrap();
     let mut clip = clip_handle.get().unwrap().as_ref().clone();
     clip.tags = vec![
-        AnimationTag {
-            name: "plain".into(),
-            start_time: 0.1,
-            end_time: 0.1,
-            payload: TagPayload::None,
-        },
-        AnimationTag {
-            name: "rich".into(),
-            start_time: 0.1,
-            end_time: 0.1,
-            payload: TagPayload::Map(HashMap::from([
+        acacia_animation_core::engine::animation_tag_new("plain".into(), 0.1, 0.1, TagPayload::None),
+        acacia_animation_core::engine::animation_tag_new(
+            "rich".into(),
+            0.1,
+            0.1,
+            TagPayload::Map(HashMap::from([
                 ("a_float".into(), Value::Float(1.5)),
                 ("b_int".into(), Value::Int(-7)),
                 ("c_bool".into(), Value::Bool(true)),
@@ -40,13 +35,13 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
                 ("e_vec3".into(), Value::Vec3(Vec3::new(1.0, 2.0, 3.0))),
                 ("f_asset".into(), Value::Asset(asset_id)),
             ])),
-        },
-        AnimationTag {
-            name: "unsupported".into(),
-            start_time: 0.1,
-            end_time: 0.1,
-            payload: TagPayload::Map(HashMap::from([("v2".into(), Value::Vec2(Vec2::new(1.0, 2.0)))])),
-        },
+        ),
+        acacia_animation_core::engine::animation_tag_new(
+            "unsupported".into(),
+            0.1,
+            0.1,
+            TagPayload::Map(HashMap::from([("v2".into(), Value::Vec2(Vec2::new(1.0, 2.0)))])),
+        ),
     ];
     assert!(acacia_loader::engine::handle_reload_with(&clip_handle, clip));
 
@@ -126,12 +121,12 @@ fn asset_tag_payload_rolls_back_when_arena_exhausted_before_uuid_bytes() {
         .get_handle::<AnimationClip3D>(ids.clip)
         .unwrap();
     let mut clip = clip_handle.get().unwrap().as_ref().clone();
-    clip.tags = vec![AnimationTag {
-        name: "a".into(),
-        start_time: 0.1,
-        end_time: 0.9,
-        payload: TagPayload::Map(HashMap::from([("k".into(), Value::Asset(asset_id))])),
-    }];
+    clip.tags = vec![acacia_animation_core::engine::animation_tag_new(
+        "a".into(),
+        0.1,
+        0.9,
+        TagPayload::Map(HashMap::from([("k".into(), Value::Asset(asset_id))])),
+    )];
     assert!(acacia_loader::engine::handle_reload_with(&clip_handle, clip));
 
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);

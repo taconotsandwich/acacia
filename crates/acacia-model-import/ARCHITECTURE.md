@@ -87,8 +87,8 @@ node file takes the primary asset id; the rest are sub-assets.
 
 - `acacia-core`, `acacia-asset` and `acacia-binary` (authoring),
   `acacia-node`, `acacia-curve`; `acacia-mesh` and `acacia-xatlas` with
-  `mesh`, `acacia-animation3d` with `animation`, `acacia-light3d` with
-  `lights`.
+  `mesh`, `acacia-animation-core` and `acacia-animation3d` with
+  `animation`, `acacia-light3d` with `lights`.
 - Dependents: `acacia-gltf`, `acacia-fbx`, `acacia-obj`, `acacia-ufbx`,
   `acacia-import-core` (`model-textures`), `acacia-import-cli`,
   `acacia-rendering-import`; `acacia-material` in its tests.

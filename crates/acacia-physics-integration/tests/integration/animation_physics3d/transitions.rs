@@ -1,6 +1,6 @@
 use super::*;
-use acacia_animation3d::ragdoll::RagdollPhase;
-use acacia_animation3d::root_motion::{RootMotionDelta, RootMotionMode};
+use acacia_animation_core::{RagdollPhase, RootMotionMode};
+use acacia_animation3d::root_motion::RootMotionDelta;
 use acacia_ecs::{Phase, ScheduleNodeKey};
 
 fn bone_world(app: &App, controller: Entity) -> Mat4 {

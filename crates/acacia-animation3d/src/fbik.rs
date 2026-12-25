@@ -6,9 +6,9 @@
 use glam::{Mat4, Quat, Vec3};
 
 use crate::graph::node::{AnimationAxisLimit, FullBodyIKConfig, FullBodyIKRootBehavior};
-use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::AnimationParameters;
 
 // ---------------------------------------------------------------------------
 // Public solver entry point

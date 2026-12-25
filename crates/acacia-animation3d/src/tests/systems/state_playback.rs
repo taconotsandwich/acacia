@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::graph::descriptor::*;
-use crate::graph::eval::{AnimationRestart, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget};
+use acacia_animation_core::{AnimationRestart, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_curve::Ease;
 

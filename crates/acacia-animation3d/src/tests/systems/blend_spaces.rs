@@ -10,7 +10,7 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
     let server = server_with_clips(&[(slow_id, slow), (mid_id, mid), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -46,7 +46,7 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("speed"), 1.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 1.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -90,8 +90,8 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -123,8 +123,8 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -163,8 +163,8 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_holds_cursor_and_uses
     let server = server_with_clips(&[(loaded_id, loaded)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -196,8 +196,8 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_holds_cursor_and_uses
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -236,8 +236,8 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -269,8 +269,8 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 1.0));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 1.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -312,8 +312,8 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     let server = server_with_clips(&[(a_id, a), (b_id, b), (c_id, c)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -350,8 +350,8 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 0.0));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -383,8 +383,8 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -416,8 +416,8 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 10_000.0));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 10_000.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -452,7 +452,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_holds_cursor_and_uses
     let server = server_with_clips(&[(loaded_id, loaded)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -483,7 +483,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_holds_cursor_and_uses
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -522,7 +522,7 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
     let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -556,7 +556,7 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),

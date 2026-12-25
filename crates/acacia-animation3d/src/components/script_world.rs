@@ -22,13 +22,18 @@ use acacia_script_host::registry::records::{
 };
 use glam::{Quat, Vec3};
 
-use super::{Animator3D, GraphInstanceError, SkeletonRef};
+use super::{Animator3D, SkeletonRef};
 use crate::engine;
 use crate::graph::node::AnimationGraph3D;
-use crate::montage::{Montage3D, MontageSectionError, SlotReplacement};
+use crate::montage::Montage3D;
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::{BoneIndex, Skeleton3D};
-use crate::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
+use crate::skeleton::Skeleton3D;
+use acacia_animation_core::{
+    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, BoneIndex, GraphInstanceError,
+    MontageSectionError, SlotReplacement,
+};
+#[cfg(feature = "physics")]
+use acacia_animation_core::{RagdollState, RagdollTransitionError};
 
 impl CallAccess for Animator3D {
     const READ: &'static [LayoutClaim] = &[
@@ -91,7 +96,11 @@ impl Animator3D {
         let checkpoints = ctx
             .resource::<AnimationCheckpoints>()
             .ok_or(AnimationCheckpointError::NoCheckpointStore)?;
-        Ok(engine::checkpoints::request(&checkpoints, entity))
+        Ok(acacia_animation_core::engine::checkpoints::request_domain(
+            &checkpoints,
+            entity,
+            engine::checkpoints::CHECKPOINT_DOMAIN_3D,
+        ))
     }
 
     /// How far root motion moved `entity` this frame: zero when the node has
@@ -187,7 +196,7 @@ impl Animator3D {
 impl Animator3D {
     /// Where the ragdoll of `entity` is between animation and simulation, or
     /// `None` when the node has no `RagdollMapping`.
-    pub fn get_ragdoll_state(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<crate::ragdoll::RagdollState> {
+    pub fn get_ragdoll_state(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<RagdollState> {
         engine::ragdoll::state(
             ctx.get_on::<crate::ragdoll::RagdollMapping>(entity).as_deref(),
             ctx.get_on::<crate::ragdoll::RagdollControl>(entity).as_deref(),
@@ -200,7 +209,7 @@ impl Animator3D {
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
         blend_seconds: f32,
-    ) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+    ) -> Result<(), RagdollTransitionError> {
         transition_ragdoll(ctx, entity, true, blend_seconds)
     }
 
@@ -210,7 +219,7 @@ impl Animator3D {
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
         blend_seconds: f32,
-    ) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+    ) -> Result<(), RagdollTransitionError> {
         transition_ragdoll(ctx, entity, false, blend_seconds)
     }
 }
@@ -233,7 +242,7 @@ fn transition_ragdoll(
     entity: Entity,
     simulate: bool,
     seconds: f32,
-) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+) -> Result<(), acacia_animation_core::RagdollTransitionError> {
     use crate::ragdoll::{RagdollControl, RagdollMapping};
     let seconds = engine::ragdoll::check_transition(
         ctx.get_on::<Animator3D>(entity).as_deref(),

@@ -51,6 +51,11 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-collections" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS"),
         "acacia-window" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"),
         "acacia-http-server" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"),
+        "internal-animation" => Some(concat!(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED",
+            " || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D",
+            " || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D",
+        )),
         "internal-physics" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
         ),

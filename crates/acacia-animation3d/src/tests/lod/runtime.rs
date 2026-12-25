@@ -10,15 +10,17 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::AnimationClip3D;
+use crate::clip::BoneTrack;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment3D};
 use crate::graph::node::{AnimationGraph3D, GraphNode};
-use crate::graph::parameter::ParameterLayout;
-#[cfg(feature = "runtime-render")]
-use crate::lod_mode::AnimationLodMode;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton3D, SkeletonLod};
 use crate::skinning::SkinningData;
+#[cfg(feature = "runtime-render")]
+use acacia_animation_core::AnimationLodMode;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::ParameterLayout;
 
 #[path = "constraints.rs"]
 mod constraints;

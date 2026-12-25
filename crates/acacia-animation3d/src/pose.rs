@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use acacia_animation_core::BoneMask;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use crate::skeleton::{BoneTransform, Skeleton3D};
@@ -36,20 +37,8 @@ impl PoseBuffer {
 }
 
 // ---------------------------------------------------------------------------
-// BoneMask
+// BoneMaskLoader
 // ---------------------------------------------------------------------------
-
-/// Per-bone weight mask controlling blend influence.
-/// 0.0 = no influence, 1.0 = full influence.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct BoneMask {
-    pub(crate) weights: Vec<f32>,
-}
-
-impl acacia_core::Resource for BoneMask {}
-impl acacia_core::Asset for BoneMask {
-    const TYPE_NAME: &'static str = "acacia.animation3d.bonemask";
-}
 
 pub struct BoneMaskLoader;
 
@@ -62,27 +51,6 @@ impl AssetLoader for BoneMaskLoader {
 
     fn extensions(&self) -> &[&str] {
         &["acaciadata"]
-    }
-}
-
-impl BoneMask {
-    /// Creates a bone mask with all weights set to 1.0 (full influence).
-    pub fn new(bone_count: u16) -> Self {
-        Self {
-            weights: vec![1.0; bone_count as usize],
-        }
-    }
-
-    /// Per-bone weights in bone index order.
-    pub fn weights(&self) -> &[f32] {
-        &self.weights
-    }
-
-    /// Creates a bone mask with all weights set to 0.0 (no influence).
-    pub(crate) fn new_empty(bone_count: u16) -> Self {
-        Self {
-            weights: vec![0.0; bone_count as usize],
-        }
     }
 }
 

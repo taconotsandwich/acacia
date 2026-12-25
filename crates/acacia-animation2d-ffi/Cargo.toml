@@ -19,6 +19,7 @@ uuid.workspace = true
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }
 
 [dev-dependencies]
+acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"] }
 toml.workspace = true

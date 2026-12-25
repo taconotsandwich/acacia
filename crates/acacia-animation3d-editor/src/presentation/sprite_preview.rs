@@ -12,7 +12,8 @@
 
 use std::cell::{Ref, RefCell};
 
-use acacia_animation2d::clip::{PlaybackDirection, SpriteAnimationClip};
+use acacia_animation_core::PlaybackDirection;
+use acacia_animation2d::clip::SpriteAnimationClip;
 use acacia_animation2d::inspection::SpriteAnimationPreview;
 use acacia_animation2d::{SpritePlayOptions, SpriteReplacement};
 use acacia_core::AssetId;

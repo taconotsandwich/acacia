@@ -1,6 +1,8 @@
 use super::*;
-use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::BoneTrack;
+use crate::clip::RootMotionTrack;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::LoopMode;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;

@@ -56,3 +56,54 @@ fn package_ffi_links_register_each_domain_once_under_its_package() {
         "{source}"
     );
 }
+
+#[test]
+fn shared_ffi_crate_emits_one_register_call_under_union_guard() {
+    let source = package_ffi_links::package_ffi_links_source();
+    assert_eq!(
+        source.matches("acacia_animation_ffi::register();").count(),
+        1,
+        "shared animation FFI crate must register once:\n{source}"
+    );
+    assert_eq!(
+        source
+            .matches(
+                "    #[cfg(any(feature = \"acacia-animation2d\", feature = \"acacia-animation3d\"))]\n    \
+                 acacia_animation_ffi::register();\n"
+            )
+            .count(),
+        1,
+        "shared animation FFI crate must carry the union feature guard:\n{source}"
+    );
+
+    let base = package_spec("acacia-animation2d").expect("acacia-animation2d spec");
+    let specs = [
+        EnginePackageSpec {
+            id: "acacia-alpha",
+            crates: &["acacia-shared-ffi", "acacia-alpha-ffi"],
+            runtime_features: &["acacia-alpha"],
+            server_runtime_features: &[],
+            ..*base
+        },
+        EnginePackageSpec {
+            id: "acacia-beta",
+            crates: &["acacia-shared-ffi", "acacia-beta-ffi"],
+            runtime_features: &["acacia-beta"],
+            server_runtime_features: &["internal-server-beta"],
+            ..*base
+        },
+    ];
+    let rendered = package_ffi_links::package_ffi_links_for(&specs);
+    assert_eq!(
+        rendered.matches("acacia_shared_ffi::register();").count(),
+        1,
+        "shared FFI crate must not duplicate register calls:\n{rendered}"
+    );
+    assert!(
+        rendered.contains(
+            "    #[cfg(any(feature = \"acacia-alpha\", feature = \"acacia-beta\", \
+             feature = \"internal-server-beta\"))]\n    acacia_shared_ffi::register();\n"
+        ),
+        "shared FFI crate must union all owning runtime and server features:\n{rendered}"
+    );
+}

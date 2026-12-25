@@ -7,8 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use acacia_animation_core::{FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation3d::components::PoseOutput;
-use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation3d::graph::node::{AnimationGraph3D, GraphNode};
 use acacia_animation3d::runtime_plugin::register_animation_loaders;
 use acacia_animation3d::skinning::SkinningData;
@@ -308,27 +308,27 @@ impl PoseRun {
             }));
         };
         add(
-            acacia_animation3d::engine::parameter_layout_float_names(layout),
+            acacia_animation_core::engine::parameter_layout_float_names(layout),
             "float",
             &|index| held.float(index).to_string(),
         );
         add(
-            acacia_animation3d::engine::parameter_layout_bool_names(layout),
+            acacia_animation_core::engine::parameter_layout_bool_names(layout),
             "bool",
             &|index| held.bool_val(index).to_string(),
         );
         add(
-            acacia_animation3d::engine::parameter_layout_int_names(layout),
+            acacia_animation_core::engine::parameter_layout_int_names(layout),
             "int",
             &|index| held.int(index).to_string(),
         );
         add(
-            acacia_animation3d::engine::parameter_layout_trigger_names(layout),
+            acacia_animation_core::engine::parameter_layout_trigger_names(layout),
             "trigger",
             &|index| held.trigger(index).to_string(),
         );
         add(
-            acacia_animation3d::engine::parameter_layout_vec3_names(layout),
+            acacia_animation_core::engine::parameter_layout_vec3_names(layout),
             "vec3",
             &|index| {
                 let value = held.vec3(index);

@@ -1,6 +1,7 @@
+use acacia_animation_core::AnimationParameterKind;
+use acacia_animation_core::engine::parameter_layout_kind_of;
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::descriptor::AnimationParameterKind;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::checked_write::{read_component, write_component};
@@ -246,7 +247,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
                 set_last_error("entity has no Animator3D");
                 return StatusCode::ComponentNotFound;
             };
-            if let Some(kind) = engine::parameter_layout_kind_of(engine::animator_parameter_layout(&animator), name) {
+            if let Some(kind) = parameter_layout_kind_of(engine::animator_parameter_layout(&animator), name) {
                 out.write(match kind {
                     AnimationParameterKind::Float => 0,
                     AnimationParameterKind::Bool => 1,

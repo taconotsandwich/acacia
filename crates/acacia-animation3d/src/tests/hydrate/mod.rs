@@ -1,10 +1,10 @@
 use super::*;
 use crate::clip::AnimationClip3DLoader;
 use crate::graph::descriptor::encode_clip_graph_descriptor;
-use crate::graph::parameter::ParameterLayout;
 use crate::morph::{MorphTarget, MorphTargetData};
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::Skin3D;
+use acacia_animation_core::ParameterLayout;
 use acacia_binary::{BinaryError, typed_payload};
 use acacia_core::{SkinInfluence, SkinInfluences};
 use glam::Mat4;

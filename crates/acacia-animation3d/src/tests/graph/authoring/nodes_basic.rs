@@ -3,11 +3,10 @@ use acacia_core::PortCapacity;
 use acacia_graph::GraphValue;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationNodeDescriptor, AnimationNodeId,
-    AnimationParameterId, AnimationSlotId,
-};
-use crate::pose::BoneMask;
+use crate::graph::descriptor::AnimationBlendSpace1DEntry;
+use crate::graph::descriptor::AnimationBlendSpace2DEntry;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use acacia_animation_core::{AnimationNodeId, AnimationParameterId, AnimationSlotId};
 
 use super::builders::*;
 
@@ -193,9 +192,7 @@ fn layer_blend_round_trips() {
             id: AnimationNodeId(3),
             base: AnimationNodeId(1),
             overlay: AnimationNodeId(2),
-            mask: Some(BoneMask {
-                weights: vec![0.25, 1.0],
-            }),
+            mask: Some(acacia_animation_core::engine::bone_mask_from_weights(vec![0.25, 1.0])),
             alpha_parameter: AnimationParameterId(1),
         }
     );

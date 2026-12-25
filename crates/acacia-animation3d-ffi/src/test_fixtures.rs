@@ -7,13 +7,14 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::cell::RefCell;
 
-use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip, engine as anim2d_engine};
-use acacia_animation3d::clip::LoopMode;
+use acacia_animation_core::engine::animation_tag_new;
+use acacia_animation_core::{LoopMode, ParameterLayout, PlaybackDirection, TagPayload};
+use acacia_animation2d::{AnimationPlugin2D, SpriteAnimationClip, engine as anim2d_engine};
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::engine as anim3d_engine;
 use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, TagPayload};
+use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
@@ -88,6 +89,7 @@ impl AssetLoader for FixtureClipLoader {
 pub extern "C" fn acacia_test_animation_world_install() -> u64 {
     acacia_ffi_abi::guard(|| {
         crate::register();
+        acacia_animation_ffi::register();
         acacia_animation2d_ffi::register();
         let mut app = Box::new(App::new());
         app.add_plugins(MinimalPlugins);
@@ -219,7 +221,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
         };
         let mut clip = anim3d_engine::clip_new(AssetId::NIL, seconds, 30.0);
         *anim3d_engine::clip_loop_mode_mut(&mut clip) = LoopMode::Once;
-        anim3d_engine::clip_tags_mut(&mut clip).push(anim3d_engine::animation_tag_new(
+        anim3d_engine::clip_tags_mut(&mut clip).push(animation_tag_new(
             tag.to_string(),
             0.0,
             seconds,

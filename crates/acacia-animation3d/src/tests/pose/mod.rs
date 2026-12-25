@@ -48,17 +48,6 @@ fn test_pose_buffer_from_rest_pose() {
 }
 
 #[test]
-fn test_bone_mask_defaults() {
-    let full = BoneMask::new(4);
-    assert_eq!(full.weights.len(), 4);
-    assert!(full.weights.iter().all(|&w| w == 1.0));
-
-    let empty = BoneMask::new_empty(4);
-    assert_eq!(empty.weights.len(), 4);
-    assert!(empty.weights.iter().all(|&w| w == 0.0));
-}
-
-#[test]
 fn test_pose_arena_slot_access() {
     let mut arena = PoseArena::new(3, 4);
     assert_eq!(arena.slot(0).bone_count(), 4);

@@ -1,5 +1,6 @@
 use super::*;
-use acacia_animation3d_editor::montage_authoring::{Montage3D, MontageEditorSnapshot, PlaybackStop, SlotReplacement};
+use acacia_animation_core::SlotReplacement;
+use acacia_animation3d_editor::montage_authoring::{Montage3D, MontageEditorSnapshot, PlaybackStop};
 use acacia_core::{Asset, Entity};
 use acacia_curve::Ease;
 use acacia_editor::session::EditorSession;

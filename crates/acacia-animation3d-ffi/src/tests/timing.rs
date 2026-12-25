@@ -1,5 +1,6 @@
 use super::*;
-use acacia_animation3d::{AnimationUpdateMode, Animator3D, ParameterLayout, engine};
+use acacia_animation_core::{AnimationUpdateMode, ParameterLayout};
+use acacia_animation3d::{Animator3D, engine};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

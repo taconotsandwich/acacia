@@ -1,4 +1,5 @@
-use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, SpriteAnimator, engine};
+use acacia_animation_core::PlaybackDirection;
+use acacia_animation2d::{SpriteAnimationClip, SpriteAnimator, engine};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;

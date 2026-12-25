@@ -158,6 +158,7 @@ acacia-animation2d = [
     "acacia-runtime/acacia-animation2d",
     "acacia-editor-manifest?/editor-package-acacia-animation2d",
     "acacia-editor-shaders?/acacia-animation2d",
+    "dep:acacia-animation-core",
     "dep:acacia-animation2d-editor",
     "dep:acacia-animation2d",
     "acacia-animation3d-editor?/animation2d",
@@ -310,6 +311,7 @@ acacia-physics3d = [
     "dep:acacia-physics3d",
     "acacia-physics3d/authoring",
     "dep:acacia-physics3d-rapier",
+    "acacia-animation-core?/physics",
     "acacia-animation3d?/physics",
 ]
 acacia-cloth = [
@@ -331,6 +333,7 @@ acacia-animation3d = [
     "acacia-runtime/acacia-animation3d",
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
     "acacia-editor-shaders?/acacia-animation3d",
+    "dep:acacia-animation-core",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "dep:acacia-curve",
@@ -480,6 +483,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 glam.workspace = true
 
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }

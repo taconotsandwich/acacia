@@ -1,4 +1,4 @@
-use acacia_animation3d::clip::LoopMode;
+use acacia_animation_core::LoopMode;
 use acacia_curve::CurveInterpolation;
 
 #[derive(Debug, serde::Deserialize)]

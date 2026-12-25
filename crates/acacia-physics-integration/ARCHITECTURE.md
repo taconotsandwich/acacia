@@ -47,8 +47,9 @@ None.
 
 - Unconditional (`acacia-core` package): `acacia-app`, `acacia-core`,
   `acacia-ecs`, `acacia-loader`, `acacia-node`, `glam`.
-- Optional domain crates enabled by feature: `acacia-animation3d`,
-  `acacia-audio`, `acacia-curve`, `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
+- Optional domain crates enabled by feature: `acacia-animation-core`,
+  `acacia-animation3d`, `acacia-audio`, `acacia-curve`,
+  `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
   `acacia-physics2d`, `acacia-physics2d-rapier`, `acacia-physics3d`,
   `acacia-physics3d-rapier`, `acacia-render2d`, `acacia-terrain`,
   `acacia-tilemap`, `acacia-water`.
@@ -56,8 +57,9 @@ None.
 
 ## Features
 
-- `acacia-animation3d`: enables `acacia-animation3d` (`runtime`, and
-  `authoring` so the ragdoll tests build their mappings in code).
+- `acacia-animation3d`: enables `acacia-animation-core` and
+  `acacia-animation3d` (`runtime`, and `authoring` so the ragdoll tests
+  build their mappings in code).
 - `acacia-audio`: enables `acacia-audio`; the physics features weakly
   forward their dimension and `physics-2d` or `physics-3d` to it.
 - `acacia-navigation2d`, `acacia-navigation3d`: enable `acacia-navigation`
@@ -68,8 +70,8 @@ None.
   `acacia-navigation2d`, `acacia-terrain`, and `acacia-tilemap`.
 - `acacia-physics3d`: enables `acacia-physics3d` and
   `acacia-physics3d-rapier`, weakly forwarding `physics` to
-  `acacia-animation3d`, `physics-3d` to `acacia-tilemap`, and `physics-3d`
-  to `acacia-water`.
+  `acacia-animation-core` and `acacia-animation3d`, `physics-3d` to
+  `acacia-tilemap`, and `physics-3d` to `acacia-water`.
 - `acacia-terrain2d`: enables `acacia-terrain` (`terrain2d`) and `acacia-curve`.
 - `acacia-tilemap`: enables `acacia-render2d` (`asset-data`) and
   `acacia-tilemap` (`tilemap2d`).

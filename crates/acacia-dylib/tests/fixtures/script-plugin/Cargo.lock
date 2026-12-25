@@ -42,9 +42,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-value",
+ "glam 0.34.2",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-app",
  "acacia-binary",
  "acacia-core",
@@ -67,6 +85,7 @@ name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
  "acacia-acl",
+ "acacia-animation-core",
  "acacia-api-desc",
  "acacia-app",
  "acacia-binary",

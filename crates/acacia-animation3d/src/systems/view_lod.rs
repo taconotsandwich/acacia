@@ -6,7 +6,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_render3d::{LodIndex, VisibilityBitset3D};
 
 use crate::components::Animator3D;
-use crate::lod_mode::AnimationLodMode;
+use acacia_animation_core::AnimationLodMode;
 
 use super::evaluation::AnimationControllerOutputCache;
 

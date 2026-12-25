@@ -6,8 +6,8 @@ use acacia_graph::{
     VariableId,
 };
 
-use crate::graph::descriptor::AnimationParameterId;
-use crate::pose::BoneMask;
+use acacia_animation_core::engine::bone_mask_from_weights;
+use acacia_animation_core::{AnimationParameterId, BoneMask};
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
 
@@ -128,7 +128,7 @@ fn u16_values(values: &[GraphValue], node: &GraphNode, key: &str) -> ValueResult
 
 pub(super) fn bone_mask(node: &GraphNode, key: &str) -> ValueResult<Option<BoneMask>> {
     let weights = f32_list(node, key)?;
-    Ok((!weights.is_empty()).then_some(BoneMask { weights }))
+    Ok((!weights.is_empty()).then(|| bone_mask_from_weights(weights)))
 }
 
 pub(super) fn optional_list<'a>(node: &'a GraphNode, key: &str) -> ValueResult<Option<&'a [GraphValue]>> {

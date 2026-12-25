@@ -1,6 +1,7 @@
 use super::*;
-use crate::engine::checkpoints::{capture_pending, install, request as request_capture, restore_pending};
-use crate::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
+use crate::engine::checkpoints::CHECKPOINT_DOMAIN_3D;
+use acacia_animation_core::engine::checkpoints::{capture_pending, install, request_domain, restore_pending};
+use acacia_animation_core::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 
 fn checkpoint_scene() -> (App, Entity) {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
@@ -10,7 +11,11 @@ fn checkpoint_scene() -> (App, Entity) {
 }
 
 fn request(app: &App, entity: Entity) -> AnimationCheckpoint {
-    request_capture(&app.world.resource::<AnimationCheckpoints>(), entity)
+    request_domain(
+        &app.world.resource::<AnimationCheckpoints>(),
+        entity,
+        CHECKPOINT_DOMAIN_3D,
+    )
 }
 
 fn snapshot(app: &App, entity: Entity) -> Vec<u8> {

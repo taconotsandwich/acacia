@@ -1,0 +1,60 @@
+[[types]]
+name = "AnimationUpdateMode"
+namespace = "Acacia.Engine.Animation"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "animation"
+public = true
+variants = ["Frame", "Fixed"]
+
+[[types]]
+name = "AnimationLodMode"
+namespace = "Acacia.Engine.Animation"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "animation"
+public = true
+variants = ["View", "Manual"]
+
+[[types]]
+name = "RagdollPhase"
+namespace = "Acacia.Engine.Animation"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "animation"
+public = true
+variants = ["Animated", "Entering", "Simulated", "Recovering"]
+
+[[types]]
+name = "RootMotionMode"
+namespace = "Acacia.Engine.Animation"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "animation"
+public = true
+variants = ["None", "Transform", "Physics", "Script"]
+
+[[functions]]
+name = "acacia_animation_checkpoint_status"
+package = "internal-animation"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Poll capture or restore completion; NotReady means pending."
+
+[[functions]]
+name = "acacia_animation_checkpoint_restore"
+package = "internal-animation"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Queue validated restore before the next simulation update."
+
+[[functions]]
+name = "acacia_animation_checkpoint_release"
+package = "internal-animation"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Release checkpoint pins without requiring a scripting world context."

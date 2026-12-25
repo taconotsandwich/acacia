@@ -8,9 +8,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 ## Responsibilities
 
 - Exports animator properties and parameters, state and montage
-  playback, checkpoints, bone LOD, ragdolls, clip streaming, cadence,
-  diagnostics, skeleton lookups and blend-shape weights. Holds no
-  animation logic: every export reads or writes `acacia-animation3d`.
+  playback, 3D checkpoint capture, bone LOD, ragdolls, clip streaming,
+  cadence, diagnostics, skeleton lookups and blend-shape weights. Holds
+  no animation logic: every export reads or writes `acacia-animation3d`
+  and `acacia-animation-core`.
 
 ## Layout
 
@@ -18,7 +19,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 |---|---|
 | `src/lib.rs`, `parameters`, `graph`, `lod`, `skeleton` | Speed, update mode, clock, root motion, tags; parameters; graph binding; bone LOD; bones |
 | `playback`, `state_playback`, `montage` | Play, follow, seek and stop; query and release `PlaybackHandle` results |
-| `checkpoints`, `runtime`, `ragdoll`, `blend_shapes` | Snapshots; streaming, cadence, diagnostics; ragdolls; morph weights |
+| `checkpoints`, `runtime`, `ragdoll`, `blend_shapes` | `acacia_animator3d_capture_checkpoint`; streaming, cadence, diagnostics; ragdolls; morph weights |
 | `commands`, `conversions`, `registration` | `AnimationCommand` and its `apply`; `Ffi*` conversions; `register` |
 | `ffi_types` | Includes `src/ffi_types_animation3d.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation.toml` |
 | `test_fixtures`, `benchmarks` | Managed-test fixture exports; the `AnimationDispatchWorkload` bench |
@@ -40,22 +41,20 @@ Package: `acacia-animation3d`. Zone: runtime.
    call order; a refused play still gets a handle that reads `Rejected`.
 3. A gone target reads `TargetLost` and an empty handle `Unknown`; a
    query never fails because a playback ended.
-4. Checkpoints live in the `acacia-animation3d` `AnimationCheckpoints`
-   store, which Rust scripts share, and run only in its
-   `AnimationCheckpointRestore` (early update) and
-   `AnimationCheckpointCapture` (late update) systems, installed by the
-   `before_dispatch` hook. A C# checkpoint holds an id into a static table
-   of store handles, so its finalizer releases it with no world; dropping
-   the world releases the ids it issued. Ragdolls need
+4. `acacia_animator3d_capture_checkpoint` issues handles in the shared
+   `acacia-animation-ffi` checkpoint table under `CHECKPOINT_DOMAIN_3D`,
+   backed by `acacia-animation-core`'s `AnimationCheckpoints` store and
+   `before_dispatch` schedule hook. Ragdolls need
    `AnimationUpdateMode::Fixed`.
 5. Montage play options, the root motion read and ragdoll transitions and
-   state go through the `acacia-animation3d` `engine` code
-   (`check_play_montage`, `root_motion_delta`, `engine::ragdoll`), the one
-   implementation of those checks for every script language.
+   state go through `acacia-animation3d` and `acacia-animation-core`
+   `engine` helpers, the one implementation of those checks for every
+   script language.
 
 ## Dependencies
 
-- `acacia-animation3d` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
+- `acacia-animation-core`, `acacia-animation-ffi`, `acacia-animation3d`
+  (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-app`,
   `acacia-loader`, `acacia-binary`, `acacia-value`, `acacia-curve`.
   Dependent: `acacia-runtime`.
@@ -84,5 +83,5 @@ Package: `acacia-animation3d`. Zone: runtime.
 ## Entry points
 
 - The C exports. `register` installs the command applier, component
-  probe, checkpoint hook and loaded-clip query; `acacia-runtime`
-  calls it from `crates/acacia-runtime/src/package_ffi.rs`.
+  probe and loaded-clip query; `acacia-runtime` calls it from
+  `crates/acacia-runtime/src/package_ffi.rs`.

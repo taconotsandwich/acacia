@@ -8,11 +8,13 @@ use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackOwner,
 
 use super::Animator3D;
 use crate::engine;
-use crate::graph::eval::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, ChannelCommand,
-    FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, StateSeek, StateTarget,
-};
+use crate::graph::eval::{ChannelCommand, PlayChannel, PlaybackOutcome, StateSeek};
 use crate::graph::node::GraphNode;
+use acacia_animation_core::engine::{animation_state_target, check_play_state, check_seek_state};
+use acacia_animation_core::{
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
+    PlayStateOptions, StateTarget,
+};
 
 impl Animator3D {
     /// Ask a state's channel to show it. The channel applies the request in its
@@ -27,8 +29,12 @@ impl Animator3D {
         sync: AnimationSync,
         owner: PlaybackOwner,
     ) -> Option<PlaybackHandle> {
-        let options = engine::check_play_state(fade, restart, sync, owner).ok()?;
-        Some(engine::animator_play_state(self, state.target(), options))
+        let options = check_play_state(fade, restart, sync, owner).ok()?;
+        Some(engine::animator_play_state(
+            self,
+            animation_state_target(state),
+            options,
+        ))
     }
 
     /// Move the state's clips to `normalized_time` of their duration, if it is
@@ -36,8 +42,8 @@ impl Animator3D {
     /// [`AnimationSeekEvents::Silent`], for a scrub that must not fire gameplay
     /// events. `false`, and nothing queued, when `normalized_time` is not finite.
     pub fn seek_state(&mut self, state: &AnimationState, normalized_time: f32, events: AnimationSeekEvents) -> bool {
-        engine::check_seek_state(normalized_time)
-            .map(|normalized| engine::animator_seek_state(self, state.target(), normalized, events))
+        check_seek_state(normalized_time)
+            .map(|normalized| engine::animator_seek_state(self, animation_state_target(state), normalized, events))
             .is_ok()
     }
 

@@ -3,6 +3,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use super::*;
 use crate::clip_source::ClipStreamingStats;
 use crate::graph::descriptor::*;
+use acacia_animation_core::AnimationNodeId;
 use acacia_loader::MemoryProvider;
 use std::cell::RefCell;
 use std::sync::Once;

@@ -23,13 +23,13 @@ Package: `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
-| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D`, `BoneIndex` and the skeleton's LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
+| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D` and its LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena` and `BoneMaskLoader`; lerp, additive and masked blends |
 | `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
-| `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
-| `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
-| `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
-| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`; `RagdollMapping`, authored bone, body and weight rows with a recovery root, each body's placement against the controller taken on the first prepare that finds both with a world transform, before any check or skeleton, kept row by row and in `AnimationSnapshot`, and turned into its frame in its bone's space against the rest pose once every row has one and the skeleton loads; `RagdollControl`, the runtime state `AnimationRuntimePlugin` requires beside each mapping; `RagdollState` |
-| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints`, `benchmarks`; canonical checkpoint encoding |
+| `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter` (`AnimationVector3`); `authoring` with `graph-authoring` |
+| `components` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D` |
+| `montage`, `root_motion`, `socket` | `Montage3D` and `MontageSection3D`; `RootMotionDelta`; `SocketAttachmentCache` |
+| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`; `RagdollMapping`, authored bone, body and weight rows with a recovery root, each body's placement against the controller taken on the first prepare that finds both with a world transform, before any check or skeleton, kept row by row and in `AnimationSnapshot`, and turned into its frame in its bone's space against the rest pose once every row has one and the skeleton loads; `RagdollControl`, the runtime state `AnimationRuntimePlugin` requires beside each mapping |
+| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints` (`CHECKPOINT_DOMAIN_3D` capture), `benchmarks`; snapshot identity hashing |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
 | `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping |
@@ -72,23 +72,21 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Rendering never advances an animator: `AnimationUpdateMode` picks the
-   one clock that does, and `Phase::PreRender` draws presentation history.
-2. Play requests queue on the animator and apply in its next evaluation;
-   outcomes return after it, and a follow-on starts on the update its
-   predecessor's clip ends. Handles are issued at once (`issue_playback`)
-   because script commands are deferred.
-3. A montage never replaces a slot's playback by accident: every play names
-   a `SlotReplacement` or takes the montage's authored one, and a slot
-   keeps at most `MAX_OUTGOING_MONTAGES_PER_SLOT` fading montages.
+1. Rendering never advances an animator: `AnimationUpdateMode` picks the one clock that does, and `Phase::PreRender`
+   draws presentation history.
+2. Play requests queue on the animator and apply in its next evaluation; outcomes return after it, and a follow-on
+   starts on the update its predecessor's clip ends. Handles are issued at once (`issue_playback`) because script
+   commands are deferred.
+3. A montage never replaces a slot's playback by accident: every play names a `SlotReplacement` or takes the montage's
+   authored one, and a slot keeps at most `MAX_OUTGOING_MONTAGES_PER_SLOT` fading montages.
 4. A graph reload keeps what plays where it can: `transfer_state` matches nodes by debug metadata, not state offsets; a
    playback whose channel the reloaded graph lacks is lost.
-5. Skeleton bones are parent-before-child (`Skeleton3D::validate`); skinning
-   and IK rely on it. Bone LOD compacts the evaluated skeleton, but
-   authored bone indices and masks address the full one.
+5. Skeleton bones are parent-before-child (`Skeleton3D::validate`); skinning and IK rely on it. Bone LOD compacts the
+   evaluated skeleton, but authored bone indices and masks address the full one.
 6. `TransformAnimationTarget3D` binds to the nearest ancestor controller, so each instance of a model drives its own.
-7. `AnimationGraph3DLoader` refuses a `FootPlacement` node unless the crate
-   is built with `physics`.
+7. `AnimationGraph3DLoader` refuses a `FootPlacement` node unless the crate is built with `physics`. `BoneMaskLoader`
+   lives in `src/pose.rs` and only `AnimationRuntimePlugin` registers it, so a build with `acacia-animation2d` alone
+   has no loader for `acacia_animation_core::BoneMask`.
 8. Checkpoints are canonical (`state_codec`), and restoring against
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).
 9. Inspection only reads; `AnimationPreview` runs a graph in a world of
@@ -109,10 +107,11 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl` always; `runtime` adds `acacia-ecs`,
-  `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-derive`, `acacia-reflect`, `acacia-events`,
-  `acacia-inspection`; `runtime-render` adds `acacia-gpu`, `acacia-mesh`, `acacia-render3d`; `physics` adds
-  `acacia-physics3d`; `graph-authoring` adds `acacia-graph`; `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
+- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl` always; `runtime` adds
+  `acacia-animation-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`,
+  `acacia-derive`, `acacia-reflect`, `acacia-events`, `acacia-inspection`; `runtime-render` adds `acacia-gpu`,
+  `acacia-mesh`, `acacia-render3d`; `physics` adds `acacia-physics3d` and `acacia-animation-core/physics`;
+  `graph-authoring` adds `acacia-graph`; `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation3d-ffi`, `acacia-animation3d-editor`,
   `acacia-animation3d-import`, `acacia-model-import`, `acacia-gltf`, `acacia-fbx`, `acacia-cloth`, `acacia-build`,
   `acacia-graph-import`, `acacia-graph-editor`, `acacia-timeline-editor`, `acacia-editor-manifest`.
@@ -146,5 +145,5 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
-- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`, `engine::checkpoints::install` (both script hosts).
-- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator, playback, checkpoint, bone and ragdoll types.
+- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`, `engine::checkpoints::CHECKPOINT_DOMAIN_3D`.
+- `script`: opt-in script surface re-exporting 3D animation assets, `AnimationVector3` and `Animator3D`.

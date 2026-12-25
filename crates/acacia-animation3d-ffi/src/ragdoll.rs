@@ -1,8 +1,9 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
+use acacia_animation_core::{RagdollPhase, RagdollTransitionError};
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping, RagdollPhase, RagdollTransitionError};
+use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;

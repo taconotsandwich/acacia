@@ -14,7 +14,7 @@ use crate::graph::eval::PhysicsWorld3D;
 use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::compute_model_space_bone;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::AnimationUpdateMode;
 
 use super::evaluation_cache::AnimationEvaluationCache;
 use super::physics_coupling::AnimationPhysicsCache;

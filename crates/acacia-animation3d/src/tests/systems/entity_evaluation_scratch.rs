@@ -2,7 +2,7 @@
 fn settled_static_graph_waits_for_parameter_revision() {
     let skeleton = Arc::new(make_test_skeleton(1));
     let mut layout = ParameterLayout::default();
-    layout.vec3_names.insert("target".to_string(), 0);
+    acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut layout).insert("target".to_string(), 0);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![

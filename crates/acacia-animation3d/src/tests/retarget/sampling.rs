@@ -1,5 +1,8 @@
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip3DLoader;
+use crate::clip::BoneTrack;
+use crate::clip::RootMotionTrack;
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingContext};
@@ -7,7 +10,6 @@ use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
 use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode};
 #[cfg(feature = "authoring")]
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
-use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 #[cfg(feature = "authoring")]
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 #[cfg(feature = "authoring")]
@@ -18,6 +20,8 @@ use crate::motion_matching::features::FeatureWeights;
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::skeleton::Skeleton3DLoader;
 use crate::test_assets::load;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::{AnimationParameters, ParameterLayout};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
@@ -107,8 +111,8 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     let fixture = fixture();
     let clip = fixture.clip;
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let params = AnimationParameters::new(&layout);
     let consumers = [
         GraphNode::SampleClip {

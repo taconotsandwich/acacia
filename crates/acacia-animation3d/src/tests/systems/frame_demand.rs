@@ -55,8 +55,8 @@ fn stable_animator_stops_requesting_frames() {
 fn animator_parameter_change_requests_a_frame() {
     let (mut world, mut system) = frame_demand_system();
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("weight".to_owned(), 0);
-    layout.float_defaults.push(0.0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("weight".to_owned(), 0);
+    acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut layout).push(0.0);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -72,7 +72,7 @@ fn animator_parameter_change_requests_a_frame() {
     world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .set_float(&AnimationFloat::named("weight"), 1.0);
+        .set_float(&acacia_animation_core::engine::animation_float_named("weight"), 1.0);
     system.run(&mut world);
 
     assert_eq!(

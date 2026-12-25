@@ -290,10 +290,9 @@ mod wiring {
         acacia_script_host::ui::install_ui_listener_host(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_host::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
-        // The checkpoints `Animator3D::capture_checkpoint` queues, shared with
-        // the managed host's.
-        #[cfg(feature = "acacia-animation3d")]
-        acacia_animation3d::engine::checkpoints::install(app);
+        // The checkpoints animators queue, shared with the managed host's.
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+        acacia_animation_core::engine::checkpoints::install(app);
 
         // Keep the registry alive for the process and mark wiring done.
         app.world.insert_resource(NativeScriptRegistryHandle(handle));
@@ -556,9 +555,9 @@ mod wiring {
         // against.
         #[cfg(feature = "acacia-rendering3d")]
         resources.register::<acacia_render3d::engine::MaterialBindingLayouts>();
-        // The checkpoint store `Animator3D::capture_checkpoint` queues into.
-        #[cfg(feature = "acacia-animation3d")]
-        resources.register::<acacia_animation3d::systems::AnimationCheckpoints>();
+        // The checkpoint store animators queue into.
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+        resources.register::<acacia_animation_core::AnimationCheckpoints>();
         #[cfg(feature = "acacia-physics2d")]
         {
             resources.register::<acacia_physics2d::resources::PhysicsWorlds2D>();
@@ -631,8 +630,8 @@ mod wiring {
             events.register::<acacia_tween::TweenCompleted>();
             events.register::<acacia_tween::TweenTerminated>();
         }
-        #[cfg(feature = "acacia-animation3d")]
-        events.register::<acacia_animation3d::AnimationTagEvent>();
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+        events.register::<acacia_animation_core::AnimationTagEvent>();
         #[cfg(feature = "acacia-animation2d")]
         events.register::<acacia_animation2d::SpriteAnimatorFinishedEvent>();
         #[cfg(feature = "acacia-particles2d")]

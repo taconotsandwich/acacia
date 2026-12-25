@@ -1,3 +1,4 @@
+use acacia_animation_core::SlotReplacement;
 use acacia_asset::ProjectImportStore;
 use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
@@ -6,7 +7,6 @@ use crate::montage_authoring::{
     AnimationClipSource, BlendParams, Montage3D, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
     MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase, MontagePreviewAction,
     MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult, PlaybackStop,
-    SlotReplacement,
 };
 use crate::retarget_authoring::{AnimationClip3D, Skeleton3D};
 
@@ -436,16 +436,16 @@ fn applying_imports_the_authored_settings_and_keeps_the_source_comments() {
     assert_eq!(tags[0].name, "Hit");
     assert_eq!(
         (
-            acacia_animation3d::engine::animation_tag_start_time(&tags[0]),
-            acacia_animation3d::engine::animation_tag_end_time(&tags[0]),
+            acacia_animation_core::engine::animation_tag_start_time(&tags[0]),
+            acacia_animation_core::engine::animation_tag_end_time(&tags[0]),
         ),
         (0.25, 0.5)
     );
     assert_eq!(tags[1].name, "Step");
     assert_eq!(
         (
-            acacia_animation3d::engine::animation_tag_start_time(&tags[1]),
-            acacia_animation3d::engine::animation_tag_end_time(&tags[1]),
+            acacia_animation_core::engine::animation_tag_start_time(&tags[1]),
+            acacia_animation_core::engine::animation_tag_end_time(&tags[1]),
         ),
         (0.75, 0.75)
     );

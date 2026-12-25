@@ -8,13 +8,16 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode};
+use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip3DLoader;
+use crate::clip::BoneTrack;
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::descriptor::*;
-use crate::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
 use crate::graph::node::AnimationGraph3D;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::{AnimationNodeId, FollowOnOptions, PlayStateOptions, StateTarget};
 
 use super::super::evaluation::{
     AnimationEvalOptions, AnimationEvalTargets, AnimationRuntimeInputs, evaluate_single_entity_with_runtime,

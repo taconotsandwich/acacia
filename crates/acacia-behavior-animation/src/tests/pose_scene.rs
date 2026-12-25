@@ -3,17 +3,18 @@
 
 #![allow(dead_code, reason = "the unit tests and the integration tests each use a part of it")]
 
-use acacia_animation3d::clip::LoopMode;
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
+    LoopMode, ParameterLayout, TagPayload,
+};
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDescriptor,
-    AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
-    encode_animation_graph_descriptor,
+    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationStateDescriptor, encode_animation_graph_descriptor,
 };
 use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_animation3d::montage::{BlendParams, Montage3D};
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::{AnimationClip3D, Animator3D, BoneTransform, ParameterLayout, TagPayload};
+use acacia_animation3d::{AnimationClip3D, Animator3D, BoneTransform};
 use acacia_core::playback::{PlaybackEntry, PlaybackHandle, PlaybackOwner, PlaybackResult};
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_curve::Ease;
@@ -53,7 +54,7 @@ impl Scene {
     fn pose_clip(&mut self, seconds: f32, tag: &str) -> AssetId {
         let mut clip: AnimationClip3D = acacia_animation3d::engine::clip_new(AssetId::NIL, seconds, 30.0);
         *acacia_animation3d::engine::clip_loop_mode_mut(&mut clip) = LoopMode::Once;
-        acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation3d::engine::animation_tag_new(
+        acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation_core::engine::animation_tag_new(
             tag.to_string(),
             0.0,
             seconds,

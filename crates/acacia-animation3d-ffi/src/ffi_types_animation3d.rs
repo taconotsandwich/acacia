@@ -19,46 +19,6 @@ pub struct FfiClipStreamingStats {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiAnimationUpdateMode(pub u8);
-
-impl FfiAnimationUpdateMode {
-    pub const FRAME: Self = Self(0);
-    pub const FIXED: Self = Self(1);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiAnimationLodMode(pub u8);
-
-impl FfiAnimationLodMode {
-    pub const VIEW: Self = Self(0);
-    pub const MANUAL: Self = Self(1);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiRagdollPhase(pub u8);
-
-impl FfiRagdollPhase {
-    pub const ANIMATED: Self = Self(0);
-    pub const ENTERING: Self = Self(1);
-    pub const SIMULATED: Self = Self(2);
-    pub const RECOVERING: Self = Self(3);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiRootMotionMode(pub u8);
-
-impl FfiRootMotionMode {
-    pub const NONE: Self = Self(0);
-    pub const TRANSFORM: Self = Self(1);
-    pub const PHYSICS: Self = Self(2);
-    pub const SCRIPT: Self = Self(3);
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRootMotionDelta {
     pub translation: Vec3,

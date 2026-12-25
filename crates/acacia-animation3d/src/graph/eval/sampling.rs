@@ -127,7 +127,7 @@ pub(super) fn state_clip_ended(nodes: &[GraphNode], state_blob: &[u8], ctx: &Eva
     let Some(clip) = resolve_clip_asset(ctx.asset_server, clip.clip_id) else {
         return false;
     };
-    clip.loop_mode == crate::clip::LoopMode::Once
+    clip.loop_mode == acacia_animation_core::LoopMode::Once
         && clip.duration > 0.0
         && read_f32(state_blob, *cursor_offset) >= clip.duration
 }
@@ -155,7 +155,7 @@ pub(super) fn state_clip_remaining(
     }
     let clip = resolve_clip_asset(ctx.asset_server, clip.clip_id)?;
     let speed = speed_param.map_or(1.0, |index| params.float(index));
-    (clip.loop_mode == crate::clip::LoopMode::Once && clip.duration > 0.0 && speed > 0.0)
+    (clip.loop_mode == acacia_animation_core::LoopMode::Once && clip.duration > 0.0 && speed > 0.0)
         .then(|| (clip.duration - read_f32(state_blob, *cursor_offset)) / speed)
 }
 

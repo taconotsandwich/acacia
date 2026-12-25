@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation3D;
 
@@ -21,7 +22,7 @@ internal sealed class AnimationBlendSpace2DBuilder
     public AnimationBlendSpace2DBuilder Entry(Vector2 position, AnimationClipSource clip)
     {
         EnsureNotBuilt();
-        AnimationGraph3D.RequireFinite(position, nameof(position));
+        AnimationGuards.RequireFinite(position, nameof(position));
         clip.Validate(nameof(clip));
         _entries.Add(new AnimationBlendSpace2DEntry(position, clip));
         return this;

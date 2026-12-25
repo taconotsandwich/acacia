@@ -1,12 +1,11 @@
 //! 3D animation driving and driven by 3D physics: root motion, ragdolls and
 //! the order the two plugins run in.
 
+use acacia_animation_core::{AnimationUpdateMode, ParameterLayout};
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping};
-use acacia_animation3d::{
-    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton3D, SkinningData,
-};
+use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, Skeleton3D, SkinningData};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};

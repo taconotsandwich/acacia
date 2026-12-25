@@ -146,7 +146,7 @@ fn a_follow_on_after_the_clip_ended_is_rejected() {
 fn a_channel_keeps_a_bounded_number_of_follow_ons() {
     let mut scene = Scene::new();
     let mut last = scene.play(JUMP, 0.0);
-    for _ in 0..crate::graph::eval::MAX_FOLLOW_ONS {
+    for _ in 0..acacia_animation_core::MAX_FOLLOW_ONS {
         last = scene.then(last, FALL, 0.0);
         assert_eq!(scene.result(last), PlaybackResult::Active);
     }

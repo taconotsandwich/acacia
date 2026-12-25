@@ -339,14 +339,14 @@ time = 0.5
     let tags = acacia_animation3d::engine::clip_tags(&clip);
     assert_eq!(tags.len(), 2);
     assert_eq!(tags[0].name, "swing");
-    assert_eq!(acacia_animation3d::engine::animation_tag_end_time(&tags[0]), 0.5);
+    assert_eq!(acacia_animation_core::engine::animation_tag_end_time(&tags[0]), 0.5);
     assert!(matches!(
-        acacia_animation3d::engine::animation_tag_payload(&tags[0]),
-        acacia_animation3d::TagPayload::Map(values) if values.contains_key("strength")
+        acacia_animation_core::engine::animation_tag_payload(&tags[0]),
+        TagPayload::Map(values) if values.contains_key("strength")
     ));
     assert!(matches!(
-        acacia_animation3d::engine::animation_tag_payload(&tags[1]),
-        acacia_animation3d::TagPayload::None
+        acacia_animation_core::engine::animation_tag_payload(&tags[1]),
+        TagPayload::None
     ));
     let markers = acacia_animation3d::engine::clip_sync_markers(&clip);
     assert_eq!(markers.len(), 1);

@@ -5,13 +5,13 @@ use crate::graph::node::{
     AnimationFootPlacementSettings, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
     MotionMatchConfig,
 };
-use crate::graph::parameter::AnimationParameters;
 #[cfg(feature = "physics")]
 use crate::ik;
 use crate::motion_matching::features::MotionFeatureSchema;
 use crate::motion_matching::trajectory::{Steering, entity_trajectory};
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton3D};
+use acacia_animation_core::AnimationParameters;
 
 use super::EvalContext;
 use super::state_blob::{read_f32, write_f32};

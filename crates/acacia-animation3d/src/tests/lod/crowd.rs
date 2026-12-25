@@ -26,7 +26,8 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
         let mut animator = Animator3D::from_graph_handle(graph_handle.clone());
         animator.lod_level = 1 + index % 2;
         animator.speed = 0.5 + index as f32 / 32.0;
-        animator.parameters.floats[0] = index as f32 / 32.0;
+        acacia_animation_core::engine::animation_parameters_floats_mut(&mut animator.parameters)[0] =
+            index as f32 / 32.0;
         independent.push((animator.clone(), AnimationEntityEvaluationScratch::default()));
         app.world.insert(entity, animator);
         app.world.insert(

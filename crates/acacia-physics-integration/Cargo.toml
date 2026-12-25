@@ -16,6 +16,7 @@ path = "tests/integration/main.rs"
 default = []
 # `authoring`: the ragdoll tests build their mappings in code.
 acacia-animation3d = [
+    "dep:acacia-animation-core",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "acacia-animation3d/authoring",
@@ -41,6 +42,7 @@ acacia-physics2d = [
 acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
+    "acacia-animation-core?/physics",
     "acacia-animation3d?/physics",
     "acacia-audio?/physics-3d",
     "acacia-tilemap?/physics-3d",
@@ -73,6 +75,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 glam.workspace = true
 
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }

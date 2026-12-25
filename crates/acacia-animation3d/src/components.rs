@@ -15,17 +15,18 @@ use crate::engine;
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph3D;
-use crate::graph::parameter::{
-    AnimationBool, AnimationFloat, AnimationInt, AnimationParameters, AnimationTrigger, AnimationVector3,
-    ParameterLayout,
-};
-use crate::lod_mode::AnimationLodMode;
+use crate::graph::parameter::AnimationVector3;
 use crate::montage::MontageInstance;
-use crate::root_motion::RootMotionMode;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::Skin3D;
-use crate::tags::ActiveTagTracker;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::engine::{
+    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index, parameter_layout_vec3_index,
+    remap_parameters,
+};
+use acacia_animation_core::{
+    ActiveTagTracker, AnimationBool, AnimationFloat, AnimationInt, AnimationLodMode, AnimationParameters,
+    AnimationTrigger, AnimationUpdateMode, OverriddenParameter, ParameterLayout, RootMotionMode,
+};
 
 mod parameter_overrides;
 mod playback;
@@ -33,24 +34,8 @@ mod playback;
 mod script_world;
 mod state;
 mod state_playback;
-pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter};
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
-
-/// Why a script could not bind an animation graph to a node's animator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum GraphInstanceError {
-    /// The node is dead or carries no [`Animator3D`].
-    #[error("the node has no Animator3D")]
-    MissingAnimator,
-    /// The graph reference is empty.
-    #[error("the animation graph reference is empty")]
-    EmptyGraph,
-    /// The asset table could not resolve the graph: there is no asset server,
-    /// the catalog has no such id, or it files the id under another type.
-    #[error("the animation graph could not be resolved")]
-    UnresolvedGraph,
-}
 
 // ---------------------------------------------------------------------------
 // SkeletonRef
@@ -464,7 +449,7 @@ impl Animator3D {
     /// Override a float parameter until `owner` is released; when it leaves,
     /// the value from before returns unless something newer was written.
     /// False for no owner, an unknown parameter, a value that is not finite,
-    /// or an animator already at [`MAX_PARAMETER_OVERRIDES`].
+    /// or an animator already at [`acacia_animation_core::MAX_PARAMETER_OVERRIDES`].
     pub fn set_owned_float(&mut self, owner: PlaybackOwner, parameter: &AnimationFloat, value: f32) -> bool {
         self.set_owned_parameter(owner, parameter.name(), Value::from_f32(value))
     }
@@ -488,22 +473,22 @@ impl Animator3D {
     }
 
     pub(crate) fn float_named(&self, name: &str) -> Option<f32> {
-        let index = self.parameter_layout.float_index(name)?;
+        let index = parameter_layout_float_index(&self.parameter_layout, name)?;
         Some(self.parameters.float(index))
     }
 
     pub(crate) fn bool_named(&self, name: &str) -> Option<bool> {
-        let index = self.parameter_layout.bool_index(name)?;
+        let index = parameter_layout_bool_index(&self.parameter_layout, name)?;
         Some(self.parameters.bool_val(index))
     }
 
     pub(crate) fn int_named(&self, name: &str) -> Option<i32> {
-        let index = self.parameter_layout.int_index(name)?;
+        let index = parameter_layout_int_index(&self.parameter_layout, name)?;
         Some(self.parameters.int(index))
     }
 
     pub(crate) fn vector3_named(&self, name: &str) -> Option<Vec3> {
-        let index = self.parameter_layout.vec3_index(name)?;
+        let index = parameter_layout_vec3_index(&self.parameter_layout, name)?;
         Some(self.parameters.vec3(index))
     }
 
@@ -525,56 +510,6 @@ impl Animator3D {
     pub(crate) fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
         &self.montage_instances
     }
-}
-
-fn remap_parameters(
-    old_layout: &ParameterLayout,
-    old_params: &AnimationParameters,
-    new_layout: &ParameterLayout,
-) -> AnimationParameters {
-    let mut remapped = AnimationParameters::new(new_layout);
-
-    for (name, &new_index) in &new_layout.float_names {
-        if let Some(old_index) = old_layout.float_index(name)
-            && let Some(value) = old_params.floats.get(old_index as usize)
-        {
-            remapped.floats[new_index as usize] = *value;
-        }
-    }
-
-    for (name, &new_index) in &new_layout.bool_names {
-        if let Some(old_index) = old_layout.bool_index(name)
-            && let Some(value) = old_params.bools.get(old_index as usize)
-        {
-            remapped.bools[new_index as usize] = *value;
-        }
-    }
-
-    for (name, &new_index) in &new_layout.int_names {
-        if let Some(old_index) = old_layout.int_index(name)
-            && let Some(value) = old_params.ints.get(old_index as usize)
-        {
-            remapped.ints[new_index as usize] = *value;
-        }
-    }
-
-    for (name, &new_index) in &new_layout.trigger_names {
-        if let Some(old_index) = old_layout.trigger_index(name)
-            && let Some(value) = old_params.triggers.get(old_index as usize)
-        {
-            remapped.triggers[new_index as usize] = *value;
-        }
-    }
-
-    for (name, &new_index) in &new_layout.vec3_names {
-        if let Some(old_index) = old_layout.vec3_index(name)
-            && let Some(value) = old_params.vec3s.get(old_index as usize)
-        {
-            remapped.vec3s[new_index as usize] = *value;
-        }
-    }
-
-    remapped
 }
 
 /// Whether the asset `handle` names can still arrive: it is loading, or it is

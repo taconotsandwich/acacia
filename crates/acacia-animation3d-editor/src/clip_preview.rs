@@ -5,16 +5,14 @@
 use std::fmt;
 use std::sync::Arc;
 
+use acacia_animation_core::{AnimationTag, LoopMode, TagPayload};
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClip3DLoader};
 use acacia_animation3d::clip_source::{AnimationClipSource, ClipSamplingScratch};
 use acacia_animation3d::ragdoll::decompose;
 use acacia_animation3d::skeleton::Skeleton3DLoader;
 use acacia_animation3d::skinning::compute_skinning_matrices_into;
-use acacia_animation3d::tags::TagPayload;
-use acacia_animation3d::{
-    AnimationClip3D, BoneTransform, ClipTrackStorage, ClipTracks, LoopMode, PoseBuffer, Skeleton3D,
-};
+use acacia_animation3d::{AnimationClip3D, BoneTransform, ClipTrackStorage, ClipTracks, PoseBuffer, Skeleton3D};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetError, AssetServer, Handle};
 use glam::{Mat4, Vec3};
@@ -404,16 +402,16 @@ fn load_asset<T: Asset>(
     Ok((handle, asset))
 }
 
-fn tag_fact(tag: &acacia_animation3d::AnimationTag) -> ClipTagFact {
-    let mut payload_keys = match acacia_animation3d::engine::animation_tag_payload(tag) {
+fn tag_fact(tag: &AnimationTag) -> ClipTagFact {
+    let mut payload_keys = match acacia_animation_core::engine::animation_tag_payload(tag) {
         TagPayload::None => Vec::new(),
         TagPayload::Map(values) => values.keys().cloned().collect(),
     };
     payload_keys.sort();
     ClipTagFact {
         name: tag.name.clone(),
-        start_time: acacia_animation3d::engine::animation_tag_start_time(tag),
-        end_time: acacia_animation3d::engine::animation_tag_end_time(tag),
+        start_time: acacia_animation_core::engine::animation_tag_start_time(tag),
+        end_time: acacia_animation_core::engine::animation_tag_end_time(tag),
         payload_keys,
     }
 }
@@ -505,8 +503,8 @@ pub fn clip_diagnostics(clip: &AnimationClip3D, skeleton: Option<&Skeleton3D>, t
         }
     }
     for tag in acacia_animation3d::engine::clip_tags(clip) {
-        if acacia_animation3d::engine::animation_tag_start_time(tag) < 0.0
-            || acacia_animation3d::engine::animation_tag_end_time(tag) > duration
+        if acacia_animation_core::engine::animation_tag_start_time(tag) < 0.0
+            || acacia_animation_core::engine::animation_tag_end_time(tag) > duration
         {
             found.push(format!("Tag {} runs outside the clip's {:.3} s.", tag.name, duration));
         }

@@ -5,15 +5,19 @@ use acacia_loader::{AssetLoader, LoadContext};
 use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{
-    AnimationFullBodyIKEffectorDescriptor, AnimationGraph3DLoader, AnimationIKChainNodeDescriptor,
-    AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationStateDescriptor,
-};
+use crate::graph::descriptor::AnimationFullBodyIKEffectorDescriptor;
+use crate::graph::descriptor::AnimationGraph3DLoader;
+use crate::graph::descriptor::AnimationIKChainNodeDescriptor;
+use crate::graph::descriptor::AnimationIKTwoBoneNodeDescriptor;
+use crate::graph::descriptor::AnimationLookAtNodeDescriptor;
+use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::AnimationStateDescriptor;
 use crate::graph::node::{
     AnimationAxisLimit, AnimationFootPlacementSettings, AnimationFullBodyIKBoneSetting,
     AnimationFullBodyIKSolverSettings, ChainIKSolver, FullBodyIKRootBehavior,
 };
+use acacia_animation_core::{AnimationNodeId, AnimationParameterId};
 
 use super::builders::*;
 use super::nodes_basic::{asset, play_clip};

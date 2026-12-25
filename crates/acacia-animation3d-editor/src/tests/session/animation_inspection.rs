@@ -3,8 +3,8 @@
 //! that outlived its source, or a node of a revision the document has moved on
 //! from, stops here.
 
+use acacia_animation_core::{PlayStateOptions, StateTarget};
 use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
-use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::{AnimationEntryTarget, AnimationPreviewError};
 use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult};
 use acacia_core::{Asset, AssetId};

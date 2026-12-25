@@ -1,6 +1,7 @@
 //! Sprite clips that need no sprite assets.
 
-use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip};
+use acacia_animation_core::PlaybackDirection;
+use acacia_animation2d::SpriteAnimationClip;
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};

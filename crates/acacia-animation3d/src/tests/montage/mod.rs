@@ -14,7 +14,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage3D {
     Montage3D {
         slot: "UpperBody".to_string(),
         sections: vec![
-            MontageSection {
+            MontageSection3D {
                 name: "WindUp".to_string(),
                 clip: (clip_id()).into(),
                 clip_start: 0.0,
@@ -23,7 +23,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage3D {
                 speed: 1.0,
                 tags: Vec::new(),
             },
-            MontageSection {
+            MontageSection3D {
                 name: "Strike".to_string(),
                 clip: (clip_id()).into(),
                 clip_start: 1.0,
@@ -32,7 +32,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage3D {
                 speed: 1.0,
                 tags: Vec::new(),
             },
-            MontageSection {
+            MontageSection3D {
                 name: "Recover".to_string(),
                 clip: (clip_id()).into(),
                 clip_start: 2.0,

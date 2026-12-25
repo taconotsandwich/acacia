@@ -244,6 +244,8 @@ members = [
     "crates/acacia-particles3d",
     "crates/acacia-particles2d-ffi",
     "crates/acacia-particles3d-ffi",
+    "crates/acacia-animation-core",
+    "crates/acacia-animation-ffi",
     "crates/acacia-animation3d",
     "crates/acacia-animation3d-ffi",
     "crates/acacia-cloth",

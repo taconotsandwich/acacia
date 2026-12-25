@@ -12,15 +12,23 @@ use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::AnimationClip3D;
+use crate::clip::BoneTrack;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
-use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
-use crate::graph::parameter::{AnimationBool, AnimationFloat};
-use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontagePlayOptions;
+use crate::montage::MontageSection3D;
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::SkinningData;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::SlotReplacement;
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationRestart, AnimationSlotDescriptor,
+    AnimationSlotId, FollowOnOptions, PlayStateOptions, StateTarget,
+};
 
 mod history;
 mod montages;
@@ -429,8 +437,16 @@ fn active_nodes_are_those_of_the_states_that_ran() {
 #[test]
 fn a_reading_carries_parameter_values_by_name() {
     let mut scene = scene(true);
-    assert!(scene.animator().set_float(&AnimationFloat::named("mix"), 0.75));
-    assert!(scene.animator().set_bool(&AnimationBool::named("armed"), true));
+    assert!(
+        scene
+            .animator()
+            .set_float(&acacia_animation_core::engine::animation_float_named("mix"), 0.75)
+    );
+    assert!(
+        scene
+            .animator()
+            .set_bool(&acacia_animation_core::engine::animation_bool_named("armed"), true)
+    );
     scene.animator().speed = 0.5;
     scene.tick(1);
 

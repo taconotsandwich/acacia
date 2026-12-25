@@ -5,12 +5,13 @@ use acacia_core::{AssetId, AssetState, Entity};
 use acacia_ecs::system::param::EventWriter;
 use acacia_loader::AssetServer;
 
-use crate::clip::{AnimationClip3D, LoopMode};
+use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, MontageAssetState};
 use crate::graph::eval::{ActiveMontageSample, SampledClipRange};
 use crate::montage::Montage3D;
 use crate::morph::MorphWeights;
-use crate::tags::{AnimationTagEvent, AnimationTagSample};
+use acacia_animation_core::engine::animation_tag_event_new;
+use acacia_animation_core::{AnimationTagEvent, AnimationTagSample, LoopMode, TagEventType, TagPayload};
 
 pub(super) fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAssetState {
     if montage_id == AssetId::NIL {
@@ -144,8 +145,8 @@ pub(super) fn emit_sampled_clip_tag_events(
     for (tag_name, event_type, payload) in events {
         if let Some(queue) = engine_events.as_deref_mut() {
             let phase = match event_type {
-                crate::tags::TagEventType::Enter => acacia_events::EventPhase::Start,
-                crate::tags::TagEventType::Exit => acacia_events::EventPhase::End,
+                TagEventType::Enter => acacia_events::EventPhase::Start,
+                TagEventType::Exit => acacia_events::EventPhase::End,
             };
             let mut draft = acacia_events::EventDraft::new(acacia_events::EventId::ANIMATION_TAG, phase);
             draft.source_entity = entity;
@@ -153,27 +154,18 @@ pub(super) fn emit_sampled_clip_tag_events(
             queue.push_with_arena(draft, |writer| encode_tag_payload(writer, &tag_name, &payload));
         }
         if let Some(writer) = tag_events.as_deref_mut() {
-            writer.send(AnimationTagEvent {
-                entity,
-                tag_name,
-                event_type,
-                payload,
-            });
+            writer.send(animation_tag_event_new(entity, tag_name, event_type, payload));
         }
     }
 }
 
-fn encode_tag_payload(
-    writer: &mut acacia_events::ArenaWriter<'_>,
-    tag_name: &str,
-    payload: &crate::tags::TagPayload,
-) -> bool {
+fn encode_tag_payload(writer: &mut acacia_events::ArenaWriter<'_>, tag_name: &str, payload: &TagPayload) -> bool {
     if !writer.write_str(tag_name) {
         return false;
     }
     match payload {
-        crate::tags::TagPayload::None => writer.write_u32(0),
-        crate::tags::TagPayload::Map(map) => {
+        TagPayload::None => writer.write_u32(0),
+        TagPayload::Map(map) => {
             let mut entries: Vec<_> = map.iter().collect();
             entries.sort_by(|a, b| a.0.cmp(b.0));
             let Ok(count) = u32::try_from(entries.len()) else {

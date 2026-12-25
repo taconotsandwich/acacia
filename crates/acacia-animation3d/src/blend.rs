@@ -1,8 +1,9 @@
 use glam::Quat;
 
 use crate::math::slerp_shortest;
-use crate::pose::{BoneMask, PoseBuffer};
+use crate::pose::PoseBuffer;
 use crate::skeleton::BoneTransform;
+use acacia_animation_core::BoneMask;
 
 /// Lerp a single BoneTransform: lerp translation/scale, slerp rotation.
 fn lerp_bone_transform(a: &BoneTransform, b: &BoneTransform, t: f32) -> BoneTransform {
@@ -57,16 +58,17 @@ pub fn additive_blend(base: &PoseBuffer, additive: &PoseBuffer, rest: &PoseBuffe
     }
 }
 
-/// Masked blend: `result[i] = lerp(a[i], b[i], mask.weights[i] * alpha)`.
+/// Masked blend: `result[i] = lerp(a[i], b[i], mask.weights()[i] * alpha)`.
 pub fn masked_blend(a: &PoseBuffer, b: &PoseBuffer, mask: &BoneMask, alpha: f32, out: &mut PoseBuffer) {
+    let weights = mask.weights();
     let len = a
         .transforms
         .len()
         .min(b.transforms.len())
-        .min(mask.weights.len())
+        .min(weights.len())
         .min(out.transforms.len());
-    for i in 0..len {
-        let t = (mask.weights[i] * alpha).clamp(0.0, 1.0);
+    for (i, &weight) in weights.iter().enumerate().take(len) {
+        let t = (weight * alpha).clamp(0.0, 1.0);
         out.transforms[i] = lerp_bone_transform(&a.transforms[i], &b.transforms[i], t);
     }
 }

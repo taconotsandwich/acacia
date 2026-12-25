@@ -9,7 +9,7 @@ const HANDLER: PackageRouteHandler = PackageRouteHandler {
     query: no_query,
 };
 
-use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
+use acacia_animation_core::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_core::AssetId;
 use acacia_editor_protocol::{

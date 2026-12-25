@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_animation_core::ParameterLayout;
 use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
 use acacia_animation3d::graph::node::{AnimationGraph3D, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
 use acacia_animation3d::systems::evaluation::{
     AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
 };
-use acacia_animation3d::{ParameterLayout, Skeleton3D, SkinningData};
+use acacia_animation3d::{Skeleton3D, SkinningData};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
@@ -259,11 +260,11 @@ impl MotionDatabasePlayer {
         const FACING: u16 = 1;
         let world = |[x, z]: [f32; 2]| Vec3::new(x, 0.0, z);
         let mut parameter_layout = ParameterLayout::default();
-        *acacia_animation3d::engine::parameter_layout_vec3_names_mut(&mut parameter_layout) = HashMap::from([
+        *acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut parameter_layout) = HashMap::from([
             ("desiredVelocity".to_owned(), VELOCITY),
             ("desiredFacing".to_owned(), FACING),
         ]);
-        *acacia_animation3d::engine::parameter_layout_vec3_defaults_mut(&mut parameter_layout) =
+        *acacia_animation_core::engine::parameter_layout_vec3_defaults_mut(&mut parameter_layout) =
             vec![world(settings.desired_velocity), world(settings.desired_facing)];
         acacia_animation3d::engine::graph_new(
             self.skeleton_id,

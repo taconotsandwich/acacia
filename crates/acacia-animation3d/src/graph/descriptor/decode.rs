@@ -4,7 +4,8 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::graph::node::*;
-use crate::pose::BoneMask;
+use acacia_animation_core::BoneMask;
+use acacia_animation_core::engine::bone_mask_from_weights;
 
 use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry,
@@ -442,7 +443,7 @@ fn read_bone_mask(reader: &mut GraphReader<'_>) -> Result<Option<BoneMask>, Anim
     for _ in 0..count {
         weights.push(reader.read_f32()?);
     }
-    Ok(Some(BoneMask { weights }))
+    Ok(Some(bone_mask_from_weights(weights)))
 }
 
 fn read_vec3(reader: &mut GraphReader<'_>) -> Result<Vec3, AnimationGraphDecodeError> {

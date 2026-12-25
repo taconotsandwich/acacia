@@ -6,8 +6,8 @@ license = "MIT"
 publish = false
 
 [features]
-animation2d = ["dep:acacia-animation2d"]
-animation3d = ["dep:acacia-animation3d", "dep:acacia-curve", "dep:acacia-value", "dep:glam"]
+animation2d = ["dep:acacia-animation-core", "dep:acacia-animation2d"]
+animation3d = ["dep:acacia-animation-core", "dep:acacia-animation3d", "dep:acacia-curve", "dep:acacia-value", "dep:glam"]
 graph-authoring = ["acacia-behavior/graph-authoring"]
 
 [dependencies]
@@ -17,6 +17,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 tracing.workspace = true
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"], optional = true }

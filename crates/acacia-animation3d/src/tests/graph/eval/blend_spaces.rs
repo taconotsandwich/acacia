@@ -2,10 +2,10 @@
 
 use super::playback_channel::{clip_server, ramp};
 use super::*;
-use crate::clip::LoopMode;
 use crate::clip_source::ClipSamplingContext;
 use crate::graph::node::{BlendEntry1D, BlendEntry2D};
-use crate::sync::SyncGroupConfig;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::SyncGroupConfig;
 use acacia_loader::AssetServer;
 
 /// A looping one-second clip that holds its bone at `height` on Y.
@@ -22,7 +22,8 @@ fn height(server: &AssetServer, node: GraphNode, values: &[f32]) -> f32 {
     ctx.sampling = ClipSamplingContext::new(AssetId::NIL, Default::default());
     let mut layout = ParameterLayout::default();
     for index in 0..values.len() {
-        layout.float_names.insert(format!("p{index}"), index as u16);
+        acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout)
+            .insert(format!("p{index}"), index as u16);
     }
     let mut params = AnimationParameters::new(&layout);
     for (index, value) in values.iter().enumerate() {

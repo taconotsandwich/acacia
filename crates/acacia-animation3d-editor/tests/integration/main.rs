@@ -1,9 +1,8 @@
 extern crate acacia_animation3d_editor;
 
+use acacia_animation_core::AnimationNodeId;
 use acacia_animation3d::AnimationRuntimePlugin;
-use acacia_animation3d::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
-};
+use acacia_animation3d::graph::descriptor::{AnimationGraphDescriptor, AnimationNodeDescriptor, compile_descriptor};
 use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;

@@ -2,9 +2,15 @@
 //! enters it.
 
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode};
+use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip3DLoader;
+use crate::clip::BoneTrack;
 use crate::graph::descriptor::*;
-use crate::graph::eval::{ChannelCommand, FollowOnOptions, PlayStateOptions};
+use crate::graph::eval::ChannelCommand;
+use acacia_animation_core::LoopMode;
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, FollowOnOptions, PlayStateOptions,
+};
 use acacia_core::playback::PlaybackHandle;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
@@ -294,8 +300,8 @@ fn state_clip_remaining_returns_none_when_speed_is_zero() {
     ctx.asset_server = Some(&server);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
-    layout.float_defaults.push(0.0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut layout).push(0.0);
     let mut params = AnimationParameters::new(&layout);
 
     let nodes = [GraphNode::SampleClip {

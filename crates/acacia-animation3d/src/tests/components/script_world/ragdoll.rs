@@ -3,8 +3,10 @@ use acacia_script_host::test_harness::ScriptHarness;
 
 use super::animator;
 use crate::components::Animator3D;
-use crate::ragdoll::{RagdollControl, RagdollMapping, RagdollPhase, RagdollState, RagdollTransitionError};
-use crate::update_mode::AnimationUpdateMode;
+use crate::ragdoll::RagdollControl;
+use crate::ragdoll::RagdollMapping;
+use acacia_animation_core::AnimationUpdateMode;
+use acacia_animation_core::{RagdollPhase, RagdollState, RagdollTransitionError};
 
 fn fixed_animator() -> Animator3D {
     let mut animator = animator();

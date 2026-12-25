@@ -2,8 +2,8 @@
 //! checks before it starts, and the state a script reads back.
 
 use crate::components::Animator3D;
-use crate::ragdoll::{RagdollControl, RagdollMapping, RagdollState, RagdollTransitionError};
-use crate::update_mode::AnimationUpdateMode;
+use crate::ragdoll::{RagdollControl, RagdollMapping};
+use acacia_animation_core::{AnimationUpdateMode, RagdollState, RagdollTransitionError};
 
 /// The animator a ragdoll request runs on: present, and ticking on the fixed
 /// clock when `require_fixed` asks for it. A request deferred to later needs

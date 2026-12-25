@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton3D};
-use crate::sync::SyncMarker;
-use crate::tags::AnimationTag;
+use acacia_animation_core::{AnimationTag, LoopMode, SyncMarker};
 use acacia_curve::Curve;
 
 use acacia_core::AssetId;
@@ -28,44 +27,6 @@ pub use tracks::ClipTracks;
 pub const ANIMATION_CLIP_SCHEMA: &str = "acacia.animation_clip_3d";
 
 const CLIP_VERSION: u16 = 0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum LoopMode {
-    Once,
-    Loop,
-    PingPong,
-}
-
-impl LoopMode {
-    /// Maps a raw time to a time inside a clip of `duration`.
-    ///
-    /// - **Once**: clamps to `[0, duration]`.
-    /// - **Loop**: wraps with modulo (handles negative times).
-    /// - **PingPong**: ping-pongs between `0` and `duration`.
-    pub fn wrap(self, time: f32, duration: f32) -> f32 {
-        if duration <= 0.0 {
-            return 0.0;
-        }
-
-        match self {
-            Self::Once => time.clamp(0.0, duration),
-            Self::Loop => {
-                let t = time % duration;
-                // Rust's `%` preserves sign, so fix negative results.
-                if t < 0.0 { t + duration } else { t }
-            }
-            Self::PingPong => {
-                // Map time into [0, 2*duration) cycle, then reflect the second half.
-                let cycle = 2.0 * duration;
-                let mut t = time % cycle;
-                if t < 0.0 {
-                    t += cycle;
-                }
-                if t <= duration { t } else { cycle - t }
-            }
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AdditiveReference {

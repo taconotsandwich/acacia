@@ -1,8 +1,13 @@
 use super::*;
-use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, encode_animation_graph_descriptor,
-};
-use crate::montage::{BlendParams, Montage3D, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::encode_animation_graph_descriptor;
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontagePlayOptions;
+use crate::montage::MontageSection3D;
+use acacia_animation_core::AnimationNodeId;
+use acacia_animation_core::SlotReplacement;
 use acacia_core::playback::PlaybackResult;
 use acacia_curve::Ease;
 use acacia_ecs::hierarchy::Parent;
@@ -338,7 +343,7 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
     };
     let montage = Montage3D {
         slot: "upper".into(),
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "only".into(),
             clip: ids.clip.into(),
             clip_start: 0.0,

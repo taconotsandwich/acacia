@@ -4,7 +4,8 @@ use acacia_core::PortCapacity;
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphValue, VariableId};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{AnimationParameterKind, DescriptorCompileError};
+use crate::graph::descriptor::DescriptorCompileError;
+use acacia_animation_core::AnimationParameterKind;
 
 use super::super::compiler::descriptor_failure;
 use super::super::lower::lower;

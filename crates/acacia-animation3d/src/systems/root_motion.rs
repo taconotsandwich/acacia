@@ -12,8 +12,9 @@ use acacia_ecs::{Deactivated, IncludeInactive};
 #[cfg(feature = "runtime-render")]
 use crate::components::Animator3D;
 use crate::components::SocketAttachment3D;
-use crate::root_motion::{RootMotionDelta, RootMotionMode};
-use crate::update_mode::AnimationUpdateMode;
+use crate::root_motion::RootMotionDelta;
+use acacia_animation_core::AnimationUpdateMode;
+use acacia_animation_core::RootMotionMode;
 
 use super::evaluation::{RootMotionApplyItem, TransformPropagateItem, TransformSnapshot, clear_root_motion};
 use super::socket_attachments::entity_global_transform_from_snapshots;
@@ -26,7 +27,7 @@ use super::socket_attachments::entity_global_transform_from_snapshots;
 ///
 /// Reads [`RootMotionDelta`] produced by animation evaluation and applies it to
 /// the entity's `Transform3D` according to the animator's
-/// [`RootMotionMode`](crate::root_motion::RootMotionMode).
+/// [`RootMotionMode`](acacia_animation_core::RootMotionMode).
 ///
 /// Runs after evaluation on the animator's simulation clock, never on redraw.
 pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {

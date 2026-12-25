@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use acacia_animation_core::MontageSectionError;
+use acacia_animation_core::engine::slot_replacement_from_raw;
 use acacia_animation3d::engine;
-use acacia_animation3d::montage::{Montage3D, MontagePlayOptions, MontageSectionError};
+use acacia_animation3d::montage::{Montage3D, MontagePlayOptions};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::PlaybackHandle;
 use acacia_ffi_abi::{ArgError, Out, utf8};
@@ -46,7 +48,7 @@ pub extern "C" fn acacia_animator3d_play_montage(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let Some(replacement) = engine::slot_replacement_from_raw(replacement) else {
+        let Some(replacement) = slot_replacement_from_raw(replacement) else {
             return invalid_argument("unknown slot replacement policy");
         };
         let Some(on_owner_exit) = acacia_core::engine::playback_stop_from_raw(on_owner_exit) else {

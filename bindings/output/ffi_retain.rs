@@ -11,11 +11,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ambient_light_get();
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_ambient_light_set();
-        #[cfg(feature = "acacia-animation3d")]
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_checkpoint_release();
-        #[cfg(feature = "acacia-animation3d")]
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_checkpoint_restore();
-        #[cfg(feature = "acacia-animation3d")]
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_checkpoint_status();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip3d_duration();
@@ -4392,11 +4392,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ambient_light_get as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_ambient_light_set as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_checkpoint_release as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_checkpoint_restore as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_checkpoint_status as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip3d_duration as *const () as usize);

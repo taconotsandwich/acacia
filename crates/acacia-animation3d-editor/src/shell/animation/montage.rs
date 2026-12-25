@@ -1,9 +1,9 @@
+use acacia_animation_core::SlotReplacement;
 use acacia_curve::Ease;
 
 use crate::{
     montage_authoring::{
         Montage3D, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor, PlaybackStop,
-        SlotReplacement,
     },
     presentation::montage::{preview_status, stamp},
 };

@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use acacia_animation3d::graph::descriptor::AnimationParameterKind;
+use acacia_animation_core::AnimationParameterKind;
 use acacia_animation3d::inspection::{
     ActiveNode, AnimationEntryTarget, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection,
     ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection, TransitionInspection,

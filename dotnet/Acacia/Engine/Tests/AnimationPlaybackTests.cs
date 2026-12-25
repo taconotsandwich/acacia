@@ -3,7 +3,7 @@ using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Curves;
 using Xunit;
-using static Acacia.Engine.Animation3D.AnimationFade;
+using static Acacia.Engine.Animation.AnimationFade;
 
 namespace Acacia.Engine.Tests;
 

@@ -1,13 +1,18 @@
 use super::*;
+use acacia_animation_core::ParameterLayout;
+use acacia_animation_core::engine::checkpoints::{capture_pending, restore_pending};
+use acacia_animation_ffi::checkpoints::{
+    acacia_animation_checkpoint_release, acacia_animation_checkpoint_restore, acacia_animation_checkpoint_status,
+    install, is_live_handle,
+};
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
-use acacia_animation3d::engine::checkpoints::{capture_pending, restore_pending};
+use acacia_animation3d::engine;
 use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::systems::AnimationSnapshot;
-use acacia_animation3d::{
-    AnimationRuntimePlugin, Animator3D, BoneTransform, ParameterLayout, Skeleton3D, SkinningData,
-};
+use acacia_animation3d::{AnimationRuntimePlugin, Animator3D, BoneTransform, Skeleton3D, SkinningData};
+use acacia_app::App;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{FrameExecution, Phase};
+use acacia_ecs::{FrameExecution, Phase, World};
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
@@ -216,8 +221,8 @@ fn pending_disposal_failed_capture_and_engine_teardown_do_not_leak_tokens() {
     assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 3);
     drop(app);
     assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 1);
-    assert!(OWNERS.with(live, |_| ()).is_none());
-    assert!(OWNERS.with(failed, |_| ()).is_none());
+    assert!(!is_live_handle(live));
+    assert!(!is_live_handle(failed));
     acacia_animation_checkpoint_release(live);
 }
 

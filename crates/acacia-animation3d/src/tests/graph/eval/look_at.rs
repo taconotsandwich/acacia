@@ -2,8 +2,8 @@ use super::*;
 
 fn parameters_with_target(target: Vec3) -> AnimationParameters {
     let mut layout = ParameterLayout::default();
-    layout.vec3_names.insert("target".to_string(), 0);
-    layout.vec3_defaults.push(target);
+    acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut layout).insert("target".to_string(), 0);
+    acacia_animation_core::engine::parameter_layout_vec3_defaults_mut(&mut layout).push(target);
     AnimationParameters::new(&layout)
 }
 
@@ -122,7 +122,7 @@ fn settled_look_at_resumes_when_target_changes() {
         evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
     }
     let settled_state = state.clone();
-    params.vec3s[0] = Vec3::new(-1.0, 0.0, 1.0);
+    acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut params)[0] = Vec3::new(-1.0, 0.0, 1.0);
     let yaw = evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
 
     assert_ne!(state, settled_state);

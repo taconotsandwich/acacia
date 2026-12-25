@@ -3,8 +3,6 @@
 //!
 //! Shipped here:
 //! - Asset types: [`SpriteAnimationClip`] and its stored form [`StoredSpriteAnimationClip`]
-//! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
-//!   [`playback_repeat_duration`]
 //! - Component: [`SpriteAnimator`] + [`sprite_animator_tick_system`]
 //! - [`SpriteAnimationClipLoader`] for baked `.acaciadata` records
 //! - [`AnimationPlugin2D`] — data-only registration (no GPU dependency)
@@ -36,11 +34,7 @@ pub use animator::{
     SpriteAnimator, SpriteAnimatorFinishedEvent, SpritePlayError, SpritePlayOptions, SpriteReplacement,
     sprite_animator_tick_system,
 };
-pub use clip::{
-    ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, PlaybackStep, SpriteAnimationClip,
-    StoredSpriteAnimationClip, build_frame_offsets, playback_cycle_duration, playback_frame_at,
-    playback_repeat_duration,
-};
+pub use clip::{SpriteAnimationClip, StoredSpriteAnimationClip};
 #[cfg(feature = "render")]
 pub use loader::SpriteAnimationClipLoader;
 #[cfg(feature = "render")]

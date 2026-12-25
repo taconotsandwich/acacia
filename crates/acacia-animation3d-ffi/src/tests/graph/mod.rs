@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::graph::parameter::ParameterLayout;
+use acacia_animation_core::ParameterLayout;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

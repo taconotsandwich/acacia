@@ -6,7 +6,7 @@ use acacia_curve::Ease;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use crate::clip_source::AnimationClipSource;
-use crate::tags::AnimationTag;
+use acacia_animation_core::{AnimationTag, SlotReplacement};
 
 #[path = "montage/source.rs"]
 mod source;
@@ -23,11 +23,11 @@ pub struct BlendParams {
 }
 
 // ---------------------------------------------------------------------------
-// MontageSection
+// MontageSection3D
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MontageSection {
+pub struct MontageSection3D {
     pub name: String,
     pub(crate) clip: AnimationClipSource,
     pub(crate) clip_start: f32,
@@ -58,7 +58,7 @@ pub enum MontagePhase {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Montage3D {
     pub(crate) slot: String,
-    pub(crate) sections: Vec<MontageSection>,
+    pub(crate) sections: Vec<MontageSection3D>,
     pub(crate) duration: f32,
     pub(crate) blend_in: BlendParams,
     pub(crate) blend_out: BlendParams,
@@ -96,7 +96,7 @@ impl AssetLoader for Montage3DLoader {
     }
 }
 
-impl MontageSection {
+impl MontageSection3D {
     /// Where playback at `speed` enters this section: the end when it runs
     /// backwards.
     pub(crate) fn entry_cursor(&self, speed: f32) -> f32 {
@@ -126,31 +126,6 @@ impl Montage3D {
 // ---------------------------------------------------------------------------
 // Playback requests
 // ---------------------------------------------------------------------------
-
-/// What a new montage does to the playback already holding its slot. Every play
-/// names one, or takes the one authored on the montage: replacing a playback is
-/// never an accident.
-#[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SlotReplacement {
-    /// Keep the current playback; the new one ends as `Rejected`.
-    Reject = 0,
-    /// Interrupt the current playback and let it fade out under the new one.
-    BlendOut = 1,
-    /// Interrupt the current playback and drop its pose at once.
-    Cut = 2,
-}
-
-impl SlotReplacement {
-    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
-        match raw {
-            0 => Some(Self::Reject),
-            1 => Some(Self::BlendOut),
-            2 => Some(Self::Cut),
-            _ => None,
-        }
-    }
-}
 
 /// How a montage leaves and takes a slot unless its caller says otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,16 +173,6 @@ impl MontagePlayOptions {
             ..Self::new(montage.interruption.replacement)
         }
     }
-}
-
-/// What a playback that named a section it does not have, or that holds no
-/// authority any more, gets back from a section request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum MontageSectionError {
-    #[error("the playback is not the active montage of any slot")]
-    NotActive,
-    #[error("the montage has no such section")]
-    UnknownSection,
 }
 
 // ---------------------------------------------------------------------------
@@ -376,7 +341,7 @@ impl MontageInstance {
     fn follow_sections(
         &mut self,
         montage: &Montage3D,
-        section: &MontageSection,
+        section: &MontageSection3D,
         rate: f32,
         from: f32,
     ) -> Option<SectionExit> {

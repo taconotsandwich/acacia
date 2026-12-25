@@ -218,6 +218,9 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
         return FfiRetentionFeatures::Any(vec!["acacia-rendering2d".to_string(), "acacia-rendering3d".to_string()]);
     }
     let package = function.package.trim();
+    if package == "internal-animation" {
+        return FfiRetentionFeatures::Any(vec!["acacia-animation2d".to_string(), "acacia-animation3d".to_string()]);
+    }
     if !package.is_empty() {
         return retainable_package(package)
             .map(|package| FfiRetentionFeatures::Feature(package.to_string()))

@@ -66,21 +66,21 @@ impl GraphInstance {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GraphRuntimeState {
     pub(crate) pose_bones: Option<Vec<u16>>,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub inertializers: HashMap<u32, InertializeRuntimeState>,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub pending_motion_queries: HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub channel_fade_poses: HashMap<u32, PoseBuffer>,
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub channel_fade_deltas: HashMap<u32, RootMotionDelta>,
     pub previous_previous_output_pose: Option<PoseBuffer>,
     pub previous_output_pose: Option<PoseBuffer>,
     pub previous_entity_global: Option<Mat4>,
     /// Requests and playbacks of each playback channel, by node id.
-    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[serde(serialize_with = "acacia_animation_core::state_codec::ordered_map")]
     pub(crate) playback_channels: HashMap<u32, PlayChannel>,
     /// What the running evaluation decided about playbacks, until the animator
     /// records it.

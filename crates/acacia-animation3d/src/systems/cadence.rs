@@ -2,8 +2,8 @@ use acacia_core::Entity;
 
 use crate::components::Animator3D;
 use crate::graph::node::AnimationGraph3D;
-use crate::root_motion::RootMotionMode;
 use crate::skeleton::Skeleton3D;
+use acacia_animation_core::RootMotionMode;
 
 use super::evaluation_cache::AnimationEntityEvaluationScratch;
 

@@ -20,6 +20,7 @@ graph-authoring = ["authoring", "dep:acacia-graph"]
 editor = []
 runtime = [
     "acacia-binary/typed-payload-encoding",
+    "dep:acacia-animation-core",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-derive",
@@ -39,7 +40,7 @@ runtime-render = [
     "dep:acacia-mesh",
     "dep:acacia-render3d",
 ]
-physics = ["dep:acacia-physics3d"]
+physics = ["dep:acacia-physics3d", "acacia-animation-core?/physics"]
 # The `Animator3D` calls of Rust scripts that read more than the animator, such
 # as its skeleton, its root motion or a montage asset, through the script
 # context. The `script` feature of `acacia` turns it on.
@@ -47,6 +48,7 @@ native-scripts = ["runtime", "dep:acacia-script-host"]
 
 [dependencies]
 acacia-acl = { path = "../acacia-acl" }
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-core = { path = "../acacia-core" }

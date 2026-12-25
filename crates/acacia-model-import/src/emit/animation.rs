@@ -1,7 +1,8 @@
 use crate::document::{ModelAnimation, ModelBoneTrack, ModelDocument, ModelMorphTrack};
+use acacia_animation_core::LoopMode;
 use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
-    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack, engine,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, MorphTrack, engine,
     scoped_morph_target_name,
 };
 use acacia_core::AssetId;

@@ -1,15 +1,23 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::graph::descriptor::*;
-use crate::graph::eval::{
-    AnimationSeekEvents, ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, StateTarget,
-};
+use crate::graph::eval::ChannelCommand;
+use crate::graph::eval::ChannelPlayback;
+use crate::graph::eval::PlayChannel;
 use crate::graph::node::GraphNode;
-use crate::montage::{BlendParams, Montage3D, Montage3DLoader, MontageInstance, MontagePhase, MontageSection};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::Montage3DLoader;
+use crate::montage::MontageInstance;
+use crate::montage::MontagePhase;
+use crate::montage::MontageSection3D;
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::evaluation::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
-use crate::tags::{AnimationTag, TagPayload};
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationSeekEvents, AnimationSlotDescriptor,
+    AnimationSlotId, AnimationTag, FollowOnOptions, PlayStateOptions, StateTarget, TagPayload,
+};
 use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
@@ -61,12 +69,12 @@ fn fixture() -> Fixture {
             translations: curve(Vec3::ZERO, Vec3::Z),
             rotations: curve(Quat::IDENTITY, Quat::IDENTITY),
         });
-        clip.tags.push(AnimationTag {
-            name: "active".into(),
-            start_time: 0.1,
-            end_time: 1.0,
-            payload: TagPayload::None,
-        });
+        clip.tags.push(acacia_animation_core::engine::animation_tag_new(
+            "active".into(),
+            0.1,
+            1.0,
+            TagPayload::None,
+        ));
         crate::test_assets::load(&mut server, clip_id, &clip);
     }
     let id = AnimationNodeId;
@@ -154,7 +162,7 @@ fn fixture() -> Fixture {
             curve: Ease::Linear,
         },
         blend_out_trigger: 0.2,
-        sections: vec![MontageSection {
+        sections: vec![MontageSection3D {
             name: "loop".into(),
             clip: clips[1].into(),
             clip_start: 0.0,
@@ -170,7 +178,7 @@ fn fixture() -> Fixture {
         montage_id,
         crate::montage::MontagePlayOptions {
             speed: 0.8,
-            ..crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut)
+            ..crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut)
         },
     );
     Fixture {
@@ -373,7 +381,9 @@ fn malformed_or_different_graph_state_never_partially_restores() {
     for mutate in [
         |s: &mut AnimatorState| s.state.clear(),
         |s: &mut AnimatorState| s.speed = f32::NAN,
-        |s: &mut AnimatorState| s.parameters.vec3s.clear(),
+        |s: &mut AnimatorState| {
+            acacia_animation_core::engine::animation_parameters_vec3s_mut(&mut s.parameters).clear()
+        },
         |s: &mut AnimatorState| s.graph_identity ^= 1,
         |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().section_links[0] = Some(999),
         |s: &mut AnimatorState| s.playbacks = PlaybackTable::new(),
@@ -453,21 +463,23 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
         }
         items
             .into_iter()
-            .map(|name| AnimationTag {
-                name: name.into(),
-                start_time: 0.0,
-                end_time: 1.0,
-                payload: TagPayload::Map([(name.into(), Value::Int(42))].into_iter().collect()),
+            .map(|name| {
+                acacia_animation_core::engine::animation_tag_new(
+                    name.into(),
+                    0.0,
+                    1.0,
+                    TagPayload::Map([(name.into(), Value::Int(42))].into_iter().collect()),
+                )
             })
             .collect::<Vec<_>>()
     };
-    fn sample(tags: &[AnimationTag]) -> crate::tags::AnimationTagSample<'_> {
-        crate::tags::AnimationTagSample {
+    fn sample(tags: &[AnimationTag]) -> acacia_animation_core::AnimationTagSample<'_> {
+        acacia_animation_core::AnimationTagSample {
             tags,
             previous_cursor: 0.0,
             cursor: 0.5,
             duration: 1.0,
-            loop_mode: crate::clip::LoopMode::Once,
+            loop_mode: acacia_animation_core::LoopMode::Once,
             lands: true,
         }
     }

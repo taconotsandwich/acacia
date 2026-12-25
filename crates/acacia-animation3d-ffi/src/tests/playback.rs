@@ -1,7 +1,12 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
-use acacia_animation3d::montage::{BlendParams, Montage3D, SlotReplacement};
-use acacia_animation3d::{ParameterLayout, engine};
+use acacia_animation_core::engine::{
+    parameter_layout_bool_names_mut, parameter_layout_float_names_mut, parameter_layout_int_names_mut,
+    parameter_layout_vec3_names_mut,
+};
+use acacia_animation_core::{ParameterLayout, SlotReplacement};
+use acacia_animation3d::engine;
+use acacia_animation3d::montage::{BlendParams, Montage3D};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
@@ -72,10 +77,10 @@ fn scene() -> Scene {
 
 fn scene_of(asset: Montage3D) -> Scene {
     let mut layout = ParameterLayout::default();
-    engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
-    engine::parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
-    engine::parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
-    engine::parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
+    parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
+    parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
+    parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
+    parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
 
     let id = AssetId::new();
     let mut server = AssetServer::new();

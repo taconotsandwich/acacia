@@ -11,11 +11,15 @@ use super::{
 };
 use crate::components::Animator3D;
 use crate::debug::{AnimatorDebugSnapshot, PlaybackChannelDebug, TransitionDebug};
-use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::eval::{ChannelCommand, ChannelPlayback};
 use crate::graph::node::{AnimationGraph3D, GraphNode, State};
-use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::montage::{Montage3D, MontageInstance, MontagePhase};
+use acacia_animation_core::engine::{
+    animation_parameters_bools, animation_parameters_floats, animation_parameters_ints, animation_parameters_triggers,
+    animation_parameters_vec3s, parameter_layout_bool_names, parameter_layout_float_names, parameter_layout_int_names,
+    parameter_layout_trigger_names, parameter_layout_vec3_names,
+};
+use acacia_animation_core::{AnimationParameterKind, AnimationParameters, ParameterLayout};
 
 impl AnimatorInspection {
     /// Read `animator`. `previous` is its reading from the frame before, which
@@ -479,36 +483,36 @@ fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> V
     let mut out = Vec::new();
     read(
         &mut out,
-        &layout.float_names,
-        &values.floats,
+        parameter_layout_float_names(layout),
+        animation_parameters_floats(values),
         AnimationParameterKind::Float,
         Value::from_f32,
     );
     read(
         &mut out,
-        &layout.bool_names,
-        &values.bools,
+        parameter_layout_bool_names(layout),
+        animation_parameters_bools(values),
         AnimationParameterKind::Bool,
         Value::Bool,
     );
     read(
         &mut out,
-        &layout.int_names,
-        &values.ints,
+        parameter_layout_int_names(layout),
+        animation_parameters_ints(values),
         AnimationParameterKind::Int,
         |v| Value::Int(i64::from(v)),
     );
     read(
         &mut out,
-        &layout.trigger_names,
-        &values.triggers,
+        parameter_layout_trigger_names(layout),
+        animation_parameters_triggers(values),
         AnimationParameterKind::Trigger,
         Value::Bool,
     );
     read(
         &mut out,
-        &layout.vec3_names,
-        &values.vec3s,
+        parameter_layout_vec3_names(layout),
+        animation_parameters_vec3s(values),
         AnimationParameterKind::Vec3,
         Value::Vec3,
     );

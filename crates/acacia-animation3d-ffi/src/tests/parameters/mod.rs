@@ -1,6 +1,10 @@
+use acacia_animation_core::ParameterLayout;
+use acacia_animation_core::engine::{
+    parameter_layout_bool_names_mut, parameter_layout_float_names_mut, parameter_layout_int_names_mut,
+    parameter_layout_trigger_names_mut, parameter_layout_vec3_names_mut,
+};
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::node::AnimationGraph3D;
-use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -122,11 +126,11 @@ impl Drop for Scene {
 
 fn layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
-    engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
-    engine::parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
-    engine::parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
-    engine::parameter_layout_trigger_names_mut(&mut layout).insert("go".into(), 0);
-    engine::parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
+    parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
+    parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
+    parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
+    parameter_layout_trigger_names_mut(&mut layout).insert("go".into(), 0);
+    parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
     layout
 }
 

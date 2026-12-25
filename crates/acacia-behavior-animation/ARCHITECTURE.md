@@ -57,10 +57,11 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Tasks reach the animators only through `acacia_animation2d::engine`,
-   `acacia_animation3d::engine` and the animators' public methods. Every
-   write goes through `TaskWorld::write`, so it is deferred while the
-   host defers script writes and applies in the order the tasks made it.
+1. Tasks reach the animators only through `acacia_animation_core::engine`,
+   `acacia_animation2d::engine`, `acacia_animation3d::engine` and the
+   animators' public methods. Every write goes through `TaskWorld::write`,
+   so it is deferred while the host defers script writes and applies in
+   the order the tasks made it.
 2. Playback owners come from `NativeTaskSet::issue_owner`, so two brains
    on one animator never share one.
 3. An activation's exit releases the owner it issued on its target, which
@@ -88,7 +89,8 @@ Package: `acacia-behavior`. Zone: runtime.
 - `acacia-behavior` (engine task host), `acacia-app` (plugin),
   `acacia-core` (playback handles and owners), `acacia-ecs`,
   `acacia-loader` (assets), `tracing`.
-- Optional: `acacia-animation2d`; `acacia-animation3d`, `acacia-curve`,
+- Optional: `acacia-animation-core` (with `animation2d` or `animation3d`);
+  `acacia-animation2d`; `acacia-animation3d`, `acacia-curve`,
   `acacia-value` and `glam` with `animation3d`.
 - Dependents: `acacia-runtime`, `acacia-behavior-editor`.
 

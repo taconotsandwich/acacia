@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation3D;
 
@@ -32,7 +33,7 @@ internal sealed class AnimationGraph3D
 
     public AnimationFloat Float(string name, float defaultValue = 0f)
     {
-        RequireFinite(defaultValue, nameof(defaultValue));
+        AnimationGuards.RequireFinite(defaultValue, nameof(defaultValue));
         var id = AddParameter(name, AnimationParameterKind.Float, defaultValue);
         return new AnimationFloat(id, name);
     }
@@ -57,7 +58,7 @@ internal sealed class AnimationGraph3D
 
     public AnimationVector3 Vector3(string name, Vector3 defaultValue = default)
     {
-        RequireFinite(defaultValue, nameof(defaultValue));
+        AnimationGuards.RequireFinite(defaultValue, nameof(defaultValue));
         var id = AddParameter(name, AnimationParameterKind.Vector3, defaultValue);
         return new AnimationVector3(id, name);
     }
@@ -108,7 +109,7 @@ internal sealed class AnimationGraph3D
         RequirePose(basePose, nameof(basePose));
         RequirePose(overlay, nameof(overlay));
         RequireParameter(alpha.Id, nameof(alpha));
-        RequireBoneMask(mask, nameof(mask));
+        AnimationGuards.RequireBoneMask(mask, nameof(mask));
         return AddNode(new AnimationLayerBlendNodeDescriptor(NextNode(), basePose.Id, overlay.Id, alpha.Id, mask));
     }
 
@@ -150,7 +151,7 @@ internal sealed class AnimationGraph3D
     public AnimationPose Inertialize(AnimationPose input, float duration)
     {
         RequirePose(input, nameof(input));
-        RequireNonNegative(duration, nameof(duration));
+        AnimationGuards.RequireNonNegative(duration, nameof(duration));
         return AddNode(new AnimationInertializeNodeDescriptor(NextNode(), input.Id, duration));
     }
 
@@ -200,8 +201,8 @@ internal sealed class AnimationGraph3D
                 maxIterations,
                 "IK max iterations must be greater than zero."
             );
-        RequireNonNegative(convergenceThreshold, nameof(convergenceThreshold));
-        RequireWeight(softReach, nameof(softReach));
+        AnimationGuards.RequireNonNegative(convergenceThreshold, nameof(convergenceThreshold));
+        AnimationGuards.RequireWeight(softReach, nameof(softReach));
         return AddNode(
             new AnimationIKChainNodeDescriptor(
                 NextNode(),
@@ -237,10 +238,10 @@ internal sealed class AnimationGraph3D
         if (weights.Length != chain.Count)
             throw new ArgumentException("LookAt chain weights must match the bone chain length.", nameof(chainWeights));
         foreach (var weight in weights)
-            RequireWeight(weight, nameof(chainWeights));
-        RequireNonNegative(clampHorizontal, nameof(clampHorizontal));
-        RequireNonNegative(clampVertical, nameof(clampVertical));
-        RequireNonNegative(speed, nameof(speed));
+            AnimationGuards.RequireWeight(weight, nameof(chainWeights));
+        AnimationGuards.RequireNonNegative(clampHorizontal, nameof(clampHorizontal));
+        AnimationGuards.RequireNonNegative(clampVertical, nameof(clampVertical));
+        AnimationGuards.RequireNonNegative(speed, nameof(speed));
         return AddNode(
             new AnimationLookAtNodeDescriptor(
                 NextNode(),
@@ -296,9 +297,9 @@ internal sealed class AnimationGraph3D
     {
         RequireParameter(targetPosition.Id, nameof(targetPosition));
         RequireParameter(targetRotation.Id, nameof(targetRotation));
-        RequireWeight(positionAlpha, nameof(positionAlpha));
-        RequireWeight(rotationAlpha, nameof(rotationAlpha));
-        RequireWeight(strength, nameof(strength));
+        AnimationGuards.RequireWeight(positionAlpha, nameof(positionAlpha));
+        AnimationGuards.RequireWeight(rotationAlpha, nameof(rotationAlpha));
+        AnimationGuards.RequireWeight(strength, nameof(strength));
         if (chainDepth == 0)
             throw new ArgumentOutOfRangeException(
                 nameof(chainDepth),
@@ -354,21 +355,21 @@ internal sealed class AnimationGraph3D
     )
     {
         RequireAsset(database, nameof(database));
-        RequireNonNegative(poseWeight, nameof(poseWeight));
-        RequireNonNegative(trajectoryWeight, nameof(trajectoryWeight));
+        AnimationGuards.RequireNonNegative(poseWeight, nameof(poseWeight));
+        AnimationGuards.RequireNonNegative(trajectoryWeight, nameof(trajectoryWeight));
         if (queryRate == 0)
             throw new ArgumentOutOfRangeException(
                 nameof(queryRate),
                 queryRate,
                 "MotionMatch query rate must be greater than zero."
             );
-        RequireNonNegative(inertializeDuration, nameof(inertializeDuration));
-        RequireNonNegative(changeThreshold, nameof(changeThreshold));
+        AnimationGuards.RequireNonNegative(inertializeDuration, nameof(inertializeDuration));
+        AnimationGuards.RequireNonNegative(changeThreshold, nameof(changeThreshold));
         if (desiredVelocity.HasValue)
             RequireParameter(desiredVelocity.Value.Id, nameof(desiredVelocity));
         if (desiredFacing.HasValue)
             RequireParameter(desiredFacing.Value.Id, nameof(desiredFacing));
-        RequirePositive(steeringHalfLife, nameof(steeringHalfLife));
+        AnimationGuards.RequirePositive(steeringHalfLife, nameof(steeringHalfLife));
         return AddNode(
             new AnimationMotionMatchNodeDescriptor(
                 NextNode(),
@@ -434,7 +435,7 @@ internal sealed class AnimationGraph3D
     {
         RequireSlot(slot, nameof(slot));
         RequirePose(source, nameof(source));
-        RequireBoneMask(mask, nameof(mask));
+        AnimationGuards.RequireBoneMask(mask, nameof(mask));
         return AddNode(new AnimationMontageSlotNodeDescriptor(NextNode(), slot, source.Id, mask));
     }
 
@@ -491,65 +492,14 @@ internal sealed class AnimationGraph3D
         return chain.ToArray();
     }
 
-    internal static void RequireFinite(float value, string name)
-    {
-        if (!float.IsFinite(value))
-            throw new ArgumentOutOfRangeException(name, value, "Value must be finite.");
-    }
-
-    internal static void RequireFinite(Vector2 value, string name)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
-            throw new ArgumentOutOfRangeException(name, value, "Vector components must be finite.");
-    }
-
-    internal static void RequireFinite(Vector3 value, string name)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
-            throw new ArgumentOutOfRangeException(name, value, "Vector components must be finite.");
-    }
-
-    internal static void RequireNonNegative(float value, string name)
-    {
-        RequireFinite(value, name);
-        if (value < 0f)
-            throw new ArgumentOutOfRangeException(name, value, "Value must be greater than or equal to zero.");
-    }
-
-    internal static void RequirePositive(float value, string name)
-    {
-        RequireFinite(value, name);
-        if (value <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, "Value must be greater than zero.");
-    }
-
-    internal static void RequireWeight(float value, string name)
-    {
-        RequireFinite(value, name);
-        if (value < 0f || value > 1f)
-            throw new ArgumentOutOfRangeException(name, value, "Weight must be between zero and one.");
-    }
-
-    internal static void RequireBoneMask(BoneMask? mask, string name)
-    {
-        if (mask == null)
-            return;
-
-        ArgumentNullException.ThrowIfNull(mask.Weights);
-        if (mask.Weights.Count == 0)
-            throw new ArgumentException("Bone mask must contain at least one weight.", name);
-        foreach (var weight in mask.Weights)
-            RequireWeight(weight, name);
-    }
-
     internal static void RequireAxisLimit(AnimationAxisLimit limit, string name)
     {
         EnumGuards.ThrowIfUndefined(limit.Kind, name);
         if (limit.Kind != AnimationAxisLimitKind.Limited)
             return;
 
-        RequireFinite(limit.MinDegrees, name);
-        RequireFinite(limit.MaxDegrees, name);
+        AnimationGuards.RequireFinite(limit.MinDegrees, name);
+        AnimationGuards.RequireFinite(limit.MaxDegrees, name);
         if (limit.MinDegrees > limit.MaxDegrees)
             throw new ArgumentOutOfRangeException(name, limit, "Axis limit minimum must not exceed its maximum.");
     }
@@ -557,11 +507,11 @@ internal sealed class AnimationGraph3D
     private static void RequireFootPlacementSettings(AnimationFootPlacementSettings settings, string name)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        RequireNonNegative(settings.RaycastHeight, name);
-        RequireNonNegative(settings.RaycastDistance, name);
-        RequireFinite(settings.FootOffset, name);
-        RequireNonNegative(settings.HipAdjustmentSpeed, name);
-        RequireNonNegative(settings.MaxCorrection, name);
+        AnimationGuards.RequireNonNegative(settings.RaycastHeight, name);
+        AnimationGuards.RequireNonNegative(settings.RaycastDistance, name);
+        AnimationGuards.RequireFinite(settings.FootOffset, name);
+        AnimationGuards.RequireNonNegative(settings.HipAdjustmentSpeed, name);
+        AnimationGuards.RequireNonNegative(settings.MaxCorrection, name);
     }
 
     private static void RequireEffector(AnimationFullBodyIKEffector effector, string name)
@@ -569,9 +519,9 @@ internal sealed class AnimationGraph3D
         ArgumentNullException.ThrowIfNull(effector);
         RequireParameter(effector.TargetPosition, name);
         RequireParameter(effector.TargetRotation, name);
-        RequireWeight(effector.PositionAlpha, name);
-        RequireWeight(effector.RotationAlpha, name);
-        RequireWeight(effector.Strength, name);
+        AnimationGuards.RequireWeight(effector.PositionAlpha, name);
+        AnimationGuards.RequireWeight(effector.RotationAlpha, name);
+        AnimationGuards.RequireWeight(effector.Strength, name);
         if (effector.ChainDepth == 0)
             throw new ArgumentOutOfRangeException(
                 name,
@@ -583,9 +533,9 @@ internal sealed class AnimationGraph3D
     private static void RequireBoneSetting(AnimationFullBodyIKBoneSetting setting, string name)
     {
         ArgumentNullException.ThrowIfNull(setting);
-        RequireNonNegative(setting.RotationStiffness, name);
-        RequireNonNegative(setting.PositionStiffness, name);
-        RequireFinite(setting.PreferredAngles, name);
+        AnimationGuards.RequireNonNegative(setting.RotationStiffness, name);
+        AnimationGuards.RequireNonNegative(setting.PositionStiffness, name);
+        AnimationGuards.RequireFinite(setting.PreferredAngles, name);
         RequireAxisLimit(setting.XLimit, name);
         RequireAxisLimit(setting.YLimit, name);
         RequireAxisLimit(setting.ZLimit, name);
@@ -600,9 +550,9 @@ internal sealed class AnimationGraph3D
                 solver.Iterations,
                 "FullBodyIK iterations must be greater than zero."
             );
-        RequireNonNegative(solver.MassMultiplier, name);
-        RequireNonNegative(solver.MaxAngle, name);
-        RequireNonNegative(solver.OverRelaxation, name);
+        AnimationGuards.RequireNonNegative(solver.MassMultiplier, name);
+        AnimationGuards.RequireNonNegative(solver.MaxAngle, name);
+        AnimationGuards.RequireNonNegative(solver.OverRelaxation, name);
         EnumGuards.ThrowIfUndefined(solver.RootBehavior, name);
     }
 }

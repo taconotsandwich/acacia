@@ -161,7 +161,7 @@ fn test_masked_blend_extremes() {
     let mut out = PoseBuffer::new(2);
 
     // mask=0 -> gives A
-    let mask_zero = BoneMask::new_empty(2);
+    let mask_zero = acacia_animation_core::engine::bone_mask_new_empty(2);
     masked_blend(&a, &b, &mask_zero, 1.0, &mut out);
     for i in 0..2 {
         assert!(
@@ -215,9 +215,7 @@ fn test_masked_blend_partial() {
             },
         ],
     };
-    let mask = BoneMask {
-        weights: vec![0.5, 1.0],
-    };
+    let mask = acacia_animation_core::engine::bone_mask_from_weights(vec![0.5, 1.0]);
     let mut out = PoseBuffer::new(2);
 
     masked_blend(&a, &b, &mask, 1.0, &mut out);

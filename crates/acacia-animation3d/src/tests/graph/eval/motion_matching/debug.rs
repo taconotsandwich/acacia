@@ -3,11 +3,14 @@
 
 use super::*;
 use crate::debug::{AnimatorDebug3D, MotionMatchDebug, MotionQueryDebug};
-use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
-    AnimationStateDescriptor, compile_descriptor,
-};
-use crate::graph::eval::{ChannelCommand, PlayStateOptions};
+use crate::graph::descriptor::AnimationGraphDescriptor;
+use crate::graph::descriptor::AnimationMotionMatchNodeDescriptor;
+use crate::graph::descriptor::AnimationNodeDescriptor;
+use crate::graph::descriptor::AnimationStateDescriptor;
+use crate::graph::descriptor::compile_descriptor;
+use crate::graph::eval::ChannelCommand;
+use acacia_animation_core::AnimationNodeId;
+use acacia_animation_core::PlayStateOptions;
 use acacia_core::__private::playback::handle_from_raw;
 
 /// Evaluate `nodes` once as [`play`] does, recording into `debug`.

@@ -11,10 +11,9 @@ use acacia_node::{NodeComponent, NodeComponentRegistry};
 use super::*;
 use crate::components::Animator3D;
 use crate::engine::ragdoll::{check_transition, state};
-use crate::graph::parameter::ParameterLayout;
 use crate::node_descriptors::register_ragdoll_mapping_descriptor;
 use crate::runtime_plugin::AnimationRuntimePlugin;
-use crate::update_mode::AnimationUpdateMode;
+use acacia_animation_core::{AnimationUpdateMode, ParameterLayout, RagdollTransitionError};
 
 /// The `DescriptorId` and every `FieldId` of the mapping: a baked node file
 /// and the editor address the component and its fields by them.

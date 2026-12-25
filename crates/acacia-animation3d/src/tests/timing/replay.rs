@@ -5,6 +5,7 @@
 use super::streaming::{simulation, tag_events, visible};
 use super::*;
 use crate::graph::descriptor::*;
+use acacia_animation_core::AnimationNodeId;
 use std::fmt::Debug;
 
 /// What one tick recorded, and the tag events it emitted.
@@ -142,12 +143,12 @@ fn channel_scene() -> (App, Entity) {
     let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let mut late = source.get().unwrap().as_ref().clone();
-    late.tags = vec![AnimationTag {
-        name: "late".into(),
-        start_time: 0.25,
-        end_time: 0.45,
-        payload: TagPayload::None,
-    }];
+    late.tags = vec![acacia_animation_core::engine::animation_tag_new(
+        "late".into(),
+        0.25,
+        0.45,
+        TagPayload::None,
+    )];
     let late_id = AssetId::new();
     crate::test_assets::load(&mut server, late_id, &late);
     let id = AnimationNodeId;

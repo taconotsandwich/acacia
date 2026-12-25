@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
+use acacia_animation_core::TagPayload;
+use acacia_animation_core::engine::animation_tag_new;
 use acacia_core::Asset;
-
-use crate::tags::TagPayload;
 
 use super::*;
 
@@ -188,8 +188,8 @@ impl MontageSectionDescriptor {
         Ok(())
     }
 
-    fn compile(&self) -> MontageSection {
-        MontageSection {
+    fn compile(&self) -> MontageSection3D {
+        MontageSection3D {
             name: self.name.clone(),
             clip: self.clip,
             clip_start: self.clip_start,
@@ -199,12 +199,7 @@ impl MontageSectionDescriptor {
             tags: self
                 .events
                 .iter()
-                .map(|event| AnimationTag {
-                    name: event.name.clone(),
-                    start_time: event.start,
-                    end_time: event.end,
-                    payload: TagPayload::None,
-                })
+                .map(|event| animation_tag_new(event.name.clone(), event.start, event.end, TagPayload::None))
                 .collect(),
         }
     }

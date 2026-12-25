@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use acacia_animation2d::{
-    PlaybackDirection, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration,
-};
+use acacia_animation_core::{PlaybackDirection, playback_cycle_duration, playback_repeat_duration};
+use acacia_animation2d::StoredSpriteAnimationClip;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_import_core::authored_enum::{Variant, deserialize};
 use acacia_import_core::source::AcaciaDataSource;

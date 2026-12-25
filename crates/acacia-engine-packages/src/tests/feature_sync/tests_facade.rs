@@ -32,7 +32,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
         ),
         (
             "acacia-animation2d",
-            &["acacia-rendering2d", "dep:acacia-animation2d"],
+            &["acacia-rendering2d", "dep:acacia-animation-core", "dep:acacia-animation2d"],
         ),
         (
             "acacia-rendering3d",

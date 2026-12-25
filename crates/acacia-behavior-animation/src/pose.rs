@@ -4,11 +4,13 @@
 
 use std::sync::Arc;
 
+use acacia_animation_core::{
+    AnimationFade, AnimationRestart, AnimationSync, FollowOnOptions, SlotReplacement, StateTarget,
+};
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::eval::{AnimationFade, AnimationRestart, AnimationSync, FollowOnOptions, StateTarget};
 use acacia_animation3d::graph::node::AnimationGraph3D;
-use acacia_animation3d::montage::{Montage3D, SlotReplacement};
+use acacia_animation3d::montage::Montage3D;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
 use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
 use acacia_behavior::{ExitCause, LayerStatus};
@@ -254,7 +256,7 @@ impl PlayState {
             seconds: config.fade,
             curve,
         };
-        let options = match engine::check_play_state(fade, config.restart, config.sync, owner) {
+        let options = match acacia_animation_core::engine::check_play_state(fade, config.restart, config.sync, owner) {
             Ok(options) => options,
             Err(message) => return fail(PLAY_STATE, TaskFailure::InvalidConfiguration, message),
         };
@@ -348,7 +350,8 @@ impl QueueState {
         let Some(curve) = known_curve(QUEUE_STATE, config.curve) else {
             return LayerStatus::Failure;
         };
-        if let Err(message) = engine::check_fade_seconds(config.fade).and(engine::check_fade_seconds(config.early_fade))
+        if let Err(message) = acacia_animation_core::engine::check_fade_seconds(config.fade)
+            .and(acacia_animation_core::engine::check_fade_seconds(config.early_fade))
         {
             return fail(QUEUE_STATE, TaskFailure::InvalidConfiguration, message);
         }

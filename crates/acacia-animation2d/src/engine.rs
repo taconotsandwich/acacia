@@ -8,7 +8,8 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{ClipTiming, PlaybackDirection, SpriteAnimationClip};
+use crate::clip::SpriteAnimationClip;
+use acacia_animation_core::{ClipTiming, PlaybackDirection};
 
 #[cfg(feature = "render")]
 use acacia_core::ClockId;

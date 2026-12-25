@@ -6,16 +6,18 @@ use crate::graph::node::{
 use glam::Quat;
 
 fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph3D {
+    let mut parameter_layout = ParameterLayout::default();
+    *acacia_animation_core::engine::parameter_layout_float_names_mut(&mut parameter_layout) =
+        HashMap::from([("weight".into(), 0)]);
+    *acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut parameter_layout) = vec![1.0];
+    *acacia_animation_core::engine::parameter_layout_vec3_names_mut(&mut parameter_layout) =
+        HashMap::from([("target".into(), 0), ("pole".into(), 1)]);
+    *acacia_animation_core::engine::parameter_layout_vec3_defaults_mut(&mut parameter_layout) =
+        vec![Vec3::new(2.0, 2.5, 2.0), Vec3::Z];
     AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::RestPose { out: 0 }, node, GraphNode::Output { input: 1 }],
-        parameter_layout: ParameterLayout {
-            float_names: HashMap::from([("weight".into(), 0)]),
-            float_defaults: vec![1.0],
-            vec3_names: HashMap::from([("target".into(), 0), ("pole".into(), 1)]),
-            vec3_defaults: vec![Vec3::new(2.0, 2.5, 2.0), Vec3::Z],
-            ..Default::default()
-        },
+        parameter_layout,
         clip_references: Vec::new(),
         max_concurrent_poses: 2,
         state_size,
@@ -241,7 +243,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
         .into_iter()
         .fold(Mat4::IDENTITY, |model, local| model * local);
     let end = head.w_axis.truncate();
-    let target = graph.parameter_layout.vec3_defaults[0];
+    let target = acacia_animation_core::engine::parameter_layout_vec3_defaults(&graph.parameter_layout)[0];
     assert!((end - target).length() < 0.001, "end {end}, target {target}");
 }
 
@@ -289,7 +291,8 @@ fn chain_node_soft_reach_changes_extension_without_stretching_bones() {
                 },
                 0,
             );
-            graph.parameter_layout.vec3_defaults[0] = origin + direction * 2.05;
+            acacia_animation_core::engine::parameter_layout_vec3_defaults_mut(&mut graph.parameter_layout)[0] =
+                origin + direction * 2.05;
             let (_, pose) = run_constraint(&skeleton, &graph, 0);
             let mut model = Mat4::IDENTITY;
             for (bone, local) in pose.local_transforms.iter().enumerate() {
@@ -320,8 +323,9 @@ fn layer_masks_address_original_bones_not_compact_slots() {
     let a = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));
     let b = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 10.0));
     let mut graph = graph(id, a.id());
-    graph.parameter_layout.float_names.insert("alpha".into(), 0);
-    graph.parameter_layout.float_defaults = vec![0.8];
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut graph.parameter_layout)
+        .insert("alpha".into(), 0);
+    *acacia_animation_core::engine::parameter_layout_float_defaults_mut(&mut graph.parameter_layout) = vec![0.8];
     graph.state_size = 8;
     graph.nodes = vec![
         GraphNode::SampleClip {
@@ -341,9 +345,9 @@ fn layer_masks_address_original_bones_not_compact_slots() {
             overlay: 1,
             alpha_param: 0,
             out: 2,
-            mask: Some(crate::pose::BoneMask {
-                weights: vec![0.0, 0.25, 0.5, 0.75, 1.0],
-            }),
+            mask: Some(acacia_animation_core::engine::bone_mask_from_weights(vec![
+                0.0, 0.25, 0.5, 0.75, 1.0,
+            ])),
         },
         GraphNode::Output { input: 2 },
     ];

@@ -1,7 +1,7 @@
 //! How played states end: stops, owners, graphs going away, and seeking.
 
 use super::*;
-use crate::graph::eval::AnimationSeekEvents;
+use acacia_animation_core::{AnimationNodeId, AnimationSeekEvents};
 use acacia_core::playback::{PlaybackStatus, PlaybackStop};
 
 #[test]

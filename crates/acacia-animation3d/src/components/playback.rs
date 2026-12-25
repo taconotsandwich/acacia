@@ -11,9 +11,9 @@ use acacia_core::playback::{
 use serde::{Deserialize, Serialize};
 
 use super::Animator3D;
-use crate::graph::descriptor::AnimationSlot;
 use crate::graph::eval::ActiveMontageSample;
-use crate::montage::{Montage3D, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement};
+use crate::montage::{Montage3D, MontageInstance, MontagePlayOptions};
+use acacia_animation_core::{AnimationSlot, MontageSectionError, SlotReplacement};
 
 /// How many fading montages one slot keeps; the oldest beyond this is cut.
 pub const MAX_OUTGOING_MONTAGES_PER_SLOT: usize = 4;

@@ -1,7 +1,9 @@
 use super::streaming::{logged, simulation, tag_events, visible};
 use super::*;
 use crate::clip_source::ClipStreamingStats;
-use crate::montage::{BlendParams, Montage3D, MontageSection};
+use crate::montage::BlendParams;
+use crate::montage::Montage3D;
+use crate::montage::MontageSection3D;
 use acacia_curve::Ease;
 
 mod support;
@@ -232,7 +234,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let next = AssetId::new();
     let montage_id = AssetId::new();
-    let section = |name: &str, clip: AssetId, next_section: Option<&str>| MontageSection {
+    let section = |name: &str, clip: AssetId, next_section: Option<&str>| MontageSection3D {
         name: name.into(),
         clip: clip.into(),
         clip_start: 0.0,
@@ -290,7 +292,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     animator.play_loaded_montage(
         &montage,
         montage_id,
-        crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+        crate::montage::MontagePlayOptions::new(acacia_animation_core::SlotReplacement::BlendOut),
     );
     for frame in 0..5 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);

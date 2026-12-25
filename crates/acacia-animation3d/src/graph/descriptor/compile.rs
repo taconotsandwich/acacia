@@ -1,3 +1,8 @@
+use acacia_animation_core::engine::{
+    parameter_layout_bool_defaults_mut, parameter_layout_bool_names_mut, parameter_layout_float_defaults_mut,
+    parameter_layout_float_names_mut, parameter_layout_int_defaults_mut, parameter_layout_int_names_mut,
+    parameter_layout_trigger_names_mut, parameter_layout_vec3_defaults_mut, parameter_layout_vec3_names_mut,
+};
 use acacia_value::Value;
 
 use super::emit::{EmitNodeContext, emit_node};
@@ -112,18 +117,18 @@ fn build_parameter_layout(
 
         let binding = match (parameter.kind, &parameter.default_value) {
             (AnimationParameterKind::Float, Value::Float(default)) => {
-                let index = layout.float_names.len() as u16;
-                layout.float_names.insert(parameter.name.clone(), index);
-                layout.float_defaults.push(*default as f32);
+                let index = parameter_layout_float_names_mut(&mut layout).len() as u16;
+                parameter_layout_float_names_mut(&mut layout).insert(parameter.name.clone(), index);
+                parameter_layout_float_defaults_mut(&mut layout).push(*default as f32);
                 ParameterBinding {
                     kind: AnimationParameterKind::Float,
                     index,
                 }
             }
             (AnimationParameterKind::Bool, Value::Bool(default)) => {
-                let index = layout.bool_names.len() as u16;
-                layout.bool_names.insert(parameter.name.clone(), index);
-                layout.bool_defaults.push(*default);
+                let index = parameter_layout_bool_names_mut(&mut layout).len() as u16;
+                parameter_layout_bool_names_mut(&mut layout).insert(parameter.name.clone(), index);
+                parameter_layout_bool_defaults_mut(&mut layout).push(*default);
                 ParameterBinding {
                     kind: AnimationParameterKind::Bool,
                     index,
@@ -134,26 +139,26 @@ fn build_parameter_layout(
                     id: parameter.id.0,
                     kind: parameter.kind,
                 })?;
-                let index = layout.int_names.len() as u16;
-                layout.int_names.insert(parameter.name.clone(), index);
-                layout.int_defaults.push(default);
+                let index = parameter_layout_int_names_mut(&mut layout).len() as u16;
+                parameter_layout_int_names_mut(&mut layout).insert(parameter.name.clone(), index);
+                parameter_layout_int_defaults_mut(&mut layout).push(default);
                 ParameterBinding {
                     kind: AnimationParameterKind::Int,
                     index,
                 }
             }
             (AnimationParameterKind::Trigger, Value::Bool(_)) => {
-                let index = layout.trigger_names.len() as u16;
-                layout.trigger_names.insert(parameter.name.clone(), index);
+                let index = parameter_layout_trigger_names_mut(&mut layout).len() as u16;
+                parameter_layout_trigger_names_mut(&mut layout).insert(parameter.name.clone(), index);
                 ParameterBinding {
                     kind: AnimationParameterKind::Trigger,
                     index,
                 }
             }
             (AnimationParameterKind::Vec3, Value::Vec3(default)) => {
-                let index = layout.vec3_names.len() as u16;
-                layout.vec3_names.insert(parameter.name.clone(), index);
-                layout.vec3_defaults.push(*default);
+                let index = parameter_layout_vec3_names_mut(&mut layout).len() as u16;
+                parameter_layout_vec3_names_mut(&mut layout).insert(parameter.name.clone(), index);
+                parameter_layout_vec3_defaults_mut(&mut layout).push(*default);
                 ParameterBinding {
                     kind: AnimationParameterKind::Vec3,
                     index,

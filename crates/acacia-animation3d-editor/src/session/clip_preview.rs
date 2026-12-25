@@ -1,4 +1,5 @@
-use acacia_animation3d::{AnimationClip3D, LoopMode, Skeleton3D};
+use acacia_animation_core::LoopMode;
+use acacia_animation3d::{AnimationClip3D, Skeleton3D};
 use acacia_core::{Asset, AssetId};
 
 use crate::clip_preview::{ClipPreviewFacts, ClipPreviewFrame, ClipPreviewPlayer, ClipPreviewSnapshot};

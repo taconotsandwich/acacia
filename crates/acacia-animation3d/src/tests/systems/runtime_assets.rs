@@ -8,8 +8,8 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("x".into(), 0);
-    layout.float_names.insert("y".into(), 1);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("x".into(), 0);
+    acacia_animation_core::engine::parameter_layout_float_names_mut(&mut layout).insert("y".into(), 1);
     let graph = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
         nodes: vec![
@@ -44,8 +44,8 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
-    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("x"), 0.5));
+    assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -238,7 +238,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     let graph = make_simple_graph();
 
     let mut layout = ParameterLayout::default();
-    layout.trigger_names.insert("jump".into(), 0);
+    acacia_animation_core::engine::parameter_layout_trigger_names_mut(&mut layout).insert("jump".into(), 0);
 
     let graph_with_trigger = AnimationGraph3D {
         skeleton_id: AssetId::NIL,
@@ -247,7 +247,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph_with_trigger.state_size, &layout);
-    animator.trigger(&AnimationTrigger::named("jump"));
+    animator.trigger(&acacia_animation_core::engine::animation_trigger_named("jump"));
     assert!(animator.parameters.trigger(0));
 
     let mut pose_output = PoseOutput::new(1);
