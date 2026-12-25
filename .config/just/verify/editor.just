@@ -143,9 +143,12 @@ editor-integration-ux-snapshots: import-fixture-worker
 editor-integration-ui-ux-snapshots: import-fixture-worker
     cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-ui,acacia-rendering3d --test integration -- ui_ux_snapshots::
 
-# Cross-package runtime and IPC inspection sessions
+# Cross-package runtime and IPC inspection sessions, and the animation inspector in Play
 [private, group("editor")]
-[metadata("id=editor.integration-inspection", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("id=editor.integration-inspection", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker,play-child")]
 editor-integration-inspection: import-fixture-worker editor-play-child-fixture
     cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- inspection::
