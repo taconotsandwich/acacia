@@ -17,6 +17,8 @@ and shader scene integration suites.
 - Measure whole frames of an offscreen player (`game_frame`). A player needs a
   baked shader library, and the `*-shader-aot` crates that bake one are out of
   `acacia-runtime`'s package reach.
+- Measure what a 3D terrain costs the GPU (`terrain_passes`) and the CPU that
+  draws it (`terrain_draw_prep`).
 
 ## Layout
 
@@ -50,6 +52,11 @@ and shader scene integration suites.
   benchmark (`game-frame` feature) and the worlds it draws through
   `acacia_runtime::PlayerComposition`. It includes `package_shaders.rs` by
   `#[path]` to bake its shader library in its `prepare` step.
+- `benches/terrain_passes.rs`, `benches/terrain_draw_prep.rs`:
+  `terrain-pass-costs` and `terrain-draw-prep` (`acacia-terrain3d`), over the
+  hills of `benches/terrain_scene.rs`. They take their device and `prepare`
+  step from `benches/frame_device.rs`, and from `benches/frame_room.rs` the
+  timing of frames and the check that a picture shows what a case times.
 
 ## Key types
 
@@ -100,5 +107,7 @@ and shader scene integration suites.
 ## Entry points
 
 - Integration harness: `tests/integration/main.rs`.
+- Terrain benchmarks: `benches/terrain_passes.rs` (`terrain-pass-costs`) and
+  `benches/terrain_draw_prep.rs` (`terrain-draw-prep`).
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
   `benchmarks.toml`) and `examples/game_frame.rs` (`game-frame`).

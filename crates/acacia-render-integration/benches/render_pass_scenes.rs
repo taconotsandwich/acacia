@@ -58,10 +58,10 @@ pub(crate) const HEIGHT: u32 = 1080;
 pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
 
 /// The front of the wall the lit scenes look at.
-const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
+pub(crate) const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The library the scenes draw with, compiled once per process.
-const REGISTRIES: [CrateRegistry; 10] = [
+const REGISTRIES: &[CrateRegistry] = &[
     ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
     ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
     ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
@@ -75,6 +75,8 @@ const REGISTRIES: [CrateRegistry; 10] = [
     ),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
+    #[cfg(feature = "acacia-terrain3d")]
+    ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
 ];
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
@@ -91,7 +93,7 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             );
             Arc::new(ShaderLibrary::decode(&std::fs::read(directory.join("shaders.acsl")).unwrap()).unwrap())
         } else {
-            Arc::new(build_shader_library(&REGISTRIES, &[backend(gpu)]).unwrap())
+            Arc::new(build_shader_library(REGISTRIES, &[backend(gpu)]).unwrap())
         }
     }))
 }
@@ -113,13 +115,13 @@ fn backend(gpu: &GpuDevice) -> ShaderBackend {
 pub(crate) fn prepare(destination: &std::path::Path) {
     assert!(std::env::var_os("ACACIA_BENCH_RUN").is_none());
     let gpu = GpuDevice::new(None).expect("prepare render-pass backend");
-    let library = build_shader_library(&REGISTRIES, &[backend(&gpu)]).unwrap();
+    let library = build_shader_library(REGISTRIES, &[backend(&gpu)]).unwrap();
     std::fs::create_dir_all(destination).unwrap();
     std::fs::write(destination.join("shaders.acsl"), library.encode().unwrap()).unwrap();
     std::fs::write(destination.join("backend"), backend(&gpu).name()).unwrap();
 }
 
-fn loaded<T: Asset>(value: T) -> Handle<T> {
+pub(crate) fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, value);
@@ -147,14 +149,14 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
     entity
 }
 
-fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTransform3D) {
+pub(crate) fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTransform3D) {
     let material = add_material(app, material);
     spawn_mesh(app, loaded(cube_mesh()), material, transform);
 }
 
 /// A mixed 2D and 3D app drawing to `target` at one sample per pixel, with a
 /// Camera3D, which it returns, and no lights or meshes.
-fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+pub(crate) fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.add_resource(ShaderVariantCache::new(shaders(gpu)));
@@ -207,12 +209,12 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     (app, camera)
 }
 
-fn white() -> PbrMaterial {
+pub(crate) fn white() -> PbrMaterial {
     PbrMaterial::default().with_base_color(acacia_core::Color::WHITE)
 }
 
 /// [`base_app`] looking at the white wall's [`FACE`] from 12 units in front.
-fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     let (mut app, camera) = base_app(gpu, target);
     spawn_box(
         &mut app,
@@ -236,7 +238,7 @@ fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     (app, camera)
 }
 
-fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
+pub(crate) fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
     let model_layout = app
         .world
         .resource::<acacia_material::ShadowDepthPipelineRes>()

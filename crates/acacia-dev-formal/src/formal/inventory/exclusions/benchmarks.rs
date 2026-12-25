@@ -428,6 +428,26 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-render-integration",
+        target: "terrain_draw_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `terrain_draw_prep` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "terrain_passes",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `terrain_passes` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-render2d",
         target: "sprite_prep",
         target_kind: "bench",
@@ -501,6 +521,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: concat!(
             "acacia-rendering3d-shader-aot benchmark `transparent_billboard_prep` is excluded from ",
             "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-terrain",
+        target: "terrain_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-terrain benchmark `terrain_frame` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

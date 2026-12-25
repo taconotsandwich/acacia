@@ -14,6 +14,32 @@ name = "integration"
 path = "tests/integration/main.rs"
 
 [[bench]]
+name = "terrain_draw_prep"
+path = "benches/terrain_draw_prep.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-terrain3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
+name = "terrain_passes"
+path = "benches/terrain_passes.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-terrain3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
 name = "render_pass_costs"
 path = "benches/render_pass_costs.rs"
 harness = false
