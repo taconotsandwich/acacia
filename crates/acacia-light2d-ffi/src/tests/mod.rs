@@ -291,17 +291,55 @@ fn shadow_caster2d_round_trip() {
             FfiVec2 { x: 0.5, y: 1.0 },
         ];
         // SAFETY: `verts` holds `verts.len()` readable vertices.
-        let status = unsafe { acacia_shadow_caster_set(entity, verts.as_ptr(), verts.len()) };
+        let status = unsafe { acacia_shadow_caster_set_shape(entity, verts.as_ptr(), verts.len()) };
         assert_eq!(status, StatusCode::Ok);
 
         let mut out = [FfiVec2 { x: 0.0, y: 0.0 }; 8];
+        let mut total = 0usize;
         // SAFETY: `out` holds `out.len()` writable vertices.
-        let count = unsafe { acacia_shadow_caster_get(entity, out.as_mut_ptr(), out.len()) };
-        assert_eq!(count, 3);
+        let get_status =
+            unsafe { acacia_shadow_caster_get_shape(entity, out.as_mut_ptr(), out.len(), Out::from(&mut total)) };
+        assert_eq!(get_status, StatusCode::Ok);
+        assert_eq!(total, 3);
         assert_eq!(out[0].x, 0.0);
         assert_eq!(out[1].x, 1.0);
         assert_eq!(out[2].x, 0.5);
         assert_eq!(out[2].y, 1.0);
+
+        let bad = [FfiVec2 { x: 0.0, y: f32::NAN }];
+        // SAFETY: `bad` holds `bad.len()` readable vertices.
+        let bad_status = unsafe { acacia_shadow_caster_set_shape(entity, bad.as_ptr(), bad.len()) };
+        assert_eq!(bad_status, StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_light2d_last_error(),
+            acacia_light2d::Light2DError::ShapeOutOfRange as u8
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn shadow_caster2d_set_same_shape_does_not_mark_component_changed() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    let shape = vec![Vec2::ZERO, Vec2::X];
+    world.add_component(entity, ShadowCaster::default().with_shape(shape).unwrap());
+    let mut reader = acacia_ecs::change_detection::ChangeReader::from_cursor(world.change_cursor());
+    enter_world(&mut world, |scope| {
+        let same = [FfiVec2 { x: 0.0, y: 0.0 }, FfiVec2 { x: 1.0, y: 0.0 }];
+        assert_eq!(
+            // SAFETY: `same` holds `same.len()` readable vertices.
+            unsafe { acacia_shadow_caster_set_shape(entity.into(), same.as_ptr(), same.len()) },
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| {
+            use acacia_core::Entity;
+            use acacia_ecs::query::filter::Changed;
+            use acacia_ecs::query::policy::Active;
+            let mut changed = 0;
+            world.query_each_tracked::<Entity, Active, Changed<ShadowCaster>>(&mut reader, |_| changed += 1);
+            assert_eq!(changed, 0, "setting the same shape must not mark changed");
+        });
     })
     .expect("no world is bound");
 }
@@ -314,16 +352,19 @@ fn shadow_caster2d_clear() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::ONE]),
+                ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::ONE]).unwrap(),
             );
         });
 
         let status = acacia_shadow_caster_clear(entity);
         assert_eq!(status, StatusCode::Ok);
 
-        // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
-        assert_eq!(count, 0);
+        let mut total = 99usize;
+        // SAFETY: a null buffer is a size query; nothing is written to it.
+        let get_status =
+            unsafe { acacia_shadow_caster_get_shape(entity, std::ptr::null_mut(), 0, Out::from(&mut total)) };
+        assert_eq!(get_status, StatusCode::Ok);
+        assert_eq!(total, 0);
     })
     .expect("no world is bound");
 }
@@ -336,13 +377,16 @@ fn shadow_caster2d_get_query_only_cap_zero() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster::default().with_shape(vec![Vec2::ZERO; 5]),
+                ShadowCaster::default().with_shape(vec![Vec2::ZERO; 5]).unwrap(),
             );
         });
 
-        // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
-        assert_eq!(count, 5);
+        let mut total = 0usize;
+        // SAFETY: a null buffer is a size query; nothing is written to it.
+        let get_status =
+            unsafe { acacia_shadow_caster_get_shape(entity, std::ptr::null_mut(), 0, Out::from(&mut total)) };
+        assert_eq!(get_status, StatusCode::Ok);
+        assert_eq!(total, 5);
     })
     .expect("no world is bound");
 }

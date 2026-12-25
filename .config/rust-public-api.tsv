@@ -4778,9 +4778,9 @@ acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self|fallible	scri
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self|fallible	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	clear	self	script
-acacia-light2d	Acacia.Engine	method	ShadowCaster	set_shape	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	set_shape	self|fallible	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	shape	self	script
-acacia-light2d	Acacia.Engine	method	ShadowCaster	with_shape	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	with_shape	self|fallible	script
 acacia-light2d	Acacia.Engine	struct	AmbientLight			script
 acacia-light2d	Acacia.Engine	struct	DirectionalLight2D			script
 acacia-light2d	Acacia.Engine	struct	PointLight2D			script
@@ -4790,6 +4790,8 @@ acacia-light2d	Acacia.Engine	variant	Light2DError	DirectionOutOfRange	unit	scrip
 acacia-light2d	Acacia.Engine	variant	Light2DError	FalloffOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	IntensityOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	RadiusOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	ShapeOutOfRange	unit	script
+acacia-light3d	Acacia.Engine	const	ProbeVolume	MAX_PROBES_PER_AXIS		script
 acacia-light3d	Acacia.Engine	data_enum	ShadowsError			script
 acacia-light3d	Acacia.Engine	enum	AtmosphereLight			script
 acacia-light3d	Acacia.Engine	enum	Light3DError			script
@@ -4876,17 +4878,11 @@ acacia-light3d	Acacia.Engine	method	ProbeVolume	mode	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	priority	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	probe_counts	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	set_blend_distance	self|fallible	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	set_mode	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	set_priority	self	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	set_size	self|fallible	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	set_spacing	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	size	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	spacing	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	with_blend_distance	self|fallible	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	with_mode	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	with_priority	self	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	with_size	self|fallible	script
-acacia-light3d	Acacia.Engine	method	ProbeVolume	with_spacing	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	baked_path	assoc	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	counts	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	new	assoc|fallible	script
@@ -4919,6 +4915,7 @@ acacia-light3d	Acacia.Engine	method	ReflectionProbe	importance	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	influence	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	mode	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	radius	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	request_capture	ctx|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_blend_distance	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_box_projection	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_center	self|fallible	script
@@ -5005,6 +5002,9 @@ acacia-light3d	Acacia.Engine	variant	Light3DError	CenterOutOfRange	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	ColorOutOfRange	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	InnerAngleExceedsOuter	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	IntensityOutOfRange	unit	script
+acacia-light3d	Acacia.Engine	variant	Light3DError	MissingReflectionProbe	unit	script
+acacia-light3d	Acacia.Engine	variant	Light3DError	MissingReflectionProbeRequests	unit	script
+acacia-light3d	Acacia.Engine	variant	Light3DError	NotRealtimeProbe	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	RadiusOutOfRange	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	RangeOutOfRange	unit	script
 acacia-light3d	Acacia.Engine	variant	Light3DError	ShadowResolutionOutOfRange	unit	script

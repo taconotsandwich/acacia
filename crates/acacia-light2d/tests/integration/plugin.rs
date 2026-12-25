@@ -133,8 +133,9 @@ fn light2d_round_trips_non_default_values() {
         .with_color(Color::new(0.2, 0.2, 0.2, 1.0))
         .and_then(|light| light.with_intensity(0.1))
         .unwrap();
-    let shadow =
-        ShadowCaster::default().with_shape(vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)]);
+    let shadow = ShadowCaster::default()
+        .with_shape(vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)])
+        .unwrap();
 
     app.world.add_component(entity, point.clone());
     app.world.add_component(entity, directional.clone());

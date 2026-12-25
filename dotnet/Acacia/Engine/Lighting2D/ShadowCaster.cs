@@ -24,82 +24,56 @@ public sealed partial class ShadowCaster : Component2D
     }
 
     /// <summary>
-    /// Number of vertices in the shadow-caster polygon. Returns 0 if the
-    /// polygon is empty or the entity has no <c>ShadowCaster</c> component.
+    /// The polygon vertices in local space. Reading returns a copy; assigning
+    /// an empty list is equivalent to <see cref="Clear"/>.
     /// </summary>
-    public int VertexCount
+    public IReadOnlyList<Vector2> Shape
     {
         get
         {
-            nuint count = NativeMethods.acacia_shadow_caster_get(Entity, IntPtr.Zero, 0);
-            ThrowIfNativeError(count, "Native ShadowCaster vertex count read failed");
-            return (int)count;
-        }
-    }
-
-    /// <summary>
-    /// Copy the polygon vertices into <paramref name="destination"/>. The
-    /// caller is responsible for allocating a span at least
-    /// <see cref="VertexCount"/> elements long. Returns the number of vertices
-    /// written; fewer are written if <paramref name="destination"/> is shorter
-    /// than <see cref="VertexCount"/>.
-    /// </summary>
-    public int GetVertices(Span<Vector2> destination)
-    {
-        if (destination.IsEmpty)
-        {
-            nuint count = NativeMethods.acacia_shadow_caster_get(Entity, IntPtr.Zero, 0);
-            ThrowIfNativeError(count, "Native ShadowCaster vertex read failed");
-            return 0;
-        }
-
-        unsafe
-        {
-            fixed (Vector2* ptr = destination)
+            nuint total = 0;
+            unsafe
             {
-                nuint written = NativeMethods.acacia_shadow_caster_get(Entity, (nint)ptr, (nuint)destination.Length);
-                ThrowIfNativeError(written, "Native ShadowCaster vertex read failed");
-                return (int)written;
+                ThrowIfFailed(NativeMethods.acacia_shadow_caster_get_shape(Entity, IntPtr.Zero, 0, (nint)(&total)));
+                if (total == 0)
+                    return Array.Empty<Vector2>();
+                var copy = new Vector2[checked((int)total)];
+                fixed (Vector2* ptr = copy)
+                {
+                    ThrowIfFailed(
+                        NativeMethods.acacia_shadow_caster_get_shape(Entity, (nint)ptr, total, (nint)(&total))
+                    );
+                }
+                return copy;
             }
         }
-    }
-
-    /// <summary>
-    /// Replace the polygon with the vertices in <paramref name="vertices"/>.
-    /// An empty span is equivalent to <see cref="Clear"/>.
-    /// </summary>
-    public void SetVertices(ReadOnlySpan<Vector2> vertices)
-    {
-        unsafe
+        set
         {
-            fixed (Vector2* ptr = vertices)
+            ArgumentNullException.ThrowIfNull(value);
+            Vector2[] copy = value is Vector2[] array ? array : [.. value];
+            unsafe
             {
-                ThrowIfFailed(
-                    NativeMethods.acacia_shadow_caster_set(
-                        Entity,
-                        vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
-                        (nuint)vertices.Length
-                    )
-                );
+                fixed (Vector2* ptr = copy)
+                {
+                    Light2DException.ThrowIfFailed(
+                        NativeMethods.acacia_shadow_caster_set_shape(
+                            Entity,
+                            copy.Length == 0 ? IntPtr.Zero : (nint)ptr,
+                            (nuint)copy.Length
+                        ),
+                        "Native ShadowCaster call failed"
+                    );
+                }
             }
         }
     }
 
     /// <summary>Empty the polygon. Shadow casting is disabled until new vertices are set.</summary>
-    public void Clear()
-    {
-        ThrowIfFailed(NativeMethods.acacia_shadow_caster_clear(Entity));
-    }
+    public void Clear() => ThrowIfFailed(NativeMethods.acacia_shadow_caster_clear(Entity));
 
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Native ShadowCaster call failed", status));
-    }
-
-    private static void ThrowIfNativeError(nuint value, string message)
-    {
-        if (value == nuint.MaxValue)
-            throw new InvalidOperationException(NativeErrors.Describe(message));
     }
 }

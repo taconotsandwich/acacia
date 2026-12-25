@@ -19,6 +19,14 @@ thread_local! {
     static REFUSED: Cell<Option<Light2DError>> = const { Cell::new(None) };
 }
 
+pub(crate) fn clear_refused() {
+    REFUSED.set(None);
+}
+
+pub(crate) fn set_refused(error: Option<Light2DError>) {
+    REFUSED.set(error);
+}
+
 fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, Light2DError> {
     PointLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?

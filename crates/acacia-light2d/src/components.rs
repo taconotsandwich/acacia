@@ -302,14 +302,17 @@ impl ShadowCaster {
         &self.shape
     }
 
-    pub fn set_shape(&mut self, shape: Vec<Vec2>) {
-        self.shape = shape;
+    /// Replace the polygon vertices. Refuses any non-finite point.
+    pub fn set_shape(&mut self, shape: Vec<Vec2>) -> Result<(), Light2DError> {
+        let shape = engine::check_set_shadow_caster_shape(self, shape)?;
+        engine::apply_set_shadow_caster_shape(self, shape);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_shape(mut self, shape: Vec<Vec2>) -> Self {
-        self.shape = shape;
-        self
+    /// This caster with the given polygon vertices.
+    pub fn with_shape(mut self, shape: Vec<Vec2>) -> Result<Self, Light2DError> {
+        self.set_shape(shape)?;
+        Ok(self)
     }
 
     pub fn clear(&mut self) {
