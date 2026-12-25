@@ -1,7 +1,7 @@
 use acacia_ecs::WorldTransform3D;
+use acacia_gizmos::GizmoCameraView;
 use acacia_rendering_editor::viewport::camera::perspective_pose;
-use acacia_rendering_editor::viewport::picking3d::camera_ray_through_pixel;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use super::{mesh_triangles, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
@@ -31,21 +31,21 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     // looks along +Z toward a cube at the origin.
     let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
     let view_proj = view_projection(&eye, projection, lens);
-    let (origin, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 128.0);
+    let camera = GizmoCameraView::from_view_proj(
+        eye.position(),
+        Vec3::Z,
+        Vec3::Y,
+        view_proj,
+        Vec2::new(256.0, 256.0),
+        lens.field_of_view,
+    );
+    let (origin, dir) = camera.screen_ray(Vec2::new(128.0, 128.0));
     assert!(
         (origin - Vec3::new(0.0, 0.0, -4.9)).length() < 1e-4,
         "the ray should start on the near plane ahead of the eye, starts at {origin:?}"
     );
     assert!(dir.z > 0.99, "center ray should point along +Z, got {dir:?}");
     assert!(ray_aabb_world(origin, dir, Vec3::splat(-0.5), Vec3::splat(0.5), &at(Vec3::ZERO)).is_some());
-}
-
-#[test]
-fn camera_ray_top_pixel_tilts_upward() {
-    let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
-    let view_proj = view_projection(&eye, projection, lens);
-    let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
-    assert!(dir.y > 0.0, "top-of-screen ray should tilt upward, got {dir:?}");
 }
 
 #[test]

@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_render3d::Camera3D;
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 mod lighting;
 pub(super) mod lights;

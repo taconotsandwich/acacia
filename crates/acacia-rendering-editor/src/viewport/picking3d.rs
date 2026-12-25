@@ -1,32 +1,7 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_ecs::WorldTransform3D;
-use glam::{Mat4, Vec2, Vec3};
-
-/// World-space ray (origin, normalized direction) through viewport pixel
-/// `(x, y)` of a camera drawing with `view_proj`. Screen y grows downward, so
-/// it is flipped into +Y-up NDC. The ray starts on the near plane, which an
-/// orthographic camera needs: its rays share a direction, not an origin.
-/// Direction is `Vec3::ZERO` only in the degenerate case where unprojection
-/// collapses (caller treats it as a miss).
-///
-/// Split out from the renderer so the unproject sign conventions can be
-/// unit-tested without building a GPU app.
-#[doc(hidden)]
-$test_visibility fn camera_ray_through_pixel(
-    view_proj: Mat4,
-    width: f32,
-    height: f32,
-    x: f32,
-    y: f32,
-) -> (Vec3, Vec3) {
-    let ndc_x = (x / width) * 2.0 - 1.0;
-    let ndc_y = 1.0 - (y / height) * 2.0;
-    let inv = view_proj.inverse();
-    let near_point = inv.project_point3(Vec3::new(ndc_x, ndc_y, 0.0));
-    let far_point = inv.project_point3(Vec3::new(ndc_x, ndc_y, 1.0));
-    (near_point, (far_point - near_point).normalize_or_zero())
-}
+use glam::{Vec2, Vec3};
 
 /// Intersect a world-space ray with a world-space UI canvas in 3D. The canvas
 /// lives in local XY, centered at the transform origin, facing local +Z. Hits
