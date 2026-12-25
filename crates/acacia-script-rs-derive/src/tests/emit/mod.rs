@@ -31,6 +31,25 @@ fn no_unsafe_emitted() {
 }
 
 #[test]
+fn script_expansion_emits_no_unused_import_suppression_or_glob_import() {
+    for (what, expansion) in [
+        ("#[script] with the full attribute grammar", script(&full_script())),
+        ("#[script] with no attributes and no fields", script(&bare_script())),
+    ] {
+        let text = expansion.to_string();
+        let compact: String = text.chars().filter(|ch| !ch.is_whitespace()).collect();
+        assert!(
+            !text.contains("unused_imports"),
+            "{what} must not emit `unused_imports`:\n{text}"
+        );
+        assert!(
+            !text.contains("::*") && !compact.contains("::*"),
+            "{what} must not emit a `::*` glob import:\n{text}"
+        );
+    }
+}
+
+#[test]
 fn unsafe_scan_descends_into_groups() {
     // Without this, a scan that only looked at the top level of the stream
     // would report every expansion clean: an expansion is almost entirely

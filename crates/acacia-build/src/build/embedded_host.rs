@@ -413,7 +413,7 @@ fn render_host_main_rs(
     let main_body = if features.iter().any(|feature| feature == "project-tests") {
         entry::test_main(target)
     } else if entry::is_library(target) {
-        "pub use acacia_runtime::*;\n"
+        entry::LIBRARY_ENTRY
     } else if role.is_server() {
         SERVER_MAIN
     } else {

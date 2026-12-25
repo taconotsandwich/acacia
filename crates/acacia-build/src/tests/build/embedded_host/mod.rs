@@ -269,6 +269,50 @@ fn test_entries_serve_with_the_launch_values_of_their_process() {
 }
 
 #[test]
+fn library_hosts_retain_runtime_exports_without_glob_reexports() {
+    let retain = "#[used]\nstatic RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;";
+    for target in [
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+    ] {
+        let source = render_host_main_rs(&[plugin()], &[], RuntimeRole::Client, target);
+        assert!(
+            source.contains("extern crate project_plugin_0;"),
+            "{target:?}: {source}"
+        );
+        assert!(
+            !source.contains("::*"),
+            "{target:?} library host must not emit a `::*` glob re-export:\n{source}"
+        );
+        assert!(
+            source.contains(retain),
+            "{target:?} library host must retain `acacia_runtime::retain_cdylib_exports`:\n{source}"
+        );
+    }
+
+    let web_tests = render_host_main_rs(
+        &[plugin()],
+        &["project-tests".to_string()],
+        RuntimeRole::Client,
+        TargetPlatform::Web,
+    );
+    assert!(
+        !web_tests.contains("::*"),
+        "Web test host must not emit a `::*` glob re-export:\n{web_tests}"
+    );
+    assert!(
+        web_tests.contains(retain),
+        "Web test host must retain `acacia_runtime::retain_cdylib_exports`:\n{web_tests}"
+    );
+    assert!(
+        web_tests.contains("pub use acacia_test_host::web::WebTestWorker;"),
+        "Web test host must export `WebTestWorker`:\n{web_tests}"
+    );
+}
+
+#[test]
 fn cargo_toml_pins_plugin_and_runtime_paths() {
     let toml = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
