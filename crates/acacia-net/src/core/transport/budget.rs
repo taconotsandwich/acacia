@@ -34,7 +34,7 @@ impl ByteBudget {
         Some(ByteReservation { _permit: permit })
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "quic"))]
     pub(crate) fn reserved_bytes(&self) -> usize {
         self.capacity - self.available.available_permits()
     }

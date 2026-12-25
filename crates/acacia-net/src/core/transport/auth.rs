@@ -1,6 +1,6 @@
 use crate::core::auth::{AuthHandler, AuthResult};
 use std::net::SocketAddr;
-#[cfg(test)]
+#[cfg(all(test, feature = "quic"))]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use tokio::sync::oneshot;
@@ -34,7 +34,7 @@ impl std::fmt::Display for AuthVerifierSubmitError {
 #[derive(Clone)]
 pub(crate) struct AuthVerifierPool {
     requests: mpsc::SyncSender<AuthVerificationRequest>,
-    #[cfg(test)]
+    #[cfg(all(test, feature = "quic"))]
     started_workers: Arc<AtomicUsize>,
 }
 
@@ -46,16 +46,16 @@ impl AuthVerifierPool {
 
         let (requests, request_rx) = mpsc::sync_channel(queue_capacity);
         let request_rx = Arc::new(Mutex::new(request_rx));
-        #[cfg(test)]
+        #[cfg(all(test, feature = "quic"))]
         let started_workers = Arc::new(AtomicUsize::new(0));
         for index in 0..worker_count {
             let request_rx = request_rx.clone();
-            #[cfg(test)]
+            #[cfg(all(test, feature = "quic"))]
             let worker_counter = started_workers.clone();
             std::thread::Builder::new()
                 .name(format!("{thread_name} {index}"))
                 .spawn(move || {
-                    #[cfg(test)]
+                    #[cfg(all(test, feature = "quic"))]
                     worker_counter.fetch_add(1, Ordering::Release);
                     loop {
                         let request = request_rx.lock().unwrap_or_else(|error| error.into_inner()).recv();
@@ -74,7 +74,7 @@ impl AuthVerifierPool {
 
         Ok(Self {
             requests,
-            #[cfg(test)]
+            #[cfg(all(test, feature = "quic"))]
             started_workers,
         })
     }
@@ -99,7 +99,7 @@ impl AuthVerifierPool {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "quic"))]
     pub(crate) fn started_workers(&self) -> usize {
         self.started_workers.load(Ordering::Acquire)
     }
