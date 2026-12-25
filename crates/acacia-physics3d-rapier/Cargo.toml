@@ -27,6 +27,7 @@ profiler = ["acacia-ecs/profiler"]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+criterion.workspace = true
 serde_json.workspace = true
 insta.workspace = true
 uuid.workspace = true
@@ -34,6 +35,10 @@ uuid.workspace = true
 [[example]]
 name = "tier_stress"
 required-features = ["parallel", "profiler"]
+
+[[bench]]
+name = "physics3d_frame"
+harness = false
 
 [lints]
 workspace = true

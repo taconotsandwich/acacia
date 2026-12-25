@@ -4350,6 +4350,7 @@ name = "acacia-physics2d-rapier"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-inspection",
@@ -4359,6 +4360,7 @@ dependencies = [
  "acacia-physics2d",
  "acacia-scripting-core",
  "acacia-tracing-test-support",
+ "criterion",
  "glam 0.34.2",
  "insta",
  "rapier2d",
@@ -4425,6 +4427,7 @@ dependencies = [
  "acacia-physics-core",
  "acacia-physics-rapier",
  "acacia-physics3d",
+ "criterion",
  "glam 0.34.2",
  "insta",
  "rapier3d",

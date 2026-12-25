@@ -71,7 +71,8 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 - `acacia-physics2d` (the contract and systems), `acacia-physics-rapier`
   with `2d` (the shared core), `acacia-physics-core`, `acacia-core`,
-  `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier2d`.
+  `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier2d`. The benchmark
+  uses `acacia-benchmark-support` and `criterion`.
 - Dependents: `acacia-physics2d-ffi`, `acacia-physics2d-editor`,
   `acacia-runtime`, `acacia`, `acacia-editor-manifest`.
 
@@ -85,6 +86,12 @@ Package: `acacia-physics2d`. Zone: runtime.
 - `tests/integration/physics2d_phase_gate.rs` is the phase-gate suite;
   its event sequences and gravity trace are `insta` snapshots under
   `tests/integration/physics2d_phase_gate_cases/snapshots/`.
+- `benches/physics2d_frame.rs` (`physics2d-frame` in `benchmarks.toml`)
+  counts the instructions of whole frames through `PhysicsPlugin2D`:
+  resting and touching stacks, bodies on the move, a swapped wave, events
+  read by a system, characters, and batches of raycasts and overlaps. It
+  fails when a frame started a thread, so its counts never depend on the
+  number of cores.
 - Steps: `physics.2d-rapier`; `kani.classification` runs
   `contact_group_mapping` and `query_membership_predicate` by path.
 
