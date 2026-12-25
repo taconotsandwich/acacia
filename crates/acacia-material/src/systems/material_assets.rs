@@ -17,8 +17,9 @@ use acacia_render::material::{MaterialInstance, MaterialShader};
 /// Loads the material assets that renderers, inactive ones too, and static
 /// batches reference into the material stores before draw collection.
 ///
-/// Each store is borrowed mutably only where its contents change, so a frame
-/// with nothing new to store leaves both untouched.
+/// Each material is handled once, however many renderers name it. Each store
+/// is borrowed mutably only where its contents change, so a frame with nothing
+/// new to store leaves both untouched.
 pub fn sync_referenced_material_assets(
     meshes: Query<'_, &MeshRenderer, IncludeInactive>,
     billboards: Query<'_, &BillboardRenderer, IncludeInactive>,
@@ -32,28 +33,33 @@ pub fn sync_referenced_material_assets(
         return;
     };
 
+    let mut handled = HashSet::new();
     let mut live_authored = HashSet::new();
     let static_materials = static_batches
         .iter()
         .flat_map(|batches| batches.batches().map(|batch| batch.material));
-    // A decal draws a plain surface where its material is none of the built-in
-    // kinds, so nothing else is loaded for it, or reported as missing.
-    let decal_materials = decals
-        .iter()
-        .map(|(_, decal)| MaterialId(decal.material()))
-        .filter(|material| is_builtin_material_asset(&server, material.0));
-    for material in meshes
+    let decal_materials = decals.iter().map(|(_, decal)| MaterialId(decal.material()));
+    // Decals come last: a material refused for a decal counts as handled, and
+    // any other renderer that names it still needs it loaded.
+    for (material, on_decal) in meshes
         .iter()
         .map(|(_, renderer)| renderer.material())
         .chain(billboards.iter().map(|(_, renderer)| renderer.material()))
-        .chain(decal_materials)
         .chain(static_materials)
+        .map(|material| (material, false))
+        .chain(decal_materials.map(|material| (material, true)))
     {
-        if material.0 == acacia_core::AssetId::NIL {
+        if material.0 == acacia_core::AssetId::NIL || !handled.insert(material) {
             continue;
         }
 
         let material_id = material.0;
+        // A decal draws a plain surface where its material is none of the
+        // built-in kinds, so nothing else is loaded for it, or reported as
+        // missing.
+        if on_decal && !is_builtin_material_asset(&server, material_id) {
+            continue;
+        }
         if is_authored_material_asset(&server, material_id) {
             live_authored.insert(material);
             if let Some(authored_store) = authored_store.as_mut()

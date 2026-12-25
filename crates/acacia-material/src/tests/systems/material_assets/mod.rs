@@ -10,7 +10,12 @@ use acacia_loader::{Catalog, CatalogEntry, GroupDescriptor, GroupId, MemoryProvi
 use acacia_model_import::{
     MaterialCore, ModelDocument, ModelImportSettings, ModelMaterial, PassthroughEncoder, emit_model,
 };
-use acacia_render3d::{BillboardRenderer, Decal, MaterialId};
+use acacia_render3d::{
+    BillboardRenderer, Decal, InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches,
+    StaticInstanceOwner,
+};
+use bytemuck::Zeroable;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
 use tracing::subscriber::{DefaultGuard, set_default};
@@ -18,14 +23,16 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 
-/// A catalog holding the single material sub-asset under test.
-struct SingleEntryCatalog {
+/// A catalog holding the assets under test, counting the lookups by id.
+struct TestCatalog {
     entries: Vec<CatalogEntry>,
     group: GroupDescriptor,
+    lookups: Arc<AtomicUsize>,
 }
 
-impl Catalog for SingleEntryCatalog {
+impl Catalog for TestCatalog {
     fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
+        self.lookups.fetch_add(1, Ordering::Relaxed);
         self.entries.iter().find(|entry| entry.asset_id == id)
     }
 
@@ -169,9 +176,22 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
 /// A world holding a server that serves `body` for `material_id` under the
 /// catalog type name `type_name`, with every material loader registered.
 fn served_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> World {
-    let catalog = SingleEntryCatalog {
-        entries: vec![CatalogEntry {
-            asset_id: material_id,
+    let mut world = World::new();
+    world.insert_resource(served(vec![(material_id, type_name, body)]).0);
+    world.insert_resource(MaterialStore::new());
+    world
+}
+
+/// A server that serves each asset of `assets` under its catalog type name,
+/// with every material loader registered, and how often its catalog was asked
+/// for an id.
+fn served(assets: Vec<(AssetId, String, Vec<u8>)>) -> (AssetServer, Arc<AtomicUsize>) {
+    let lookups = Arc::new(AtomicUsize::new(0));
+    let mut provider = MemoryProvider::new();
+    let mut entries = Vec::new();
+    for (asset_id, type_name, body) in assets {
+        entries.push(CatalogEntry {
+            asset_id,
             type_name,
             content_group: GroupId(1),
             offset: 0,
@@ -180,28 +200,27 @@ fn served_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> World
             dependencies: Vec::new(),
             keys: vec!["project://assets/hero.fbx".to_string()],
             labels: Vec::new(),
-        }],
+        });
+        provider.insert(asset_id, body);
+    }
+    let catalog = TestCatalog {
+        entries,
         group: GroupDescriptor {
             id: GroupId(1),
             file: "materials.bin".to_string(),
             compression: PackCompression::None,
             always_loaded: true,
         },
+        lookups: lookups.clone(),
     };
 
-    let mut provider = MemoryProvider::new();
-    provider.insert(material_id, body);
     let mut server = AssetServer::new();
     server.register_loader(MaterialLoader);
     server.register_loader(PbrMaterialLoader);
     server.register_loader(StylizedMaterialLoader);
     server.add_catalog(catalog);
     server.add_provider(provider);
-
-    let mut world = World::new();
-    world.insert_resource(server);
-    world.insert_resource(MaterialStore::new());
-    world
+    (server, lookups)
 }
 
 /// Drives the real hydration system over the material the importer just
@@ -377,18 +396,102 @@ fn a_material_absent_from_the_catalog_is_reported_once() {
 }
 
 #[test]
-fn static_batch_material_hydrates_without_a_mesh_renderer() {
-    use acacia_render3d::{
-        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
-    };
-    use bytemuck::Zeroable;
-    let (material_id, type_name, body) = emitted_material(MaterialPipelineKind::Unlit);
-    let mut world = material_world(material_id, type_name, body);
-    let mut renderers = Vec::new();
-    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer>>(|entity| renderers.push(entity));
-    for entity in renderers {
-        assert!(world.remove_component::<MeshRenderer>(entity));
+fn a_material_many_renderers_name_is_reported_once() {
+    let material = AssetId::new();
+    let mut world = World::new();
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.insert_resource(AssetServer::new());
+    world.insert_resource(MaterialStore::new());
+    for _ in 0..4 {
+        let mesh = world.spawn();
+        world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material)));
+        let sprite = world.spawn();
+        world.add_component(sprite, billboard(material));
     }
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+
+    let (capture, guard) = install_warn_capture();
+    for _ in 0..4 {
+        system.run(&mut world);
+    }
+    drop(guard);
+
+    let warnings = capture.events.lock().unwrap().clone();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+}
+
+#[test]
+fn renderers_that_share_a_material_add_no_catalog_lookup() {
+    let (builtin, builtin_type, body) = emitted_material(MaterialPipelineKind::Pbr);
+    let [project, on_decals] = [(); 2].map(|()| AssetId::new());
+    let project_type = <MaterialInstance as Asset>::TYPE_NAME.to_string();
+    let (server, lookups) = served(vec![
+        (builtin, builtin_type, body),
+        (project, project_type.clone(), Vec::new()),
+        (on_decals, project_type, Vec::new()),
+    ]);
+    let mut world = World::new();
+    world.insert_resource(server);
+    world.insert_resource(MaterialStore::new());
+    world.insert_resource(AuthoredMaterialStore::new());
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<Decal>("Decal");
+    let spawn = |world: &mut World| {
+        for material in [builtin, project] {
+            let mesh = world.spawn();
+            world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material)));
+            let sprite = world.spawn();
+            world.add_component(sprite, billboard(material));
+        }
+        for material in [builtin, project, on_decals] {
+            let mark = world.spawn();
+            world.add_component(mark, decal(material));
+        }
+    };
+    spawn(&mut world);
+    assert!(reaches_store(&mut world, builtin));
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+    let mut looked_up = |world: &mut World| {
+        lookups.store(0, Ordering::Relaxed);
+        system.run(world);
+        lookups.load(Ordering::Relaxed)
+    };
+    let few = looked_up(&mut world);
+    assert!(few > 0);
+    for _ in 0..8 {
+        spawn(&mut world);
+    }
+    assert_eq!(looked_up(&mut world), few);
+}
+
+#[test]
+fn a_project_material_on_a_decal_is_requested_for_a_static_batch_that_names_it_too() {
+    let material_id = AssetId::new();
+    let type_name = <MaterialInstance as Asset>::TYPE_NAME.to_string();
+    let mut world = served_world(material_id, type_name, Vec::new());
+    world.insert_resource(AuthoredMaterialStore::new());
+    world.register_component::<Decal>("Decal");
+    let entity = world.spawn();
+    world.add_component(entity, decal(material_id));
+    let mut system = sync_referenced_material_assets.into_system();
+    system.initialize(&mut world);
+    let requested = |world: &World| {
+        let server = world.resource::<AssetServer>();
+        server.get_handle::<MaterialInstance>(material_id).is_some()
+    };
+    system.run(&mut world);
+    assert!(!requested(&world));
+    insert_static_batch(&mut world, material_id);
+    system.run(&mut world);
+    assert!(requested(&world));
+}
+
+/// Give `world` one static batch of one instance that draws `material`.
+fn insert_static_batch(world: &mut World, material: AssetId) {
     let owner = StaticInstanceOwner {
         entity: world.spawn(),
         key: 0,
@@ -403,13 +506,25 @@ fn static_batch_material_hydrates_without_a_mesh_renderer() {
         }],
         vec![StaticInstanceBatch {
             mesh: acacia_loader::Handle::<acacia_mesh::Mesh>::new(AssetId::new()),
-            material: MaterialId(material_id),
+            material: MaterialId(material),
             range: InstanceRange { first: 0, count: 1 },
             bounds: acacia_core::Aabb3D::new(glam::Vec3::splat(-0.5), glam::Vec3::splat(0.5)),
             casts_shadows: true,
         }],
     );
     world.insert_resource(batches);
+}
+
+#[test]
+fn static_batch_material_hydrates_without_a_mesh_renderer() {
+    let (material_id, type_name, body) = emitted_material(MaterialPipelineKind::Unlit);
+    let mut world = material_world(material_id, type_name, body);
+    let mut renderers = Vec::new();
+    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer>>(|entity| renderers.push(entity));
+    for entity in renderers {
+        assert!(world.remove_component::<MeshRenderer>(entity));
+    }
+    insert_static_batch(&mut world, material_id);
     let mut system = sync_referenced_material_assets.into_system();
     system.initialize(&mut world);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
