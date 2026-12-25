@@ -7,7 +7,7 @@ use acacia_editor_host::world_view::extensions::{
 };
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::RenderSurface;
@@ -117,9 +117,6 @@ impl WorldViewProjection for ViewportRenderer {
             .map(|rect| [rect.min().x, rect.min().y, rect.max().x, rect.max().y])
     }
 
-    fn view_projection_3d(&self) -> Mat4 {
-        self.gizmo_camera_view().view_proj
-    }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         self.screen_camera_authoring_preview_rect()
     }
@@ -154,24 +151,6 @@ impl<'a> GuidePainter<'a> {
             camera,
         }
     }
-
-    fn camera_for(
-        base: &'a acacia_gizmos::GizmoCameraView,
-        projection: Mat4,
-    ) -> std::borrow::Cow<'a, acacia_gizmos::GizmoCameraView> {
-        if projection == base.view_proj {
-            std::borrow::Cow::Borrowed(base)
-        } else {
-            std::borrow::Cow::Owned(acacia_gizmos::GizmoCameraView::from_view_proj(
-                base.position,
-                base.forward,
-                base.up,
-                projection,
-                base.viewport_size,
-                base.fov_y_rad,
-            ))
-        }
-    }
 }
 
 impl WorldViewGuidePainter for GuidePainter<'_> {
@@ -189,16 +168,14 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
         );
     }
 
-    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
-        let camera = Self::camera_for(self.camera, projection);
+    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, color: [u8; 4]) {
         self.renderer
-            .draw_canvas3d_rect(self.marks, transform, size.to_array(), &camera, color);
+            .draw_canvas3d_rect(self.marks, transform, size.to_array(), self.camera, color);
     }
 
-    fn segment_3d(&mut self, from: Vec3, to: Vec3, projection: Mat4, color: [u8; 4]) {
-        let camera = Self::camera_for(self.camera, projection);
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, color: [u8; 4]) {
         let project = |world: Vec3| {
-            camera
+            self.camera
                 .world_to_screen(world)
                 .map(|point| (point.x.round() as i32, point.y.round() as i32))
         };

@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_render3d::Camera3D;
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 
 mod lighting;
 pub(super) mod lights;
@@ -60,7 +60,7 @@ fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePa
         let Some(transform) = view.world.get_component::<WorldTransform3D>(entity) else {
             return;
         };
-        draw_camera3d_frustum(painter, camera, &transform, view.view_proj, view.color(entity));
+        draw_camera3d_frustum(painter, camera, &transform, view.color(entity));
     });
 }
 
@@ -68,7 +68,6 @@ fn draw_camera3d_frustum(
     painter: &mut dyn WorldViewGuidePainter,
     camera: &Camera3D,
     transform: &WorldTransform3D,
-    editor_view_proj: Mat4,
     color: [u8; 4],
 ) {
     let camera_view_proj = camera.projection_matrix() * camera.view_matrix(transform);
@@ -85,6 +84,6 @@ fn draw_camera3d_frustum(
     ]
     .map(|corner| inv.project_point3(corner));
     for (a, b) in acacia_render::WIRE_BOX_EDGES {
-        painter.segment_3d(corners[a], corners[b], editor_view_proj, color);
+        painter.segment_3d(corners[a], corners[b], color);
     }
 }

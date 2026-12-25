@@ -3,7 +3,6 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::Entity;
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_theme::viewport::ViewportPalette;
-use glam::Mat4;
 
 use crate::viewport_contract::ViewportViewMode;
 use crate::world_view::extensions::{
@@ -142,9 +141,6 @@ impl ContributionView {
 impl WorldViewProjection for ContributionView {
     fn rect_2d(&self) -> Option<[f32; 4]> {
         None
-    }
-    fn view_projection_3d(&self) -> Mat4 {
-        Mat4::IDENTITY
     }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         None
