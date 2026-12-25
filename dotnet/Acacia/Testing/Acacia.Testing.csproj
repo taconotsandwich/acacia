@@ -13,6 +13,10 @@
   <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
   </PropertyGroup>
+  <!-- ScriptHarness calls exports only a native engine library has. -->
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <Compile Remove="ScriptHarness.cs" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Acacia.Testing.Tests" />
     <InternalsVisibleTo Include="Acacia.Editor.Testing" />
