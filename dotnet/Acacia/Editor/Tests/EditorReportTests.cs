@@ -73,11 +73,18 @@ public sealed class EditorReportTests
 
         using var reports = new EditorReportCapture();
         Assert.False(gui.IsMounted);
-        session.PresentAndDispatch(canvas, events: null, "Acacia editor window 'test.mounted'", () => true);
+        session.PresentAndDispatch(
+            canvas,
+            events: null,
+            "Acacia editor window 'test.mounted'",
+            () => true,
+            documentInstance: 1
+        );
 
         Assert.True(gui.IsMounted);
         Assert.NotNull(seen);
         Assert.Equal(new Acacia.Engine.Entity(canvas), seen!.Canvas);
+        Assert.Equal(new UIDocumentInstanceId(1), seen.DocumentInstance);
         Assert.Same(seen, gui.Document);
         var error = Assert.Single(reports.Errors);
         Assert.StartsWith("Acacia editor window 'test.mounted' failed to handle Mounted: ", error);

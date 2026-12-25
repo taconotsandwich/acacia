@@ -167,7 +167,8 @@ internal sealed class ManagedEditorOverlayHost
     /// </summary>
     internal void Present(
         IReadOnlyDictionary<string, Dictionary<string, ulong>> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
+        IReadOnlyDictionary<string, ulong>? instances = null
     )
     {
         foreach (var (viewport, overlays) in canvases)
@@ -177,8 +178,11 @@ internal sealed class ManagedEditorOverlayHost
                 var entry = Find(viewport, id);
                 if (entry is null)
                     continue;
+                string key = canvas.ToString(CultureInfo.InvariantCulture);
                 WireUIEvent[]? canvasEvents = null;
-                events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
+                events?.TryGetValue(key, out canvasEvents);
+                ulong documentInstance = 0;
+                instances?.TryGetValue(key, out documentInstance);
                 entry.Session.PresentAndDispatch(
                     canvas,
                     canvasEvents,
@@ -186,7 +190,8 @@ internal sealed class ManagedEditorOverlayHost
                         $"Acacia editor overlay '{id}' in viewport '{viewport}'",
                         entry.Overlay.GetType()
                     ),
-                    () => ReferenceEquals(Find(viewport, id), entry)
+                    () => ReferenceEquals(Find(viewport, id), entry),
+                    documentInstance
                 );
             }
         }

@@ -1,5 +1,31 @@
 use crate::presentation::{EditorDomOp, PresentationPayload};
 
+fn present_surfaces(
+    state: &super::SessionState,
+    canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
+    overlays: &OverlayCanvasMap,
+    settings_page: Option<(u64, acacia_core::Entity)>,
+) {
+    let Some(services) = state.services() else {
+        return;
+    };
+    if !canvases.is_empty()
+        && let Err(error) = services.present_extension_windows(canvases)
+    {
+        tracing::error!(%error, "editor window presentation failed");
+    }
+    if !overlays.is_empty()
+        && let Err(error) = services.present_extension_overlays(overlays)
+    {
+        tracing::error!(%error, "editor overlay presentation failed");
+    }
+    if let Some((instance, canvas)) = settings_page
+        && let Err(error) = services.present_extension_settings(instance, canvas)
+    {
+        tracing::error!(%error, "editor settings page presentation failed");
+    }
+}
+
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
     /// wait for its window, overlay and settings page handlers. Their
@@ -21,24 +47,7 @@ impl super::SessionHandle {
                 if let Some(forward) = forward {
                     presentation.receive(forward);
                 }
-                if !canvases.is_empty()
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_windows(&canvases)
-                {
-                    tracing::error!(%error, "editor window presentation failed");
-                }
-                if !overlays.is_empty()
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_overlays(&overlays)
-                {
-                    tracing::error!(%error, "editor overlay presentation failed");
-                }
-                if let Some((instance, canvas)) = settings_page
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_settings(instance, canvas)
-                {
-                    tracing::error!(%error, "editor settings page presentation failed");
-                }
+                present_surfaces(state, &canvases, &overlays, settings_page);
                 let mut batches = feed.take_presentation();
                 batches.extend(presentation.take());
                 let _ = taken.send(batches);
@@ -46,6 +55,25 @@ impl super::SessionHandle {
             acacia_editor_protocol::EditorHostResponse::success(None)
         });
         took.try_recv().ok()
+    }
+
+    /// Hand the session thread a mount change without waiting on the main
+    /// thread, presenting the mounted surfaces right after `receive` so no
+    /// editor code runs between the new document landing and `Present`.
+    pub fn present_mounts(
+        &self,
+        forward: PresentationPayload,
+        canvases: std::collections::BTreeMap<String, acacia_core::Entity>,
+        overlays: OverlayCanvasMap,
+        settings_page: Option<(u64, acacia_core::Entity)>,
+    ) {
+        let _ = self.queue_state(move |state| {
+            if let Some(presentation) = state.presentation() {
+                presentation.receive(forward);
+                present_surfaces(state, &canvases, &overlays, settings_page);
+            }
+            acacia_editor_protocol::EditorHostResponse::success(None)
+        });
     }
 
     /// Hand the session thread a delivery that raises nothing there, without

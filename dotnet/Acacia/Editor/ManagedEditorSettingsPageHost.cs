@@ -73,7 +73,12 @@ internal sealed class ManagedEditorSettingsPageHost
     /// canvas raised since the last call. A canvas mounted for an earlier
     /// showing is ignored.
     /// </summary>
-    internal void Present(ulong instance, ulong canvas, IReadOnlyList<WireUIEvent>? events = null)
+    internal void Present(
+        ulong instance,
+        ulong canvas,
+        IReadOnlyList<WireUIEvent>? events = null,
+        ulong documentInstance = 0
+    )
     {
         if (_shown is not { } entry || entry.Instance != instance)
         {
@@ -84,7 +89,8 @@ internal sealed class ManagedEditorSettingsPageHost
             canvas,
             events,
             EditorSurfaceSession.Owner($"Acacia editor settings page '{entry.Path}'", entry.Page.GetType()),
-            () => ReferenceEquals(_shown, entry)
+            () => ReferenceEquals(_shown, entry),
+            documentInstance
         );
     }
 

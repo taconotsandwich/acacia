@@ -534,9 +534,21 @@ pub(crate) fn forward_placements(world: &mut World) {
     else {
         return;
     };
-    if let Some(session) = world.get_resource::<SessionHandle>().as_deref() {
-        session.pass_on_presentation(Box::new(forward));
+    let Some(session) = world.get_resource::<SessionHandle>().as_deref().cloned() else {
+        return;
+    };
+    if forward.mounts_changed() {
+        let MountedCanvases {
+            windows,
+            overlays,
+            settings_page,
+        } = MountedCanvases::of(world);
+        if !windows.is_empty() || !overlays.is_empty() || settings_page.is_some() {
+            session.present_mounts(Box::new(forward), windows, overlays, settings_page);
+            return;
+        }
     }
+    session.pass_on_presentation(Box::new(forward));
 }
 
 /// The canvases editor code presents on, each with a document mounted on it.

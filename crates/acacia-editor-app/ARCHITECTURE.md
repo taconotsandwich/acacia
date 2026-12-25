@@ -92,8 +92,8 @@ Package: `acacia-editor`. Zone: tooling.
    Preview panel's image and overlay take `asset-preview-x`, `-y`, `-w`
    and `-h` from the panel's own rectangle. The two share no binding.
 9. The session thread gets UI events in `Update` (`forward_presentation`)
-   and element positions once the frame settled (`forward_placements`,
-   after `UI_POST_CURSOR_SET`). A window that stays still sends nothing.
+   and settled placements/mounts in `LateUpdate` (`forward_placements`,
+   after `UI_POST_CURSOR_SET`, presenting changed mounts immediately).
    Editor code is handed a canvas once a document is mounted on it.
 
 ## Dependencies

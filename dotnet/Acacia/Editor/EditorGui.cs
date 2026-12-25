@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
@@ -11,6 +12,7 @@ public class EditorGui
     private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
     private EditorDocument? _document;
+    private long _mountGeneration;
 
     internal EditorGui(Action repaint)
     {
@@ -33,17 +35,34 @@ public class EditorGui
     public EditorDocument Document =>
         _document ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
 
+    internal bool IsCurrent(long generation) => _mountGeneration == generation;
+
+    internal void EnsureCurrent(long generation)
+    {
+        if (_mountGeneration != generation)
+            throw new InvalidOperationException("The editor UI document has been remounted.");
+    }
+
+    /// <summary>Clears the current mounted document and retires earlier document handles.</summary>
+    internal void Unmount()
+    {
+        _mountGeneration++;
+        _document = null;
+    }
+
     /// <summary>
     /// Binds the document of this surface's canvas once the editor mounts its document. Each
     /// <see cref="Mounted"/> handler fails on its own, reported with <paramref name="owner"/>, so
     /// remaining handlers still run.
     /// </summary>
-    internal void Present(EditorDocument canvasDocument, string owner)
+    internal EditorDocument Present(Entity canvas, UIDocumentInstanceId documentInstance, string owner)
     {
+        long generation = ++_mountGeneration;
+        var canvasDocument = new EditorDocument(this, canvas, generation, documentInstance);
         _document = canvasDocument;
         var mounted = Mounted;
         if (mounted is null)
-            return;
+            return canvasDocument;
 
         foreach (var listener in mounted.GetInvocationList())
         {
@@ -56,6 +75,8 @@ public class EditorGui
                 EditorReports.Error($"{owner} failed to handle Mounted: {error}");
             }
         }
+
+        return canvasDocument;
     }
 
     /// <summary>

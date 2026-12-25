@@ -216,17 +216,25 @@ fn wire_events_json(canvas: acacia_core::Entity) -> Vec<serde_json::Value> {
         .collect()
 }
 
+fn document_instance_u64(canvas: acacia_core::Entity) -> u64 {
+    crate::presentation::bound()
+        .and_then(|proxy| proxy.document_instance(canvas))
+        .map_or(0, |id| id.value())
+}
+
 pub(crate) fn present_windows(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
 ) -> Result<(), ManagedEditorInvokeError> {
     let mut events = serde_json::Map::new();
+    let mut instances = serde_json::Map::new();
     for canvas in canvases.values() {
         let key = entity_to_u64(*canvas).to_string();
         if !events.contains_key(&key) {
-            events.insert(key, serde_json::Value::Array(wire_events_json(*canvas)));
+            events.insert(key.clone(), serde_json::Value::Array(wire_events_json(*canvas)));
+            instances.insert(key, serde_json::Value::from(document_instance_u64(*canvas)));
         }
     }
-    let json = serde_json::json!({ "canvases": canvases, "events": events }).to_string();
+    let json = serde_json::json!({ "canvases": canvases, "events": events, "instances": instances }).to_string();
     invoke_startup_string("PresentStartupWindows", &json)
 }
 
@@ -236,15 +244,17 @@ pub(crate) fn present_overlays(
     canvases: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>,
 ) -> Result<(), ManagedEditorInvokeError> {
     let mut events = serde_json::Map::new();
+    let mut instances = serde_json::Map::new();
     for viewport in canvases.values() {
         for canvas in viewport.values() {
             let key = entity_to_u64(*canvas).to_string();
             if !events.contains_key(&key) {
-                events.insert(key, serde_json::Value::Array(wire_events_json(*canvas)));
+                events.insert(key.clone(), serde_json::Value::Array(wire_events_json(*canvas)));
+                instances.insert(key, serde_json::Value::from(document_instance_u64(*canvas)));
             }
         }
     }
-    let json = serde_json::json!({ "canvases": canvases, "events": events }).to_string();
+    let json = serde_json::json!({ "canvases": canvases, "events": events, "instances": instances }).to_string();
     invoke_startup_string("PresentStartupOverlays", &json)
 }
 
@@ -275,7 +285,14 @@ pub(crate) fn present_settings_page(
     canvas: acacia_core::Entity,
 ) -> Result<(), ManagedEditorInvokeError> {
     let events = wire_events_json(canvas);
-    let json = serde_json::json!({ "instance": instance, "canvas": canvas, "events": events }).to_string();
+    let document_instance = document_instance_u64(canvas);
+    let json = serde_json::json!({
+        "instance": instance,
+        "canvas": canvas,
+        "events": events,
+        "documentInstance": document_instance,
+    })
+    .to_string();
     invoke_startup_string("PresentStartupSettingsPage", &json)
 }
 

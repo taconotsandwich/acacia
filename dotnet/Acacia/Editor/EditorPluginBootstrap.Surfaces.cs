@@ -34,18 +34,21 @@ internal static partial class EditorPluginBootstrap
 
     private sealed record PresentWindowsRequest(
         [property: JsonPropertyName("canvases")] Dictionary<string, ulong> Canvases,
-        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events,
+        [property: JsonPropertyName("instances")] Dictionary<string, ulong>? Instances = null
     );
 
     private sealed record PresentOverlaysRequest(
         [property: JsonPropertyName("canvases")] Dictionary<string, Dictionary<string, ulong>> Canvases,
-        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events,
+        [property: JsonPropertyName("instances")] Dictionary<string, ulong>? Instances = null
     );
 
     private sealed record PresentSettingsPageRequest(
         [property: JsonPropertyName("instance")] ulong Instance,
         [property: JsonPropertyName("canvas")] ulong Canvas,
-        [property: JsonPropertyName("events")] WireUIEvent[]? Events
+        [property: JsonPropertyName("events")] WireUIEvent[]? Events,
+        [property: JsonPropertyName("documentInstance")] ulong DocumentInstance = 0
     );
 
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
@@ -56,7 +59,8 @@ internal static partial class EditorPluginBootstrap
                 ?? throw new ArgumentException("Window presentation payload must be an object.");
             _startupSession!.Present(
                 request.Canvases ?? throw new ArgumentException("Window canvases must be an object."),
-                request.Events
+                request.Events,
+                request.Instances
             );
         });
 
@@ -80,7 +84,8 @@ internal static partial class EditorPluginBootstrap
                 ?? throw new ArgumentException("Overlay presentation payload must be an object.");
             _startupSession!.Overlays.Present(
                 request.Canvases ?? throw new ArgumentException("Overlay canvases must be an object."),
-                request.Events
+                request.Events,
+                request.Instances
             );
         });
 
@@ -100,6 +105,11 @@ internal static partial class EditorPluginBootstrap
         {
             var request = JsonSerializer.Deserialize<PresentSettingsPageRequest>(json, JsonOptions)
                 ?? throw new ArgumentException("Settings page presentation payload must be an object.");
-            _startupSession!.SettingsPages.Present(request.Instance, request.Canvas, request.Events);
+            _startupSession!.SettingsPages.Present(
+                request.Instance,
+                request.Canvas,
+                request.Events,
+                request.DocumentInstance
+            );
         });
 }

@@ -215,7 +215,8 @@ internal sealed partial class ComponentEditorRegistry
     /// </summary>
     public void Present(
         IReadOnlyDictionary<string, ulong> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
+        IReadOnlyDictionary<string, ulong>? instances = null
     )
     {
         foreach (var (id, canvas) in canvases)
@@ -225,13 +226,17 @@ internal sealed partial class ComponentEditorRegistry
                 continue;
             }
 
+            string key = canvas.ToString(CultureInfo.InvariantCulture);
             WireUIEvent[]? canvasEvents = null;
-            events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
+            events?.TryGetValue(key, out canvasEvents);
+            ulong documentInstance = 0;
+            instances?.TryGetValue(key, out documentInstance);
             open.Session.PresentAndDispatch(
                 canvas,
                 canvasEvents,
                 EditorSurfaceSession.Owner($"The inspector GUI of '{id}'", open.DeclaredBy),
-                () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+                () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open),
+                documentInstance
             );
         }
     }

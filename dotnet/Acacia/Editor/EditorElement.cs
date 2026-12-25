@@ -19,7 +19,11 @@ public sealed class EditorElement : IEquatable<EditorElement>
         _inner = inner;
     }
 
-    internal Element Current() => _inner;
+    internal Element Current()
+    {
+        _document.EnsureCurrent();
+        return _inner;
+    }
 
     /// <summary>Underlying ECS entity representing this DOM element.</summary>
     public Entity Entity => _inner.Entity;

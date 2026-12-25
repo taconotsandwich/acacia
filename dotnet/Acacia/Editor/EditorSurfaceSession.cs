@@ -12,6 +12,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
     internal ulong Instance { get; } = (ulong)Interlocked.Increment(ref _nextInstance);
     internal EditorGui Gui { get; } = gui;
     internal ulong Canvas { get; private set; }
+    internal ulong DocumentInstance { get; private set; }
 
     /// <summary>
     /// Names a surface in its reports: <paramref name="surface"/>, and the extension type that declared it.
@@ -33,13 +34,24 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         ulong canvas,
         IReadOnlyList<WireUIEvent>? events,
         string owner,
-        Func<bool> isCurrent
+        Func<bool> isCurrent,
+        ulong documentInstance = 0
     )
     {
-        if (Canvas != canvas)
+        if (documentInstance == 0)
+        {
+            if (Canvas != 0 || DocumentInstance != 0)
+            {
+                Canvas = 0;
+                DocumentInstance = 0;
+                Gui.Unmount();
+            }
+        }
+        else if (Canvas != canvas || DocumentInstance != documentInstance)
         {
             Canvas = canvas;
-            Gui.Present(new EditorDocument(new Acacia.Engine.Entity(canvas)), owner);
+            DocumentInstance = documentInstance;
+            Gui.Present(new Acacia.Engine.Entity(canvas), new UIDocumentInstanceId(documentInstance), owner);
         }
 
         if (events is null)

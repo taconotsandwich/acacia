@@ -123,18 +123,26 @@ internal sealed partial class ManagedEditorWindowHost
 
     internal void Present(
         IReadOnlyDictionary<string, ulong> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
+        IReadOnlyDictionary<string, ulong>? instances = null
     )
     {
         foreach (var (id, canvas) in canvases)
         {
             if (!_openWindows.TryGetValue(id, out var open))
                 continue;
+            string key = canvas.ToString(CultureInfo.InvariantCulture);
             WireUIEvent[]? canvasEvents = null;
-            events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
+            events?.TryGetValue(key, out canvasEvents);
+            ulong documentInstance = 0;
+            instances?.TryGetValue(key, out documentInstance);
             using var callback = EditorSessionContext.Running(open.Callback);
-            open.Session.PresentAndDispatch(canvas, canvasEvents, Owner(id, open), () =>
-                _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+            open.Session.PresentAndDispatch(
+                canvas,
+                canvasEvents,
+                Owner(id, open),
+                () => _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open),
+                documentInstance
             );
         }
     }

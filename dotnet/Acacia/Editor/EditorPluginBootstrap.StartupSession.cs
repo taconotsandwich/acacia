@@ -526,11 +526,12 @@ internal static partial class EditorPluginBootstrap
         /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>
         internal void Present(
             IReadOnlyDictionary<string, ulong> canvases,
-            IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+            IReadOnlyDictionary<string, WireUIEvent[]>? events = null,
+            IReadOnlyDictionary<string, ulong>? instances = null
         )
         {
-            _host.Windows.Present(canvases, events);
-            ComponentEditors.Present(canvases, events);
+            _host.Windows.Present(canvases, events, instances);
+            ComponentEditors.Present(canvases, events, instances);
         }
 
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>

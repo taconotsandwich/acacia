@@ -297,6 +297,131 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Null(typeof(EditorGui).GetProperty("IsPresented", AnyInstance));
     }
 
+    [Fact]
+    public void EditorDocument_ThrowsRemounted_AfterNewCanvas()
+    {
+        const ulong canvas1 = (1UL << 32) | 1UL;
+        const ulong canvas2 = (1UL << 32) | 2UL;
+        var gui = new EditorGui(() => { });
+        var session = new EditorSurfaceSession(gui);
+        session.PresentAndDispatch(canvas1, events: null, "test", () => true, documentInstance: 10);
+        var first = gui.Document;
+        var element = new EditorElement(first, new Element(new Entity(canvas1), new Entity((1UL << 32) | 5UL)));
+
+        session.PresentAndDispatch(canvas2, events: null, "test", () => true, documentInstance: 11);
+        Assert.NotSame(first, gui.Document);
+        Assert.False(first.IsMounted);
+        Assert.Equal(new UIDocumentInstanceId(10), first.DocumentInstance);
+        Assert.Equal(new UIDocumentInstanceId(11), gui.Document.DocumentInstance);
+
+        AssertRemounted(first, element);
+    }
+
+    [Fact]
+    public void EditorDocument_Mounted_FiresOncePerDocumentAndSkipsInstanceZero()
+    {
+        const ulong canvas = (1UL << 32) | 1UL;
+        var gui = new EditorGui(() => { });
+        var session = new EditorSurfaceSession(gui);
+        var mounted = new List<EditorDocument>();
+        gui.Mounted += mounted.Add;
+
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 0);
+        Assert.Empty(mounted);
+        Assert.False(gui.IsMounted);
+        Assert.Throws<InvalidOperationException>(() => _ = gui.Document);
+
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 10);
+        Assert.Single(mounted);
+        Assert.True(gui.IsMounted);
+        var first = gui.Document;
+        Assert.Same(mounted[0], first);
+        Assert.Equal(new UIDocumentInstanceId(10), first.DocumentInstance);
+        var element = new EditorElement(first, new Element(new Entity(canvas), new Entity((1UL << 32) | 5UL)));
+
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 10);
+        Assert.Single(mounted);
+        Assert.Same(first, gui.Document);
+
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 11);
+        Assert.Equal(2, mounted.Count);
+        var second = gui.Document;
+        Assert.NotSame(first, second);
+        Assert.Same(mounted[1], second);
+        Assert.Equal(new UIDocumentInstanceId(11), second.DocumentInstance);
+        Assert.False(first.IsMounted);
+        Assert.Equal(new UIDocumentInstanceId(10), first.DocumentInstance);
+        AssertRemounted(first, element);
+
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 0);
+        Assert.Equal(2, mounted.Count);
+        Assert.False(gui.IsMounted);
+        Assert.Throws<InvalidOperationException>(() => _ = gui.Document);
+        Assert.False(second.IsMounted);
+        Assert.Equal(new UIDocumentInstanceId(11), second.DocumentInstance);
+        var error = Assert.Throws<InvalidOperationException>(() => second.GetElement(default));
+        Assert.Contains("remounted", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertRemounted(EditorDocument doc, EditorElement element)
+    {
+        static void ThrowsRemounted(Action action)
+        {
+            var error = Assert.Throws<InvalidOperationException>(action);
+            Assert.Contains("remounted", error.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        ThrowsRemounted(() => _ = doc.Root);
+        ThrowsRemounted(() => doc.GetElement(default));
+        ThrowsRemounted(() => doc.GetElementById("title"));
+        ThrowsRemounted(() => doc.ResolveState("armed"));
+        ThrowsRemounted(() => doc.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("x")));
+        ThrowsRemounted(() => doc.ApplyBindings([]));
+        ThrowsRemounted(() => doc.ReplaceCollection(UICollectionId.FromName("rows"), []));
+        ThrowsRemounted(() => doc.ApplyCollectionDiff(UICollectionId.FromName("rows"), []));
+        ThrowsRemounted(() => doc.ClearFocus());
+
+        ThrowsRemounted(() => element.GetBoundingClientRect());
+        ThrowsRemounted(() => _ = element.ScrollOffset);
+        ThrowsRemounted(() => element.SetScrollOffset(default));
+        ThrowsRemounted(() => element.SetTextContent("x"));
+        ThrowsRemounted(() => element.SetAttribute("a", "b"));
+        ThrowsRemounted(() => element.RemoveAttribute("a"));
+        ThrowsRemounted(() => element.SetHidden(true));
+        ThrowsRemounted(() => element.SetEnabled(false));
+        ThrowsRemounted(() => element.SetDisabled(true));
+        ThrowsRemounted(() => element.SetValue("x"));
+        ThrowsRemounted(() => element.SetValueAsNumber(1.0));
+        ThrowsRemounted(() => element.SetChecked(true));
+        ThrowsRemounted(() => element.SetReadOnly(true));
+        ThrowsRemounted(() => element.SetInputMode("text"));
+        ThrowsRemounted(() => element.SetExpanded(true));
+        ThrowsRemounted(() => element.SetSelectedIndex(0));
+        ThrowsRemounted(() => element.SetSelectedKey(null));
+        ThrowsRemounted(() => element.SetSelectedKeys([]));
+        ThrowsRemounted(() => element.SetTextSelection(0, 0));
+        ThrowsRemounted(() => element.ReplaceSelection("x"));
+        ThrowsRemounted(() => element.SetTextRanges([]));
+        ThrowsRemounted(() => element.SetTreeExpanded(new(UICollectionKeyKind.Integer, 1, string.Empty), true));
+        ThrowsRemounted(() => element.SetState("armed", true));
+        ThrowsRemounted(() => element.ReplaceDrawList([]));
+        ThrowsRemounted(() => element.SetImage(UIImage.Empty));
+        ThrowsRemounted(() => element.Focus());
+        ThrowsRemounted(() => element.Blur());
+        ThrowsRemounted(() => element.ShowModal());
+        ThrowsRemounted(() => element.Close());
+        ThrowsRemounted(() => element.ShowPopover());
+        ThrowsRemounted(() => element.HidePopover());
+        ThrowsRemounted(() => element.TogglePopover());
+        ThrowsRemounted(() => element.ScrollIntoView());
+        ThrowsRemounted(() => element.ClassList.Add("a"));
+        ThrowsRemounted(() => element.ClassList.Remove("a"));
+        ThrowsRemounted(() => element.ClassList.Set("a", true));
+        ThrowsRemounted(() => element.ClassList.Replace("a", "b"));
+        ThrowsRemounted(() => element.Style.SetProperty("color", "red"));
+        ThrowsRemounted(() => element.Style.RemoveProperty("color"));
+    }
+
     private static void RegisterGuiWindow() =>
         EditorWindowRegistry.Register(
             new EditorWindowDescriptor(GuiWindowId, "Gui Window", "Tests", DockArea.Right),

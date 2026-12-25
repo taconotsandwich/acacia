@@ -61,6 +61,7 @@ fn forwarder_and_proxy_track_mount_metadata_withdraw_and_remount() {
 
     forwarder.present(canvas);
     let delivery = forwarder.forward(&world).expect("present triggers delivery");
+    assert!(delivery.mounts_changed(), "initial mount reports mounts_changed");
     proxy.receive(delivery);
 
     assert!(proxy.presents(canvas));
@@ -78,6 +79,7 @@ fn forwarder_and_proxy_track_mount_metadata_withdraw_and_remount() {
 
     forwarder.withdraw(canvas);
     let withdrawn = forwarder.forward(&world).expect("withdraw triggers delivery");
+    assert!(withdrawn.mounts_changed(), "withdraw reports mounts_changed");
     proxy.receive(withdrawn);
     assert!(!proxy.presents(canvas));
     assert!(!proxy.is_mounted(canvas));
