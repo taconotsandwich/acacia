@@ -6,6 +6,7 @@ fn retain_managed_pinvoke_exports() {
             include!("../../../../bindings/output/ffi_retain.rs");
         }
 
+        acacia_spline_ffi::register();
         ffi_retain::retain_generated_ffi_exports();
     }
 

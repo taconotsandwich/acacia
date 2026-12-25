@@ -86,7 +86,8 @@ pointers with `re_resolve_callbacks`, and restores the state.
    of an app-private library is unavailable there.
 7. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.
    NativeAOT test hosts keep their managed imports through
-   `bindings/output/ffi_retain.rs`, with `acacia-core` for core exports.
+   `bindings/output/ffi_retain.rs`, with `acacia-core` for core exports. It
+   names the spline exports too, so the hosts link `acacia-spline-ffi`.
 8. On Linux, `signal_stack` handles SIGSEGV and SIGBUS from before `main`,
    which keeps Rust from giving threads a signal stack too small for .NET's
    fault handler: a null dereference in C# is an exception, not a crash.
@@ -98,7 +99,8 @@ pointers with `re_resolve_callbacks`, and restores the state.
   `acacia-script-fields`, `acacia-script-time`, `acacia-app`, `acacia-ecs`,
   `acacia-inspection`; `acacia-dylib`, `libloading` and, on Linux, `libc`
   under `dotnet`;
-  `acacia-core` and `xxhash-rust` under `test-harness`.
+  `acacia-core` and `xxhash-rust` under `test-harness`; the tests link
+  `acacia-spline-ffi`.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,
   `acacia-editor-runtime`, `acacia-import`, and package `-ffi` crates
   (as a dev-dependency with `test-harness`).

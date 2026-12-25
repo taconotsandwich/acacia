@@ -5391,6 +5391,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-spline-ffi",
  "acacia-value",
  "crossbeam-channel",
  "glam 0.34.2",
