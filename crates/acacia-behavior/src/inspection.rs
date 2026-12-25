@@ -46,7 +46,7 @@ impl InspectionProvider for BehaviorInspectionProvider {
                 continue;
             };
             for (instance, brain) in brains.iter() {
-                records.extend(brain_records(id, instance, brain)?);
+                records.extend(brain_records(id, instance, &brain)?);
             }
         }
         Ok(records)
@@ -72,12 +72,12 @@ impl InspectionProvider for BehaviorInspectionProvider {
         let target = world
             .lookup_by_id(id)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id} in this session")))?;
-        let mut brains = world
-            .get_component_mut::<BehaviorRuntimeSet>(target)
+        let brains = world
+            .get_component::<BehaviorRuntimeSet>(target)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} has no brain")))?;
         let instance = BehaviorInstanceId::from_bits(instance);
-        let brain = brains
-            .get_mut(instance)
+        let mut brain = brains
+            .get(instance)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} no longer has that brain")))?;
         let running = brain.vm().graph().source().map(GraphSource::revision);
         if running != revision {
@@ -89,7 +89,7 @@ impl InspectionProvider for BehaviorInspectionProvider {
             .vm_mut()
             .force_condition(leaf, value)
             .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
-        brain_records(id, instance, brain)
+        brain_records(id, instance, &brain)
     }
 }
 

@@ -2,11 +2,17 @@
 //! runs the engine's native tasks inside the behavior runtime.
 
 mod runtime;
+#[cfg(feature = "native-scripts")]
+mod seam;
 mod set;
 mod task;
 mod world;
 
 pub(crate) use runtime::NativeTaskRuntime;
+#[cfg(feature = "native-scripts")]
+pub use seam::BehaviorSeam;
+#[cfg(feature = "native-scripts")]
+pub(crate) use seam::{InstanceState, Operation, Progress};
 pub use set::{NativeTaskBindError, NativeTaskBindings, NativeTaskSet};
 pub use task::{NativeTask, NativeTaskContext, NativeTaskType};
 pub use world::{TaskCommand, TaskWorld};

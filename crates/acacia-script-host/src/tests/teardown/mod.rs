@@ -24,6 +24,7 @@ use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{OnDestroy, OnDisable, Update};
 use crate::ctx::ScriptCtx;
 use crate::lifecycle::NativeScriptStates;
+use crate::registry::NativeScriptRegistry;
 use crate::test_support::{record, registry_of, stage, world_with_columns};
 use crate::{export::AuthoredFieldError, export::AuthoredScriptFields, export::DeserializeFields, export::FieldValue};
 
@@ -389,4 +390,129 @@ fn a_panicking_teardown_callback_does_not_poison_the_others_and_state_is_pruned(
     );
     assert!(!world.is_alive(e));
     assert_eq!(tracked(&world), 0, "both instances' state was pruned");
+}
+
+// ---- Fixture: the packages' detach hooks -----------------------------------
+
+#[cfg(feature = "std")]
+mod detach_hooks {
+    use core::cell::RefCell;
+    use core::panic::AssertUnwindSafe;
+    use std::panic::catch_unwind;
+
+    use acacia_scripting_core::ScriptTypeId;
+    use acacia_scripting_core::script_teardown::register_detach_hook;
+
+    use super::*;
+    use crate::teardown::detach_native_script;
+
+    #[derive(Clone, Debug, PartialEq)]
+    enum Step {
+        Destroyed(&'static str),
+        Hooked(Entity, ScriptTypeId, u64),
+    }
+
+    thread_local! {
+        static STEPS: RefCell<Vec<Step>> = const { RefCell::new(Vec::new()) };
+        static FAILS: Cell<bool> = const { Cell::new(false) };
+    }
+
+    #[derive(Default, Clone)]
+    struct First;
+    nofields!(First);
+    impl OnDestroy for First {
+        fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
+            STEPS.with_borrow_mut(|steps| steps.push(Step::Destroyed("first")));
+        }
+    }
+
+    #[derive(Default, Clone)]
+    struct Second;
+    nofields!(Second);
+    impl OnDestroy for Second {
+        fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
+            STEPS.with_borrow_mut(|steps| steps.push(Step::Destroyed("second")));
+        }
+    }
+
+    /// A world with a package's hook, and an entity with both scripts.
+    fn attached() -> (World, Arc<NativeScriptRegistry>, Entity) {
+        struct Package;
+        register_detach_hook::<Package>(|_, entity, script_type, attachment| {
+            STEPS.with_borrow_mut(|steps| steps.push(Step::Hooked(entity, script_type, attachment)));
+            assert!(!FAILS.replace(false), "the hook fails");
+        });
+        let records = [record!(First, "test_game::First"), record!(Second, "test_game::Second")];
+        let mut registry = registry_of(&records);
+        let mut world = world_with_columns(&mut registry);
+        let registry = Arc::new(registry);
+        install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
+        let entity = world.spawn();
+        let scripts = [
+            ("test_game::First", &b""[..], true),
+            ("test_game::Second", &b""[..], true),
+        ];
+        stage(&mut world, entity, &scripts);
+        assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
+        (world, registry, entity)
+    }
+
+    /// The type of the script `name` and the identity of its attachment.
+    fn attachment(world: &World, registry: &NativeScriptRegistry, entity: Entity, name: &str) -> (ScriptTypeId, u64) {
+        let entry = registry
+            .iter()
+            .find(|entry| entry.name().as_str() == name)
+            .expect("the script is registered");
+        let column = entry.component_type_id().expect("the script has a column");
+        let identity = world
+            .resource::<NativeScriptStates>()
+            .attachment_identity(entity, column)
+            .expect("the script is attached");
+        (entry.type_id(), identity)
+    }
+
+    #[test]
+    fn a_despawn_runs_the_hooks_once_for_each_script_after_every_on_destroy() {
+        let (mut world, registry, entity) = attached();
+        let mut attachments =
+            ["test_game::First", "test_game::Second"].map(|name| attachment(&world, &registry, entity, name));
+        attachments.sort_by_key(|(script_type, _)| script_type.value());
+
+        assert!(world.despawn(entity));
+
+        let steps = STEPS.take();
+        assert!(
+            matches!(steps[..2], [Step::Destroyed(_), Step::Destroyed(_)]),
+            "{steps:?}"
+        );
+        let hooked = attachments.map(|(script_type, identity)| Step::Hooked(entity, script_type, identity));
+        assert_eq!(steps[2..], hooked);
+    }
+
+    #[test]
+    fn a_detach_runs_the_hooks_for_the_detached_script_alone() {
+        let (mut world, registry, entity) = attached();
+        let (script_type, identity) = attachment(&world, &registry, entity, "test_game::Second");
+
+        assert!(detach_native_script(&mut world, &registry, entity, script_type).is_ok_and(|removed| removed));
+
+        let expected = [Step::Destroyed("second"), Step::Hooked(entity, script_type, identity)];
+        assert_eq!(STEPS.take(), expected);
+        assert_eq!(tracked(&world), 1);
+    }
+
+    #[test]
+    fn a_hook_that_panics_leaves_no_state_and_stops_no_other_hook() {
+        let (mut world, registry, entity) = attached();
+        FAILS.set(true);
+
+        catch_unwind(AssertUnwindSafe(|| {
+            super::super::fire_native_entity_teardown(&mut world, &registry, entity, None);
+        }))
+        .expect_err("the panic goes on");
+
+        assert_eq!(tracked(&world), 0);
+        let hooked = STEPS.take().into_iter().filter(|step| matches!(step, Step::Hooked(..)));
+        assert_eq!(hooked.count(), 2);
+    }
 }

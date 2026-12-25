@@ -29,6 +29,7 @@ public static partial class TestHelper
         BehaviorLifecycleBrain.Events.Clear();
         BehaviorLifecycleBrain.ThrowOnTaskExit = false;
         BehaviorLifecycleBrain.LastLeafDelta = 0f;
+        BehaviorLifecycleBrain.DuringHold = null;
         BehaviorLifecycleBrain.RegionConditions = 0;
         return MarshalHelper.Alloc(new BehaviorLifecycleBrain());
     }
@@ -189,6 +190,17 @@ public static partial class TestHelper
             return -2;
         }
     }
+
+    /// <summary>Has the next hold post an outcome for its own activation.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "post_behavior_feedback_from_hold")]
+    public static void PostBehaviorFeedbackFromHold(ulong value) =>
+        BehaviorLifecycleBrain.DuringHold = brain => brain.PostToLeaf(value);
+
+    /// <summary>Has the next hold replace its brain's graph with the graph asset loaded last.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "swap_behavior_graph_from_hold")]
+    public static void SwapBehaviorGraphFromHold() =>
+        BehaviorLifecycleBrain.DuringHold = brain =>
+            BehaviorLifecycleBrain.Events.Add($"asked:{brain.SetGraph(_authoredGraph)}");
 
     [UnmanagedCallersOnly(EntryPoint = "behavior_lifecycle_brain_rejected_ticks")]
     public static int BehaviorLifecycleBrainRejectedTicks(ulong gcHandle)

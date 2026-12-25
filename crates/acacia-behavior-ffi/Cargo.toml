@@ -18,9 +18,18 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+# The owner tests attach `#[script]` owners of an `AgentBrain` to a
+# `ScriptHarness` whose asset seam reads the world's own asset server.
+acacia-behavior = { path = "../acacia-behavior", features = ["native-scripts"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["assets"] }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+base64.workspace = true
 
 [[test]]
 name = "script_lifecycle"

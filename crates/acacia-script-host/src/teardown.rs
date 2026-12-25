@@ -26,7 +26,9 @@
 //!    `OnEnable` fired), so teardown's `OnDisable` pairs with attach's
 //!    `OnEnable`. This is the managed `was_lifecycle_active` gate.
 //! 2. `OnDestroy` for **every** attached instance, unconditionally.
-//! 3. Prune the entity's lifecycle bookkeeping.
+//! 3. The detach hooks (`run_attachment_detach_hooks`) for every instance, which
+//!    end what the engine's packages keep for the attachment.
+//! 4. Prune the entity's lifecycle bookkeeping.
 //!
 //! Structural mutations a teardown callback requests (e.g. `OnDestroy`
 //! despawning another entity) are deferred and flushed *after* the callbacks,
@@ -39,6 +41,8 @@ use alloc::vec::Vec;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::with_script_entity_retiring;
+#[cfg(feature = "std")]
+use acacia_scripting_core::script_teardown::{preserve_first_panic, run_attachment_detach_hooks};
 
 use crate::invoke::{FrameTiming, invoke_callback};
 use crate::lifecycle::states_mut;
@@ -195,9 +199,24 @@ fn fire_native_entity_teardown(
         }
     }
 
-    // Sub-pass 3 - the instances' UI listeners, after `OnDestroy` so one it
-    // added goes too; a slot left behind would hold its callable until its
-    // node left the document.
+    // Sub-pass 3 - what the engine's packages keep for the attachments, such as
+    // a behavior brain's execution. A script that did not end it in `OnDestroy`
+    // leaves none of it running.
+    #[cfg(feature = "std")]
+    let mut hook_failure = None;
+    #[cfg(feature = "std")]
+    for record in &instances {
+        let identity = states_mut(world).attachment_identity(entity, record.cid);
+        if let Some(identity) = identity {
+            preserve_first_panic(&mut hook_failure, || {
+                run_attachment_detach_hooks(world, entity, record.entry.type_id(), identity);
+            });
+        }
+    }
+
+    // The instances' UI listeners, after `OnDestroy` so one it added goes too;
+    // a slot left behind would hold its callable until its node left the
+    // document.
     #[cfg(feature = "ui")]
     for record in &instances {
         if let Some(identity) = states_mut(world).attachment_identity(entity, record.cid) {
@@ -214,6 +233,10 @@ fn fire_native_entity_teardown(
         states_mut(world).remove_instance(entity, component);
     } else {
         states_mut(world).remove_entity(entity);
+    }
+    #[cfg(feature = "std")]
+    if let Some(payload) = hook_failure {
+        std::panic::resume_unwind(payload);
     }
 }
 

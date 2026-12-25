@@ -1,6 +1,8 @@
 //! A Rust brain running graphs authored from the editor's schema and compiled
 //! to the asset a project imports, read through the owner's asset seam.
 
+mod hosted;
+
 use acacia_core::{AssetId, AssetRef};
 use acacia_graph::{GraphAssetValue, GraphValue};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
@@ -326,8 +328,8 @@ fn guard_graph(label: Option<&str>, after: Option<AssetId>) -> Vec<u8> {
     output.expect("the guard graph compiles").bytes
 }
 
-/// A world whose asset server serves `graphs` as compiled behavior graph assets.
-fn harness_serving(graphs: &[(AssetId, Vec<u8>)]) -> ScriptHarness {
+/// An asset server that serves `graphs` as compiled behavior graph assets.
+fn asset_server(graphs: &[(AssetId, Vec<u8>)]) -> AssetServer {
     let mut provider = MemoryProvider::new();
     let mut catalog =
         format!("schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n");
@@ -342,8 +344,13 @@ fn harness_serving(graphs: &[(AssetId, Vec<u8>)]) -> ScriptHarness {
     let mut server = AssetServer::new();
     server.add_provider(provider);
     server.add_catalog(TomlCatalog::from_toml(&catalog).expect("the fixture catalog parses"));
+    server
+}
+
+/// A world whose asset server serves `graphs`.
+fn harness_serving(graphs: &[(AssetId, Vec<u8>)]) -> ScriptHarness {
     let mut harness = ScriptHarness::new();
-    harness.insert_resource(server);
+    harness.insert_resource(asset_server(graphs));
     harness
 }
 
@@ -673,6 +680,11 @@ fn a_task_type_needs_a_valid_identifier_distinct_fields_and_one_registration() {
             Err(BehaviorTaskTypeError::InvalidId(id.to_string()))
         );
     }
+    assert_eq!(
+        BehaviorTaskType::of("acacia.hold", idle_hold).map(|_| ()),
+        Err(BehaviorTaskTypeError::ReservedId("acacia.hold".to_string()))
+    );
+    assert!(BehaviorTaskType::of("acaciahold", idle_hold).is_ok());
     let twice = [
         BehaviorTaskField::int("Count", false, 0),
         BehaviorTaskField::bool("Count", false, false),

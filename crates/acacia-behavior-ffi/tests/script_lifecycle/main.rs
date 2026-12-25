@@ -256,6 +256,31 @@ fn agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle() {
 }
 
 #[test]
+fn a_leaf_of_an_agent_brain_calls_the_brain_that_runs_it() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let mut brain = Brain::new(runtime, &assembly_dll, LIFECYCLE_GRAPH);
+    assert!(brain.update().is_empty());
+    let hold = execution_of(&brain.update(), "hold");
+
+    (brain.post_from_hold)(21);
+    assert_eq!(shapes(&brain.update()), ["hold", "posted:Queued"]);
+    let delivered = brain.update();
+    assert_eq!(shapes(&delivered), ["feedback:7:21", "hold"]);
+    assert_eq!(execution_of(&delivered, "feedback"), hold);
+
+    brain.replace_graph_from_hold(REPLACEMENT_GRAPH);
+    assert_eq!(shapes(&brain.update()), ["hold", "asked:True"]);
+    assert_eq!(shapes(&brain.update()), ["task:Hold:Replaced:Running", "leave:Busy"]);
+    assert_eq!(
+        shapes(&brain.update()),
+        ["quick", "task:Quick:Completed:Success", "hold"]
+    );
+    assert_eq!(brain.native_instances(), 1);
+}
+
+#[test]
 fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     const QUEUED: i32 = 0;
     const STALE: i32 = 1;

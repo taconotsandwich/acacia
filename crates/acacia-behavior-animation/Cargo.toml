@@ -25,6 +25,12 @@ glam = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
+# The tests run the tasks under the `AgentBrain` of a `#[script]`, in a
+# `ScriptHarness` whose asset seam reads the world's own asset server.
+acacia-behavior = { path = "../acacia-behavior", default-features = false, features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["assets"] }
+base64.workspace = true
 # The tests load pose clips and montages through the bytes an import writes.
 acacia-binary = { path = "../acacia-binary" }
 # The tests catalog the assets they load through a TOML catalog.

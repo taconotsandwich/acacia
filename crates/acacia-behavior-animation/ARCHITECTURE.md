@@ -107,7 +107,8 @@ Package: `acacia-behavior`. Zone: runtime.
   plugin registers, run on an app with the animation runtimes, writes
   deferred and applied as a script host does. `binding` covers the packages
   that own a task and refused configurations, `playback`, `sprite`, `pose`
-  and `parameter` each task's behaviour, and `catalog` the palette listing.
+  and `parameter` each task's behaviour, `rust_brain` a task under the
+  `AgentBrain` of a `#[script]`, and `catalog` the palette listing.
 - `src/tests/`: what a playback key holds after a task (`playback`,
   `sprite`, `pose`), which `key` reads from the crate's private state, and
   the task ids (`ids`). It also holds the scene and the task nodes that

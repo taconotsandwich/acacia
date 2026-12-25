@@ -26,9 +26,9 @@
 //! detached script leaves no live entry to find, so detach followed by despawn
 //! cannot dispatch teardown twice.
 
-#[cfg(feature = "managed")]
+#[cfg(feature = "std")]
 mod detach_hooks;
-#[cfg(feature = "managed")]
+#[cfg(feature = "std")]
 mod first_panic;
 #[cfg(feature = "managed")]
 mod lifecycle;
@@ -36,9 +36,11 @@ mod lifecycle;
 mod references;
 mod retirement;
 
+#[cfg(feature = "std")]
+pub use detach_hooks::{DetachHook, register_detach_hook, run_attachment_detach_hooks};
 #[cfg(feature = "managed")]
-pub use detach_hooks::{DetachHook, register_detach_hook, run_detach_hooks, run_entity_detach_hooks};
-#[cfg(feature = "managed")]
+pub use detach_hooks::{run_detach_hooks, run_entity_detach_hooks};
+#[cfg(feature = "std")]
 pub use first_panic::{PanicPayload, preserve_first_panic};
 #[cfg(feature = "managed")]
 pub use lifecycle::{

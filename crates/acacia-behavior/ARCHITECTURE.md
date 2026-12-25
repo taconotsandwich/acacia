@@ -13,8 +13,8 @@ Package: `acacia-behavior`. Zone: runtime.
   schema and compiler, and the Rust script `AgentBrain`.
 - Schedules no system: whoever drives the VM answers its leaves but native
   ones. The managed `AgentBrain` drives it through the C ABI of
-  `acacia-behavior-ffi`, the Rust one from its owner script's callbacks. The
-  crate holds no unsafe code.
+  `acacia-behavior-ffi`, the Rust one through the world's `BehaviorSeam`, from
+  its owner script's callbacks. The crate holds no unsafe code.
 
 ## Layout
 
@@ -26,11 +26,11 @@ Package: `acacia-behavior`. Zone: runtime.
 | `fsm`, `bt` | `FsmRuntime` and `BtRegionRuntime`: one region each, as step machines that issue requests and resume on responses |
 | `vm` | `BehaviorVm`: the `RuntimeArena` of region runtimes, the `drive` loop, clock, feedback queue, lifecycle, history, `inspect` and `capture_snapshot` |
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
-| `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance` (a VM and its native tasks), `BehaviorOwner`, `BehaviorPlugin` |
+| `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance` (a VM and its native tasks) and the `BehaviorInstanceHandle` that shares and locks one, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
-| `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
+| `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, `TaskTarget`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data`; inside, `binding` pairs each leaf with what answers it, `drive` answers the yields of one operation, and `execution` is the brain's hold on its instance |
 | `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
-| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld` (a task's component, resource and liveness reads, and its writes), and the `NativeTaskRuntime` of each `BehaviorInstance`. `src/script.rs` holds the opt-in script re-exports |
+| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld` (a task's component, resource and liveness reads, and its writes), and the `NativeTaskRuntime` of each `BehaviorInstance`; with `native-scripts`, `BehaviorSeam`, the resource of host functions that open, run and end a Rust brain's instance. `src/script.rs` holds the opt-in script re-exports |
 
 ## Key types
 
@@ -42,8 +42,8 @@ Package: `acacia-behavior`. Zone: runtime.
   with `continue_event` until `VmYield::Complete`.
 - `BehaviorRuntimeSet`: the brains on one entity, by `BehaviorInstanceId`, each
   of a `BehaviorOwner` (entity, script type, attachment identity).
-- `AgentBrain<L>`: a `#[script]` type's field, owning one `BehaviorVm`. `L:
-  LeafProvider` binds the leaves as fns over the brain and its task types.
+- `AgentBrain<L>`: a `#[script]` type's field, with a handle to its instance.
+  `L: LeafProvider` binds the leaves as fns over the brain and its task types.
 
 ## Flow
 
@@ -62,25 +62,26 @@ Package: `acacia-behavior`. Zone: runtime.
 5. A host binds a graph's native nodes with `NativeTaskSet::bind` and passes
    each operation through `BehaviorInstance::drive`, which runs the native
    activations through `TaskWorld`, returns every other yield, and refuses a
-   graph revision whose native nodes were not bound.
+   revision whose native nodes were not bound. A Rust brain's instance joins the
+   entity's set as the commands of the callback that opened it apply.
 
 ## Invariants and decisions
 
-1. One operation at a time: every `begin_*`, `configure_clock`, `pause` and
-   `resume` refuses with `VmError::Busy` while one is suspended.
-   `post_feedback` never runs the graph, so it is safe then.
+1. One operation at a time: `begin_*`, `configure_clock`, `pause` and `resume`
+   refuse with `VmError::Busy` while one is suspended; `post_feedback` does not.
 2. Only the clock's owner advances an execution: `begin_tick` only on
    `BehaviorClock::Manual`, `begin_step` only from the configured automatic
    clock, once per step value. Refusals count in `rejected_ticks`.
 3. A VM never reuses an `ExecutionId`, which names one activation of a task or
    FSM state. Feedback for an ended activation is refused
    (`FeedbackRejected::Stale`) or dropped at delivery (`dropped_feedback`); the
-   queue holds `FEEDBACK_CAPACITY` outcomes, and feedback posted during an
-   evaluation waits for the next one.
+   queue holds `FEEDBACK_CAPACITY`, and what an evaluation posts waits for the next.
 4. Teardown is never left half done. `cancel_operation` finishes a suspended
    teardown without the host; `release_owner` skips exit actions and returns
    every active `TaskExit`. A native activation ends once: on its VM exit, or
-   by `end_tasks` or `remove_owner` for what the VM no longer reports.
+   by `end_tasks` or `remove_owner` for what the VM no longer reports. The set
+   and a Rust brain share the instance, so either may go first; one no script
+   ended ends with its attachment, as `OwnerLost`.
 5. `BehaviorInstanceId` is generational, so a stale id cannot reach a reused
    slot; `BehaviorRuntimeSet` is `clone = skip`.
 6. The binary format is strict: `ACBG` magic, `BEHAVIOR_GRAPH_VERSION`, no
@@ -91,51 +92,50 @@ Package: `acacia-behavior`. Zone: runtime.
    for another revision is refused, and a replacement forgets every
    `force_condition` answer, as leaf indices are per graph.
 8. Before a graph runs, a Rust brain binds every leaf and checks each typed
-   task's values against its declared fields; `NativeTaskSet::bind` checks its
-   nodes. Each names every problem, through `typed_task`.
+   task's values against its fields, and what native tasks write against its
+   script's declared access; `NativeTaskSet::bind` checks its nodes. Each names
+   every problem.
 9. A panic in a Rust leaf, task or handler cancels the suspended VM operation
-   before it unwinds to the script host. A Rust brain lives in its script, not
-   `BehaviorRuntimeSet`, so `inspection` omits it.
+   before it unwinds to the script host.
+10. What the engine keeps of a Rust brain has no vtable, drop glue, closure or
+    allocation of the script's image: the host makes, locks and drops every
+    instance in `BehaviorSeam`'s functions; `Box<dyn BehaviorTask>`s stay in the
+    brain. A game today links its scripts into the host binary; a library built
+    with other features finds no seam and is refused graphs with native nodes.
+11. No lock is held while a leaf, task or handler of a script in either
+    language runs. Native tasks run inside the locked operation:
+    `BehaviorInstanceHandle::lock` panics when one reaches for its own brain.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-ecs`, `acacia-app` and `uuid`; the VM keeps its
-  history in an `acacia-core` `RingBuffer`. `graph-authoring` adds
-  `acacia-graph`, `acacia-binary`, `base64`, `serde`, `serde_json`;
-  `inspection` adds `acacia-inspection` and `acacia-binary`; `native-scripts`
-  adds `acacia-script-host`, `acacia-tree`, `acacia-binary` and `base64`.
+- `acacia-core`, `acacia-ecs`, `acacia-app` and `uuid`. `graph-authoring` adds
+  `acacia-graph`, `acacia-binary`, `base64`, `serde` and `serde_json`;
+  `inspection` `acacia-inspection` and `acacia-binary`; `native-scripts`
+  `acacia-script-host`, `acacia-tree`, `acacia-binary` and `base64`.
 - Dependents: `acacia-behavior-ffi`, `-editor`, `-animation`, `acacia-runtime`,
   `acacia-graph-import`, `acacia-graph-editor`, `acacia` (as `behavior`).
 
 ## Features
 
-- `graph-authoring`: the `authoring` module (schema, task catalog, compiler), a
-  tooling feature kept out of game builds; on in `acacia-graph-import`,
-  `acacia-graph-editor`.
-- `inspection`: the `inspection` module and its provider, which
-  `BehaviorPlugin` registers. Turned on by the `editor-host` feature of
-  `acacia-runtime`, by `acacia-behavior-editor` and `acacia-graph-editor`.
-- `native-scripts`: the `brain` module and its `script` re-exports; on in the
-  `acacia` facade's `script`.
+- `graph-authoring`: the `authoring` module, kept out of game builds; on in
+  `acacia-graph-import` and `acacia-graph-editor`.
+- `inspection`: the `inspection` module and the provider `BehaviorPlugin`
+  registers; on in `acacia-runtime`'s `editor-host`, `acacia-behavior-editor`
+  and `acacia-graph-editor`.
+- `native-scripts`: `brain` with its `script` re-exports, and `BehaviorSeam`; on
+  in the `acacia` facade's `script`.
 
 ## Testing
 
 - `src/tests/` mirrors the modules, each mounted with `#[path]`;
-  `src/tests/fsm/harness.rs` drives an `FsmRuntime` alone and
-  `src/tests/graph/authoring` writes task manifests to a `tempfile` directory
-  using `BEHAVIOR_TASK_MANIFEST_SCHEMA`. `src/tests/brain`
-  (`graph-authoring,native-scripts`) runs a `#[script]` in a `ScriptHarness` on
-  graphs from that `Author`, served by `AssetServer`; `src/tests/engine` drives
-  a test `NativeTask`.
-- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`
-  (`graph-authoring`). `behavior.lifecycle.*`, `behavior.scheduling.`
-  `ownership`, `feedback-order` and `duplicate-advance`, and
-  `behavior.identity.` `reentry`, `stale-completion` and `invalidated-handle`
-  in `.config/just/verify/behavior.just` run tests in `vm::tests` and
-  `ecs::tests` by exact name.
-- From other crates: `behavior.scheduling.script-lifecycle` and
-  `behavior.native-managed.*` (`acacia-script-cs`, `acacia-behavior-ffi`),
-  `behavior.identity.inspection-revision` (`acacia-graph-editor`).
+  `src/tests/fsm/harness.rs` drives an `FsmRuntime` alone, and `src/tests/engine`
+  a test `NativeTask`. `src/tests/brain` (`graph-authoring,native-scripts`) runs
+  `#[script]`s in a `ScriptHarness` on graphs from the `Author` of
+  `src/tests/graph/authoring`, served by `AssetServer`.
+- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`, and
+  `breadth.acacia-behavior.rust-brain` (the `brain` and `inspection` tests); the
+  `behavior.*` steps of `.config/just/verify/behavior.just` run tests of this
+  crate, `acacia-behavior-ffi` and `acacia-behavior-editor` by exact name.
 
 ## Entry points
 

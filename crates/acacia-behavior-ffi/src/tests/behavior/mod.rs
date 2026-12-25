@@ -3,6 +3,8 @@ mod detach;
 mod lifecycle;
 mod native;
 mod owner_end;
+#[cfg(not(target_arch = "wasm32"))]
+mod rust_owner;
 
 use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;

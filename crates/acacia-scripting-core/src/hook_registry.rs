@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use core::any::TypeId;
 use std::sync::RwLock;
 
 /// Callbacks that packages register once each, kept in the order they came.

@@ -14,9 +14,12 @@ use acacia_behavior::{
     AbortPolicy, BEHAVIOR_GRAPH_VERSION, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorVm,
     BtNodeKind, ExitCause, LayerStatus, ParallelPolicy, VmError, VmYield,
 };
+use acacia_binary::binary_value::encode_table;
+use acacia_binary::value::Table;
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::{Component, MutRef, WorldAccess};
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetServer, MemoryProvider};
+use base64::Engine;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber::DefaultGuard;
@@ -153,6 +156,26 @@ impl Scene {
 
     pub(super) fn server(&mut self) -> MutRef<'_, AssetServer> {
         self.app.world.resource_mut::<AssetServer>()
+    }
+
+    /// A cataloged asset of [`graph`] of the tree `root`.
+    pub(super) fn graph_asset(&mut self, root: &Node) -> AssetId {
+        let id = AssetId::new();
+        let mut provider = MemoryProvider::new();
+        let encoded = base64::engine::general_purpose::STANDARD.encode(graph_bytes(root));
+        let fields = [
+            ("type", BehaviorGraph::TYPE_NAME.to_string()),
+            ("runtime_bytes_base64", encoded),
+        ];
+        let table: Table = fields
+            .map(|(name, value)| (name.to_string(), acacia_binary::value::Value::String(value)))
+            .into_iter()
+            .collect();
+        provider.insert(id, encode_table(&table).expect("the graph asset encodes"));
+        let mut server = self.server();
+        server.add_provider(provider);
+        assets::catalog::<BehaviorGraph>(&mut server, id, "acaciagraph");
+        id
     }
 
     /// A cataloged asset of `T` whose content is nowhere: references to it
@@ -301,6 +324,11 @@ impl Node {
 /// A graph whose root region is the tree `root`, run again each time it
 /// ends, as a graph builder makes one by default.
 pub(super) fn graph(root: &Node) -> BehaviorGraph {
+    behavior_graph_from_runtime_bytes(&graph_bytes(root)).expect("the test graph reads")
+}
+
+/// The runtime bytes of [`graph`].
+fn graph_bytes(root: &Node) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
     bytes.extend_from_slice(&BEHAVIOR_GRAPH_VERSION.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
@@ -310,7 +338,7 @@ pub(super) fn graph(root: &Node) -> BehaviorGraph {
     write_string(&mut bytes, "Root");
     bytes.push(1);
     root.write(&mut bytes);
-    behavior_graph_from_runtime_bytes(&bytes).expect("the test graph reads")
+    bytes
 }
 
 fn write_string(bytes: &mut Vec<u8>, value: &str) {

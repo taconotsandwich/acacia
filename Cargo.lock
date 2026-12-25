@@ -1288,8 +1288,11 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-script-host",
+ "acacia-script-rs",
  "acacia-tracing-test-support",
  "acacia-value",
+ "base64 0.23.1",
  "glam 0.34.2",
  "tracing",
 ]
@@ -1326,16 +1329,22 @@ dependencies = [
 name = "acacia-behavior-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-behavior",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-loader",
  "acacia-script-cs",
  "acacia-script-fields",
+ "acacia-script-host",
+ "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "base64 0.23.1",
 ]
 
 [[package]]

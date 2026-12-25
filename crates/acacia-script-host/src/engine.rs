@@ -1,11 +1,14 @@
 //! Cross-crate engine plumbing for constructing [`ScriptCtx`](crate::ctx::ScriptCtx)
-//! outside `acacia-script-host`, and the seal of
-//! [`ResourceSet`](crate::ctx::ResourceSet).
+//! outside `acacia-script-host`, the seal of
+//! [`ResourceSet`](crate::ctx::ResourceSet), and what an engine type a script
+//! holds needs of the context its owner hands it. Script code uses none of it.
 
+use alloc::boxed::Box;
 use core::any::Any;
 
 use acacia_core::Asset;
-use acacia_ecs::{Access, Entity, WorldAccess};
+use acacia_ecs::{Access, Borrow, Entity, Resource, World, WorldAccess};
+use acacia_scripting_core::ScriptTypeId;
 
 use crate::ctx::{AssetError, AssetHandle, ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
@@ -80,4 +83,38 @@ pub trait ResourceSetSeal {
 /// another type fails with [`AssetError::WrongType`] and is left as it was.
 pub fn store_loader_handle<T: Asset>(asset: &AssetHandle<T>, slot: &mut dyn Any) -> Result<(), AssetError> {
     asset.store_loader_handle(slot)
+}
+
+/// The type and the attachment identity of the script instance `cx` runs,
+/// which name one attachment to the packages' detach hooks. `None` for a
+/// context no script instance runs.
+pub fn script_attachment(cx: &ScriptCtx<'_>) -> Option<(ScriptTypeId, u64)> {
+    cx.attachment()
+}
+
+/// The world `cx` runs in, for engine code that keeps its own rules about
+/// what it reaches; the script's declaration does not gate it.
+pub fn world_access<'a>(cx: &'a ScriptCtx<'_>) -> WorldAccess<'a> {
+    cx.release_component_borrow();
+    cx.world_access()
+}
+
+/// The `R` an engine plugin inserted for its own types in script fields. It
+/// needs no entry in the host's script-facing resource names, so a script can
+/// neither read nor declare it.
+pub fn host_resource<'a, R: Resource>(cx: &'a ScriptCtx<'_>) -> Option<Borrow<'a, R>> {
+    cx.world_access().resources().borrow::<R>()
+}
+
+/// Queue `command` behind the structural commands the running callback has
+/// issued, in the image that owns the queue.
+pub fn push_world_command(cx: &ScriptCtx<'_>, command: Box<dyn FnOnce(&mut World) + Send + Sync>) {
+    cx.push_world_command(command);
+}
+
+/// Whether `cx` runs under a declared access that does not name `component`
+/// in `write`. Never so in a callback that has the whole world, nor for a
+/// component the world does not register.
+pub fn undeclared_write(cx: &ScriptCtx<'_>, component: &str) -> bool {
+    cx.undeclared_write(component)
 }

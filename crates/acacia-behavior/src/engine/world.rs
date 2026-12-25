@@ -44,9 +44,12 @@ impl<'w> TaskWorld<'w> {
         self.access.get_component::<T>(entity)
     }
 
-    /// The world's `R`, or `None` when it has none.
+    /// The world's `R`, or `None` when it has none. A script that declares its
+    /// access does not name the engine resources its brain's tasks read, such
+    /// as the asset server, so this checks no declaration: only systems that
+    /// hold the whole world write them.
     pub fn resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
-        self.access.get_resource::<R>()
+        self.access.resources().borrow::<R>()
     }
 
     /// Runs `write` on `entity`'s `T`: now, or when the host applies the

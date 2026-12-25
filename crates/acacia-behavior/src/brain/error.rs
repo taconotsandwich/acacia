@@ -8,9 +8,11 @@ use crate::typed_task::{BehaviorBindingProblem, BehaviorTaskTypeError};
 use crate::{BehaviorGraph, VmError};
 
 /// Why a graph cannot bind to a brain: a leaf the graph calls is missing, or a
-/// typed task node names an unregistered task type or carries configuration
-/// its type refuses. Reported before the graph runs; the message names every
-/// problem, in the graph's leaf order.
+/// typed task node names an unregistered task type, carries configuration its
+/// type refuses, or names an engine task that writes a component the script
+/// does not declare. Reported before the graph runs. The message names every
+/// problem, those of the brain's own leaves before those of engine tasks,
+/// each in the graph's leaf order.
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("{}", self.message())]
 pub struct BehaviorContractError {
@@ -42,7 +44,7 @@ impl BehaviorContractError {
         &self.asset
     }
 
-    /// Every problem found, in the graph's leaf order.
+    /// Every problem found, in the order the message names them.
     #[cfg(all(test, feature = "graph-authoring"))]
     pub(crate) fn problems(&self) -> &[BehaviorBindingProblem] {
         &self.problems
@@ -75,6 +77,8 @@ pub enum AgentBrainError {
     },
     #[error("the brain cannot start an operation from one of its own callbacks")]
     Dispatching,
+    #[error("the default target always means the behavior's owner")]
+    InvalidTarget,
     #[error("leaf '{0}' is bound more than once")]
     DuplicateLeaf(String),
     #[error(transparent)]

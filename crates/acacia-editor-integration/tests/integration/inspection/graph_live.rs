@@ -96,7 +96,8 @@ impl InspectionProvider for BrainDriver {
                 BehaviorVm::new(graph),
             ));
             for _ in 0..2 {
-                let vm = brains.get_mut(instance).unwrap().vm_mut();
+                let mut brain = brains.get(instance).unwrap();
+                let vm = brain.vm_mut();
                 let mut yielded = vm.begin_tick(0.25).unwrap();
                 loop {
                     yielded = match yielded {

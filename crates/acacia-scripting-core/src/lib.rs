@@ -42,7 +42,7 @@ pub mod ffi;
 #[cfg(feature = "managed")]
 pub mod generated;
 pub mod handle_ids;
-#[cfg(feature = "managed")]
+#[cfg(feature = "std")]
 pub mod hook_registry;
 #[cfg(feature = "managed")]
 pub mod host_marker;

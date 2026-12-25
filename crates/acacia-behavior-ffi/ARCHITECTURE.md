@@ -9,8 +9,8 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Responsibilities
 
 - Creates, drives, reads and destroys one `BehaviorInstance` per managed
-  brain, and removes an attachment's brains when its script is detached
-  or its entity despawned.
+  brain, and removes an attachment's brains, of either language, when its
+  script is detached or its entity despawned.
 - Binds a graph's native task nodes against the world's `NativeTaskSet`
   at create and swap, and passes every operation through
   `BehaviorInstance::drive`, so native leaves never reach C#. Holds no
@@ -61,8 +61,9 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Testing
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
-  cleanup, and the `clock`, `detach`, `lifecycle`, `native` and
-  `owner_end` modules.
+  cleanup, and the `clock`, `detach`, `lifecycle`, `native`, `owner_end`
+  and `rust_owner` modules; the last runs `#[script]`s in a
+  `ScriptHarness`.
 - `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
   parallel-region tests using `acacia-script-cs::test_harness` and
   `ScriptTestAssembly`. Each brain runs a compiled graph asset from
