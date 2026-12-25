@@ -3,6 +3,8 @@
 //! parameters, each through its animation crate's `engine` functions and
 //! public component methods.
 
+#![forbid(unsafe_code)]
+
 #[cfg(all(feature = "graph-authoring", any(feature = "animation2d", feature = "animation3d")))]
 mod catalog;
 #[cfg(feature = "animation3d")]
