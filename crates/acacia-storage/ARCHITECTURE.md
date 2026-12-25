@@ -122,9 +122,9 @@ Package: `acacia-persistence`. Zone: runtime.
 - `acacia-core` (`PersistenceError`, `SaveDocument`, `SavePayload`,
   `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`,
   `validate_slot_name`, `PersistenceTypeSchema`, `Resource`),
-  `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`),
+  `acacia-binary` (`binary_io`), `acacia-paths` (`data_dir`, `durable_fs`),
   `acacia-tree` (`TreeObject`, `LoadMode`). External: `aes-gcm`, `hmac`,
-  `sha2`, `uuid` (nonces), `dirs`; `web-sys`, `js-sys` and `base64` on
+  `sha2`, `uuid` (nonces); `web-sys`, `js-sys` and `base64` on
   wasm32.
 - Dependents, each through its `acacia-persistence` feature unless
   noted: `acacia-runtime`, the `acacia` facade (its `persistence` module

@@ -7,12 +7,14 @@ pub mod pipeline_cache;
 mod private_file;
 pub mod project_relative;
 pub mod runtime;
+mod user_dirs;
 
 pub use engine_root::ManagedToolSource;
 #[cfg(not(target_arch = "wasm32"))]
 pub use engine_root::engine_output_root;
 pub use engine_root::engine_source_root;
 pub use private_file::create_private_file;
+pub use user_dirs::{data_dir, home_dir};
 
 use std::path::{Path, PathBuf};
 
@@ -180,25 +182,38 @@ impl AcaciaPaths {
             }
             return Ok(Self::from_root(root));
         }
-        let local_data_root = dirs::data_local_dir()
-            .or_else(dirs::config_local_dir)
-            .or_else(dirs::state_dir)
-            .or_else(dirs::cache_dir)
+        Self::discover_from_dirs(&user_dirs::PlatformDirs::current(), layout)
+    }
+
+    pub(crate) fn discover_from_dirs(
+        dirs: &user_dirs::PlatformDirs,
+        layout: Option<&install::InstallLayout>,
+    ) -> Result<Self, AcaciaPathError> {
+        let local_data_root = dirs
+            .data_local
+            .as_deref()
+            .or(dirs.config_local.as_deref())
+            .or(dirs.state.as_deref())
+            .or(dirs.cache.as_deref())
             .ok_or(AcaciaPathError::MissingPlatformDirectory("user data"))?;
         let application_data_root = local_data_root.join(APPLICATION_DIRECTORY);
-        let settings_dir = dirs::config_local_dir()
+        let settings_dir = dirs
+            .config_local
+            .as_deref()
             .map(|root| root.join(APPLICATION_DIRECTORY).join("settings"))
             .unwrap_or_else(|| application_data_root.join("settings"));
-        let state_dir = dirs::state_dir()
+        let state_dir = dirs
+            .state
+            .as_deref()
             .map(|root| root.join(APPLICATION_DIRECTORY))
             .unwrap_or_else(|| application_data_root.join("state"));
         let cache_dir = layout
             .and_then(install::InstallLayout::bundle)
             .and_then(install::Bundle::cache_dir)
             .filter(|dir| dir.is_dir())
-            .or_else(|| dirs::cache_dir().map(|root| root.join(APPLICATION_DIRECTORY)))
+            .or_else(|| dirs.cache.as_deref().map(|root| root.join(APPLICATION_DIRECTORY)))
             .unwrap_or_else(|| application_data_root.join("cache"));
-        let logs_dir = platform_logs_dir(&state_dir);
+        let logs_dir = platform_logs_dir(&state_dir, dirs.home.as_deref());
 
         Ok(Self {
             settings_dir,
@@ -334,15 +349,19 @@ fn extend_with_path_bytes(bytes: &mut Vec<u8>, path: &Path) {
     bytes.extend_from_slice(path.as_os_str().to_string_lossy().as_bytes());
 }
 
-#[cfg(target_os = "macos")]
-fn platform_logs_dir(state_dir: &Path) -> PathBuf {
-    dirs::home_dir()
-        .map(|home| home.join("Library").join("Logs").join(APPLICATION_DIRECTORY))
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) fn macos_logs_dir(state_dir: &Path, home: Option<&Path>) -> PathBuf {
+    home.map(|dir| dir.join("Library").join("Logs").join(APPLICATION_DIRECTORY))
         .unwrap_or_else(|| state_dir.join("logs"))
 }
 
+#[cfg(target_os = "macos")]
+fn platform_logs_dir(state_dir: &Path, home: Option<&Path>) -> PathBuf {
+    macos_logs_dir(state_dir, home)
+}
+
 #[cfg(not(target_os = "macos"))]
-fn platform_logs_dir(state_dir: &Path) -> PathBuf {
+fn platform_logs_dir(state_dir: &Path, _home: Option<&Path>) -> PathBuf {
     state_dir.join("logs")
 }
 

@@ -60,15 +60,16 @@ pub struct ProjectPackageInfo {
 }
 
 pub fn default_project_root() -> PathBuf {
-    acacia_project::manifest::default_projects_root(dirs::home_dir().as_deref())
+    acacia_project::manifest::default_projects_root(acacia_paths::home_dir().as_deref())
 }
 
 pub fn default_package_root() -> PathBuf {
-    acacia_project::manifest::default_packages_root(dirs::home_dir().as_deref())
+    acacia_project::manifest::default_packages_root(acacia_paths::home_dir().as_deref())
 }
 
 pub fn expand_user_path(path: &Path) -> Result<PathBuf, LauncherError> {
-    acacia_project::manifest::expand_user_path(path, dirs::home_dir().as_deref()).ok_or(LauncherError::MissingUserHome)
+    acacia_project::manifest::expand_user_path(path, acacia_paths::home_dir().as_deref())
+        .ok_or(LauncherError::MissingUserHome)
 }
 
 pub fn set_project_root(
