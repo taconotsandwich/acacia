@@ -27,6 +27,18 @@ required-features = [
     "acacia-cloth",
 ]
 
+[[bench]]
+name = "post_effects"
+path = "benches/post_effects.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
 [[example]]
 name = "game_frame"
 path = "examples/game_frame.rs"
