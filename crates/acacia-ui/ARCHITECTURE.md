@@ -129,6 +129,8 @@ Package: `acacia-ui`. Zone: runtime.
   synchronous listener writes, queued focus dispatch and canvas removal.
 - `tests/integration/scripting_ffi/`: the scripting FFI's UI exports
   over compiled documents.
+- `benches/ui_frame.rs` counts whole frames of a mounted screen and
+  list, and the style, paint and input systems alone.
 - `examples/platform_conformance.rs` runs its scenarios in `main`; no
   step runs it, and
   `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`

@@ -6403,6 +6403,7 @@ dependencies = [
  "acacia-ui-style",
  "acacia-value",
  "acacia-window",
+ "criterion",
  "cssparser",
  "glam 0.34.2",
  "serde",
