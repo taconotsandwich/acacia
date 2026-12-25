@@ -68,9 +68,17 @@ internal static partial class EditorPluginBootstrap
 
         internal ManagedEditorWindowHost Windows => _host.Windows;
 
+        internal bool HasProject => _projectIdentity is not null;
+
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
-            (_stateStore is null) == (previous._stateStore is null)
-            && string.Equals(_projectIdentity, previous._projectIdentity, StringComparison.Ordinal);
+            SharesProject(previous._stateStore is null, previous._projectIdentity);
+
+        internal bool SharesProject(bool noStateStore, string? projectIdentity) =>
+            (_stateStore is null) == noStateStore
+            && string.Equals(_projectIdentity, projectIdentity, StringComparison.Ordinal);
+
+        internal StoppedWindows CaptureStoppedWindows(IReadOnlyList<EditorWindowState> windows) =>
+            new(_stateStore is null, _projectIdentity, windows);
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => _host.Overlays;

@@ -97,10 +97,15 @@ internal static partial class EditorPluginBootstrap
     private static System.Runtime.InteropServices.GCHandle _buildFailuresHandle;
     private static System.Runtime.InteropServices.GCHandle _assetFailuresHandle;
     private static System.Runtime.InteropServices.GCHandle _assetPreviewHandle;
+    internal sealed record StoppedWindows(
+        bool NoStateStore,
+        string? ProjectIdentity,
+        IReadOnlyList<EditorWindowState> Windows
+    );
+
     private static EditorPluginStartupSession? _startupSession;
     private static EditorPluginStartupSession? _pendingSession;
-    private static EditorPluginStartupSession? _stoppedSession;
-    private static IReadOnlyList<EditorWindowState>? _stoppedWindows;
+    private static StoppedWindows? _stoppedWindows;
     private static readonly List<string> NativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
@@ -174,17 +179,25 @@ internal static partial class EditorPluginBootstrap
                 var previous = _startupSession;
                 if (previous is not null)
                 {
-                    _stoppedWindows = null;
+                    var keepStopped = !previous.HasProject && _stoppedWindows?.ProjectIdentity is not null;
+                    if (!keepStopped)
+                    {
+                        _stoppedWindows = null;
+                    }
                     try
                     {
                         // Stop waits out the grace period for work still ending,
                         // then cuts off and reports what is left.
-                        _stoppedWindows = previous.Stop(EditorReports.Warn);
+                        var captured = previous.Stop(EditorReports.Warn);
+                        if (!keepStopped)
+                        {
+                            _stoppedWindows = previous.CaptureStoppedWindows(captured);
+                        }
                     }
                     finally
                     {
                         _startupSession = null;
-                        _stoppedSession = previous;
+                        WatchUnload(previous, EditorReports.Warn);
                     }
                 }
             }
@@ -252,28 +265,35 @@ internal static partial class EditorPluginBootstrap
 
             var next = _pendingSession;
             _pendingSession = null;
-            var previous = _stoppedSession;
-            var windows = _stoppedWindows;
-            _stoppedSession = null;
-            _stoppedWindows = null;
+            var keepStopped = !next.HasProject && _stoppedWindows?.ProjectIdentity is not null;
+            var stopped = keepStopped ? null : _stoppedWindows;
+            if (!keepStopped)
+            {
+                _stoppedWindows = null;
+            }
             try
             {
                 PublishNativePlugins(librariesJson);
                 _startupSession = next;
-                next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
+                next.Start(
+                    stopped is not null && next.SharesProject(stopped.NoStateStore, stopped.ProjectIdentity)
+                        ? stopped.Windows
+                        : null
+                );
             }
             catch
             {
                 _startupSession = null;
-                // Keep the stopped session and its captured windows so the next
-                // reload that works can restore them.
-                _stoppedSession = previous;
-                _stoppedWindows = windows;
+                if (!keepStopped)
+                {
+                    // Keep the captured windows so the next reload that works
+                    // can restore them even after a built-in fallback session.
+                    _stoppedWindows = stopped;
+                }
                 next.Abort();
-                WatchUnload(previous, EditorReports.Warn);
+                WatchUnload(next, EditorReports.Warn);
                 throw;
             }
-            WatchUnload(previous, EditorReports.Warn);
             return next.Declarations;
         }
     }
@@ -422,7 +442,6 @@ internal static partial class EditorPluginBootstrap
                 var running = _startupSession;
                 _pendingSession = null;
                 _startupSession = null;
-                _stoppedSession = null;
                 _stoppedWindows = null;
                 try
                 {
