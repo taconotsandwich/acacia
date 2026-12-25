@@ -32,6 +32,19 @@ fn world_with_area_costs() -> World {
 }
 
 #[test]
+fn a_removed_path_handle_never_names_a_later_path() {
+    let paths = query::AsyncPathTable::<(), &str>::new();
+    let first = paths.insert("first");
+    paths.remove(first);
+    paths.remove(first);
+    let second = paths.insert("second");
+    assert!(first != 0 && second != 0 && first != second);
+    assert!(!paths.is_complete(first, |_| panic!("polled a removed path")));
+    assert!(paths.is_complete(second, |&path| path == "second"));
+    assert!(!paths.is_complete(0, |_| panic!("polled a null handle")));
+}
+
+#[test]
 fn set_enabled_no_world_returns_error() {
     let status = acacia_nav_debug_set_enabled(1);
     assert_eq!(status, StatusCode::InternalError);

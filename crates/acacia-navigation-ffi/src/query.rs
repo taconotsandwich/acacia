@@ -5,12 +5,11 @@ use std::mem::MaybeUninit;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use acacia_ffi_abi::{ArgError, Out, query_out_slice, write_iter};
+use acacia_ffi_abi::{ArgError, Out, SyncHandleTable, query_out_slice, write_iter};
 use acacia_navigation::path::{NavPath, NavPoint};
 use acacia_scripting_core::checked_write::write_component;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, read_world, write_component_or_report, write_world};
-use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::status::{
@@ -51,26 +50,25 @@ pub enum AsyncPathState<V, H> {
     Ready(NavPath<V>),
 }
 
-/// Shared registry of async pathfind handles keyed by unique non-zero `u64` ids.
-pub struct AsyncPathTable<V, H>(AsyncOpTable<AsyncPathState<V, H>>);
+/// Async pathfind handles behind generational ids, none of which is ever 0.
+pub struct AsyncPathTable<V, H>(SyncHandleTable<AsyncPathState<V, H>>);
 
 impl<V, H> AsyncPathTable<V, H> {
     /// Creates an empty handle registry usable inside a `static`.
     #[must_use]
     pub const fn new() -> Self {
-        Self(AsyncOpTable::new())
+        Self(SyncHandleTable::new())
     }
 
-    /// Registers a pending async handle and returns its non-zero id.
+    /// Registers a pending async handle and returns its id, or records why
+    /// there is none and returns `0`.
     pub fn insert(&self, handle: H) -> u64 {
-        self.0.insert(AsyncPathState::Pending(handle))
+        self.0
+            .insert_or_error(AsyncPathState::Pending(handle), "every async path handle is in use")
     }
 
     /// Returns whether `handle` has completed, or `false` when not live.
     pub fn is_complete(&self, handle: u64, poll_done: impl FnOnce(&H) -> bool) -> bool {
-        if handle == 0 {
-            return false;
-        }
         self.0
             .with_mut(handle, |entry| match entry {
                 AsyncPathState::Ready(_) => true,
@@ -109,9 +107,6 @@ impl<V, H> AsyncPathTable<V, H> {
                 return ERROR_INVALID_ARG;
             }
         };
-        if handle == 0 {
-            return ERROR_INVALID_HANDLE;
-        }
         self.0
             .with_mut(handle, |entry| {
                 if let AsyncPathState::Pending(pending) = entry {
@@ -138,9 +133,7 @@ impl<V, H> AsyncPathTable<V, H> {
 
     /// Destroys an async path handle. `0` and unknown ids are no-ops.
     pub fn remove(&self, handle: u64) {
-        if handle != 0 {
-            let _ = self.0.remove(handle);
-        }
+        let _ = self.0.remove(handle);
     }
 }
 
