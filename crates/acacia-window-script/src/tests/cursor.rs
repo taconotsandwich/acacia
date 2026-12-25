@@ -35,14 +35,18 @@ fn set_icon(icon: CursorIcon) -> WindowCommand {
 }
 
 /// Apply the queued commands to the main window's pointer, as the platform
-/// does after the frame, and leave the queue empty.
+/// does after the frame: to the window's own state and to its copy in the
+/// window list. Leaves the queue empty.
 fn platform_applies(ctx: &mut ScriptCtx<'_>) {
     let commands = std::mem::take(&mut ctx.resource_mut::<WindowCommands>().unwrap().queue);
-    let mut windows = ctx.resource_mut::<Windows>().unwrap();
-    let state = windows.get_mut(WindowId::PRIMARY).unwrap();
-    for command in &commands {
-        state.record_pointer_command(command);
-    }
+    let state = {
+        let mut state = ctx.resource_mut::<WindowState>().unwrap();
+        for command in &commands {
+            state.record_pointer_command(command);
+        }
+        state.clone()
+    };
+    ctx.resource_mut::<Windows>().unwrap().sync_primary_state(&state);
 }
 
 /// With no input system to weigh the shape against, every shape goes to the
