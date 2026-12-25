@@ -17,6 +17,7 @@ and shader scene integration suites.
 - Measure whole frames of an offscreen player (`game_frame`). A player needs a
   baked shader library, and the `*-shader-aot` crates that bake one are out of
   `acacia-runtime`'s package reach.
+- Measure what 2D lights and their shadows cost the GPU (`light2d_pass_costs`).
 
 ## Layout
 
@@ -41,6 +42,12 @@ and shader scene integration suites.
   render-pass scene validation suites, among them which components an idle
   frame of a still scene marks changed.
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
+- `benches/light2d_pass_costs.rs`, `benches/render_pass_scenes/lights2d.rs`:
+  `light2d-pass-costs`, the same sprites without and with 2D lights and
+  shadows. The scene compares its picture with the unlit one before a case
+  reports a time.
+- `benches/gpu_timing.rs`: the device of both pass benchmarks and how they time
+  a pass.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
@@ -62,9 +69,10 @@ and shader scene integration suites.
   `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
   are included via `#[path]` in `tests/integration/main.rs`.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
-- `tests/integration/shader_scenes/render_pass_scenes.rs` and
-  `benches/render_pass_costs.rs` share the single scene harness at
-  `benches/render_pass_scenes.rs` (including `particle_scene`).
+- `tests/integration/shader_scenes/render_pass_scenes.rs`,
+  `benches/render_pass_costs.rs` and `benches/light2d_pass_costs.rs` share the
+  single scene harness at `benches/render_pass_scenes.rs` (including
+  `particle_scene`).
 
 ## Dependencies
 
@@ -73,7 +81,7 @@ and shader scene integration suites.
 - All engine-package domain and `*-shader-aot` crates are optional
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
-  `benches/render_pass_costs.rs` and `examples/game_frame.rs`.
+  the benches and `examples/game_frame.rs`.
 - The `game-frame` feature alone turns on `acacia-runtime`, without its
   defaults, and `acacia-profiler`.
 
@@ -91,7 +99,7 @@ and shader scene integration suites.
   `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
   runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.
 - `formal.reachability.benchmark-workloads` (`.config/just/verify/formal.just`)
-  type-checks `benches/render_pass_costs.rs` and `examples/game_frame.rs` under
+  type-checks the benchmarks and `examples/game_frame.rs` under
   `--all-features`.
 - Individual feature slices run via
   `cargo test --locked -p acacia-render-integration --test integration --features ...`
@@ -101,4 +109,5 @@ and shader scene integration suites.
 
 - Integration harness: `tests/integration/main.rs`.
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
-  `benchmarks.toml`) and `examples/game_frame.rs` (`game-frame`).
+  `benchmarks.toml`), `benches/light2d_pass_costs.rs` (`light2d-pass-costs`)
+  and `examples/game_frame.rs` (`game-frame`).

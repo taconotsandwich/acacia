@@ -171,6 +171,34 @@ fn the_deformation_scenes_deform_every_mesh_in_every_frame() {
     }
 }
 
+#[cfg(feature = "acacia-lighting2d")]
+#[test]
+fn the_2d_light_scenes_light_and_shadow_their_sprites() {
+    use scenes::lights2d::{Lights, lit_scene};
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (lights, ran) in [
+        (Lights::None, &["sprites"][..]),
+        (Lights::Points(16), &["sprites", "light2d"]),
+        (Lights::Points(256), &["sprites", "light2d"]),
+        (Lights::Shadowed(16), &["sprites", "light2d", "shadow2d"]),
+    ] {
+        let mut app = lit_scene(&gpu, lights);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            for pass in ran {
+                assert!(
+                    pass_time(&passes, |name| name == *pass) > 0.0,
+                    "{lights:?}: {pass} must be timed"
+                );
+            }
+        }
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+    }
+}
+
 #[test]
 fn the_opaque_scene_draws_each_cube_once_in_the_gbuffer_pass() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

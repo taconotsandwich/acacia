@@ -264,6 +264,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-host example `control_shutdown` is excluded from libtest correctness evidence because the benchmark registry owns its editor control shutdown latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-light2d",
+        target: "light2d_frame_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-light2d benchmark `light2d_frame_prep` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-rendering3d-editor",
         target: "play_tick",
         target_kind: "bench",
@@ -405,6 +415,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
             "because the benchmark registry owns its whole-frame CPU and GPU time measurements; Cargo test ",
             "does not execute this example main and its measurement output has no qualifying libtest ",
             "identity ledger.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "light2d_pass_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `light2d_pass_costs` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

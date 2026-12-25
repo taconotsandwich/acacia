@@ -14,6 +14,18 @@ name = "integration"
 path = "tests/integration/main.rs"
 
 [[bench]]
+name = "light2d_pass_costs"
+path = "benches/light2d_pass_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-lighting2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
 name = "render_pass_costs"
 path = "benches/render_pass_costs.rs"
 harness = false

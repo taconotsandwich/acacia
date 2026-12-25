@@ -3480,6 +3480,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -3492,6 +3493,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-wgsl-minify",
  "bytemuck",
+ "criterion",
  "glam 0.34.2",
  "serde",
  "thiserror 2.0.21",
