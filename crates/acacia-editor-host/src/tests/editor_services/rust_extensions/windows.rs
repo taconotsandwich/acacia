@@ -109,9 +109,11 @@ fn package_editor_windows_follow_mounts_prompts_events_intervals_and_reload_in_m
             None,
             None,
             &fixture.linked(&services),
-            &|| services.retire_asset_previews(),
-            &|| services.retire_rust_editor_for_reload(),
-            &crate::managed_editor::NativeLibraries::new,
+            crate::managed_editor::ReloadHooks {
+                before_stop: &|| services.retire_asset_previews(),
+                retire_rust: &|| services.retire_rust_editor_for_reload(),
+                replace_native_plugins: &crate::managed_editor::NativeLibraries::new,
+            },
         );
         assert!(rejected.unwrap_err().to_string().contains("fixture capture refused"));
     }

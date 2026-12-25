@@ -55,9 +55,11 @@ pub fn install_linked_editors(services: &Rc<EditorServices>, project: &Path, lin
         None,
         None,
         &linked,
-        &|| services.retire_asset_previews(),
-        &|| services.retire_rust_editor_for_reload(),
-        &NativeLibraries::new,
+        crate::managed_editor::ReloadHooks {
+            before_stop: &|| services.retire_asset_previews(),
+            retire_rust: &|| services.retire_rust_editor_for_reload(),
+            replace_native_plugins: &NativeLibraries::new,
+        },
     )
     .unwrap();
     services.install_extensions(loaded).unwrap();

@@ -119,9 +119,11 @@ impl EditorServices {
                 None,
                 user_paths.as_ref(),
                 &linked,
-                &|| self.retire_asset_previews(),
-                &|| self.retire_rust_editor_for_reload(),
-                &|| self.replace_native_plugins(),
+                crate::managed_editor::ReloadHooks {
+                    before_stop: &|| self.retire_asset_previews(),
+                    retire_rust: &|| self.retire_rust_editor_for_reload(),
+                    replace_native_plugins: &|| self.replace_native_plugins(),
+                },
             ),
             None => load_builtin_editor_declarations(&linked),
         });
@@ -203,12 +205,14 @@ impl EditorServices {
             assembly,
             user_paths.as_ref(),
             &linked,
-            &|| self.retire_asset_previews(),
-            &|| {
-                managed_stopped.set(true);
-                self.retire_rust_editor_for_reload()
+            crate::managed_editor::ReloadHooks {
+                before_stop: &|| self.retire_asset_previews(),
+                retire_rust: &|| {
+                    managed_stopped.set(true);
+                    self.retire_rust_editor_for_reload()
+                },
+                replace_native_plugins: &|| self.replace_native_plugins(),
             },
-            &|| self.replace_native_plugins(),
         )
         .and_then(|declarations| {
             self.install_extensions(declarations)

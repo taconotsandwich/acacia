@@ -503,12 +503,14 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
         None,
         None,
         &linked,
-        &|| {},
-        &|| {
-            retired.set(retired.get() + 1);
-            Ok(())
+        ReloadHooks {
+            before_stop: &|| {},
+            retire_rust: &|| {
+                retired.set(retired.get() + 1);
+                Ok(())
+            },
+            replace_native_plugins: &NativeLibraries::new,
         },
-        &NativeLibraries::new,
     );
     assert!(result.is_err());
     assert_eq!(retired.get(), 0, "validate must not retire linked editors before stop");

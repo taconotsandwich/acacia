@@ -54,10 +54,18 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
     declarations
 }
 
+/// Lifecycle hooks run while loading or reloading project declarations.
+pub struct ReloadHooks<'a> {
+    pub before_stop: &'a dyn Fn(),
+    pub retire_rust: &'a dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    pub replace_native_plugins: &'a dyn Fn() -> super::producer::NativeLibraries,
+}
+
 /// Load one complete startup set: the managed declarations and those of the
 /// `linked` package editor plugins. Callers install the result only on
-/// success. `retire_rust` stops the running package editors once the managed
-/// candidate composes with theirs, and `replace_native_plugins` runs once
+/// success. `hooks.before_stop` releases previews once the managed candidate
+/// validates, `hooks.retire_rust` stops the running package editors once the
+/// managed session has stopped, and `hooks.replace_native_plugins` runs once
 /// between the old code stopping and the new code starting.
 pub fn load_project_startup_declarations(
     project_root: &Path,
@@ -65,9 +73,7 @@ pub fn load_project_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
-    before_stop: &dyn Fn(),
-    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
+    hooks: ReloadHooks<'_>,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let linked = linked_editor_declarations(linked);
     let mut window_state = user_paths
@@ -82,12 +88,12 @@ pub fn load_project_startup_declarations(
     let replaced = std::cell::Cell::new(false);
     let retire_and_replace = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
         if !retired.replace(true) {
-            retire_rust()?;
+            (hooks.retire_rust)()?;
         }
         if replaced.replace(true) {
             Ok(Default::default())
         } else {
-            Ok(replace_native_plugins())
+            Ok((hooks.replace_native_plugins)())
         }
     };
     let mut declarations = match managed {
@@ -102,7 +108,7 @@ pub fn load_project_startup_declarations(
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
                     Ok(())
                 },
-                before_stop,
+                hooks.before_stop,
                 &retire_and_replace,
             )?,
             ExtensionProvider::CoreClr,
@@ -112,7 +118,7 @@ pub fn load_project_startup_declarations(
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
     if !retired.get() {
-        before_stop();
+        (hooks.before_stop)();
     }
     retire_and_replace()?;
     Ok(declarations)
@@ -217,9 +223,7 @@ pub fn load_project_editor_declarations(
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
-    before_stop: &dyn Fn(),
-    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
+    hooks: ReloadHooks<'_>,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),
@@ -228,14 +232,5 @@ pub fn load_project_editor_declarations(
     };
     let managed = Some(super::default_declaration_producer());
 
-    super::load_project_startup_declarations(
-        project_root,
-        managed,
-        assembly.as_deref(),
-        user_paths,
-        linked,
-        before_stop,
-        retire_rust,
-        replace_native_plugins,
-    )
+    super::load_project_startup_declarations(project_root, managed, assembly.as_deref(), user_paths, linked, hooks)
 }
