@@ -44,6 +44,8 @@ pub(super) enum AuditionState {
     /// Playing, with nowhere to be heard, and why.
     Silent(String),
     Ended,
+    /// Over, with nothing of it heard, and why.
+    EndedUnheard(String),
     Failed(String),
 }
 
@@ -57,12 +59,13 @@ impl AuditionState {
             Self::Playing => "Playing the bound clip.".to_owned(),
             Self::Silent(reason) => format!("Playing the bound clip silently: {reason}"),
             Self::Ended => "Ended.".to_owned(),
+            Self::EndedUnheard(reason) => format!("Ended. Nothing could be heard: {reason}"),
             Self::Failed(reason) => reason.clone(),
         }
     }
 
     pub(super) fn is_over(&self) -> bool {
-        matches!(self, Self::Ended | Self::Failed(_))
+        matches!(self, Self::Ended | Self::EndedUnheard(_) | Self::Failed(_))
     }
 }
 
@@ -168,19 +171,26 @@ impl Audition {
     pub(super) fn state(&self) -> AuditionState {
         let events = self.app.world.resource::<AudioEvents>();
         let Some(instance) = events.instance(self.event) else {
-            return AuditionState::Ended;
+            return self.ended();
         };
         if let Some(error) = instance.error() {
             return AuditionState::Failed(error.to_owned());
         }
         if instance.state() == EventState::Stopped {
-            return AuditionState::Ended;
+            return self.ended();
         }
         match (self.asked, &self.clip, &self.silent) {
             (false, _, _) => AuditionState::Starting,
             (true, None, _) => AuditionState::Unanswered,
             (true, Some(_), None) => AuditionState::Playing,
             (true, Some(_), Some(reason)) => AuditionState::Silent(reason.clone()),
+        }
+    }
+
+    fn ended(&self) -> AuditionState {
+        match &self.silent {
+            None => AuditionState::Ended,
+            Some(reason) => AuditionState::EndedUnheard(reason.clone()),
         }
     }
 
@@ -246,9 +256,10 @@ impl AuditionWorker {
         })
     }
 
-    /// The latest of what the thread has said since the last asking.
+    /// The oldest state the thread has said that no asking has had yet. A state
+    /// that lasted no longer than the time between two askings is still told.
     pub(super) fn report(&self) -> Option<AuditionState> {
-        self.reports.try_iter().last()
+        self.reports.try_recv().ok()
     }
 
     /// End the audition, and whether its thread is gone.
