@@ -33,7 +33,8 @@ Package: `acacia-rendering3d`, `acacia-tilemap3d`. Zone: runtime.
 - `Mesh`: CPU geometry. `vertex_format` says which authored attributes
   exist; `surface_vertices` fills the rest, so every mesh draws through
   one pipeline layout.
-- `SurfaceVertex`: position, normal, UV, colour, tangent and lightmap UV.
+- `SurfaceVertex`: position, normal, UV, colour (a linear factor, not
+  sRGB), tangent and lightmap UV.
 - `LodGroup`: LOD levels ordered highest detail first, each with the
   screen coverage below which it replaces the next finer level (the base
   mesh for the first).

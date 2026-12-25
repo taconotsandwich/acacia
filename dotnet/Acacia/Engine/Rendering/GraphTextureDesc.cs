@@ -24,5 +24,9 @@ public sealed class GraphTextureDesc
 
     public uint SampleCount { get; init; } = 1;
 
+    /// <summary>
+    /// What a pass that writes the texture without loading it clears it to, linear and not sRGB: the numbers
+    /// the texture holds after the clear.
+    /// </summary>
     public Color? ClearColor { get; init; }
 }

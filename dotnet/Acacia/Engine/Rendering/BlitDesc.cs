@@ -17,6 +17,10 @@ public readonly struct BlitDesc
 
     public RenderTextureHandle Destination { get; }
 
+    /// <summary>
+    /// The factor sampled pixels are multiplied by, linear and not sRGB. A material with a <c>tint</c>,
+    /// <c>color</c> or <c>base_color</c> property reads the same numbers there.
+    /// </summary>
     public Color Tint { get; init; }
 
     public AssetId? Material { get; init; }

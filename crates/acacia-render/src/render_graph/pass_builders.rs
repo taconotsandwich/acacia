@@ -98,7 +98,8 @@ impl<'g> RasterPassBuilder<'g> {
         Ok(())
     }
 
-    /// Declare that this pass renders into color attachment `handle`, clearing it to `color`.
+    /// Declare that this pass renders into color attachment `handle`, clearing it to `color`,
+    /// which is linear and not sRGB.
     pub fn write_color_cleared(&mut self, handle: RenderTextureHandle, color: Color) -> Result<(), RenderGraphError> {
         validate_color(color)?;
         let id = self.graph.validate_color_texture_handle(handle)?;

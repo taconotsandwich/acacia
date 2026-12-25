@@ -43,6 +43,7 @@ pub struct Mesh {
     pub(crate) normals: Vec<[f32; 3]>,
     pub(crate) uvs: Vec<[f32; 2]>,
     pub(crate) uv_sets: Vec<Vec<[f32; 2]>>,
+    /// A linear factor per vertex, not an sRGB color.
     pub(crate) colors: Vec<acacia_core::Color>,
     pub(crate) tangents: Vec<[f32; 4]>,
     pub(crate) indices: Vec<u32>,
@@ -134,10 +135,12 @@ impl Mesh {
         self
     }
 
+    /// The vertex colors: linear factors, not sRGB colors.
     pub fn colors(&self) -> &[acacia_core::Color] {
         &self.colors
     }
 
+    /// Set the vertex colors: linear factors, not sRGB colors.
     pub fn set_colors(&mut self, colors: Vec<acacia_core::Color>) {
         self.colors = colors;
     }
