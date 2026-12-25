@@ -46,10 +46,10 @@ impl RegisteredSource {
     /// second time: a generation is named by what it holds, so the same edit
     /// finds the one the first run left, which is damaged here. Answers the
     /// error of the second run.
-    fn refused_edit(
-        &mut self,
-        edit: impl Fn(&ProjectImportService, &mut EditorState, &str) -> Result<AssetFilesystemOperation, EditorProjectError>,
-    ) -> EditorProjectError {
+    fn refused_edit<E>(&mut self, edit: E) -> EditorProjectError
+    where
+        E: Fn(&ProjectImportService, &mut EditorState, &str) -> Result<AssetFilesystemOperation, EditorProjectError>,
+    {
         let operation = edit(&self.service, &mut self.state, &self.id).unwrap();
         operation.undo(&self.service).unwrap();
         let store = ProjectImportStore::open(&self.project_dir).unwrap();
