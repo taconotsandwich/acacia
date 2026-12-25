@@ -137,7 +137,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - Unit tests in `src/tests/`, one directory per module. Most shaping,
   atlas and font tests need `embedded-font`; `src/tests/fixtures/font-face`
   holds the Noto Serif faces for `@font-face`, slant, fallback, metrics and
-  embolden tests.
+  embolden tests. `benches/text_hot_paths.rs` counts shaping and placement.
 - `examples/glyph_digest.rs`, run by `just inspect glyph-digest`, prints
   a digest of every atlas mask to compare font crate versions. No step
   runs it; `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`

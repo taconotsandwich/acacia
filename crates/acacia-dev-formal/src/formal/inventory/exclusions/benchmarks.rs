@@ -481,6 +481,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-terrain benchmark `terrain_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-text",
+        target: "text_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-text benchmark `text_hot_paths` is excluded from correctness evidence ",
+            "because its shaping and atlas instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-tilemap",
         target: "collision_regeneration",
         target_kind: "bench",
