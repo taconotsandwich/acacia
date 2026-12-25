@@ -42,6 +42,20 @@ fn join_collapses_empties() {
 }
 
 #[test]
+fn an_asset_keeps_its_file_name_in_another_folder() {
+    assert_eq!(
+        asset_path_in_folder("assets/notes/todo.txt", "archive/old"),
+        "assets/archive/old/todo.txt"
+    );
+    assert_eq!(
+        asset_path_in_folder("assets/notes/todo.txt", "/assets/archive/"),
+        "assets/archive/todo.txt"
+    );
+    assert_eq!(asset_path_in_folder("assets/notes/todo.txt", ""), "assets/todo.txt");
+    assert_eq!(asset_path_in_folder("todo.txt", "notes"), "assets/notes/todo.txt");
+}
+
+#[test]
 fn folder_tree_is_preorder_depth_annotated_and_counted() {
     // textures/hero.png
     // textures/ui/ok.png

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acacia_asset::asset_type_for_path;
 use acacia_import::ProjectImportService;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -19,7 +20,7 @@ pub fn create_project_script_asset(
 ) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let path = write_project_script(&project_dir, script_name)?;
-    let store = publish_registered_asset(service, &project_dir, &path)
+    let store = publish_registered_asset(service, &project_dir, &path, asset_type_for_path(&path))
         .map_err(|error| take_back_files(error, &[(project_dir.join(&path), None)], &[]))?;
     state.mark_scripts_dirty();
     show_registered_asset(service, state, &project_dir, &store, &path);

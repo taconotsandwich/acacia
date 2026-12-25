@@ -14,6 +14,9 @@ use crate::{
     session::{CustomOperation, EditorSession},
 };
 
+use super::asset_records::record_asset_edit;
+use super::world_records::record_world_edit;
+
 struct Operation<'a> {
     fields: &'a BTreeMap<String, EditorHostValue>,
     kind: String,
@@ -22,6 +25,14 @@ struct Operation<'a> {
 
 pub(super) fn invalid(message: impl Into<String>) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+}
+
+/// Refuse a Record whose edit the session does not hold, for `reason`.
+pub(super) fn not_applied(reason: impl std::fmt::Display) -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::Validation,
+        format!("Record requires an already-applied edit: {reason}."),
+    )
 }
 
 fn fields(request: &EditorHostRequest) -> Result<Operation<'_>, EditorHostResponse> {
@@ -163,7 +174,7 @@ fn custom_operation(fields: &BTreeMap<String, EditorHostValue>) -> Result<Custom
     })
 }
 
-fn required_string(
+pub(super) fn required_string(
     fields: &BTreeMap<String, EditorHostValue>,
     kind: &str,
     name: &str,
@@ -171,18 +182,25 @@ fn required_string(
     object_string_field(fields, name).ok_or_else(|| invalid(format!("Editor operation '{kind}' requires '{name}'.")))
 }
 
+/// The source path an `ImportAsset` operation names, and whether it
+/// imports from scratch.
+pub(super) fn import_arguments(
+    fields: &BTreeMap<String, EditorHostValue>,
+    kind: &str,
+) -> Result<(String, bool), EditorHostResponse> {
+    let path = required_string(fields, kind, "sourcePath")?;
+    let force = fields
+        .get("options")
+        .and_then(object_field)
+        .and_then(|options| options.get("force"))
+        .and_then(EditorHostValue::as_bool)
+        .unwrap_or(false);
+    Ok((path, force))
+}
+
 fn edit(fields: &BTreeMap<String, EditorHostValue>, kind: &str) -> Result<Edit, EditorHostResponse> {
     match kind {
-        "ImportAsset" => {
-            let path = required_string(fields, kind, "sourcePath")?;
-            let force = fields
-                .get("options")
-                .and_then(object_field)
-                .and_then(|options| options.get("force"))
-                .and_then(EditorHostValue::as_bool)
-                .unwrap_or(false);
-            Ok(Edit::Import { path, force })
-        }
+        "ImportAsset" => import_arguments(fields, kind).map(|(path, force)| Edit::Import { path, force }),
         "ReimportAsset" => required_string(fields, kind, "asset").map(|asset| Edit::Reimport { asset }),
         "Custom" => custom_operation(fields).map(Edit::Custom),
         _ => edit_request(fields, kind, false).map(Edit::Route),
@@ -198,15 +216,12 @@ pub(super) fn execute(session: &mut EditorSession, request: &EditorHostRequest) 
         Ok(edit) => edit,
         Err(response) => return response,
     };
-    let scope = session.begin_operation_scope(&label);
-    let mut response = match edit {
+    let mut response = session.in_operation_scope(&label, |session| match edit {
         Edit::Route(request) => dispatch_edit(session, request),
         Edit::Import { path, force } => command_response(session.import_assets(&[path], force).0, None),
         Edit::Reimport { asset } => command_response(session.reimport_asset(&asset), None),
         Edit::Custom(operation) => command_response(session.execute_custom_operation(&label, operation), None),
-    };
-    let ended = session.end_operation_scope(scope);
-    debug_assert!(ended.is_success());
+    });
     if response.is_success() {
         response.value = None;
         if !response.refresh_hints.iter().any(|hint| hint == "History") {
@@ -237,71 +252,16 @@ pub(super) fn record(session: &mut EditorSession, request: &EditorHostRequest) -
             Ok(path) => session.record_asset_folder(&path, false, &label),
             Err(response) => return response,
         },
-        "RenameNode" | "ReorderNode" | "SetNodeEnabled" | "SetTransform2D" | "SetTransform3D" | "SetProperty"
-        | "AttachComponent" => return record_world_edit(session, fields, &kind, &label),
-        _ => {
-            return invalid(format!(
-                "Record cannot rebuild the undo of editor operation '{kind}' from its data: {}.",
-                missing_inverse(&kind)
-            ));
+        "CreateNode" | "DeleteNode" | "RenameNode" | "ReparentNode" | "ReorderNode" | "SetNodeEnabled"
+        | "SetTransform2D" | "SetTransform3D" | "SetProperty" | "AttachComponent" | "RemoveComponent" => {
+            return record_world_edit(session, fields, &kind, &label);
         }
+        _ => return record_asset_edit(session, fields, &kind, &label),
     };
     command_response(recorded, None)
 }
 
-/// What the data of an operation of `kind` lacks to rebuild its undo.
-fn missing_inverse(kind: &str) -> &'static str {
-    match kind {
-        "CreateNode" => "it does not name the node it made",
-        "DeleteNode" => "it does not hold the nodes it deleted",
-        "ReparentNode" => "it does not hold the node's former sibling index and transform",
-        "RemoveComponent" => "it does not hold the values of the component it removed",
-        "ImportAsset" | "ReimportAsset" | "RenameAsset" | "MoveAsset" | "DeleteAsset" | "SetAssetLabels" => {
-            "it does not hold the import generation the edit left"
-        }
-        _ => "the kind is unknown",
-    }
-}
-
-/// Record a world edit already applied: undo it on a detached copy of the
-/// session, redo it there, and keep the step when the redo lands where the
-/// session is.
-fn record_world_edit(
-    session: &mut EditorSession,
-    fields: &BTreeMap<String, EditorHostValue>,
-    kind: &str,
-    label: &str,
-) -> EditorHostResponse {
-    let inverse = if kind == "AttachComponent" {
-        edit_request(fields, kind, false).map(|mut request| {
-            request.api = api::EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT.to_string();
-            request
-        })
-    } else {
-        edit_request(fields, kind, true)
-    };
-    let undo = match inverse {
-        Ok(edit) => edit,
-        Err(response) => return response,
-    };
-    let redo = match edit_request(fields, kind, false) {
-        Ok(edit) => edit,
-        Err(response) => return response,
-    };
-    let mut draft = session.detached_edit_state();
-    let response = EditorHost::new().dispatch(&mut draft, undo);
-    if !response.is_success() {
-        return response;
-    }
-    let previous = draft.detached_edit_state();
-    let response = EditorHost::new().dispatch(&mut draft, redo);
-    if !response.is_success() {
-        return response;
-    }
-    command_response(session.record_applied_world_edit(label, &previous, &draft), None)
-}
-
-fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
+pub(super) fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
     // An operation names its target; rename and delete must not introduce
     // a selection command before validating the edit.
     let result = match request.api.as_str() {

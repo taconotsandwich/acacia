@@ -1,4 +1,6 @@
+use crate::asset_tree::asset_path_in_folder;
 use crate::host::{
+    queries::assets::missing_asset_response,
     route_args::{asset_refresh_options_arg, list_string_arg, string_arg, string_args},
     values::{
         AssetImportRequest, asset_import_report, asset_import_request, asset_refresh_outcome_value, command_response,
@@ -65,12 +67,18 @@ impl EditorSession {
         command_response(self.rename_asset(&id, &new_name), None)
     }
 
+    /// Move an asset into the folder the request names, in the spelling the
+    /// folder routes take. The asset keeps its file name.
     pub(super) fn move_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let [id, target_folder] = match string_args(request, ["id", "targetFolder"]) {
             Ok(args) => args,
             Err(response) => return response,
         };
-        command_response(self.move_asset(&id, &target_folder), None)
+        let Some(asset) = self.assets().iter().find(|asset| asset.id == id) else {
+            return missing_asset_response(&id);
+        };
+        let target_path = asset_path_in_folder(&asset.path, &target_folder);
+        command_response(self.move_asset(&id, &target_path), None)
     }
 
     pub(super) fn delete_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

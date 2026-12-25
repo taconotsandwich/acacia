@@ -62,6 +62,10 @@ mod asset_bytes;
 mod asset_fields;
 #[path = "asset_import.rs"]
 mod asset_import;
+#[path = "asset_labels.rs"]
+mod asset_labels;
+#[path = "asset_move.rs"]
+mod asset_move;
 #[path = "descriptors.rs"]
 mod descriptors;
 #[path = "import_diagnostics.rs"]
@@ -104,6 +108,10 @@ mod settings_fields;
 mod snapshots_console;
 #[path = "transforms.rs"]
 mod transforms;
+#[path = "undo_asset_records.rs"]
+mod undo_asset_records;
+#[path = "undo_node_records.rs"]
+mod undo_node_records;
 #[path = "undo_operations.rs"]
 mod undo_operations;
 #[path = "undo_scope.rs"]

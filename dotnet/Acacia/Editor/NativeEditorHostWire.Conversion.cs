@@ -215,6 +215,11 @@ internal static partial class NativeEditorHostWire
             return NodeValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(NodeSnapshot))
+        {
+            return new NodeSnapshot(value);
+        }
+
         if (nonNullableExpectedType == typeof(WorldDocumentId))
         {
             return new WorldDocumentId(value.AsString());

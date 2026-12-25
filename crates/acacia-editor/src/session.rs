@@ -16,6 +16,7 @@ mod asset_browser;
 #[path = "session/asset_bytes.rs"]
 mod asset_bytes;
 mod asset_imports;
+mod asset_records;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
@@ -517,6 +518,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidSettingsFieldValue { .. }
         | EditorProjectError::EnginePackageDisabled(_)
         | EditorProjectError::EntryProject(_)
+        | EditorProjectError::AssetEditNotApplied(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::BundledEngineMissing(_)

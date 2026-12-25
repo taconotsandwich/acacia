@@ -19,7 +19,7 @@ use crate::{
             bool_arg, host_integer, integer_arg, object_field, object_string_field, optional_string_arg, quat_arg,
             string_arg, vec3_arg,
         },
-        values::command_response,
+        values::{command_response, node_snapshot_value},
     },
     state::{NewNodeParent, ReparentPlacement},
 };
@@ -79,6 +79,7 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldWorldNodesGetRootNodes => snapshot_queries::root_nodes(&host.snapshot()),
         WorldRoute::WorldWorldNodesGetChildren => host.world_children_route(request),
         WorldRoute::WorldWorldNodesGetNode => host.world_node_route(request),
+        WorldRoute::WorldWorldNodesCapture => host.capture_world_node_route(request),
         WorldRoute::WorldWorldNodesRename => host.rename_world_node_route(request),
         WorldRoute::WorldWorldNodesCreateNode => host.create_world_node_route(request),
         WorldRoute::WorldWorldNodesDuplicate => host.world_node_command_route(request, WorldNodeCommand::Duplicate),
@@ -255,6 +256,31 @@ impl EditorSession {
 
     fn world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         snapshot_queries::world_node(&self.snapshot(), request)
+    }
+
+    /// Answer with the snapshot of the authored node that holds the named
+    /// node: the node itself with its subtree, or for a node an instance
+    /// expands, the root of that instance.
+    fn capture_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
+            Err(response) => return response,
+        };
+        let mut context = self.edit_context();
+        let state = &*context.state();
+        let captured = state
+            .authored_holder_id(&node_id)
+            .and_then(|holder| state.capture_node_snapshot(holder).ok());
+        let Some(snapshot) = captured else {
+            return snapshot_queries::missing_node_response(&node_id);
+        };
+        match node_snapshot_value(&snapshot) {
+            Ok(value) => EditorHostResponse::success(Some(value)),
+            Err(error) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{node_id}' has no snapshot: {error}."),
+            ),
+        }
     }
 
     fn set_node_active_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

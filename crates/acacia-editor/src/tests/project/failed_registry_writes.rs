@@ -226,7 +226,10 @@ fn every_asset_edit_is_a_step_while_another_asset_cannot_be_read() {
 
     type Edited = Result<AssetFilesystemOperation, EditorProjectError>;
     type Edit = fn(&ProjectImportService, &mut EditorState, &str) -> Edited;
-    let edits: [(&str, Edit); 7] = [
+    let edits: [(&str, Edit); 8] = [
+        ("labels", |service, state, id| {
+            set_project_asset_labels_journaled(service, state, id, vec!["hero".to_owned()])
+        }),
         ("reimport", |service, state, id| {
             reimport_project_asset(service, state, id).map(|(operation, _)| operation)
         }),
@@ -326,29 +329,6 @@ fn node_asset_edits_are_steps_while_another_asset_cannot_be_read() {
     assert!(!project.project_dir.join(&path).exists());
 }
 
-#[cfg(unix)]
-#[test]
-fn labels_stay_undoable_while_another_asset_cannot_be_read() {
-    let mut project = RegisteredSource::beside_an_unreadable_asset("assets/custom/player.txt", "player");
-    let labels = |state: &EditorState, id: &str| {
-        let asset = state.assets().iter().find(|asset| asset.id == id).unwrap();
-        asset.labels.clone()
-    };
-
-    set_project_asset_labels(
-        &project.service,
-        &mut project.state,
-        &project.id,
-        vec!["hero".to_owned()],
-    )
-    .unwrap();
-
-    project.assert_listed("labels");
-    assert_eq!(labels(&project.state, &project.id), ["hero"]);
-    project.state.undo().expect("the labels are a step");
-    assert!(labels(&project.state, &project.id).is_empty());
-}
-
 /// What was created is there and listed, so creating it again names it as
 /// taken.
 #[cfg(unix)]
@@ -400,14 +380,24 @@ fn an_asset_is_created_beside_a_source_that_cannot_be_registered() {
         "the Console names the source that has no type"
     );
 
-    let path = "assets/custom/enemy.txt";
-    let error = create_unimported_project_asset(&project.service, &mut project.state, path, b"enemy").unwrap_err();
+    let path = "assets/data/enemy.acaciadata";
+    let typed = b"type = \"game.enemy\"\nlives = 3\n";
+    create_unimported_project_asset(&project.service, &mut project.state, path, typed).unwrap();
+    assert!(project.state.assets().iter().any(|asset| asset.path == path));
+    let registry = read_test_registry(&project.project_dir);
+    assert_eq!(registry.lookup_by_path(path).unwrap().type_name(), "game.enemy");
+}
+
+#[test]
+fn a_new_source_that_cannot_be_registered_is_taken_away() {
+    let mut project = RegisteredSource::new("assets/custom/player.txt", "player");
+    let path = "assets/data/untyped.acaciadata";
+
+    let error = create_unimported_project_asset(&project.service, &mut project.state, path, b"lives = 3").unwrap_err();
+
     assert!(
-        matches!(&error, EditorProjectError::InvalidDataAssetTypeHeader(source) if source == untyped),
+        matches!(&error, EditorProjectError::InvalidDataAssetTypeHeader(source) if source == path),
         "{error}"
     );
-    assert!(
-        !project.project_dir.join(path).exists(),
-        "what was not registered is taken away"
-    );
+    assert!(!project.project_dir.join(path).exists());
 }

@@ -154,6 +154,7 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES = "Acacia.Editor.Session.WorldNodes.GetRootNodes";
     internal const string EDITOR_SESSION_WORLD_NODES_GET_CHILDREN = "Acacia.Editor.Session.WorldNodes.GetChildren";
     internal const string EDITOR_SESSION_WORLD_NODES_GET_NODE = "Acacia.Editor.Session.WorldNodes.GetNode";
+    internal const string EDITOR_SESSION_WORLD_NODES_CAPTURE = "Acacia.Editor.Session.WorldNodes.Capture";
     internal const string EDITOR_SESSION_WORLD_NODES_RENAME = "Acacia.Editor.Session.WorldNodes.Rename";
     internal const string EDITOR_SESSION_WORLD_NODES_CREATE_NODE = "Acacia.Editor.Session.WorldNodes.CreateNode";
     internal const string EDITOR_SESSION_WORLD_NODES_DUPLICATE = "Acacia.Editor.Session.WorldNodes.Duplicate";

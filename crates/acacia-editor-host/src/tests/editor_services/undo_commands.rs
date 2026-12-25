@@ -185,7 +185,7 @@ fn record_requires_an_applied_edit_and_invalidates_redo_only_on_success() {
 }
 
 #[test]
-fn record_refuses_operations_it_cannot_rebuild_before_touching_history() {
+fn record_refuses_an_operation_without_its_data_before_touching_history() {
     let services = applied_rename_services();
     for kind in [
         "CreateNode",

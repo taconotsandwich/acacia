@@ -4,6 +4,8 @@ mod assets;
 mod commands;
 #[path = "values/navigation.rs"]
 mod navigation;
+#[path = "values/node_snapshot.rs"]
+mod node_snapshot;
 #[path = "values/runtime.rs"]
 mod runtime;
 #[path = "values/scripts.rs"]
@@ -17,6 +19,7 @@ pub(crate) use assets::{
 };
 pub use commands::command_response;
 pub use navigation::{NavBakeRequest, nav_bake_message, nav_bake_report_value, nav_bake_request};
+pub(crate) use node_snapshot::{node_snapshot_from_value, node_snapshot_value};
 pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{parse_script_change_policy, script_change_policy_label, script_reload_state_label};
 pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};

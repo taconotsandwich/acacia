@@ -44,7 +44,7 @@ impl EditorSession {
         command_response(self.act_on_node(&entity, action), None)
     }
 
-    pub(super) fn inspector_component_name_arg(
+    pub(in crate::host::routes) fn inspector_component_name_arg(
         &self,
         request: &EditorHostRequest,
     ) -> Result<String, EditorHostResponse> {

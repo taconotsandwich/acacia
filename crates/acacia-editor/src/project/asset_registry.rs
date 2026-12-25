@@ -8,6 +8,7 @@ use acacia_paths::project_relative::{existing_project_relative_file, writable_pr
 
 use crate::state::{AssetEntry, EditorState};
 
+use super::asset_lifecycle::register_project_source_asset;
 use super::journal::take_back_files;
 use super::paths::{
     apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
@@ -24,6 +25,8 @@ use super::{
 
 #[path = "asset_registry/csharp_rename.rs"]
 mod csharp_rename;
+#[path = "asset_registry/records.rs"]
+pub(super) mod records;
 
 use csharp_rename::{is_csharp_source_move, prepare_script_class_rename, report_script_rename_outcome};
 
@@ -168,25 +171,22 @@ pub fn register_project_asset(
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
-    let store = publish_registered_asset(service, &project_dir, &relative_path)?;
+    let type_name = acacia_asset::asset_type_for_path(&relative_path);
+    let store = publish_registered_asset(service, &project_dir, &relative_path, type_name)?;
     show_registered_asset(service, state, &project_dir, &store, &relative_path);
     Ok(())
 }
 
-/// Publish the source at `relative_path` as an asset of the project, without
-/// importing it. Answers the store that holds it.
+/// Publish the source at `relative_path` as an asset of the project of type
+/// `type_name`, without importing it. Answers the store that holds it.
 pub(super) fn publish_registered_asset(
     service: &ProjectImportService,
     project_dir: &Path,
     relative_path: &str,
+    type_name: &str,
 ) -> Result<ProjectImportStore, EditorProjectError> {
     let mut write = ProjectImportStore::begin_write(project_dir)?;
-    super::asset_lifecycle::register_project_source_asset(
-        service,
-        write.registry_mut(),
-        relative_path,
-        acacia_asset::asset_type_for_path(relative_path),
-    )?;
+    register_project_source_asset(service, write.registry_mut(), relative_path, type_name)?;
     commit_project_asset_write(service, write)
 }
 
@@ -379,25 +379,46 @@ fn retarget_project_source(
     }
 }
 
-pub fn set_project_asset_labels(
+/// Replace the labels of `asset_id` as one undo step: undo puts back the
+/// import generation whose registry held the former labels, and redo the one
+/// that holds `labels`. Labels the asset already holds record no step.
+pub fn set_project_asset_labels_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     labels: Vec<String>,
-) -> Result<(), EditorProjectError> {
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let mut write = ProjectImportStore::begin_write(&project_dir)?;
+    let (mut write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let registry = write.registry_mut();
     let id = parse_asset_id(asset_id)?;
-    if registry.lookup(id).is_none() {
-        return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let labels = normalize_asset_labels(labels);
+    let label = format!("Set labels for asset {asset_id}");
+    if entry.labels() == labels {
+        return Ok(AssetFilesystemOperation::unchanged(
+            label,
+            project_dir,
+            before_generation_sha256,
+        ));
     }
-    registry.replace_labels(id, normalize_asset_labels(labels))?;
+    registry.replace_labels(id, labels)?;
     let store = commit_project_asset_write(service, write)?;
+    let after_generation_sha256 = committed_generation(&store)?;
     let assets = asset_entries_after_edit(service, state, &project_dir, &store);
-    let _ = state.replace_assets_undoable(format!("Set labels for asset {asset_id}"), assets);
+    let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
-    Ok(())
+    Ok(AssetFilesystemOperation {
+        transaction_id,
+        label,
+        project_dir,
+        before_generation_sha256,
+        after_generation_sha256,
+        moves: Vec::new(),
+        rewrites: Vec::new(),
+    })
 }
 
 pub fn delete_project_asset_journaled(

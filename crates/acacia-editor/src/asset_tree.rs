@@ -65,6 +65,14 @@ pub fn join_asset_folder(parent: &str, name: &str) -> String {
     }
 }
 
+/// The registry path of the asset at `path` once it sits in `folder`, which
+/// is spelled as [`normalize_folder_arg`] takes it: the asset keeps its file
+/// name.
+pub fn asset_path_in_folder(path: &str, folder: &str) -> String {
+    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+    format!("assets/{}", join_asset_folder(folder, name))
+}
+
 /// One node in the derived folder tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FolderNode {
