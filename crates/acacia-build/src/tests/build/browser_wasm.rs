@@ -33,7 +33,7 @@ fn write_native_assets(directory: &Path, content: &str) {
 }
 
 fn receipt(context: &BuildContext, configuration: &str) -> BrowserPublishReceipt {
-    BrowserPublishReceipt::capture(context, "10.0.403", &[configuration.to_owned()], &[]).unwrap()
+    BrowserPublishReceipt::capture(context, "10.0.405", &[configuration.to_owned()], &[]).unwrap()
 }
 
 #[test]

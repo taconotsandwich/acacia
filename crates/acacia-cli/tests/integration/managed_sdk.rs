@@ -6,7 +6,7 @@ use std::{
 
 use super::cli_support::acacia_bin;
 
-const SDK_VERSION: &str = "10.0.403";
+const SDK_VERSION: &str = "10.0.405";
 const COMPLETE_MARKER: &str = ".acacia-dotnet-sdk-complete";
 
 fn isolated_cli_command(acacia_home: &Path) -> Command {

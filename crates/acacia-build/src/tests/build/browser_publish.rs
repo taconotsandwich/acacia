@@ -61,7 +61,7 @@ impl Project {
     }
 
     fn capture(&self) -> BrowserPublishReceipt {
-        self.capture_with("10.0.403", &["-c", "Debug"])
+        self.capture_with("10.0.405", &["-c", "Debug"])
     }
 
     fn receipt_path(&self) -> PathBuf {
@@ -86,7 +86,7 @@ fn an_input_msbuild_does_not_compare_changes_the_receipt() {
     let base = project.capture();
     assert_eq!(project.capture(), base);
     assert_ne!(project.capture_with("10.0.404", &["-c", "Debug"]), base);
-    assert_ne!(project.capture_with("10.0.403", &["-c", "Release"]), base);
+    assert_ne!(project.capture_with("10.0.405", &["-c", "Release"]), base);
 
     type Change = fn(&Project);
     let changes: [(&str, Change); 14] = [

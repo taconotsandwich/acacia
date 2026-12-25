@@ -7,8 +7,8 @@ use crate::{ArchiveError, DownloadError};
 
 #[test]
 fn archive_paths_cannot_escape_the_temporary_install() {
-    assert!(validate_relative_path(Path::new("sdk/10.0.403/dotnet.dll")).is_ok());
-    assert!(validate_relative_path(Path::new("./sdk/10.0.403/dotnet.dll")).is_ok());
+    assert!(validate_relative_path(Path::new("sdk/10.0.405/dotnet.dll")).is_ok());
+    assert!(validate_relative_path(Path::new("./sdk/10.0.405/dotnet.dll")).is_ok());
     assert!(validate_relative_path(Path::new(".")).is_ok());
     for path in ["../dotnet", "/tmp/dotnet", "sdk/../dotnet.dll"] {
         let error = validate_relative_path(Path::new(path)).expect_err("must reject escaping path");
@@ -35,14 +35,14 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
     );
     let mut builder = tar::Builder::new(encoder);
     append_tar_file(&mut builder, "dotnet", b"dotnet");
-    append_tar_file(&mut builder, "sdk/10.0.403/dotnet.dll", b"sdk");
+    append_tar_file(&mut builder, "sdk/10.0.405/dotnet.dll", b"sdk");
     let encoder = builder.into_inner().unwrap();
     encoder.finish().unwrap();
 
     extract(&archive_path, ArchiveFormat::TarGz, &output, &Default::default()).unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet")).unwrap(), b"dotnet");
-    assert_eq!(std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(), b"sdk");
+    assert_eq!(std::fs::read(output.join("sdk/10.0.405/dotnet.dll")).unwrap(), b"sdk");
 }
 
 #[test]
@@ -55,14 +55,14 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     writer.start_file("dotnet.exe", options).unwrap();
     writer.write_all(b"dotnet").unwrap();
-    writer.start_file("sdk/10.0.403/dotnet.dll", options).unwrap();
+    writer.start_file("sdk/10.0.405/dotnet.dll", options).unwrap();
     writer.write_all(b"sdk").unwrap();
     writer.finish().unwrap();
 
     extract(&archive_path, ArchiveFormat::Zip, &output, &Default::default()).unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet.exe")).unwrap(), b"dotnet");
-    assert_eq!(std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(), b"sdk");
+    assert_eq!(std::fs::read(output.join("sdk/10.0.405/dotnet.dll")).unwrap(), b"sdk");
 }
 
 fn append_tar_file(builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::File>>, path: &str, bytes: &[u8]) {

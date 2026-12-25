@@ -395,7 +395,7 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     std::fs::write(release_browser_obj.join("keep.txt"), "keep").unwrap();
 
     let capture = |threads: &str| {
-        BrowserPublishReceipt::capture(&context, "10.0.403", &[format!("-p:WasmEnableThreads={threads}")], &[])
+        BrowserPublishReceipt::capture(&context, "10.0.405", &[format!("-p:WasmEnableThreads={threads}")], &[])
             .unwrap()
     };
     let finished = std::time::SystemTime::now() + std::time::Duration::from_secs(60);

@@ -29,11 +29,11 @@ fn embedded_manifest_covers_every_supported_host_with_official_urls() {
         let host = Host::from_os_arch(os, arch).unwrap();
         let resolved = manifest::load_embedded(host).unwrap();
         assert_eq!(resolved.host.as_str(), expected);
-        assert_eq!(resolved.version, "10.0.403");
+        assert_eq!(resolved.version, "10.0.405");
         assert!(
             resolved
                 .url
-                .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/")
+                .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/")
         );
         assert_eq!(resolved.sha512.len(), 128);
         assert!(!resolved.allow_loopback_http);
@@ -146,11 +146,11 @@ fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
 fn complete_cached_install_is_reused_without_network() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.405");
 
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
-    assert_eq!(sdk.version(), "10.0.403");
+    assert_eq!(sdk.version(), "10.0.405");
     assert_eq!(sdk.host(), "linux-x64");
     assert!(sdk.root().is_absolute());
     assert!(sdk.executable().is_absolute());
@@ -162,7 +162,7 @@ fn complete_cached_install_is_reused_without_network() {
 fn find_reports_a_complete_install_without_creating_anything() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.405");
     let before = std::fs::read_dir(temporary.path().join(install::cache_identity(&resolved)))
         .unwrap()
         .count();
@@ -191,12 +191,12 @@ fn find_reports_an_absent_cache_as_none_and_creates_nothing() {
 fn find_reports_a_partial_install_as_none() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
-    std::fs::remove_file(root.join("sdk/10.0.403/dotnet.dll")).unwrap();
+    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.405");
+    std::fs::remove_file(root.join("sdk/10.0.405/dotnet.dll")).unwrap();
 
     assert_eq!(install::find(temporary.path(), &resolved), None);
 
-    std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
+    std::fs::write(root.join("sdk/10.0.405/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::remove_file(root.join(".acacia-dotnet-sdk-complete")).unwrap();
 
     assert_eq!(install::find(temporary.path(), &resolved), None);
@@ -225,7 +225,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
 fn command_uses_only_the_absolute_private_sdk_identity() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.405");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     let command = sdk.command_in(temporary.path());
@@ -270,7 +270,7 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
 fn hostfxr_path_and_marker_are_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.405");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     let output = temporary.path().join("player");
     std::fs::create_dir(&output).unwrap();
@@ -316,7 +316,7 @@ fn reported_sdk_version_must_match_the_exact_pin() {
 fn wasm_tools_install_is_private_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.405");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     sdk.ensure_wasm_tools(&Default::default()).unwrap();
@@ -328,7 +328,7 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
     assert_eq!(
         std::fs::read_to_string(sdk.root().join(super::workload::WASM_TOOLS_MARKER)).unwrap(),
         format!(
-            "schema={}\nsdk_version=10.0.403\nworkload=wasm-tools\n",
+            "schema={}\nsdk_version=10.0.405\nworkload=wasm-tools\n",
             super::workload::WORKLOAD_MARKER_SCHEMA
         )
     );
@@ -345,7 +345,7 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
 fn failed_wasm_tools_install_does_not_publish_completion() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.405");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     std::fs::write(sdk.root().join("fail-workload"), b"").unwrap();
 
@@ -358,7 +358,7 @@ fn failed_wasm_tools_install_does_not_publish_completion() {
 
 fn fixture_manifest(url: &str, sha512: &str) -> String {
     format!(
-        "schema = {schema}\nsdk_version = \"10.0.403\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n",
+        "schema = {schema}\nsdk_version = \"10.0.405\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n",
         schema = manifest::SDK_MANIFEST_SCHEMA
     )
 }
@@ -374,14 +374,14 @@ fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reporte
     let identity = cache_root.join(install::cache_identity(manifest));
     let root = identity.join("root");
     let cli_home = identity.join("cli-home");
-    std::fs::create_dir_all(root.join("sdk/10.0.403")).unwrap();
+    std::fs::create_dir_all(root.join("sdk/10.0.405")).unwrap();
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
     std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
     acacia_process_supervisor::write_executable(&executable, format!(
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nprintf '%s\\n' \"$@\" >> \"$DOTNET_ROOT/workload-invocations\"\nif [ -f \"$DOTNET_ROOT/fail-workload\" ]; then\nexit 42\nfi\n"
         ).as_bytes()).expect("write the executable");
-    std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
+    std::fs::write(root.join("sdk/10.0.405/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::write(root.join("host/fxr/10.0.10/libhostfxr.so"), b"fixture hostfxr").unwrap();
     std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(manifest)).unwrap();
     (root, cli_home)
@@ -425,7 +425,7 @@ fn stub_sdk_tar_gz(reported_version: &str, include_escape_entry: bool) -> Vec<u8
         "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nexit 0\n"
     );
     push_tar_entry(&mut tar, "dotnet", 0o755, stub.as_bytes());
-    push_tar_entry(&mut tar, "sdk/10.0.403/dotnet.dll", 0o644, b"fixture sdk");
+    push_tar_entry(&mut tar, "sdk/10.0.405/dotnet.dll", 0o644, b"fixture sdk");
     push_tar_entry(&mut tar, "host/fxr/10.0.10/libhostfxr.so", 0o644, b"fixture hostfxr");
     if include_escape_entry {
         push_tar_entry(&mut tar, "../managed-sdk-escape", 0o644, b"escape");
@@ -502,7 +502,7 @@ fn loopback_provision_downloads_once_publishes_and_reuses_private_sdk_offline() 
     use std::sync::atomic::Ordering;
 
     let cache_root = tempfile::tempdir().unwrap();
-    let archive = stub_sdk_tar_gz("10.0.403", false);
+    let archive = stub_sdk_tar_gz("10.0.405", false);
     let digest = manifest::encode_lower_hex(&Sha512::digest(&archive));
     let (url, requests, stop, server) = serve_single_archive(archive);
 
@@ -536,8 +536,8 @@ fn untrusted_sdk_archives_are_rejected_without_publication_escape_or_temp_files(
     use sha2::{Digest, Sha512};
 
     for (label, reported, escape, bad_sha) in [
-        ("checksum-mismatch", "10.0.403", false, true),
-        ("parent-traversal", "10.0.403", true, false),
+        ("checksum-mismatch", "10.0.405", false, true),
+        ("parent-traversal", "10.0.405", true, false),
         ("version-mismatch", "10.0.301", false, false),
     ] {
         let workspace = tempfile::tempdir().unwrap();
