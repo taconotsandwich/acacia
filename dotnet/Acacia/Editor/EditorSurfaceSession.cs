@@ -39,14 +39,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         if (Canvas != canvas)
         {
             Canvas = canvas;
-            try
-            {
-                Gui.Present(new Document(new Acacia.Engine.Entity(canvas)));
-            }
-            catch (Exception error)
-            {
-                EditorReports.Error($"{owner} failed to present: {error}");
-            }
+            Gui.Present(new EditorDocument(new Acacia.Engine.Entity(canvas)), owner);
         }
 
         if (events is null)

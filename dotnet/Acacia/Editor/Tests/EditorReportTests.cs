@@ -62,6 +62,30 @@ public sealed class EditorReportTests
     }
 
     [Fact]
+    public void A_failing_mounted_handler_is_reported_with_its_owner_and_later_handlers_still_run()
+    {
+        const ulong canvas = (1UL << 32) | 9UL;
+        var gui = new EditorGui(() => { });
+        var session = new EditorSurfaceSession(gui);
+        EditorDocument? seen = null;
+        gui.Mounted += _ => ThrowFromExtension("the mounted handler cannot run");
+        gui.Mounted += doc => seen = doc;
+
+        using var reports = new EditorReportCapture();
+        Assert.False(gui.IsMounted);
+        session.PresentAndDispatch(canvas, events: null, "Acacia editor window 'test.mounted'", () => true);
+
+        Assert.True(gui.IsMounted);
+        Assert.NotNull(seen);
+        Assert.Equal(new Acacia.Engine.Entity(canvas), seen!.Canvas);
+        Assert.Same(seen, gui.Document);
+        var error = Assert.Single(reports.Errors);
+        Assert.StartsWith("Acacia editor window 'test.mounted' failed to handle Mounted: ", error);
+        Assert.Contains("the mounted handler cannot run", error);
+        Assert.Contains(nameof(ThrowFromExtension), error);
+    }
+
+    [Fact]
     public void Tool_lifecycle_failures_are_reported_with_their_stack()
     {
         using var reports = new EditorReportCapture();

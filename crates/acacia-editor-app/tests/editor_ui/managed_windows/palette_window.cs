@@ -14,11 +14,10 @@ public sealed class PaletteWindow : EditorWindow
     {
         gui!.Load(path.Replace(".acaciadata", ".html"));
         gui.RequestRepaint();
-        Document doc;
-        try { doc = gui.Document; }
-        catch (InvalidOperationException) { return; }
-        if (doc.GetElementById("swatch-status") is { } status)
-            status.TextContent = $"{assetId} {path}";
+        if (!gui.IsMounted)
+            return;
+        if (gui.Document.GetElementById("swatch-status") is { } status)
+            status.SetTextContent($"{assetId} {path}");
     }
 
     protected override void CreateGui(EditorGui gui)
@@ -28,7 +27,7 @@ public sealed class PaletteWindow : EditorWindow
         gui.OnAction("palette-apply", action =>
         {
             if (action.EventType == "click" && gui.Document.GetElementById("palette-status") is { } status)
-                status.TextContent = "applied";
+                status.SetTextContent("applied");
         });
         gui.OnAction("palette-new", action =>
         {

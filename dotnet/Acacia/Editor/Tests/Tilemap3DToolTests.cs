@@ -113,7 +113,7 @@ public sealed class Tilemap3DToolTests
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.False(overlay.IsMounted);
-        overlay.OnPresented();
+        overlay.OnMounted(new EditorDocument(default));
         Assert.True(overlay.IsMounted);
         overlay.Destroy();
         Assert.False(overlay.IsMounted);

@@ -10,7 +10,7 @@ public class EditorGui
 {
     private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
-    private Document? _document;
+    private EditorDocument? _document;
 
     internal EditorGui(Action repaint)
     {
@@ -18,7 +18,7 @@ public class EditorGui
     }
 
     /// <summary>Raised when this surface binds to a mounted canvas document.</summary>
-    internal event Action? Presented;
+    public event Action<EditorDocument>? Mounted;
 
     /// <summary>
     /// The project-relative path or package URI of the loaded document, or null before <see cref="Load"/>.
@@ -26,18 +26,36 @@ public class EditorGui
     internal string? DocumentPath { get; private set; }
 
     /// <summary>Whether this surface is bound to a mounted canvas document.</summary>
-    internal bool IsPresented => _document is not null;
+    public bool IsMounted => _document is not null;
 
     /// <summary>The DOM document of this surface's mounted canvas.</summary>
-    /// <exception cref="InvalidOperationException">The surface is not presented yet.</exception>
-    public Document Document =>
+    /// <exception cref="InvalidOperationException">The surface is not mounted yet.</exception>
+    public EditorDocument Document =>
         _document ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
 
-    /// <summary>Binds the document of this surface's canvas once the editor mounts its document.</summary>
-    internal void Present(Document canvasDocument)
+    /// <summary>
+    /// Binds the document of this surface's canvas once the editor mounts its document. Each
+    /// <see cref="Mounted"/> handler fails on its own, reported with <paramref name="owner"/>, so
+    /// remaining handlers still run.
+    /// </summary>
+    internal void Present(EditorDocument canvasDocument, string owner)
     {
         _document = canvasDocument;
-        Presented?.Invoke();
+        var mounted = Mounted;
+        if (mounted is null)
+            return;
+
+        foreach (var listener in mounted.GetInvocationList())
+        {
+            try
+            {
+                ((Action<EditorDocument>)listener)(canvasDocument);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"{owner} failed to handle Mounted: {error}");
+            }
+        }
     }
 
     /// <summary>

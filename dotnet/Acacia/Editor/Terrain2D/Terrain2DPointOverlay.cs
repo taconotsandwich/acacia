@@ -46,7 +46,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         _gui = content;
         content.Load("package://acacia-terrain2d/PointOverlay.html");
-        content.Presented += OnPresented;
+        content.Mounted += OnMounted;
         foreach (string field in Fields)
             content.OnAction(field, EditField);
         foreach (var (id, mode) in Modes)
@@ -68,7 +68,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         });
     }
 
-    private void OnPresented()
+    private void OnMounted(EditorDocument _)
     {
         _mounted = true;
         Refresh(force: true);
@@ -77,7 +77,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     protected override void OnWillBeDestroyed()
     {
         if (_gui is not null)
-            _gui.Presented -= OnPresented;
+            _gui.Mounted -= OnMounted;
         _gui = null;
         _mounted = false;
         _target = null;
@@ -116,19 +116,19 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             foreach (var (id, mode) in Modes)
                 if (doc.GetElementById(id) is { } button)
                 {
-                    button.ClassList.Toggle("selected", mode == next.Point.Mode);
-                    button.Enabled = next.Editable;
+                    button.ClassList.Set("selected", mode == next.Point.Mode);
+                    button.SetEnabled(next.Editable);
                 }
             if (doc.GetElementById("point-corner") is { } corner)
             {
-                corner.Checked = next.Style.Corner;
-                corner.Enabled = next.Editable;
+                corner.SetChecked(next.Style.Corner);
+                corner.SetEnabled(next.Editable);
             }
         }
         catch (InvalidEntityException)
         {
             // Hiding or closing the viewport can retire its canvas before the
-            // next snapshot. Its replacement hydrates when Presented runs.
+            // next snapshot. Its replacement hydrates when Mounted runs.
             _mounted = false;
         }
     }
@@ -136,13 +136,13 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     private void SetText(string id, string value)
     {
         if (_gui!.Document.GetElementById(id) is { } element)
-            element.TextContent = value;
+            element.SetTextContent(value);
     }
 
     private void SetEnabled(string id, bool enabled)
     {
         if (_gui!.Document.GetElementById(id) is { } element)
-            element.Enabled = enabled;
+            element.SetEnabled(enabled);
     }
 
     private Target? CanEdit(UIEvent action)
@@ -155,7 +155,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             || _target is not { Editable: true } current
             || previous != current
             || _gui.Document.GetElementById(action.AuthoredId) is not { } element
-            || element != action.CurrentTarget
+            || element.Entity != action.CurrentTarget.Entity
         )
             return null;
         return current;

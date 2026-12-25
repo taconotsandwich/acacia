@@ -37,10 +37,10 @@ public sealed class PresentationProbeWindow : EditorWindow
                 UICollectionChange.Move(Key(3)),
                 UICollectionChange.Remove(Key(1)),
             ]);
-            gain.ValueAsNumber = 0.25;
-            mute.Checked = true;
-            mute.Enabled = false;
-            if (took) status.TextContent = "applied";
+            gain.SetValueAsNumber(0.25);
+            mute.SetChecked(true);
+            mute.SetEnabled(false);
+            if (took) status.SetTextContent("applied");
         });
         gui.OnAction("probe-restore", action =>
         {
@@ -51,7 +51,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
             note.ClassList.Remove("tall");
             note.SetState("armed", false);
-            gain.Hidden = true;
+            gain.SetHidden(true);
             ui.ApplyCollectionDiff(Rows, [UICollectionChange.Clear()]);
         });
         gui.OnAction("probe-refused", action =>
@@ -65,7 +65,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             }
             catch (System.ArgumentException)
             {
-                status.TextContent = "refused";
+                status.SetTextContent("refused");
             }
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [

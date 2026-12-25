@@ -1,4 +1,6 @@
+using System.Reflection;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -134,6 +136,104 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Throws<ArgumentException>(() => gui.Load(document));
         Assert.Equal("Editor/Palette.html", gui.DocumentPath);
+    }
+
+    [Fact]
+    public void EditorGui_Document_ExposesEditorSurfaceTypesWithoutUnsupportedMembers()
+    {
+        var docType = typeof(EditorGui).GetProperty(nameof(EditorGui.Document))!.PropertyType;
+        Assert.Equal("Acacia.Editor", docType.Namespace);
+        Assert.Equal("EditorDocument", docType.Name);
+
+        foreach (
+            var forbidden in new[]
+            {
+                "ActiveElement",
+                "QuerySelector",
+                "QuerySelectorAll",
+                "ElementFromPoint",
+                "GetBinding",
+                "GetCollectionCount",
+                "FindCollectionItem",
+                "FocusCollectionItem",
+                "MoveFocus",
+            }
+        )
+        {
+            Assert.Empty(docType.GetMember(forbidden, BindingFlags.Instance | BindingFlags.Public));
+        }
+
+        var elementType = docType.GetMethod("GetElementById")!.ReturnType;
+        Assert.Equal("Acacia.Editor", elementType.Namespace);
+        Assert.Equal("EditorElement", elementType.Name);
+        Assert.False(typeof(Node).IsAssignableFrom(elementType));
+        Assert.Empty(elementType.GetProperties().Where(property => property.CanWrite && !property.CanRead));
+
+        foreach (
+            var forbidden in new[]
+            {
+                "QuerySelector",
+                "QuerySelectorAll",
+                "TagName",
+                "Id",
+                "ParentElement",
+                "TextContent",
+                "GetAttribute",
+                "HasAttribute",
+                "CheckVisibility",
+                "Hidden",
+                "Disabled",
+                "Enabled",
+                "Value",
+                "ValueAsNumber",
+                "Checked",
+                "ReadOnly",
+                "InputMode",
+                "Expanded",
+                "SelectedIndex",
+                "SelectedKey",
+                "SelectedKeys",
+                "TextSelection",
+                "GetTreeExpanded",
+                "GetState",
+                "Image",
+                "AddEventListener",
+                "RemoveEventListener",
+                "DispatchEvent",
+            }
+        )
+        {
+            Assert.Empty(elementType.GetMember(forbidden, BindingFlags.Instance | BindingFlags.Public));
+        }
+
+        var classListType = elementType.GetProperty("ClassList")!.PropertyType;
+        Assert.Equal("Acacia.Editor", classListType.Namespace);
+        Assert.Equal("EditorClassList", classListType.Name);
+        Assert.Empty(classListType.GetMember("Contains", BindingFlags.Instance | BindingFlags.Public));
+        Assert.Empty(classListType.GetMember("Toggle", BindingFlags.Instance | BindingFlags.Public));
+
+        var styleType = elementType.GetProperty("Style")!.PropertyType;
+        Assert.Equal("Acacia.Editor", styleType.Namespace);
+        Assert.Equal("EditorStyleDeclaration", styleType.Name);
+        Assert.Empty(styleType.GetMember("GetPropertyValue", BindingFlags.Instance | BindingFlags.Public));
+        Assert.Equal(typeof(bool), styleType.GetMethod("RemoveProperty")!.ReturnType);
+    }
+
+    [Fact]
+    public void EditorGui_Mounted_And_IsMounted_ArePublicAndReplacePresented()
+    {
+        var docType = typeof(EditorGui).GetProperty(nameof(EditorGui.Document))!.PropertyType;
+        var mounted = typeof(EditorGui).GetEvent("Mounted", BindingFlags.Instance | BindingFlags.Public);
+        Assert.NotNull(mounted);
+        Assert.Equal(typeof(Action<>).MakeGenericType(docType), mounted!.EventHandlerType);
+
+        var isMounted = typeof(EditorGui).GetProperty("IsMounted", BindingFlags.Instance | BindingFlags.Public);
+        Assert.NotNull(isMounted);
+        Assert.Equal(typeof(bool), isMounted!.PropertyType);
+
+        const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        Assert.Null(typeof(EditorGui).GetEvent("Presented", AnyInstance));
+        Assert.Null(typeof(EditorGui).GetProperty("IsPresented", AnyInstance));
     }
 
     private static void RegisterGuiWindow() =>

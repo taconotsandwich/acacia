@@ -15,7 +15,7 @@ public sealed class StatsOverlay : EditorOverlay
         gui.OnAction("stats-apply", action =>
         {
             if (action.EventType == "click" && gui.Document.GetElementById("stats-status") is { } status)
-                status.TextContent = "applied";
+                status.SetTextContent("applied");
         });
     }
 }
