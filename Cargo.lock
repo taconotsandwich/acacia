@@ -6063,6 +6063,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-editor-host",
  "acacia-editor-protocol",
+ "acacia-editor-theme",
  "acacia-gpu",
  "acacia-loader",
  "acacia-render2d",

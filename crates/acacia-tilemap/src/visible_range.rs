@@ -138,7 +138,7 @@ pub fn visible_tile_range_iso(
     let mut min_gy = f32::INFINITY;
     let mut max_gy = f32::NEG_INFINITY;
     for c in corners {
-        let g = crate::tilemap::iso_local_to_grid(c, tile_world_size);
+        let g = crate::grid::iso_local_to_grid(c, tile_world_size);
         min_gx = min_gx.min(g.x);
         max_gx = max_gx.max(g.x);
         min_gy = min_gy.min(g.y);
@@ -158,6 +158,41 @@ pub fn visible_tile_range_iso(
     let min_y = fy0.max(0).min(grid_y) as u32;
     let max_y = fy1.max(0).min(grid_y) as u32;
 
+    TileRange {
+        min_x,
+        max_x: max_x.max(min_x),
+        min_y,
+        max_y: max_y.max(min_y),
+    }
+}
+
+/// Visible tile range for a staggered or hexagonal tilemap layer.
+///
+/// Local cell `(gx, gy)` sits at `origin + (gx * pitch.x, -gy * pitch.y)`
+/// when its line does not shift, rows growing down-screen; a shifted line
+/// sits half a cell over. `reach` bounds how far any cell's quad extends
+/// from that unshifted centre on each axis, shift included. A cell is in
+/// the range when its unshifted centre lies within `reach` of the viewport.
+///
+/// Returns an empty range when the grid or `pitch` is degenerate.
+#[cfg(feature = "render")]
+pub(crate) fn visible_tile_range_staggered(
+    tilemap_origin: Vec2,
+    pitch: Vec2,
+    reach: Vec2,
+    grid_size: UVec2,
+    viewport: Rect,
+) -> TileRange {
+    if grid_size.x == 0 || grid_size.y == 0 || pitch.x <= 0.0 || pitch.y <= 0.0 {
+        return TileRange::EMPTY;
+    }
+    let local_min = viewport.min() - reach - tilemap_origin;
+    let local_max = viewport.max() + reach - tilemap_origin;
+    let clamp = |value: f32, len: u32| (value as i64).clamp(0, len as i64) as u32;
+    let min_x = clamp((local_min.x / pitch.x).floor(), grid_size.x);
+    let max_x = clamp((local_max.x / pitch.x).floor() + 1.0, grid_size.x);
+    let min_y = clamp((-local_max.y / pitch.y).floor(), grid_size.y);
+    let max_y = clamp((-local_min.y / pitch.y).floor() + 1.0, grid_size.y);
     TileRange {
         min_x,
         max_x: max_x.max(min_x),

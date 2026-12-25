@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Tilemap2D, TilemapBoundsError2D, TilemapProjection};
+use acacia_tilemap::{Tilemap2D, TilemapBoundsError2D};
 use glam::IVec2;
 
 use crate::common::{
@@ -104,26 +104,6 @@ where
             StatusCode::InternalError
         }
     }
-}
-
-/// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out_projection.is_null() {
-            return report("out_projection", ArgError::Null { len: None });
-        }
-        with_tilemap(entity, |_, _, tilemap| {
-            out_projection.write(match tilemap.projection() {
-                TilemapProjection::Orthogonal => 0,
-                TilemapProjection::Isometric => 1,
-                // A projection this export has no code for.
-                _ => return StatusCode::Unsupported,
-            });
-            StatusCode::Ok
-        })
-    })
 }
 
 /// Read the cell value: the tile id (`-1` = empty, which every cell outside

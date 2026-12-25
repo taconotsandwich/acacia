@@ -5170,6 +5170,13 @@ acacia_status_code acacia_tilemap2d_get_cell_bounds(acacia_entity entity, int32_
 acacia_status_code acacia_tilemap2d_resize_bounds(acacia_entity entity, int32_t x, int32_t y, int32_t width, int32_t height);
 acacia_status_code acacia_tilemap2d_compress_bounds(acacia_entity entity);
 acacia_status_code acacia_tilemap2d_get_projection(acacia_entity entity, uint8_t* out_projection);
+acacia_status_code acacia_tilemap2d_set_projection(acacia_entity entity, uint8_t projection);
+acacia_status_code acacia_tilemap2d_get_stagger_axis(acacia_entity entity, uint8_t* out_stagger_axis);
+acacia_status_code acacia_tilemap2d_set_stagger_axis(acacia_entity entity, uint8_t stagger_axis);
+acacia_status_code acacia_tilemap2d_get_stagger_index(acacia_entity entity, uint8_t* out_stagger_index);
+acacia_status_code acacia_tilemap2d_set_stagger_index(acacia_entity entity, uint8_t stagger_index);
+acacia_status_code acacia_tilemap2d_get_hex_side_length(acacia_entity entity, uint32_t* out_hex_side_length);
+acacia_status_code acacia_tilemap2d_set_hex_side_length(acacia_entity entity, uint32_t hex_side_length);
 acacia_status_code acacia_tilemap2d_get_tile(acacia_entity entity, int32_t x, int32_t y, int32_t* out_tile, uint8_t* out_flips, uint8_t* out_tint);
 acacia_status_code acacia_tilemap2d_set_tile(acacia_entity entity, int32_t x, int32_t y, int32_t tile_id, uint8_t flips, uint8_t tint);
 acacia_status_code acacia_tilemap2d_set_tint(acacia_entity entity, int32_t x, int32_t y, uint8_t tint);
@@ -5187,6 +5194,9 @@ acacia_status_code acacia_tilemap2d_tile_property_f64(acacia_entity entity, int3
 acacia_status_code acacia_tilemap2d_tile_property_string(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_buf, int32_t buf_len, int32_t* out_len, uint8_t* out_found);
 acacia_status_code acacia_tilemap2d_world_to_tile(acacia_entity entity, acacia_vec2 world_position, int32_t* out_x, int32_t* out_y);
 acacia_status_code acacia_tilemap2d_tile_to_world(acacia_entity entity, int32_t cell_x, int32_t cell_y, acacia_vec2* out_world_position);
+acacia_status_code acacia_tilemap2d_local_to_tile(acacia_entity entity, acacia_vec2 local_position, int32_t* out_x, int32_t* out_y);
+acacia_status_code acacia_tilemap2d_tile_to_local(acacia_entity entity, int32_t cell_x, int32_t cell_y, acacia_vec2* out_local_position);
+acacia_status_code acacia_tilemap2d_neighbors(acacia_entity entity, int32_t cell_x, int32_t cell_y, int32_t* out_cells, int32_t capacity, int32_t* out_count);
 uint64_t acacia_tilemap2d_tile_data_new(void);
 uint64_t acacia_tilemap2d_tile_data_decode(const uint8_t* bytes_ptr, int32_t bytes_len);
 void acacia_tilemap2d_tile_data_dispose(uint64_t data);
@@ -5212,6 +5222,14 @@ acacia_status_code acacia_tilemap3d_get_tile_anchor(acacia_entity entity, acacia
 acacia_status_code acacia_tilemap3d_set_tile_anchor(acacia_entity entity, acacia_vec3 tile_anchor);
 acacia_status_code acacia_tilemap3d_get_casts_shadows(acacia_entity entity, uint8_t* out_casts_shadows);
 acacia_status_code acacia_tilemap3d_set_casts_shadows(acacia_entity entity, uint8_t casts_shadows);
+acacia_status_code acacia_tilemap3d_get_cell_layout(acacia_entity entity, uint8_t* out_cell_layout);
+acacia_status_code acacia_tilemap3d_set_cell_layout(acacia_entity entity, uint8_t cell_layout);
+acacia_status_code acacia_tilemap3d_get_stagger_axis(acacia_entity entity, uint8_t* out_stagger_axis);
+acacia_status_code acacia_tilemap3d_set_stagger_axis(acacia_entity entity, uint8_t stagger_axis);
+acacia_status_code acacia_tilemap3d_get_stagger_index(acacia_entity entity, uint8_t* out_stagger_index);
+acacia_status_code acacia_tilemap3d_set_stagger_index(acacia_entity entity, uint8_t stagger_index);
+acacia_status_code acacia_tilemap3d_get_hex_side_length(acacia_entity entity, float* out_hex_side_length);
+acacia_status_code acacia_tilemap3d_set_hex_side_length(acacia_entity entity, float hex_side_length);
 acacia_status_code acacia_tilemap3d_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, int32_t z, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_property_bool(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_value, uint8_t* out_found);
@@ -5222,6 +5240,7 @@ acacia_status_code acacia_tilemap3d_world_to_tile(acacia_entity entity, acacia_v
 acacia_status_code acacia_tilemap3d_tile_to_world(acacia_entity entity, int32_t x, int32_t y, int32_t z, acacia_vec3* out_world_position);
 acacia_status_code acacia_tilemap3d_local_to_tile(acacia_entity entity, acacia_vec3 local_position, int32_t* out_cell);
 acacia_status_code acacia_tilemap3d_tile_to_local(acacia_entity entity, int32_t x, int32_t y, int32_t z, acacia_vec3* out_local_position);
+acacia_status_code acacia_tilemap3d_neighbors(acacia_entity entity, int32_t x, int32_t y, int32_t z, int32_t* out_cells, int32_t capacity, int32_t* out_count);
 acacia_status_code acacia_tilemap3d_raycast(acacia_entity entity, acacia_vec3 origin, acacia_vec3 direction, float max_distance, int32_t* out_cell, int32_t* out_normal, float* out_distance, int32_t* out_tile, uint8_t* out_orientation, uint8_t* out_found);
 uint64_t acacia_tilemap3d_tile_data_new(void);
 uint64_t acacia_tilemap3d_tile_data_decode(const uint8_t* bytes_ptr, int32_t bytes_len);

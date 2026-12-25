@@ -5,7 +5,8 @@ use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
-use crate::tilemap::{Tilemap2D, TilemapProjection};
+use crate::grid::GridKind;
+use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
 
 #[derive(Debug, Clone)]
@@ -14,24 +15,20 @@ struct ColliderDependencies {
     tileset: Arc<Tileset2D>,
     tile_size: UVec2,
     bounds: RectInt,
-    projection: TilemapProjection,
+    grid: GridKind,
+    hex_side_length: u32,
     ppu_bits: u32,
 }
 
 impl ColliderDependencies {
-    fn new(
-        tileset_id: AssetId,
-        tileset: Arc<Tileset2D>,
-        bounds: RectInt,
-        projection: TilemapProjection,
-        ppu: f32,
-    ) -> Self {
+    fn new(tilemap: &Tilemap2D, tileset: Arc<Tileset2D>, ppu: f32) -> Self {
         Self {
-            tileset_id,
+            tileset_id: tilemap.tileset().id(),
             tile_size: tileset.tile_size(),
             tileset,
-            bounds,
-            projection,
+            bounds: tilemap.cell_bounds(),
+            grid: tilemap.grid_kind(),
+            hex_side_length: tilemap.hex_side_length(),
             ppu_bits: ppu.to_bits(),
         }
     }
@@ -41,7 +38,8 @@ impl ColliderDependencies {
             && Arc::ptr_eq(&self.tileset, tileset)
             && self.tile_size == tileset.tile_size()
             && self.bounds == tilemap.cell_bounds()
-            && self.projection == tilemap.projection()
+            && self.grid == tilemap.grid_kind()
+            && self.hex_side_length == tilemap.hex_side_length()
             && self.ppu_bits == ppu.to_bits()
     }
 }
@@ -56,17 +54,11 @@ pub struct TilemapColliderState {
 }
 
 impl TilemapColliderState {
-    pub(super) fn new(
-        tilemap_revision: u64,
-        tileset_id: AssetId,
-        tileset: Arc<Tileset2D>,
-        bounds: RectInt,
-        projection: TilemapProjection,
-        ppu: f32,
-    ) -> Self {
+    /// The state of children built from `tilemap` as it is now.
+    pub(super) fn new(tilemap: &Tilemap2D, tileset: Arc<Tileset2D>, ppu: f32) -> Self {
         Self {
-            tilemap_revision,
-            dependencies: ColliderDependencies::new(tileset_id, tileset, bounds, projection, ppu),
+            tilemap_revision: tilemap.content_revision(),
+            dependencies: ColliderDependencies::new(tilemap, tileset, ppu),
         }
     }
 

@@ -48,14 +48,7 @@ fn current_state_matches_without_scanning_tiles() {
     let handle = loaded_tileset(Some(TileCollision2D::Full));
     let map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
-    let state = TilemapColliderState::new(
-        map.content_revision(),
-        handle.id(),
-        loaded.clone(),
-        map.cell_bounds(),
-        map.projection(),
-        100.0,
-    );
+    let state = TilemapColliderState::new(&map, loaded.clone(), 100.0);
 
     assert!(state.is_current(&map, &loaded, 100.0));
     assert!(!state.is_current(&map, &loaded, 64.0));
@@ -66,14 +59,7 @@ fn tileset_reload_changes_asset_generation_identity() {
     let handle = loaded_tileset(Some(TileCollision2D::Full));
     let map = tilemap(handle.clone());
     let original = handle.get().unwrap();
-    let state = TilemapColliderState::new(
-        map.content_revision(),
-        handle.id(),
-        original,
-        map.cell_bounds(),
-        map.projection(),
-        100.0,
-    );
+    let state = TilemapColliderState::new(&map, original, 100.0);
 
     assert!(acacia_loader::engine::handle_reload_with(
         &handle,
@@ -93,17 +79,29 @@ fn moving_the_bounds_makes_the_state_stale() {
     let handle = loaded_tileset(Some(TileCollision2D::Full));
     let mut map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
-    let state = TilemapColliderState::new(
-        map.content_revision(),
-        handle.id(),
-        loaded.clone(),
-        map.cell_bounds(),
-        map.projection(),
-        100.0,
-    );
+    let state = TilemapColliderState::new(&map, loaded.clone(), 100.0);
 
     // Same size, one cell to the left.
     map.resize_bounds(RectInt::new(IVec2::new(-1, 0), IVec2::ONE)).unwrap();
 
     assert!(!state.dependencies_match(&map, &loaded, 100.0));
+}
+
+#[test]
+fn changing_the_grid_makes_the_state_stale() {
+    let handle = loaded_tileset(Some(TileCollision2D::Full));
+    let loaded = handle.get().unwrap();
+    let mut map = tilemap(handle.clone());
+    let square = TilemapColliderState::new(&map, loaded.clone(), 100.0);
+    map.set_projection(crate::TilemapProjection::Hexagonal);
+    assert!(!square.dependencies_match(&map, &loaded, 100.0));
+
+    let hexagonal = TilemapColliderState::new(&map, loaded.clone(), 100.0);
+    map.set_hex_side_length(4);
+    assert!(!hexagonal.dependencies_match(&map, &loaded, 100.0));
+
+    let sided = TilemapColliderState::new(&map, loaded.clone(), 100.0);
+    map.set_stagger_axis(crate::TilemapStaggerAxis::X);
+    assert!(!sided.dependencies_match(&map, &loaded, 100.0));
+    assert!(TilemapColliderState::new(&map, loaded.clone(), 100.0).dependencies_match(&map, &loaded, 100.0));
 }

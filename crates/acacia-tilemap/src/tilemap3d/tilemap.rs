@@ -8,8 +8,9 @@ use glam::{IVec3, Vec3};
 
 use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
 use super::tileset::Tileset3D;
+use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
 
-/// A cell size or tile anchor a [`Tilemap3D`] cannot take.
+/// A cell size, tile anchor or hex side length a [`Tilemap3D`] cannot take.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum Tilemap3DSettingError {
     /// Every cell size component must be finite and above zero.
@@ -18,6 +19,22 @@ pub enum Tilemap3DSettingError {
     /// Every tile anchor component must be finite.
     #[error("tile anchor {0} must be finite")]
     TileAnchor(Vec3),
+    /// The hex side length must be finite and not below zero.
+    #[error("hex side length {0} must be finite and not below zero")]
+    HexSideLength(f32),
+}
+
+/// How a [`Tilemap3D`] lays its cells out in the horizontal X-Z plane.
+/// Layers stack along Y in every layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TilemapCellLayout {
+    /// Boxes: cell `c` covers `[c, c + 1) * cell_size`.
+    #[default]
+    Square,
+    /// Hexagonal prisms in offset coordinates: the cell's `x` and `z` pick
+    /// its column and row like a hexagonal `Tilemap2D`'s cell, with rows
+    /// along +Z, and every other line shifted half a cell.
+    Hexagonal,
 }
 
 impl Tilemap3DSettingError {
@@ -36,6 +53,14 @@ impl Tilemap3DSettingError {
         }
         Ok(())
     }
+
+    /// Refuse a hex side length that is not finite or below zero.
+    pub(crate) fn check_hex_side_length(hex_side_length: f32) -> Result<(), Self> {
+        if !hex_side_length.is_finite() || hex_side_length < 0.0 {
+            return Err(Self::HexSideLength(hex_side_length));
+        }
+        Ok(())
+    }
 }
 
 /// A sparse 3D grid of mesh tiles. Each cell holds a tile id and one of the
@@ -43,8 +68,8 @@ impl Tilemap3DSettingError {
 ///
 /// The cells live in a [`TileData3D`]: setting a tile outside
 /// [`Self::cell_bounds`] grows them, and every cell outside reads as empty.
-/// A tile part lands at `T((cell + tile_anchor) * cell_size) *
-/// R(orientation) * part_transform` in tilemap-local space.
+/// A tile part lands at `T(placement origin) * R(orientation) *
+/// part_transform` in tilemap-local space; see [`Self::tile_placement`].
 ///
 /// [`Self::tileset`] names the tiles the cell ids refer to, and
 /// [`Self::tile_data`] the asset the cells load from; see
@@ -58,6 +83,10 @@ pub struct Tilemap3D {
     cell_size: Vec3,
     tile_anchor: Vec3,
     casts_shadows: bool,
+    cell_layout: TilemapCellLayout,
+    stagger_axis: TilemapStaggerAxis,
+    stagger_index: TilemapStaggerIndex,
+    hex_side_length: f32,
 }
 
 impl Default for Tilemap3D {
@@ -67,8 +96,8 @@ impl Default for Tilemap3D {
 }
 
 impl Tilemap3D {
-    /// No tileset, no tile data, no cells, cells of size one, tiles anchored
-    /// at the cell centre, and shadows on.
+    /// No tileset, no tile data, no cells, square cells of size one, tiles
+    /// anchored at the cell centre, and shadows on.
     pub fn new() -> Self {
         Self {
             tileset: Handle::new(AssetId::NIL),
@@ -77,6 +106,10 @@ impl Tilemap3D {
             cell_size: Vec3::ONE,
             tile_anchor: Vec3::splat(0.5),
             casts_shadows: true,
+            cell_layout: TilemapCellLayout::Square,
+            stagger_axis: TilemapStaggerAxis::default(),
+            stagger_index: TilemapStaggerIndex::default(),
+            hex_side_length: 0.0,
         }
     }
 
@@ -154,6 +187,60 @@ impl Tilemap3D {
             self.casts_shadows = casts_shadows;
             self.cells.touch_all();
         }
+    }
+
+    /// How the cells sit in the horizontal plane.
+    pub fn cell_layout(&self) -> TilemapCellLayout {
+        self.cell_layout
+    }
+
+    pub fn set_cell_layout(&mut self, cell_layout: TilemapCellLayout) {
+        if cell_layout != self.cell_layout {
+            self.cell_layout = cell_layout;
+            self.cells.touch_all();
+        }
+    }
+
+    /// The axis whose lines alternate in the `Hexagonal` layout. The
+    /// horizontal plane is X by Z, so `Y` names the Z axis: rows of equal z
+    /// alternate, as a `Tilemap2D`'s rows do.
+    pub fn stagger_axis(&self) -> TilemapStaggerAxis {
+        self.stagger_axis
+    }
+
+    pub fn set_stagger_axis(&mut self, stagger_axis: TilemapStaggerAxis) {
+        if stagger_axis != self.stagger_axis {
+            self.stagger_axis = stagger_axis;
+            self.cells.touch_all();
+        }
+    }
+
+    /// Which lines of the `Hexagonal` layout shift.
+    pub fn stagger_index(&self) -> TilemapStaggerIndex {
+        self.stagger_index
+    }
+
+    pub fn set_stagger_index(&mut self, stagger_index: TilemapStaggerIndex) {
+        if stagger_index != self.stagger_index {
+            self.stagger_index = stagger_index;
+            self.cells.touch_all();
+        }
+    }
+
+    /// The length in local units of a hexagon's flat side along the stagger
+    /// axis. Zero makes diamonds; a length past the cell size on that axis
+    /// counts as that size. Only the `Hexagonal` layout reads it.
+    pub fn hex_side_length(&self) -> f32 {
+        self.hex_side_length
+    }
+
+    pub fn set_hex_side_length(&mut self, hex_side_length: f32) -> Result<(), Tilemap3DSettingError> {
+        Tilemap3DSettingError::check_hex_side_length(hex_side_length)?;
+        if hex_side_length != self.hex_side_length {
+            self.hex_side_length = hex_side_length;
+            self.cells.touch_all();
+        }
+        Ok(())
     }
 
     pub fn cell_bounds(&self) -> BoundsInt {

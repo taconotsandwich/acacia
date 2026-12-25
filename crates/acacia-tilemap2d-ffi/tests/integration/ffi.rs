@@ -37,6 +37,7 @@ use acacia_scripting_ffi::test_support::Slot;
 
 mod bounds;
 mod codec;
+mod layout;
 mod navigation;
 mod properties;
 mod tint;

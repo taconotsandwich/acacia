@@ -22,8 +22,14 @@
 //! # Flip bits
 //!
 //! Tiled's horizontal, vertical, and diagonal GID flags are retained in each
-//! canonical `TileCell2D`. The hexagonal-map-only 120-degree rotation flag is
-//! rejected alongside hexagonal projection.
+//! canonical `TileCell2D`. The hexagonal-map-only 120-degree rotation flag
+//! has no `TileCell2D` bit, so a cell that uses it is rejected.
+//!
+//! # Projections
+//!
+//! Every Tiled orientation maps to the `TilemapProjection` of the same name;
+//! staggered and hexagonal maps carry their `staggeraxis`, `staggerindex`
+//! and `hexsidelength` onto the `Tilemap2D`.
 //!
 //! # Tint
 //!
@@ -40,7 +46,6 @@ use acacia_asset::{
 };
 use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, transforms::TransformData2D};
 use acacia_node::{DescriptorField, NodeDimension, stable_component_payload, stable_node_uuid};
-use acacia_tilemap::tilemap::TilemapProjection;
 
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
@@ -112,7 +117,7 @@ impl Importer for TiledMapImporter {
             )));
         }
         validate_supported_map(&map)?;
-        let projection = projection_for_orientation(map.orientation)?;
+        let projection = projection_for_orientation(map.orientation);
 
         let source_stem = source_path.file_stem().and_then(|s| s.to_str()).unwrap_or("map");
 
@@ -158,21 +163,10 @@ impl Importer for TiledMapImporter {
                     ("TileData", acacia_binary::Value::String(info.tile_data_id.to_string())),
                     ("SortLayer", acacia_binary::Value::Integer(0)),
                     ("SortOrder", acacia_binary::Value::Integer(info.sort_order as i64)),
-                    (
-                        "Projection",
-                        acacia_binary::Value::String(
-                            match info.projection {
-                                TilemapProjection::Orthogonal => "Orthogonal",
-                                TilemapProjection::Isometric => "Isometric",
-                                other => {
-                                    return Err(AssetRegistryError::Import(format!(
-                                        "tilemap projection {other:?} has no node value"
-                                    )));
-                                }
-                            }
-                            .to_string(),
-                        ),
-                    ),
+                    ("Projection", info.projection.encode_field()),
+                    ("StaggerAxis", map.stagger_axis.encode_field()),
+                    ("StaggerIndex", map.stagger_index.encode_field()),
+                    ("HexSideLength", map.hex_side_length.encode_field()),
                 ]
                 .into_iter()
                 .chain(info.tint_color.map(|tint| ("Color", tint.to_color().encode_field())))

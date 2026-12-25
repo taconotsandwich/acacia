@@ -1,9 +1,11 @@
 using System.Numerics;
 using System.Reflection;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Tilemap;
 using Xunit;
 using TileCell2D = Acacia.Engine.Tilemap2D.TileCell2D;
 using TilemapComponent = Acacia.Engine.Tilemap2D.Tilemap2D;
+using TilemapProjection = Acacia.Engine.Tilemap2D.TilemapProjection;
 
 namespace Acacia.Engine.Tests;
 
@@ -44,6 +46,16 @@ public class Tilemap2DApiTests
             typeof(Vector2Int),
             typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.WorldToTile))!.ReturnType
         );
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.TileToLocal)));
+        Assert.Equal(
+            typeof(Vector2),
+            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.TileToLocal))!.ReturnType
+        );
+        Assert.Equal(new[] { typeof(Vector2) }, ParameterTypes(nameof(TilemapComponent.LocalToTile)));
+        Assert.Equal(
+            typeof(Vector2Int),
+            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.LocalToTile))!.ReturnType
+        );
     }
 
     [Fact]
@@ -78,6 +90,41 @@ public class Tilemap2DApiTests
     }
 
     [Fact]
+    public void LayoutSettingsAreReadWriteAndMatchTheNativeCodes()
+    {
+        foreach (
+            (string name, Type type) in new[]
+            {
+                (nameof(TilemapComponent.Projection), typeof(TilemapProjection)),
+                (nameof(TilemapComponent.StaggerAxis), typeof(TilemapStaggerAxis)),
+                (nameof(TilemapComponent.StaggerIndex), typeof(TilemapStaggerIndex)),
+                (nameof(TilemapComponent.HexSideLength), typeof(uint)),
+            }
+        )
+        {
+            PropertyInfo property = typeof(TilemapComponent).GetProperty(name)!;
+            Assert.Equal(type, property.PropertyType);
+            Assert.True(property.CanRead && property.CanWrite, name);
+        }
+        Assert.Equal((byte)2, (byte)TilemapProjection.Staggered);
+        Assert.Equal((byte)3, (byte)TilemapProjection.Hexagonal);
+        Assert.Equal((byte)0, (byte)TilemapStaggerAxis.X);
+        Assert.Equal((byte)1, (byte)TilemapStaggerAxis.Y);
+        Assert.Equal((byte)0, (byte)TilemapStaggerIndex.Odd);
+        Assert.Equal((byte)1, (byte)TilemapStaggerIndex.Even);
+    }
+
+    [Fact]
+    public void NeighborsFillAListOfCells()
+    {
+        Assert.Equal(
+            new[] { typeof(Vector2Int), typeof(List<Vector2Int>) },
+            ParameterTypes(nameof(TilemapComponent.Neighbors))
+        );
+        Assert.Throws<ArgumentNullException>(() => Detached().Neighbors(Vector2Int.Zero, null!));
+    }
+
+    [Fact]
     public void CompressBoundsTakesNoArguments()
     {
         MethodInfo compress = typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.CompressBounds))!;
@@ -93,6 +140,10 @@ public class Tilemap2DApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileHasNavigation(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.LocalToTile(new Vector2(float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.Projection = (TilemapProjection)4);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.StaggerAxis = (TilemapStaggerAxis)2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.StaggerIndex = (TilemapStaggerIndex)2);
     }
 
     [Fact]

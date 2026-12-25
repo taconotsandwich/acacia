@@ -11,6 +11,10 @@
 //! TileAnchorY = 0.5
 //! TileAnchorZ = 0.5
 //! CastsShadows = true
+//! CellLayout = "Square"  # or "Hexagonal"
+//! StaggerAxis = "Y"      # or "X"
+//! StaggerIndex = "Odd"   # or "Even"
+//! HexSideLength = 0.0
 //! ```
 //!
 //! Every key is optional and takes the [`Tilemap3D::new`] value. Vectors are
@@ -20,7 +24,7 @@
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
-use acacia_binary::Table;
+use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId, ComponentTypeId};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
@@ -29,8 +33,9 @@ use acacia_node::{DescriptorField, NodeComponentDescriptor, NodeComponentRegistr
 use glam::Vec3;
 
 use super::cells::TileData3D;
-use super::tilemap::Tilemap3D;
+use super::tilemap::{Tilemap3D, TilemapCellLayout};
 use super::tileset::Tileset3D;
+use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 const SCHEMA_NAME: &str = "Tilemap3D";
 const DESCRIPTOR_KEY: &str = "acacia.tilemap.Tilemap3D";
@@ -49,6 +54,10 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         let cell_size = vec3_field(table, "CellSize", defaults.cell_size())?;
         let tile_anchor = vec3_field(table, "TileAnchor", defaults.tile_anchor())?;
         let casts_shadows = field(table, "CastsShadows", defaults.casts_shadows())?;
+        let cell_layout = field(table, "CellLayout", defaults.cell_layout())?;
+        let stagger_axis = field(table, "StaggerAxis", defaults.stagger_axis())?;
+        let stagger_index = field(table, "StaggerIndex", defaults.stagger_index())?;
+        let hex_side_length = field(table, "HexSideLength", defaults.hex_side_length())?;
 
         let mut tilemap = defaults;
         tilemap
@@ -58,6 +67,12 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
             .set_tile_anchor(tile_anchor)
             .map_err(|error| field_error(SCHEMA_NAME, "TileAnchor", error.to_string()))?;
         tilemap.set_casts_shadows(casts_shadows);
+        tilemap.set_cell_layout(cell_layout);
+        tilemap.set_stagger_axis(stagger_axis);
+        tilemap.set_stagger_index(stagger_index);
+        tilemap
+            .set_hex_side_length(hex_side_length)
+            .map_err(|error| field_error(SCHEMA_NAME, "HexSideLength", error.to_string()))?;
         // Start loading through the server when one is wired, so the tileset's
         // meshes and the cells arrive; a bare handle keeps fixtures that fill
         // handles themselves working.
@@ -105,6 +120,26 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         "Casts Shadows",
         desc::FieldType::Bool,
     ));
+    cd.fields.push(desc::field_descriptor!(
+        "CellLayout",
+        "Cell Layout",
+        TilemapCellLayout::descriptor_field_type(),
+    ));
+    cd.fields.push(desc::field_descriptor!(
+        "StaggerAxis",
+        "Stagger Axis",
+        TilemapStaggerAxis::descriptor_field_type(),
+    ));
+    cd.fields.push(desc::field_descriptor!(
+        "StaggerIndex",
+        "Stagger Index",
+        TilemapStaggerIndex::descriptor_field_type(),
+    ));
+    cd.fields.push(desc::field_descriptor!(
+        "HexSideLength",
+        "Hex Side Length",
+        desc::FieldType::F32,
+    ));
 
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
@@ -138,7 +173,39 @@ fn encode(tilemap: &Tilemap3D) -> Table {
         }
     }
     table.insert("CastsShadows".into(), tilemap.casts_shadows().encode_field());
+    table.insert("CellLayout".into(), tilemap.cell_layout().encode_field());
+    table.insert("StaggerAxis".into(), tilemap.stagger_axis().encode_field());
+    table.insert("StaggerIndex".into(), tilemap.stagger_index().encode_field());
+    table.insert("HexSideLength".into(), tilemap.hex_side_length().encode_field());
     table
+}
+
+impl DescriptorField for TilemapCellLayout {
+    fn descriptor_field_type() -> desc::FieldType {
+        desc::enum_field_type!(vec!["Square".to_string(), "Hexagonal".to_string()])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::default()
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Square => "Square",
+                Self::Hexagonal => "Hexagonal",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        match value.as_str() {
+            Some("Square") => Ok(Self::Square),
+            Some("Hexagonal") => Ok(Self::Hexagonal),
+            _ => Err(field_error(component, field, "must be Square or Hexagonal")),
+        }
+    }
 }
 
 /// The value at `key`, or `default` when the table has none.

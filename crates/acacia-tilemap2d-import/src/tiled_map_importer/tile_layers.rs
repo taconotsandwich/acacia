@@ -76,9 +76,10 @@ pub(super) fn emit_tile_layer_data(
                 let mut hits = 0usize;
 
                 // Orthogonal maps reverse Tiled's top-first rows for the
-                // engine's +Y-up grid. The runtime isometric projection
-                // already maps increasing grid rows down-screen, so those
-                // rows retain their authored order.
+                // engine's +Y-up grid. The runtime isometric, staggered and
+                // hexagonal projections already map increasing grid rows
+                // down-screen, so those rows, and with them which rows a
+                // stagger index shifts, retain their authored order.
                 let layer_w = tile_layer.width as usize;
                 let layer_h = tile_layer.height as usize;
                 for output_row in 0..layer_h {
@@ -168,16 +169,12 @@ pub(super) fn emit_tile_layer_data(
     Ok(tile_layer_node_infos)
 }
 
-pub(super) fn projection_for_orientation(orientation: Orientation) -> Result<TilemapProjection, AssetRegistryError> {
+pub(super) fn projection_for_orientation(orientation: Orientation) -> TilemapProjection {
     match orientation {
-        Orientation::Orthogonal => Ok(TilemapProjection::Orthogonal),
-        Orientation::Isometric => Ok(TilemapProjection::Isometric),
-        Orientation::Staggered => Err(AssetRegistryError::Import(
-            "staggered Tiled maps are not supported".to_string(),
-        )),
-        Orientation::Hexagonal => Err(AssetRegistryError::Import(
-            "hexagonal Tiled maps are not supported".to_string(),
-        )),
+        Orientation::Orthogonal => TilemapProjection::Orthogonal,
+        Orientation::Isometric => TilemapProjection::Isometric,
+        Orientation::Staggered => TilemapProjection::Staggered,
+        Orientation::Hexagonal => TilemapProjection::Hexagonal,
     }
 }
 

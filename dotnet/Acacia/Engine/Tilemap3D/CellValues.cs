@@ -55,7 +55,7 @@ internal static class CellValues
 
     /// <summary>Replace <paramref name="results"/> with the first
     /// <paramref name="count"/> x, y, z triples of <paramref name="cells"/>.</summary>
-    internal static void Fill(List<Vector3Int> results, int[] cells, int count)
+    internal static void Fill(List<Vector3Int> results, ReadOnlySpan<int> cells, int count)
     {
         results.Clear();
         results.EnsureCapacity(count);

@@ -2,10 +2,10 @@
 //!
 //! Scripts read and write cells (`acacia_tilemap2d_get_tile` /
 //! `acacia_tilemap2d_set_tile`) and the cell bounds that grow with them,
-//! query collision and tile properties off the tilemap's loaded
-//! [`Tileset2D`](acacia_tilemap::Tileset2D), and convert between world space and grid
-//! cells through the same projection math the renderer and the collider
-//! generator use. Tile ids cross the boundary as `i32` with `-1`
+//! read and set the cell layout, query collision and tile properties off the
+//! tilemap's loaded [`Tileset2D`](acacia_tilemap::Tileset2D), and convert
+//! between world or tilemap-local space and grid cells through the same
+//! projection math the renderer and the collider generator use. Tile ids cross the boundary as `i32` with `-1`
 //! meaning "empty cell", a cell's flips as a `u8` of flip bits and its tint
 //! palette index as a `u8`; the tint palette and layer color cross as sRGB
 //! `Color`s. The managed `TileData2D` codec decodes, edits and
@@ -32,9 +32,15 @@ pub use codec::{
 mod cells;
 pub use cells::{
     acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_compress_bounds,
-    acacia_tilemap2d_get_cell_bounds, acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile,
-    acacia_tilemap2d_resize_bounds, acacia_tilemap2d_set_tile, acacia_tilemap2d_tile_has_collision,
-    acacia_tilemap2d_tile_has_navigation,
+    acacia_tilemap2d_get_cell_bounds, acacia_tilemap2d_get_tile, acacia_tilemap2d_resize_bounds,
+    acacia_tilemap2d_set_tile, acacia_tilemap2d_tile_has_collision, acacia_tilemap2d_tile_has_navigation,
+};
+
+mod layout;
+pub use layout::{
+    acacia_tilemap2d_get_hex_side_length, acacia_tilemap2d_get_projection, acacia_tilemap2d_get_stagger_axis,
+    acacia_tilemap2d_get_stagger_index, acacia_tilemap2d_set_hex_side_length, acacia_tilemap2d_set_projection,
+    acacia_tilemap2d_set_stagger_axis, acacia_tilemap2d_set_stagger_index,
 };
 
 mod properties;
@@ -44,7 +50,10 @@ pub use properties::{
 };
 
 mod coordinates;
-pub use coordinates::{acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_tile};
+pub use coordinates::{
+    acacia_tilemap2d_local_to_tile, acacia_tilemap2d_neighbors, acacia_tilemap2d_tile_to_local,
+    acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_tile,
+};
 
 mod tint;
 pub use tint::{
@@ -70,11 +79,20 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_compress_bounds,
         acacia_tilemap2d_get_cell_bounds,
         acacia_tilemap2d_get_color,
+        acacia_tilemap2d_get_hex_side_length,
         acacia_tilemap2d_get_projection,
+        acacia_tilemap2d_get_stagger_axis,
+        acacia_tilemap2d_get_stagger_index,
         acacia_tilemap2d_get_tile,
         acacia_tilemap2d_get_tint_palette,
+        acacia_tilemap2d_local_to_tile,
+        acacia_tilemap2d_neighbors,
         acacia_tilemap2d_resize_bounds,
         acacia_tilemap2d_set_color,
+        acacia_tilemap2d_set_hex_side_length,
+        acacia_tilemap2d_set_projection,
+        acacia_tilemap2d_set_stagger_axis,
+        acacia_tilemap2d_set_stagger_index,
         acacia_tilemap2d_set_tile,
         acacia_tilemap2d_set_tint,
         acacia_tilemap2d_set_tint_palette,
@@ -93,6 +111,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_tile_property_f64,
         acacia_tilemap2d_tile_property_i64,
         acacia_tilemap2d_tile_property_string,
+        acacia_tilemap2d_tile_to_local,
         acacia_tilemap2d_tile_to_world,
         acacia_tilemap2d_world_to_tile,
     ],

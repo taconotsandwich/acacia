@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Color32;
+use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_tileset::TiledTileset;
@@ -25,6 +26,15 @@ pub struct TiledMap {
     pub height: u32,
     pub tile_width: u32,
     pub tile_height: u32,
+    /// `staggeraxis`: which lines a staggered or hexagonal map shifts;
+    /// Tiled's default `y` when absent.
+    pub stagger_axis: TilemapStaggerAxis,
+    /// `staggerindex`: whether the odd or the even lines shift; Tiled's
+    /// default `odd` when absent.
+    pub stagger_index: TilemapStaggerIndex,
+    /// `hexsidelength`: a hexagon's flat side in pixels along the stagger
+    /// axis; zero when absent.
+    pub hex_side_length: u32,
     pub infinite: bool,
     pub tilesets: Vec<TilesetRef>,
     pub layers: Vec<Layer>,

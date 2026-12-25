@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Tilemap;
 
 namespace Acacia.Engine.Tilemap2D;
 
@@ -85,6 +86,13 @@ public sealed partial class Tilemap2D : Component2D
     public void CompressBounds() => ThrowIfFailed(NativeMethods.acacia_tilemap2d_compress_bounds(Entity));
 
     /// <summary>World-space projection mode of the grid.</summary>
+    /// <remarks>
+    /// A set moves every cell: the tiles draw and wall colliders rebuild in
+    /// the new layout. During script dispatch the set lands with the script's
+    /// other writes, and this property reads it back until then; the
+    /// coordinate conversions use the committed layout.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined projection.</exception>
     public unsafe TilemapProjection Projection
     {
         get
@@ -93,6 +101,98 @@ public sealed partial class Tilemap2D : Component2D
             ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_projection(Entity, (IntPtr)projection));
             return (TilemapProjection)(*projection);
         }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_projection(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>The axis whose lines alternate in a
+    /// <see cref="TilemapProjection.Staggered"/> or
+    /// <see cref="TilemapProjection.Hexagonal"/> grid.</summary>
+    /// <remarks>A set moves the cells as a <see cref="Projection"/> set does.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined axis.</exception>
+    public unsafe TilemapStaggerAxis StaggerAxis
+    {
+        get
+        {
+            byte axis;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_stagger_axis(Entity, (IntPtr)(&axis)));
+            return (TilemapStaggerAxis)axis;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_stagger_axis(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>Which lines of a <see cref="TilemapProjection.Staggered"/> or
+    /// <see cref="TilemapProjection.Hexagonal"/> grid shift.</summary>
+    /// <remarks>A set moves the cells as a <see cref="Projection"/> set does.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined index.</exception>
+    public unsafe TilemapStaggerIndex StaggerIndex
+    {
+        get
+        {
+            byte index;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_stagger_index(Entity, (IntPtr)(&index)));
+            return (TilemapStaggerIndex)index;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_stagger_index(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>The length in tileset pixels of a hexagon's flat side along
+    /// the <see cref="StaggerAxis"/>.</summary>
+    /// <remarks>Zero draws diamonds; a length past the tile's size on that
+    /// axis counts as that size. Only <see cref="TilemapProjection.Hexagonal"/>
+    /// reads it. A set moves the cells as a <see cref="Projection"/> set
+    /// does.</remarks>
+    public unsafe uint HexSideLength
+    {
+        get
+        {
+            uint length;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_hex_side_length(Entity, (IntPtr)(&length)));
+            return length;
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_hex_side_length(Entity, value));
+    }
+
+    /// <summary>The most cells <see cref="Neighbors"/> lists.</summary>
+    private const int MaxNeighbors = 8;
+
+    /// <summary>Replace <paramref name="results"/> with the cells around
+    /// <paramref name="cell"/>.</summary>
+    /// <remarks>
+    /// The cells sharing an edge come first, then the ones sharing only a
+    /// corner, each counter-clockwise from +X: four and four on square,
+    /// isometric and staggered grids, six and none on hexagons. Pure math:
+    /// cells outside <see cref="CellBounds"/> are listed.
+    /// </remarks>
+    public unsafe void Neighbors(Vector2Int cell, List<Vector2Int> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        int* cells = stackalloc int[MaxNeighbors * 2];
+        int count;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_neighbors(
+                Entity,
+                cell.X,
+                cell.Y,
+                (IntPtr)cells,
+                MaxNeighbors,
+                (IntPtr)(&count)
+            )
+        );
+        results.Clear();
+        for (int i = 0; i < count; i++)
+            results.Add(new Vector2Int(cells[2 * i], cells[2 * i + 1]));
     }
 
     /// <summary>The cell value, <see cref="TileCell2D.Empty"/> for an empty
@@ -355,8 +455,8 @@ public sealed partial class Tilemap2D : Component2D
 
     /// <summary>Cell containing the world position.</summary>
     /// <remarks>
-    /// Converts via this tilemap's transform origin, projection, and the
-    /// tileset's tile size: cells outside <see cref="CellBounds"/> are
+    /// Converts via this tilemap's transform origin, projection, stagger, and
+    /// the tileset's tile size: cells outside <see cref="CellBounds"/> are
     /// returned, not clamped.
     /// </remarks>
     public unsafe Vector2Int WorldToTile(Vector2 worldPosition)
@@ -377,8 +477,9 @@ public sealed partial class Tilemap2D : Component2D
 
     /// <summary>World-space centre of the cell.</summary>
     /// <remarks>
-    /// Converts via this tilemap's transform origin, projection, and the
-    /// tileset's tile size; cells outside <see cref="CellBounds"/> are accepted.
+    /// Converts via this tilemap's transform origin, projection, stagger, and
+    /// the tileset's tile size; cells outside <see cref="CellBounds"/> are
+    /// accepted.
     /// </remarks>
     public unsafe Vector2 TileToWorld(Vector2Int tile)
     {
@@ -386,6 +487,40 @@ public sealed partial class Tilemap2D : Component2D
         TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_world(Entity, tile.X, tile.Y, (IntPtr)world));
         return new Vector2(world->X, world->Y);
+    }
+
+    /// <summary>Cell containing the position in the tilemap's local space.</summary>
+    /// <remarks>
+    /// Converts via this tilemap's projection, stagger, and the tileset's
+    /// tile size, without its transform: cells outside
+    /// <see cref="CellBounds"/> are returned, not clamped.
+    /// </remarks>
+    public unsafe Vector2Int LocalToTile(Vector2 localPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(localPosition, nameof(localPosition));
+        int* cell = stackalloc int[2];
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_local_to_tile(
+                Entity,
+                new Vec2 { X = localPosition.X, Y = localPosition.Y },
+                (IntPtr)cell,
+                (IntPtr)(cell + 1)
+            )
+        );
+        return new Vector2Int(cell[0], cell[1]);
+    }
+
+    /// <summary>Centre of the cell in the tilemap's local space.</summary>
+    /// <remarks>
+    /// Converts via this tilemap's projection, stagger, and the tileset's
+    /// tile size, without its transform; cells outside
+    /// <see cref="CellBounds"/> are accepted.
+    /// </remarks>
+    public unsafe Vector2 TileToLocal(Vector2Int tile)
+    {
+        Vec2 local;
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_local(Entity, tile.X, tile.Y, (IntPtr)(&local)));
+        return new Vector2(local.X, local.Y);
     }
 
     // The most colors a tint palette holds: one per tint index.

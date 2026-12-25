@@ -50,3 +50,30 @@ fn tint_writes_keep_the_last_color_and_palette_per_entity_and_reset_with_scope()
     assert_eq!(overlay_get_tilemap_color(entity), None);
     assert_eq!(overlay_read_tilemap_tint_palette(entity, <[Color]>::len), None);
 }
+
+#[test]
+fn layout_writes_keep_the_last_settings_per_entity_and_reset_with_scope() {
+    use acacia_tilemap::{TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+
+    let entity = Entity::new(49, 1);
+    let other = Entity::new(50, 1);
+    let layout = |projection, hex_side_length| TilemapLayout {
+        projection,
+        stagger_axis: TilemapStaggerAxis::X,
+        stagger_index: TilemapStaggerIndex::Even,
+        hex_side_length,
+    };
+    begin_script_overlay();
+    assert_eq!(overlay_get_tilemap_layout(entity), None);
+
+    overlay_record_tilemap_layout(entity, layout(TilemapProjection::Staggered, 0));
+    overlay_record_tilemap_layout(entity, layout(TilemapProjection::Hexagonal, 6));
+    assert_eq!(
+        overlay_get_tilemap_layout(entity),
+        Some(layout(TilemapProjection::Hexagonal, 6))
+    );
+    assert_eq!(overlay_get_tilemap_layout(other), None);
+
+    end_script_overlay();
+    assert_eq!(overlay_get_tilemap_layout(entity), None);
+}

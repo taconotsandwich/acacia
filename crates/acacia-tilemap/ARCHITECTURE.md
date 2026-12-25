@@ -9,33 +9,33 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the tilemap components and assets, hydration, the 2D draw, the 3D
-  chunk batches, and colliders and navigation sources from tiles.
+- Owns the tilemap components and assets, hydration, the cell layouts, the 2D
+  draw, the 3D chunk batches, and colliders and navigation sources from tiles.
 - The data plugins (`TilemapPlugin2D`, `TilemapPlugin3D`) hold no GPU type,
   so a dedicated server takes `tilemap2d` or `tilemap3d` alone.
-- Holds no C ABI (`acacia-tilemap2d-ffi`, `acacia-tilemap3d-ffi`), no
-  importer (`acacia-tilemap2d-import`, `acacia-tilemap3d-import`) and no
-  editor code (`acacia-tilemap2d-editor`, `acacia-tilemap3d-editor`).
+- Holds no C ABI (`acacia-tilemap2d-ffi`, `acacia-tilemap3d-ffi`), no importer (`acacia-tilemap2d-import`,
+  `acacia-tilemap3d-import`) and no editor code (`acacia-tilemap2d-editor`, `acacia-tilemap3d-editor`).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `tilemap`, `tile_data` | `Tilemap2D`, `TilemapProjection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; cell tints, the tint palette, the layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
+| `grid` | The one cell math of every layout, 2D layers and the 3D horizontal plane: `TilemapStaggerAxis`, `TilemapStaggerIndex`, the isometric maps (`iso_grid_to_local`), cell centres, the cell holding a point, neighbours, outlines and edges |
+| `tilemap`, `tile_data` | `Tilemap2D` and `TilemapProjection`; `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; cell tints, the tint palette, the layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
 | `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin2D` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap` and `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation lookup tables (`src/frame_prep/animation.rs`); `encode_tilemap_sort_key` |
 | `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`) and tint table (`src/gpu_frame/tint_table.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
 | `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
-| `tilemap3d` | `Tilemap3D`, `TileCell3D`, `Chunk3D`, `TileData3D`, `CellOrientation`, `Tileset3D`, loaders, raycast, hydration, `TilemapPlugin3D`; `render` (`TilemapRenderPlugin3D`), `collision` (chunk trimeshes), `navigation` |
+| `tilemap3d` | `Tilemap3D`, `TilemapCellLayout`, `TileCell3D`, `Chunk3D`, `TileData3D`, `CellOrientation`, `Tileset3D`, loaders, raycast (hexagonal prisms in `raycast/hexagonal.rs`), hydration, `TilemapPlugin3D`; `render` (`TilemapRenderPlugin3D`), `collision` (chunk trimeshes), `navigation` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
-| `src/script.rs`, `src/engine.rs` | `script::tilemap2d`/`tilemap3d` re-exports; `engine::tilemap2d`/`tilemap3d` internal accessors, byte codecs, coordinate/raycast and check/apply hooks |
+| `src/script.rs`, `src/engine.rs` | `script::tilemap`/`tilemap2d`/`tilemap3d` re-exports; `engine::tilemap2d`/`tilemap3d` internal accessors, byte codecs, coordinate/raycast and check/apply hooks |
 
 ## Key types
 
-- `Tilemap2D`: one layer (`Tileset2D` and `TileData2D` handles, cell bounds,
-  row-major `TileCell2D`s, sort layer and order, `TilemapProjection`, tint palette,
+- `Tilemap2D`: one layer (`Tileset2D` and `TileData2D` handles, cell bounds, row-major `TileCell2D`s,
+  sort layer and order, `TilemapProjection` with stagger axis, index and hex side, tint palette,
   layer `color`, `revision`). With `render` it marks touched rows in a `DirtyHistory`.
 - `TileCell2D`: packed `u64` (tile id, occupied, three flip bits, 8-bit tint index).
   `TileCell3D` holds an orientation index instead of flips.
@@ -44,8 +44,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   `TilemapUploadKeys`; never reads cells.
 - `TilemapGpuPreparedFrame`: per-entity slot holding the full cell grid in a storage
   buffer (8 bytes per cell) and the 256-entry tint table while the entity has `Tilemap2D`.
-- `Tilemap3D`, `TileData3D`: 16x16x16 `Chunk3D`s where set; edits stamp
-  touched chunks. `Tileset3D` gives tile mesh parts, collision and nav.
+- `Tilemap3D`, `TileData3D`: 16x16x16 `Chunk3D`s where set, square or hexagonal prism cells
+  (`TilemapCellLayout`); edits stamp touched chunks. `Tileset3D` gives mesh parts, collision, nav.
 
 ## Flow
 
@@ -73,9 +73,10 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    or target format changes.
 3. Hydration applies each tile-data asset once (`TilemapHydrationState`,
    `Tilemap3DHydrationState`), keeping edits until the handle changes.
-4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`)
-   and greedy-merges inside a chunk. 3D batches and colliders rebuild only
-   chunks whose revision changed.
+4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`) and greedy-merges inside a
+   chunk; staggered and hexagonal runs are not convex, so their colliders and navigation outlines
+   stay one per tile and 3D hex prisms never merge. 3D batches and colliders rebuild only chunks
+   whose revision changed; a 3D hex raycast walks prism faces without skipping empty chunks.
 5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`); a loading
    tileset or mesh keeps them. A clone leaves collider children and their
    state out (`skip_entity`, `skip`), so the copy builds its own.
@@ -83,9 +84,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows marked) or a different
    `DirtyHistory` (such as a replaced or cloned component), else only dirty row runs. Grids over the
-   storage binding limit warn once and skip drawing. The shader draws orthogonal ranges row-major
-   and isometric ones back-to-front (`gx + gy`, `gy`, `gx`), collapsing empty cells to degenerate
-   triangles.
+   storage binding limit warn once and skip drawing. The shader draws orthogonal ranges row-major,
+   isometric ones back-to-front (`gx + gy`, `gy`, `gx`), staggered and hexagonal ones row by row
+   (a column-staggered row's unshifted columns first), empty cells as degenerate triangles.
 8. Encodings are canonical: reserved `TileCell2D` bits (44-63) fail, `TileData3D` chunks are sorted
    without empty ones, and `src/tests/fixtures/cell_orientations.txt` pins the 24 orientations shared
    with managed `CellOrientation` tests.
@@ -137,14 +138,13 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   (`shader-authoring`, `gpu_frame`/`atlas_upload`),
   `formal.reachability.tilemap-collision-regeneration`, and
   `formal.reachability.benchmark-workloads`.
-- `gpu.render-integration` runs `acacia-render-integration`'s
-  `shader_scenes::render2d_frame::tilemap_cells` pixel tests.
+- `gpu.render-integration` runs the `render2d_frame::tilemap_cells` pixel tests, every projection and stagger.
 
 ## Entry points
 
 - `TilemapPlugin2D`, `TilemapRenderPlugin2D`, `tilemap3d::{TilemapPlugin3D,TilemapRenderPlugin3D}` (`acacia-runtime`, editor manifest).
 - `register_tilemap_{2d,animator}_descriptor`, `tilemap3d::register_tilemap_3d_descriptor`; `TILEMAP*_SHADER_VARIANTS`.
-- `script`: `script::tilemap2d` and `script::tilemap3d` hold the script
-  types and typed error enums; tileset definitions (`TileDef3D` and its
-  parts) are authoring data and stay out. `engine` holds internal helpers,
-  byte codecs, `new_tileset_3d` and check/apply hooks.
+- `script`: `script::tilemap` (the stagger enums both share), `script::tilemap2d` and `script::tilemap3d`
+  hold the script types and typed error enums; tileset definitions (`TileDef3D` and its parts) are
+  authoring data and stay out. `engine` holds internal helpers, byte codecs, `new_tileset_3d`,
+  check/apply hooks and the 2D cell coordinates and outlines editor picking and `-ffi` use.

@@ -327,16 +327,14 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             Some(i) => i as u32,
             None => continue,
         };
-        let tile_world_size = Vec2::new(
-            tileset.tile_size().x as f32 / ppu.abs().max(f32::EPSILON),
-            tileset.tile_size().y as f32 / ppu.abs().max(f32::EPSILON),
-        );
+        let layout = render_layout(&tilemap, &tileset, ppu);
+        let tile_world_size = layout.size();
         let tile_geom_key = tilemap_geometry_table_key(tileset_asset, &tileset, tile_world_size);
         let tile_uvs_key = tilemap_lookup_table_key(tileset_asset, &tileset, &atlas);
         let tile_geom = prep_cache.tile_geom(tile_geom_key, &tileset, tile_world_size);
         let tile_uvs = prep_cache.tile_uvs(tile_uvs_key, &tileset, &atlas);
         let overhang = prep_cache.tile_overhang(tile_geom_key, tile_geom.as_ref(), tile_world_size);
-        let range = tilemap_visible_range_with_overhang(&tilemap, world_origin, tile_world_size, viewport, overhang);
+        let range = tilemap_visible_range_with_overhang(&tilemap, world_origin, &layout, viewport, overhang);
         if range.is_empty() {
             continue;
         }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Tilemap;
 
 namespace Acacia.Engine.Tilemap3D;
 
@@ -89,6 +90,88 @@ public sealed partial class Tilemap3D : Component3D
             return cast != 0;
         }
         set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_casts_shadows(Entity, value ? (byte)1 : (byte)0));
+    }
+
+    /// <summary>How the cells sit in the horizontal plane.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined layout.</exception>
+    public unsafe TilemapCellLayout CellLayout
+    {
+        get
+        {
+            byte layout;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_cell_layout(Entity, (IntPtr)(&layout)));
+            return (TilemapCellLayout)layout;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_cell_layout(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>The axis whose lines alternate on the
+    /// <see cref="TilemapCellLayout.Hexagonal"/> layout.</summary>
+    /// <remarks>The horizontal plane is X by Z, so
+    /// <see cref="TilemapStaggerAxis.Y"/> names the Z axis: rows of equal Z
+    /// alternate, as a <c>Tilemap2D</c>'s rows do.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined axis.</exception>
+    public unsafe TilemapStaggerAxis StaggerAxis
+    {
+        get
+        {
+            byte axis;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_stagger_axis(Entity, (IntPtr)(&axis)));
+            return (TilemapStaggerAxis)axis;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_stagger_axis(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>Which lines of the <see cref="TilemapCellLayout.Hexagonal"/>
+    /// layout shift.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined index.</exception>
+    public unsafe TilemapStaggerIndex StaggerIndex
+    {
+        get
+        {
+            byte index;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_stagger_index(Entity, (IntPtr)(&index)));
+            return (TilemapStaggerIndex)index;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_stagger_index(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>The length in local units of a hexagon's flat side along
+    /// the <see cref="StaggerAxis"/>.</summary>
+    /// <remarks>Zero makes diamonds; a length past the cell size on that
+    /// axis counts as that size. Only the
+    /// <see cref="TilemapCellLayout.Hexagonal"/> layout reads it.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not finite or is below zero.</exception>
+    public unsafe float HexSideLength
+    {
+        get
+        {
+            float length;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_hex_side_length(Entity, (IntPtr)(&length)));
+            return length;
+        }
+        set
+        {
+            if (!float.IsFinite(value) || value < 0f)
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "Hex side length must be finite and not below zero."
+                );
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_hex_side_length(Entity, value));
+        }
     }
 
     /// <summary>The cells the tilemap stores tiles for.</summary>
@@ -231,6 +314,38 @@ public sealed partial class Tilemap3D : Component3D
                 )
             );
         CellValues.Fill(results, cells, count);
+    }
+
+    /// <summary>The most cells <see cref="Neighbors"/> lists.</summary>
+    private const int MaxNeighbors = 10;
+
+    /// <summary>Replace <paramref name="results"/> with the cells around
+    /// <paramref name="cell"/>.</summary>
+    /// <remarks>
+    /// The cells sharing a face come first: the ones beside it in its layer,
+    /// counter-clockwise seen from above from +X, then the one above and the
+    /// one below. The ones in its layer sharing only an edge follow, in the
+    /// same turn. Square cells have four beside them and four at their
+    /// edges; hexagonal cells six and none. Pure math: cells outside
+    /// <see cref="CellBounds"/> are listed.
+    /// </remarks>
+    public unsafe void Neighbors(Vector3Int cell, List<Vector3Int> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        int* cells = stackalloc int[MaxNeighbors * 3];
+        int count;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_neighbors(
+                Entity,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                (IntPtr)cells,
+                MaxNeighbors,
+                (IntPtr)(&count)
+            )
+        );
+        CellValues.Fill(results, new ReadOnlySpan<int>(cells, MaxNeighbors * 3), count);
     }
 
     /// <summary>Cell containing the world position.</summary>

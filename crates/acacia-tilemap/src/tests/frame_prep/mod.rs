@@ -12,6 +12,7 @@ use support::*;
 
 mod bounds;
 mod collect;
+mod stagger;
 
 #[test]
 fn frame_prep_cache_reuses_tileset_lookup_tables() {
@@ -59,8 +60,9 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
     let tile_geom = build_tile_geom_table(&tileset, tile_world_size);
     let first_viewport = Rect::from_min_max(Vec2::new(0.05, 0.05), Vec2::new(7.05, 7.05));
     let second_viewport = Rect::from_min_max(Vec2::new(0.25, 0.25), Vec2::new(7.25, 7.25));
-    let first_range = tilemap_visible_range(&tilemap, Vec2::ZERO, tile_world_size, first_viewport, &tile_geom);
-    let second_range = tilemap_visible_range(&tilemap, Vec2::ZERO, tile_world_size, second_viewport, &tile_geom);
+    let layout = GridLayout::new(GridKind::Square, tile_world_size, 0.0);
+    let first_range = tilemap_visible_range(&tilemap, Vec2::ZERO, &layout, first_viewport, &tile_geom);
+    let second_range = tilemap_visible_range(&tilemap, Vec2::ZERO, &layout, second_viewport, &tile_geom);
 
     assert_eq!(first_range, second_range);
 
@@ -464,7 +466,8 @@ fn iso_world_pos_formula_for_a_few_tiles() {
 fn tilemap_visible_range_with_overhang_expands_max_bound_by_overhang() {
     let tilemap = make_tilemap(UVec2::new(1, 1), vec![cell(0)], 0, 0);
     let viewport = Rect::from_min_max(Vec2::new(-1.5, -1.5), Vec2::new(-0.5, -0.5));
-    let range = tilemap_visible_range_with_overhang(&tilemap, Vec2::ZERO, Vec2::ONE, viewport, Vec2::splat(2.0));
+    let layout = GridLayout::new(GridKind::Square, Vec2::ONE, 0.0);
+    let range = tilemap_visible_range_with_overhang(&tilemap, Vec2::ZERO, &layout, viewport, Vec2::splat(2.0));
 
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 1);

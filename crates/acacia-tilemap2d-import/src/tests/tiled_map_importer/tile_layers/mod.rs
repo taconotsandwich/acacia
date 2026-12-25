@@ -1,32 +1,31 @@
 use super::*;
 
 #[test]
-fn projection_matches_supported_tiled_orientations() {
+fn projection_matches_every_tiled_orientation() {
     assert_eq!(
-        projection_for_orientation(Orientation::Orthogonal).unwrap(),
+        projection_for_orientation(Orientation::Orthogonal),
         TilemapProjection::Orthogonal
     );
     assert_eq!(
-        projection_for_orientation(Orientation::Isometric).unwrap(),
+        projection_for_orientation(Orientation::Isometric),
         TilemapProjection::Isometric
+    );
+    assert_eq!(
+        projection_for_orientation(Orientation::Staggered),
+        TilemapProjection::Staggered
+    );
+    assert_eq!(
+        projection_for_orientation(Orientation::Hexagonal),
+        TilemapProjection::Hexagonal
     );
 }
 
 #[test]
-fn unsupported_tiled_orientations_fail() {
-    assert!(projection_for_orientation(Orientation::Staggered).is_err());
-    assert!(projection_for_orientation(Orientation::Hexagonal).is_err());
-}
+fn orthogonal_rows_reverse_but_down_screen_rows_do_not() {
+    let rows = |orientation| -> Vec<usize> { (0..3).map(|row| source_row_for_output(orientation, 3, row)).collect() };
 
-#[test]
-fn orthogonal_rows_reverse_but_isometric_rows_do_not() {
-    let orthogonal: Vec<usize> = (0..3)
-        .map(|row| source_row_for_output(Orientation::Orthogonal, 3, row))
-        .collect();
-    let isometric: Vec<usize> = (0..3)
-        .map(|row| source_row_for_output(Orientation::Isometric, 3, row))
-        .collect();
-
-    assert_eq!(orthogonal, vec![2, 1, 0]);
-    assert_eq!(isometric, vec![0, 1, 2]);
+    assert_eq!(rows(Orientation::Orthogonal), vec![2, 1, 0]);
+    for orientation in [Orientation::Isometric, Orientation::Staggered, Orientation::Hexagonal] {
+        assert_eq!(rows(orientation), vec![0, 1, 2], "{orientation:?}");
+    }
 }

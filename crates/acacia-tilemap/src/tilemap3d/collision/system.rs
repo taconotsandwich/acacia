@@ -10,6 +10,7 @@ use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use glam::{IVec3, Vec3};
 
 use super::merge::{ChunkMesh, build_chunk};
+use crate::grid::GridLayout;
 use crate::tilemap3d::tilemap::Tilemap3D;
 use crate::tilemap3d::tileset::{Tileset3D, loaded_tileset};
 
@@ -28,6 +29,8 @@ struct CollisionPlacement {
     scale: Vec3,
     cell_size: Vec3,
     tile_anchor: Vec3,
+    /// The hexagons of a hexagonal layout, `None` on the square one.
+    hexagons: Option<GridLayout>,
     /// The tilemap's own `Collider3D` with its shape left at the default:
     /// the trigger flag, surface, filter, offset, density and contact skin
     /// every chunk collider copies.
@@ -40,6 +43,7 @@ impl CollisionPlacement {
             && self.scale == other.scale
             && self.cell_size == other.cell_size
             && self.tile_anchor == other.tile_anchor
+            && self.hexagons == other.hexagons
             && self.settings == other.settings
     }
 }
@@ -125,6 +129,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         scale: transform.scale(),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
+        hexagons: tilemap.hexagons(),
         settings: world
             .get_component::<Collider3D>(entity)
             .map(|collider| collider.clone().with_shape(ColliderShape3D::default())),

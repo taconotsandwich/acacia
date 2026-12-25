@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
 use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 
@@ -7,7 +8,8 @@ use crate::tiled_object::xml::{parse_object, parse_object_empty, parse_propertie
 use crate::tiled_tileset::from_tsx_element;
 
 use super::common::{
-    decode_base64_tile_data, parse_orientation, parse_render_order, parse_tiled_color, validate_v1_version,
+    decode_base64_tile_data, parse_orientation, parse_render_order, parse_stagger_axis, parse_stagger_index,
+    parse_tiled_color, validate_v1_version,
 };
 use super::{
     Layer, ObjectLayer, Orientation, PropertyValue, RenderOrder, TileLayer, TiledMap, TiledObject, TiledParseError,
@@ -50,6 +52,9 @@ fn parse_tmx_map_element(
     let mut height = None;
     let mut tile_width = None;
     let mut tile_height = None;
+    let mut stagger_axis = TilemapStaggerAxis::Y;
+    let mut stagger_index = TilemapStaggerIndex::Odd;
+    let mut hex_side_length = 0;
     let mut infinite = false;
 
     for attr in start.attributes() {
@@ -65,6 +70,9 @@ fn parse_tmx_map_element(
             "height" => height = Some(parse_u32("map.height", &val)?),
             "tilewidth" => tile_width = Some(parse_u32("map.tilewidth", &val)?),
             "tileheight" => tile_height = Some(parse_u32("map.tileheight", &val)?),
+            "staggeraxis" => stagger_axis = parse_stagger_axis(&val)?,
+            "staggerindex" => stagger_index = parse_stagger_index(&val)?,
+            "hexsidelength" => hex_side_length = parse_u32("map.hexsidelength", &val)?,
             "infinite" => infinite = parse_xml_bool("map.infinite", &val)?,
             _ => {}
         }
@@ -114,6 +122,9 @@ fn parse_tmx_map_element(
         height,
         tile_width,
         tile_height,
+        stagger_axis,
+        stagger_index,
+        hex_side_length,
         infinite,
         tilesets,
         layers,

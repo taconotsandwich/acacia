@@ -1,9 +1,29 @@
 use super::*;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
+use acacia_core::{Color, Color32};
+use acacia_node::DescriptorField;
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
 
-fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
+/// The layout fields of the imported `Tilemap2D`, its layer color and its
+/// cells.
+#[derive(Debug, PartialEq)]
+struct Imported {
+    projection: String,
+    stagger_axis: String,
+    stagger_index: String,
+    hex_side_length: i64,
+    color: Option<Color>,
+    tiles: Vec<TileCell2D>,
+}
+
+fn import_orientation(orientation: &str) -> Imported {
+    import_map(orientation, |_| {})
+}
+
+/// Import a 2x2 map of `orientation`, one tile layer, after `edit` changes
+/// its map object.
+fn import_map(orientation: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Imported {
     let source_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-source-{}", AssetId::new()));
     let cache_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-cache-{}", AssetId::new()));
     fs::create_dir_all(&source_dir).expect("create source tempdir");
@@ -16,7 +36,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
         .expect("encode png");
     fs::write(&image_path, png).expect("write png");
 
-    let map = serde_json::json!({
+    let mut map = serde_json::json!({
         "version": "1.10", "tiledversion": "1.10.0",
         "orientation": orientation,
         "renderorder": "right-down",
@@ -45,6 +65,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
             "encoding": "csv", "data": [1, 2, 3, 4]
         }]
     });
+    edit(&mut map);
     let map_path = source_dir.join("level.tmj");
     fs::write(&map_path, serde_json::to_vec(&map).expect("serialize map")).expect("write map");
 
@@ -72,12 +93,18 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
         .get(COMPONENT_FIELDS_FIELD)
         .and_then(acacia_binary::Value::as_table)
         .expect("component fields");
-    let projection_key = FieldId::from_component_field(&tilemap_key, "Projection").to_string();
-    let projection = fields
-        .get(&projection_key)
-        .and_then(acacia_binary::Value::as_str)
-        .expect("projection field")
-        .to_string();
+    let field = |name: &str| {
+        fields
+            .get(&FieldId::from_component_field(&tilemap_key, name).to_string())
+            .unwrap_or_else(|| panic!("{name} field"))
+            .clone()
+    };
+    let text = |name: &str| field(name).as_str().expect("a string field").to_string();
+    let (projection, stagger_axis, stagger_index) = (text("Projection"), text("StaggerAxis"), text("StaggerIndex"));
+    let hex_side_length = field("HexSideLength").as_integer().expect("an integer field");
+    let color = fields
+        .get(&FieldId::from_component_field(&tilemap_key, "Color").to_string())
+        .map(|value| Color::decode_field("Tilemap2D", "Color", value).expect("a Color field decodes"));
 
     let tile_data_output = result
         .outputs
@@ -93,21 +120,84 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
     fs::remove_dir_all(source_dir).ok();
     fs::remove_dir_all(cache_dir).ok();
 
-    (projection, tile_data.tiles().to_vec())
+    Imported {
+        projection,
+        stagger_axis,
+        stagger_index,
+        hex_side_length,
+        color,
+        tiles: tile_data.tiles().to_vec(),
+    }
 }
 
 #[test]
 fn orthogonal_maps_emit_projection_and_reverse_rows() {
-    let (projection, tiles) = import_orientation("orthogonal");
+    let imported = import_orientation("orthogonal");
 
-    assert_eq!(projection, "Orthogonal");
-    assert_eq!(tiles, [2, 3, 0, 1].map(TileCell2D::new));
+    assert_eq!(imported.projection, "Orthogonal");
+    assert_eq!(imported.tiles, [2, 3, 0, 1].map(TileCell2D::new));
+    assert_eq!(
+        (imported.stagger_axis.as_str(), imported.stagger_index.as_str()),
+        ("Y", "Odd")
+    );
+    assert_eq!(imported.hex_side_length, 0);
 }
 
 #[test]
 fn isometric_maps_emit_projection_and_preserve_rows() {
-    let (projection, tiles) = import_orientation("isometric");
+    let imported = import_orientation("isometric");
 
-    assert_eq!(projection, "Isometric");
-    assert_eq!(tiles, [0, 1, 2, 3].map(TileCell2D::new));
+    assert_eq!(imported.projection, "Isometric");
+    assert_eq!(imported.tiles, [0, 1, 2, 3].map(TileCell2D::new));
+}
+
+#[test]
+fn staggered_and_hexagonal_maps_carry_their_stagger_and_preserve_rows() {
+    for (orientation, projection) in [("staggered", "Staggered"), ("hexagonal", "Hexagonal")] {
+        for (axis, axis_name) in [("x", "X"), ("y", "Y")] {
+            for (index, index_name) in [("odd", "Odd"), ("even", "Even")] {
+                let imported = import_map(orientation, |map| {
+                    map["staggeraxis"] = axis.into();
+                    map["staggerindex"] = index.into();
+                    map["hexsidelength"] = 6.into();
+                });
+                assert_eq!(
+                    imported,
+                    Imported {
+                        projection: projection.to_string(),
+                        stagger_axis: axis_name.to_string(),
+                        stagger_index: index_name.to_string(),
+                        hex_side_length: 6,
+                        color: None,
+                        tiles: [0, 1, 2, 3].map(TileCell2D::new).to_vec(),
+                    },
+                    "{orientation} {axis} {index}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tinted_staggered_or_hexagonal_layer_keeps_its_color_beside_the_stagger() {
+    for (orientation, projection) in [("staggered", "Staggered"), ("hexagonal", "Hexagonal")] {
+        let imported = import_map(orientation, |map| {
+            map["staggeraxis"] = "x".into();
+            map["staggerindex"] = "even".into();
+            map["hexsidelength"] = 6.into();
+            map["layers"][0]["tintcolor"] = "#80ff8000".into();
+        });
+        assert_eq!(
+            imported,
+            Imported {
+                projection: projection.to_string(),
+                stagger_axis: "X".to_string(),
+                stagger_index: "Even".to_string(),
+                hex_side_length: 6,
+                color: Some(Color32::new(0xFF, 0x80, 0x00, 0x80).to_color()),
+                tiles: [0, 1, 2, 3].map(TileCell2D::new).to_vec(),
+            },
+            "{orientation}"
+        );
+    }
 }

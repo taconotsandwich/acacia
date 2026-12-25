@@ -9,7 +9,8 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 - Exports cell reads and writes, box fills, bounds edits, the tilemap-wide
   settings, collision and property queries against the loaded
-  `Tileset3D`, coordinate conversion and raycasts.
+  `Tileset3D`, the cells around a cell, coordinate conversion and
+  raycasts.
 - Exports the `TileData3D` codec: decode, edit, raycast and encode asset
   bytes through `u64` handles.
 - Holds no tilemap logic of its own.
@@ -18,8 +19,8 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cells`, `settings` | Tiles, box fill, used cells and bounds; cell size, tile anchor and shadow casting |
-| `coordinates`, `properties` | Cell, local and world conversion and the world raycast; collision and typed property queries |
+| `cells`, `settings` | Tiles, box fill, used cells and bounds; cell size, tile anchor, shadow casting, cell layout, stagger and hex side |
+| `coordinates`, `properties` | Cell, local and world conversion, neighbours and the world raycast; collision and typed property queries |
 | `codec` | The `acacia_tilemap3d_tile_data_*` handle exports |
 | `common`, `pending`, `component_probe` | Lookup, argument checks and the apply-or-queue path; a script's pending cell writes; the component-existence probe |
 | `api/tilemap3d.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
@@ -37,7 +38,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. Cells cross as three `i32`s, tile ids as `i32` with `-1` for empty, and
-   orientations as their `u8` index below 24. A real id is checked against
+   orientations as their `u8` index below 24. The cell layout and the
+   stagger cross as `u8` codes in variant order; an unknown code is
+   `InvalidArgument`. A real id is checked against
    the loaded tileset; clearing a cell needs no tileset.
 3. An edit is checked against the committed component, then applied, or
    queued with `push_world_command` during script dispatch. `pending`
@@ -63,8 +66,8 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/tilemap3d_ffi.rs` with `codec`, `queries` and
-  `settings`; `ffi_domain_table_registers_every_no_mangle_export` holds
+- `tests/integration/tilemap3d_ffi.rs` with `codec`, `layout`, `queries`
+  and `settings`; `ffi_domain_table_registers_every_no_mangle_export` holds
   invariant 1. `src/tests/component_probe.rs` covers the probe.
 - `dotnet/Acacia/Engine/Tests/Tilemap3DApiTests.cs` checks the C# surface.
 - Steps: `breadth.acacia-tilemap3d-ffi`, `tilemap.tilemap3d-ffi`,

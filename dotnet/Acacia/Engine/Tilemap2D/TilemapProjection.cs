@@ -8,4 +8,12 @@ public enum TilemapProjection : byte
 
     /// <summary>Isometric diamond grid.</summary>
     Isometric = 1,
+
+    /// <summary>Diamonds in offset rows or columns, every other line shifted
+    /// half a cell.</summary>
+    Staggered = 2,
+
+    /// <summary>Hexagons in offset rows or columns, every other line shifted
+    /// half a cell.</summary>
+    Hexagonal = 3,
 }

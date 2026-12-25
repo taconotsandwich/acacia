@@ -1,6 +1,8 @@
-//! Tilemap3D raycasts: an Amanatides-Woo walk over the cells, clipped to the
-//! cell bounds, that steps cell by cell only inside chunks holding a tile and
-//! jumps over every other chunk in one step.
+//! Tilemap3D raycasts. Square cells take an Amanatides-Woo walk over the
+//! cells, clipped to the cell bounds, that steps cell by cell only inside
+//! chunks holding a tile and jumps over every other chunk in one step.
+//! Hexagonal prisms take a walk from prism to prism across the face the ray
+//! leaves through, clipped to a box around the cell bounds.
 
 use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Vec3};
@@ -9,14 +11,17 @@ use super::cells::{CHUNK_SIZE, TileCell3D, TileData3D, chunk_key, local_index};
 use super::coordinates::world_from_local;
 use super::tilemap::Tilemap3D;
 
+mod hexagonal;
+
 /// The first occupied cell along a ray.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CellHit {
     /// The cell the ray hit.
     pub cell: IVec3,
-    /// The outward normal, in cell coordinates, of the cell face the ray
-    /// entered through: one axis at -1 or 1. Zero when the ray starts inside
-    /// the cell.
+    /// The step in cell coordinates from the hit cell to the cell the ray
+    /// came from, across the face it entered through: on square cells that
+    /// face's outward normal, one axis at -1 or 1. Zero when the ray starts
+    /// inside the cell.
     pub normal: IVec3,
     /// How far along the ray the cell starts, in the units of the ray.
     pub distance: f32,
@@ -63,6 +68,14 @@ impl Tilemap3D {
         // The inverse keeps the ray parameter: a local point at `t` is the
         // world point at `t`, so the walk measures world distance.
         let local = world.inverse();
+        if self.hexagons().is_some() {
+            return hexagonal::walk(
+                self,
+                local.transform_point3(origin),
+                local.transform_vector3(direction),
+                max_distance,
+            );
+        }
         let cell_size = self.cell_size();
         walk(
             self.cells(),

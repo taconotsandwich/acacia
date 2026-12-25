@@ -40,12 +40,22 @@ fn descriptor_round_trips() {
 }
 
 #[test]
-fn projection_round_trips_orthogonal_and_isometric() {
-    // Round-trip both TilemapProjection variants through serialize → deserialize.
-    // The exercise also covers the canonical TOML string names so a
-    // converter writing `Projection = "Isometric"` lands a working iso
-    // tilemap.
-    for variant in [TilemapProjection::Orthogonal, TilemapProjection::Isometric] {
+fn projection_and_stagger_round_trip_under_their_canonical_names() {
+    // Every projection and stagger through serialize -> deserialize, so a
+    // converter writing `Projection = "Hexagonal"` lands a working tilemap.
+    let cases = [
+        (TilemapProjection::Orthogonal, "Orthogonal", TilemapStaggerAxis::X, "X"),
+        (TilemapProjection::Isometric, "Isometric", TilemapStaggerAxis::Y, "Y"),
+        (TilemapProjection::Staggered, "Staggered", TilemapStaggerAxis::X, "X"),
+        (TilemapProjection::Hexagonal, "Hexagonal", TilemapStaggerAxis::Y, "Y"),
+    ];
+    for (index, (projection, projection_name, axis, axis_name)) in cases.into_iter().enumerate() {
+        let (stagger_index, index_name) = if index % 2 == 0 {
+            (TilemapStaggerIndex::Even, "Even")
+        } else {
+            (TilemapStaggerIndex::Odd, "Odd")
+        };
+        let hex_side_length = 7 * index as u32;
         let mut world = World::new();
         world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
@@ -59,28 +69,79 @@ fn projection_round_trips_orthogonal_and_isometric() {
             0,
             0,
         )
-        .with_projection(variant);
+        .with_projection(projection)
+        .with_stagger_axis(axis)
+        .with_stagger_index(stagger_index)
+        .with_hex_side_length(hex_side_length);
         world.add_component(e, m);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
-        // Confirm the TOML string carries the canonical variant name.
-        let projection_str = v
-            .as_table()
-            .and_then(|t| t.get("Projection"))
-            .and_then(|v| v.as_str())
-            .expect("Projection field present as string");
-        let expected_str = match variant {
-            TilemapProjection::Orthogonal => "Orthogonal",
-            TilemapProjection::Isometric => "Isometric",
-        };
-        assert_eq!(projection_str, expected_str);
+        let table = v.as_table().expect("serialized table");
+        let text = |field: &str| table.get(field).and_then(|v| v.as_str()).map(str::to_string);
+        assert_eq!(text("Projection").as_deref(), Some(projection_name));
+        assert_eq!(text("StaggerAxis").as_deref(), Some(axis_name));
+        assert_eq!(text("StaggerIndex").as_deref(), Some(index_name));
+        assert_eq!(
+            table.get("HexSideLength").and_then(|v| v.as_integer()),
+            Some(i64::from(hex_side_length))
+        );
 
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
         let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
-        assert_eq!(m2.projection(), variant);
+        assert_eq!(m2.projection(), projection);
+        assert_eq!(m2.stagger_axis(), axis);
+        assert_eq!(m2.stagger_index(), stagger_index);
+        assert_eq!(m2.hex_side_length(), hex_side_length);
+    }
+}
+
+#[test]
+fn absent_stagger_fields_take_the_tiled_defaults() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+
+    let mut t = acacia_binary::Table::new();
+    t.insert("Projection".into(), acacia_binary::Value::String("Hexagonal".into()));
+    let v = acacia_binary::Value::Table(t);
+
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let e = world.spawn();
+    (d.deserialize_fn)(&mut world, e, &v).unwrap();
+    let m = world.get_component::<Tilemap2D>(e).unwrap();
+    assert_eq!(m.projection(), TilemapProjection::Hexagonal);
+    assert_eq!(m.stagger_axis(), TilemapStaggerAxis::Y);
+    assert_eq!(m.stagger_index(), TilemapStaggerIndex::Odd);
+    assert_eq!(m.hex_side_length(), 0);
+}
+
+#[test]
+fn stagger_fields_reject_unknown_values() {
+    for (field, value) in [
+        ("StaggerAxis", acacia_binary::Value::String("Z".into())),
+        ("StaggerIndex", acacia_binary::Value::String("Third".into())),
+        ("StaggerAxis", acacia_binary::Value::Integer(1)),
+        ("HexSideLength", acacia_binary::Value::Integer(-1)),
+    ] {
+        let mut world = World::new();
+        world.register_component::<Tilemap2D>("Tilemap2D");
+        let mut registry = NodeComponentRegistry::new();
+        register_tilemap_2d_descriptor(&mut registry);
+
+        let mut t = acacia_binary::Table::new();
+        t.insert("Projection".into(), acacia_binary::Value::String("Staggered".into()));
+        t.insert(field.into(), value);
+        let v = acacia_binary::Value::Table(t);
+
+        let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+        let e = world.spawn();
+        let err = (d.deserialize_fn)(&mut world, e, &v).unwrap_err();
+        assert!(matches!(err, NodeError::ComponentDeserialize { .. }), "{field}");
+        assert!(world.get_component::<Tilemap2D>(e).is_none(), "{field}");
     }
 }
 
@@ -127,7 +188,7 @@ fn projection_rejects_unknown_variant() {
         "TileData".into(),
         acacia_binary::Value::String(AssetId::new().to_string()),
     );
-    t.insert("Projection".into(), acacia_binary::Value::String("Hexagonal".into()));
+    t.insert("Projection".into(), acacia_binary::Value::String("Triangular".into()));
     let v = acacia_binary::Value::Table(t);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -203,6 +264,9 @@ TileData = "{tile_data_id}"
 SortLayer = 1
 SortOrder = -2
 Projection = "Isometric"
+StaggerAxis = "X"
+StaggerIndex = "Even"
+HexSideLength = 6
 Color = [1.0, 1.0, 1.0, 1.0]
 TintPalette = [[1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.5, 1.0]]
 "#
@@ -220,8 +284,104 @@ TintPalette = [[1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.5, 1.0]]
     assert_eq!(m.sort_layer(), 1);
     assert_eq!(m.sort_order(), -2);
     assert_eq!(m.projection(), TilemapProjection::Isometric);
+    assert_eq!(m.stagger_axis(), TilemapStaggerAxis::X);
+    assert_eq!(m.stagger_index(), TilemapStaggerIndex::Even);
+    assert_eq!(m.hex_side_length(), 6);
     assert_eq!(m.color(), Color::WHITE);
     assert_eq!(m.tint_palette(), [Color::WHITE, Color::new(1.0, 0.5, 0.5, 1.0)]);
+}
+
+#[test]
+fn a_tilemap_saved_without_the_stagger_fields_loads_unchanged() {
+    // The node fields a tilemap held before staggered and hexagonal layouts:
+    // it loads with the same values and the default stagger, and saves back
+    // the same fields plus the stagger defaults.
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+
+    let tileset_id = AssetId::new();
+    let tile_data_id = AssetId::new();
+    let toml_text = format!(
+        r#"
+Tileset = "{tileset_id}"
+TileData = "{tile_data_id}"
+SortLayer = 3
+SortOrder = 5
+Projection = "Isometric"
+Color = [1.0, 0.5, 0.25, 1.0]
+TintPalette = [[1.0, 1.0, 1.0, 1.0], [0.0, 1.0, 0.0, 1.0]]
+"#
+    );
+    let saved: acacia_binary::Value = toml::from_str(&toml_text).expect("parse saved TOML");
+
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let entity = world.spawn();
+    (d.deserialize_fn)(&mut world, entity, &saved).expect("deserialize");
+    {
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
+        assert_eq!(m.projection(), TilemapProjection::Isometric);
+        assert_eq!(m.stagger_axis(), TilemapStaggerAxis::Y);
+        assert_eq!(m.stagger_index(), TilemapStaggerIndex::Odd);
+        assert_eq!(m.hex_side_length(), 0);
+        assert_eq!(m.color(), Color::new(1.0, 0.5, 0.25, 1.0));
+        assert_eq!(m.tint_palette(), [Color::WHITE, Color::new(0.0, 1.0, 0.0, 1.0)]);
+    }
+
+    let resaved = (d.serialize_fn.as_ref().unwrap())(&world, entity).unwrap().unwrap();
+    let resaved = resaved.as_table().expect("serialized table");
+    for (key, value) in saved.as_table().expect("saved table") {
+        assert_eq!(resaved.get(key), Some(value), "{key}");
+    }
+    assert_eq!(
+        resaved.get("StaggerAxis"),
+        Some(&acacia_binary::Value::String("Y".into()))
+    );
+    assert_eq!(
+        resaved.get("StaggerIndex"),
+        Some(&acacia_binary::Value::String("Odd".into()))
+    );
+    assert_eq!(resaved.get("HexSideLength"), Some(&acacia_binary::Value::Integer(0)));
+    assert_eq!(resaved.len(), FIELDS.len());
+}
+
+#[test]
+fn a_hexagonal_tilemap_keeps_its_tint_through_a_round_trip() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+
+    let color = Color::new(0.5, 0.25, 1.0, 0.75);
+    let palette = [Color::WHITE, Color::new(1.0, 0.0, 0.0, 1.0)];
+    let mut m = Tilemap2D::empty(
+        Handle::<Tileset2D>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
+        RectInt::default(),
+        0,
+        0,
+    )
+    .with_projection(TilemapProjection::Hexagonal)
+    .with_stagger_axis(TilemapStaggerAxis::X)
+    .with_stagger_index(TilemapStaggerIndex::Even)
+    .with_hex_side_length(12);
+    m.set_color(color).unwrap();
+    m.set_tint_palette(&palette).unwrap();
+    let e = world.spawn();
+    world.add_component(e, m);
+
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
+    let loaded = world.spawn();
+    (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
+    let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
+    assert_eq!(m2.projection(), TilemapProjection::Hexagonal);
+    assert_eq!(m2.stagger_axis(), TilemapStaggerAxis::X);
+    assert_eq!(m2.stagger_index(), TilemapStaggerIndex::Even);
+    assert_eq!(m2.hex_side_length(), 12);
+    assert_eq!(m2.color(), color);
+    assert_eq!(m2.tint_palette(), palette);
 }
 
 fn tinted_table(color: acacia_binary::Value, palette: acacia_binary::Value) -> acacia_binary::Value {

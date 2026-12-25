@@ -4,6 +4,8 @@ use acacia_core::Color32;
 use base64::Engine as _;
 use serde_json::Value;
 
+use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+
 use super::{Orientation, RenderOrder, TiledParseError};
 
 /// Parses a Tiled color: `#RRGGBB`, or `#AARRGGBB` with alpha first, the
@@ -65,6 +67,28 @@ pub(super) fn parse_orientation(s: &str) -> Result<Orientation, TiledParseError>
         "hexagonal" => Ok(Orientation::Hexagonal),
         other => Err(TiledParseError::InvalidValue {
             field: "map.orientation".to_string(),
+            value: other.to_string(),
+        }),
+    }
+}
+
+pub(super) fn parse_stagger_axis(s: &str) -> Result<TilemapStaggerAxis, TiledParseError> {
+    match s {
+        "x" => Ok(TilemapStaggerAxis::X),
+        "y" => Ok(TilemapStaggerAxis::Y),
+        other => Err(TiledParseError::InvalidValue {
+            field: "map.staggeraxis".to_string(),
+            value: other.to_string(),
+        }),
+    }
+}
+
+pub(super) fn parse_stagger_index(s: &str) -> Result<TilemapStaggerIndex, TiledParseError> {
+    match s {
+        "odd" => Ok(TilemapStaggerIndex::Odd),
+        "even" => Ok(TilemapStaggerIndex::Even),
+        other => Err(TiledParseError::InvalidValue {
+            field: "map.staggerindex".to_string(),
             value: other.to_string(),
         }),
     }

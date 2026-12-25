@@ -1,5 +1,14 @@
 //! Script-facing API re-exports, one module per dimension as the C# API
-//! splits them into `Tilemap2D` and `Tilemap3D`.
+//! splits them into `Tilemap2D` and `Tilemap3D`, and one for the grid
+//! settings both share.
+
+/// The stagger settings of staggered and hexagonal grids, shared by
+/// `Tilemap2D` and `Tilemap3D`.
+#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
+pub mod tilemap {
+    pub use crate::grid::TilemapStaggerAxis;
+    pub use crate::grid::TilemapStaggerIndex;
+}
 
 /// The 2D tilemap: its node, tile and tileset assets and animation clips.
 pub mod tilemap2d {
@@ -32,5 +41,6 @@ pub mod tilemap3d {
     pub use crate::tilemap3d::Tilemap3D;
     pub use crate::tilemap3d::Tilemap3DSettingError;
     pub use crate::tilemap3d::TilemapBoundsError3D;
+    pub use crate::tilemap3d::TilemapCellLayout;
     pub use crate::tilemap3d::Tileset3D;
 }

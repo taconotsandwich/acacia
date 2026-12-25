@@ -1,14 +1,18 @@
 //! Tilemap cells drawn from the resident GPU cell grid, pixel for pixel
 //! against the order the CPU used to pack them in: row-major over the
 //! visible range for orthogonal layers, back-to-front for isometric ones
-//! (ascending `gx + gy`, then `gy`, then `gx`), empty cells left out.
+//! (ascending `gx + gy`, then `gy`, then `gx`), and row by row for staggered
+//! and hexagonal ones, a column-staggered row's unshifted columns before its
+//! shifted ones; empty cells left out. Staggered and hexagonal cells sit at
+//! the centres the tilemap's own cell math gives them.
 //!
-//! Every tile is one solid block of the atlas and is drawn twice the size of
-//! its cell, so neighbours overlap, also along an isometric diagonal, and
-//! every quad edge lies on a pixel edge. A pixel shows the last tile the
-//! order draws over its centre, or the clear colour. The tile must match
-//! exactly; its colour may differ by 2 levels per channel, the most an sRGB
-//! decode and encode round trip moves it.
+//! Every tile is one solid block of the atlas and is drawn at least twice
+//! the size of its cell's step, so neighbours overlap, also along an
+//! isometric diagonal, and every quad edge lies on a pixel edge. A pixel
+//! shows the last tile the order draws over its centre, or the clear
+//! colour; in the tint scenes a translucent tint blends over the cells drawn
+//! before it. The tile must match exactly; its colour may differ by 2 levels
+//! per channel, the most an sRGB decode and encode round trip moves it.
 
 use acacia_app::{App, FrameExecution, Time};
 use acacia_core::{AssetId, Rect, RectInt};
@@ -21,7 +25,8 @@ use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
-    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection, Tileset2D,
+    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection,
+    TilemapStaggerAxis, TilemapStaggerIndex, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -61,21 +66,36 @@ fn decode(pixel: &[u8]) -> Result<Option<u32>, [u8; 4]> {
         .ok_or([pixel[0], pixel[1], pixel[2], pixel[3]])
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Layout {
     projection: TilemapProjection,
     /// Cell size in pixels, and in world units at one pixel per unit.
     cell: UVec2,
+    stagger_axis: TilemapStaggerAxis,
+    stagger_index: TilemapStaggerIndex,
+    /// A hexagon's flat side in pixels.
+    hex_side: u32,
 }
 
-const ORTHOGONAL: Layout = Layout {
-    projection: TilemapProjection::Orthogonal,
-    cell: UVec2::new(4, 4),
-};
-const ISOMETRIC: Layout = Layout {
-    projection: TilemapProjection::Isometric,
-    cell: UVec2::new(4, 2),
-};
+impl Layout {
+    const fn new(projection: TilemapProjection, cell: UVec2) -> Self {
+        Self {
+            projection,
+            cell,
+            stagger_axis: TilemapStaggerAxis::Y,
+            stagger_index: TilemapStaggerIndex::Odd,
+            hex_side: 0,
+        }
+    }
+
+    /// Whether column `x` of a column-staggered layer sits shifted.
+    fn shifts_column(self, x: i32) -> bool {
+        (x & 1 == 1) != (self.stagger_index == TilemapStaggerIndex::Even)
+    }
+}
+
+const ORTHOGONAL: Layout = Layout::new(TilemapProjection::Orthogonal, UVec2::new(4, 4));
+const ISOMETRIC: Layout = Layout::new(TilemapProjection::Isometric, UVec2::new(4, 2));
 /// Every tile draws one whole block, centred on its cell.
 const QUAD: Vec2 = Vec2::splat(BLOCK as f32);
 
@@ -100,38 +120,59 @@ fn patterned(bounds: RectInt) -> Vec<TileCell2D> {
         .collect()
 }
 
-/// A quad the CPU packed, in world units, and its tile.
+/// A quad the CPU packed, in world units, its tile and its tint palette
+/// index.
 struct Quad {
     min: Vec2,
     max: Vec2,
     tile: u32,
+    tint: u8,
 }
 
 /// The occupied cells of `range` in the order the CPU packed them, placed as
-/// the shader places them.
-fn cpu_packed_quads(tilemap: &Tilemap2D, layout: Layout, origin: Vec2, range: TileRange) -> Vec<Quad> {
+/// the shader places them. The tilemap sits at the world origin.
+fn cpu_packed_quads(
+    tilemap: &Tilemap2D,
+    tileset: &Tileset2D,
+    layout: Layout,
+    origin: Vec2,
+    range: TileRange,
+) -> Vec<Quad> {
     let width = tilemap.cell_bounds().size().x as u32;
+    let min = tilemap.cell_bounds().min();
     let mut cells: Vec<(u32, u32)> = (range.min_y..range.max_y)
         .flat_map(|gy| (range.min_x..range.max_x).map(move |gx| (gx, gy)))
         .collect();
+    let staggered = matches!(
+        layout.projection,
+        TilemapProjection::Staggered | TilemapProjection::Hexagonal
+    );
     if layout.projection == TilemapProjection::Isometric {
         cells.sort_by_key(|&(gx, gy)| (gx + gy, gy, gx));
+    } else if staggered && layout.stagger_axis == TilemapStaggerAxis::X {
+        cells.sort_by_key(|&(gx, gy)| (gy, layout.shifts_column(min.x + gx as i32), gx));
     }
     let cell = layout.cell.as_vec2();
     cells
         .into_iter()
         .filter_map(|(gx, gy)| {
-            let tile = tilemap.tiles()[(gy * width + gx) as usize].tile_id()?;
+            let value = tilemap.tiles()[(gy * width + gx) as usize];
+            let tile = value.tile_id()?;
             let (x, y) = (gx as f32, gy as f32);
             let centre = match layout.projection {
                 TilemapProjection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
                 TilemapProjection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
+                _ if staggered => {
+                    let at = min + IVec2::new(gx as i32, gy as i32);
+                    tilemap.tile_to_local(at, tileset, 1.0)
+                }
                 other => panic!("no reference cell centre for {other:?}"),
             };
             Some(Quad {
                 min: centre - QUAD * 0.5,
                 max: centre + QUAD * 0.5,
                 tile,
+                tint: value.tint(),
             })
         })
         .collect()
@@ -147,8 +188,8 @@ struct Scene {
     tilemap: Entity,
 }
 
-/// Spawn a patterned tilemap over `bounds` at the world origin.
-fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: TilemapProjection, bounds: RectInt) -> Entity {
+/// Spawn a patterned tilemap of `layout` over `bounds` at the world origin.
+fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, layout: Layout, bounds: RectInt) -> Entity {
     let tilemap = Tilemap2D::with_tiles(
         tileset.clone(),
         Handle::new(AssetId::new()),
@@ -158,7 +199,10 @@ fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: Tilemap
         patterned(bounds),
     )
     .unwrap()
-    .with_projection(projection);
+    .with_projection(layout.projection)
+    .with_stagger_axis(layout.stagger_axis)
+    .with_stagger_index(layout.stagger_index)
+    .with_hex_side_length(layout.hex_side);
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, WorldTransform2D::default());
@@ -198,7 +242,7 @@ impl Scene {
         app.world.add_component(camera, Camera2D::default());
         app.world.add_component(camera, WorldTransform2D::default());
         app.world.register_component::<Tilemap2D>("Tilemap2D");
-        let tilemap = spawn_tilemap(&mut app, &tileset, layout.projection, bounds);
+        let tilemap = spawn_tilemap(&mut app, &tileset, layout, bounds);
         Self {
             app,
             gpu: gpu.clone(),
@@ -213,7 +257,7 @@ impl Scene {
     /// Swap the tilemap for a new patterned one over `bounds`.
     fn replace(&mut self, bounds: RectInt) {
         assert!(self.app.world.despawn(self.tilemap));
-        self.tilemap = spawn_tilemap(&mut self.app, &self.tileset, self.layout.projection, bounds);
+        self.tilemap = spawn_tilemap(&mut self.app, &self.tileset, self.layout, bounds);
     }
 
     fn edit(&mut self, edits: &[(IVec2, TileCell2D)]) {
@@ -274,7 +318,8 @@ impl Scene {
         assert_eq!(frame.tilemaps.len(), 1, "{label}: one prepared tilemap");
         let info = frame.tilemaps[0].info;
         let tilemap = self.app.world.get_component::<Tilemap2D>(self.tilemap).unwrap();
-        let quads = cpu_packed_quads(&tilemap, self.layout, info.origin.into(), info.range());
+        let tileset = self.tileset.get().expect("the tileset is loaded");
+        let quads = cpu_packed_quads(&tilemap, &tileset, self.layout, info.origin.into(), info.range());
         let (mut drawn, mut contested) = (0, 0);
         let mut mismatches = Vec::new();
         for py in 0..SIZE {
@@ -430,6 +475,66 @@ fn isometric_order_matches_for_every_range_shape() {
     }
 }
 
+/// Staggered and hexagonal layouts on both stagger axes and indices. Each
+/// cell size and hexagon side keeps every cell centre on whole units.
+fn staggered_layouts() -> Vec<Layout> {
+    let shapes = [
+        (TilemapProjection::Staggered, TilemapStaggerAxis::Y, UVec2::new(4, 2), 0),
+        (TilemapProjection::Staggered, TilemapStaggerAxis::X, UVec2::new(2, 4), 0),
+        (TilemapProjection::Hexagonal, TilemapStaggerAxis::Y, UVec2::new(4, 4), 2),
+        (TilemapProjection::Hexagonal, TilemapStaggerAxis::X, UVec2::new(4, 4), 2),
+    ];
+    shapes
+        .into_iter()
+        .flat_map(|(projection, stagger_axis, cell, hex_side)| {
+            [TilemapStaggerIndex::Odd, TilemapStaggerIndex::Even].map(|stagger_index| Layout {
+                projection,
+                cell,
+                stagger_axis,
+                stagger_index,
+                hex_side,
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn staggered_and_hexagonal_cells_match_the_cpu_order_on_both_axes_and_indices() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Bounds from an odd min cell, so the first line's shift flips with the
+    // stagger index, and wide enough to cross local column 64.
+    let bounds = RectInt::new(IVec2::new(-3, -5), IVec2::new(72, 70));
+    for layout in staggered_layouts() {
+        let mut scene = Scene::new(&gpu, layout, bounds);
+        let tileset = scene.tileset.get().expect("the tileset is loaded");
+        let tilemap = scene
+            .app
+            .world
+            .get_component::<Tilemap2D>(scene.tilemap)
+            .unwrap()
+            .clone();
+        let centre = |cell: IVec2| tilemap.tile_to_local(cell, &tileset, 1.0);
+        // Along row 25 across local column 64, centred on each cell in turn,
+        // so the range's first column takes either parity.
+        for gx in [58, 61, 63, 64, 66, 70] {
+            let cell = IVec2::new(bounds.min().x + gx, 25);
+            scene.check(&format!("{layout:?} at {cell}"), centre(cell), static_tiles);
+        }
+
+        let cell = IVec2::new(bounds.min().x + 64, 25);
+        scene.edit(&[
+            (cell, TileCell2D::new(3)),
+            (cell - IVec2::X, TileCell2D::EMPTY),
+            (cell - IVec2::Y, TileCell2D::transformed(9, false, true, true)),
+            (cell + IVec2::new(2, 3), TileCell2D::new(40)),
+            (bounds.min(), TileCell2D::new(5)),
+        ]);
+        scene.check(&format!("{layout:?} row edits"), centre(cell), static_tiles);
+    }
+}
+
 #[test]
 fn animated_cells_draw_their_frame_at_each_clock_time() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -478,15 +583,12 @@ fn composited(sources: impl IntoIterator<Item = glam::Vec4>) -> [u8; 4] {
     [shown.r, shown.g, shown.b, shown.a]
 }
 
-#[test]
-fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() {
+/// Give every cell of `scene`'s tilemap the tinted tile with a palette index
+/// from its cell, render from `camera`, and hold every pixel to the tints
+/// of the cells the CPU-packed order draws over it.
+fn check_tinted_cells(scene: &mut Scene, label: &str, camera: Vec2) {
     use acacia_core::Color;
 
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let bounds = RectInt::new(IVec2::ZERO, IVec2::splat(10));
-    let mut scene = Scene::new(&gpu, ORTHOGONAL, bounds);
     // Index 3 lies past the palette's end, so it draws the layer colour alone.
     let palette = [
         Color::WHITE,
@@ -494,16 +596,17 @@ fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() 
         Color::new(0.5, 1.0, 1.0, 0.5),
     ];
     let layer = Color::new(0.75, 1.0, 0.5, 1.0);
-    let tint_of = |cell: IVec2| ((cell.x + 2 * cell.y) % 4) as u8;
     {
         let mut tilemap = scene.app.world.get_component_mut::<Tilemap2D>(scene.tilemap).unwrap();
         tilemap.set_tint_palette(&palette).unwrap();
         tilemap.set_color(layer).unwrap();
-        for y in 0..10 {
-            for x in 0..10 {
-                let cell = IVec2::new(x, y);
+        let bounds = tilemap.cell_bounds();
+        for y in 0..bounds.size().y {
+            for x in 0..bounds.size().x {
+                let cell = bounds.min() + IVec2::new(x, y);
+                let tint = (cell.x + 2 * cell.y).rem_euclid(4) as u8;
                 tilemap
-                    .set_tile(cell, TileCell2D::new(TINTED_TILE).with_tint(tint_of(cell)))
+                    .set_tile(cell, TileCell2D::new(TINTED_TILE).with_tint(tint))
                     .unwrap();
             }
         }
@@ -515,29 +618,27 @@ fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() 
         })
         .collect();
 
-    let camera = Vec2::splat(20.0);
     let pixels = scene.render(camera);
     let frame = scene.app.world.resource::<TilemapPreparedFrame>();
-    let origin: Vec2 = frame.tilemaps[0].info.origin.into();
-    let cell_size = ORTHOGONAL.cell.as_vec2();
+    let info = frame.tilemaps[0].info;
+    let tilemap = scene.app.world.get_component::<Tilemap2D>(scene.tilemap).unwrap();
+    let tileset = scene.tileset.get().expect("the tileset is loaded");
+    let quads = cpu_packed_quads(&tilemap, &tileset, scene.layout, info.origin.into(), info.range());
     let mut tints_seen = [false; 4];
     let mut mismatches = Vec::new();
     for py in 0..SIZE {
         for px in 0..SIZE {
             let point = camera + Vec2::new(px as f32 + 0.5 - (SIZE / 2) as f32, (SIZE / 2) as f32 - py as f32 - 0.5);
-            // Orthogonal cells draw row-major, each over the ones before it,
-            // so a translucent tint shows the cells beneath it.
-            let covering: Vec<IVec2> = (0..10)
-                .flat_map(|y| (0..10).map(move |x| IVec2::new(x, y)))
-                .filter(|cell| {
-                    let centre = origin + (cell.as_vec2() + 0.5) * cell_size;
-                    (centre - QUAD * 0.5).cmple(point).all() && point.cmplt(centre + QUAD * 0.5).all()
-                })
+            // Each cell draws over the ones packed before it, so a
+            // translucent tint shows the cells beneath it.
+            let covering: Vec<&Quad> = quads
+                .iter()
+                .filter(|quad| quad.min.cmple(point).all() && point.cmplt(quad.max).all())
                 .collect();
-            if let Some(&top) = covering.last() {
-                tints_seen[tint_of(top) as usize] = true;
+            if let Some(top) = covering.last() {
+                tints_seen[usize::from(top.tint)] = true;
             }
-            let expected = composited(covering.iter().map(|&cell| sources[tint_of(cell) as usize]));
+            let expected = composited(covering.iter().map(|quad| sources[usize::from(quad.tint)]));
             let start = ((py * SIZE + px) * 4) as usize;
             let actual = &pixels[start..start + 4];
             if actual
@@ -551,15 +652,40 @@ fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() 
     }
     assert!(
         mismatches.is_empty(),
-        "{} of {} pixels differ from their cell's tint, first {:?}",
+        "{label}: {} of {} pixels differ from their cell's tint, first {:?}",
         mismatches.len(),
         SIZE * SIZE,
         &mismatches[..mismatches.len().min(8)]
     );
-    assert_eq!(tints_seen, [true; 4], "the view shows every tint");
+    assert_eq!(tints_seen, [true; 4], "{label}: the view shows every tint");
     let alone: Vec<[u8; 4]> = sources.iter().map(|&source| composited([source])).collect();
     assert!(
         alone.windows(2).all(|pair| pair[0] != pair[1]),
-        "every tint draws its own colour: {alone:?}"
+        "{label}: every tint draws its own colour: {alone:?}"
     );
+}
+
+#[test]
+fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu, ORTHOGONAL, RectInt::new(IVec2::ZERO, IVec2::splat(10)));
+    check_tinted_cells(&mut scene, "orthogonal", Vec2::splat(20.0));
+}
+
+#[test]
+fn staggered_and_hexagonal_cells_draw_their_tint_on_both_axes_and_indices() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for layout in staggered_layouts() {
+        let mut scene = Scene::new(&gpu, layout, RectInt::new(IVec2::ZERO, IVec2::splat(10)));
+        let camera = {
+            let tileset = scene.tileset.get().expect("the tileset is loaded");
+            let tilemap = scene.app.world.get_component::<Tilemap2D>(scene.tilemap).unwrap();
+            tilemap.tile_to_local(IVec2::splat(5), &tileset, 1.0)
+        };
+        check_tinted_cells(&mut scene, &format!("{layout:?}"), camera);
+    }
 }

@@ -11,12 +11,14 @@ publish = false
 [features]
 # What the package adds to the World View: its plugins, the tilesets and
 # cell data a capture waits for, tile picking, the 2D surface tilemaps draw
-# on, and the tile counters of the debug and startup stats.
+# on, the grid overlay, and the tile counters of the debug and startup
+# stats.
 world-view = [
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
     "dep:acacia-editor-host",
+    "dep:acacia-editor-theme",
     "dep:acacia-gpu",
     "dep:acacia-loader",
     "dep:acacia-render2d",
@@ -30,6 +32,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }

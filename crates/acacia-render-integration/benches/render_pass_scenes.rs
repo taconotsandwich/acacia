@@ -575,16 +575,6 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     } else {
         (TilemapProjection::Orthogonal, UVec2::splat(16))
     };
-    let middle = IVec2::splat(side as i32 / 2);
-    let camera = app.world.spawn();
-    app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(
-        camera,
-        acacia_ecs::Transform2D::identity()
-            .with_local_position(projection.cell_centre_local(middle, tile.as_vec2()))
-            .to_world(),
-    );
-
     let mut textures = app.world.resource_mut::<TextureStore>();
     let texture = textures.create(
         gpu,
@@ -642,6 +632,19 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
             })
             .collect(),
     ));
+
+    let middle = IVec2::splat(side as i32 / 2);
+    let centre = Tilemap2D::empty(tileset.clone(), Handle::new(AssetId::new()), RectInt::default(), 0, 0)
+        .with_projection(projection)
+        .tile_to_local(middle, &tileset.get().expect("the tileset is loaded"), 1.0);
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(
+        camera,
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(centre)
+            .to_world(),
+    );
 
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     for layer in 0..layers {

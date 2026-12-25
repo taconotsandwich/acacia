@@ -52,6 +52,8 @@ pub mod collision;
 pub mod frame_prep;
 #[cfg(feature = "render")]
 pub mod gpu_frame;
+#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
+mod grid;
 #[cfg(feature = "tilemap2d")]
 pub mod hydration;
 #[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
@@ -103,6 +105,8 @@ pub use frame_prep::{
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
+#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
+pub use grid::{TilemapStaggerAxis, TilemapStaggerIndex, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "tilemap2d")]
 pub use hydration::hydrate_tilemap_2d_tiles_system;
 #[cfg(feature = "tilemap2d")]
@@ -129,7 +133,7 @@ pub use tile_data::{
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
-pub use tilemap::{Tilemap2D, TilemapProjection, TilemapTintError, iso_grid_to_local, iso_local_to_grid};
+pub use tilemap::{Tilemap2D, TilemapProjection, TilemapTintError};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
     TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapAnimator,

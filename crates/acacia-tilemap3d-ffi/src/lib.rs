@@ -42,8 +42,8 @@ pub use codec::{
 
 mod coordinates;
 pub use coordinates::{
-    acacia_tilemap3d_local_to_tile, acacia_tilemap3d_raycast, acacia_tilemap3d_tile_to_local,
-    acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
+    acacia_tilemap3d_local_to_tile, acacia_tilemap3d_neighbors, acacia_tilemap3d_raycast,
+    acacia_tilemap3d_tile_to_local, acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
 };
 
 mod properties;
@@ -54,8 +54,11 @@ pub use properties::{
 
 mod settings;
 pub use settings::{
-    acacia_tilemap3d_get_casts_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
-    acacia_tilemap3d_set_casts_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
+    acacia_tilemap3d_get_casts_shadows, acacia_tilemap3d_get_cell_layout, acacia_tilemap3d_get_cell_size,
+    acacia_tilemap3d_get_hex_side_length, acacia_tilemap3d_get_stagger_axis, acacia_tilemap3d_get_stagger_index,
+    acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_set_casts_shadows, acacia_tilemap3d_set_cell_layout,
+    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_hex_side_length, acacia_tilemap3d_set_stagger_axis,
+    acacia_tilemap3d_set_stagger_index, acacia_tilemap3d_set_tile_anchor,
 };
 
 pub fn register() {
@@ -76,17 +79,26 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap3d_compress_bounds,
         acacia_tilemap3d_get_casts_shadows,
         acacia_tilemap3d_get_cell_bounds,
+        acacia_tilemap3d_get_cell_layout,
         acacia_tilemap3d_get_cell_size,
+        acacia_tilemap3d_get_hex_side_length,
+        acacia_tilemap3d_get_stagger_axis,
+        acacia_tilemap3d_get_stagger_index,
         acacia_tilemap3d_get_tile,
         acacia_tilemap3d_get_tile_anchor,
         acacia_tilemap3d_get_used_cell_count,
         acacia_tilemap3d_get_used_cells,
         acacia_tilemap3d_get_used_cells_by_tile,
         acacia_tilemap3d_local_to_tile,
+        acacia_tilemap3d_neighbors,
         acacia_tilemap3d_raycast,
         acacia_tilemap3d_resize_bounds,
         acacia_tilemap3d_set_casts_shadows,
+        acacia_tilemap3d_set_cell_layout,
         acacia_tilemap3d_set_cell_size,
+        acacia_tilemap3d_set_hex_side_length,
+        acacia_tilemap3d_set_stagger_axis,
+        acacia_tilemap3d_set_stagger_index,
         acacia_tilemap3d_set_tile,
         acacia_tilemap3d_set_tile_anchor,
         acacia_tilemap3d_tile_data_box_fill,

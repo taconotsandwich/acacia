@@ -156,6 +156,43 @@ fn isometric_full_tiles_and_collisions_use_the_same_diamond() {
 }
 
 #[test]
+fn hexagonal_full_tiles_and_collisions_keep_one_hexagon_per_cell() {
+    let mut world = world();
+    let mut def = full(4);
+    def.collision = Some(TileCollision2D::Full);
+    let entity = spawn(
+        &mut world,
+        RectInt::new(IVec2::new(0, 0), IVec2::new(2, 1)),
+        vec![TileCell2D::new(0); 2],
+        vec![def],
+        UVec2::new(32, 32),
+    );
+    {
+        let mut map = world.get_component_mut::<Tilemap2D>(entity).unwrap();
+        map.set_projection(TilemapProjection::Hexagonal);
+        map.set_hex_side_length(16);
+    }
+    tilemap_navigation_sources_system(&mut world);
+    let source = source(&world, entity);
+    // 32 px pointy hexagons with a 16 px side at 16 px per unit.
+    let hexagon = |x: f32| {
+        vec![
+            Vec2::new(x + 1.0, -0.5),
+            Vec2::new(x + 1.0, 0.5),
+            Vec2::new(x, 1.0),
+            Vec2::new(x - 1.0, 0.5),
+            Vec2::new(x - 1.0, -0.5),
+            Vec2::new(x, -1.0),
+        ]
+    };
+    assert_eq!(source.outlines.len(), 2, "hexagons never merge");
+    assert!(source.outlines.iter().all(|outline| outline.area == 4));
+    assert_eq!(source.outlines[0].points, hexagon(0.0));
+    assert_eq!(source.outlines[1].points, hexagon(2.0));
+    assert_eq!(source.obstructions, vec![hexagon(0.0), hexagon(2.0)]);
+}
+
+#[test]
 fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_clear_them() {
     let mut world = world();
     let entity = spawn(
