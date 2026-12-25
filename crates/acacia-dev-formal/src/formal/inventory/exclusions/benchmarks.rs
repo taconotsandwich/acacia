@@ -352,6 +352,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-physics3d-rapier",
+        target: "physics3d_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-physics3d-rapier benchmark `physics3d_frame` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-physics3d-rapier",
         target: "tier_stress",
         target_kind: "example",
         target_class: "example",

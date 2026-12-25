@@ -72,7 +72,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - `acacia-physics3d` (the contract and systems), `acacia-physics-rapier`
   with `3d` (the shared core), `acacia-physics-core`, `acacia-core`,
-  `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier3d`.
+  `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier3d`. The benchmark
+  and the example use `acacia-benchmark-support`, the benchmark `criterion`.
 - Dependents: `acacia-physics3d-ffi`, `acacia-runtime`, `acacia`,
   `acacia-editor-manifest`.
 
@@ -95,6 +96,12 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `tests/integration/physics_phase_gate.rs` is the phase-gate suite; its
   collision sequence and gravity trace are `insta` snapshots under
   `tests/integration/physics_phase_gate_cases/snapshots/`.
+- `benches/physics3d_frame.rs` (`physics3d-frame` in `benchmarks.toml`)
+  counts the instructions of whole frames through `PhysicsPlugin3D`:
+  resting and touching stacks, bodies on the move, a swapped wave, events
+  read by a system, characters, and batches of raycasts and overlaps. It
+  fails when a frame started a thread, so its counts never depend on the
+  number of cores.
 - Steps: `physics.3d-rapier`; `kani.classification` runs
   `contact_group_mapping` and `query_membership_predicate` by path;
   `formal.reachability.benchmark-workloads` compiles the example.
