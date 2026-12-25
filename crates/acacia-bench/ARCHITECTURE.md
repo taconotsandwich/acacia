@@ -96,6 +96,8 @@ one target.
    that names the tool `dotnet`, gets a fixed `DOTNET_GCRegionRange`:
    the .NET collector otherwise reserves address space by the machine's
    memory, more than Valgrind can hand out on a large machine.
+   A count repeats under any load: threads take turns (`--fair-sched=yes`),
+   and run names have one length, since that of its path moves a program's heap.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
    of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`

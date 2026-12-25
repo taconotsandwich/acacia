@@ -169,14 +169,17 @@ fn validate_home(path: &Path) -> Result<PathBuf, String> {
 }
 
 pub(super) fn identity() -> String {
-    format!(
-        "{}-{}",
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock before epoch")
-            .as_nanos(),
-        std::process::id()
-    )
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock before epoch");
+    identity_of(now.as_nanos(), std::process::id())
+}
+
+/// As long for every `process`: a measured program lies under this name, and
+/// the length of its path alone moves its heap, and with it what an allocation
+/// costs.
+fn identity_of(nanoseconds: u128, process: u32) -> String {
+    format!("{nanoseconds}-{process:010}")
 }
 
 pub(super) fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
