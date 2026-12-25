@@ -35,6 +35,26 @@ fn registered_managed_panels_round_trip_without_requiring_closed_panels() {
 }
 
 #[test]
+fn a_layout_shown_in_a_window_is_restored_as_it_was() {
+    let project = TempProject::new("shown");
+    let open = || {
+        let mut state = DockState::with_paths(project.paths());
+        state.bind_project(project.path().to_path_buf()).unwrap();
+        state.set_area(1904.0, 932.0);
+        state.resolve();
+        state
+    };
+    let first = open();
+    assert_eq!(first.layout.leaves[0].rect.width, registry::DEFAULT_LEFT_WIDTH);
+    first.save().unwrap();
+
+    let second = open();
+    assert_eq!(second.tree, first.tree);
+    let rects = |state: &DockState| state.layout.leaves.iter().map(|leaf| leaf.rect).collect::<Vec<_>>();
+    assert_eq!(rects(&second), rects(&first));
+}
+
+#[test]
 fn bind_project_persists_and_restores_across_sessions() {
     let root = std::env::temp_dir().join(format!("acacia-dock-bind-{}", std::process::id()));
     let project = root.join("project");

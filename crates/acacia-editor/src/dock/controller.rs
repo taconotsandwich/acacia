@@ -219,6 +219,7 @@ impl DockState {
                         None => flex_each,
                     };
                 }
+                super::model::renormalize(children);
             }
         }
         if self.auto_vertical {
@@ -256,6 +257,7 @@ impl DockState {
                     let top_h = (available - bottom_h).max(1.0);
                     children[0].weight = top_h;
                     children[1].weight = bottom_h;
+                    super::model::renormalize(children);
                 }
             }
         }
