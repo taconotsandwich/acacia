@@ -714,3 +714,41 @@ fn rejects_slices_mode_when_slices_times_frames_exceeds_emitted_sprite_cap() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache).ok();
 }
+
+#[test]
+fn rejects_zero_and_over_cap_frame_counts_with_parser_message_and_writes_nothing() {
+    let dir = make_temp_dir();
+    let cache = make_temp_dir();
+    let settings = ImporterSettings::new([("compression", Value::String("none".to_string()))]).unwrap();
+    let empty_frame = build_frame(100, &[]);
+
+    for frame_count in [0usize, 4_097usize] {
+        let ase_path = dir.join(format!("frames_{frame_count}.aseprite"));
+        let frames = vec![empty_frame.clone(); frame_count];
+        fs::write(&ase_path, build_aseprite_file(2, 2, 32, 0, &frames)).expect("write frame-cap test file");
+
+        let ctx = acacia_import_test_support::requests::execute_request_for(
+            AssetId::new(),
+            ase_path.to_string_lossy().to_string(),
+            cache.to_string_lossy().to_string(),
+            dir.to_string_lossy().to_string(),
+            settings.clone(),
+            ImportTarget::default(),
+        );
+        let err = AsepriteImporter
+            .execute(&ctx, &mut ())
+            .expect_err("out-of-range frame count must be refused");
+        let msg = err.to_string();
+        assert!(
+            msg.contains(&format!("frame count {frame_count} must be in 1..=4096")),
+            "unexpected error for {frame_count} frames: {msg}"
+        );
+        assert!(
+            fs::read_dir(&cache).expect("read cache dir").next().is_none(),
+            "refused import for {frame_count} frames must write nothing to cache"
+        );
+    }
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache).ok();
+}

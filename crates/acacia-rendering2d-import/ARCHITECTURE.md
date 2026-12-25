@@ -94,9 +94,10 @@ Package: `acacia-rendering2d`. Zone: tooling.
 - `src/tests/`: Aseprite RGBA/indexed/tilemap/slice/blend decoding,
   out-of-canvas slice rejection, whole-file decode budget enforcement,
   single-canvas empty-frame streaming, off-canvas tilemap clipping,
-  emitted slice-by-frame sprite count cap, path rejection, unknown
-  options, pixels per unit, packing without overlap, the RGBA8 fallback,
-  linear premultiplied pages, and sheet format detection.
+  frame-count and emitted slice-by-frame sprite count caps, path
+  rejection, unknown options, pixels per unit, packing without overlap,
+  the RGBA8 fallback, linear premultiplied pages, and sheet format
+  detection.
 - Steps: `breadth.acacia-rendering2d-import`,
   `fast.sprite-atlas-option-rejection`.
 
