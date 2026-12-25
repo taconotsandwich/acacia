@@ -15,6 +15,8 @@ pub(super) fn shader_registry(registries: Vec<CrateRegistry>) -> ShaderRegistry 
     }
 }
 
+#[cfg(feature = "acacia-compute")]
+mod compute_bridge;
 #[cfg(feature = "acacia-rendering3d")]
 mod frame_streaming;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-rendering3d"))]

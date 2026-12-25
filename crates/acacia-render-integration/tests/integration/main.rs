@@ -4,6 +4,9 @@
 #[cfg(all(feature = "acacia-environment3d", feature = "acacia-tilemap"))]
 #[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
 mod capture_outputs;
+#[cfg(feature = "acacia-compute")]
+#[path = "../../../acacia-shader-test-support/src/fixtures/compute_kernel.rs"]
+mod compute_kernel;
 #[cfg(feature = "acacia-environment3d")]
 #[path = "../../../acacia-shader-test-support/src/fixtures/hdr_readback.rs"]
 mod hdr_readback;
@@ -14,7 +17,11 @@ mod lighting;
 mod package_shaders;
 #[cfg(feature = "acacia-rendering")]
 mod shader_library;
-#[cfg(any(feature = "acacia-rendering3d", feature = "acacia-tilemap"))]
+#[cfg(any(
+    feature = "acacia-compute",
+    feature = "acacia-rendering3d",
+    feature = "acacia-tilemap"
+))]
 mod shader_scenes;
 #[cfg(feature = "acacia-rendering")]
 mod shader_selection;

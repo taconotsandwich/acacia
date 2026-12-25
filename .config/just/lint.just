@@ -377,6 +377,7 @@ _lint-runtime *args:
         --features acacia-render/shader-authoring \
         --features acacia-render-integration/acacia-animation3d \
         --features acacia-render-integration/acacia-cloth \
+        --features acacia-render-integration/acacia-compute \
         --features acacia-render-integration/acacia-particles2d \
         --features acacia-render-integration/acacia-particles3d \
         --features acacia-render-integration/acacia-post \

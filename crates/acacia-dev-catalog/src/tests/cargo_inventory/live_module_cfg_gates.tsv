@@ -133,6 +133,7 @@ acacia-process-supervisor	integration	trace	+trace
 acacia-render	integration	shader_registry	+shader-authoring
 acacia-render-integration	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
 acacia-render-integration	integration	capture_outputs	all(+acacia-environment3d,+acacia-tilemap)
+acacia-render-integration	integration	compute_kernel	+acacia-compute
 acacia-render-integration	integration	hdr_readback	+acacia-environment3d
 acacia-render-integration	integration	lighting	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	package_shaders	+acacia-rendering
@@ -140,7 +141,7 @@ acacia-render-integration	integration	particle_dimensions	all(+acacia-particles2
 acacia-render-integration	integration	post2d_chain	all(+acacia-post,+acacia-rendering2d)
 acacia-render-integration	integration	post3d_chain	all(+acacia-rendering3d,+acacia-ui)
 acacia-render-integration	integration	shader_library	+acacia-rendering
-acacia-render-integration	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
+acacia-render-integration	integration	shader_scenes	any(+acacia-compute,+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	shader_selection	+acacia-rendering
 acacia-render-integration	integration	uniform_sky	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render2d	integration	light2d_mrt	+lighting-2d

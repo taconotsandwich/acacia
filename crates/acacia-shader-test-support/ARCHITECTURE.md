@@ -23,7 +23,7 @@ Package: `acacia-rendering`. Zone: dev.
 | `emission` | `find_reflection!` and `binding_at!` over an emission report |
 | `light_layout` | `LIGHT_RECORD_SIZE` and `light_declaring_sets`: every declared `GpuLight3D` matches the uploaded layout |
 | `reachability` | `reached_functions` from a WGSL entry point, and `SHADING_FUNCTIONS` |
-| `src/fixtures/` | Lighting, readback, capture and sky fixtures; not modules of this crate |
+| `src/fixtures/` | Lighting, readback, capture, sky and compute kernel fixtures; not modules of this crate |
 
 ## Key types
 
@@ -38,9 +38,9 @@ Package: `acacia-rendering`. Zone: dev.
 2. The corpus macros take the `acacia-shader-aot` path as an argument, so
    the expansion names the caller's own dependency.
 3. `src/fixtures/*.rs` are included with `#[path]` by the integration
-   tests of `acacia-rendering3d-shader-aot`,
-   `acacia-environment-shader-aot` and `acacia-post-shader-aot`, which
-   supply the crates the fixtures use.
+   tests of `acacia-rendering-shader-aot`, `acacia-rendering3d-shader-aot`,
+   `acacia-environment-shader-aot`, `acacia-post-shader-aot` and
+   `acacia-render-integration`, which supply the crates the fixtures use.
 4. `absent_from_shipped_runtime_graph` in `acacia-shader-aot` checks that
    the crate is unreachable from `acacia-runtime` and
    `acacia-engine-packages` over normal edges.

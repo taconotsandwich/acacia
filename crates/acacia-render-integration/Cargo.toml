@@ -96,6 +96,13 @@ acacia-rendering = [
     "acacia-render/immediate",
     "acacia-render/shader-authoring",
 ]
+acacia-compute = [
+    "acacia-rendering",
+    "dep:acacia-runtime",
+    "acacia-gpu/compute",
+    "acacia-runtime/acacia-compute",
+    "acacia-shader/compute",
+]
 acacia-window = [
     "acacia-rendering",
     "dep:acacia-window",
