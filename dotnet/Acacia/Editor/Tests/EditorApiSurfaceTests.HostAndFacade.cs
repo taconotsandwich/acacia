@@ -247,6 +247,20 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
+    [AssetImporter("acacia.test.dotted", Version = 1, Extensions = new[] { ".CSV", "tsv" })]
+    internal sealed class DottedTestImporter : AssetImporter
+    {
+        public override void Import(AssetImportContext context) { }
+    }
+
+    [Fact]
+    public void AssetImporter_NormalizesOptionalLeadingDot_AndMatchesHostDescriptor()
+    {
+        var table = EditorDeclarationTable.Read(typeof(EditorApiSurfaceTests).Assembly, null);
+        var entry = Assert.Single(table!.Importers, importer => importer.Descriptor.Id == "acacia.test.dotted");
+        Assert.Equal(new[] { "csv", "tsv" }, entry.Descriptor.Extensions);
+    }
+
     [Theory]
     [InlineData(null, "acacia-core", "source", "missing string field 'algorithmVersion'")]
     [InlineData("v1", null, "source", "missing string field 'package'")]
