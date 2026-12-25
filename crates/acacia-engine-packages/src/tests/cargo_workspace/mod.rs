@@ -409,6 +409,73 @@ authoring = []
 }
 
 #[test]
+fn each_part_names_what_turned_it_on() {
+    let workspace = workspace(&[
+        (
+            "host",
+            r#"
+[features]
+default = []
+sound = ["audio?/wav", "dep:audio"]
+quiet = ["audio?/mp3"]
+
+[dependencies]
+core = { path = "../core" }
+audio = { path = "../audio", optional = true, features = ["mixer"] }
+"#,
+        ),
+        ("core", ""),
+        (
+            "audio",
+            r#"
+[features]
+default = []
+mixer = []
+wav = ["codec"]
+mp3 = ["codec"]
+codec = ["dep:codec"]
+
+[dependencies]
+codec = { path = "../codec", optional = true }
+"#,
+        ),
+        ("codec", ""),
+    ])
+    .unwrap();
+    let enabled = workspace
+        .linked_by(&["host"], &selection(false, false, &["quiet", "sound"]))
+        .unwrap();
+    let paths = enabled
+        .parts()
+        .map(|part| {
+            let path = enabled.path(part).iter().map(ToString::to_string).collect::<Vec<_>>();
+            path.join(" -> ")
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        paths,
+        [
+            "host/sound -> audio",
+            "host/quiet -> audio/mp3 -> audio/codec",
+            "host/sound -> audio/default",
+            "host/sound -> audio/mixer",
+            "host/quiet -> audio/mp3",
+            "host/sound -> audio/wav",
+            "host/quiet -> audio/mp3 -> audio/codec -> codec",
+            "host -> core",
+            "host",
+            "host/quiet",
+            "host/sound",
+        ],
+        "a weak value that waits keeps the feature that names it as its cause"
+    );
+    assert!(enabled.has_feature("audio", "codec"));
+    assert!(!enabled.has_feature("audio", "sound"));
+    assert!(!enabled.has_feature("codec", "default"));
+}
+
+#[test]
 fn the_live_workspace_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let workspace = CargoWorkspace::read(&root).unwrap();

@@ -7,10 +7,20 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::{catalog, package_spec};
+use crate::{
+    cargo_workspace::{CargoWorkspace, CargoWorkspaceError, Enabled, FeatureSelection},
+    catalog, package_spec,
+};
 
 use super::{crate_ownership_map, package_dependency_closure};
 use crate::feature_sync::{EnginePackageContextReport, FeatureSyncError};
+
+/// The crate a dedicated server's features are features of.
+const RUNTIME: &str = "acacia-runtime";
+
+/// The feature a client crate has for its data alone: all a server that
+/// simulates that data links of the crate.
+const DATA_FEATURE: &str = "asset-data";
 
 #[derive(Clone, Debug, Default)]
 struct ResolvedFeatureInventory {
@@ -61,7 +71,7 @@ pub(crate) fn managed_server_headlessness_contract_report(
     let scripting_features = server_features_for_package("acacia-script-cs");
     let mut cache = BTreeMap::<Vec<String>, ResolvedFeatureInventory>::new();
     let scripting_inventory = resolved_runtime_inventory_cached(root, &scripting_features, &mut cache)?;
-    let mut mismatches = BTreeSet::new();
+    let mut mismatches = client_only_mismatches(&CargoWorkspace::read(root)?, &owners)?;
 
     for spec in catalog().iter().filter(|spec| !spec.server_runtime_features.is_empty()) {
         let package_features = server_features_for_package(spec.id);
@@ -87,6 +97,106 @@ pub(crate) fn managed_server_headlessness_contract_report(
         manifest: root.join("crates/acacia-runtime/Cargo.toml"),
         mismatches: mismatches.into_iter().collect(),
     })
+}
+
+/// What a dedicated server turns on that only a client has: a client feature
+/// of the runtime, or a crate that only packages without a server feature own,
+/// beyond that crate's [`DATA_FEATURE`]. The server features of each package
+/// resolve on their own, so that no package hides behind another, and then all
+/// together, for the weak forwards that apply only where two packages meet.
+/// Each part is reported where it comes in, with the path of features that
+/// leads to it, and not again for what it turns on.
+fn client_only_mismatches(
+    workspace: &CargoWorkspace,
+    owners: &BTreeMap<&'static str, Vec<&'static str>>,
+) -> Result<BTreeSet<String>, CargoWorkspaceError> {
+    let server_features = catalog()
+        .iter()
+        .flat_map(|spec| spec.server_runtime_features)
+        .collect::<BTreeSet<_>>();
+    let client_features = catalog()
+        .iter()
+        .flat_map(|spec| spec.runtime_features)
+        .filter(|feature| !server_features.contains(feature))
+        .copied()
+        .collect::<BTreeSet<_>>();
+    let mut selections = catalog()
+        .iter()
+        .filter(|spec| !spec.server_runtime_features.is_empty())
+        .map(|spec| server_features_for_package(spec.id))
+        .collect::<Vec<_>>();
+    selections.push(selections.iter().flatten().cloned().collect());
+
+    let mut mismatches = BTreeMap::new();
+    for features in selections {
+        let selection = FeatureSelection {
+            default_features: false,
+            all_features: false,
+            features: features.into_iter().collect(),
+        };
+        let server = workspace.linked_by(&[RUNTIME], &selection)?;
+        let client_only = server
+            .parts()
+            .filter(|part| match part.feature.as_deref() {
+                Some(feature) if part.crate_name == RUNTIME => client_features.contains(feature),
+                feature => {
+                    owners
+                        .get(part.crate_name.as_str())
+                        .is_some_and(|owning_packages| !has_server_owner(owning_packages))
+                        && match feature {
+                            Some(feature) => feature != DATA_FEATURE,
+                            None => !server.has_feature(&part.crate_name, DATA_FEATURE),
+                        }
+                }
+            })
+            .collect::<BTreeSet<_>>();
+        for &part in &client_only {
+            let path = server.path(part);
+            let whole_crate = Enabled {
+                feature: None,
+                ..part.clone()
+            };
+            let comes_with_another = path[..path.len() - 1].iter().any(|cause| client_only.contains(cause))
+                || part.feature.is_some() && client_only.contains(&whole_crate);
+            if comes_with_another {
+                continue;
+            }
+            mismatches
+                .entry((path[0].clone(), part.clone()))
+                .or_insert_with(|| client_only_mismatch(&path));
+        }
+    }
+    Ok(mismatches.into_values().collect())
+}
+
+/// `path` leads from what the server is built with to what only a client has.
+fn client_only_mismatch(path: &[&Enabled]) -> String {
+    let server = catalog()
+        .iter()
+        .find(|spec| {
+            path[0]
+                .feature
+                .as_deref()
+                .is_some_and(|feature| spec.server_runtime_features.contains(&feature))
+        })
+        .map_or_else(
+            || "a dedicated server".to_owned(),
+            |spec| format!("dedicated-server package {}", spec.id),
+        );
+    let steps = path.iter().map(ToString::to_string).collect::<Vec<_>>();
+    format!(
+        "{server} turns on {}, which only a client has: {}; a server links at most the `{DATA_FEATURE}` feature of a \
+         client crate, and forwards to a dependency that a client feature is named after as `dependency?/feature`",
+        steps[steps.len() - 1],
+        steps.join(" -> ")
+    )
+}
+
+/// Whether one of the packages runs in a dedicated server.
+fn has_server_owner(owning_packages: &[&str]) -> bool {
+    owning_packages
+        .iter()
+        .any(|owner| package_spec(owner).is_some_and(|spec| !spec.server_runtime_features.is_empty()))
 }
 
 fn server_features_for_package(package_id: &str) -> BTreeSet<String> {
@@ -231,10 +341,7 @@ fn collect_managed_server_interaction_mismatches(
     mismatches: &mut BTreeSet<String>,
 ) {
     for (&crate_name, owning_packages) in owners {
-        if owning_packages
-            .iter()
-            .any(|owner| package_spec(owner).is_some_and(|spec| !spec.server_runtime_features.is_empty()))
-        {
+        if has_server_owner(owning_packages) {
             continue;
         }
         if !combined_inventory.packages.contains(crate_name) {
