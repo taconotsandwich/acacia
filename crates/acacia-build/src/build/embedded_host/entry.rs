@@ -23,14 +23,21 @@ pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
     }
 }
 
+pub(super) const LIBRARY_ENTRY: &str =
+    "#[used]\nstatic RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n";
+
 pub(super) fn test_main(target: TargetPlatform) -> &'static str {
     match target {
         TargetPlatform::Android => ANDROID_TEST_ENTRY,
         TargetPlatform::Ios | TargetPlatform::IosSimulator => IOS_TEST_ENTRY,
-        TargetPlatform::Web => "pub use acacia_runtime::*;\npub use acacia_test_host::web::WebTestWorker;\n",
+        TargetPlatform::Web => WEB_TEST_ENTRY,
         _ => DESKTOP_TEST_ENTRY,
     }
 }
+
+const WEB_TEST_ENTRY: &str = "#[used]\n\
+    static RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n\
+    pub use acacia_test_host::web::WebTestWorker;\n";
 
 const DESKTOP_TEST_ENTRY: &str = r#"extern crate acacia_test;
 fn main() {
