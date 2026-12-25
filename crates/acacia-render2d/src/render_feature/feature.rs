@@ -67,6 +67,7 @@ pub struct AcaciaSpritesFeature {
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
     layer: Render2DLayer,
+    upscale_uniform: acacia_render::FilterUniformSlot,
 }
 
 impl Default for AcaciaSpritesFeature {
@@ -85,6 +86,7 @@ impl AcaciaSpritesFeature {
         Self {
             target: target.into(),
             layer: Render2DLayer::All,
+            upscale_uniform: acacia_render::FilterUniformSlot::new("sprites_virtual_upscale"),
         }
     }
 
@@ -94,6 +96,7 @@ impl AcaciaSpritesFeature {
         Self {
             target: target.into(),
             layer: Render2DLayer::Camera2D,
+            upscale_uniform: acacia_render::FilterUniformSlot::new("sprites_virtual_upscale"),
         }
     }
 
@@ -101,6 +104,7 @@ impl AcaciaSpritesFeature {
         Self {
             target: "hdr".into(),
             layer: Render2DLayer::World3D,
+            upscale_uniform: acacia_render::FilterUniformSlot::new("sprites_virtual_upscale"),
         }
     }
 }
@@ -351,42 +355,55 @@ impl AcaciaSpritesFeature {
         } else {
             render2d_target_space(&self.target)
         };
+        let native = graph.native_output_rect();
+        let virtual_upscale = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && !lit
+            && matches!(view, Some(Render2DView::Camera2D(_)))
+            && (graph.viewport_width(), graph.viewport_height()) != (native.2, native.3);
+        let pass_target: std::borrow::Cow<'static, str> = if virtual_upscale {
+            "sprites_virtual".into()
+        } else {
+            self.target.clone()
+        };
         let job = current_camera2d_job(world);
 
         let mut fill = None;
-        match job {
+        let clears_output = match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
                 if lit {
                     graph.set_clear_color(camera2d_clear_color(background, format, SpriteTargetSpace::Linear));
-                } else if graph.clears_color(&self.target) {
+                } else if graph.clears_color(&pass_target) {
                     graph.set_clear_color(camera2d_clear_color(background, format, space));
                 } else {
                     fill = Some(camera2d_clear_color(background, format, space));
                 }
+                true
             }
-            Some(_) => {}
+            Some(_) => false,
             None => {
-                if let Some(Render2DView::Camera2D(camera)) = view
-                    && self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
-                {
-                    let background = camera.camera.background_color;
-                    graph.set_clear_color(camera2d_clear_color(background, format, space));
+                if let Some(Render2DView::Camera2D(camera)) = view {
+                    let clears = camera2d_clears_color(&camera.camera);
+                    if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && clears {
+                        let background = camera.camera.background_color;
+                        graph.set_clear_color(camera2d_clear_color(background, format, space));
+                    }
+                    clears
+                } else {
+                    true
                 }
             }
-        }
-        let native = graph.native_output_rect();
+        };
         let job_native = job.map(|_| native);
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
-            && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && pass_target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
             && graph.has_resource("depth"))
         .then_some(settings.depth_format);
 
-        let target: &str = &self.target;
         #[cfg(feature = "ui-integration")]
         let world_ui = if matches!(view, Some(Render2DView::Camera2D(_))) && !lit && settings.sample_count == 1 {
             graph.mark_world_ui_interleaved();
-            acacia_ui_paint::prepare_world_ui_passes(graph, world, target, format)
+            acacia_ui_paint::prepare_world_ui_passes(graph, world, &pass_target, format)
         } else {
             None
         };
@@ -435,7 +452,7 @@ impl AcaciaSpritesFeature {
             Render2DLayer::World3D => ("sprite_world_cull", WORLD_SPRITE_CULL_READY, "world_sprites"),
             Render2DLayer::All | Render2DLayer::Camera2D => ("sprite_cull", SPRITE_CULL_READY, "sprites"),
         };
-        let writes_output = target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+        let writes_output = pass_target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 
         if has_gpu_sprites && let Some(active_view) = view {
             let ui_keys_for_cull = world_ui_keys.clone();
@@ -532,11 +549,13 @@ impl AcaciaSpritesFeature {
                 // The lighting pass lays these over the camera's output, so
                 // they stay transparent where nothing draws.
                 let clear = acacia_rhi::Color::TRANSPARENT;
-                let target_id = builder.write_color_with_clear(target, format, clear);
+                let target_id = builder.write_color_with_clear(&pass_target, format, clear);
                 builder.write_color_with_clear(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT, clear);
                 target_id
+            } else if virtual_upscale && !clears_output {
+                builder.write_color_with_clear(&pass_target, format, acacia_rhi::Color::TRANSPARENT)
             } else {
-                builder.write_color(target, format)
+                builder.write_color(&pass_target, format)
             };
             if depth_format.is_some() {
                 builder.read_depth("depth");
@@ -807,6 +826,33 @@ impl AcaciaSpritesFeature {
                 }
             });
         });
+
+        if virtual_upscale {
+            let region = acacia_render::FilterRegion::full()
+                .with_viewport([native.0 as f32, native.1 as f32, native.2 as f32, native.3 as f32])
+                .with_scissor([native.0, native.1, native.2, native.3]);
+            let spec = acacia_render::ColorMatrixSpec {
+                rows: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
+                alpha_scale: 1.0,
+                saturation: 1.0,
+                alpha_mode: acacia_render::ColorMatrixAlphaMode::HdrStraight,
+                region,
+            };
+            let blend = (!clears_output).then_some(acacia_rhi::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+            acacia_render::filters::add_color_matrix_pass_with_blend(
+                graph,
+                "sprites_upscale",
+                "sprites_virtual",
+                acacia_render::FilterTarget::Existing {
+                    name: self.target.to_string(),
+                    format,
+                },
+                None,
+                spec,
+                self.upscale_uniform.clone(),
+                blend,
+            );
+        }
 
         if self.layer == Render2DLayer::World3D {
             motion::build(graph, world, depth_format, has_gpu_sprites);

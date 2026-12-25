@@ -94,7 +94,7 @@ Package: `acacia-rendering`. Zone: runtime.
 5. A setting outside its schema's keys, kinds, ranges or members is a `FeatureSettingError`; a valid block reaches the feature through `apply_settings`. A zone override holds only its feature's blendable fields (`with_zone_override`).
 6. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
-7. Captures render at full scale and never jitter.
+7. Non-capture outputs honour an explicit `RenderOutputDescriptor::render_extent` over `render_scale`, clamped aspect-preservingly to `max_texture_dimension_2d`; captures render at full scale and never jitter.
 8. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
    keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out.
 9. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.

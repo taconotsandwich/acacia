@@ -11,7 +11,7 @@ use acacia_render::{
 use crate::camera_selection::{
     ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates, render_2d_view,
 };
-use crate::camera2d::{Camera2D, PixelsPerUnit, camera_2d_target_size};
+use crate::camera2d::{Camera2D, PixelsPerUnit, camera_2d_target_size, resolve_camera_2d_projection};
 use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
 use crate::gpu_table::SpriteGpuTable;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
@@ -54,18 +54,29 @@ pub(crate) fn camera2d_render_output(
         CameraClearMode::Sky => CameraClearMode::SolidColor,
         mode => mode,
     };
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+    let target_size = camera_2d_target_size(world, &camera.camera);
+    let proj = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), &target_size, &ppu);
+    let letterboxed = proj.active_pixels != proj.base_pixels;
+    let custom_framing = proj.render_extent.is_some() || letterboxed;
     // The first camera on a target clears all of it, so pixels no camera
     // covers hold its background rather than the previous frame.
-    let viewport = if clears_color && first_on_target {
+    let viewport = if !custom_framing && clears_color && first_on_target {
         CameraViewport::FULL
     } else {
-        camera.camera.viewport().sanitized()
+        proj.active_viewport
     };
     let [r, g, b, a] = camera.camera.background_color;
     let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
     RenderOutputDescriptor::new(Some(camera.entity), Some(view))
         .with_is_main_camera(is_main)
         .with_viewport(viewport)
+        .with_viewport_pixels(letterboxed.then_some(proj.active_pixels))
+        .with_clears_target(custom_framing && clears_color && first_on_target)
+        .with_render_extent(proj.render_extent)
         .with_clear_mode(clear_mode)
         .with_color_clear(clears_color.then_some(acacia_rhi::Color {
             r: r as f64,

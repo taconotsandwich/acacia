@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Serialization;
@@ -283,6 +284,111 @@ public sealed partial class Camera2D : Component2D
             {
                 FfiCamera2D data = ReadNativeCamera();
                 UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(data.RendererId, 16));
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>How this camera sizes its projection and render target.</summary>
+    public PixelScalingMode ScalingMode
+    {
+        get
+        {
+            unsafe
+            {
+                var mode = (PixelScalingMode)ReadNativeCamera().ScalingMode;
+                EnumGuards.ThrowIfUndefined(mode, nameof(ScalingMode));
+                return mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.ScalingMode = (byte)value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>Virtual reference resolution in pixels used by pixel-perfect scaling modes.</summary>
+    public Vector2Int ReferenceResolution
+    {
+        get
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                return new Vector2Int((int)data.ReferenceWidth, (int)data.ReferenceHeight);
+            }
+        }
+        set
+        {
+            if (value.X <= 0 || value.Y <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "ReferenceResolution width and height must be greater than zero."
+                );
+            }
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.ReferenceWidth = (uint)value.X;
+                data.ReferenceHeight = (uint)value.Y;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How a pixel-perfect camera fits <see cref="ReferenceResolution"/> into an output viewport.
+    /// </summary>
+    public PixelFramingMode FramingMode
+    {
+        get
+        {
+            unsafe
+            {
+                var mode = (PixelFramingMode)ReadNativeCamera().FramingMode;
+                EnumGuards.ThrowIfUndefined(mode, nameof(FramingMode));
+                return mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.FramingMode = (byte)value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>How this camera quantizes camera and sprite vertex positions to its texel grid.</summary>
+    public PixelSnapMode PixelSnapMode
+    {
+        get
+        {
+            unsafe
+            {
+                var mode = (PixelSnapMode)ReadNativeCamera().PixelSnapMode;
+                EnumGuards.ThrowIfUndefined(mode, nameof(PixelSnapMode));
+                return mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.PixelSnapMode = (byte)value;
                 WriteNativeCamera(data);
             }
         }

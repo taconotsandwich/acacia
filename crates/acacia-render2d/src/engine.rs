@@ -190,6 +190,21 @@ pub fn camera_2d_clear_mode_raw(camera: &Camera2D) -> u8 {
     camera.clear_mode
 }
 
+#[cfg(feature = "render")]
+pub const fn camera_2d_scaling_mode_raw(camera: &Camera2D) -> u8 {
+    camera.scaling_mode
+}
+
+#[cfg(feature = "render")]
+pub const fn camera_2d_framing_mode_raw(camera: &Camera2D) -> u8 {
+    camera.framing_mode
+}
+
+#[cfg(feature = "render")]
+pub const fn camera_2d_pixel_snap_mode_raw(camera: &Camera2D) -> u8 {
+    camera.pixel_snap_mode
+}
+
 /// Validation failure for a [`Camera2D`] write.
 #[cfg(feature = "render")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -208,6 +223,14 @@ pub enum Camera2DWriteError {
     ViewportOutOfBounds,
     #[error("Camera2D clear_mode must be 0, 1, 2, or 3")]
     InvalidClearMode,
+    #[error("Camera2D scaling_mode must be 0, 1, or 2")]
+    InvalidScalingMode,
+    #[error("Camera2D reference_resolution width and height must be greater than zero")]
+    NonPositiveReferenceResolution,
+    #[error("Camera2D framing_mode must be 0, 1, 2, or 3")]
+    InvalidFramingMode,
+    #[error("Camera2D pixel_snap_mode must be 0, 1, or 2")]
+    InvalidPixelSnapMode,
 }
 
 /// Validated [`Camera2D`] snapshot ready to apply.
@@ -236,6 +259,10 @@ pub fn check_camera_2d(
     priority: i32,
     clear_mode: u8,
     renderer: AcaciaRenderer2DId,
+    scaling_mode: u8,
+    reference_resolution: [u32; 2],
+    framing_mode: u8,
+    pixel_snap_mode: u8,
 ) -> Result<ValidatedCamera2D, Camera2DWriteError> {
     if !zoom.is_finite() || zoom <= 0.0 {
         return Err(Camera2DWriteError::InvalidZoom);
@@ -265,6 +292,18 @@ pub fn check_camera_2d(
     if clear_mode > 3 {
         return Err(Camera2DWriteError::InvalidClearMode);
     }
+    if scaling_mode > 2 {
+        return Err(Camera2DWriteError::InvalidScalingMode);
+    }
+    if reference_resolution[0] == 0 || reference_resolution[1] == 0 {
+        return Err(Camera2DWriteError::NonPositiveReferenceResolution);
+    }
+    if framing_mode > 3 {
+        return Err(Camera2DWriteError::InvalidFramingMode);
+    }
+    if pixel_snap_mode > 2 {
+        return Err(Camera2DWriteError::InvalidPixelSnapMode);
+    }
     Ok(ValidatedCamera2D(Camera2D {
         zoom,
         background_color,
@@ -276,6 +315,10 @@ pub fn check_camera_2d(
         clear_mode,
         renderer,
         zone_anchor,
+        scaling_mode,
+        reference_resolution,
+        framing_mode,
+        pixel_snap_mode,
     }))
 }
 

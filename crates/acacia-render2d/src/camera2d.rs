@@ -3,6 +3,8 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
+mod pixel_perfect;
+
 use acacia_app::RenderLayerMask;
 use acacia_core::{Entity, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -11,7 +13,14 @@ use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
 use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
 use acacia_rhi::Handle;
-use glam::Vec2;
+use glam::{UVec2, Vec2};
+
+pub(crate) use pixel_perfect::{
+    Camera2DProjection, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, default_reference_resolution,
+    framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw, pixel_snap_mode_to_raw,
+    resolve_camera_2d_projection, scaling_mode_from_raw, scaling_mode_to_raw,
+};
+pub use pixel_perfect::{PixelFramingMode, PixelScalingMode, PixelSnapMode};
 
 use crate::camera_selection::active_camera_2d;
 use crate::pipeline::SpriteTargetSpace;
@@ -63,6 +72,18 @@ pub struct Camera2D {
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
     #[entities]
     pub(crate) zone_anchor: Option<Entity>,
+    #[serde(default)]
+    #[node_component(rename = "ScalingMode", group = crate::camera2d_serde::ScalingModeKey)]
+    pub(crate) scaling_mode: u8,
+    #[serde(default = "default_reference_resolution")]
+    #[node_component(rename = "ReferenceResolution", group = crate::camera2d_serde::ReferenceResolutionKeys)]
+    pub(crate) reference_resolution: [u32; 2],
+    #[serde(default)]
+    #[node_component(rename = "FramingMode", group = crate::camera2d_serde::FramingModeKey)]
+    pub(crate) framing_mode: u8,
+    #[serde(default)]
+    #[node_component(rename = "PixelSnapMode", group = crate::camera2d_serde::PixelSnapModeKey)]
+    pub(crate) pixel_snap_mode: u8,
 }
 
 impl Default for Camera2D {
@@ -78,6 +99,10 @@ impl Default for Camera2D {
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
             renderer: AcaciaRenderer2DId::default(),
             zone_anchor: None,
+            scaling_mode: scaling_mode_to_raw(PixelScalingMode::Free),
+            reference_resolution: default_reference_resolution(),
+            framing_mode: framing_mode_to_raw(PixelFramingMode::Letterbox),
+            pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::None),
         }
     }
 }
@@ -212,8 +237,9 @@ impl Camera2D {
         {
             return None;
         }
-        let viewport = acacia_render::engine::viewport_pixel_rect(self.viewport(), screen.width(), screen.height());
-        let zoom = (viewport.width as f32 / ppu.0 / world_size.x).min(viewport.height as f32 / ppu.0 / world_size.y);
+        let proj = resolve_camera_2d_projection(self, Vec2::ZERO, screen, ppu);
+        let (unit_half_w, unit_half_h) = proj.unit_half_extents;
+        let zoom = ((2.0 * unit_half_w) / world_size.x).min((2.0 * unit_half_h) / world_size.y);
         (zoom.is_finite() && zoom > 0.0).then_some(zoom)
     }
 
@@ -228,6 +254,64 @@ impl Camera2D {
     #[must_use]
     pub fn with_clear_mode(mut self, mode: CameraClearMode) -> Self {
         self.set_clear_mode(mode);
+        self
+    }
+
+    pub const fn scaling_mode(&self) -> PixelScalingMode {
+        scaling_mode_from_raw(self.scaling_mode)
+    }
+
+    pub fn set_scaling_mode(&mut self, mode: PixelScalingMode) {
+        self.scaling_mode = scaling_mode_to_raw(mode);
+    }
+
+    #[must_use]
+    pub const fn with_scaling_mode(mut self, mode: PixelScalingMode) -> Self {
+        self.scaling_mode = scaling_mode_to_raw(mode);
+        self
+    }
+
+    pub const fn reference_resolution(&self) -> UVec2 {
+        UVec2::new(self.reference_resolution[0], self.reference_resolution[1])
+    }
+
+    pub fn set_reference_resolution(&mut self, resolution: UVec2) {
+        self.reference_resolution = [resolution.x.max(1), resolution.y.max(1)];
+    }
+
+    #[must_use]
+    pub const fn with_reference_resolution(mut self, resolution: UVec2) -> Self {
+        let width = if resolution.x == 0 { 1 } else { resolution.x };
+        let height = if resolution.y == 0 { 1 } else { resolution.y };
+        self.reference_resolution = [width, height];
+        self
+    }
+
+    pub const fn framing_mode(&self) -> PixelFramingMode {
+        framing_mode_from_raw(self.framing_mode)
+    }
+
+    pub fn set_framing_mode(&mut self, mode: PixelFramingMode) {
+        self.framing_mode = framing_mode_to_raw(mode);
+    }
+
+    #[must_use]
+    pub const fn with_framing_mode(mut self, mode: PixelFramingMode) -> Self {
+        self.framing_mode = framing_mode_to_raw(mode);
+        self
+    }
+
+    pub const fn pixel_snap_mode(&self) -> PixelSnapMode {
+        pixel_snap_mode_from_raw(self.pixel_snap_mode)
+    }
+
+    pub fn set_pixel_snap_mode(&mut self, mode: PixelSnapMode) {
+        self.pixel_snap_mode = pixel_snap_mode_to_raw(mode);
+    }
+
+    #[must_use]
+    pub const fn with_pixel_snap_mode(mut self, mode: PixelSnapMode) -> Self {
+        self.pixel_snap_mode = pixel_snap_mode_to_raw(mode);
         self
     }
 }
@@ -293,34 +377,16 @@ pub(crate) fn target_size(
         .map_or(screen, |target| ScreenSize::new(target.width, target.height))
 }
 
-/// Compute the orthographic projection bounds for the given camera + screen +
-/// pixels-per-unit. Used both by the projection-sync system and by the
-/// `viewport_rect` helper.
-///
-/// Defended against `zoom = 0.0` (clamped to `EPSILON`) and against
-/// `pixels_per_unit = 0.0` (also clamped) so foundation never produces a
-/// divide-by-zero.
-pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit) -> (f32, f32) {
-    let zoom = cam2d.zoom.abs().max(f32::EPSILON);
-    let ppu = ppu.0.abs().max(f32::EPSILON);
-    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
-    let h_pixels = viewport.height as f32;
-    let w_pixels = viewport.width as f32;
-    let half_h = h_pixels / (2.0 * ppu * zoom);
-    let aspect = w_pixels / h_pixels;
-    let half_w = half_h * aspect;
-    (half_w, half_h)
-}
-
 /// Compute the camera's viewport rect in world space.
 ///
 /// Formula:
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
-/// where `p` is the camera world position, `z` is the effective zoom, and
-/// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).
+/// where `p` is the camera world position (snapped when [`PixelSnapMode`] is enabled), `z` is
+/// the effective zoom, and `w/h` are the active dimensions in world units.
 pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect {
-    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    Rect::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let (half_w, half_h) = proj.half_extents;
+    Rect::from_center_size(proj.center, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
 
 /// Convert a screen-space point (pixels, origin top-left, +Y down) into a
@@ -332,14 +398,15 @@ pub fn screen_to_world(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
-    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let (half_w, half_h) = proj.half_extents;
+    let viewport = proj.active_pixels;
     let w = viewport.width as f32;
     let h = viewport.height as f32;
     // Map [0, w] x [0, h] to [-half_w, half_w] x [half_h, -half_h] (+Y up).
     let nx = (screen_point.x - viewport.x as f32) / w * 2.0 - 1.0;
     let ny = 1.0 - (screen_point.y - viewport.y as f32) / h * 2.0;
-    Vec2::new(cam_position.x + nx * half_w, cam_position.y + ny * half_h)
+    Vec2::new(proj.center.x + nx * half_w, proj.center.y + ny * half_h)
 }
 
 /// Convert a world-space point into screen-space pixels (origin top-left, +Y
@@ -351,11 +418,12 @@ pub fn world_to_screen(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
-    let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let (half_w, half_h) = proj.half_extents;
+    let viewport = proj.active_pixels;
     let w = viewport.width as f32;
     let h = viewport.height as f32;
-    let rel = world_point - cam_position;
+    let rel = world_point - proj.center;
     let nx = rel.x / half_w;
     let ny = rel.y / half_h;
     Vec2::new(

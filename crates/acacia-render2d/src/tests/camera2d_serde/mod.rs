@@ -52,6 +52,16 @@ field 14 Renderer
   id cb1e6be3-c3fe-5022-ba0e-fe25b940caf8
 field 15 ZoneAnchor
   id 1960c512-c89f-55d1-ba47-bfc4b52cd05f
+field 16 ScalingMode
+  id 7d950625-3afe-5c87-a139-cf017c3c1b11
+field 17 ReferenceResolutionWidth
+  id d3674660-676b-59de-9560-c4d1ed306dfc
+field 18 ReferenceResolutionHeight
+  id a6bf95dc-8ed9-57ea-b823-77dd91f587dc
+field 19 FramingMode
+  id 04fefd71-2559-5ed6-bae1-ba71f5e956c4
+field 20 PixelSnapMode
+  id 394be2f0-cdd5-5f0b-abf3-bf339f4461a6
 ";
 
 /// The authored table a freshly added `Camera2D` starts from.
@@ -63,8 +73,13 @@ table
   BackgroundR = float 0.0
   ClearMode = string \"SolidColor\"
   CullingMask = int 4294967295
+  FramingMode = string \"Letterbox\"
+  PixelSnapMode = string \"None\"
   Priority = int 0
+  ReferenceResolutionHeight = int 180
+  ReferenceResolutionWidth = int 320
   Renderer = string \"00000000-0000-0000-0000-000000000000\"
+  ScalingMode = string \"Free\"
   TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
@@ -131,6 +146,10 @@ fn descriptor_round_trips() {
             clear_mode: 3,
             renderer: AcaciaRenderer2DId(renderer_asset()),
             zone_anchor: None,
+            scaling_mode: scaling_mode_to_raw(PixelScalingMode::PixelPerfectViewport),
+            reference_resolution: [640, 360],
+            framing_mode: framing_mode_to_raw(PixelFramingMode::Expand),
+            pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::Vertex),
         },
     );
 
@@ -151,6 +170,10 @@ fn descriptor_round_trips() {
     assert_eq!(camera.priority, 7);
     assert_eq!(camera.clear_mode, 3);
     assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
+    assert_eq!(camera.scaling_mode(), PixelScalingMode::PixelPerfectViewport);
+    assert_eq!(camera.reference_resolution(), glam::UVec2::new(640, 360));
+    assert_eq!(camera.framing_mode(), PixelFramingMode::Expand);
+    assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::Vertex);
 }
 
 /// A camera that names no renderer, by omitting the key or by the empty string
@@ -216,6 +239,35 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     assert_eq!(camera.viewport, [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(camera.zoom, 1.0);
     assert_eq!(camera.culling_mask, u32::MAX);
+    assert_eq!(camera.scaling_mode(), PixelScalingMode::Free);
+    assert_eq!(camera.reference_resolution(), glam::UVec2::new(320, 180));
+    assert_eq!(camera.framing_mode(), PixelFramingMode::Letterbox);
+    assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::None);
+}
+
+#[test]
+fn camera_rejects_invalid_pixel_settings() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera2D").unwrap();
+
+    for (key, value) in [
+        ("ScalingMode", Value::String("Unknown".into())),
+        ("FramingMode", Value::String("Unknown".into())),
+        ("PixelSnapMode", Value::String("Unknown".into())),
+        ("ReferenceResolutionWidth", Value::Integer(0)),
+        ("ReferenceResolutionHeight", Value::Integer(0)),
+    ] {
+        let entity = world.spawn();
+        let mut table = Table::new();
+        table.insert(key.into(), value);
+        assert!(
+            (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).is_err(),
+            "{key} should fail deserialization"
+        );
+    }
 }
 
 #[test]

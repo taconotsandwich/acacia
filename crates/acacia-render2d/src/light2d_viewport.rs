@@ -26,7 +26,7 @@ use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
 use crate::camera_selection::{ExclusiveCamera2D, select_active_camera_2d};
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport_rect_from_transform};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, resolve_camera_2d_projection, target_size};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
@@ -83,16 +83,22 @@ fn light_viewport(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> LightViewport2D {
-    let rect = viewport_rect_from_transform(camera, transform, screen, ppu);
-    let cam_pos = transform.position();
-    let half_w = (rect.max().x - rect.min().x) * 0.5;
-    let half_h = (rect.max().y - rect.min().y) * 0.5;
+    let proj = resolve_camera_2d_projection(camera, transform.position(), screen, ppu);
+    let letterboxed = proj.active_pixels != proj.base_pixels;
+    let (half_w, half_h) = proj.half_extents;
+    let cam_pos = proj.center;
 
     // The lighting pass maps this onto the part of the target it lights.
     LightViewport2D {
-        world_rect: [rect.min().x, rect.min().y, rect.max().x, rect.max().y],
+        world_rect: [
+            cam_pos.x - half_w,
+            cam_pos.y - half_h,
+            cam_pos.x + half_w,
+            cam_pos.y + half_h,
+        ],
         cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
-        viewport: camera.viewport(),
+        viewport: proj.active_viewport,
+        viewport_pixels: letterboxed.then_some(proj.active_pixels),
     }
 }
 

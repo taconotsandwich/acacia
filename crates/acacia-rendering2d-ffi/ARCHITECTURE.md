@@ -35,15 +35,17 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Key types
 
 - `FfiCamera2D`: zoom, background colour, normalized viewport, target
-  texture, zone anchor and layers, culling mask, priority, clear mode
-  and the renderer asset id.
+  texture, zone anchor and layers, culling mask, priority, clear mode,
+  the renderer asset id, scaling mode, framing mode, pixel snap mode and
+  reference resolution.
 - `PendingCamera2D` and `PendingSpriteRenderer`: what a deferred
   callback has written and the flush has still to apply.
 
 ## Invariants and decisions
 
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
-   a viewport inside the normalized target, a known clear mode, a
+   a viewport inside the normalized target, known clear, scaling,
+   framing and pixel snap modes, positive reference resolution, a
    non-nil sprite id, flags of 0 or 1, and a sorting order that fits
    `i16`. A rejected write enqueues nothing.
 2. In a deferred callback every write records an overlay and buffers a

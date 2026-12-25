@@ -397,16 +397,24 @@ impl RenderFrame<'_> {
         }
 
         self.graph.clear();
-        let viewport = crate::engine::viewport_pixel_rect(output.viewport, output_width.max(1), output_height.max(1));
+        let viewport = resolve_output_viewport_pixels(&output, output_width, output_height);
         let settings = output_target_settings(self.target_settings, output.capture);
-        configure_graph_extents(self.graph, viewport, &settings, device_max_dimension(world));
+        configure_graph_extents_for_output(
+            self.graph,
+            viewport,
+            &settings,
+            output.render_extent,
+            output.capture,
+            device_max_dimension(world),
+        );
         self.graph.set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
         // the target to other cameras keeps the target's pixels, while the
         // textures the graph allocates for it still clear. A capture renders
         // all of its target. The solid clear colour is display-referred:
         // `hdr` takes it as authored, whatever the camera's exposure.
-        let covers = output.capture || viewport_covers_target(viewport, output_width, output_height);
+        let covers =
+            output.capture || output.clears_target || viewport_covers_target(viewport, output_width, output_height);
         self.graph.color_start = match output.color_clear {
             Some(color) if covers => ColorStart::Clear(color),
             Some(color) => ColorStart::ClearAllocated(color),
@@ -713,16 +721,62 @@ fn output_target_settings(settings: &RenderTargetSettings, capture: bool) -> Ren
 pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) -> Option<(u32, u32)> {
     let target = world.get_resource::<FrameTarget>().map(|target| target.clone())?;
     let (_, width, height) = resolve_output_target(world, &target, output.target_texture)?;
-    let viewport = crate::engine::viewport_pixel_rect(output.viewport, width.max(1), height.max(1));
+    let viewport = resolve_output_viewport_pixels(output, width, height);
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-    Some(output_target_settings(&settings, output.capture).scaled_extent(
-        viewport.width,
-        viewport.height,
+    Some(resolve_render_extent(
+        viewport,
+        &output_target_settings(&settings, output.capture),
+        output.render_extent,
+        output.capture,
         device_max_dimension(world),
     ))
+}
+
+fn clamp_render_extent(width: u32, height: u32, max_dimension: u32) -> (u32, u32) {
+    let (width, height) = (width.max(1), height.max(1));
+    let max_dimension = max_dimension.max(1);
+    if width <= max_dimension && height <= max_dimension {
+        return (width, height);
+    }
+    let scale = (max_dimension as f64) / (width.max(height) as f64);
+    let side = |length: u32| ((length as f64 * scale).round() as u32).clamp(1, max_dimension);
+    (side(width), side(height))
+}
+
+fn resolve_output_viewport_pixels(
+    output: &RenderOutputDescriptor,
+    target_width: u32,
+    target_height: u32,
+) -> crate::camera::CameraViewportPixels {
+    let target_width = target_width.max(1);
+    let target_height = target_height.max(1);
+    match output.viewport_pixels {
+        Some(px) => {
+            let x = px.x.min(target_width - 1);
+            let y = px.y.min(target_height - 1);
+            let width = px.width.max(1).min(target_width - x);
+            let height = px.height.max(1).min(target_height - y);
+            crate::camera::CameraViewportPixels { x, y, width, height }
+        }
+        None => crate::engine::viewport_pixel_rect(output.viewport, target_width, target_height),
+    }
+}
+
+fn resolve_render_extent(
+    viewport: crate::camera::CameraViewportPixels,
+    target_settings: &RenderTargetSettings,
+    render_extent: Option<(u32, u32)>,
+    capture: bool,
+    max_dimension: u32,
+) -> (u32, u32) {
+    if !capture && let Some((width, height)) = render_extent {
+        clamp_render_extent(width, height, max_dimension)
+    } else {
+        target_settings.scaled_extent(viewport.width, viewport.height, max_dimension)
+    }
 }
 
 /// Size `graph` for `viewport`: its output is the viewport, and the targets
@@ -733,8 +787,20 @@ pub(crate) fn configure_graph_extents(
     target_settings: &RenderTargetSettings,
     max_dimension: u32,
 ) {
+    configure_graph_extents_for_output(graph, viewport, target_settings, None, false, max_dimension);
+}
+
+fn configure_graph_extents_for_output(
+    graph: &mut RhiRenderGraph,
+    viewport: crate::camera::CameraViewportPixels,
+    target_settings: &RenderTargetSettings,
+    render_extent: Option<(u32, u32)>,
+    capture: bool,
+    max_dimension: u32,
+) {
     graph.set_native_output_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-    let (render_width, render_height) = target_settings.scaled_extent(viewport.width, viewport.height, max_dimension);
+    let (render_width, render_height) =
+        resolve_render_extent(viewport, target_settings, render_extent, capture, max_dimension);
     graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 

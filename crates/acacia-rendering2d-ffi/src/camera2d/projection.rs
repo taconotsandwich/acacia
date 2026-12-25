@@ -19,13 +19,7 @@ fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, Sc
     if is_deferred()
         && let Some(pending) = overlay_get_camera_2d(entity)
     {
-        camera.set_zoom(pending.zoom);
-        camera.set_viewport(acacia_render::CameraViewport {
-            x: pending.viewport_x,
-            y: pending.viewport_y,
-            width: pending.viewport_width,
-            height: pending.viewport_height,
-        });
+        camera = super::layout::check_camera_2d_ffi(super::layout::ffi_from_pending(pending))?.into_camera();
     }
     let position = world_transform_2d(world, entity)
         .map(|transform| transform.position())

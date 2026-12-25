@@ -5,12 +5,16 @@
 //! `acacia-render`.
 
 use acacia_api_desc as desc;
-use acacia_binary::Table;
-use acacia_node::node_component::group_key;
+use acacia_binary::{Table, Value};
+use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use acacia_render::camera::CameraClearMode;
 
-use crate::camera2d::{Camera2D, clear_mode_from_raw, clear_mode_to_raw};
+use crate::camera2d::{
+    Camera2D, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, PixelFramingMode, PixelScalingMode, PixelSnapMode,
+    clear_mode_from_raw, clear_mode_to_raw, framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw,
+    pixel_snap_mode_to_raw, scaling_mode_from_raw, scaling_mode_to_raw,
+};
 
 /// The 2D camera's viewport authors as four scalars suffixed `X`, `Y`, `Width`
 /// and `Height`, defaulting to the whole target.
@@ -87,6 +91,237 @@ impl DescriptorFieldGroup for ClearModeKey {
             .and_then(|value| CameraClearMode::decode_field(component, field, value).ok())
             .unwrap_or(CameraClearMode::SolidColor);
         Ok(clear_mode_to_raw(mode))
+    }
+}
+
+impl DescriptorField for PixelScalingMode {
+    fn descriptor_field_type() -> desc::FieldType {
+        desc::enum_field_type!(vec![
+            "Free".to_string(),
+            "PixelPerfectViewport".to_string(),
+            "PixelPerfectDirect".to_string(),
+        ])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Free
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Free => "Free",
+                Self::PixelPerfectViewport => "PixelPerfectViewport",
+                Self::PixelPerfectDirect => "PixelPerfectDirect",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "Free" => Ok(Self::Free),
+            "PixelPerfectViewport" => Ok(Self::PixelPerfectViewport),
+            "PixelPerfectDirect" => Ok(Self::PixelPerfectDirect),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
+        }
+    }
+}
+
+impl DescriptorField for PixelFramingMode {
+    fn descriptor_field_type() -> desc::FieldType {
+        desc::enum_field_type!(vec![
+            "Letterbox".to_string(),
+            "Expand".to_string(),
+            "Crop".to_string(),
+            "Stretch".to_string(),
+        ])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Letterbox
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Letterbox => "Letterbox",
+                Self::Expand => "Expand",
+                Self::Crop => "Crop",
+                Self::Stretch => "Stretch",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "Letterbox" => Ok(Self::Letterbox),
+            "Expand" => Ok(Self::Expand),
+            "Crop" => Ok(Self::Crop),
+            "Stretch" => Ok(Self::Stretch),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
+        }
+    }
+}
+
+impl DescriptorField for PixelSnapMode {
+    fn descriptor_field_type() -> desc::FieldType {
+        desc::enum_field_type!(vec!["None".to_string(), "Transform".to_string(), "Vertex".to_string(),])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::None
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::None => "None",
+                Self::Transform => "Transform",
+                Self::Vertex => "Vertex",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "None" => Ok(Self::None),
+            "Transform" => Ok(Self::Transform),
+            "Vertex" => Ok(Self::Vertex),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
+        }
+    }
+}
+
+/// Authored key adapter for [`Camera2D::scaling_mode`].
+pub struct ScalingModeKey;
+
+impl DescriptorFieldGroup for ScalingModeKey {
+    type Value = u8;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            PixelScalingMode::descriptor_field_type(),
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), scaling_mode_from_raw(*value).encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let mode = match table.get(field) {
+            Some(value) => PixelScalingMode::decode_field(component, field, value)?,
+            None => PixelScalingMode::Free,
+        };
+        Ok(scaling_mode_to_raw(mode))
+    }
+}
+
+/// Authored width and height keys for [`Camera2D::reference_resolution`].
+pub struct ReferenceResolutionKeys;
+
+impl DescriptorFieldGroup for ReferenceResolutionKeys {
+    type Value = [u32; 2];
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        ["Width", "Height"]
+            .into_iter()
+            .map(|axis| {
+                desc::field_descriptor!(
+                    format!("{field}{axis}"),
+                    format!("{_display} {axis}"),
+                    desc::FieldType::U32,
+                )
+            })
+            .collect()
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        for (axis, component) in ["Width", "Height"].into_iter().zip(value) {
+            table.insert(format!("{field}{axis}"), component.encode_field());
+        }
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let width_key = format!("{field}Width");
+        let height_key = format!("{field}Height");
+        let width: u32 = group_key(component, &width_key, table, DEFAULT_REFERENCE_WIDTH)?;
+        let height: u32 = group_key(component, &height_key, table, DEFAULT_REFERENCE_HEIGHT)?;
+        if width == 0 {
+            return Err(field_error(component, &width_key, "must be greater than zero"));
+        }
+        if height == 0 {
+            return Err(field_error(component, &height_key, "must be greater than zero"));
+        }
+        Ok([width, height])
+    }
+}
+
+/// Authored key adapter for [`Camera2D::framing_mode`].
+pub struct FramingModeKey;
+
+impl DescriptorFieldGroup for FramingModeKey {
+    type Value = u8;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            PixelFramingMode::descriptor_field_type(),
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), framing_mode_from_raw(*value).encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let mode = match table.get(field) {
+            Some(value) => PixelFramingMode::decode_field(component, field, value)?,
+            None => PixelFramingMode::Letterbox,
+        };
+        Ok(framing_mode_to_raw(mode))
+    }
+}
+
+/// Authored key adapter for [`Camera2D::pixel_snap_mode`].
+pub struct PixelSnapModeKey;
+
+impl DescriptorFieldGroup for PixelSnapModeKey {
+    type Value = u8;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            PixelSnapMode::descriptor_field_type(),
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), pixel_snap_mode_from_raw(*value).encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let mode = match table.get(field) {
+            Some(value) => PixelSnapMode::decode_field(component, field, value)?,
+            None => PixelSnapMode::None,
+        };
+        Ok(pixel_snap_mode_to_raw(mode))
     }
 }
 

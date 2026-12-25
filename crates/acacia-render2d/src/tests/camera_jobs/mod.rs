@@ -473,3 +473,35 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
 
     assert_eq!(world.get_resource::<SpritePreparedFrame>().unwrap().frame_sprites, 5);
 }
+
+#[test]
+fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_clears_target() {
+    let mut world = world();
+    world.insert_resource(ScreenSize::new(1366, 768));
+    let authored = Camera2D::default()
+        .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(glam::UVec2::new(320, 180))
+        .with_framing_mode(crate::PixelFramingMode::Letterbox)
+        .with_background_color(BACKGROUND);
+    let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
+    let job = render_camera(entity, authored);
+    acacia_zone::engine::prepare_zones(&mut world);
+    let view = sprite_view_data(&job, &ScreenSize::new(1366, 768), &PixelsPerUnit(1.0)).0;
+
+    let first_out = camera2d_render_output(&world, &job, true, true, view);
+    assert_eq!(first_out.render_extent(), Some((320, 180)));
+    assert_eq!(
+        first_out.viewport_pixels(),
+        Some(acacia_render::CameraViewportPixels {
+            x: 43,
+            y: 24,
+            width: 1280,
+            height: 720,
+        })
+    );
+    assert!(first_out.clears_target());
+
+    let second_out = camera2d_render_output(&world, &job, false, false, view);
+    assert_eq!(second_out.render_extent(), Some((320, 180)));
+    assert!(!second_out.clears_target());
+}

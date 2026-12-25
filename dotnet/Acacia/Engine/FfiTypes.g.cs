@@ -2747,6 +2747,11 @@ internal unsafe struct FfiCamera2D
     public int Priority;
     public byte ClearMode;
     public fixed byte RendererId[16];
+    public byte ScalingMode;
+    public byte FramingMode;
+    public byte PixelSnapMode;
+    public uint ReferenceWidth;
+    public uint ReferenceHeight;
 }
 
 #endif

@@ -15,9 +15,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer, StreamedBuffers};
 use acacia_rhi::{
-    AddressMode, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout,
-    BufferUsages, ColorTargetState, ColorWrites, Extent3d, MultisampleState, Origin3d, PrimitiveState,
-    SamplerDescriptor, ShaderStages, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    AddressMode, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType,
+    BufferDataLayout, BufferUsages, ColorTargetState, ColorWrites, Extent3d, MultisampleState, Origin3d,
+    PrimitiveState, SamplerDescriptor, ShaderStages, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureSampleType, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
@@ -146,6 +146,8 @@ impl FilterUniforms {
     }
 }
 
+type FilterPipelineKey = (FilterKind, TextureFormat, u32, Option<BlendState>);
+
 struct FilterGpuInner {
     device_id: GpuDeviceId,
     _default_mask_texture: Texture,
@@ -159,7 +161,7 @@ struct FilterGpuInner {
     color_matrix_shader: ShaderModule,
     shadow_shader: ShaderModule,
     fast_pipelines: [OnceLock<(TextureFormat, u32, RenderPipeline)>; 3],
-    pipelines: RwLock<HashMap<(FilterKind, TextureFormat, u32), RenderPipeline>>,
+    pipelines: RwLock<HashMap<FilterPipelineKey, RenderPipeline>>,
 }
 
 /// GPU shader modules, layouts, default resources, and pipeline cache for
@@ -309,15 +311,28 @@ impl FilterGpu {
         format: TextureFormat,
         sample_count: u32,
     ) -> Result<RenderPipeline, FilterGpuError> {
+        self.pipeline_with_blend(gpu, kind, format, sample_count, None)
+    }
+
+    /// Returns a cached pipeline for `(kind, format, sample_count, blend)`, creating it on first use.
+    pub fn pipeline_with_blend(
+        &self,
+        gpu: &GpuDevice,
+        kind: FilterKind,
+        format: TextureFormat,
+        sample_count: u32,
+        blend: Option<BlendState>,
+    ) -> Result<RenderPipeline, FilterGpuError> {
         let samples = sample_count.max(1);
         let fast = &self.inner.fast_pipelines[kind as usize];
-        if let Some((cached_format, cached_samples, pipeline)) = fast.get()
+        if blend.is_none()
+            && let Some((cached_format, cached_samples, pipeline)) = fast.get()
             && *cached_format == format
             && *cached_samples == samples
         {
             return Ok(pipeline.clone());
         }
-        let key = (kind, format, samples);
+        let key = (kind, format, samples, blend);
         {
             let cache = self.inner.pipelines.read().unwrap_or_else(PoisonError::into_inner);
             if let Some(pipeline) = cache.get(&key) {
@@ -352,7 +367,7 @@ impl FilterGpu {
                     compilation_options: PipelineCompilationOptions::default(),
                     targets: &[Some(ColorTargetState {
                         format,
-                        blend: None,
+                        blend,
                         write_mask: ColorWrites::ALL,
                     })],
                 }),
@@ -367,7 +382,9 @@ impl FilterGpu {
             })?;
         let mut cache = self.inner.pipelines.write().unwrap_or_else(PoisonError::into_inner);
         let pipeline = cache.entry(key).or_insert(pipeline).clone();
-        let _ = fast.set((format, samples, pipeline.clone()));
+        if blend.is_none() {
+            let _ = fast.set((format, samples, pipeline.clone()));
+        }
         Ok(pipeline)
     }
 }

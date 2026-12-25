@@ -465,3 +465,4 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
 }
 
 mod filter_mode;
+mod pixel_perfect;

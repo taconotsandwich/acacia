@@ -1467,7 +1467,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTransform2D, position) == 0);
     assert!(std::mem::offset_of!(FfiTransform2D, rotation) == 8);
     assert!(std::mem::offset_of!(FfiTransform2D, scale) == 12);
-    assert!(std::mem::size_of::<FfiCamera2D>() == 88);
+    assert!(std::mem::size_of::<FfiCamera2D>() == 96);
     assert!(std::mem::offset_of!(FfiCamera2D, zoom) == 0);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
@@ -1484,6 +1484,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera2D, priority) == 64);
     assert!(std::mem::offset_of!(FfiCamera2D, clear_mode) == 68);
     assert!(std::mem::offset_of!(FfiCamera2D, renderer_id) == 69);
+    assert!(std::mem::offset_of!(FfiCamera2D, scaling_mode) == 85);
+    assert!(std::mem::offset_of!(FfiCamera2D, framing_mode) == 86);
+    assert!(std::mem::offset_of!(FfiCamera2D, pixel_snap_mode) == 87);
+    assert!(std::mem::offset_of!(FfiCamera2D, reference_width) == 88);
+    assert!(std::mem::offset_of!(FfiCamera2D, reference_height) == 92);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);

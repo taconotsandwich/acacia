@@ -20,4 +20,9 @@ pub struct FfiCamera2D {
     pub clear_mode: u8,
     /// The renderer asset's id as big-endian UUID bytes; all zero names none.
     pub renderer_id: [u8; 16],
+    pub scaling_mode: u8,
+    pub framing_mode: u8,
+    pub pixel_snap_mode: u8,
+    pub reference_width: u32,
+    pub reference_height: u32,
 }

@@ -91,6 +91,8 @@ fn view_uniform_key_tracks_matrix_changes() {
 
     assert_eq!(view_uniform_key(&first), view_uniform_key(&same));
     assert_ne!(view_uniform_key(&first), view_uniform_key(&moved));
+    let snapped = first.with_pixel_snap([-4.0, -3.0, 0.01, 0.01]);
+    assert_ne!(view_uniform_key(&first), view_uniform_key(&snapped));
 }
 
 #[test]

@@ -56,6 +56,11 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         priority,
         clear_mode: 1,
         renderer_id: SCRIPT_RENDERER,
+        scaling_mode: 0,
+        framing_mode: 0,
+        pixel_snap_mode: 0,
+        reference_width: 320,
+        reference_height: 180,
     }
 }
 
@@ -77,6 +82,11 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         priority: 0,
         clear_mode: 0,
         renderer_id: [0; 16],
+        scaling_mode: 0,
+        framing_mode: 0,
+        pixel_snap_mode: 0,
+        reference_width: 0,
+        reference_height: 0,
     };
     let status = acacia_camera2d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
@@ -111,6 +121,26 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
 
         cam = camera(1.0, 0);
         cam.clear_mode = 4;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.scaling_mode = 3;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.framing_mode = 4;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.pixel_snap_mode = 3;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.reference_width = 0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.reference_height = 0;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -312,6 +342,11 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         priority: -3,
         clear_mode: 2,
         renderer_id: SCRIPT_RENDERER,
+        scaling_mode: 1,
+        framing_mode: 2,
+        pixel_snap_mode: 2,
+        reference_width: 640,
+        reference_height: 360,
     };
     enter_world(&mut world, |_| {
         assert_eq!(set_cam(entity, written), StatusCode::Ok);
@@ -332,7 +367,11 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         .with_zone_layers(0b0011)
         .with_priority(-3)
         .with_clear_mode(acacia_render::CameraClearMode::DepthOnly)
-        .with_zone_anchor(Some(acacia_core::Entity::new(42, 7)));
+        .with_zone_anchor(Some(acacia_core::Entity::new(42, 7)))
+        .with_scaling_mode(acacia_render2d::PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(glam::UVec2::new(640, 360))
+        .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
+        .with_pixel_snap_mode(acacia_render2d::PixelSnapMode::Vertex);
     acacia_render2d::engine::set_camera_2d_renderer(&mut expected, AcaciaRenderer2DId(asset(SCRIPT_RENDERER)));
     assert_eq!(live_camera(&world, entity), expected);
 }

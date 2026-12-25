@@ -2805,6 +2805,11 @@ struct acacia_camera2_d {
     int32_t priority;
     uint8_t clear_mode;
     uint8_t renderer_id[16];
+    uint8_t scaling_mode;
+    uint8_t framing_mode;
+    uint8_t pixel_snap_mode;
+    uint32_t reference_width;
+    uint32_t reference_height;
 };
 
 struct acacia_component_type_id {

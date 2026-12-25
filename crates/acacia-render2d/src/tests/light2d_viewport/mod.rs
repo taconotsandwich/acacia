@@ -276,3 +276,91 @@ fn output_preparation_uses_the_camera_being_rendered() {
         [-80.0, -32.0, -48.0, 32.0]
     );
 }
+
+#[test]
+fn letterboxed_camera_passes_exact_pixel_bounds_without_round_trip_drift() {
+    use crate::camera2d::{PixelFramingMode, PixelScalingMode};
+    use glam::{UVec2, Vec2};
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.insert_resource(LightActive2D);
+    world.insert_resource(LightViewport2D::default());
+    // At width 642, a 320x180 letterboxed camera renders into active_pixels = (1, 0, 640, 360);
+    // round-tripping normalized floats through floor/ceil would turn that into (0, 0, 641, 360).
+    world.insert_resource(ScreenSize::new(642, 360));
+    world.insert_resource(PixelsPerUnit(16.0));
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera2D::default()
+            .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+            .with_reference_resolution(UVec2::new(320, 180))
+            .with_framing_mode(PixelFramingMode::Letterbox),
+    );
+    world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
+    );
+
+    run_system(&mut world);
+
+    let vp = world.resource::<LightViewport2D>();
+    assert_eq!(
+        vp.viewport_pixels,
+        Some(acacia_render::CameraViewportPixels {
+            x: 1,
+            y: 0,
+            width: 640,
+            height: 360,
+        })
+    );
+    assert_eq!(vp.uniform_over(642, 360, (1, 0, 640, 360)), vp.cam_uniform);
+}
+
+#[test]
+fn free_camera_uses_normalized_viewport_on_output_larger_than_screen_size() {
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.insert_resource(LightActive2D);
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(ScreenSize::new(800, 600));
+    world.insert_resource(PixelsPerUnit(100.0));
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera2D {
+            viewport: [0.25, 0.25, 0.5, 0.5],
+            ..Camera2D::default()
+        },
+    );
+    world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, Vec2::ONE),
+    );
+
+    run_system(&mut world);
+
+    let vp = world.resource::<LightViewport2D>();
+
+    // On an output twice ScreenSize (1600x1200), the normalized [0.25, 0.25, 0.5, 0.5]
+    // viewport covers (400, 300, 800, 600), matching main's normalized behaviour.
+    let expected_on_main = LightViewport2D {
+        viewport_pixels: None,
+        ..*vp
+    };
+    assert_eq!(
+        vp.uniform_over(1600, 1200, (400, 300, 800, 600)),
+        expected_on_main.uniform_over(1600, 1200, (400, 300, 800, 600))
+    );
+    assert_eq!(
+        vp.uniform_over(1600, 1200, (0, 0, 1600, 1200)),
+        expected_on_main.uniform_over(1600, 1200, (0, 0, 1600, 1200))
+    );
+    assert_eq!(vp.viewport_pixels, None);
+}

@@ -1,0 +1,267 @@
+//! Pixel-perfect virtual resolution, framing, and texel-grid snapping for [`Camera2D`](super::Camera2D).
+
+use acacia_render::{CameraViewport, CameraViewportPixels};
+use glam::Vec2;
+
+use super::{Camera2D, PixelsPerUnit, ScreenSize};
+
+pub(crate) const DEFAULT_REFERENCE_WIDTH: u32 = 320;
+pub(crate) const DEFAULT_REFERENCE_HEIGHT: u32 = 180;
+
+pub(crate) const fn default_reference_resolution() -> [u32; 2] {
+    [DEFAULT_REFERENCE_WIDTH, DEFAULT_REFERENCE_HEIGHT]
+}
+
+/// How a [`Camera2D`] sizes its projection and render target.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum PixelScalingMode {
+    /// Continuous orthographic view sized from the target viewport, [`PixelsPerUnit`] and
+    /// [`Camera2D::zoom`].
+    #[default]
+    Free,
+    /// Renders into an explicit virtual render target derived from
+    /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`], then composites into the
+    /// output viewport with a linear upscale filter (letterbox or pillarbox bars take the camera's
+    /// background colour).
+    PixelPerfectViewport,
+    /// Renders at output resolution with an integer pixel zoom multiplier derived from
+    /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`].
+    PixelPerfectDirect,
+}
+
+/// How a pixel-perfect [`Camera2D`] fits [`Camera2D::reference_resolution`] into an output
+/// viewport of a different aspect ratio.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum PixelFramingMode {
+    /// Preserves the exact reference resolution, centring the active view with letterbox or
+    /// pillarbox bars at the largest fitting integer scale (or aspect-preserving scale when the
+    /// output is smaller than the reference resolution).
+    #[default]
+    Letterbox,
+    /// Fills the output viewport without bars by expanding the visible world area beyond the
+    /// reference resolution along the wider axis.
+    Expand,
+    /// Fills the output viewport without bars by cropping the reference resolution along the
+    /// narrower axis.
+    Crop,
+    /// Stretches the reference resolution across the output viewport without bars.
+    Stretch,
+}
+
+/// How a [`Camera2D`] quantizes positions to its world texel grid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum PixelSnapMode {
+    /// No quantization; camera and sprite vertices move smoothly across subpixels.
+    #[default]
+    None,
+    /// Snaps the camera's projection origin to integer multiples of the camera's texel step.
+    Transform,
+    /// Snaps both the camera's projection origin and rendered sprite quad vertices to integer
+    /// multiples of the camera's texel step (affects sprites only; tilemaps, 2D terrain, lines,
+    /// particles and text are not vertex-snapped).
+    Vertex,
+}
+
+pub(crate) const fn scaling_mode_from_raw(raw: u8) -> PixelScalingMode {
+    match raw {
+        0 => PixelScalingMode::Free,
+        1 => PixelScalingMode::PixelPerfectViewport,
+        2 => PixelScalingMode::PixelPerfectDirect,
+        _ => PixelScalingMode::Free,
+    }
+}
+
+pub(crate) const fn scaling_mode_to_raw(mode: PixelScalingMode) -> u8 {
+    match mode {
+        PixelScalingMode::Free => 0,
+        PixelScalingMode::PixelPerfectViewport => 1,
+        PixelScalingMode::PixelPerfectDirect => 2,
+    }
+}
+
+pub(crate) const fn framing_mode_from_raw(raw: u8) -> PixelFramingMode {
+    match raw {
+        0 => PixelFramingMode::Letterbox,
+        1 => PixelFramingMode::Expand,
+        2 => PixelFramingMode::Crop,
+        3 => PixelFramingMode::Stretch,
+        _ => PixelFramingMode::Letterbox,
+    }
+}
+
+pub(crate) const fn framing_mode_to_raw(mode: PixelFramingMode) -> u8 {
+    match mode {
+        PixelFramingMode::Letterbox => 0,
+        PixelFramingMode::Expand => 1,
+        PixelFramingMode::Crop => 2,
+        PixelFramingMode::Stretch => 3,
+    }
+}
+
+pub(crate) const fn pixel_snap_mode_from_raw(raw: u8) -> PixelSnapMode {
+    match raw {
+        0 => PixelSnapMode::None,
+        1 => PixelSnapMode::Transform,
+        2 => PixelSnapMode::Vertex,
+        _ => PixelSnapMode::None,
+    }
+}
+
+pub(crate) const fn pixel_snap_mode_to_raw(mode: PixelSnapMode) -> u8 {
+    match mode {
+        PixelSnapMode::None => 0,
+        PixelSnapMode::Transform => 1,
+        PixelSnapMode::Vertex => 2,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Camera2DProjection {
+    pub active_viewport: CameraViewport,
+    pub active_pixels: CameraViewportPixels,
+    pub base_pixels: CameraViewportPixels,
+    pub render_extent: Option<(u32, u32)>,
+    pub half_extents: (f32, f32),
+    pub unit_half_extents: (f32, f32),
+    pub center: Vec2,
+    pub vertex_pixel_snap: [f32; 4],
+}
+
+fn letterbox_pixels(base: CameraViewportPixels, ref_w: u32, ref_h: u32) -> CameraViewportPixels {
+    let scale_int = (base.width / ref_w).min(base.height / ref_h);
+    let (aw, ah) = if scale_int >= 1 {
+        (ref_w * scale_int, ref_h * scale_int)
+    } else {
+        let scale = (base.width as f32 / ref_w as f32).min(base.height as f32 / ref_h as f32);
+        (
+            ((ref_w as f32 * scale).round() as u32).clamp(1, base.width),
+            ((ref_h as f32 * scale).round() as u32).clamp(1, base.height),
+        )
+    };
+    CameraViewportPixels {
+        x: base.x + (base.width - aw) / 2,
+        y: base.y + (base.height - ah) / 2,
+        width: aw,
+        height: ah,
+    }
+}
+
+pub(crate) fn resolve_camera_2d_projection(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Camera2DProjection {
+    let target_w = screen.width().max(1);
+    let target_h = screen.height().max(1);
+    let sanitized_vp = cam2d.viewport().sanitized();
+    let base_pixels = acacia_render::engine::viewport_pixel_rect(sanitized_vp, target_w, target_h);
+    let zoom = cam2d.zoom.abs().max(f32::EPSILON);
+    let ppu_val = ppu.0.abs().max(f32::EPSILON);
+    let ref_w = cam2d.reference_resolution[0].max(1);
+    let ref_h = cam2d.reference_resolution[1].max(1);
+
+    let (active_pixels, render_extent, unit_half_extents) = match cam2d.scaling_mode() {
+        PixelScalingMode::Free => {
+            let unit_h = base_pixels.height as f32 / (2.0 * ppu_val);
+            let unit_w = unit_h * (base_pixels.width as f32 / base_pixels.height as f32);
+            (base_pixels, None, (unit_w, unit_h))
+        }
+        PixelScalingMode::PixelPerfectViewport => {
+            let (active_px, vw, vh) = match cam2d.framing_mode() {
+                PixelFramingMode::Letterbox => (letterbox_pixels(base_pixels, ref_w, ref_h), ref_w, ref_h),
+                PixelFramingMode::Expand => {
+                    let scale = (base_pixels.width as f32 / ref_w as f32)
+                        .min(base_pixels.height as f32 / ref_h as f32)
+                        .max(f32::EPSILON);
+                    let vw = ((base_pixels.width as f32 / scale).round() as u32).max(1);
+                    let vh = ((base_pixels.height as f32 / scale).round() as u32).max(1);
+                    (base_pixels, vw, vh)
+                }
+                PixelFramingMode::Crop => {
+                    let scale = (base_pixels.width as f32 / ref_w as f32)
+                        .max(base_pixels.height as f32 / ref_h as f32)
+                        .max(f32::EPSILON);
+                    let vw = ((base_pixels.width as f32 / scale).round() as u32).clamp(1, ref_w);
+                    let vh = ((base_pixels.height as f32 / scale).round() as u32).clamp(1, ref_h);
+                    (base_pixels, vw, vh)
+                }
+                PixelFramingMode::Stretch => (base_pixels, ref_w, ref_h),
+            };
+            let unit_w = vw as f32 / (2.0 * ppu_val);
+            let unit_h = vh as f32 / (2.0 * ppu_val);
+            (active_px, Some((vw, vh)), (unit_w, unit_h))
+        }
+        PixelScalingMode::PixelPerfectDirect => match cam2d.framing_mode() {
+            PixelFramingMode::Letterbox => {
+                let active_px = letterbox_pixels(base_pixels, ref_w, ref_h);
+                let unit_w = ref_w as f32 / (2.0 * ppu_val);
+                let unit_h = ref_h as f32 / (2.0 * ppu_val);
+                (active_px, None, (unit_w, unit_h))
+            }
+            PixelFramingMode::Expand => {
+                let k = (base_pixels.width / ref_w).min(base_pixels.height / ref_h).max(1) as f32;
+                let unit_w = base_pixels.width as f32 / (2.0 * ppu_val * k);
+                let unit_h = base_pixels.height as f32 / (2.0 * ppu_val * k);
+                (base_pixels, None, (unit_w, unit_h))
+            }
+            PixelFramingMode::Crop => {
+                let k = base_pixels
+                    .width
+                    .div_ceil(ref_w)
+                    .max(base_pixels.height.div_ceil(ref_h))
+                    .max(1) as f32;
+                let unit_w = base_pixels.width as f32 / (2.0 * ppu_val * k);
+                let unit_h = base_pixels.height as f32 / (2.0 * ppu_val * k);
+                (base_pixels, None, (unit_w, unit_h))
+            }
+            PixelFramingMode::Stretch => {
+                let unit_w = ref_w as f32 / (2.0 * ppu_val);
+                let unit_h = ref_h as f32 / (2.0 * ppu_val);
+                (base_pixels, None, (unit_w, unit_h))
+            }
+        },
+    };
+
+    let active_viewport = if active_pixels == base_pixels {
+        sanitized_vp
+    } else {
+        CameraViewport {
+            x: active_pixels.x as f32 / target_w as f32,
+            y: active_pixels.y as f32 / target_h as f32,
+            width: active_pixels.width as f32 / target_w as f32,
+            height: active_pixels.height as f32 / target_h as f32,
+        }
+        .sanitized()
+    };
+
+    let half_w = unit_half_extents.0 / zoom;
+    let half_h = unit_half_extents.1 / zoom;
+    let step = 1.0 / (ppu_val * zoom);
+    let snap_mode = cam2d.pixel_snap_mode();
+    let (center, vertex_pixel_snap) = if snap_mode != PixelSnapMode::None && cam_position.is_finite() && step > 0.0 {
+        let snap_axis = |coord: f32| ((coord / step) + 0.5 + (1.0 / 64.0)).floor() * step;
+        let min_x = snap_axis(cam_position.x - half_w);
+        let min_y = snap_axis(cam_position.y - half_h);
+        let snapped = Vec2::new(min_x + half_w, min_y + half_h);
+        let snap_uniform = if snap_mode == PixelSnapMode::Vertex {
+            [min_x, min_y, step, step]
+        } else {
+            [0.0; 4]
+        };
+        (snapped, snap_uniform)
+    } else {
+        (cam_position, [0.0; 4])
+    };
+
+    Camera2DProjection {
+        active_viewport,
+        active_pixels,
+        base_pixels,
+        render_extent,
+        half_extents: (half_w, half_h),
+        unit_half_extents,
+        center,
+        vertex_pixel_snap,
+    }
+}
