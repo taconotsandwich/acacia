@@ -2290,6 +2290,8 @@ acacia-collections	Acacia.Engine	variant	OverflowPolicy	Error	unit	script
 acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	script
 acacia-compute	Acacia.Engine	data_enum	ComputeBufferError			script
 acacia-compute	Acacia.Engine	data_enum	ComputeShaderError			script
+acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_buffer	ctx|fallible	script
+acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	buffer_type	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	byte_length	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	count	self	script
@@ -2304,9 +2306,11 @@ acacia-compute	Acacia.Engine	method	ComputeShader	set_buffer	self|fallible	scrip
 acacia-compute	Acacia.Engine	method	ComputeShader	set_float	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_int	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_vector	self|fallible	script
+acacia-compute	Acacia.Engine	struct	AsyncGpuReadback			script
 acacia-compute	Acacia.Engine	struct	ComputeBuffer			script
 acacia-compute	Acacia.Engine	struct	ComputeShader			script
 acacia-compute	Acacia.Engine	variant	ComputeBufferError	DataRejected	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	GpuBufferUnavailable	unit	script
 acacia-compute	Acacia.Engine	variant	ComputeBufferError	InvalidSize	unit	script
 acacia-compute	Acacia.Engine	variant	ComputeBufferError	MissingResource	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ComputePackage	data	script
@@ -4793,7 +4797,6 @@ acacia-gpu	Acacia.Engine	field	RuntimeTexture	format		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	height		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	width		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
-acacia-gpu	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self	script
@@ -4801,7 +4804,6 @@ acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	has_error	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
-acacia-gpu	Acacia.Engine	struct	AsyncGpuReadback			script
 acacia-gpu	Acacia.Engine	struct	GpuReadbackRequest			script
 acacia-gpu	Acacia.Engine	struct	RenderTexture			script
 acacia-gpu	Acacia.Engine	struct	RuntimeTexture			script
@@ -9009,6 +9011,7 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	reparent	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resolve_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource_mut	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	resources_mut	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	save_system	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_component_enabled	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_enabled	self	script
@@ -9085,6 +9088,7 @@ acacia-script-rs	Acacia.Engine	trait	OnDisable			script
 acacia-script-rs	Acacia.Engine	trait	OnEnable			script
 acacia-script-rs	Acacia.Engine	trait	OnLowMemory			script
 acacia-script-rs	Acacia.Engine	trait	OptionsType			script
+acacia-script-rs	Acacia.Engine	trait	ResourceSet			script
 acacia-script-rs	Acacia.Engine	trait	Start			script
 acacia-script-rs	Acacia.Engine	trait	Update			script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script

@@ -1,5 +1,7 @@
 use acacia_gpu::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType, DroppedHandles};
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
 use crate::ComputeBufferError;
 
@@ -9,12 +11,23 @@ use crate::ComputeBufferError;
 /// the script context, so it works the same from the host and from a plugin
 /// image. Dropping it hands its handle to the registry's dropped list, and
 /// `GpuComputePlugin` destroys the buffer after the frame's dispatches.
+///
+/// A declared-access script declares `call_write(ComputeBuffer)` to create
+/// buffers and set their data: [`CallAccess`] says what those calls reach.
 pub struct ComputeBuffer {
     handle: ComputeBufferHandle,
     count: u32,
     stride: u32,
     buffer_type: ComputeBufferType,
     dropped: DroppedHandles<ComputeBufferEntry>,
+}
+
+impl CallAccess for ComputeBuffer {
+    const READ: &'static [LayoutClaim] = &[];
+    const WRITE: &'static [LayoutClaim] = &[layout_claim::<ComputeBufferRegistry>(
+        "ComputeBufferRegistry",
+        CLAIM_AXIS_RESOURCE_WRITE,
+    )];
 }
 
 impl ComputeBuffer {

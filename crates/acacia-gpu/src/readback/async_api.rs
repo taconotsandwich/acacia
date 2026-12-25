@@ -1,22 +1,34 @@
-//! Script-facing asynchronous GPU readback API.
+//! Script-facing asynchronous GPU readback request.
 
 use std::sync::{Mutex, MutexGuard};
 
+#[cfg(feature = "compute")]
+use crate::api::Buffer;
 use crate::device::GpuDevice;
 use crate::render_texture::RenderTexture;
 
 use super::TextureCopy;
 use super::registry::{ReadbackEntry, ReadbackStatus, poll_pending_request};
 
-/// Non-blocking GPU-to-CPU data readback entry point.
-pub struct AsyncGpuReadback;
+/// Handle to an in-flight asynchronous GPU readback request. Dropping it
+/// frees the request and its data.
+pub struct GpuReadbackRequest {
+    gpu: GpuDevice,
+    entry: Mutex<ReadbackEntry>,
+}
 
-impl AsyncGpuReadback {
-    /// Request an asynchronous GPU-to-CPU readback of `source`'s color texture.
-    ///
-    /// Returns `None` when `source` has no GPU backing texture, has zero
-    /// dimensions, uses MSAA (`sample_count != 1`), or cannot submit the copy.
-    pub fn request_texture(source: &RenderTexture) -> Option<GpuReadbackRequest> {
+impl GpuReadbackRequest {
+    /// A readback of the first `size` bytes of `source`, read on a worker
+    /// thread.
+    #[cfg(feature = "compute")]
+    pub(crate) fn of_buffer(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
+        Self::new(gpu, ReadbackEntry::from_buffer_read(gpu, source, size))
+    }
+
+    /// A readback of `source`'s color texture, or `None` when `source` has
+    /// no GPU backing texture, has zero dimensions, uses MSAA
+    /// (`sample_count != 1`), or cannot submit the copy.
+    pub(crate) fn of_render_texture(source: &RenderTexture) -> Option<Self> {
         if source.width == 0
             || source.height == 0
             || source.state.sample_count != 1
@@ -27,24 +39,18 @@ impl AsyncGpuReadback {
         let (gpu, texture) = source.state.gpu_backing.as_ref()?;
         let bytes_per_pixel = u32::try_from(source.format.bytes_per_pixel()).ok()?;
         let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel).ok()?;
-        let entry = ReadbackEntry::from_texture_copy(gpu, copy, false);
-        Some(GpuReadbackRequest {
+        Some(Self::new(gpu, ReadbackEntry::from_texture_copy(gpu, copy, false)))
+    }
+
+    fn new(gpu: &GpuDevice, entry: ReadbackEntry) -> Self {
+        Self {
             gpu: gpu.clone(),
             entry: Mutex::new(entry),
-        })
+        }
     }
-}
 
-/// Handle to an in-flight asynchronous GPU readback request. Dropping it
-/// frees the request and its data.
-pub struct GpuReadbackRequest {
-    gpu: GpuDevice,
-    entry: Mutex<ReadbackEntry>,
-}
-
-impl GpuReadbackRequest {
     /// Poll the underlying GPU device and worker thread, returning `true` once
-    /// the readback has completed with pixel data available.
+    /// the readback has completed with its data available.
     pub fn done(&self) -> bool {
         self.poll_status() == ReadbackStatus::Done
     }

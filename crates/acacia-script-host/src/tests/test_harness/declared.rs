@@ -10,13 +10,13 @@ use acacia_ecs::Entity;
 use super::{Position, Score, script_component};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
-use crate::export::{access_list, access_name};
+use crate::export::access_list;
 use crate::field_access::{CaptureScriptFields, ScriptFieldValues};
 use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::test_harness::ScriptHarness;
 use crate::test_support::registry_of;
 
-static POSITION: [AccessName; 1] = [access_name("Position")];
+static POSITION: [AccessName; 1] = ["Position"];
 static TOUCHES_POSITION: AccessList = access_list(&POSITION);
 
 /// A record with the real callback slots of `$ty` and the component reads and
@@ -44,7 +44,7 @@ macro_rules! declared_record {
             <$ty as ::acacia_ecs::Component>::name(),
             deserialize_thunk::<$ty>,
             slots,
-            [$reads, $writes, EMPTY_ACCESS, EMPTY_ACCESS, EMPTY_ACCESS],
+            [$reads, $writes, access_list(&[]), access_list(&[]), access_list(&[])],
             EMPTY_FIELDS,
         )
     }};
@@ -91,8 +91,8 @@ impl Update for Peeker {
 
 fn records() -> [ScriptRecord; 2] {
     [
-        declared_record!(Mover, EMPTY_ACCESS, TOUCHES_POSITION),
-        declared_record!(Peeker, TOUCHES_POSITION, EMPTY_ACCESS),
+        declared_record!(Mover, access_list(&[]), TOUCHES_POSITION),
+        declared_record!(Peeker, TOUCHES_POSITION, access_list(&[])),
     ]
 }
 

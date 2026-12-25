@@ -65,13 +65,7 @@ impl ReadbackRegistry {
     }
 
     pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
-        let gpu = gpu.clone();
-        let source = source.clone();
-        let mut request = ReadbackEntry::pending();
-        request.wait_on_worker(move || {
-            pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
-        });
-        self.requests.insert(request)
+        self.requests.insert(ReadbackEntry::from_buffer_read(gpu, source, size))
     }
 
     /// Submit a GPU-to-CPU copy of `width` x `height` pixels at `bytes_per_pixel`
@@ -198,6 +192,18 @@ impl ReadbackEntry {
             image_size: None,
             pending: None,
         }
+    }
+
+    /// A request for the first `size` bytes of `source`, read on a worker
+    /// thread.
+    pub(crate) fn from_buffer_read(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
+        let gpu = gpu.clone();
+        let source = source.clone();
+        let mut entry = Self::pending();
+        entry.wait_on_worker(move || {
+            pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
+        });
+        entry
     }
 
     pub(crate) fn from_texture_copy(gpu: &GpuDevice, copy: TextureCopy, swap_red_blue: bool) -> Self {

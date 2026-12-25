@@ -310,20 +310,8 @@ impl ComputeShaderRegistry {
         gpu: &GpuDevice,
         shader_modules: &mut ShaderModuleStore,
     ) -> Result<ComputeShaderHandle, GpuError> {
-        let module = create_compute_shader_module(&package, gpu, shader_modules)?;
-        Ok(self.register_loaded_package(package, module))
-    }
-
-    /// Register `package` with `module`, the shader module
-    /// [`create_compute_shader_module`] made for it: the second half of
-    /// [`Self::load_package`], for callers that cannot lend the registry and
-    /// the module store at once.
-    pub fn register_loaded_package(
-        &mut self,
-        package: ComputeShaderPackage,
-        module: GpuShaderModuleId,
-    ) -> ComputeShaderHandle {
-        self.insert_entry(package, Some(module))
+        let module = shader_modules.create(gpu, "compute_shader", package.shader())?;
+        Ok(self.insert_entry(package, Some(module)))
     }
 
     fn insert_entry(
@@ -552,16 +540,6 @@ impl Default for ComputeShaderRegistry {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// Create the GPU shader module of `package`: the first half of
-/// [`ComputeShaderRegistry::load_package`].
-pub fn create_compute_shader_module(
-    package: &ComputeShaderPackage,
-    gpu: &GpuDevice,
-    shader_modules: &mut ShaderModuleStore,
-) -> Result<GpuShaderModuleId, GpuError> {
-    shader_modules.create(gpu, "compute_shader", package.shader())
 }
 
 #[allow(clippy::too_many_arguments)]

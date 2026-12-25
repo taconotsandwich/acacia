@@ -32,7 +32,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
+- `script`: `Update` and the other lifecycle traits, `ScriptCtx`,
+  `ResourceSet` (the tuples `ScriptCtx::resources_mut` lends), `Behavior`,
   `Events`, `World`, `ReparentMode`, `Application`, `Debug`, `NodeId`,
   `Options`, `OptionsType`, `SaveSystem`, `Profiler`, `Time`, and the macros.
   `OptionsType` is the bound of every options call: `#[options]` implements

@@ -2,9 +2,11 @@ use acacia_ecs::{Borrow, BorrowMut};
 use acacia_gpu::{
     ComputeBufferRegistry, ComputeDispatchQueue, ComputeDispatchSize, ComputeShaderEntry, ComputeShaderHandle,
     ComputeShaderPackage, ComputeShaderRegistry, DroppedHandles, GpuDevice, PendingDispatch, ShaderModuleStore,
-    check_indirect_arguments, create_compute_shader_module,
+    check_indirect_arguments,
 };
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
 use glam::Vec4;
@@ -20,9 +22,29 @@ use crate::{ComputeBuffer, ComputeShaderError};
 /// image. Dropping it hands its handle to the registry's dropped list, and
 /// `GpuComputePlugin` destroys the shader after the frame's dispatches, so a
 /// dispatch queued just before the drop still runs.
+///
+/// A declared-access script declares `call_read(ComputeShader)` to find
+/// kernels, and `call_write(ComputeShader)` to create shaders, set their
+/// parameters and buffers and queue dispatches too: [`CallAccess`] says what
+/// those calls reach.
 pub struct ComputeShader {
     handle: ComputeShaderHandle,
     dropped: DroppedHandles<ComputeShaderEntry>,
+}
+
+impl CallAccess for ComputeShader {
+    const READ: &'static [LayoutClaim] = &[layout_claim::<ComputeShaderRegistry>(
+        "ComputeShaderRegistry",
+        CLAIM_AXIS_RESOURCE_READ,
+    )];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<ComputeShaderRegistry>("ComputeShaderRegistry", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ShaderModuleStore>("ShaderModuleStore", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ComputeDispatchQueue>("ComputeDispatchQueue", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<GpuDevice>("GpuDevice", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<ShaderVariantCache>("ShaderVariantCache", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<ComputeBufferRegistry>("ComputeBufferRegistry", CLAIM_AXIS_RESOURCE_READ),
+    ];
 }
 
 impl ComputeShader {
@@ -39,24 +61,24 @@ impl ComputeShader {
         Self::load(ctx, package)
     }
 
-    /// Register `package` with a new shader module. This runs the two halves
-    /// of `ComputeShaderRegistry::load_package` in turn, since the context
-    /// lends one resource for writing at a time.
+    /// Register `package` with a new shader module, through
+    /// `ComputeShaderRegistry::load_package` with the registry and the module
+    /// store lent together.
     fn load(ctx: &mut ScriptCtx<'_>, package: ComputeShaderPackage) -> Result<Self, ComputeShaderError> {
         let gpu = ctx
             .resource::<GpuDevice>()
             .ok_or(ComputeShaderError::MissingResource("GpuDevice"))?
             .clone();
-        let dropped = shaders(ctx)?.dropped_handles();
-        let module = {
-            let mut modules = ctx
-                .resource_mut::<ShaderModuleStore>()
-                .ok_or(ComputeShaderError::MissingResource("ShaderModuleStore"))?;
-            create_compute_shader_module(&package, &gpu, &mut modules)
-                .map_err(|error| ComputeShaderError::ShaderModule(error.to_string()))?
-        };
-        let handle = shaders_mut(ctx)?.register_loaded_package(package, module);
-        Ok(Self { handle, dropped })
+        let (shaders, modules) = ctx.resources_mut::<(ComputeShaderRegistry, ShaderModuleStore)>();
+        let mut shaders = shaders.ok_or(ComputeShaderError::MissingResource("ComputeShaderRegistry"))?;
+        let mut modules = modules.ok_or(ComputeShaderError::MissingResource("ShaderModuleStore"))?;
+        let handle = shaders
+            .load_package(package, &gpu, &mut modules)
+            .map_err(|error| ComputeShaderError::ShaderModule(error.to_string()))?;
+        Ok(Self {
+            handle,
+            dropped: shaders.dropped_handles(),
+        })
     }
 
     /// The index of the kernel whose entry point is `name`, or `None` when

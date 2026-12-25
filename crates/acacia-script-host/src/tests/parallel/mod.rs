@@ -28,7 +28,7 @@ use crate::access::{ResourceAccessRegistry, resolve_script_access};
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
 use crate::ctx::{ReparentMode, ScriptCtx};
-use crate::export::{EMPTY_ACCESS, access_list, access_name};
+use crate::export::access_list;
 use crate::registry::NativeScriptRegistry;
 use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::runners::run_native_update;
@@ -63,7 +63,7 @@ macro_rules! record_decl {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
+            [$cr, $cw, $rr, $rw, access_list(&[])],
             EMPTY_FIELDS,
         )
     }};
@@ -104,17 +104,17 @@ impl Component for Health {
 // Declared-access name lists and their `AccessList` views ('static, as the
 // derive would emit them). `RP` = read Position (the "make it declared, conflict
 // with nothing" declaration most fixtures use), `E` = empty axis.
-static READ_POS: [AccessName; 1] = [access_name("Position")];
-static READ_VEL: [AccessName; 1] = [access_name("Velocity")];
-static WRITE_POS: [AccessName; 1] = [access_name("Position")];
-static WRITE_HP: [AccessName; 1] = [access_name("Health")];
-static READ_TIME: [AccessName; 1] = [access_name("Time")];
+static READ_POS: [AccessName; 1] = ["Position"];
+static READ_VEL: [AccessName; 1] = ["Velocity"];
+static WRITE_POS: [AccessName; 1] = ["Position"];
+static WRITE_HP: [AccessName; 1] = ["Health"];
+static READ_TIME: [AccessName; 1] = ["Time"];
 static RP: AccessList = access_list(&READ_POS);
 static RV: AccessList = access_list(&READ_VEL);
 static WP: AccessList = access_list(&WRITE_POS);
 static WH: AccessList = access_list(&WRITE_HP);
 static RT: AccessList = access_list(&READ_TIME);
-const E: AccessList = EMPTY_ACCESS;
+const E: AccessList = access_list(&[]);
 
 /// Registry + world with the named engine components, `Time`
 /// (delta 0.5s), and every declared access resolved - ready to install nodes.

@@ -28,6 +28,7 @@ fn load_package_creates_gpu_shader_module() {
 
     let module = registry.get(handle).unwrap().module.expect("module handle");
     assert!(modules.get(module).is_ok());
+    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
 }
 
 #[test]
@@ -205,22 +206,6 @@ fn check_kernel_accepts_only_live_shaders_and_their_kernel_indices() {
         registry.check_kernel(handle, 0),
         Err(ComputeDispatchError::InvalidShaderHandle)
     ));
-}
-
-#[test]
-fn register_loaded_package_keeps_the_module_create_compute_shader_module_made() {
-    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let mut modules = ShaderModuleStore::new();
-    let mut registry = ComputeShaderRegistry::new();
-    let package = empty_package("main", [1, 1, 1]);
-    let module = create_compute_shader_module(&package, &gpu, &mut modules).expect("module");
-
-    let handle = registry.register_loaded_package(package, module);
-
-    assert_eq!(registry.get(handle).unwrap().module, Some(module));
-    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
 }
 
 #[test]

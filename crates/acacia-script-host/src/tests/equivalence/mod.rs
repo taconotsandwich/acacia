@@ -38,7 +38,7 @@ use acacia_ecs::{
 
 use crate::access::{ResourceAccessRegistry, resolve_script_access};
 use crate::attach::attach_pending_native_scripts;
-use crate::export::{EMPTY_ACCESS, access_list, access_name};
+use crate::export::access_list;
 use crate::parallel::install_declared_script_nodes;
 use crate::registry::NativeScriptRegistry;
 use crate::registry::records::{AccessList, AccessName, ScriptRecord};
@@ -102,12 +102,12 @@ impl Component for Health {
 // The list content is just names; the record axis it is placed in gives it its
 // read-vs-write meaning, so `RPOS` and `WPOS` share the one `[Position]` list.
 
-static N_POS: [AccessName; 1] = [access_name("Position")];
-static N_VEL: [AccessName; 1] = [access_name("Velocity")];
-static N_HP: [AccessName; 1] = [access_name("Health")];
-static N_NODE_NAME: [AccessName; 2] = [access_name("NodeMarker"), access_name("Name")];
-static N_CHILDREN: [AccessName; 1] = [access_name("Children")];
-static N_TIME: [AccessName; 1] = [access_name("Time")];
+static N_POS: [AccessName; 1] = ["Position"];
+static N_VEL: [AccessName; 1] = ["Velocity"];
+static N_HP: [AccessName; 1] = ["Health"];
+static N_NODE_NAME: [AccessName; 2] = ["NodeMarker", "Name"];
+static N_CHILDREN: [AccessName; 1] = ["Children"];
+static N_TIME: [AccessName; 1] = ["Time"];
 
 pub(super) static RPOS: AccessList = access_list(&N_POS);
 pub(super) static WPOS: AccessList = access_list(&N_POS);
@@ -117,7 +117,7 @@ pub(super) static RNODENAME: AccessList = access_list(&N_NODE_NAME);
 pub(super) static RCHILDREN: AccessList = access_list(&N_CHILDREN);
 pub(super) static RTIME: AccessList = access_list(&N_TIME);
 /// The empty axis (`E`): a script that declares nothing on this axis.
-pub(super) const E: AccessList = EMPTY_ACCESS;
+pub(super) const E: AccessList = access_list(&[]);
 
 /// Build a [`ScriptRecord`] carrying the crate's real autoref-resolved callback
 /// slots *and* the four declared-access axis lists. Identical in shape to the
@@ -147,7 +147,7 @@ macro_rules! eq_record {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
+            [$cr, $cw, $rr, $rw, access_list(&[])],
             EMPTY_FIELDS,
         )
     }};

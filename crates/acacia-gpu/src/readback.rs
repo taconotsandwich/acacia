@@ -1,6 +1,6 @@
 mod async_api;
 mod registry;
-pub use async_api::{AsyncGpuReadback, GpuReadbackRequest};
+pub use async_api::GpuReadbackRequest;
 pub use registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
 
 use acacia_rhi::{

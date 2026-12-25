@@ -6,8 +6,10 @@ use acacia_gpu::{
 };
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 use acacia_script_host::test_harness::ScriptHarness;
+use acacia_script_rs::script::{Update, script};
 
 use super::*;
+use crate::script::ComputeShader;
 
 /// A one-kernel `main` package with a 16-byte uniform block holding `fields`.
 /// Its artifact is a placeholder: nothing here creates its shader module.
@@ -254,4 +256,65 @@ fn dropping_a_shader_hands_its_handle_to_the_registry_dropped_list() {
         drop(registry);
         assert_eq!(queued(ctx).len(), 1);
     });
+}
+
+// ---- Declared-access scripts -----------------------------------------------
+
+/// Finds the `main` kernel of the shader the test gives it, declaring
+/// `ComputeShader` for reading.
+#[script(access(call_read(ComputeShader)))]
+#[derive(Clone, Default)]
+struct KernelFinder {
+    shader: Option<Arc<ComputeShader>>,
+    kernel: Option<usize>,
+}
+
+impl Update for KernelFinder {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        self.kernel = self.shader.as_ref().and_then(|shader| shader.find_kernel(cx, "main"));
+    }
+}
+
+/// Queues a dispatch of the shader the test gives it, declaring
+/// `ComputeShader` for reading alone.
+#[script(access(call_read(ComputeShader)))]
+#[derive(Clone, Default)]
+struct ReadOnlyDispatcher {
+    shader: Option<Arc<ComputeShader>>,
+}
+
+impl Update for ReadOnlyDispatcher {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        if let Some(shader) = &self.shader {
+            let _ = shader.dispatch(cx, 0, 1, 1, 1);
+        }
+    }
+}
+
+#[test]
+fn a_script_declaring_compute_shader_for_reading_finds_its_kernels() {
+    let (mut harness, node) = harness();
+    harness.attach(node, KernelFinder::default());
+    harness.script::<KernelFinder, _>(node, |finder, ctx| {
+        finder.shader = Some(Arc::new(registered(ctx, package(Vec::new()))));
+    });
+
+    harness.update();
+
+    assert_eq!(
+        harness.script::<KernelFinder, _>(node, |finder, _| finder.kernel),
+        Some(0)
+    );
+}
+
+#[test]
+#[should_panic(expected = "`acacia_compute::ReadOnlyDispatcher::update` faulted in Update on ")]
+fn a_dispatch_from_a_script_declaring_compute_shader_for_reading_faults() {
+    let (mut harness, node) = harness();
+    harness.attach(node, ReadOnlyDispatcher::default());
+    harness.script::<ReadOnlyDispatcher, _>(node, |dispatcher, ctx| {
+        dispatcher.shader = Some(Arc::new(registered(ctx, package(Vec::new()))));
+    });
+
+    harness.update();
 }

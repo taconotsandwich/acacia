@@ -1,7 +1,11 @@
+use std::sync::Arc;
+
 use acacia_gpu::{ComputeBufferRegistry, ComputeBufferType};
 use acacia_script_host::test_harness::ScriptHarness;
+use acacia_script_rs::script::{Update, script};
 
 use super::*;
+use crate::script::ComputeBuffer;
 
 fn harness() -> (ScriptHarness, acacia_ecs::Entity) {
     let mut harness = ScriptHarness::new();
@@ -81,4 +85,38 @@ fn dropping_a_buffer_hands_its_handle_to_the_registry_dropped_list() {
         assert_eq!(registry.dropped_handles().take(), vec![handle]);
         assert!(registry.get(handle).is_some());
     });
+}
+
+// ---- Declared-access scripts -----------------------------------------------
+
+/// Creates a buffer and fills it, declaring `ComputeBuffer` writable, as a
+/// game names it through the `script` module.
+#[script(access(call_write(ComputeBuffer)))]
+#[derive(Clone, Default)]
+struct BufferFiller {
+    buffer: Option<Arc<ComputeBuffer>>,
+}
+
+impl Update for BufferFiller {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let buffer = ComputeBuffer::new(cx, 2, 2, ComputeBufferType::Raw).unwrap();
+        buffer.set_data(cx, &[1, 2, 3, 4]).unwrap();
+        self.buffer = Some(Arc::new(buffer));
+    }
+}
+
+#[test]
+fn a_script_declaring_compute_buffer_writable_creates_and_fills_a_buffer() {
+    let (mut harness, node) = harness();
+    harness.attach(node, BufferFiller::default());
+
+    harness.update();
+
+    let handle =
+        harness.script::<BufferFiller, _>(node, |filler, _| filler.buffer.as_ref().map(|buffer| buffer.handle()));
+    let data = harness.ctx(node, |ctx| {
+        let registry = ctx.resource::<ComputeBufferRegistry>().unwrap();
+        registry.get_data(handle.unwrap()).map(<[u8]>::to_vec)
+    });
+    assert_eq!(data, Some(vec![1, 2, 3, 4]));
 }

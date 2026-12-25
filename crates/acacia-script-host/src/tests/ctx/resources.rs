@@ -197,3 +197,141 @@ fn a_read_declaration_does_not_license_a_resource_write() {
     let mut ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.resource_mut::<Score>();
 }
+
+// ---- Several resources lent at once ----------------------------------------
+
+#[derive(Default, PartialEq, Debug)]
+struct Rounds(u32);
+impl Resource for Rounds {}
+
+#[derive(Default, PartialEq, Debug)]
+struct Lives(u32);
+impl Resource for Lives {}
+
+/// Seams over an allowlist exposing `Score`, `Rounds`, `Lives` and
+/// `AbsentResource`, but not `UnexposedResource`.
+fn seams_exposing_the_tally() -> ScriptSeams {
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<Score>();
+    resources.register::<Rounds>();
+    resources.register::<Lives>();
+    resources.register::<AbsentResource>();
+    ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()))
+}
+
+/// A world holding `Score(1)`, `Rounds(2)`, `Lives(3)` and the unexposed
+/// resource.
+fn tally_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(Score(1));
+    world.insert_resource(Rounds(2));
+    world.insert_resource(Lives(3));
+    world.insert_resource(UnexposedResource);
+    world
+}
+
+#[test]
+fn resources_mut_lends_two_resources_for_writing_at_once() {
+    let mut world = tally_world();
+    let entity = world.spawn();
+    let seams = seams_exposing_the_tally();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    {
+        let (score, rounds) = ctx.resources_mut::<(Score, Rounds)>();
+        let (mut score, mut rounds) = (score.unwrap(), rounds.unwrap());
+        score.0 += rounds.0;
+        rounds.0 = 7;
+    }
+
+    assert_eq!(ctx.resource::<Score>().unwrap().0, 3);
+    assert_eq!(ctx.resource::<Rounds>().unwrap().0, 7);
+}
+
+#[test]
+fn resources_mut_lends_three_and_four_resources_in_the_tuple_order() {
+    let mut world = tally_world();
+    let entity = world.spawn();
+    let seams = seams_exposing_the_tally();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    {
+        let (lives, score, rounds) = ctx.resources_mut::<(Lives, Score, Rounds)>();
+        assert_eq!((lives.unwrap().0, score.unwrap().0, rounds.unwrap().0), (3, 1, 2));
+    }
+    {
+        let (rounds, absent, lives, score) = ctx.resources_mut::<(Rounds, AbsentResource, Lives, Score)>();
+        assert!(absent.is_none());
+        let (mut rounds, mut lives, mut score) = (rounds.unwrap(), lives.unwrap(), score.unwrap());
+        rounds.0 = 20;
+        lives.0 = 30;
+        score.0 = 10;
+    }
+
+    assert_eq!(ctx.resource::<Score>().unwrap().0, 10);
+    assert_eq!(ctx.resource::<Rounds>().unwrap().0, 20);
+    assert_eq!(ctx.resource::<Lives>().unwrap().0, 30);
+}
+
+/// Each guard is `None` exactly where `resource_mut` of its type would be:
+/// a resource the host does not expose, or one the world does not hold.
+#[test]
+fn resources_mut_hands_back_none_for_an_unexposed_or_absent_resource() {
+    let mut world = tally_world();
+    let entity = world.spawn();
+    let seams = seams_exposing_the_tally();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    {
+        let (score, unexposed) = ctx.resources_mut::<(Score, UnexposedResource)>();
+        assert_eq!(score.map(|score| score.0), Some(1));
+        assert!(unexposed.is_none());
+    }
+
+    let (absent, rounds) = ctx.resources_mut::<(AbsentResource, Rounds)>();
+    assert!(absent.is_none());
+    assert_eq!(rounds.map(|rounds| rounds.0), Some(2));
+}
+
+/// The tuple's types must be distinct: a type named twice is a second
+/// exclusive borrow of its slot, which the slot's cell refuses.
+#[test]
+#[should_panic(expected = "already borrowed")]
+fn resources_mut_refuses_a_resource_named_twice() {
+    let mut world = tally_world();
+    let entity = world.spawn();
+    let seams = seams_exposing_the_tally();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    let _ = ctx.resources_mut::<(Score, Score)>();
+}
+
+/// A declared script that declared every resource of the tuple for writing
+/// reaches them all.
+#[test]
+fn a_declared_lend_of_resources_declared_for_writing_reaches_them() {
+    let mut world = tally_world();
+    let seams = seams_exposing_the_tally();
+    let mut access = Access::new();
+    access.add_resource_write(TypeId::of::<Score>());
+    access.add_resource_write(TypeId::of::<Rounds>());
+
+    let mut ctx = declared_ctx(&mut world, &access, &seams);
+    let (score, rounds) = ctx.resources_mut::<(Score, Rounds)>();
+    assert_eq!((score.unwrap().0, rounds.unwrap().0), (1, 2));
+}
+
+/// Every resource of the tuple goes through the declared write gate: one
+/// declared for reading alone faults the lend, naming it.
+#[test]
+#[should_panic(expected = "add `resource_write(Rounds)`")]
+fn a_declared_lend_faults_on_a_resource_declared_for_reading_alone() {
+    let mut world = tally_world();
+    let seams = seams_exposing_the_tally();
+    let mut access = Access::new();
+    access.add_resource_write(TypeId::of::<Score>());
+    access.add_resource_read(TypeId::of::<Rounds>());
+
+    let mut ctx = declared_ctx(&mut world, &access, &seams);
+    let _ = ctx.resources_mut::<(Score, Rounds)>();
+}
