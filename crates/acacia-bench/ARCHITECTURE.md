@@ -101,7 +101,8 @@ one target.
    (`core`) when none is passed, and record their enabled package list in
    the artifact fingerprint so `compare` rejects cross-profile baselines.
    A target whose `required-features` closure needs a package the profile
-   lacks is refused and names it. Custom profiles use the schema owned by
+   lacks is unavailable, as on a host without its capability, and the
+   reason names the package. Custom profiles use the schema owned by
    `acacia-engine-packages`.
 
 ## Dependencies

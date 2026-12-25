@@ -71,8 +71,8 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
     let selected = resolve_requested(&root, Some("2d")).unwrap();
     for id in ["ecs-core", "render2d-sprite-prep", "particle-draw-prep"] {
         let target = &registry.targets[id];
-        assert_eq!(resolve_target(target, &default).unwrap(), None, "{id}");
-        assert_eq!(resolve_target(target, &selected).unwrap(), None, "{id}");
+        assert_eq!(resolve_target(target, &default), None, "{id}");
+        assert_eq!(resolve_target(target, &selected), None, "{id}");
     }
 
     for crate_name in ["acacia-runtime", "acacia-script-cs", "acacia"] {
@@ -80,8 +80,8 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
         target.package = Some(crate_name.to_owned());
         target.features.clear();
         target.package_features.clear();
-        assert_eq!(resolve_target(&target, &default).unwrap(), None, "{crate_name}");
-        assert_eq!(resolve_target(&target, &selected).unwrap(), None, "{crate_name}");
+        assert_eq!(resolve_target(&target, &default), None, "{crate_name}");
+        assert_eq!(resolve_target(&target, &selected), None, "{crate_name}");
     }
 
     let args = cargo_feature_args(ecs, None);
@@ -89,8 +89,8 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
     assert_eq!(args.features, super::super::cargo_features(ecs));
 
     let pass_costs = &registry.targets["render-pass-costs"];
-    assert_eq!(resolve_target(pass_costs, &default).unwrap(), None);
-    assert_eq!(resolve_target(pass_costs, &selected).unwrap(), None);
+    assert_eq!(resolve_target(pass_costs, &default), None);
+    assert_eq!(resolve_target(pass_costs, &selected), None);
     let pass_args = cargo_feature_args(pass_costs, None);
     assert!(!pass_args.no_default_features);
     assert_eq!(pass_args.features, super::super::cargo_features(pass_costs));
@@ -102,7 +102,7 @@ fn scoped_targets_require_their_own_packages_and_expand_local_features() {
     let registry = BenchmarkRegistry::load(&root).unwrap();
 
     let tearoff = &registry.targets["editor-tearoff-latency"];
-    let tearoff_profile = resolve_target(tearoff, &covering(tearoff)).unwrap().unwrap();
+    let tearoff_profile = resolve_target(tearoff, &covering(tearoff)).unwrap();
     assert_eq!(tearoff_profile.context, CargoFeatureContext::EditorApp);
     assert_eq!(
         tearoff_profile.packages.enabled(),
@@ -118,7 +118,7 @@ fn scoped_targets_require_their_own_packages_and_expand_local_features() {
     );
 
     let network = &registry.targets["network-workloads"];
-    let network_profile = resolve_target(network, &covering(network)).unwrap().unwrap();
+    let network_profile = resolve_target(network, &covering(network)).unwrap();
     assert_eq!(network_profile.context, CargoFeatureContext::Cli);
     assert_eq!(network_profile.packages.enabled(), ["acacia-core", "acacia-rendering"]);
     let network_args = cargo_feature_args(network, Some(&network_profile));
@@ -129,7 +129,7 @@ fn scoped_targets_require_their_own_packages_and_expand_local_features() {
     );
 
     let video = &registry.targets["video-packaged-player"];
-    let video_profile = resolve_target(video, &covering(video)).unwrap().unwrap();
+    let video_profile = resolve_target(video, &covering(video)).unwrap();
     assert_eq!(video_profile.context, CargoFeatureContext::TestRunner);
     assert_eq!(
         video_profile.packages.enabled(),
@@ -162,7 +162,7 @@ fn scoped_targets_require_their_own_packages_and_expand_local_features() {
     );
 
     let tearoff_cpu = &registry.targets["editor-tearoff-cpu"];
-    let tearoff_cpu_profile = resolve_target(tearoff_cpu, &covering(tearoff_cpu)).unwrap().unwrap();
+    let tearoff_cpu_profile = resolve_target(tearoff_cpu, &covering(tearoff_cpu)).unwrap();
     let tearoff_cpu_args = cargo_feature_args(tearoff_cpu, Some(&tearoff_cpu_profile));
     assert!(tearoff_cpu_args.no_default_features);
     assert_eq!(
@@ -186,9 +186,8 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
 
     let core = resolve_requested(&root, Some("core")).unwrap();
     let tearoff = &registry.targets["editor-tearoff-latency"];
-    let error = resolve_target(tearoff, &core).unwrap_err();
-    assert!(error.contains("editor-tearoff-latency"), "{error}");
-    assert!(error.contains("engine profile 'core' lacks"), "{error}");
+    let reason = missing_packages(tearoff, &core).unwrap().unwrap();
+    assert!(reason.contains("engine profile 'core' lacks"), "{reason}");
     for missing in [
         "acacia-editor",
         "acacia-input",
@@ -196,29 +195,32 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
         "acacia-ui",
         "acacia-window",
     ] {
-        assert!(error.contains(missing), "{missing}: {error}");
+        assert!(reason.contains(missing), "{missing}: {reason}");
     }
-    assert!(!error.contains("acacia-core"), "{error}");
+    assert!(!reason.contains("acacia-core"), "{reason}");
     // With no --engine-profile the target runs at the default and names it.
     let default = resolve_requested(&root, None).unwrap();
     assert_eq!(
-        resolve_target(tearoff, &default).unwrap_err(),
-        error.replace("'core'", "'core' (default)")
+        missing_packages(tearoff, &default).unwrap().unwrap(),
+        reason.replace("'core'", "'core' (default)")
     );
 
     let two_d = resolve_requested(&root, Some("2d")).unwrap();
     let video = &registry.targets["video-packaged-player"];
-    let error = resolve_target(video, &two_d).unwrap_err();
-    assert!(error.contains("video-packaged-player"), "{error}");
-    assert!(error.contains("acacia-video"), "{error}");
-    assert!(!error.contains("acacia-rendering"), "{error}");
+    let reason = missing_packages(video, &two_d).unwrap().unwrap();
+    assert!(reason.contains("acacia-video"), "{reason}");
+    assert!(!reason.contains("acacia-rendering"), "{reason}");
 
     let full = resolve_requested(&root, Some("full")).unwrap();
-    let scoped = resolve_target(video, &full).unwrap().unwrap();
+    assert_eq!(missing_packages(video, &full).unwrap(), None);
+    let scoped = resolve_target(video, &full).unwrap();
     assert_eq!(scoped.packages, full.packages);
 
     let play = &registry.targets["play-pacing"];
-    let scoped_play = resolve_target(play, &two_d).unwrap().unwrap();
+    assert_eq!(missing_packages(play, &two_d).unwrap(), None);
+    let ecs = &registry.targets["ecs-core"];
+    assert_eq!(missing_packages(ecs, &core).unwrap(), None);
+    let scoped_play = resolve_target(play, &two_d).unwrap();
     assert_eq!(scoped_play.packages, two_d.packages);
     let play_args = cargo_feature_args(play, Some(&scoped_play));
     assert!(play_args.no_default_features);
@@ -438,22 +440,35 @@ metric = "count"
     let audio_output = Command::new(&audio_artifact.programs[0].executable).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&audio_output.stdout).trim(), "audio=true");
 
-    let refused_selection = registry.select("audio-required").unwrap();
-    let refused = build_at(root, &refused_selection, "refused", Some("core"), &home).unwrap();
-    let failure = refused.programs[0]
-        .environment
-        .get("ACACIA_BENCH_PREPARATION_FAILED")
-        .unwrap()
-        .to_string();
-    assert!(failure.contains("audio-required"), "{failure}");
-    assert!(failure.contains("acacia-audio"), "{failure}");
+    let audio_and_plain = BenchmarkSelection {
+        targets: vec![
+            registry.targets["audio-required"].clone(),
+            registry.targets["ecs-plain"].clone(),
+        ],
+        capabilities: BTreeMap::new(),
+        fixtures: BTreeMap::new(),
+    };
+    for (name, selector, profile) in [
+        ("lacking", Some("core"), "engine profile 'core' lacks"),
+        ("lacking-default", None, "engine profile 'core' (default) lacks"),
+    ] {
+        let artifact = build_at(root, &audio_and_plain, name, selector, &home).unwrap();
+        for program in &artifact.programs {
+            assert!(!program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED"));
+            let reason = program.environment.get("ACACIA_BENCH_UNAVAILABLE");
+            if program.target == "ecs-plain" {
+                assert!(reason.is_none());
+                assert!(program.executable.is_file());
+                continue;
+            }
+            let reason = reason.unwrap().to_string();
+            assert!(reason.contains(profile), "{reason}");
+            assert!(reason.contains("acacia-audio"), "{reason}");
+        }
+        assert!(!artifact.fingerprint.contains_key("tool.audio-required.engine-packages"));
+    }
 
-    let refused = build_at(root, &refused_selection, "refused-default", None, &home).unwrap();
-    let failure = refused.programs[0]
-        .environment
-        .get("ACACIA_BENCH_PREPARATION_FAILED")
-        .unwrap()
-        .to_string();
-    assert!(failure.contains("engine profile 'core' (default) lacks"), "{failure}");
-    assert!(failure.contains("acacia-audio"), "{failure}");
+    let covered = registry.select("audio-required").unwrap();
+    let artifact = build_at(root, &covered, "covered", Some("acacia-audio"), &home).unwrap();
+    assert!(artifact.programs[0].executable.is_file());
 }
