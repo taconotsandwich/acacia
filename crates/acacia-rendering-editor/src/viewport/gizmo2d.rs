@@ -5,7 +5,7 @@ use acacia_editor_theme::TEXT;
 use acacia_editor_theme::viewport::{AXIS_X, AXIS_Y, AXIS_Z, GIZMO_2D_LENGTH_PX, rgba_u8};
 
 use super::ViewportRenderer;
-use super::drawing::{OverlayMarks, world_point_to_screen_2d};
+use super::drawing::OverlayMarks;
 
 #[doc(hidden)]
 $test_visibility const EDITOR_GIZMO_2D_X: [u8; 4] = rgba_u8(AXIS_X);
@@ -38,14 +38,15 @@ impl ViewportRenderer {
             return;
         };
         let origin = target.pose.position;
-        let Some((x, y)) = world_point_to_screen_2d(
-            rect,
-            glam::Vec2::new(origin.x, origin.y),
-            self.width,
-            self.height,
-        ) else {
+        let camera = acacia_gizmos::GizmoCameraView::orthographic_2d(
+            rect.center(),
+            rect.height,
+            glam::Vec2::new(self.width.max(1) as f32, self.height.max(1) as f32),
+        );
+        let Some(point) = camera.world_to_screen(origin.with_z(0.0)) else {
             return;
         };
+        let (x, y) = (point.x.round() as i32, point.y.round() as i32);
         // Sizes are logical pixels; the frame is in viewport pixels.
         let scale = self.scale_factor as f32;
         let origin_radius = (4.0 * scale).round() as i32;

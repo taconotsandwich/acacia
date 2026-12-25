@@ -7,7 +7,7 @@ use acacia_gizmos::{GizmoDepthMode, GizmoGroup, Gizmos3D};
 use glam::{Mat4, Vec3};
 
 use super::assets::read_imported_output;
-use super::drawing::{OverlayMarks, project_world_point_exact};
+use super::drawing::OverlayMarks;
 use super::{ViewportRenderer, WorldViewImportStore};
 
 /// The segments a screen disc is filled with.
@@ -27,12 +27,10 @@ impl ViewportRenderer {
         (origin.to_array(), direction.to_array())
     }
 
-    /// The render-buffer pixel a world point draws at, while it is in front of
-    /// the camera.
+    /// The render-buffer pixel a world point draws at, while it is in view.
     pub fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
-        let view_proj = self.editor_view_projection_3d();
-        self.project_to_screen(Vec3::from_array(world), view_proj)
-            .map(|(x, y)| [x, y])
+        let point = self.gizmo_camera_view().world_to_screen(Vec3::from_array(world))?;
+        Some([point.x.round() as i32, point.y.round() as i32])
     }
 
     /// Replace the shapes the active editor tool draws in the view.
@@ -45,7 +43,7 @@ impl ViewportRenderer {
     pub fn tool_view(&self) -> ToolView {
         let scale = self.scale_factor.max(f64::EPSILON);
         ToolView {
-            view_projection: self.editor_view_projection_3d().to_cols_array(),
+            view_projection: self.gizmo_camera_view().view_proj.to_cols_array(),
             size: [
                 (f64::from(self.width) / scale) as f32,
                 (f64::from(self.height) / scale) as f32,
@@ -58,9 +56,8 @@ impl ViewportRenderer {
         if self.tool_shapes.is_empty() {
             return;
         }
-        let view_proj = self.editor_view_projection_3d();
-        let (width, height) = (self.width.max(1) as f32, self.height.max(1) as f32);
-        let screen = |point: [f32; 3]| project_world_point_exact(point.into(), view_proj, width, height);
+        let camera = self.gizmo_camera_view();
+        let screen = |point: [f32; 3]| camera.world_to_screen(point.into()).map(|p| p.to_array());
         let scale = self.scale_factor as f32;
         for shape in &self.tool_shapes {
             match *shape {

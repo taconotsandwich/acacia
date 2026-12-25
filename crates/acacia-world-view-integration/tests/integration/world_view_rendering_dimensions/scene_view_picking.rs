@@ -3,7 +3,7 @@ use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::at;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::camera::perspective_pose;
-use acacia_rendering_editor::viewport::drawing::project_world_point;
+use acacia_gizmos::GizmoCameraView;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::assert_bounds_near;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::framed_height;
@@ -115,8 +115,19 @@ fn the_3d_view_outlines_a_selected_sprite() {
 
     let (transform, projection, lens) = camera_of(perspective_pose(r.editor_camera.world_transform(), 1.0));
     let view_proj = view_projection(&transform, projection, lens);
+    let camera = GizmoCameraView::from_view_proj(
+        r.editor_camera.eye(),
+        (r.editor_camera.target() - r.editor_camera.eye()).normalize(),
+        Vec3::Y,
+        view_proj,
+        Vec2::new(256.0, 256.0),
+        std::f32::consts::FRAC_PI_3,
+    );
     let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
-        project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0).expect("the square is in view")
+        let point = camera
+            .world_to_screen(Vec3::new(0.32 * x, 0.32 * y, 0.0))
+            .expect("the square is in view");
+        (point.x.round() as i32, point.y.round() as i32)
     });
     let expected = square
         .iter()

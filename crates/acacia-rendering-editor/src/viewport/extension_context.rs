@@ -11,7 +11,7 @@ use glam::{Mat4, Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::RenderSurface;
-use super::drawing::{OverlayMarks, project_world_point_exact, world_point_to_screen_2d};
+use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
     /// The colors the viewport's gizmos, outlines, guides and extensions
@@ -130,16 +130,7 @@ impl WorldViewProjection for ViewportRenderer {
         self.viewport_authoring_frame_rect()
     }
     fn screen_point(&self, world: Vec3) -> Option<[f32; 2]> {
-        match self.editor_2d_view_rect() {
-            Some(rect) => world_point_to_screen_2d(rect, Vec2::new(world.x, world.y), self.width, self.height)
-                .map(|(x, y)| [x as f32, y as f32]),
-            None => project_world_point_exact(
-                world,
-                self.editor_view_projection_3d(),
-                self.width.max(1) as f32,
-                self.height.max(1) as f32,
-            ),
-        }
+        self.gizmo_camera_view().world_to_screen(world).map(|point| point.to_array())
     }
 }
 

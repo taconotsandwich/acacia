@@ -5,7 +5,6 @@ use acacia_render::{OutlineKind, OutlineShape, OutlineStyle, SelectionOutline};
 use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
-use super::drawing::project_world_point;
 use super::picking2d;
 
 /// Width of the ring around the selection, in logical pixels.
@@ -122,6 +121,18 @@ impl ViewportRenderer {
     }
 
     pub(super) fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
-        project_world_point(world, view_proj, self.width.max(1) as f32, self.height.max(1) as f32)
+        let camera = acacia_gizmos::GizmoCameraView::from_view_proj(
+            self.editor_camera.eye(),
+            (self.editor_camera.target() - self.editor_camera.eye())
+                .try_normalize()
+                .unwrap_or(Vec3::NEG_Z),
+            Vec3::Y,
+            view_proj,
+            glam::Vec2::new(self.width.max(1) as f32, self.height.max(1) as f32),
+            super::camera::EDITOR_CAMERA_FOV_Y,
+        );
+        camera
+            .world_to_screen(world)
+            .map(|point| (point.x.round() as i32, point.y.round() as i32))
     }
 }

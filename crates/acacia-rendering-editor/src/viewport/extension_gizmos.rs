@@ -14,21 +14,24 @@ impl ViewportRenderer {
     }
 
     /// Draw the gizmo drawers' segments and points through the camera the
-    /// scene view draws its 3D world from, under the selection outline.
+    /// scene view draws with, under the selection outline.
     pub(super) fn draw_extension_gizmos(&self, marks: &mut OverlayMarks) {
         if self.extension_gizmos.is_empty() && self.extension_gizmo_points.is_empty() {
             return;
         }
-        let view_proj = self.editor_view_projection_3d();
+        let camera = self.gizmo_camera_view();
+        let screen = |world: [f32; 3]| {
+            camera
+                .world_to_screen(Vec3::from_array(world))
+                .map(|point| (point.x.round() as i32, point.y.round() as i32))
+        };
         for line in &self.extension_gizmos {
-            let from = self.project_to_screen(Vec3::from_array(line.from), view_proj);
-            let to = self.project_to_screen(Vec3::from_array(line.to), view_proj);
-            if let (Some(from), Some(to)) = (from, to) {
+            if let (Some(from), Some(to)) = (screen(line.from), screen(line.to)) {
                 marks.line(from, to, line.rgba);
             }
         }
         for point in &self.extension_gizmo_points {
-            let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj) else {
+            let Some((x, y)) = screen(point.position) else {
                 continue;
             };
             // A square `SCRIPT_GIZMO_POINT_SIZE_PX` logical pixels wide,

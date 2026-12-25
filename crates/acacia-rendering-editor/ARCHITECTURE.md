@@ -111,8 +111,8 @@ Package: `acacia-rendering`. Zone: tooling.
 15. `nodes_in_rect` meets an active loaded node by its framing sphere's
     screen rectangle or its icon. The marquee (`viewport/box_select.rs`) is
     drawn last on the authoring overlay: the accent at 0.12, ringed in it.
-16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or 3D
-    camera; `extension_pointer` hands a press to the first extension that takes it.
+16. `GizmoCameraView` (`gizmo_camera_view`) projects 2D, 3D and no-`view_3d` views for
+    `screen_point`, `tool_view`, tool shapes, gizmos, icons and `camera_ray`; `extension_pointer` runs first-match.
 
 ## Dependencies
 

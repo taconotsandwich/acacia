@@ -61,7 +61,7 @@ fn ray_at_and_screen_square_overlay_use_camera_origin_scale_and_full_rgba() {
 
 #[test]
 fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
-    use super::super::drawing::{OverlayMarks, project_world_point_exact};
+    use super::super::drawing::OverlayMarks;
     use acacia_editor_host::viewport_contract::GizmoPoint;
     use acacia_editor_protocol::viewport::ToolShape;
 
@@ -69,7 +69,7 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     install_test_view_3d(&mut renderer, None, 0);
     renderer.resize_display(64, 64, 2.0);
     let [cx, cy] = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
-    let centre = project_world_point_exact(Vec3::ZERO, renderer.editor_view_projection_3d(), 64.0, 64.0).unwrap();
+    let centre = renderer.gizmo_camera_view().world_to_screen(Vec3::ZERO).unwrap().to_array();
 
     renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
         at: [0.0, 0.0, 0.0],
@@ -195,5 +195,46 @@ fn wire_box_overlay_paints_red_wireframe_pixels() {
     assert!(
         pixels.as_chunks::<4>().0.contains(&[255, 0, 0, 255]),
         "expected red wireframe overlay pixels"
+    );
+}
+
+#[test]
+fn viewport_without_view_3d_projects_with_editor_camera_and_rejects_behind_near_plane() {
+    let renderer = ViewportRenderer::new_without_gpu(64, 64);
+    let tool_view = renderer.tool_view();
+    assert_ne!(
+        tool_view.view_projection,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        "tool_view must use the editor camera instead of identity when view_3d is absent"
+    );
+
+    let (origin, direction) = renderer.ray_at(32.0, 32.0);
+    let eye = renderer.editor_camera.eye();
+    let forward = (renderer.editor_camera.target() - eye).normalize();
+    assert!(
+        Vec3::from_array(origin).distance(eye + forward * super::super::camera::EDITOR_CAMERA_NEAR) < 1e-3,
+        "ray origin {origin:?} must start on the editor camera near plane"
+    );
+    assert!(
+        Vec3::from_array(direction).dot(forward) > 0.999,
+        "center ray direction {direction:?} must point along the editor camera forward {forward:?}"
+    );
+
+    let just_behind_near = eye + forward * (super::super::camera::EDITOR_CAMERA_NEAR * 0.5);
+    assert_eq!(
+        renderer.screen_point(just_behind_near.to_array()),
+        None,
+        "points between the eye and DirectX near plane must be rejected"
+    );
+
+    let mut renderer_3d = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer_3d, None, 0);
+    let eye_3d = renderer_3d.editor_camera.eye();
+    let forward_3d = (renderer_3d.editor_camera.target() - eye_3d).normalize();
+    let behind_near_3d = eye_3d + forward_3d * (super::super::camera::EDITOR_CAMERA_NEAR * 0.5);
+    assert_eq!(
+        renderer_3d.screen_point(behind_near_3d.to_array()),
+        None,
+        "3D view must reject points behind the DirectX near plane"
     );
 }

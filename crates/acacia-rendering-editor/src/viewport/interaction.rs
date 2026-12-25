@@ -6,7 +6,6 @@ use super::ViewportRenderer;
 #[cfg(any(test, feature = "test-support"))]
 use super::camera::EditorCamera;
 use super::picking2d;
-use super::picking3d::camera_ray_through_pixel;
 use super::picking3d::ray_canvas3d_world;
 use acacia_editor_host::viewport_contract::world_space_canvases;
 
@@ -129,15 +128,9 @@ impl ViewportRenderer {
     }
 
     /// Build the world-space ray (origin, normalized direction) through viewport
-    /// pixel `(x, y)` of the camera the view draws its 3D world from.
+    /// pixel `(x, y)` of the camera the view draws from.
     pub(super) fn camera_ray(&self, x: f32, y: f32) -> (Vec3, Vec3) {
-        camera_ray_through_pixel(
-            self.editor_view_projection_3d(),
-            self.width.max(1) as f32,
-            self.height.max(1) as f32,
-            x,
-            y,
-        )
+        self.gizmo_camera_view().screen_ray(Vec2::new(x, y))
     }
 
     /// Pick the 2D node under device-pixel render-buffer coordinate `(x, y)` by

@@ -72,7 +72,7 @@ impl ViewportRenderer {
             .view_3d
             .as_ref()
             .and_then(|view| view.fov_y(&self.app.world))
-            .map_or(std::f64::consts::FRAC_PI_4, f64::from);
+            .map_or(f64::from(super::camera::EDITOR_CAMERA_FOV_Y), f64::from);
         GizmoCamera::Perspective {
             eye: [eye.x as f64, eye.y as f64, eye.z as f64],
             target: [target.x as f64, target.y as f64, target.z as f64],
@@ -81,6 +81,17 @@ impl ViewportRenderer {
             height: self.height,
             scale_factor: self.scale_factor as f32,
         }
+    }
+
+    /// The single camera projection shared by viewport picking, tools, gizmos
+    /// and world-to-screen queries (2D ortho, 3D view, or editor camera).
+    #[doc(hidden)]
+    pub(super) fn gizmo_camera_view(&self) -> acacia_gizmos::GizmoCameraView {
+        let view_proj_3d = self
+            .view_3d
+            .as_ref()
+            .map(|view| view.view_projection(self.editor_view_pose()));
+        self.gizmo_camera().to_camera_view(view_proj_3d)
     }
 
     /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`, of
@@ -186,9 +197,7 @@ impl ViewportRenderer {
             return;
         };
         let pose = target.pose;
-        let cam = self.gizmo_camera();
-        let view_proj_3d = self.view_3d.as_ref().map(|_| self.editor_view_projection_3d());
-        let cam_view = cam.to_camera_view(view_proj_3d);
+        let cam_view = self.gizmo_camera_view();
         let (start_pose, drag_delta_angle, drag_active) = match &self.gizmo_drag {
             Some(drag) => (drag.start_pose(), drag.last_delta_angle(), true),
             None => (pose, 0.0, false),
