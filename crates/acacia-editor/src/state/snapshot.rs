@@ -30,7 +30,7 @@ pub struct EditorPanelSnapshot {
     /// Short names of the available data-asset types, in manifest order. Drives the
     /// shell's "New Data Asset" type picker; empty when no schema has been built.
     pub data_asset_types: Vec<String>,
-    pub console_entries: Vec<ConsoleEntry>,
+    pub console_entries: Revised<Vec<ConsoleEntry>>,
     /// The sequence number of `console_entries[0]`; the entry at index `i` is
     /// number `console_first_sequence + i`.
     pub console_first_sequence: u64,

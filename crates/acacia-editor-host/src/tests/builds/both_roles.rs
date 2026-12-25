@@ -171,9 +171,9 @@ impl Fixture {
             .borrow()
             .snapshot()
             .console_entries
-            .into_iter()
+            .iter()
             .filter(|entry| entry.level == ConsoleLevel::Error)
-            .map(|entry| entry.message)
+            .map(|entry| entry.message.clone())
             .collect()
     }
 }

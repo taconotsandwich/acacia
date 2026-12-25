@@ -144,9 +144,9 @@ fn failures_reach_the_console() {
         .borrow()
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.source == "editor extensions")
-        .map(|entry| entry.message)
+        .map(|entry| entry.message.clone())
         .collect();
     assert_eq!(
         messages,
@@ -216,9 +216,9 @@ fn build_console(session: &RefCell<EditorSession>) -> Vec<String> {
         .borrow()
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.source == "build")
-        .map(|entry| entry.message)
+        .map(|entry| entry.message.clone())
         .collect()
 }
 
@@ -338,9 +338,9 @@ fn asset_console(session: &RefCell<EditorSession>) -> Vec<String> {
         .borrow()
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.source == "assets")
-        .map(|entry| entry.message)
+        .map(|entry| entry.message.clone())
         .collect()
 }
 

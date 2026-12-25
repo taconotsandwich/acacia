@@ -326,9 +326,9 @@ fn icon_warnings(session: &EditorSession) -> Vec<String> {
     session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.level == crate::state::ConsoleLevel::Warn && entry.message.contains("icon"))
-        .map(|entry| entry.message)
+        .map(|entry| entry.message.clone())
         .collect()
 }
 

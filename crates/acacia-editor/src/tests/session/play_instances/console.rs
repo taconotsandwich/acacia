@@ -162,7 +162,7 @@ fn what_a_game_writes_in_a_script_reload_is_in_the_console() {
 /// The rows of the Console, as the game each names and its text.
 fn rows(play: &Play) -> Vec<(String, String)> {
     let rows = play.session.snapshot().log_panel.rows;
-    rows.into_iter().map(|row| (row.game, row.summary)).collect()
+    rows.iter().map(|row| (row.game.clone(), row.summary.clone())).collect()
 }
 
 fn row(game: &str, text: &str) -> (String, String) {

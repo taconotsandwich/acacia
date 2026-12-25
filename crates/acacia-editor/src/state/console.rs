@@ -1,6 +1,6 @@
 use acacia_import::{CompiledAssetDiagnostic, ImportFailure};
 
-use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node};
+use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node, Revised};
 
 const REPORTED_ERROR_KEY_PREFIX: &str = "\0acacia:reported-error:";
 
@@ -63,7 +63,7 @@ impl ConsoleEntry {
 impl EditorState {
     pub fn clear_console(&mut self) {
         self.console_first_sequence += self.console_entries.len() as u64;
-        self.console_entries.clear();
+        self.console_entries = Revised::default();
         self.clear_reported_errors();
     }
 
@@ -324,7 +324,7 @@ impl EditorDiagnostic {
 }
 
 pub fn console_entries_with_diagnostics(snapshot: &EditorPanelSnapshot) -> Vec<ConsoleEntry> {
-    let mut entries = snapshot.console_entries.clone();
+    let mut entries = snapshot.console_entries.to_vec();
     entries.extend(snapshot.diagnostics.iter().map(EditorDiagnostic::console_entry));
     entries
 }

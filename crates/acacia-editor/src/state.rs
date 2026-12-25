@@ -237,7 +237,7 @@ pub struct EditorState {
     script_behavior_discovery_error: Option<String>,
     project_settings_dirty: bool,
     scripts_dirty: bool,
-    console_entries: Vec<ConsoleEntry>,
+    console_entries: Revised<Vec<ConsoleEntry>>,
     /// The sequence number of `console_entries[0]`. Entries are numbered from 1
     /// in the order they were logged, and a number stays with its entry: trimming
     /// or clearing the console advances this instead of renumbering.
@@ -313,7 +313,7 @@ impl Default for EditorState {
             script_behavior_discovery_error: None,
             project_settings_dirty: false,
             scripts_dirty: false,
-            console_entries: Vec::new(),
+            console_entries: Revised::default(),
             console_first_sequence: 1,
             asset_import_diagnostics: BTreeMap::new(),
             selected_node_id: String::new(),

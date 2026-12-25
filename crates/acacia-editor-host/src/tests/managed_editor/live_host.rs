@@ -143,9 +143,9 @@ fn reports_from_the_editor_code_reach_the_editor_console() {
     let entries: Vec<_> = session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.source == "editor extensions")
-        .map(|entry| (entry.level, entry.message))
+        .map(|entry| (entry.level, entry.message.clone()))
         .collect();
     assert_eq!(
         entries,

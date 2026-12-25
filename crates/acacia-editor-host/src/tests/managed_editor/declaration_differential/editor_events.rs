@@ -213,9 +213,9 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
                 .borrow()
                 .snapshot()
                 .console_entries
-                .into_iter()
+                .iter()
                 .filter(|entry| entry.source == "assets")
-                .map(|entry| entry.message)
+                .map(|entry| entry.message.clone())
                 .collect::<Vec<_>>()
         })
         .unwrap();

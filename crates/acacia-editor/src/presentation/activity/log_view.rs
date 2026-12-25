@@ -1,5 +1,5 @@
 use super::{LogOptions, LogRow, log_row, selected_log_index, visible_log_entries};
-use crate::state::{ConsoleEntry, EditorPanelSnapshot};
+use crate::state::{ConsoleEntry, EditorDiagnostic, EditorPanelSnapshot, Revised};
 use std::cell::{Cell, RefCell};
 
 impl Default for LogOptions {
@@ -52,6 +52,17 @@ pub struct LogView {
     /// Whether Play has had more than one game since the Console was cleared.
     several_games: Cell<bool>,
     selected: Cell<i32>,
+    /// The last panel, handed out again while nothing it shows changes.
+    last: RefCell<Option<ProjectedPanel>>,
+}
+
+/// A panel with what it was made from, as far as the panel does not say so
+/// itself.
+#[derive(Debug)]
+struct ProjectedPanel {
+    entries_revision: u64,
+    diagnostics: Vec<EditorDiagnostic>,
+    panel: LogPanel,
 }
 
 impl Default for LogView {
@@ -61,17 +72,18 @@ impl Default for LogView {
             game: RefCell::default(),
             several_games: Cell::new(false),
             selected: Cell::new(-1),
+            last: RefCell::default(),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct LogPanel {
     pub options: LogOptions,
     /// The games the Console tells apart. `None` until Play has more than one
     /// game.
     pub games: Option<LogGames>,
-    pub rows: Vec<LogRow>,
+    pub rows: Revised<Vec<LogRow>>,
     pub selected: Option<LogRow>,
 }
 
@@ -140,9 +152,20 @@ impl LogView {
 
     /// Publishing resolves a missing/filtered selection to the last visible row.
     /// Remember that row so subsequent publications retain it as entries arrive.
-    /// The published panel contains owned data and can be read from other threads.
+    /// The published panel borrows nothing and can be read from other threads.
     pub fn project(&self, snapshot: &EditorPanelSnapshot) -> LogPanel {
         let games = self.games(snapshot);
+        let entries_revision = snapshot.console_entries.revision();
+        let mut last = self.last.borrow_mut();
+        if let Some(last) = &*last
+            && last.entries_revision == entries_revision
+            && last.diagnostics == snapshot.diagnostics
+            && last.panel.options == self.options
+            && last.panel.games == games
+            && last.panel.selected.as_ref().map_or(-1, |row| row.index) == self.selected.get()
+        {
+            return last.panel.clone();
+        }
         let visible = visible_log_entries(snapshot, self.options, games.as_ref().map(|games| &games.shown));
         let selected = selected_log_index(&visible, self.selected.get());
         self.selected.set(selected);
@@ -150,11 +173,21 @@ impl LogView {
             .iter()
             .map(|(index, entry)| log_row(*index, entry, *index as i32 == selected, games.is_some()))
             .collect::<Vec<_>>();
-        LogPanel {
+        let panel = LogPanel {
             options: self.options,
             games,
             selected: rows.iter().find(|row| row.selected).cloned(),
-            rows,
-        }
+            rows: rows.into(),
+        };
+        *last = Some(ProjectedPanel {
+            entries_revision,
+            diagnostics: snapshot.diagnostics.clone(),
+            panel: panel.clone(),
+        });
+        panel
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/presentation/activity/log_view.rs"]
+mod tests;

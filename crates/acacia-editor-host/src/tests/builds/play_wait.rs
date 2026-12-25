@@ -224,8 +224,9 @@ fn a_reused_plugin_build_failure_names_the_build_in_one_error() {
     let errors: Vec<_> = session
         .snapshot()
         .console_entries
-        .into_iter()
+        .iter()
         .filter(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error)
+        .cloned()
         .collect();
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].message, "Build Plugins failed: fixture compile error");

@@ -80,7 +80,8 @@ fn log_rows_filter_collapse_and_keep_detail() {
         ConsoleEntry::warn("Missing normal map", "import"),
         ConsoleEntry::error("Script build failed\nstderr: CS0103", "scripting"),
         ConsoleEntry::error("Script build failed\nstderr: CS0103", "scripting"),
-    ];
+    ]
+    .into();
     let visible = visible_log_entries(
         &snapshot,
         LogOptions {
@@ -141,7 +142,8 @@ fn debugger_rows_include_reload_state_policy_and_runtime_errors() {
     snapshot.console_entries = vec![
         ConsoleEntry::error("play step failed\nstack: Update", "play"),
         ConsoleEntry::error("asset import failed", "import"),
-    ];
+    ]
+    .into();
 
     let rows = debugger_rows(&snapshot);
     assert_eq!(rows[0].section.as_str(), "Scripts");
