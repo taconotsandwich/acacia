@@ -242,6 +242,7 @@
     <Compile Include="ProjectSettings.cs" />
     <Compile Include="ProjectSettingsAttribute.cs" />
     <Compile Include="RangeAttribute.cs" />
+    <Compile Include="RebuiltCodeLoadContext.cs" />
     <Compile Include="IAcaciaReferenceObject.cs" />
     <Compile Include="ReferenceAttachment.cs" />
     <Compile Include="ReferenceAttachmentState.cs" />

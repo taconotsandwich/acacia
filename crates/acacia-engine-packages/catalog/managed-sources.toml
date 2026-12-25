@@ -259,6 +259,7 @@ files = [
   "ProjectSettings.cs",
   "ProjectSettingsAttribute.cs",
   "RangeAttribute.cs",
+  "RebuiltCodeLoadContext.cs",
   "IAcaciaReferenceObject.cs",
   "ReferenceAttachment.cs",
   "ReferenceAttachmentState.cs",
