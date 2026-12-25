@@ -181,8 +181,9 @@ fn capture_camera_frames(two_dimensional: bool) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let source = if two_dimensional {
             source
-                .replace("Cameras3D", "Cameras2D")
+                .replace("Rendering3D", "Rendering2D")
                 .replace("Camera3D", "Camera2D")
+                .replace(".ClearColor", ".BackgroundColor")
                 .replace("ClearColor", "Background")
                 .replace("dimension = \"3d\"", "dimension = \"2d\"")
                 .replace(

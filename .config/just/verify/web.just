@@ -42,6 +42,17 @@ web-project-tests-managed-saves: import-fixture-worker
 web-project-tests-managed-capture: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-rendering3d,acacia-window --test integration managed_web_project::managed_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
 
+# managed browser 2D camera readback and retained PNG evidence
+[private, group("test-framework")]
+[metadata("id=web.project-tests-managed-capture-2d", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=acacia-input,acacia-rendering2d")]
+[env("CARGO_INCREMENTAL", "0")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+web-project-tests-managed-capture-2d: import-fixture-worker
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-rendering2d,acacia-window --test integration managed_web_project::managed_2d_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
+
 # locked wasm-bindgen CLI fixture
 [private]
 [metadata("id=web.fixture-wasm-bindgen", "timeout=1200", "host=web")]
