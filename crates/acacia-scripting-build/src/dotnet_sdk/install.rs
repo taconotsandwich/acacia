@@ -3,6 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use acacia_file_lock::FileLock;
 use sha2::{Digest, Sha256};
 
 use super::manifest::{ResolvedManifest, encode_lower_hex};
@@ -13,10 +14,16 @@ use acacia_download::{
 };
 
 const COMPLETION_MARKER: &str = ".acacia-dotnet-sdk-complete";
+pub(super) const CLI_HOME_DIRECTORY: &str = "cli-home";
+const SDK_DIRECTORY: &str = "sdk";
 static NEXT_TEMP_INSTALL: AtomicU64 = AtomicU64::new(1);
 
+/// The SDK of `manifest`: `shipped`, the one inside an engine install, which
+/// is never written to, repaired or replaced by a download; without one, the
+/// SDK in the cache.
 pub(crate) fn ensure(
     cache_root: &Path,
+    shipped: Option<&Path>,
     manifest: ResolvedManifest,
     control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
@@ -27,22 +34,16 @@ pub(crate) fn ensure(
     // Keep SDK import paths below Windows MAX_PATH without losing host isolation.
     let identity_dir = cache_root.join(cache_identity(&manifest));
     ensure_owned_directory(&identity_dir, "create .NET SDK identity directory")?;
-    let cli_home = identity_dir.join("cli-home");
-    ensure_owned_directory(&cli_home, "create private dotnet CLI home")?;
-    let lock_path = identity_dir.join("install.lock");
-    let lock_file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|source| DotnetSdkError::io("open .NET SDK install lock", &lock_path, source))?;
-    let _lock = control.lock(lock_file, &lock_path)?;
+    ensure_owned_directory(&identity_dir.join(CLI_HOME_DIRECTORY), "create private dotnet CLI home")?;
+    if let Some(shipped) = shipped {
+        check_shipped(shipped, &manifest)?;
+        return resolved_sdk(shipped, &identity_dir, &manifest, control);
+    }
+    let _lock = lock(&identity_dir, control)?;
 
-    let root = identity_dir.join("root");
-    let marker = completion_marker(&manifest);
+    let root = identity_dir.join(SDK_DIRECTORY);
     if let Some(installed) = installed_root(&identity_dir, &manifest) {
-        match resolved_sdk(&installed, &cli_home, &manifest, control) {
+        match resolved_sdk(&installed, &identity_dir, &manifest, control) {
             Ok(sdk) => return Ok(sdk),
             Err(DotnetSdkError::InvalidInstall(_)) => {}
             Err(error) => return Err(error),
@@ -66,20 +67,53 @@ pub(crate) fn ensure(
     let mut temporary = TemporaryInstall::create(&identity_dir)?;
     archive::extract(downloaded.path(), manifest.format, temporary.path(), &download_control)
         .map_err(download_error)?;
-    resolved_sdk(temporary.path(), &cli_home, &manifest, control)?;
+    resolved_sdk(temporary.path(), &identity_dir, &manifest, control)?;
     control.check()?;
-    write_completion_marker(temporary.path(), marker.as_bytes())?;
+    write_completion_marker(temporary.path(), completion_marker(&manifest).as_bytes())?;
     temporary.publish(&root)?;
-    resolved_sdk(&root, &cli_home, &manifest, control)
+    resolved_sdk(&root, &identity_dir, &manifest, control)
 }
 
-pub(crate) fn find(cache_root: &Path, manifest: &ResolvedManifest) -> Option<PathBuf> {
-    installed_root(&cache_root.join(cache_identity(manifest)), manifest)
+/// Holds the lock of an identity directory, which every write to the SDKs in
+/// it takes.
+pub(super) fn lock(identity_dir: &Path, control: &DotnetSdkControl) -> Result<FileLock, DotnetSdkError> {
+    let path = identity_dir.join("install.lock");
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|source| DotnetSdkError::io("open .NET SDK install lock", &path, source))?;
+    control.lock(file, &path)
+}
+
+pub(crate) fn find(
+    cache_root: &Path,
+    shipped: Option<&Path>,
+    manifest: &ResolvedManifest,
+) -> Result<Option<PathBuf>, DotnetSdkError> {
+    let Some(shipped) = shipped else {
+        return Ok(installed_root(&cache_root.join(cache_identity(manifest)), manifest));
+    };
+    check_shipped(shipped, manifest)?;
+    Ok(Some(shipped.to_path_buf()))
+}
+
+fn check_shipped(shipped: &Path, manifest: &ResolvedManifest) -> Result<(), DotnetSdkError> {
+    if valid_install(shipped, manifest) {
+        return Ok(());
+    }
+    Err(DotnetSdkError::InvalidInstall(format!(
+        "the engine's own .NET SDK at {} is not the complete {} it was installed with; install the engine again",
+        shipped.display(),
+        manifest.version
+    )))
 }
 
 fn installed_root(identity_dir: &Path, manifest: &ResolvedManifest) -> Option<PathBuf> {
-    let root = identity_dir.join("root");
-    valid_install(&root, manifest, completion_marker(manifest).as_bytes()).then_some(root)
+    let root = identity_dir.join(SDK_DIRECTORY);
+    valid_install(&root, manifest).then_some(root)
 }
 
 fn download_error(error: DownloadError) -> DotnetSdkError {
@@ -113,7 +147,7 @@ pub(super) fn cache_identity(manifest: &ResolvedManifest) -> String {
     )))
 }
 
-fn valid_install(root: &Path, manifest: &ResolvedManifest, marker: &[u8]) -> bool {
+fn valid_install(root: &Path, manifest: &ResolvedManifest) -> bool {
     if std::fs::symlink_metadata(root)
         .ok()
         .is_none_or(|metadata| !metadata.is_dir() || metadata.file_type().is_symlink())
@@ -121,7 +155,7 @@ fn valid_install(root: &Path, manifest: &ResolvedManifest, marker: &[u8]) -> boo
         return false;
     }
     let marker_path = root.join(COMPLETION_MARKER);
-    std::fs::read(marker_path).ok().as_deref() == Some(marker)
+    std::fs::read(marker_path).ok().as_deref() == Some(completion_marker(manifest).as_bytes())
         && root.join(manifest.host.executable_name()).is_file()
         && root.join("sdk").join(&manifest.version).join("dotnet.dll").is_file()
         && hostfxr_path(root, manifest.host.as_str()).is_ok()
@@ -190,7 +224,7 @@ pub(super) fn hostfxr_path(root: &Path, host: &str) -> Result<PathBuf, DotnetSdk
 
 fn resolved_sdk(
     root: &Path,
-    cli_home: &Path,
+    identity_dir: &Path,
     manifest: &ResolvedManifest,
     control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
@@ -204,7 +238,7 @@ fn resolved_sdk(
         "canonicalize .NET SDK anchor",
         &root.join("sdk").join(&manifest.version).join("dotnet.dll"),
     )?;
-    let canonical_cli_home = canonicalize("canonicalize private dotnet CLI home", cli_home)?;
+    let cache_dir = canonicalize("canonicalize .NET SDK identity directory", identity_dir)?;
     if !executable.starts_with(&canonical_root) || !sdk_anchor.starts_with(&canonical_root) {
         return Err(DotnetSdkError::InvalidInstall(
             "SDK executable or version anchor escapes the private root".to_owned(),
@@ -215,7 +249,7 @@ fn resolved_sdk(
         executable,
         manifest.version.clone(),
         manifest.host.as_str().to_owned(),
-        canonical_cli_home,
+        cache_dir,
     );
     verify_reported_version(&sdk, control)?;
     Ok(sdk)
@@ -292,7 +326,7 @@ fn write_completion_marker(root: &Path, bytes: &[u8]) -> Result<(), DotnetSdkErr
         .map_err(|source| DotnetSdkError::io("sync SDK completion marker", &path, source))
 }
 
-fn remove_existing(path: &Path) -> Result<(), DotnetSdkError> {
+pub(super) fn remove_existing(path: &Path) -> Result<(), DotnetSdkError> {
     let Ok(metadata) = std::fs::symlink_metadata(path) else {
         return Ok(());
     };
@@ -303,12 +337,12 @@ fn remove_existing(path: &Path) -> Result<(), DotnetSdkError> {
     }
 }
 
-struct TemporaryInstall {
+pub(super) struct TemporaryInstall {
     path: Option<PathBuf>,
 }
 
 impl TemporaryInstall {
-    fn create(parent: &Path) -> Result<Self, DotnetSdkError> {
+    pub(super) fn create(parent: &Path) -> Result<Self, DotnetSdkError> {
         for _ in 0..64 {
             let sequence = NEXT_TEMP_INSTALL.fetch_add(1, Ordering::Relaxed);
             let path = parent.join(format!(
@@ -328,11 +362,11 @@ impl TemporaryInstall {
         ))
     }
 
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         self.path.as_deref().expect("live temporary SDK install has a path")
     }
 
-    fn publish(&mut self, destination: &Path) -> Result<(), DotnetSdkError> {
+    pub(super) fn publish(&mut self, destination: &Path) -> Result<(), DotnetSdkError> {
         let source = self.path.take().expect("live temporary SDK install has a path");
         if let Err(error) = sync_directory(&source) {
             let error_path = source.clone();
@@ -366,9 +400,9 @@ pub(super) fn marker_for(manifest: &ResolvedManifest) -> String {
 #[cfg(test)]
 pub(super) fn resolve_for_test(
     root: &Path,
-    cli_home: &Path,
+    identity_dir: &Path,
     manifest: &ResolvedManifest,
     control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
-    resolved_sdk(root, cli_home, manifest, control)
+    resolved_sdk(root, identity_dir, manifest, control)
 }

@@ -3,6 +3,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    process::Command,
     sync::OnceLock,
 };
 
@@ -11,6 +12,7 @@ const DIRECTORY_BYTES: u64 = 128 * 1024 * 1024;
 const DIRECTORY_FILES: usize = 64;
 const HEADER: usize = 80;
 const MAGIC: &[u8; 8] = b"ACAPC000";
+const DIRECTORY_ENV: &str = "ACACIA_PIPELINE_CACHE_DIR";
 
 pub struct DiskPipelineCache {
     path: PathBuf,
@@ -21,14 +23,7 @@ impl DiskPipelineCache {
     pub fn for_device(backend: &str, device: &[u8]) -> Option<Self> {
         static APP: OnceLock<Option<[u8; 24]>> = OnceLock::new();
         let app = APP.get_or_init(running_executable_identity).as_ref()?;
-        let directory = std::env::var_os("ACACIA_PIPELINE_CACHE_DIR")
-            .map(PathBuf::from)
-            .or_else(|| {
-                crate::AcaciaPaths::discover()
-                    .ok()
-                    .map(|p| p.cache_dir().join("pipelines"))
-            })?;
-        Some(Self::at(&directory, app, backend, device))
+        Some(Self::at(&directory()?, app, backend, device))
     }
 
     pub fn at(directory: &Path, app_version: &[u8], backend: &str, device: &[u8]) -> Self {
@@ -137,6 +132,30 @@ impl DiskPipelineCache {
         }
         Ok(())
     }
+}
+
+/// Makes `command` keep its pipelines where this process does, unless the
+/// command names a directory or an engine home of its own. A game that a tool
+/// of an installed engine starts lies outside the install, so it could not find
+/// the engine's caches itself.
+pub fn share_directory(command: &mut Command) {
+    let named = command
+        .get_envs()
+        .any(|(name, value)| value.is_some() && (name == DIRECTORY_ENV || name == crate::HOME_ENV));
+    if named {
+        return;
+    }
+    if let Some(directory) = directory() {
+        command.env(DIRECTORY_ENV, directory);
+    }
+}
+
+fn directory() -> Option<PathBuf> {
+    std::env::var_os(DIRECTORY_ENV).map(PathBuf::from).or_else(|| {
+        crate::AcaciaPaths::discover()
+            .ok()
+            .map(|paths| paths.cache_dir().join("pipelines"))
+    })
 }
 
 fn running_executable_identity() -> Option<[u8; 24]> {

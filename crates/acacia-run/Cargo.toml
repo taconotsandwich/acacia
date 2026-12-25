@@ -237,6 +237,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false }
 acacia-fs = { path = "../acacia-fs" }
 acacia-inspection = { path = "../acacia-inspection", features = ["remote"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-web-bundle-server = { path = "../acacia-web-bundle-server" }

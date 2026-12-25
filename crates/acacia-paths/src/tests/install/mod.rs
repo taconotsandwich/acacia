@@ -68,6 +68,23 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
 }
 
 #[test]
+fn an_install_carries_its_dotnet_sdk_and_a_tree_has_its_caches_beside_it() {
+    let app = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
+    assert_eq!(
+        app.dotnet_toolchain_dir(),
+        Path::new("/A/acacia.app/Contents/lib/dotnet-toolchain")
+    );
+    assert_eq!(app.cache_dir(), None);
+
+    let tree = Bundle::prefix(PathBuf::from("/A/acacia/application"));
+    assert_eq!(
+        tree.dotnet_toolchain_dir(),
+        Path::new("/A/acacia/application/lib/dotnet-toolchain")
+    );
+    assert_eq!(tree.cache_dir(), Some(PathBuf::from("/A/acacia/engine-cache")));
+}
+
+#[test]
 fn native_libraries_sit_where_each_tool_is_told_to_look() {
     let app = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
     assert_eq!(app.native_libs_dir(), Path::new("/A/acacia.app/Contents/Frameworks"));

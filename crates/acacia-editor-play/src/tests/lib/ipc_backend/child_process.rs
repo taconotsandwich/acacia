@@ -35,6 +35,23 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
 }
 
 #[test]
+fn a_child_keeps_its_pipelines_where_its_host_does() {
+    let mut host = Command::new("host");
+    acacia_paths::pipeline_cache::share_directory(&mut host);
+    let mut child = child_command("read request");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
+    backend.shutdown().expect("child cleanup must succeed");
+
+    let environment: Vec<_> = child.get_envs().collect();
+    for variable in host.get_envs() {
+        assert!(
+            environment.contains(&variable),
+            "{variable:?} is not in {environment:?}"
+        );
+    }
+}
+
+#[test]
 fn the_last_lines_of_a_child_that_died_are_there_when_the_call_reports_it() {
     let mut child = child_command("read request; echo 'thread panicked' >&2; echo 'at game.rs' >&2; exit 101");
     let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");

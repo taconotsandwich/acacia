@@ -58,10 +58,10 @@ fn missing_cache_directory_reports_unavailable() {
     assert!(error.to_string().contains(NEXTEST_PATH_ENV));
 }
 
-/// A game's Cargo tests build engine crates.
+/// A game's Cargo tests build engine crates and may open a device.
 #[cfg(feature = "build")]
 #[test]
-fn a_nextest_run_links_as_the_engine_does() {
+fn a_nextest_run_links_and_caches_as_the_engine_does() {
     let nextest = PinnedNextest {
         executable: PathBuf::from("cargo-nextest"),
         version: pinned_version().to_owned(),
@@ -75,10 +75,18 @@ fn a_nextest_run_links_as_the_engine_does() {
     );
     let mut engine = Command::new("cargo-nextest");
     acacia_engine_identity::toolchain::link_system_libraries(&mut engine);
+    acacia_paths::pipeline_cache::share_directory(&mut engine);
 
     let arguments: Vec<_> = run.get_args().collect();
     let linking: Vec<_> = engine.get_args().collect();
     assert!(arguments.ends_with(&linking), "{arguments:?}");
+    let environment: Vec<_> = run.get_envs().collect();
+    for variable in engine.get_envs() {
+        assert!(
+            environment.contains(&variable),
+            "{variable:?} is not in {environment:?}"
+        );
+    }
 }
 
 #[cfg(unix)]

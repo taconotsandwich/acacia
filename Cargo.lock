@@ -5216,6 +5216,7 @@ dependencies = [
  "acacia-build",
  "acacia-fs",
  "acacia-inspection",
+ "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-web-bundle-server",

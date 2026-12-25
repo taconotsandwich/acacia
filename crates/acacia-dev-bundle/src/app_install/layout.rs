@@ -27,6 +27,9 @@ pub(super) struct Layout {
     /// User-level NuGet configuration and package cache under HOME, when known.
     pub(super) nuget_config: Option<PathBuf>,
     pub(super) nuget_packages: Option<PathBuf>,
+    /// Where the installed engine keeps its caches, when it has a folder of
+    /// its own beside the payload for them (`Bundle::cache_dir`).
+    pub(super) cache: Option<PathBuf>,
     pub(super) platform: TargetPlatform,
     lock: PathBuf,
 }
@@ -58,12 +61,14 @@ impl Layout {
         } else {
             prefix.join("share/acacia")
         };
+        let payload = state.join(if platform.is_macos() {
+            "acacia.app"
+        } else {
+            "application"
+        });
         Ok(Self {
-            payload: state.join(if platform.is_macos() {
-                "acacia.app"
-            } else {
-                "application"
-            }),
+            cache: bundle_at(platform, &payload).cache_dir(),
+            payload,
             receipt: state.join(".acacia-application.json"),
             desktop: platform
                 .is_linux()
@@ -81,7 +86,11 @@ impl Layout {
 
     pub(super) fn validate(&self) -> Result<(), InstallError> {
         validate_stable_prefix(&self.prefix)?;
-        for path in [&self.payload, &self.receipt].into_iter().chain(self.desktop.iter()) {
+        for path in [&self.payload, &self.receipt]
+            .into_iter()
+            .chain(&self.desktop)
+            .chain(&self.cache)
+        {
             crate::dev_install::validate_outside_dev_slots(path)?;
             for parent in path
                 .ancestors()
@@ -166,11 +175,7 @@ impl Layout {
 
     /// The engine install rooted at `root`, shaped as this platform stages it.
     pub(super) fn bundle_at(&self, root: &Path) -> Bundle {
-        if self.platform.is_macos() {
-            Bundle::macos(root.join("Contents"))
-        } else {
-            Bundle::prefix(root.to_path_buf())
-        }
+        bundle_at(self.platform, root)
     }
 
     /// The installed CLI, which the command link points at.
@@ -191,6 +196,14 @@ impl Layout {
             let encoded = format!("\"{quoted}\"").replace('\\', "\\\\");
             format!("[Desktop Entry]\nType=Application\nName=Acacia\nExec={encoded}\nTerminal=false\nCategories=Development;\n")
         })
+    }
+}
+
+fn bundle_at(platform: TargetPlatform, root: &Path) -> Bundle {
+    if platform.is_macos() {
+        Bundle::macos(root.join("Contents"))
+    } else {
+        Bundle::prefix(root.to_path_buf())
     }
 }
 

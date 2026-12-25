@@ -294,7 +294,9 @@ struct RunningProcess {
 }
 
 impl RunningProcess {
+    /// Start `command`, whose pipelines are cached where this process's are.
     fn spawn(command: &mut Command) -> Result<Self, ProcessSpawnError> {
+        acacia_paths::pipeline_cache::share_directory(command);
         let (child, containment) = ProcessContainment::spawn(command)?;
         Ok(Self { child, containment })
     }

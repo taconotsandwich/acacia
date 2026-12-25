@@ -53,7 +53,7 @@ fn macos_bundle_helpers_reject_non_bundle_executable() {
 fn portable_discovery_keeps_every_directory_below_the_explicit_root() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("portable Acacia");
-    let paths = AcaciaPaths::discover_with_root(Some(&root)).unwrap();
+    let paths = AcaciaPaths::discover_with(Some(&root), None).unwrap();
     assert_eq!(paths, AcaciaPaths::from_root(&root));
     for path in [
         paths.settings_dir(),
@@ -71,10 +71,35 @@ fn portable_discovery_keeps_every_directory_below_the_explicit_root() {
 fn invalid_portable_roots_do_not_fall_back_to_platform_directories() {
     for root in ["", "relative", "../outside"] {
         assert!(matches!(
-            AcaciaPaths::discover_with_root(Some(Path::new(root))),
+            AcaciaPaths::discover_with(Some(Path::new(root)), None),
             Err(AcaciaPathError::InvalidPortableRoot(path)) if path == Path::new(root)
         ));
     }
+}
+
+#[test]
+fn an_installed_engine_keeps_its_caches_in_the_folder_its_installer_made() {
+    let directory = tempfile::tempdir().unwrap();
+    let bundle = install::Bundle::prefix(directory.path().join("application"));
+    let cache = bundle.cache_dir().unwrap();
+    let installed = install::InstallLayout::Bundle(bundle);
+    let platform = AcaciaPaths::discover_with(None, None).unwrap();
+
+    assert_eq!(AcaciaPaths::discover_with(None, Some(&installed)).unwrap(), platform);
+
+    std::fs::create_dir(&cache).unwrap();
+    let paths = AcaciaPaths::discover_with(None, Some(&installed)).unwrap();
+    assert_eq!(paths.cache_dir(), cache);
+    assert!(paths.native_build_cache_dir().starts_with(&cache));
+    assert_eq!(paths.settings_dir(), platform.settings_dir());
+    assert_eq!(paths.data_dir(), platform.data_dir());
+    assert_eq!(paths.state_dir(), platform.state_dir());
+
+    let portable = directory.path().join("portable");
+    assert_eq!(
+        AcaciaPaths::discover_with(Some(&portable), Some(&installed)).unwrap(),
+        AcaciaPaths::from_root(&portable)
+    );
 }
 
 #[test]

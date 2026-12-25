@@ -117,6 +117,24 @@ impl Bundle {
         self.dotnet_dir().join("nuget")
     }
 
+    /// The .NET SDK the install builds C# with, a copy of the one the engine
+    /// pins. A staged bundle has none and builds with the one in the cache.
+    pub fn dotnet_toolchain_dir(&self) -> PathBuf {
+        self.root.join("lib/dotnet-toolchain")
+    }
+
+    /// Where an installer puts the caches of this install: beside a prefix
+    /// tree, whose files an update replaces, so that removing the two leaves
+    /// nothing the engine downloaded or compiled. `None` for a macOS app,
+    /// which has only the system's application folder beside it and keeps its
+    /// caches where macOS puts them.
+    pub fn cache_dir(&self) -> Option<PathBuf> {
+        match self.kind {
+            BundleKind::MacOs => None,
+            BundleKind::Prefix => Some(self.root.parent()?.join("engine-cache")),
+        }
+    }
+
     /// The engine library built for tests, which a game's tests load under
     /// `dotnet test` in place of a player's: it carries the script harness
     /// `Acacia.Testing` drives. It sits beside `Acacia.Testing.dll`.

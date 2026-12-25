@@ -64,7 +64,8 @@ Package: none. Zone: tooling.
    build theirs once per run, only for a selected case. App and Editor builds also
    build the plugin libraries the image loads. Rust cases on Web and cases that
    `check_test` refuses fail before that. A case with a plan starts its games first;
-   its worker gets the launch values of the instance it replaces.
+   its worker gets the launch values of the instance it replaces. Workers and nextest
+   runs share the runner's pipeline cache.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
    running tool, as `acacia build` finds it; a missing one fails only those

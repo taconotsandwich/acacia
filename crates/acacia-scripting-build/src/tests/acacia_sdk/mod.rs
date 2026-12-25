@@ -7,7 +7,7 @@ fn test_sdk(base: &Path) -> DotnetSdk {
         base.join("dotnet-root/dotnet"),
         "10.0.403".to_owned(),
         "osx-arm64".to_owned(),
-        base.join("cli-home"),
+        base.to_owned(),
     )
 }
 

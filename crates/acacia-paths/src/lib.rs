@@ -25,6 +25,9 @@ use uuid::Uuid;
 
 const APPLICATION_DIRECTORY: &str = "acacia";
 
+/// The environment variable that puts all of the user's directories below one.
+const HOME_ENV: &str = "ACACIA_HOME";
+
 /// Directory inside a project holding everything a checkout must not carry.
 /// Every machine-local store lives under it -- the import store, the build
 /// cache, the package checkouts -- so a project needs one ignore rule rather
@@ -162,12 +165,15 @@ pub struct AcaciaPaths {
 }
 
 impl AcaciaPaths {
+    /// The user's directories: all below `ACACIA_HOME` when it is set, else
+    /// the platform's. The caches of an installed engine are in the folder its
+    /// installer made for them (`install::Bundle::cache_dir`).
     pub fn discover() -> Result<Self, AcaciaPathError> {
-        let root = std::env::var_os("ACACIA_HOME").map(PathBuf::from);
-        Self::discover_with_root(root.as_deref())
+        let root = std::env::var_os(HOME_ENV).map(PathBuf::from);
+        Self::discover_with(root.as_deref(), install::InstallLayout::current().as_ref())
     }
 
-    fn discover_with_root(root: Option<&Path>) -> Result<Self, AcaciaPathError> {
+    fn discover_with(root: Option<&Path>, layout: Option<&install::InstallLayout>) -> Result<Self, AcaciaPathError> {
         if let Some(root) = root {
             if !root.is_absolute() {
                 return Err(AcaciaPathError::InvalidPortableRoot(root.to_owned()));
@@ -186,8 +192,11 @@ impl AcaciaPaths {
         let state_dir = dirs::state_dir()
             .map(|root| root.join(APPLICATION_DIRECTORY))
             .unwrap_or_else(|| application_data_root.join("state"));
-        let cache_dir = dirs::cache_dir()
-            .map(|root| root.join(APPLICATION_DIRECTORY))
+        let cache_dir = layout
+            .and_then(install::InstallLayout::bundle)
+            .and_then(install::Bundle::cache_dir)
+            .filter(|dir| dir.is_dir())
+            .or_else(|| dirs::cache_dir().map(|root| root.join(APPLICATION_DIRECTORY)))
             .unwrap_or_else(|| application_data_root.join("cache"));
         let logs_dir = platform_logs_dir(&state_dir);
 

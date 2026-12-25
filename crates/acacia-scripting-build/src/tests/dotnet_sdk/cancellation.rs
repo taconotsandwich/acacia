@@ -16,7 +16,7 @@ use crate::DotnetSdkControl;
 fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.403");
+    let root = seed_complete_install(directory.path(), &manifest, "10.0.403");
     let _lock = FileLock::lock(
         OpenOptions::new()
             .write(true)
@@ -29,6 +29,7 @@ fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
     let start = Instant::now();
     let error = install::ensure(
         directory.path(),
+        None,
         manifest,
         &DotnetSdkControl {
             deadline: Some(start + Duration::from_millis(40)),
@@ -49,7 +50,7 @@ fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
 fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.403");
+    let root = seed_complete_install(directory.path(), &manifest, "10.0.403");
     acacia_process_supervisor::write_executable(
         &root.join("dotnet"),
         "#!/bin/sh\nsleep 30 &\nchild=$!\nprintf '%s' \"$child\" > \"$DOTNET_ROOT/child-pid\"\nwait \"$child\"\n"
@@ -70,7 +71,7 @@ fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
         canceled.store(true, Ordering::Release);
         marker.is_file()
     });
-    let error = install::ensure(directory.path(), manifest, &control).unwrap_err();
+    let error = install::ensure(directory.path(), None, manifest, &control).unwrap_err();
     assert!(signal.join().unwrap(), "version probe did not start: {error}");
     let DotnetSdkError::Process(error) = error else {
         panic!("{error}")
@@ -88,8 +89,8 @@ fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
 fn workload_lock_can_be_canceled_before_starting_an_installer() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.403");
-    let sdk = install::ensure(directory.path(), manifest, &Default::default()).unwrap();
+    let root = seed_complete_install(directory.path(), &manifest, "10.0.403");
+    let sdk = install::ensure(directory.path(), None, manifest, &Default::default()).unwrap();
     let _lock = FileLock::lock(
         OpenOptions::new()
             .write(true)
@@ -110,5 +111,5 @@ fn workload_lock_can_be_canceled_before_starting_an_installer() {
         if failure.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled),
         "{error}"
     );
-    assert!(!root.join("workload-invocations").exists());
+    assert!(!root.with_file_name("sdk-wasm").exists());
 }

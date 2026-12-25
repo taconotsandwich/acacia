@@ -86,7 +86,9 @@ Package: `acacia-editor`. Zone: tooling.
 4. Every call carries a deadline (`REQUEST_TIMEOUT`); past it the child
    is killed and reaped and the failure is kept for the calls that
    follow. Dropping the proxy retires its child, so no child outlives its
-   host. A navmesh bake runs in a child of its own with a longer deadline.
+   host. A child caches its pipelines where its host does
+   (`acacia_paths::pipeline_cache::share_directory`). A navmesh bake runs in a
+   child of its own with a longer deadline.
    An answer that cannot travel, as one too long for a line, comes back as
    `Response::Invalid` with the call's id: that call fails and the game goes
    on.

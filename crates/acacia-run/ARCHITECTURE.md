@@ -120,12 +120,12 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
 
 ## Dependencies
 
-- `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it),
-  `acacia-asset` (`RuntimeRole`), `acacia-build` (builds, `BuildContext`,
-  `TargetPlatform`), `acacia-project` (`ProjectManifest`, `play_plan`),
-  `acacia-inspection` (`remote`), `acacia-process-supervisor`
-  (`ProcessContainment`), `acacia-web-bundle-server` (the Web server, page
-  console and headless browser), `acacia-fs` (`find_executable`).
+- `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it), `acacia-asset`
+  (`RuntimeRole`), `acacia-build` (builds, `BuildContext`, `TargetPlatform`),
+  `acacia-project` (`ProjectManifest`, `play_plan`), `acacia-inspection`
+  (`remote`), `acacia-paths` (`share_directory`), `acacia-process-supervisor`
+  (`ProcessContainment`), `acacia-web-bundle-server` (Web server, page console,
+  headless browser), `acacia-fs` (`find_executable`).
 - Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`).
 
 ## Features
