@@ -21,6 +21,7 @@ mod layout_check;
 mod modal_cover;
 mod pooled_copies;
 mod selector_direction;
+mod semantics_labels;
 pub(super) mod table;
 mod work_counters;
 mod zero_line_height;
