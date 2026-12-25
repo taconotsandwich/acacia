@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | Unified `AcaciaRenderFeature` (14 script-safe methods including `add_passes`/`add_frame_passes`), engine-only `NativeRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `RenderingPaths`, `PipelineWarmupError`; `AcaciaRenderer` (`add_feature`, `add_script_feature`), `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig` (with its kind's `settings` and `drawn_pass_tags`), `RenderConfigError`, `FeatureSettingError`, `RenderFeatureDescriptor` (`with_drawn_pass_tags`), `RenderFeatureConstructorRegistry` (`register_drawn_pass_tags`), `settings`, `compile_authored_renderer`, merging, `apply_authored_pipeline`, `apply_authored_config`, `assemble_default_renderers`, `assemble_renderers`, `apply_renderer_settings`, `RenderFeatureDiagnostic`, runtime overrides; with `authoring`: `compile_project_renderers`, `ProjectRendererCompileError`, `check_renderers_on_webgpu` |
-| `driver`, `frame_passes`, `frame_target`, `frame_views`, `culling`, `pipeline_events` | `render_pipeline_system`, `drive_render_pipeline`, `RenderFrame`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` (`cull`), `CullingParams`, `CullingResults`, `KindCuller`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, `RenderPipelineCallback`, `RenderPipelineHost`, `RenderPipelineOverridePolicy`, `RenderPipelineDiagnostics`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `KindCameras`, `draws_scene`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views`, `culling`, `pipeline_events`, `output_stage` | `render_pipeline_system`, `drive_render_pipeline`, `RenderFrame`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` (`cull`), `CullingParams`, `CullingResults`, `KindCuller`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, `RenderPipelineCallback`, `RenderPipelineHost`, `RenderPipelineOverridePolicy`, `RenderPipelineDiagnostics`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `KindCameras`, `draws_scene`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews`; the crate-private output stage |
 | `camera`, `camera_overrides`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and current camera/view; `CameraRenderOverrides` (`CurrentCameraRenderOverrides`, `CameraOverrideFeatureCache`, `acacia.render.CameraRenderOverrides` descriptor); `CameraSourceKind`; `CurrentRenderZones`; `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
@@ -76,8 +76,8 @@ Package: `acacia-rendering`. Zone: runtime.
    and `BufferPool` alias scopes, records every live pass with depth
    resolves, and submits packets in topological order. Kept textures
    pass to view history; other owned handles return to the pools.
-5. `ScreenCaptureRequests` are fulfilled from a target that shows the
-   screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some.
+5. After `EndFrameRendering` the output stage draws a window's, game view's or test target's frame through the color vision filter and `Graphics` brightness, once, while one changes it: the outputs drew into a stage texture of the target's size and format, so its input is `FRAME_TARGET_GRAPH_OUTPUT` as the last pass that writes it left it, bars included. Render textures, editor viewports, picking and thumbnails go straight to their target.
+   Then `ScreenCaptureRequests` are fulfilled from a target that shows the screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some and stage textures no frame drew through.
 
 ## Invariants and decisions
 
@@ -137,7 +137,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support` (`src/tests/allocator/reuse.rs`:
   alias reuse, kept/`take_texture`, resolve lifetimes). Mock-device tests (`lib.rs`
-  `timestamp_test_support`) cover timestamps, uploads, captures, `keyed_sort`, depth resolves, execute,
+  `timestamp_test_support`) cover timestamps, uploads, captures, `keyed_sort`, depth resolves, execute, the output stage,
   CPU spans (`src/tests/driver/cpu_spans.rs`, with `profiler`) and
   `src/tests/allocator/usage_and_memory.rs` (MSAA usage, `MemoryIntent`, buffer `COPY_SRC`).
 - `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`

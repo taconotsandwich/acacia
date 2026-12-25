@@ -83,11 +83,11 @@ public static class Graphics
     }
 
     /// <summary>
-    /// How bright the post composite shows what it draws: it raises each colour it blits to an output to the
-    /// power <c>1 / Brightness</c>, so black and white stay and the mid-tones lift above 1 and fall below it. 1
-    /// shows it as drawn. It does not reach what draws into the output without that blit: a renderer without the
-    /// composite (lit 2D among them), the screen overlay UI a renderer without depth draws after it, and blits
-    /// with a material or a tint; a game without the post package has no composite.
+    /// How bright each frame a player sees is shown: from the next frame, the output stage raises each colour of
+    /// the finished frame of a window or the editor's game view to the power <c>1 / Brightness</c>, so black and
+    /// white stay and the mid-tones lift above 1 and fall below it. 1 shows it as drawn. It reaches everything
+    /// drawn into the frame, every camera, overlay, 2D light and pass alike, once; render textures, editor
+    /// viewports and thumbnails are drawn as they are.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The brightness is not finite or not above zero.</exception>
     public static float Brightness

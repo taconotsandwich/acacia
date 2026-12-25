@@ -90,10 +90,9 @@ Package: `acacia-post`. Zone: runtime.
    are checked against the WGSL structs through naga.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
-10. The composite raises each colour it blits to an output to `1 / brightness` of `acacia-render`'s `Graphics`;
-    what reaches the output without that blit (no `acacia::composite`, overlay UI after it, material or tinted
-    blits) shows as drawn. `AntiAliasing` lies between a renderer's mode and a camera's; it switches only an
-    active feature and smooths only `ldr` before the composite.
+10. The composite is a plain blit: `acacia-render`'s output stage shows the finished frame at the `Graphics`
+    brightness and through the color vision filter, once. `AntiAliasing` lies between a renderer's mode and a
+    camera's; it switches only an active feature and smooths only `ldr` before the composite.
 
 ## Dependencies
 

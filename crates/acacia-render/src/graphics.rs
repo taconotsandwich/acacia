@@ -33,7 +33,8 @@ pub enum GraphicsError {
 /// scale or sample count left `None` is the one the render pipeline
 /// settings and the quality level the cameras draw at give; one that is set
 /// replaces it, at every quality level, from the start of the next frame.
-/// None of them reaches the whole output: each setter says what it leaves.
+/// The render scale and sample count reach only part of the output, and
+/// their setters say what they leave; the brightness reaches all of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Graphics {
     render_scale: Option<f32>,
@@ -91,21 +92,20 @@ impl Graphics {
         apply_set_msaa_sample_count(self, msaa_sample_count);
     }
 
-    /// The power the composite raises each colour it shows to the inverse
-    /// of: `1` shows them as drawn.
+    /// The brightness each frame a player sees is shown at: `1` shows it as
+    /// drawn.
     pub fn brightness(&self) -> f32 {
         self.brightness
     }
 
-    /// Show what the composite draws brighter or darker: `acacia-post`'s
-    /// composite raises each colour it blits to an output to the power
+    /// Show each frame a player sees brighter or darker: from the next
+    /// frame, the output stage raises each colour of the finished frame of
+    /// a window, the editor's game view or a test target to the power
     /// `1 / brightness`, so black and white stay and the mid-tones lift
-    /// above `1` and fall below it. It does not reach what draws into the
-    /// output without that blit: a renderer without the composite (lit 2D
-    /// among them), the screen overlay UI a renderer without depth draws
-    /// after it, and blits with a material or a tint; a world without
-    /// `acacia-post` has no composite. Refuses a brightness that is not
-    /// finite or not above zero.
+    /// above `1` and fall below it. It reaches everything drawn into the
+    /// frame, every camera, overlay, 2D light and pass alike, once; render
+    /// textures, editor viewports and thumbnails are drawn as they are.
+    /// Refuses a brightness that is not finite or not above zero.
     pub fn set_brightness(&mut self, brightness: f32) -> Result<(), GraphicsError> {
         let brightness = check_set_brightness(self, brightness)?;
         apply_set_brightness(self, brightness);

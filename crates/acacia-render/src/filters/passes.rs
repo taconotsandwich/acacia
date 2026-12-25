@@ -15,8 +15,8 @@ use crate::resource::VirtualResourceId;
 
 use super::gpu::{FilterGpu, FilterGpuCell, FilterGpuError, FilterKind, FilterUniformSlot};
 use super::types::{
-    ColorMatrixSpec, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, SeparableBlurSpec,
-    ShadowSpec,
+    ColorMatrixOutput, ColorMatrixSpec, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget,
+    SeparableBlurSpec, ShadowSpec,
 };
 
 /// Records one separable Gaussian blur pass into an active render pass.
@@ -75,6 +75,35 @@ pub fn record_color_matrix(
         source,
         mask_view,
         &spec.region,
+        bytemuck::bytes_of(&payload),
+    )
+}
+
+/// Records the output stage's color-matrix pass, over all of `source`, into
+/// an active render pass.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn record_color_matrix_output(
+    ctx: &mut RenderPassContext<'_>,
+    gpu: &GpuDevice,
+    filters: &FilterGpu,
+    uniform: &FilterUniformSlot,
+    target_format: TextureFormat,
+    sample_count: u32,
+    source: &TextureView,
+    output: &ColorMatrixOutput,
+) -> Result<(), FilterGpuError> {
+    let payload = output.to_uniform();
+    record_two_tex_filter(
+        ctx,
+        gpu,
+        filters,
+        uniform,
+        FilterKind::ColorMatrix,
+        target_format,
+        sample_count,
+        source,
+        filters.default_mask_view(),
+        &FilterRegion::full(),
         bytemuck::bytes_of(&payload),
     )
 }

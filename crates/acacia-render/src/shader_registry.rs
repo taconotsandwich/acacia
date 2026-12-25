@@ -71,6 +71,14 @@ const SHADOW: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/shad
 
 const FILTER_INCLUDES: &[(&str, &str)] = &[("shaders/render/filter_common.wgsl", FILTER_COMMON)];
 
+const COLOR_MATRIX_INCLUDES: &[(&str, &str)] = &[
+    ("shaders/render/filter_common.wgsl", FILTER_COMMON),
+    (
+        "shaders/common/color.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl")),
+    ),
+];
+
 pub const SEPARABLE_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::filters::SEPARABLE_BLUR_SHADER,
     root_path: "shaders/render/separable_blur.wgsl",
@@ -83,7 +91,7 @@ pub const COLOR_MATRIX_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::filters::COLOR_MATRIX_SHADER,
     root_path: "shaders/render/color_matrix.wgsl",
     root_source: COLOR_MATRIX,
-    includes: FILTER_INCLUDES,
+    includes: COLOR_MATRIX_INCLUDES,
     define_sets: &[&[]],
 };
 

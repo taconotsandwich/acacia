@@ -207,6 +207,16 @@ impl FrameTarget {
         }
     }
 
+    /// This target with its frame drawn into `texture`, of the same size and
+    /// format, in place of its own: what is drawn there is still this
+    /// target's frame, so the two share the record of how it rendered.
+    pub(crate) fn redirected(&self, texture: GpuTextureId) -> Self {
+        Self {
+            texture,
+            ..self.clone()
+        }
+    }
+
     /// Mark a target of a kind that shows the screen as one that does not,
     /// such as the swapchain of a window other than the game's primary one.
     #[must_use]

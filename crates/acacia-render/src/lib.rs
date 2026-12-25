@@ -34,6 +34,7 @@ pub mod jitter;
 pub mod keyed_sort;
 pub mod material;
 pub mod motion;
+mod output_stage;
 pub mod pass;
 mod persistent_buffer;
 pub mod pipeline;

@@ -352,6 +352,42 @@ impl ColorMatrixSpec {
     }
 }
 
+/// The `controls.w` code of the output mode of [`COLOR_MATRIX_SHADER`].
+const COLOR_MATRIX_OUTPUT_MODE: f32 = 2.0;
+
+/// The output stage's pass of [`COLOR_MATRIX_SHADER`] over a whole finished
+/// frame: its color, as the display shows it, through `rows` in linear RGB,
+/// kept at or above zero and raised to `exponent`, with alpha kept. A frame
+/// that holds its color sRGB-encoded, in a format without an sRGB view, is
+/// decoded before the matrix and encoded after the power.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ColorMatrixOutput {
+    pub(crate) rows: [[f32; 4]; 3],
+    pub(crate) exponent: f32,
+    pub(crate) encoded: bool,
+}
+
+impl ColorMatrixOutput {
+    /// Packs these parameters into the GPU uniform layout.
+    pub(crate) fn to_uniform(self) -> ColorMatrixUniform {
+        let full = FilterRegion::full();
+        ColorMatrixUniform {
+            source_uv: full.source_uv,
+            target_uv: full.target_uv,
+            mask_uv: full.source_uv,
+            color_r: self.rows[0],
+            color_g: self.rows[1],
+            color_b: self.rows[2],
+            controls: [
+                self.exponent,
+                if self.encoded { 1.0 } else { 0.0 },
+                FilterMaskMode::None.shader_code(),
+                COLOR_MATRIX_OUTPUT_MODE,
+            ],
+        }
+    }
+}
+
 /// Parameters for [`SHADOW_SHADER`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShadowSpec {

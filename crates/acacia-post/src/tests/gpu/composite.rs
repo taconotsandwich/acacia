@@ -1,5 +1,6 @@
-//! The composite blit drawn on a device at the frame's `Graphics`
-//! brightness.
+//! The composite blit drawn on a device. The output stage of
+//! `acacia-render` shows a frame at the `Graphics` brightness, so the
+//! composite never does.
 
 use acacia_ecs::World;
 use acacia_render::engine::{RhiRenderGraph, run_feature_passes};
@@ -12,8 +13,7 @@ use crate::composite::AcaciaCompositeFeature;
 use crate::fullscreen::install_fullscreen_pipelines;
 
 /// Black, a mid grey of about 18% of white in linear light, and white, as
-/// sRGB bytes. The grey's value at brightness 2 lies near the middle of its
-/// byte, away from where a rounding could go either way.
+/// sRGB bytes.
 const SOURCE: [u8; 12] = [0, 0, 0, 255, 119, 119, 119, 255, 255, 255, 255, 255];
 
 /// What the composite draws from [`SOURCE`] into an sRGB output at
@@ -64,40 +64,14 @@ fn composite_at(brightness: f32) -> Option<Vec<u8>> {
     Some(block_on(&gpu, acacia_gpu::read_texture_rgba8(&gpu, output, 3, 1)))
 }
 
-/// The sRGB byte the composite's formula gives `byte` at `brightness`: the
-/// colour decoded to linear light, raised to `1 / brightness` and encoded.
-fn formula(byte: u8, brightness: f64) -> u8 {
-    let encoded = f64::from(byte) / 255.0;
-    let linear = if encoded <= 0.04045 {
-        encoded / 12.92
-    } else {
-        ((encoded + 0.055) / 1.055).powf(2.4)
-    };
-    let shown = linear.powf(brightness.recip());
-    let encoded = if shown <= 0.003_130_8 {
-        shown * 12.92
-    } else {
-        1.055 * shown.powf(1.0 / 2.4) - 0.055
-    };
-    (encoded * 255.0).round() as u8
-}
-
-/// The composite drew a plain blit before it took the brightness, so at
-/// brightness 1 its output has the bytes of its source.
+/// The composite is a plain blit: its output has the bytes of its source,
+/// whatever the brightness, which the output stage shows once.
 #[test]
-fn the_composite_at_brightness_one_shows_its_source_bytes() {
-    let Some(pixels) = composite_at(1.0) else {
-        return;
-    };
-    assert_eq!(pixels, SOURCE);
-}
-
-#[test]
-fn the_composite_at_brightness_two_lifts_the_mid_grey_and_keeps_black_and_white() {
-    let Some(pixels) = composite_at(2.0) else {
-        return;
-    };
-    let grey = formula(119, 2.0);
-    assert_eq!(grey, 175);
-    assert_eq!(pixels, [0, 0, 0, 255, grey, grey, grey, 255, 255, 255, 255, 255]);
+fn the_composite_shows_its_source_bytes_at_any_brightness() {
+    for brightness in [1.0, 2.0] {
+        let Some(pixels) = composite_at(brightness) else {
+            return;
+        };
+        assert_eq!(pixels, SOURCE, "{brightness}");
+    }
 }

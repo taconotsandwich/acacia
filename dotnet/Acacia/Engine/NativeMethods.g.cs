@@ -23685,7 +23685,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Read the brightness the composite shows what it draws at; 1 shows it as drawn.</summary>
+    /// <summary>Read the brightness each frame a player sees is shown at; 1 shows it as drawn.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_brightness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_get_brightness_native(IntPtr @out);
@@ -23709,7 +23709,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Show what the composite draws at brightness: each colour it blits is raised to the power 1 / brightness.</summary>
+    /// <summary>Show each frame a player sees at brightness: each colour of the finished frame is raised to the power 1 / brightness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_brightness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_graphics_set_brightness_native(float brightness);
