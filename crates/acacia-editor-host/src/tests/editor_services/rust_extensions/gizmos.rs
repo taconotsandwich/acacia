@@ -43,13 +43,13 @@ fn package_editor_drawers_paint_authored_targets_without_loading_game_code() {
     drop(declarations);
     let snapshot = services.session().borrow().snapshot();
     let frame = gizmos.draw(&snapshot);
-    assert_eq!(frame.lines.len(), 1 + 2 * 12 + 3 * 32);
+    assert_eq!(frame.shapes.len(), 4);
     assert_eq!(
-        frame.lines[0],
-        crate::viewport_contract::GizmoLine {
+        frame.shapes[0],
+        acacia_editor_protocol::viewport::GizmoShape::Line {
             from: [10.0, 2.0, 0.0],
             to: [14.0, 2.0, 0.0],
-            rgba: [255, 0, 0, 255]
+            color: [1.0, 0.0, 0.0, 1.0],
         }
     );
     assert_eq!(frame.errors.len(), 1);
@@ -66,7 +66,7 @@ fn package_editor_drawers_paint_authored_targets_without_loading_game_code() {
     services.shutdown_with_host();
     // A retained renderer cannot execute retired callbacks.
     let stopped = gizmos.draw(&snapshot);
-    assert!(stopped.lines.is_empty());
+    assert!(stopped.shapes.is_empty());
     assert!(
         stopped
             .errors

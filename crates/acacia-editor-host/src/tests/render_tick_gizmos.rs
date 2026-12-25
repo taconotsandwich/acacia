@@ -9,7 +9,6 @@ use super::*;
 use crate::managed_editor::ExtensionProvider;
 use crate::render_coordinator::VisibleRenderers;
 use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoDrawing};
-use crate::viewport_contract::GizmoLine;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor::test_play_backend::Backend;
@@ -187,10 +186,10 @@ fn draw_gizmo_runs_once_per_rendered_frame_for_a_selected_target() {
     }
     assert_eq!(
         render.test_views().viewport.extension_gizmos(),
-        [GizmoLine {
+        [GizmoShape::Line {
             from: [0.0; 3],
             to: [1.0, 0.0, 0.0],
-            rgba: [255, 0, 0, 255],
+            color: [1.0, 0.0, 0.0, 1.0],
         }]
     );
     render.shutdown();
@@ -398,10 +397,17 @@ fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() 
 
     let first = gizmos.draw(&snapshot);
     assert_eq!(first.errors.len(), 3, "{:?}", first.errors);
-    assert_eq!(first.lines.len(), 1, "valid line should still draw");
-    assert!(first.points.is_empty(), "invalid markers must be dropped");
+    assert_eq!(
+        first.shapes,
+        [GizmoShape::Line {
+            from: [0.0; 3],
+            to: [1.0, 0.0, 0.0],
+            color: [0.0, 1.0, 0.0, 1.0],
+        }],
+        "only the valid line should pass"
+    );
 
     let second = gizmos.draw(&snapshot);
     assert!(second.errors.is_empty(), "errors must be reported once: {:?}", second.errors);
-    assert_eq!(second.lines.len(), 1, "valid line should keep drawing");
+    assert_eq!(second.shapes.len(), 1, "valid line should keep passing");
 }

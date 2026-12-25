@@ -14,10 +14,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
-use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
-};
-use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
 use light_handles::LightEdit;
 
 pub mod canonicalize;
@@ -127,7 +125,7 @@ pub trait WorldView {
     /// Offer a primary-button pointer event at a render-buffer pixel to the
     /// view's extensions, before the gizmo and picking.
     fn extension_pointer(&mut self, pointer: extensions::WorldViewPointer) -> extensions::WorldViewPointerOutcome;
-    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>);
+    fn set_extension_gizmos(&mut self, shapes: Vec<GizmoShape>);
     fn set_follow_game_camera_effects(&mut self, enabled: bool);
     /// Draw every frame through `frame` in place of a plain update, until
     /// cleared or until it fails.
@@ -170,8 +168,8 @@ pub trait WorldView {
     /// The entity of the shown world authoring node `node` was loaded as.
     fn node_entity(&self, node: &str) -> Option<Entity>;
     fn zoom_view(&mut self, delta: f32);
-    /// The extension gizmo lines kept for the next frame.
-    fn extension_gizmos(&self) -> &[GizmoLine];
+    /// The extension gizmo shapes kept for the next frame.
+    fn extension_gizmos(&self) -> &[GizmoShape];
     fn debug_stats(&self) -> ViewportDebugStats;
     /// Turn the view to look down `axis` at its pivot, from the side `axis`
     /// points to, or down the opposite axis when the view already faces

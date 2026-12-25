@@ -60,9 +60,8 @@ fn ray_at_and_screen_square_overlay_use_camera_origin_scale_and_full_rgba() {
 }
 
 #[test]
-fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
+fn screen_disc_paints_all_quadrants_and_rows() {
     use super::super::drawing::OverlayMarks;
-    use acacia_editor_host::viewport_contract::GizmoPoint;
     use acacia_editor_protocol::viewport::ToolShape;
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
@@ -137,40 +136,6 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
             );
         }
     }
-
-    renderer.set_extension_gizmos(
-        Vec::new(),
-        vec![GizmoPoint {
-            position: [0.0, 0.0, 0.0],
-            rgba: [0, 0, 255, 255],
-        }],
-    );
-    let mut gizmo_marks = OverlayMarks::new(64, 64);
-    renderer.draw_extension_gizmos(&mut gizmo_marks);
-    // A point is `SCRIPT_GIZMO_POINT_SIZE_PX` logical pixels square: 14
-    // screen pixels at this view's scale factor of two.
-    let half = acacia_editor_theme::viewport::SCRIPT_GIZMO_POINT_SIZE_PX;
-    let (px, py) = (cx as f32 + 0.5, cy as f32 + 0.5);
-    let [left, top, right, bottom] = [px - half, py - half, px + half, py + half];
-    let mut expected_gizmo_marks = OverlayMarks::new(64, 64);
-    expected_gizmo_marks.triangle([[left, top], [right, top], [right, bottom]], [0, 0, 255, 255]);
-    expected_gizmo_marks.triangle([[left, top], [right, bottom], [left, bottom]], [0, 0, 255, 255]);
-    assert_eq!(gizmo_marks, expected_gizmo_marks);
-
-    let mut gizmo_pixels = vec![0_u8; 64 * 64 * 4];
-    gizmo_marks.paint(&mut gizmo_pixels, None);
-    for row in 0..64_i32 {
-        for col in 0..64_i32 {
-            let idx = ((row as usize) * 64 + (col as usize)) * 4;
-            let inside = ((cx - 7)..=(cx + 6)).contains(&col) && ((cy - 7)..=(cy + 6)).contains(&row);
-            let expected = if inside { [0, 0, 255, 255] } else { [0, 0, 0, 0] };
-            assert_eq!(
-                &gizmo_pixels[idx..idx + 4],
-                &expected,
-                "unexpected gizmo point pixel at ({col}, {row})"
-            );
-        }
-    }
 }
 
 #[test]
@@ -236,5 +201,313 @@ fn viewport_without_view_3d_projects_with_editor_camera_and_rejects_behind_near_
         renderer_3d.screen_point(behind_near_3d.to_array()),
         None,
         "3D view must reject points behind the DirectX near plane"
+    );
+}
+
+fn collect_gizmo_batch(renderer: &mut ViewportRenderer) -> acacia_gizmos::GizmoPrimitiveBatch {
+    let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
+    let config = acacia_gizmos::GizmoConfigStore::default();
+    if let Some(gizmos) = renderer.app.world.get_resource::<acacia_gizmos::Gizmos3D>() {
+        acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &config, &mut batch);
+    }
+    batch
+}
+
+fn replay_one_gizmo_shape(scale_factor: f64, shape: acacia_editor_protocol::viewport::GizmoShape) -> acacia_gizmos::GizmoPrimitiveBatch {
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.app.add_plugin(acacia_gizmos::GizmosPlugin);
+    renderer.resize_display(64, 64, scale_factor);
+    renderer.set_extension_gizmos(vec![shape]);
+    renderer.queue_extension_gizmos();
+    collect_gizmo_batch(&mut renderer)
+}
+
+#[test]
+fn extension_gizmos_queue_depth_tested_solids_markers_and_shapes_with_acacia_gizmos() {
+    use acacia_core::Color;
+    use acacia_editor_protocol::viewport::GizmoShape;
+    use acacia_editor_theme::viewport::{SCRIPT_GIZMO_POINT_SIZE_PX, ViewportPalette, rgba_f32};
+    use acacia_gizmos::{GizmoMarkerShape, unpack_depth_mode_tag};
+
+    let red = [1.0, 0.0, 0.0, 1.0];
+
+    let disc = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::WireDisc {
+            center: [1.0, 2.0, 3.0],
+            normal: [0.0, 0.0, 2.0],
+            radius: 0.5,
+            color: red,
+        },
+    );
+    assert!(!disc.segments.is_empty());
+    for seg in &disc.segments {
+        assert_eq!(unpack_depth_mode_tag(seg.style_flags), 0, "gizmos must be depth-tested");
+        let a = Vec3::new(seg.a[0], seg.a[1], seg.a[2]);
+        let b = Vec3::new(seg.b[0], seg.b[1], seg.b[2]);
+        assert!((a.z - 3.0).abs() < 1e-4 && (b.z - 3.0).abs() < 1e-4);
+        assert!((a.distance(Vec3::new(1.0, 2.0, 3.0)) - 0.5).abs() < 1e-4);
+    }
+
+    let rect = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::WireRect {
+            center: [0.0; 3],
+            rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_array(),
+            size: [2.0, 1.0],
+            color: red,
+        },
+    );
+    assert_eq!(rect.segments.len(), 4);
+    for seg in &rect.segments {
+        assert_eq!(unpack_depth_mode_tag(seg.style_flags), 0);
+        assert!(seg.a[0].abs() < 1e-4 && (seg.a[2].abs() - 1.0).abs() < 1e-4 && (seg.a[1].abs() - 0.5).abs() < 1e-4);
+    }
+
+    let turned = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::WireBox {
+            center: [0.0; 3],
+            rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_4).to_array(),
+            size: [2.0, 2.0, 2.0],
+            color: red,
+        },
+    );
+    assert_eq!(turned.segments.len(), 12);
+    for seg in &turned.segments {
+        assert!((seg.a[1].abs() - 1.0).abs() < 1e-4);
+        assert!(seg.a[0].abs() < 1e-4 || seg.a[2].abs() < 1e-4);
+    }
+
+    let cube = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::WireCube {
+            center: [0.0; 3],
+            size: [2.0, 2.0, 2.0],
+            color: red,
+        },
+    );
+    assert_eq!(cube.segments.len(), 12);
+
+    let solid_box = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Box {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            size: [2.0, 2.0, 2.0],
+            color: red,
+        },
+    );
+    assert_eq!(solid_box.triangles.len(), 12, "Box must be filled with 12 triangles");
+    assert!(solid_box.segments.is_empty());
+    assert_eq!(unpack_depth_mode_tag(solid_box.triangles[0].style_flags), 0);
+
+    let solid_sphere = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Sphere {
+            center: [0.0; 3],
+            radius: 1.0,
+            color: red,
+        },
+    );
+    assert!(!solid_sphere.triangles.is_empty(), "Sphere must be filled with triangles");
+    assert!(solid_sphere.segments.is_empty());
+    assert_eq!(unpack_depth_mode_tag(solid_sphere.triangles[0].style_flags), 0);
+
+    let point = replay_one_gizmo_shape(
+        2.0,
+        GizmoShape::Point {
+            position: [1.0, 2.0, 3.0],
+            color: red,
+        },
+    );
+    assert!(point.segments.is_empty());
+    assert_eq!(point.markers.len(), 1);
+    assert_eq!(point.markers[0].shape, GizmoMarkerShape::Square as u32);
+    assert_eq!(point.markers[0].pos_size[3], SCRIPT_GIZMO_POINT_SIZE_PX * 2.0);
+    assert_eq!(unpack_depth_mode_tag(point.markers[0].style_flags), 0);
+
+    for (name, expected_shape) in [
+        ("dot", GizmoMarkerShape::Dot),
+        ("circle", GizmoMarkerShape::Dot),
+        ("ring", GizmoMarkerShape::Ring),
+        ("diamond", GizmoMarkerShape::Diamond),
+        ("cross", GizmoMarkerShape::Cross),
+        ("square", GizmoMarkerShape::Square),
+        ("squareOutline", GizmoMarkerShape::SquareOutline),
+    ] {
+        let batch = replay_one_gizmo_shape(
+            1.5,
+            GizmoShape::Marker {
+                position: [0.0; 3],
+                size_px: 10.0,
+                shape: name.into(),
+                color: red,
+            },
+        );
+        assert_eq!(batch.markers.len(), 1, "marker {name}");
+        assert_eq!(batch.markers[0].shape, expected_shape as u32, "marker {name}");
+        assert!((batch.markers[0].pos_size[3] - 15.0).abs() < 1e-4, "marker {name}");
+        assert_eq!(unpack_depth_mode_tag(batch.markers[0].style_flags), 0);
+    }
+
+    let axes = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Axes {
+            origin: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            length: 1.5,
+        },
+    );
+    assert_eq!(axes.segments.len(), 15, "3 arrows with 4 head prongs each");
+    let expected_axis_colors = ViewportPalette::from_theme().axes().map(|token| {
+        let [r, g, b, a] = rgba_f32(token);
+        Color::new(r, g, b, a).to_linear().to_array()
+    });
+    assert_eq!(axes.segments[0].color, expected_axis_colors[0]);
+    assert_eq!(axes.segments[5].color, expected_axis_colors[1]);
+    assert_eq!(axes.segments[10].color, expected_axis_colors[2]);
+
+    let cone = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Cone {
+            tip: [0.0, 1.0, 0.0],
+            direction: [0.0, -1.0, 0.0],
+            radius: 0.5,
+            height: 2.0,
+            color: red,
+        },
+    );
+    assert!(!cone.segments.is_empty());
+    let base_pt = Vec3::new(cone.segments[0].a[0], cone.segments[0].a[1], cone.segments[0].a[2]);
+    assert!((base_pt.y - (-1.0)).abs() < 1e-4);
+    assert!((Vec2::new(base_pt.x, base_pt.z).length() - 0.5).abs() < 1e-4);
+
+    let arc = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Arc {
+            center: [0.0; 3],
+            normal: [0.0, 1.0, 0.0],
+            from_dir: [1.0, 0.0, 0.0],
+            radius: 2.0,
+            angle: std::f32::consts::FRAC_PI_2,
+            color: red,
+        },
+    );
+    assert!(!arc.segments.is_empty());
+    for seg in &arc.segments {
+        let p = Vec3::new(seg.a[0], seg.a[1], seg.a[2]);
+        assert!((p.length() - 2.0).abs() < 1e-4, "unexpected arc radius {p}");
+    }
+
+    let arrow = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Arrow {
+            from: [0.0; 3],
+            to: [0.0, 10.0, 0.0],
+            head_size: 2.0,
+            color: red,
+        },
+    );
+    assert_eq!(arrow.segments.len(), 5);
+    assert!((arrow.segments[1].b[1] - 8.0).abs() < 1e-4);
+
+    let capsule = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Capsule {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            radius: 0.5,
+            height: 2.0,
+            color: red,
+        },
+    );
+    assert!(!capsule.segments.is_empty());
+
+    let cylinder = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Cylinder {
+            center: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            radius: 0.5,
+            height: 2.0,
+            color: red,
+        },
+    );
+    assert!(!cylinder.segments.is_empty());
+
+    let poly = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Polyline {
+            points: vec![[0.0; 3], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
+            closed: true,
+            color: red,
+        },
+    );
+    assert_eq!(poly.segments.len(), 3);
+
+    let cross = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Cross {
+            center: [0.0; 3],
+            length: 2.0,
+            color: red,
+        },
+    );
+    assert_eq!(cross.segments.len(), 3);
+
+    let label = replay_one_gizmo_shape(
+        1.0,
+        GizmoShape::Label {
+            position: [0.0, 1.0, 0.0],
+            text: "Origin".into(),
+            color: red,
+        },
+    );
+    assert!(label.segments.is_empty());
+    assert_eq!(label.labels.len(), 1);
+    assert_eq!(label.labels[0].text, "Origin");
+}
+
+#[test]
+fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
+    use acacia_editor_protocol::viewport::ToolShape;
+    use acacia_gizmos::unpack_depth_mode_tag;
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.app.add_plugin(acacia_gizmos::GizmosPlugin);
+    let red = [1.0, 0.0, 0.0, 1.0];
+    renderer.set_tool_shapes(vec![
+        ToolShape::WireBox {
+            center: [0.0; 3],
+            rotation: Some(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4).to_array()),
+            size: [2.0, 2.0, 2.0],
+            color: red,
+            overlay: false,
+        },
+        ToolShape::WireSphere {
+            center: [1.0, 0.0, 0.0],
+            rotation: Some(Quat::from_rotation_x(std::f32::consts::FRAC_PI_4).to_array()),
+            radius: 1.0,
+            color: red,
+            overlay: false,
+        },
+        ToolShape::WireDisc {
+            center: [0.0, 1.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            radius: 0.5,
+            color: red,
+            overlay: false,
+        },
+    ]);
+    renderer.queue_tool_shapes();
+    let batch = collect_gizmo_batch(&mut renderer);
+    assert!(!batch.segments.is_empty());
+    assert!(
+        batch
+            .segments
+            .iter()
+            .all(|seg| unpack_depth_mode_tag(seg.style_flags) == 0),
+        "non-overlay tool shapes must be depth-tested"
     );
 }

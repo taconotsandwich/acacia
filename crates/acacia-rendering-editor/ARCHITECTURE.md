@@ -81,9 +81,9 @@ Package: `acacia-rendering`. Zone: tooling.
    transform gizmo's lengths, line widths, markers and hit radii; the CPU
    overlay scales the 2D gizmo fallback and the 2D grid's spacing and
    paints every line `round(scale factor)` pixels thick.
-8. A gizmo drawer's point (`SCRIPT_GIZMO_POINT_SIZE_PX` logical px square)
-   and `GuidePainter` screen lines, discs and rings (in render-buffer px)
-   are triangles, so translucent marks blend each pixel once.
+8. Extension gizmo shapes queue onto `Gizmos3D` depth-tested against the
+   3D world (filled solids, `size_px` markers, `ViewportPalette` axes);
+   `GuidePainter` screen lines, discs and rings are triangles (single-pass blend).
 9. The view mirrors the host's selection in order (`ViewportRenderer::set_selection`).
    Every selected node is outlined and its guides take the accent across the
    3D view and extensions. The last is the active node, which framing,

@@ -1,5 +1,4 @@
-use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint};
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_protocol::viewport::{GizmoShape, ToolShape};
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -100,58 +99,37 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
 }
 
 #[test]
-fn gizmo_drawer_lines_paint_the_overlay() {
+fn gizmo_drawer_lines_bypass_the_2d_overlay() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
-    let green = [0, 255, 0, 255];
-    r.set_extension_gizmos(
-        vec![GizmoLine {
-            from: [-1.0, 0.0, 0.0],
-            to: [1.0, 0.0, 0.0],
-            rgba: green,
-        }],
-        Vec::new(),
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [-1.0, 0.0, 0.0],
+        to: [1.0, 0.0, 0.0],
+        color: [0.0, 1.0, 0.0, 1.0],
+    }]);
+
+    assert!(
+        r.authoring_overlay().is_none(),
+        "gizmo drawer lines are depth-tested through Gizmos3D, not painted on the 2D overlay"
     );
-
-    let overlay = r
-        .authoring_overlay()
-        .expect("a gizmo drawer's line should paint an authoring overlay");
-    let drawn = overlay
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| **pixel == green)
-        .count();
-
-    assert!(drawn >= 16, "the line should cross the view, painted {drawn} pixels");
+    assert_eq!(r.extension_gizmos().len(), 1);
 }
 
-/// A gizmo point is a square of fixed screen size, wherever the camera is.
 #[test]
-fn gizmo_drawer_points_paint_a_fixed_size_square() {
+fn gizmo_drawer_points_bypass_the_2d_overlay() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
-    let blue = [0, 0, 255, 255];
-    let point = |position| GizmoPoint { position, rgba: blue };
-    let blue_pixels = |r: &mut ViewportRenderer| {
-        r.authoring_overlay()
-            .expect("a gizmo drawer's point should paint an authoring overlay")
-            .pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|pixel| **pixel == blue)
-            .count()
-    };
-
     let target = r.camera().target();
-    r.set_extension_gizmos(Vec::new(), vec![point(target.to_array())]);
-    assert_eq!(blue_pixels(&mut r), 49, "a 7 by 7 pixel square");
+    r.set_extension_gizmos(vec![GizmoShape::Point {
+        position: target.to_array(),
+        color: [0.0, 0.0, 1.0, 1.0],
+    }]);
 
-    let nearer = target.lerp(r.camera().eye(), 0.5);
-    r.set_extension_gizmos(Vec::new(), vec![point(nearer.to_array())]);
-    assert_eq!(blue_pixels(&mut r), 49, "the same square nearer the camera");
+    assert!(
+        r.authoring_overlay().is_none(),
+        "gizmo drawer points are depth-tested through Gizmos3D, not painted on the 2D overlay"
+    );
+    assert_eq!(r.extension_gizmos().len(), 1);
 }
 
 #[test]

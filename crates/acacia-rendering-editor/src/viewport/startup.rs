@@ -138,7 +138,6 @@ impl ViewportRenderer {
             pipeline_frame_pending: false,
             painted_overlay: Default::default(),
             extension_gizmos: Vec::new(),
-            extension_gizmo_points: Vec::new(),
             tool_shapes: Vec::new(),
             tool_meshes: HashMap::new(),
             presentation: None,

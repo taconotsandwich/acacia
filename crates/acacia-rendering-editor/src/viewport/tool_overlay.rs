@@ -189,33 +189,49 @@ impl ViewportRenderer {
                     color_of(color),
                 ),
                 ToolShape::WireBox {
-                    rotation: None,
+                    rotation,
                     center,
                     size,
                     color,
                     overlay: false,
                 } => scoped.wire_box(
-                    NodePose3D::new(Vec3::from_array(center), glam::Quat::IDENTITY, Vec3::ONE),
+                    NodePose3D::new(Vec3::from_array(center), rotation_or_identity(rotation), Vec3::ONE),
                     Vec3::from_array(size),
                     color_of(color),
                 ),
-                ToolShape::WireBox {
-                    rotation: Some(_),
+                ToolShape::WireSphere {
+                    center,
+                    rotation: None,
+                    radius,
                     color,
                     overlay: false,
-                    ..
-                }
-                | ToolShape::WireSphere {
-                    color, overlay: false, ..
-                }
-                | ToolShape::WireDisc {
-                    color, overlay: false, ..
+                } => scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color)),
+                ToolShape::WireSphere {
+                    center,
+                    rotation: Some(rotation),
+                    radius,
+                    color,
+                    overlay: false,
                 } => {
-                    let c = color_of(color);
-                    tool_shape_wireframe(shape, &mut |from, to| {
-                        scoped.line(from, to, c);
-                    });
+                    let mut posed = scoped.with_pose(NodePose3D::new(
+                        Vec3::from_array(center),
+                        rotation_or_identity(Some(rotation)),
+                        Vec3::ONE,
+                    ));
+                    posed.wire_sphere(Vec3::ZERO, radius, color_of(color));
                 }
+                ToolShape::WireDisc {
+                    center,
+                    normal,
+                    radius,
+                    color,
+                    overlay: false,
+                } => scoped.circle(
+                    Vec3::from_array(center),
+                    Vec3::from_array(normal),
+                    radius,
+                    color_of(color),
+                ),
                 ToolShape::Mesh { ref mesh, world, tint } => {
                     let Ok(mesh) = mesh.parse::<AssetId>() else {
                         continue;
@@ -275,6 +291,13 @@ fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, 
 
 fn color_of(rgba: [f32; 4]) -> Color {
     Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+}
+
+fn rotation_or_identity(rotation: Option<[f32; 4]>) -> glam::Quat {
+    rotation
+        .map(glam::Quat::from_array)
+        .filter(|q| q.is_finite() && q.length_squared() > 0.0)
+        .map_or(glam::Quat::IDENTITY, glam::Quat::normalize)
 }
 
 fn rgba(color: [f32; 4]) -> [u8; 4] {
