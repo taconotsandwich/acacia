@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 use std::io;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -24,9 +24,47 @@ use super::wire::{
 const ACCEPT_POLL_TICK: Duration = Duration::from_millis(15);
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
 const IO_POLL_TICK: Duration = Duration::from_millis(15);
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_MAX_QUEUE: usize = 256;
+pub(crate) const MAX_HANDSHAKES: usize = 8;
+pub(crate) const MAX_CONNECTIONS: usize = 16;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ServerLimits {
+    pub(crate) max_handshakes: usize,
+    pub(crate) max_connections: usize,
+    pub(crate) handshake_timeout: Duration,
+    pub(crate) idle_timeout: Duration,
+}
+
+impl Default for ServerLimits {
+    fn default() -> Self {
+        Self {
+            max_handshakes: MAX_HANDSHAKES,
+            max_connections: MAX_CONNECTIONS,
+            handshake_timeout: HANDSHAKE_TIMEOUT,
+            idle_timeout: IDLE_TIMEOUT,
+        }
+    }
+}
+
+#[derive(Default)]
+struct ConnectionCounts {
+    handshakes: usize,
+    sessions: usize,
+    peak_workers: usize,
+}
+
+impl ConnectionCounts {
+    fn record_peak(&mut self) {
+        let active = self.handshakes + self.sessions;
+        if active > self.peak_workers {
+            self.peak_workers = active;
+        }
+    }
+}
 
 /// Configuration for [`RemoteInspectionServer`].
 #[derive(Clone, Debug)]
@@ -89,6 +127,8 @@ struct ServerShared {
     session: PlaySessionId,
     token: InspectToken,
     max_queue: usize,
+    limits: ServerLimits,
+    counts: Mutex<ConnectionCounts>,
     queue: Mutex<VecDeque<QueuedRequest>>,
     waker: Mutex<Option<WakerCallback>>,
     stop: AtomicBool,
@@ -161,6 +201,15 @@ impl RemoteInspectionServer {
         session: PlaySessionId,
         registry: InspectionRegistry,
     ) -> Result<Self, RemoteServerError> {
+        Self::bind_with_limits(config, session, registry, ServerLimits::default())
+    }
+
+    pub(crate) fn bind_with_limits(
+        config: RemoteInspectConfig,
+        session: PlaySessionId,
+        registry: InspectionRegistry,
+        limits: ServerLimits,
+    ) -> Result<Self, RemoteServerError> {
         let listener = TcpListener::bind(config.listen_addr).map_err(|source| RemoteServerError::Bind {
             addr: config.listen_addr,
             source,
@@ -175,12 +224,18 @@ impl RemoteInspectionServer {
                 addr: local_addr,
                 source,
             })?;
-        Ok(Self::serving(config, session, registry, local_addr, move || {
-            listener.accept().map(|(stream, _)| stream)
-        }))
+        Ok(Self::serving_with_limits(
+            config,
+            session,
+            registry,
+            local_addr,
+            limits,
+            move || listener.accept().map(|(stream, _)| stream),
+        ))
     }
 
     /// A server at `local_addr` that serves each connection `accept` gives.
+    #[cfg(test)]
     pub(crate) fn serving(
         config: RemoteInspectConfig,
         session: PlaySessionId,
@@ -188,10 +243,23 @@ impl RemoteInspectionServer {
         local_addr: SocketAddr,
         accept: impl FnMut() -> io::Result<TcpStream> + Send + 'static,
     ) -> Self {
+        Self::serving_with_limits(config, session, registry, local_addr, ServerLimits::default(), accept)
+    }
+
+    pub(crate) fn serving_with_limits(
+        config: RemoteInspectConfig,
+        session: PlaySessionId,
+        registry: InspectionRegistry,
+        local_addr: SocketAddr,
+        limits: ServerLimits,
+        accept: impl FnMut() -> io::Result<TcpStream> + Send + 'static,
+    ) -> Self {
         let shared = Arc::new(ServerShared {
             session,
             token: config.token,
             max_queue: config.max_queue.max(1),
+            limits,
+            counts: Mutex::new(ConnectionCounts::default()),
             queue: Mutex::new(VecDeque::new()),
             waker: Mutex::new(None),
             stop: AtomicBool::new(false),
@@ -307,6 +375,84 @@ impl RemoteInspectionServer {
     pub fn shutdown(&self) {
         self.inner.shutdown();
     }
+
+    #[cfg(test)]
+    pub(crate) fn pending_handshakes(&self) -> usize {
+        self.inner
+            .shared
+            .counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .handshakes
+    }
+
+    #[cfg(test)]
+    pub(crate) fn active_sessions(&self) -> usize {
+        self.inner
+            .shared
+            .counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .sessions
+    }
+
+    #[cfg(test)]
+    pub(crate) fn peak_workers(&self) -> usize {
+        self.inner
+            .shared
+            .counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .peak_workers
+    }
+}
+
+enum PermitStage {
+    Handshake,
+    Session,
+}
+
+struct ConnectionPermit {
+    shared: Arc<ServerShared>,
+    stage: PermitStage,
+}
+
+impl ConnectionPermit {
+    fn try_acquire_handshake(shared: &Arc<ServerShared>) -> Option<Self> {
+        let mut counts = shared.counts.lock().unwrap_or_else(|e| e.into_inner());
+        if counts.handshakes >= shared.limits.max_handshakes {
+            return None;
+        }
+        counts.handshakes += 1;
+        counts.record_peak();
+        drop(counts);
+        Some(Self {
+            shared: Arc::clone(shared),
+            stage: PermitStage::Handshake,
+        })
+    }
+
+    fn promote_to_session(&mut self) -> bool {
+        let mut counts = self.shared.counts.lock().unwrap_or_else(|e| e.into_inner());
+        if counts.sessions >= self.shared.limits.max_connections {
+            return false;
+        }
+        counts.handshakes -= 1;
+        counts.sessions += 1;
+        counts.record_peak();
+        self.stage = PermitStage::Session;
+        true
+    }
+}
+
+impl Drop for ConnectionPermit {
+    fn drop(&mut self) {
+        let mut counts = self.shared.counts.lock().unwrap_or_else(|e| e.into_inner());
+        match self.stage {
+            PermitStage::Handshake => counts.handshakes -= 1,
+            PermitStage::Session => counts.sessions -= 1,
+        }
+    }
 }
 
 /// Serves each connection `accept` gives until the server stops. A failed
@@ -318,12 +464,16 @@ fn accept_loop(mut accept: impl FnMut() -> io::Result<TcpStream>, shared: Arc<Se
         conns.retain(|handle| !handle.is_finished());
         match accept() {
             Ok(stream) => {
+                let Some(permit) = ConnectionPermit::try_acquire_handshake(&shared) else {
+                    let _ = stream.shutdown(Shutdown::Both);
+                    continue;
+                };
                 // BSD/macOS inherits the non-blocking flag from the listener.
                 let _ = stream.set_nonblocking(false);
                 let conn_shared = Arc::clone(&shared);
                 if let Ok(handle) = std::thread::Builder::new()
                     .name("acacia-inspect-conn".to_owned())
-                    .spawn(move || handle_connection(stream, conn_shared))
+                    .spawn(move || handle_connection(stream, conn_shared, permit))
                 {
                     conns.push(handle);
                 }
@@ -339,27 +489,23 @@ fn accept_loop(mut accept: impl FnMut() -> io::Result<TcpStream>, shared: Arc<Se
     }
 }
 
-fn detect_transport(stream: TcpStream, shared: &ServerShared) -> Option<WireStream> {
+fn detect_transport(stream: TcpStream, shared: &ServerShared, deadline: Instant) -> Option<WireStream> {
     let _ = stream.set_read_timeout(Some(IO_POLL_TICK));
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
-    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
     let mut prefix = [0u8; 4];
     while !shared.stop.load(Ordering::Relaxed) {
         match stream.peek(&mut prefix) {
             Ok(0) => return None,
             Ok(n) if n >= 4 => {
                 return if &prefix == b"GET " {
-                    match tungstenite::accept(stream) {
-                        Ok(socket) => Some(WireStream::from_websocket(socket)),
-                        Err(_) => None,
-                    }
+                    tungstenite::accept(stream).ok().map(WireStream::from_websocket)
                 } else {
                     Some(WireStream::from_tcp(stream))
                 };
             }
             Ok(_) => {
                 if Instant::now() >= deadline {
-                    return Some(WireStream::from_tcp(stream));
+                    return None;
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
@@ -379,105 +525,127 @@ fn detect_transport(stream: TcpStream, shared: &ServerShared) -> Option<WireStre
     None
 }
 
-fn handle_connection(stream: TcpStream, shared: Arc<ServerShared>) {
-    let Some(mut wire) = detect_transport(stream, &shared) else {
+fn handle_connection(stream: TcpStream, shared: Arc<ServerShared>, mut permit: ConnectionPermit) {
+    let handshake_deadline = Instant::now() + shared.limits.handshake_timeout;
+    let Some(mut wire) = detect_transport(stream, &shared, handshake_deadline) else {
         return;
     };
     if wire.configure_timeouts(IO_POLL_TICK, WRITE_TIMEOUT).is_err() {
         return;
     }
+    if !await_handshake(&mut wire, &shared, &mut permit, handshake_deadline) {
+        return;
+    }
+    serve_authenticated(wire, &shared);
+}
 
-    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
-    loop {
-        if shared.stop.load(Ordering::Relaxed) {
-            return;
-        }
+fn await_handshake(
+    wire: &mut WireStream,
+    shared: &ServerShared,
+    permit: &mut ConnectionPermit,
+    deadline: Instant,
+) -> bool {
+    while !shared.stop.load(Ordering::Relaxed) {
         match wire.poll_recv(MAX_HANDSHAKE_FRAME_BYTES) {
             Ok(Some(WireMessage::ClientHello {
                 protocol_version,
                 token,
             })) => {
-                if !authenticate(&mut wire, &shared, protocol_version, &token) {
-                    return;
-                }
-                break;
+                return verify_hello(wire, shared, protocol_version, &token)
+                    && permit.promote_to_session()
+                    && send_server_hello(wire, shared);
             }
             Ok(Some(_)) => {
                 let _ = wire.send(&WireMessage::AuthRejected {
                     reason: "expected ClientHello".to_owned(),
                 });
-                return;
+                return false;
             }
             Ok(None) => {
                 if Instant::now() >= deadline {
-                    return;
+                    return false;
                 }
             }
-            Err(_) => return,
+            Err(_) => return false,
         }
     }
+    false
+}
 
+fn serve_authenticated(mut wire: WireStream, shared: &ServerShared) {
     let mut pending: Vec<(u64, Receiver<QueuedOutcome>)> = Vec::new();
+    let mut last_activity = Instant::now();
     while !shared.stop.load(Ordering::Relaxed) {
-        let mut idx = 0;
-        while idx < pending.len() {
-            match pending[idx].1.try_recv() {
-                Ok(outcome) => {
-                    let (seq, _) = pending.swap_remove(idx);
-                    if wire
-                        .send(&WireMessage::Reply {
-                            seq,
-                            reply: outcome.reply,
-                        })
-                        .is_err()
-                    {
-                        return;
-                    }
-                }
-                Err(TryRecvError::Empty) => idx += 1,
-                Err(TryRecvError::Disconnected) => {
-                    let (seq, _) = pending.swap_remove(idx);
-                    let _ = wire.send(&WireMessage::Reply {
-                        seq,
-                        reply: Err(InspectionUnavailable::SessionEnded {
-                            detail: "remote inspection server stopped".to_owned(),
-                        }),
-                    });
-                }
-            }
+        if !flush_pending_replies(&mut wire, &mut pending) {
+            return;
         }
-
         match wire.poll_recv(MAX_FRAME_BYTES) {
-            Ok(Some(WireMessage::ClientHello {
-                protocol_version,
-                token,
-            })) => {
-                if !authenticate(&mut wire, &shared, protocol_version, &token) {
+            Ok(Some(msg)) => {
+                last_activity = Instant::now();
+                if !handle_authenticated_message(&mut wire, shared, &mut pending, msg) {
                     return;
                 }
             }
-            Ok(Some(WireMessage::Ping { seq })) => {
-                if wire.send(&WireMessage::Pong { seq }).is_err() {
+            Ok(None) => {
+                if Instant::now().saturating_duration_since(last_activity) >= shared.limits.idle_timeout {
                     return;
                 }
             }
-            Ok(Some(WireMessage::Capture { seq, request })) => {
-                if !enqueue_for_world(&mut wire, &shared, &mut pending, seq, false, request) {
-                    return;
-                }
-            }
-            Ok(Some(WireMessage::Command { seq, request })) => {
-                if !enqueue_for_world(&mut wire, &shared, &mut pending, seq, true, request) {
-                    return;
-                }
-            }
-            Ok(Some(_)) | Ok(None) => {}
             Err(_) => return,
         }
     }
 }
 
-fn authenticate(wire: &mut WireStream, shared: &ServerShared, protocol_version: u16, token: &[u8; 32]) -> bool {
+fn flush_pending_replies(wire: &mut WireStream, pending: &mut Vec<(u64, Receiver<QueuedOutcome>)>) -> bool {
+    let mut idx = 0;
+    while idx < pending.len() {
+        match pending[idx].1.try_recv() {
+            Ok(outcome) => {
+                let (seq, _) = pending.swap_remove(idx);
+                if wire
+                    .send(&WireMessage::Reply {
+                        seq,
+                        reply: outcome.reply,
+                    })
+                    .is_err()
+                {
+                    return false;
+                }
+            }
+            Err(TryRecvError::Empty) => idx += 1,
+            Err(TryRecvError::Disconnected) => {
+                let (seq, _) = pending.swap_remove(idx);
+                let _ = wire.send(&WireMessage::Reply {
+                    seq,
+                    reply: Err(InspectionUnavailable::SessionEnded {
+                        detail: "remote inspection server stopped".to_owned(),
+                    }),
+                });
+            }
+        }
+    }
+    true
+}
+
+fn handle_authenticated_message(
+    wire: &mut WireStream,
+    shared: &ServerShared,
+    pending: &mut Vec<(u64, Receiver<QueuedOutcome>)>,
+    msg: WireMessage,
+) -> bool {
+    match msg {
+        WireMessage::ClientHello {
+            protocol_version,
+            token,
+        } => verify_hello(wire, shared, protocol_version, &token) && send_server_hello(wire, shared),
+        WireMessage::Ping { seq } => wire.send(&WireMessage::Pong { seq }).is_ok(),
+        WireMessage::Capture { seq, request } => enqueue_for_world(wire, shared, pending, seq, false, request),
+        WireMessage::Command { seq, request } => enqueue_for_world(wire, shared, pending, seq, true, request),
+        _ => true,
+    }
+}
+
+fn verify_hello(wire: &mut WireStream, shared: &ServerShared, protocol_version: u16, token: &[u8; 32]) -> bool {
     if protocol_version != PROTOCOL_VERSION {
         let _ = wire.send(&WireMessage::AuthRejected {
             reason: format!("unsupported protocol version {protocol_version}"),
@@ -490,6 +658,10 @@ fn authenticate(wire: &mut WireStream, shared: &ServerShared, protocol_version: 
         });
         return false;
     }
+    true
+}
+
+fn send_server_hello(wire: &mut WireStream, shared: &ServerShared) -> bool {
     wire.send(&WireMessage::ServerHello {
         protocol_version: PROTOCOL_VERSION,
         session: shared.session,

@@ -8,6 +8,7 @@ use acacia_app::{App, FrameDemand, Time};
 use acacia_ecs::World;
 use uuid::Uuid;
 
+use crate::remote::server::ServerLimits;
 use crate::remote::wire::{FrameReader, encode_frame, read_frame, write_frame};
 use crate::{
     ConnectionStatus, InspectToken, InspectionProvider, InspectionProviderError, InspectionRecord, InspectionRegistry,
@@ -744,4 +745,269 @@ fn waker_set_on_already_connected_client_wakes_immediately_and_again_on_disconne
 
     drop(client);
     assert_eq!(observer.count.load(Ordering::SeqCst), 2);
+}
+
+fn tcp_closed_within(stream: &mut TcpStream, timeout: Duration) -> bool {
+    use std::io::Read;
+    stream.set_read_timeout(Some(timeout)).unwrap();
+    let mut byte = [0u8; 1];
+    match stream.read(&mut byte) {
+        Ok(0) => true,
+        Ok(_) => false,
+        Err(err) => matches!(
+            err.kind(),
+            io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe | io::ErrorKind::UnexpectedEof
+        ),
+    }
+}
+
+fn assert_client_captures(client: &RemoteInspectionClient, server: &RemoteInspectionServer, query: &[u8], frame: u64) {
+    let session = server.session();
+    let pending = client
+        .try_capture(InspectionRequest {
+            session,
+            domain: "fixture.remote".to_owned(),
+            query: query.to_vec(),
+        })
+        .expect("enqueues capture");
+    let world = World::new();
+    let deadline = Instant::now() + WAIT;
+    while server.drain_captures(&world, frame) == 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let snapshot = pending.recv_timeout(WAIT).expect("capture reply arrives");
+    assert_eq!(snapshot.session, session);
+    assert_eq!(snapshot.frame, frame);
+    assert!(snapshot.records[0].payload.starts_with(query));
+}
+
+#[test]
+fn unauthenticated_connection_flood_caps_workers_and_admits_valid_client() {
+    use std::io::Write;
+
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let limits = ServerLimits {
+        max_handshakes: 4,
+        max_connections: 4,
+        handshake_timeout: Duration::from_secs(2),
+        idle_timeout: Duration::from_secs(5),
+    };
+    let server = RemoteInspectionServer::bind_with_limits(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+        session,
+        registry,
+        limits,
+    )
+    .expect("server binds");
+
+    let steady_client = RemoteInspectionClient::connect(server.endpoint(), token.clone());
+    assert_eq!(steady_client.wait_connected(WAIT), Ok(session));
+    assert_eq!(server.active_sessions(), 1);
+
+    let stalled: Vec<TcpStream> = (0..limits.max_handshakes)
+        .map(|_| {
+            let mut stream = TcpStream::connect(server.local_addr()).unwrap();
+            stream.write_all(&16u32.to_be_bytes()).unwrap();
+            stream
+        })
+        .collect();
+    let deadline = Instant::now() + WAIT;
+    while server.pending_handshakes() < limits.max_handshakes && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(server.pending_handshakes(), limits.max_handshakes);
+
+    let mut excess: Vec<TcpStream> = (0..16)
+        .map(|_| TcpStream::connect(server.local_addr()).unwrap())
+        .collect();
+    let first_closed = tcp_closed_within(&mut excess[0], Duration::from_millis(200));
+    let peak = server.peak_workers();
+    assert!(
+        peak <= limits.max_handshakes + 1,
+        "unauthenticated flood spawned {peak} workers (cap {})",
+        limits.max_handshakes + 1
+    );
+    assert!(
+        first_closed,
+        "excess unauthenticated connection was not closed promptly"
+    );
+    for stream in &mut excess[1..] {
+        assert!(
+            tcp_closed_within(stream, Duration::from_millis(200)),
+            "excess unauthenticated connection was not closed promptly"
+        );
+    }
+
+    // Already-admitted client continues querying while handshake slots are full.
+    assert_client_captures(&steady_client, &server, b"during-flood", 11);
+
+    // Once unauthenticated squatters close, handshake admission reopens for new clients.
+    drop(stalled);
+    let deadline = Instant::now() + WAIT;
+    while server.pending_handshakes() != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(server.pending_handshakes(), 0);
+
+    let fresh_client = RemoteInspectionClient::connect(server.endpoint(), token);
+    assert_eq!(fresh_client.wait_connected(WAIT), Ok(session));
+    assert_client_captures(&fresh_client, &server, b"after-flood", 12);
+    server.shutdown();
+}
+
+#[test]
+fn authenticated_connection_cap_closes_excess_until_a_slot_frees() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let limits = ServerLimits {
+        max_handshakes: 4,
+        max_connections: 2,
+        handshake_timeout: Duration::from_secs(2),
+        idle_timeout: Duration::from_secs(5),
+    };
+    let server = RemoteInspectionServer::bind_with_limits(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+        session,
+        registry,
+        limits,
+    )
+    .expect("server binds");
+
+    let client_a = RemoteInspectionClient::connect(server.endpoint(), token.clone());
+    let client_b = RemoteInspectionClient::connect(server.endpoint(), token.clone());
+    assert_eq!(client_a.wait_connected(WAIT), Ok(session));
+    assert_eq!(client_b.wait_connected(WAIT), Ok(session));
+    assert_eq!(server.active_sessions(), 2);
+
+    let excess_opts = RemoteClientOptions::default().with_connect_timeout(Duration::from_millis(400));
+    let client_c = RemoteInspectionClient::connect_with_options(server.endpoint(), token.clone(), excess_opts);
+    let excess_result = client_c.wait_connected(Duration::from_millis(600));
+    assert!(
+        server.active_sessions() <= limits.max_connections,
+        "active authenticated sessions {} exceeded cap {}",
+        server.active_sessions(),
+        limits.max_connections
+    );
+    assert!(excess_result.is_err(), "excess authenticated client should not connect");
+    assert!(
+        !client_c.is_auth_refused(),
+        "capacity limit must close socket without permanent auth refusal"
+    );
+
+    drop(client_a);
+    let deadline = Instant::now() + WAIT;
+    while server.active_sessions() >= limits.max_connections && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let client_d = RemoteInspectionClient::connect(server.endpoint(), token);
+    assert_eq!(client_d.wait_connected(WAIT), Ok(session));
+    assert_client_captures(&client_d, &server, b"after-slot-freed", 21);
+    server.shutdown();
+}
+
+#[test]
+fn idle_authenticated_peer_is_dropped_while_pinging_editor_client_survives_long_pause() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let limits = ServerLimits {
+        max_handshakes: 4,
+        max_connections: 4,
+        handshake_timeout: Duration::from_secs(2),
+        idle_timeout: Duration::from_millis(200),
+    };
+    let server = RemoteInspectionServer::bind_with_limits(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+        session,
+        registry,
+        limits,
+    )
+    .expect("server binds");
+
+    let editor_opts = RemoteClientOptions::default()
+        .with_keepalive_interval(Duration::from_millis(40))
+        .with_stall_timeout(Duration::from_millis(160));
+    let editor_client = RemoteInspectionClient::connect_with_options(server.endpoint(), token.clone(), editor_opts);
+    assert_eq!(editor_client.wait_connected(WAIT), Ok(session));
+
+    let mut silent_peer = TcpStream::connect(server.local_addr()).unwrap();
+    silent_peer.set_read_timeout(Some(WAIT)).unwrap();
+    write_frame(
+        &mut silent_peer,
+        &WireMessage::ClientHello {
+            protocol_version: PROTOCOL_VERSION,
+            token: *token.as_bytes(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        read_frame(&mut silent_peer, MAX_HANDSHAKE_FRAME_BYTES).unwrap(),
+        WireMessage::ServerHello {
+            protocol_version: PROTOCOL_VERSION,
+            session,
+        }
+    );
+    assert_eq!(server.active_sessions(), 2);
+
+    // Simulate a long pause (> 3x idle_timeout) with no world drain calls.
+    std::thread::sleep(Duration::from_millis(650));
+
+    assert!(
+        tcp_closed_within(&mut silent_peer, Duration::from_millis(250)),
+        "silent authenticated client remained connected past idle timeout (active sessions: {})",
+        server.active_sessions()
+    );
+    let deadline = Instant::now() + WAIT;
+    while server.active_sessions() != 1 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(server.active_sessions(), 1);
+
+    assert_eq!(editor_client.status(), ConnectionStatus::Connected);
+    assert_eq!(editor_client.session(), Some(session));
+    assert_client_captures(&editor_client, &server, b"after-long-pause", 42);
+    server.shutdown();
+}
+
+#[test]
+fn stalled_unauthenticated_peers_time_out_and_release_handshake_slots() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let limits = ServerLimits {
+        max_handshakes: 2,
+        max_connections: 2,
+        handshake_timeout: Duration::from_millis(160),
+        idle_timeout: Duration::from_secs(5),
+    };
+    let server = RemoteInspectionServer::bind_with_limits(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+        session,
+        registry,
+        limits,
+    )
+    .expect("server binds");
+
+    let mut squatters: Vec<TcpStream> = (0..limits.max_handshakes)
+        .map(|_| TcpStream::connect(server.local_addr()).unwrap())
+        .collect();
+    for stream in &mut squatters {
+        assert!(
+            tcp_closed_within(stream, Duration::from_millis(600)),
+            "stalled handshake was not closed within handshake timeout"
+        );
+    }
+    let deadline = Instant::now() + WAIT;
+    while server.pending_handshakes() != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(server.pending_handshakes(), 0);
+
+    let client = RemoteInspectionClient::connect(server.endpoint(), token);
+    assert_eq!(client.wait_connected(WAIT), Ok(session));
+    assert_client_captures(&client, &server, b"after-handshake-timeout", 51);
+    server.shutdown();
 }
