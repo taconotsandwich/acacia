@@ -197,8 +197,9 @@ pub mod post {
 }
 
 /// `Acacia.Engine.Rendering`: cameras' clear and viewport settings, textures,
-/// color space, render layer masks, the render and sort layer settings, and
-/// the sort layer and order every renderer that sorts draws by.
+/// color space, render layer masks, the render and sort layer settings, the
+/// sort layer and order every renderer that sorts draws by, and the color
+/// vision filter.
 #[cfg(feature = "acacia-rendering")]
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
@@ -207,13 +208,14 @@ pub mod rendering {
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
-        CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc,
-        ComputePassBuilder, CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
-        GraphTextureDesc, GraphTextureSize, Graphics, GraphicsError, MaterialPassTag, MsaaSampleCount,
-        PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
-        RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria,
-        RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize,
-        SortLayerSettings, TextRenderer,
+        CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
+        ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
+        CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc,
+        GraphTextureSize, Graphics, GraphicsError, MaterialPassTag, MsaaSampleCount, PrimitiveTopology,
+        RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError, RenderPassEvent,
+        RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock,
+        RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings,
+        TextRenderer,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }

@@ -33,13 +33,13 @@ Package: `acacia-rendering`. Zone: runtime.
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | Unified `AcaciaRenderFeature` (14 script-safe methods including `add_passes`/`add_frame_passes`), engine-only `NativeRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `RenderingPaths`, `PipelineWarmupError`; `AcaciaRenderer` (`add_feature`, `add_script_feature`), `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig` (with its kind's `settings` and `drawn_pass_tags`), `RenderConfigError`, `FeatureSettingError`, `RenderFeatureDescriptor` (`with_drawn_pass_tags`), `RenderFeatureConstructorRegistry` (`register_drawn_pass_tags`), `settings`, `compile_authored_renderer`, merging, `apply_authored_pipeline`, `apply_authored_config`, `assemble_default_renderers`, `assemble_renderers`, `apply_renderer_settings`, `RenderFeatureDiagnostic`, runtime overrides; with `authoring`: `compile_project_renderers`, `ProjectRendererCompileError`, `check_renderers_on_webgpu` |
-| `driver`, `frame_passes`, `frame_target`, `frame_views`, `culling`, `pipeline_events` | `render_pipeline_system`, `drive_render_pipeline`, `RenderFrame`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` (`cull`), `CullingParams`, `CullingResults`, `KindCuller`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, `RenderPipelineCallback`, `RenderPipelineHost`, `RenderPipelineOverridePolicy`, `RenderPipelineDiagnostics`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `KindCameras`, `draws_scene`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views`, `culling`, `pipeline_events`, `output_stage` | `render_pipeline_system`, `drive_render_pipeline`, `RenderFrame`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` (`cull`), `CullingParams`, `CullingResults`, `KindCuller`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, `RenderPipelineCallback`, `RenderPipelineHost`, `RenderPipelineOverridePolicy`, `RenderPipelineDiagnostics`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `KindCameras`, `draws_scene`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews`; the crate-private output stage |
 | `camera`, `camera_overrides`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and current camera/view; `CameraRenderOverrides` (`CurrentCameraRenderOverrides`, `CameraOverrideFeatureCache`, `acacia.render.CameraRenderOverrides` descriptor); `CameraSourceKind`; `CurrentRenderZones`; `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate`, `world_text` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`, `AcaciaSelectionOutlineFeature` (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`); `TextRenderer` (`acacia.render.TextRenderer`, SDF/smooth/pixel raster modes and pixel-grid snapping), `FontAssets`, `WorldTextDrawList`, `WorldTextGpu`, `AcaciaWorldTextFeature` (`shaders/render/world_text.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload`, `texture_resolve` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialBindingLayout`, the keys and kinds a shader or built-in kind binds under its signature (`material_binding_signature` hashes a domain and each kind and name), with `MaterialLayoutError` for an unknown or colliding key; `MaterialPassTag` (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, checking built-in tags plus renderer/feature/registry `drawn_pass_tags`; `RenderTextureAsset` (script type, the `RenderAsset` texture seal); mip-chain and RGBA8 texture uploads; `resolve_sampled` turns a `TextureRef` into a sampled `GpuTextureId` (`TextureResolveError`), and `texture_asset_handle` gives the loader handle a consumer holds an imported texture asset by |
-| `settings`, `target_settings`, `graphics`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, whose sample count `fit_render_target_to_device` lowers to one the device has after each writer; `Graphics` (`MsaaSampleCount`, `GraphicsError`), the runtime render scale, sample count and brightness laid over them; `SortLayers` (names to `acacia_app::SortLayer`); the `u128` sprite sort key, packing a `SortLayer` and a biased `SortOrder`; `EnvironmentEffects` |
+| `settings`, `target_settings`, `graphics`, `color_vision`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, whose sample count `fit_render_target_to_device` lowers to one the device has after each writer; `Graphics` (`MsaaSampleCount`, `GraphicsError`), the runtime render scale, sample count and brightness laid over them; `ColorVision` (`ColorVisionError`), the runtime color vision choice over the asset's `ColorVisionFilter` (`ColorVisionDeficiency`, `ColorVisionMode`); `SortLayers` (names to `acacia_app::SortLayer`); the `u128` sprite sort key, packing a `SortLayer` and a biased `SortOrder`; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderCamera`, `RegisteredScriptFeatures`, `ScriptFeatureCallback`, `ScriptFeatureHost`, `install_script_feature_host`, `register_render_feature`, `register_host_render_feature` |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (`RenderGraph`, handles, builders, descriptors); engine-only `RhiRenderGraph`, execution hooks, viewport, authoring, sampler and validated `TextRenderer` write helpers |
@@ -63,7 +63,7 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Flow
 
 1. `RenderCorePlugin` registers the settings, resources (`FontSystem`, `GlyphAtlas` with its frame end when it
-   inserts it, `FontAssets`, `WorldTextDrawList`, `Graphics`), `TextRenderer` descriptor, scene font collector, and
+   inserts it, `FontAssets`, `WorldTextDrawList`, `Graphics`, `ColorVision`), `TextRenderer` descriptor, scene font collector, and
    asset loaders (`FontLoader` among them), and requires an image loader. `EarlyUpdate` assembles renderers, rebuilds `RenderTargetSettings` once
    `Graphics` changes them and fits them to the device, and prepares depth resolve, filter and immediate GPU state; `LateUpdate` syncs font
    assets; `PreRender` begins the frame target, prepares zones, and shapes `TextRenderer` into `WorldTextDrawList` after `PropagateTransforms`.
@@ -76,8 +76,8 @@ Package: `acacia-rendering`. Zone: runtime.
    and `BufferPool` alias scopes, records every live pass with depth
    resolves, and submits packets in topological order. Kept textures
    pass to view history; other owned handles return to the pools.
-5. `ScreenCaptureRequests` are fulfilled from a target that shows the
-   screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some.
+5. After `EndFrameRendering` the output stage draws a window's, game view's or test target's frame through the color vision filter and `Graphics` brightness, once, while one changes it: the outputs drew into a stage texture of the target's size and format, so its input is `FRAME_TARGET_GRAPH_OUTPUT` as the last pass that writes it left it, such as `acacia-render2d`'s `sprites_upscale` of a virtual resolution, bars included. Render textures, editor viewports, picking and thumbnails go straight to their target.
+   Then `ScreenCaptureRequests` are fulfilled from a target that shows the screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some and stage textures no frame drew through.
 
 ## Invariants and decisions
 
@@ -103,7 +103,7 @@ Package: `acacia-rendering`. Zone: runtime.
 11. Transient resources with disjoint pass lifetimes share pooled handles
     within a frame (extended past `depth_resolves`); kept textures never
     retire for reuse and imported resources never alias.
-12. `CameraSourceKind`, `RenderingPath` and `RenderPassEvent` (saved by name) are `#[non_exhaustive]`.
+12. `CameraSourceKind`, `RenderingPath`, `RenderPassEvent` (saved by name), `ColorVisionDeficiency` and `ColorVisionMode` are `#[non_exhaustive]`.
     The errors `RenderConfigError`, `PipelineValidationError`, `FeatureSettingError` are
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
 13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
@@ -137,7 +137,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support` (`src/tests/allocator/reuse.rs`:
   alias reuse, kept/`take_texture`, resolve lifetimes). Mock-device tests (`lib.rs`
-  `timestamp_test_support`) cover timestamps, uploads, captures, `keyed_sort`, depth resolves, execute,
+  `timestamp_test_support`) cover timestamps, uploads, captures, `keyed_sort`, depth resolves, execute, the output stage,
   CPU spans (`src/tests/driver/cpu_spans.rs`, with `profiler`) and
   `src/tests/allocator/usage_and_memory.rs` (MSAA usage, `MemoryIntent`, buffer `COPY_SRC`).
 - `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `install_render_pipeline_event_host`, `clear_render_pipeline_event_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_culler, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_render_feature, register_host_render_feature}`.
-- `script`: opt-in script surface re-exporting `AcaciaRenderFeature`, `RenderingPaths`, `RenderGraph`, `RenderGraphContext`, handles, builders, descriptors, `RenderGraphError`, camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`, `RenderPipelineEvent`, `RenderPipelineEventKind`, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `Graphics`, `GraphicsError`, `MsaaSampleCount`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` and `AcaciaRenderCamera`.
+- `script`: opt-in script surface re-exporting `AcaciaRenderFeature`, `RenderingPaths`, `RenderGraph`, `RenderGraphContext`, handles, builders, descriptors, `RenderGraphError`, camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`, `RenderPipelineEvent`, `RenderPipelineEventKind`, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `Graphics`, `GraphicsError`, `MsaaSampleCount`, `ColorVision`, `ColorVisionError` and its enums, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` and `AcaciaRenderCamera`.

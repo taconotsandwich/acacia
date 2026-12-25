@@ -1,0 +1,45 @@
+ffi_group = "Render"
+
+# --- Color vision filter: the player's deficiency, mode and strength ---
+
+[[functions]]
+name = "acacia_color_vision_get_deficiency"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32", web_single_value = true }]
+doc = "Read the deficiency the color vision filter simulates or corrects for (0=Protanopia, 1=Deuteranopia, 2=Tritanopia), or -1 when the render pipeline settings choose it."
+
+[[functions]]
+name = "acacia_color_vision_set_deficiency"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "deficiency", type = "i32" }]
+doc = "Simulate or correct for deficiency (0=Protanopia, 1=Deuteranopia, 2=Tritanopia), or for the render pipeline's for -1."
+
+[[functions]]
+name = "acacia_color_vision_get_mode"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32", web_single_value = true }]
+doc = "Read what the color vision filter does to each frame a player sees (0=Off, 1=Simulate, 2=Correct), or -1 when the render pipeline settings choose it."
+
+[[functions]]
+name = "acacia_color_vision_set_mode"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "mode", type = "i32" }]
+doc = "Draw each frame a player sees through the color vision filter in mode (0=Off, 1=Simulate, 2=Correct), or in the render pipeline's for -1."
+
+[[functions]]
+name = "acacia_color_vision_get_strength"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut f32", web_single_value = true }]
+doc = "Read how strong the deficiency of the color vision filter is, from 0 to 1, or -1 when the render pipeline settings choose it."
+
+[[functions]]
+name = "acacia_color_vision_set_strength"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "strength", type = "f32" }]
+doc = "Make the deficiency of the color vision filter strength strong, from 0 to 1, or as strong as the render pipeline's for -1. Refuses any other strength."

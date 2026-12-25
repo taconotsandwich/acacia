@@ -1661,6 +1661,9 @@
     <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/CameraRenderOverrides.cs" />
     <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
+    <Compile Include="Rendering/ColorVision.cs" />
+    <Compile Include="Rendering/ColorVisionDeficiency.cs" />
+    <Compile Include="Rendering/ColorVisionMode.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
     <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="Gizmos/RetainedGizmo2D.cs" />

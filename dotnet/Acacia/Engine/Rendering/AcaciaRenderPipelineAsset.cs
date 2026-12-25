@@ -40,6 +40,26 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 #endif
 
     [SerializeField]
+    [Group("Color Vision")]
+    [InspectorName("Color Vision Filter")]
+    [InspectorOrder(5)]
+    [Tooltip("What the color vision filter does to the frame a game starts with, before its options change it.")]
+    private ColorVisionMode _colorVisionMode = ColorVisionMode.Off;
+
+    [SerializeField]
+    [InspectorName("Color Vision Deficiency")]
+    [InspectorOrder(6)]
+    [Tooltip("The deficiency the filter simulates or corrects for.")]
+    private ColorVisionDeficiency _colorVisionDeficiency = ColorVisionDeficiency.Protanopia;
+
+    [SerializeField]
+    [InspectorName("Color Vision Strength")]
+    [InspectorOrder(7)]
+    [Range(0.0f, 1.0f)]
+    [Tooltip("How strong the deficiency is, from 0 for normal color vision to 1 for none of the cone.")]
+    private float _colorVisionStrength = 1.0f;
+
+    [SerializeField]
     [Group("Target")]
     [InspectorName("Render Scale")]
     [InspectorOrder(10)]
@@ -72,6 +92,49 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     [InspectorOrder(20)]
     [Tooltip("Levels a game draws at in place of these settings, lowest first; each changes only what it sets.")]
     private AcaciaRenderQualityLevel[] _qualityLevels = [];
+
+    /// <summary>
+    /// What the color vision filter does to each frame a player sees while <see cref="ColorVision.Mode"/> is
+    /// <c>null</c>, as it is when a game starts.
+    /// </summary>
+    public ColorVisionMode ColorVisionMode
+    {
+        get => _colorVisionMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _colorVisionMode = value;
+        }
+    }
+
+    /// <summary>
+    /// The deficiency the color vision filter simulates or corrects for while <see cref="ColorVision.Deficiency"/>
+    /// is <c>null</c>.
+    /// </summary>
+    public ColorVisionDeficiency ColorVisionDeficiency
+    {
+        get => _colorVisionDeficiency;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _colorVisionDeficiency = value;
+        }
+    }
+
+    /// <summary>
+    /// How strong the deficiency of the color vision filter is, from 0 to 1, while
+    /// <see cref="ColorVision.Strength"/> is <c>null</c>.
+    /// </summary>
+    public float ColorVisionStrength
+    {
+        get => _colorVisionStrength;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0.0f || value > 1.0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "ColorVisionStrength must be from 0 to 1.");
+            _colorVisionStrength = value;
+        }
+    }
 
     public float RenderScale
     {

@@ -1,7 +1,7 @@
 //! `acacia_graphics_*` option exports over `acacia-render`'s [`Graphics`].
 //! A render scale or sample count of zero crosses the ABI as `None`: the
-//! value the render pipeline settings choose. Each option reaches only
-//! part of the output; [`Graphics`] says which part.
+//! value the render pipeline settings choose. [`Graphics`] says what part
+//! of the output each option reaches.
 
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_render::{Graphics, MsaaSampleCount, engine};
@@ -87,14 +87,14 @@ pub extern "C" fn acacia_graphics_set_msaa_sample_count(msaa_sample_count: u32) 
     })
 }
 
-/// Read the brightness the composite shows what it draws at into `out`.
+/// Read the brightness each frame a player sees is shown at into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_get_brightness(out: Out<'_, f32>) -> StatusCode {
     acacia_ffi_abi::guard(|| read_graphics(out, Graphics::brightness))
 }
 
-/// Show what the composite draws at `brightness`: 1 shows it as drawn.
+/// Show each frame a player sees at `brightness`: 1 shows it as drawn.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_set_brightness(brightness: f32) -> StatusCode {

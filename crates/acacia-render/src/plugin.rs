@@ -83,6 +83,9 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<crate::Graphics>().is_none() {
             app.add_resource(crate::Graphics::default());
         }
+        if app.world.get_resource::<crate::ColorVision>().is_none() {
+            app.add_resource(crate::ColorVision::default());
+        }
         if app.world.get_resource::<crate::RegisteredScriptFeatures>().is_none() {
             app.add_resource(crate::RegisteredScriptFeatures::default());
         }
@@ -158,6 +161,7 @@ impl Plugin for RenderCorePlugin {
 
 fn end_render_frame(world: &mut acacia_ecs::World) {
     end_view_history_frame(world);
+    crate::output_stage::end_output_stage_frame(world);
     crate::camera_overrides::end_camera_override_frame(world);
     world.end_transform_motion_frame();
 }

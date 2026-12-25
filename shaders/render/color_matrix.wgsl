@@ -1,7 +1,9 @@
 // Affine 3x4 color matrix pass over a region, supporting UI premultiplied LDR
-// ([0, 1] clamp) and HDR straight grading (post-exposure + Rec.709 saturation)
-// with optional alpha/luminance masking.
+// ([0, 1] clamp), HDR straight grading (post-exposure + Rec.709 saturation)
+// with optional alpha/luminance masking, and the output stage over a whole
+// finished frame.
 #import "filter_common.wgsl"
+#import "../common/color.wgsl"
 
 struct ColorMatrixParams {
     source_uv: vec4<f32>,
@@ -10,9 +12,12 @@ struct ColorMatrixParams {
     color_r: vec4<f32>,
     color_g: vec4<f32>,
     color_b: vec4<f32>,
-    // x: alpha_scale, y: post-matrix saturation (HDR mode),
+    // x: alpha_scale, or the power each color is raised to (output mode),
+    // y: post-matrix saturation (HDR mode), or 1 when the frame holds
+    // sRGB-encoded color (output mode),
     // z: mask mode (0=none, 1=alpha, 2=luminance),
-    // w: alpha/range mode (0=premultiplied clamp [0, 1], 1=HDR straight >= 0)
+    // w: alpha/range mode (0=premultiplied clamp [0, 1], 1=HDR straight >= 0,
+    // 2=output: the frame's color as the display shows it, alpha kept)
     controls: vec4<f32>,
 };
 
@@ -31,8 +36,39 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> FilterOutput {
     );
 }
 
+// The output stage: a display shows a frame's color whatever its alpha, so
+// the matrix and the power apply to the color as stored, in linear light.
+// The store clamps what a normalized frame cannot hold.
+fn output_color(texel: vec4<f32>) -> vec4<f32> {
+    let encoded = params.controls.y > 0.5;
+    let exponent = params.controls.x;
+    var color = max(texel.rgb, vec3<f32>(0.0));
+    if (encoded) {
+        color = srgb_to_linear(color);
+    }
+    let row_input = vec4<f32>(color, 1.0);
+    color = max(
+        vec3<f32>(
+            dot(params.color_r, row_input),
+            dot(params.color_g, row_input),
+            dot(params.color_b, row_input),
+        ),
+        vec3<f32>(0.0),
+    );
+    if (exponent != 1.0) {
+        color = pow(color, vec3<f32>(exponent));
+    }
+    if (encoded) {
+        color = linear_to_srgb(color);
+    }
+    return vec4<f32>(color, texel.a);
+}
+
 @fragment
 fn fs_main(in: FilterOutput) -> @location(0) vec4<f32> {
+    if (params.controls.w > 1.5) {
+        return output_color(textureSampleLevel(source_tex, linear_sampler, in.uv, 0.0));
+    }
     let hdr_mode = params.controls.w > 0.5;
     if (!hdr_mode && !filter_in_bounds(in.uv, params.source_uv)) {
         return vec4<f32>(0.0);

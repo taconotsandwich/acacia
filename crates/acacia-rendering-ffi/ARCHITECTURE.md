@@ -1,10 +1,11 @@
 # acacia-rendering-ffi
 
 The C ABI that C# scripts use for the shared renderer: runtime textures
-and render textures, screen captures, the render pipeline's features,
-scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder`
-construction, the current render zones and the graphics adapter snapshot,
-plus helpers the other rendering `-ffi` crates build on.
+and render textures, screen captures, the color vision filter, the render
+pipeline's features, scoped `RenderGraph` / `RasterPassBuilder` /
+`ComputePassBuilder` construction, the current render zones and the
+graphics adapter snapshot, plus helpers the other rendering `-ffi` crates
+build on.
 
 Package: `acacia-rendering`. Zone: runtime.
 
@@ -36,6 +37,10 @@ Package: `acacia-rendering`. Zone: runtime.
   is a scale or count the render pipeline settings choose). With `post`, which the
   post package turns on, `acacia_anti_aliasing_get_mode`/`_set_mode` over
   `acacia-post`'s `AntiAliasing` (-1 for each renderer's mode).
+- Exports `acacia_color_vision_{get,set}_{deficiency,mode,strength}` over
+  `acacia-render`'s `ColorVision` (deferred overlay writes; enums as their
+  index in `ALL`, and -1 for each option the render pipeline settings
+  choose).
 - Exports `acacia_text_renderer_*` (`FfiTextRenderer`, deferred overlay
   writes, component probe 65) over `acacia-render`'s `TextRenderer`,
   `acacia_camera_render_overrides_*` (deferred overlay writes, component
@@ -54,7 +59,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `camera_overrides` | `acacia_camera_render_overrides_*` component exports with deferred script overlay |
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
-| `screen_capture`, `render_zones`, `graphics`, `graphics_options` | Captures, zone query handles, adapter snapshot, `Graphics` options |
+| `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, the color vision filter |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
@@ -81,8 +86,8 @@ Package: `acacia-rendering`. Zone: runtime.
 4. `enter_render_pipeline_frame` and `enter_render_graph` bind active scopes on
    thread-local stacks with RAII guards that pop on unwind and reject
    out-of-scope or nested pass calls with `StatusCode::NotReady`.
-5. The descriptors (texture, screen capture, render pipeline, render
-   zones, graphics) live in the core catalog, `crates/acacia-bindgen/api`,
+5. The descriptors (texture, screen capture, color vision, render
+   pipeline, render zones, graphics) live in the core catalog, `crates/acacia-bindgen/api`,
    from which `acacia-bindgen` writes the C header, `ffi_retain.rs`, web
    bridge and P/Invokes.
 6. Runtime and render texture creation, from a size or an image, checks
@@ -111,6 +116,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/`: texture creation refusals, image upload, pixel access,
   blit helpers, `TextRenderer` lifecycle and deferred overlay, captures,
+  the color vision filter,
   zones, the snapshot, pipeline building, features, frame scope, scoped
   `RenderGraph` / pass builders / feature registration,
   `RemovedGpuResources`, particle system helpers, loaded-asset queries,

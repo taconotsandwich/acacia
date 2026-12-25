@@ -7,6 +7,7 @@ pub mod camera_overrides;
 mod camera_rect;
 pub mod camera_source;
 pub mod capabilities;
+mod color_vision;
 pub mod compile;
 pub mod config;
 pub mod context;
@@ -33,6 +34,7 @@ pub mod jitter;
 pub mod keyed_sort;
 pub mod material;
 pub mod motion;
+mod output_stage;
 pub mod pass;
 mod persistent_buffer;
 pub mod pipeline;
@@ -69,6 +71,7 @@ pub use camera_overrides::{CameraRenderOverrides, register_camera_render_overrid
 pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
+pub use color_vision::{ColorVision, ColorVisionDeficiency, ColorVisionError, ColorVisionFilter, ColorVisionMode};
 pub use compile::{CompiledGraph, ResourceLifetime};
 #[cfg(feature = "authoring")]
 pub use config::ProjectRendererCompileError;

@@ -46,9 +46,12 @@ and shader scene integration suites.
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
   render-pass scene validation suites, among them which components an idle
-  frame of a still scene marks changed. `compute_bridge` runs a project
-  compute shader in a graph pass through `acacia-runtime`'s compute bridge,
-  which binds the pass's texture writes by name.
+  frame of a still scene marks changed, and the frames `acacia-render`'s
+  output stage shows at a brightness and through the color vision filter
+  (`render2d_camera_jobs/output_stage.rs`, whose expectations the lit 2D,
+  screen overlay and virtual resolution cases share). `compute_bridge` runs a
+  project compute shader in a graph pass through `acacia-runtime`'s compute
+  bridge, which binds the pass's texture writes by name.
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion

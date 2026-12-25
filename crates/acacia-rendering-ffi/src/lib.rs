@@ -1,6 +1,7 @@
 #[cfg(feature = "post")]
 pub mod anti_aliasing;
 pub mod camera_overrides;
+pub mod color_vision;
 pub mod gpu_resources;
 pub mod graphics;
 pub mod graphics_options;
@@ -23,6 +24,10 @@ use camera_overrides::{
     acacia_camera_render_overrides_get_feature_enabled, acacia_camera_render_overrides_get_feature_setting,
     acacia_camera_render_overrides_is_empty, acacia_camera_render_overrides_remove,
     acacia_camera_render_overrides_set_feature_enabled, acacia_camera_render_overrides_set_feature_setting,
+};
+use color_vision::{
+    acacia_color_vision_get_deficiency, acacia_color_vision_get_mode, acacia_color_vision_get_strength,
+    acacia_color_vision_set_deficiency, acacia_color_vision_set_mode, acacia_color_vision_set_strength,
 };
 use graphics::acacia_graphics_snapshot;
 use graphics_options::{
@@ -126,6 +131,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_apply_config,
         acacia_render_pipeline_get_quality_level,
         acacia_render_pipeline_set_quality_level,
+        acacia_color_vision_get_deficiency,
+        acacia_color_vision_set_deficiency,
+        acacia_color_vision_get_mode,
+        acacia_color_vision_set_mode,
+        acacia_color_vision_get_strength,
+        acacia_color_vision_set_strength,
         acacia_render_feature_register,
         acacia_render_pipeline_frame_render_cameras,
         acacia_render_pipeline_frame_render_camera,

@@ -13,6 +13,7 @@ use acacia_ui_paint::{
 };
 
 use super::mixed_camera_jobs::{Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render};
+use super::render2d_camera_jobs::output_stage::{DEUTERANOPIA, shown, simulate_deuteranopia};
 
 mod formats;
 #[cfg(feature = "acacia-particles2d")]
@@ -504,4 +505,29 @@ fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
         TEAL_PIXEL.matches(got),
         "got {got:?}, want its background outside the canvas"
     );
+}
+
+#[test]
+fn the_screen_overlay_and_the_post_scene_under_it_are_shown_through_the_color_vision_filter_once() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, _) = ui_app(&gpu, false);
+    // The green canvas covers the left half; the Camera3D clears the right.
+    show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [32.0, 64.0]);
+    let pixels = render(&mut app, &target, &gpu);
+    let drawn = [16, 48].map(|x| pixel(&pixels, x));
+    assert!(Pixel::Greenish.matches(drawn[0]), "got {drawn:?}");
+
+    simulate_deuteranopia(&mut app.world);
+    let pixels = render(&mut app, &target, &gpu);
+
+    for (x, drawn) in [16, 48].into_iter().zip(drawn) {
+        let want = shown(drawn, Some(&DEUTERANOPIA), 1.0);
+        let got = pixel(&pixels, x);
+        assert!(
+            got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
+            "x {x}: got {got:?}, want {want:?} from {drawn:?}"
+        );
+    }
 }

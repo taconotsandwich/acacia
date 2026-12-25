@@ -487,9 +487,12 @@ mod wiring {
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::ScreenSize>();
         // The options a game's settings menu writes: render scale, sample count,
-        // brightness, the anti-aliasing mode and the shadow settings.
+        // brightness, the color vision filter, the anti-aliasing mode and the
+        // shadow settings.
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::Graphics>();
+        #[cfg(feature = "acacia-rendering")]
+        resources.register::<acacia_render::ColorVision>();
         #[cfg(feature = "acacia-post")]
         resources.register::<acacia_post::AntiAliasing>();
         #[cfg(feature = "acacia-rendering3d")]

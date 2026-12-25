@@ -7,11 +7,11 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
     Sampler, ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
 };
-use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType, BufferUsages,
-    ColorTargetState, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType,
-    SamplerDescriptor, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType, ColorTargetState,
+    ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType, SamplerDescriptor,
+    ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -270,9 +270,7 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
         .is_none()
     {
         world.insert_resource(acacia_render::engine::RenderGraphCompositeBlitHook::new(
-            std::sync::Arc::new(FullscreenCompositeBlitBackend {
-                params: StreamedBuffer::new("composite_params", BufferUsages::UNIFORM),
-            }),
+            std::sync::Arc::new(FullscreenCompositeBlitBackend),
         ));
     }
     if world.get_resource::<FullscreenPipelineRes>().is_some() {
@@ -294,11 +292,7 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
     world.insert_resource(pipelines);
 }
 
-/// The composite blit, drawn at the frame's `Graphics` brightness. Its
-/// parameters are the same for every composite of a frame.
-struct FullscreenCompositeBlitBackend {
-    params: StreamedBuffer,
-}
+struct FullscreenCompositeBlitBackend;
 
 impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompositeBlitBackend {
     fn try_blit(
@@ -329,24 +323,20 @@ impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompos
         let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
             return false;
         };
-        let brightness = world
-            .get_resource::<acacia_render::Graphics>()
-            .map_or(1.0, |graphics| graphics.brightness());
-        let params = crate::uniforms::CompositeParamsGpu::for_brightness(brightness).encode();
-        let Ok(params_buffer) = self.params.write(res.gpu, &params, |buffer, bytes| {
-            ctx.write_buffer(buffer, 0, bytes);
+        let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("composite_bg"),
+            layout: &fs_res.composite_bg_layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::TextureView(source_view),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Sampler(&fs_res.sampler),
+                },
+            ],
         }) else {
-            tracing::warn!("composite: parameter buffer creation failed");
-            return true;
-        };
-        let Ok(bind_group) = texture_params_bind_group(
-            res.gpu,
-            "composite_bg",
-            &fs_res.composite_bg_layout,
-            source_view,
-            &fs_res.sampler,
-            &params_buffer,
-        ) else {
             tracing::warn!("composite: bind group creation failed");
             return true;
         };
@@ -404,7 +394,13 @@ impl FullscreenPipelineRes {
         let tonemap_pipeline_rgba_unorm = make_tonemap(TextureFormat::Rgba8Unorm)?;
         let tonemap_pipeline_bgra_unorm = make_tonemap(TextureFormat::Bgra8Unorm)?;
 
-        let composite_bg_layout = texture_params_layout(gpu, "composite")?;
+        let composite_bg_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
+                fragment_texture_entry(0, TextureSampleType::Float { filterable: true }),
+                fragment_sampler_entry(1),
+            ])
+            .with_label("composite"),
+        )?;
 
         let composite_package = crate::shader_package::library_fixed(shaders, "post_composite")?;
         let composite_shader = gpu.create_shader_module(&ShaderModuleDescriptor {

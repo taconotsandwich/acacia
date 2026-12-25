@@ -887,8 +887,12 @@ fn render_admitted_frame_owned<P>(
     #[cfg(feature = "profiler")]
     drop(stage);
     let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
+    let staged = crate::output_stage::begin(world, frame_target);
     {
-        let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
+        let target = staged
+            .as_ref()
+            .map_or(frame_target, crate::output_stage::StagedFrame::target);
+        let frame = RenderFrame::begin(world, &mut graph, target, target_settings);
         crate::pipeline_events::emit_render_pipeline_event(
             world,
             &crate::pipeline_events::RenderPipelineEvent::frame(
@@ -904,9 +908,17 @@ fn render_admitted_frame_owned<P>(
         );
     }
     world.insert_resource(graph);
+    // The stage follows EndFrameRendering, so it reads the frame as the last
+    // pass of any output that writes FRAME_TARGET_GRAPH_OUTPUT left it, such
+    // as the sprites_upscale pass of a 2D camera's virtual resolution.
+    if let Some(staged) = staged {
+        #[cfg(feature = "profiler")]
+        let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.output_stage");
+        crate::output_stage::finish(world, staged, frame_target);
+    }
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.screen_capture");
-    // After every output, so a capture copies the frame as finally composed.
+    // After the output stage, so a capture copies the frame the screen shows.
     crate::screen_capture::capture_screen(world, frame_target);
 }
 
