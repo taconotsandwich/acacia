@@ -485,6 +485,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             .world
             .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing");
+        composition.apply_renderers(&mut app).unwrap();
         app
     }
 

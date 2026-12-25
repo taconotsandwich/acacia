@@ -11,7 +11,9 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
-use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
+use acacia_render::{
+    AcaciaRenderer, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings, ScreenSize,
+};
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType, RenderPlugin3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
@@ -122,6 +124,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
             .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = target.create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
@@ -231,5 +234,9 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
             gpu.poll_wait().expect("the particle draw completes");
         }
     });
+    app.world
+        .resource::<FrameTarget>()
+        .render_result()
+        .expect("the particle scene draws");
     app
 }
