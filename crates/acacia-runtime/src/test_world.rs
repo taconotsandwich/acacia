@@ -1,48 +1,50 @@
 //! The transient worlds the managed test suites install, built the way a game
 //! world is: the packages this runtime enables install into them through the
 //! player's own plugin assembly, so each package registers its zone overrides,
-//! components and resources as it does in a game.
+//! components and resources as it does in a game. The player is a headless one,
+//! which has every plugin of its packages and opens no device.
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::World;
 use acacia_script_cs::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use crate::RuntimeConfig;
-use crate::plugins::base::{add_package_plugins_before_gpu, add_platform_plugins_before_gpu, add_world_plugins};
+use crate::plugins::base::{add_package_plugins_before_gpu, add_world_plugins};
+use crate::plugins::{add_platform_plugins_for_config, add_platform_plugins_from_gpu};
+use crate::{PlayerGraphics, PlayerOutput, RuntimeConfig};
 
-/// A config of every package this runtime enables but those `left_out` names.
-fn enabled_packages_config(left_out: &[&str]) -> RuntimeConfig {
+/// The config of a headless player with every package this runtime enables but
+/// those `left_out` names.
+fn headless_player_config(left_out: &[&str]) -> RuntimeConfig {
     RuntimeConfig {
         engine_packages: crate::package_ffi::enabled_packages()
             .into_iter()
             .filter(|package| !left_out.contains(&package.as_str()))
             .collect(),
+        output: PlayerOutput::Headless,
         ..RuntimeConfig::default()
     }
 }
 
-/// The packages' install up to the point a game world opens its graphics
-/// device, which a test world has none of, plus the package wiring that needs
-/// no device. The scripting host is the managed test process itself.
+/// The packages' install into a headless player's world. The scripting host is
+/// the managed test process itself.
 ///
 /// The tween package stays out: its install fixes the capacity for the life
 /// of the world, and the managed tween suites choose a capacity per test, so
 /// they initialize the runtime themselves.
 fn install_packages(app: &mut App) {
-    let config = enabled_packages_config(&["acacia-tweening"]);
+    let config = headless_player_config(&["acacia-tweening"]);
     app.add_plugins(MinimalPlugins);
     add_world_plugins(app);
     add_package_plugins_before_gpu(app, &config);
-    crate::plugins::render::add_post_plugins(app, &config);
+    add_platform_plugins_from_gpu(app, &config, PlayerGraphics::default());
 }
 
-/// Build a script harness world as a game's world is built, every package
-/// this runtime enables installed with the scripting host's plugins up to
-/// the graphics device, whose managed callbacks go to `dispatch_packet`;
-/// bind it as this thread's script world and return its handle. Returns
-/// zero with the last error set when `dispatch_packet` is null or a world is
-/// already bound on this thread.
+/// Build a script harness world as a headless player's world is built, every
+/// package this runtime enables installed with the scripting host's plugins,
+/// whose managed callbacks go to `dispatch_packet`; bind it as this thread's
+/// script world and return its handle. Returns zero with the last error set
+/// when `dispatch_packet` is null or a world is already bound on this thread.
 ///
 /// # Safety
 ///
@@ -53,11 +55,10 @@ fn install_packages(app: &mut App) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_harness_install(dispatch_packet: Option<ManagedScriptDispatchPacketFn>) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let config = enabled_packages_config(&[]);
+        let config = headless_player_config(&[]);
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
-        add_platform_plugins_before_gpu(&mut app, &config);
-        crate::plugins::render::add_post_plugins(&mut app, &config);
+        add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
         // SAFETY: the caller's contract is this function's own.
         unsafe { acacia_script_cs::ffi::script::install_script_harness(app, dispatch_packet) }
     })

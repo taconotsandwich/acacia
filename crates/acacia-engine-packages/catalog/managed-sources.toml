@@ -3784,6 +3784,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-rendering2d"]]
+files = [
+  "ScriptHarnessTests.Rendering2D.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-rendering3d"], ["acacia-timeline"]]
 files = [
   "ContactShadowOverrideTests.cs",
