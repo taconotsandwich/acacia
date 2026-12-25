@@ -79,7 +79,7 @@ pub(super) fn linkcheck_rs() -> &'static str {
     "#![no_std]\n\
      #![no_main]\n\
      extern crate acacia_host;\n\
-     use acacia_boot::ffi::{acacia_host_init, acacia_host_shutdown, acacia_host_tick};\n\
+     use acacia_boot::shell_bare::{acacia_host_init, acacia_host_shutdown, acacia_host_tick};\n\
      #[unsafe(no_mangle)]\n\
      extern \"C\" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}\n\
      #[unsafe(no_mangle)]\n\

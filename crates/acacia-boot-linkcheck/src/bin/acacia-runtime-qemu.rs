@@ -10,7 +10,7 @@ use core::arch::{asm, global_asm};
 
 use acacia_boot::ArenaAllocator;
 #[cfg(target_os = "none")]
-use acacia_boot::ffi::{
+use acacia_boot::shell_bare::{
     ACACIA_HOST_OK, acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick,
 };
 

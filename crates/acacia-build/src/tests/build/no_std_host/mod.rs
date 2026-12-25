@@ -192,6 +192,9 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
     let linkcheck = render::linkcheck_rs();
 
     assert!(linkcheck.starts_with("#![no_std]\n#![no_main]\nextern crate acacia_host;"));
+    assert!(
+        linkcheck.contains("use acacia_boot::shell_bare::{acacia_host_init, acacia_host_shutdown, acacia_host_tick};")
+    );
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_on_panic("));
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_log("));
     assert!(linkcheck.contains("extern \"C\" fn _start() -> !"));

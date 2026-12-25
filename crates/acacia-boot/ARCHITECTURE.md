@@ -11,9 +11,9 @@ Package: none. Zone: runtime.
 - Owns the host lifecycle (`Host`): decode the content image, apply its
   scoped settings, register the linked `#[script]` and `#[data]` types,
   load the startup node, then tick and shut down.
-- Owns the two no_std entry shapes: the `acacia_host_*` C ABI of `ffi`
-  (`bare`), declared in `include/acacia_host.h`, and the libc shell of
-  `shell_libc` (`desktop`, macOS and Linux).
+- Owns the two no_std entry shapes: the `acacia_host_*` C ABI of
+  `shell_bare` (`bare`), declared in `include/acacia_host.h`, and the libc
+  shell of `shell_libc` (`desktop`, macOS and Linux).
 - Owns `ArenaAllocator`, a firmware host's global allocator, and the
   panic handler and unwinder shims of each no_std link.
 - Runs nodes, settings and Rust scripts only; `acacia-build` refuses
@@ -28,7 +28,7 @@ Package: none. Zone: runtime.
 | `scripts` | `wire_scripts`, `route_pending_scripts` and its frame-end pass (`install_pending_script_attach_pass`), `AttachFailures`, the registry handles |
 | `world` | `load_startup_node`: reads a binary node file into the world and records it in `LoadedNodeRegistry` |
 | `error` | `BootError`, `TickError`, `RunError` |
-| `ffi` (`bare`) | The four `acacia_host_*` exports over one static `Host`; `src/ffi/hooks.rs` calls the firmware's `acacia_host_on_panic` and `acacia_host_log` |
+| `shell_bare` (`bare`) | The four `acacia_host_*` exports over one static `Host`; `src/shell_bare/hooks.rs` calls the firmware's `acacia_host_on_panic` and `acacia_host_log` |
 | `shell_libc` (`desktop`) | `run`: `parse_args`, `locate_content_image`, `seed_from_env_or_clock`; `LibcAllocator`, `panic_abort` |
 | `alloc_arena` | `ArenaAllocator<N>`: `talc` over an inline byte array behind a spin lock |
 | `test_fixtures` (`test-fixtures`) | Content images, manifests and node files for this crate's and `acacia-boot-linkcheck`'s tests |
@@ -60,8 +60,8 @@ frame-end pass that attaches scripts spawned later. Each `tick` advances
 
 `wire_scripts` reads the records of this binary's own link
 (`register_linked_native`), resolves script access against a fixed list
-(`AppExit`, `Time`, `EngineEvent`, plus audio with
-`acacia-audio`) and installs script time and the lifecycle systems.
+(`AppExit`, `Time`, `EngineEvent`) and installs script time and the
+lifecycle systems.
 
 ## Invariants and decisions
 
@@ -83,7 +83,7 @@ frame-end pass that attaches scripts spawned later. Each `tick` advances
    `acacia_host_log` at level 3, cut to 256 bytes; a panic reaches
    `acacia_host_on_panic`, then spins.
 5. `include/acacia_host.h` declares every export, hook and error code of
-   `ffi`; `acacia-build` stages it with a bare host.
+   `shell_bare`; `acacia-build` stages it with a bare host.
 6. `rust_eh_personality` is defined only by a no_std `bare` or `desktop`
    link, which has no libstd to supply it; a std link keeps libstd's. A
    Linux gnu desktop link names `gcc_s` for `_Unwind_Resume`.
@@ -99,7 +99,7 @@ frame-end pass that attaches scripts spawned later. Each `tick` advances
   `acacia-loader` (content image), `acacia-binary`, `acacia-events`,
   `acacia-engine-identity`, `acacia-ffi-abi`, `acacia-spline`; for scripts
   `acacia-script-host` (`plugin`), `acacia-scripting-core`,
-  `acacia-script-fields`, `acacia-script-time`; `acacia-audio` with its feature.
+  `acacia-script-fields`, `acacia-script-time`.
   External: `talc`, `spin`, `thiserror`, `tracing`; `libc` with `desktop`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`dependency_contract`).
@@ -111,14 +111,13 @@ frame-end pass that attaches scripts spawned later. Each `tick` advances
 
 - `std` (default): the hosted build. Without it the crate is `no_std`
   with `alloc`, kept so by the `std_instead_of_core` family of lints.
-- `bare`: `ffi`; in a no_std link, the panic handler over
+- `bare`: `shell_bare`; in a no_std link, the panic handler over
   `acacia_host_on_panic`.
 - `desktop`: `shell_libc` on macOS and Linux; in a no_std link,
   `LibcAllocator` as global allocator and `panic_abort`.
 - `dimension-2d`, `dimension-3d`: forwarded to the app, node and script
   crates. `tracing-max-off`: tracing's `release_max_level_off`.
-- `acacia-audio`: audio resources and the audio notice events for scripts.
-  `test-fixtures`: `test_fixtures`, on through `acacia-boot-linkcheck`.
+- `test-fixtures`: `test_fixtures`, on through `acacia-boot-linkcheck`.
 - `acacia-build` turns on `tracing-max-off`, `bare` or `desktop`, and the
   dimension features of the project's packages.
 
@@ -126,7 +125,8 @@ frame-end pass that attaches scripts spawned later. Each `tick` advances
 
 - Unit tests in `src/tests/`, a module per source module;
   `src/tests/fixtures.rs` links a `#[script]` counter, so the unit binary
-  boots real scripts. `ffi` and `shell_libc` tests need their features.
+  boots real scripts. `shell_bare` and `shell_libc` tests need their
+  features.
 - `tests/integration/main.rs` checks a host that links no scripts, which
   the unit binary cannot; `tests/integration/host_callbacks.rs` (`bare`)
   defines the firmware hooks and checks a bad image reaches
