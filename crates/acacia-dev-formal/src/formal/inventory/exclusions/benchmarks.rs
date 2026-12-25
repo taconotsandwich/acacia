@@ -389,6 +389,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-render-integration",
+        target: "lighting_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `lighting_costs` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
         target: "post_effects",
         target_kind: "bench",
         target_class: "benchmark",

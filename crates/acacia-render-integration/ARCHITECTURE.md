@@ -15,6 +15,8 @@ and shader scene integration suites.
   shader variant selection, and host the combined render-pass GPU/CPU benchmark
   (`render_pass_costs`).
 - Measure what each post-processing effect costs the GPU (`post_effects`).
+- Measure what lights, their shadow maps, probes and the sky cost the GPU
+  (`lighting_costs`).
 - Measure whole frames of an offscreen player (`game_frame`). A player needs a
   baked shader library, and the `*-shader-aot` crates that bake one are out of
   `acacia-runtime`'s package reach.
@@ -51,6 +53,8 @@ and shader scene integration suites.
   whole frame without and with the usual ones. `benches/frame_room.rs` is the
   room it draws and the check of its picture, `benches/frame_device.rs` its
   device and `prepare` step.
+- `benches/lighting_costs.rs`: `lighting-costs`, the lighting of the same room
+  by point and spot lights, probe volumes, reflection probes and the sky.
 - `examples/game_frame.rs`, `examples/game_frame/worlds.rs`: `game-frame`
   benchmark (`game-frame` feature) and the worlds it draws through
   `acacia_runtime::PlayerComposition`. It includes `package_shaders.rs` by
@@ -81,7 +85,8 @@ and shader scene integration suites.
 - All engine-package domain and `*-shader-aot` crates are optional
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
-  the benchmarks and `examples/game_frame.rs`.
+  the benchmarks and `examples/game_frame.rs`, and `acacia-node` for the scene
+  nodes `lighting_costs` bakes probes for.
 - The `game-frame` feature alone turns on `acacia-runtime`, without its
   defaults, and `acacia-profiler`.
 
@@ -109,5 +114,6 @@ and shader scene integration suites.
 
 - Integration harness: `tests/integration/main.rs`.
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
-  `benchmarks.toml`), `benches/post_effects.rs` (`post-effects`) and
-  `examples/game_frame.rs` (`game-frame`).
+  `benchmarks.toml`), `benches/post_effects.rs` (`post-effects`),
+  `benches/lighting_costs.rs` (`lighting-costs`) and `examples/game_frame.rs`
+  (`game-frame`).

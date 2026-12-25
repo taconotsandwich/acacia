@@ -28,6 +28,18 @@ required-features = [
 ]
 
 [[bench]]
+name = "lighting_costs"
+path = "benches/lighting_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
 name = "post_effects"
 path = "benches/post_effects.rs"
 harness = false
@@ -282,6 +294,7 @@ wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-node = { path = "../acacia-node", default-features = false }
 criterion.workspace = true
 
 [lints]
