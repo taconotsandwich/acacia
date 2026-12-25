@@ -133,10 +133,11 @@ Package: `acacia-ui`. Zone: tooling.
   model and window, and World View.
 - `tests/integration/`: `hud_corpus_round_trip.rs` (seeded splice round
   trip over `ACACIA_UI_CORPUS`) and `runtime_ui.rs` (`runtime`, live Play
-  UI document hydration and refresh).
-- Step: `breadth.acacia-ui-editor`, with all five features, the
+  UI document hydration and refresh, on the adapter under test).
+- Steps: `breadth.acacia-ui-editor`, with all five features, the
   `import-worker-managed-editor` fixture and the `dotnet-toolchain`
-  capability.
+  capability; and `gpu.runtime-ui`, which runs `runtime_ui.rs` on any GPU
+  adapter.
 
 ## Entry points
 

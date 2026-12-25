@@ -53,7 +53,8 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `acacia-gpu` for `test_helpers` and `GpuDevice`, `acacia-rhi` for
   `DeviceClass`, `acacia-core`; external `toml`.
-- Dependents: dev-dependency of rendering and `-shader-aot` crates;
+- Dependents: dev-dependency of rendering and `-shader-aot` crates and
+  of `acacia-ui-editor`;
   optional dependency of `acacia-cli` and `acacia-test-runner` (their
   `acacia-rendering` feature), of `acacia-editor-host` and
   `acacia-rendering-editor` (`test-support`);
