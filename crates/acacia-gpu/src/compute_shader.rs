@@ -48,6 +48,9 @@ pub struct ComputeShaderEntry {
     pub uniform_dirty: bool,
     /// GPU-side uniform buffer, created lazily when a dispatch needs it.
     pub uniform_buffer: Option<GpuBufferId>,
+    /// `(binding, reason)` errors already logged for this shader so a dispatch
+    /// failure that repeats across frames is logged once.
+    reported_errors: HashSet<(String, String)>,
 }
 
 pub type ComputeShaderHandle = Handle<ComputeShaderEntry>;
@@ -329,7 +332,12 @@ pub enum ComputeParameterError {
 pub struct ComputeShaderRegistry {
     shaders: SlotMap<ComputeShaderEntry>,
     dropped: DroppedHandles<ComputeShaderEntry>,
+    /// Dead shader handles already logged, bounded to avoid unbounded growth.
+    reported_invalid_shaders: HashSet<u64>,
 }
+
+/// Cap on remembered dead shader handles logged by [`ComputeShaderRegistry::record_dispatch_error`].
+const MAX_REPORTED_INVALID_SHADERS: usize = 1024;
 
 impl Resource for ComputeShaderRegistry {}
 
@@ -338,6 +346,7 @@ impl ComputeShaderRegistry {
         Self {
             shaders: SlotMap::new("compute_shader"),
             dropped: DroppedHandles::new(),
+            reported_invalid_shaders: HashSet::new(),
         }
     }
 
@@ -399,6 +408,7 @@ impl ComputeShaderRegistry {
             storage_texture_layouts,
             uniform_dirty: uniform_size > 0,
             uniform_buffer: None,
+            reported_errors: HashSet::new(),
         };
         self.shaders.insert(entry)
     }
@@ -589,17 +599,101 @@ impl ComputeShaderRegistry {
         self.shaders.get(handle).map(|e| e.kernels.len()).unwrap_or(0)
     }
 
-    /// Checks that `handle` is a live shader with kernel `kernel_index`, as
-    /// every dispatch must be before it is queued.
+    /// Checks that `handle` is a live shader with kernel `kernel_index` and
+    /// that every binding the kernel uses has been set, as every dispatch
+    /// must be before it is queued.
     pub fn check_kernel(&self, handle: ComputeShaderHandle, kernel_index: usize) -> Result<(), ComputeDispatchError> {
         let entry = self
             .shaders
             .get(handle)
             .map_err(|_| ComputeDispatchError::InvalidShaderHandle)?;
-        if kernel_index >= entry.kernels.len() {
-            return Err(ComputeDispatchError::InvalidKernelIndex);
+        let kernel = entry
+            .kernels
+            .get(kernel_index)
+            .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
+        let active_bindings = &kernel.bindings;
+        for layout in &entry.storage_buffer_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.buffer_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingBufferBinding {
+                    name: layout.name.clone(),
+                });
+            }
+        }
+        for layout in &entry.texture_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.texture_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingTextureBinding {
+                    name: layout.name.clone(),
+                });
+            }
+        }
+        for layout in &entry.storage_texture_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.storage_texture_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingStorageTextureBinding {
+                    name: layout.name.clone(),
+                });
+            }
         }
         Ok(())
+    }
+
+    /// Record a dispatch error for `handle`. Returns `true` the first time
+    /// this `(shader, binding, reason)` pair is seen so the caller logs it
+    /// once rather than every frame.
+    pub(crate) fn record_dispatch_error(&mut self, handle: ComputeShaderHandle, error: &ComputeDispatchError) -> bool {
+        let key = dispatch_error_key(error);
+        match self.shaders.get_mut(handle) {
+            Ok(entry) => entry.reported_errors.insert(key),
+            Err(_) => {
+                let raw = handle.value();
+                if self.reported_invalid_shaders.contains(&raw) {
+                    return false;
+                }
+                if self.reported_invalid_shaders.len() >= MAX_REPORTED_INVALID_SHADERS {
+                    self.reported_invalid_shaders.clear();
+                }
+                self.reported_invalid_shaders.insert(raw)
+            }
+        }
+    }
+}
+
+fn dispatch_error_key(error: &ComputeDispatchError) -> (String, String) {
+    match error {
+        ComputeDispatchError::InvalidShaderHandle => (String::new(), "invalid_shader_handle".to_string()),
+        ComputeDispatchError::MissingShaderModule => (String::new(), "missing_shader_module".to_string()),
+        ComputeDispatchError::InvalidKernelIndex => (String::new(), "invalid_kernel_index".to_string()),
+        ComputeDispatchError::EmptyGroupCount => (String::new(), "empty_group_count".to_string()),
+        ComputeDispatchError::MissingBufferBinding { name } => (name.clone(), "missing_buffer_binding".to_string()),
+        ComputeDispatchError::MissingTextureBinding { name } => (name.clone(), "missing_texture_binding".to_string()),
+        ComputeDispatchError::InvalidBufferHandle { name } => (name.clone(), "invalid_buffer_handle".to_string()),
+        ComputeDispatchError::InvalidTextureHandle { name } => (name.clone(), "invalid_texture_handle".to_string()),
+        ComputeDispatchError::MissingStorageTextureBinding { name } => {
+            (name.clone(), "missing_storage_texture_binding".to_string())
+        }
+        ComputeDispatchError::InvalidStorageTextureHandle { name } => {
+            (name.clone(), "invalid_storage_texture_handle".to_string())
+        }
+        ComputeDispatchError::MultisampledStorageTexture { name } => {
+            (name.clone(), "multisampled_storage_texture".to_string())
+        }
+        ComputeDispatchError::StorageTextureFormatMismatch { name, expected, found } => (
+            name.clone(),
+            format!("storage_texture_format_mismatch:{expected:?}:{found:?}"),
+        ),
+        ComputeDispatchError::EmptyUniformData { name } => (name.clone(), "empty_uniform_data".to_string()),
+        ComputeDispatchError::DuplicateBinding { binding } => (binding.to_string(), "duplicate_binding".to_string()),
+        ComputeDispatchError::UnsupportedBinding { name, reason } => (name.clone(), reason.clone()),
+        ComputeDispatchError::InvalidIndirectBuffer => (String::new(), "invalid_indirect_buffer".to_string()),
+        ComputeDispatchError::IndirectBufferNotIndirectArguments => {
+            (String::new(), "indirect_buffer_not_indirect_arguments".to_string())
+        }
+        ComputeDispatchError::MisalignedIndirectOffset { .. } => {
+            (String::new(), "misaligned_indirect_offset".to_string())
+        }
+        ComputeDispatchError::IndirectArgumentsOutOfRange { .. } => {
+            (String::new(), "indirect_arguments_out_of_range".to_string())
+        }
+        ComputeDispatchError::Gpu(gpu_error) => (String::new(), gpu_error.to_string()),
     }
 }
 

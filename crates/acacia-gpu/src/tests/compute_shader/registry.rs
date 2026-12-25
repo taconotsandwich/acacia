@@ -209,6 +209,83 @@ fn check_kernel_accepts_only_live_shaders_and_their_kernel_indices() {
 }
 
 #[test]
+fn check_kernel_refuses_unbound_active_bindings_of_every_kind() {
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [1; 32],
+            artifact_digest: [1; 32],
+            interface_digest: [1; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: std::sync::Arc::from([]),
+                backend_abi: std::sync::Arc::from([]),
+            },
+        }],
+        vec![
+            crate::api::ShaderEntryPoint {
+                stage: ShaderStage::Compute,
+                name: "needs_all".to_string(),
+                id: ShaderEntryPointId::new(1, 1).unwrap(),
+            },
+            crate::api::ShaderEntryPoint {
+                stage: ShaderStage::Compute,
+                name: "needs_none".to_string(),
+                id: ShaderEntryPointId::new(1, 2).unwrap(),
+            },
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![kernel("needs_all", [1, 1, 1], &[0, 1, 2]), kernel("needs_none", [1, 1, 1], &[])],
+        Vec::new(),
+        vec![ComputeStorageBufferLayout {
+            name: "values".to_string(),
+            binding: 0,
+            read_only: false,
+        }],
+        Vec::new(),
+        vec![ComputeTextureLayout {
+            name: "source".to_string(),
+            binding: 1,
+            sample_type: TextureSampleClass::Float,
+        }],
+        vec![ComputeStorageTextureLayout {
+            name: "target".to_string(),
+            binding: 2,
+            format: crate::TextureFormat::Rgba16Float,
+        }],
+        0,
+    )
+    .unwrap();
+    let mut registry = ComputeShaderRegistry::new();
+    let handle = registry.register_package(ComputeShaderPackage::new(shader, metadata).unwrap());
+
+    assert!(registry.check_kernel(handle, 1).is_ok());
+    assert!(matches!(
+        registry.check_kernel(handle, 0),
+        Err(ComputeDispatchError::MissingBufferBinding { name }) if name == "values"
+    ));
+
+    assert!(registry.set_buffer_binding(handle, "values", 1));
+    assert!(matches!(
+        registry.check_kernel(handle, 0),
+        Err(ComputeDispatchError::MissingTextureBinding { name }) if name == "source"
+    ));
+
+    assert!(registry.set_texture_binding(handle, "source", 1));
+    assert!(matches!(
+        registry.check_kernel(handle, 0),
+        Err(ComputeDispatchError::MissingStorageTextureBinding { name }) if name == "target"
+    ));
+
+    assert!(registry.set_storage_texture_binding(handle, "target", 1));
+    assert!(registry.check_kernel(handle, 0).is_ok());
+}
+
+#[test]
 fn dropped_handles_share_one_list_per_registry() {
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(empty_package("main", [1, 1, 1]));

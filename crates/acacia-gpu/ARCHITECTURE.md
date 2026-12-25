@@ -90,10 +90,10 @@ Package: `acacia-rendering`. Zone: runtime.
 9. `GraphicsRuntimeInfo` holds no device or command handle: callers reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB. A surface is configured in its window's `PresentMode` when it is made, and a mode it lacks falls back in the order `PresentMode` documents, which always holds `Fifo`.
 11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
-    at a 4-byte aligned offset. `check_indirect_arguments` runs when a caller queues it and again when
-    `execute_compute_dispatches` runs it, since the buffer may be destroyed in between; a failed dispatch
-    leaves the ones after it queued. The C ABI and the Rust twins in `acacia-compute` validate parameters
-    and dispatches through these same registry and queue functions.
+    at a 4-byte aligned offset. `check_kernel` checks active buffer, sampled and storage texture bindings when
+    a dispatch is queued, and `check_indirect_arguments` runs at queue and dispatch time; `compute_dispatch_system`
+    skips a failing dispatch, logs each `(shader, binding, reason)` once, and leaves the rest to run. The C ABI
+    and the Rust twins in `acacia-compute` validate parameters and dispatches through these same functions.
 12. The script `GpuReadbackRequest` maps on a worker thread and frees its data when dropped; its bytes
     come as an iterator or, with `get_data_into`, in a vector the caller reuses.
 13. An owner that cannot reach the world when it drops pushes its handle on the registry's `DroppedHandles`:
@@ -111,7 +111,7 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Dependencies
 
 - `acacia-rhi` and one or two backends per target; `acacia-core`, `acacia-ecs`, `acacia-app`.
-  External: `bytemuck`, `thiserror`, `pollster`; `web-time` and `web-sys` on wasm32.
+  External: `bytemuck`, `thiserror`, `pollster`, `tracing`; `web-time` and `web-sys` on wasm32.
 - `dependency_contract` keeps `acacia-zone` off it (`zone_core_forbids`).
 - Dependents: about fifty crates, among them `acacia-render`,
   `acacia-render3d`, `acacia-shader`, `acacia-material`, `acacia-ui`,

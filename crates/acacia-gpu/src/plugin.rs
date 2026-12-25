@@ -13,7 +13,7 @@ use crate::compute_buffer::ComputeBufferRegistry;
 #[cfg(feature = "compute")]
 use crate::compute_shader::ComputeShaderRegistry;
 #[cfg(feature = "compute")]
-use crate::compute_shader::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, execute_compute_dispatches};
+use crate::compute_shader::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, execute_single_dispatch};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;
@@ -214,6 +214,11 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         render_textures,
         pipeline_cache,
     ) = params;
+    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
+    // not mark these resources changed.
+    if queue.is_empty() {
+        return;
+    }
     let mut queue = queue;
     let mut shaders = shaders;
     let mut compute_buffers = compute_buffers;
@@ -235,8 +240,18 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         pipeline_cache: &mut pipeline_cache,
     };
 
-    execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
-        .unwrap_or_else(|error| panic!("compute dispatch failed: {error}"));
+    for dispatch in queue.drain() {
+        if let Err(error) = execute_single_dispatch(&dispatch, &mut shaders, &mut compute_buffers, &mut context)
+            && shaders.record_dispatch_error(dispatch.shader_handle, &error)
+        {
+            tracing::error!(
+                shader = dispatch.shader_handle.value(),
+                kernel = dispatch.kernel_index,
+                %error,
+                "compute dispatch skipped"
+            );
+        }
+    }
 }
 
 #[cfg(feature = "compute")]

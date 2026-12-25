@@ -177,6 +177,155 @@ fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
     assert!(buffers.dropped_handles().take().is_empty());
 }
 
+#[cfg(feature = "compute")]
+#[test]
+fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
+    use std::sync::{Arc, Mutex};
+
+    use crate::api::{ShaderArtifactPackage, ShaderEntryPoint};
+    use crate::compute_shader::ComputeTextureLayout;
+    use crate::compute_shader::dispatch::{ComputeDispatchSize, PendingDispatch};
+    use crate::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage, TextureFormat};
+    use acacia_rhi::{
+        ArtifactFormatId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, TextureSampleClass,
+    };
+
+    #[derive(Clone, Default)]
+    struct ErrorCounter(Arc<Mutex<Vec<String>>>);
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for ErrorCounter {
+        fn on_event(&self, event: &tracing::Event<'_>, _ctx: tracing_subscriber::layer::Context<'_, S>) {
+            if *event.metadata().level() == tracing::Level::ERROR {
+                let mut text = String::new();
+                struct Visitor<'a>(&'a mut String);
+                impl tracing::field::Visit for Visitor<'_> {
+                    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                        use std::fmt::Write;
+                        let _ = write!(self.0, "{}={value:?} ", field.name());
+                    }
+                }
+                event.record(&mut Visitor(&mut text));
+                self.0.lock().unwrap().push(text);
+            }
+        }
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let gpu = fixture.gpu.clone().with_pipeline_waiting(true);
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+
+    let make_package = |bindings: &[u32], textures: Vec<ComputeTextureLayout>| {
+        let shader = ShaderArtifactPackage::new(
+            vec![ShaderDescriptor {
+                label: None,
+                package_digest: [9; 32],
+                artifact_digest: [9; 32],
+                interface_digest: [9; 32],
+                artifact: ShaderArtifact {
+                    backend: gpu.backend().id,
+                    format: ArtifactFormatId::new(1).unwrap(),
+                    payload: std::sync::Arc::from([]),
+                    backend_abi: std::sync::Arc::from([]),
+                },
+            }],
+            vec![ShaderEntryPoint {
+                stage: ShaderStage::Compute,
+                name: "main".to_string(),
+                id: ShaderEntryPointId::new(1, 1).unwrap(),
+            }],
+            Vec::new(),
+        )
+        .unwrap();
+        let metadata = ComputeShaderMetadata::new(
+            vec![ComputeKernelDescriptor {
+                name: "main".to_string(),
+                workgroup_size: [1, 1, 1],
+                bindings: bindings.to_vec(),
+            }],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            textures,
+            Vec::new(),
+            0,
+        )
+        .unwrap();
+        ComputeShaderPackage::new(shader, metadata).unwrap()
+    };
+
+    let (broken_shader, ok_shader) = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            let broken = shaders
+                .load_package(
+                    make_package(
+                        &[0],
+                        vec![ComputeTextureLayout {
+                            name: "source".to_string(),
+                            binding: 0,
+                            sample_type: TextureSampleClass::Float,
+                        }],
+                    ),
+                    &gpu,
+                    &mut modules,
+                )
+                .unwrap();
+            let ok = shaders
+                .load_package(make_package(&[], Vec::new()), &gpu, &mut modules)
+                .unwrap();
+            (broken, ok)
+        })
+        .unwrap();
+    let tex = {
+        let mut rt = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let limits = rt.limits().clone();
+        let handle = rt.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+        assert!(rt.destroy(handle));
+        handle
+    };
+    assert!(app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
+        broken_shader,
+        "source",
+        tex.value()
+    ));
+
+    let errors = ErrorCounter::default();
+    let subscriber = tracing_subscriber::Layer::with_subscriber(errors.clone(), tracing_subscriber::registry());
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
+        for _ in 0..3 {
+            let mut queue = app.world.resource_mut::<ComputeDispatchQueue>();
+            queue.push(PendingDispatch {
+                shader_handle: broken_shader,
+                kernel_index: 0,
+                size: ComputeDispatchSize::Groups([1, 1, 1]),
+            });
+            queue.push(PendingDispatch {
+                shader_handle: ok_shader,
+                kernel_index: 0,
+                size: ComputeDispatchSize::Groups([2, 1, 1]),
+            });
+            drop(queue);
+            app.update();
+        }
+    });
+
+    let dispatched = fixture
+        .raw
+        .state()
+        .compute
+        .iter()
+        .filter_map(|command| match command {
+            acacia_rhi::ComputeCommand::DispatchWorkgroups(groups) => Some(*groups),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(dispatched, vec![[2, 1, 1], [2, 1, 1], [2, 1, 1]]);
+    assert_eq!(errors.0.lock().unwrap().len(), 1, "{:?}", errors.0.lock().unwrap());
+}
+
 #[test]
 fn plugin_destroys_dropped_runtime_and_render_textures_once() {
     use crate::TextureFormat;

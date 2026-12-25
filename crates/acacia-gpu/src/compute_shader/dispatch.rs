@@ -101,6 +101,10 @@ impl ComputeDispatchQueue {
         Self { pending: Vec::new() }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
+
     pub fn push(&mut self, dispatch: PendingDispatch) {
         self.pending.push(dispatch);
     }
@@ -148,7 +152,7 @@ pub fn execute_compute_dispatches(
     Ok(executed)
 }
 
-fn execute_single_dispatch(
+pub(crate) fn execute_single_dispatch(
     dispatch: &PendingDispatch,
     shaders: &mut ComputeShaderRegistry,
     compute_buffers: &mut ComputeBufferRegistry,
