@@ -98,26 +98,59 @@ fn plugin_registers_prepare_lights_system() {
     // Plugin build should not panic
 }
 
+/// Upload one light of every kind, all of `color`, and return the records:
+/// directional, point, spot, rect, disc.
+fn uploaded_with_color(color: Color) -> Option<Vec<GpuLight3D>> {
+    let mut world = light_upload_world()?;
+    macro_rules! spawn {
+        ($($light:ty),*) => {$(
+            let entity = world.spawn();
+            world.add_component(entity, <$light>::default().with_color(color).unwrap());
+            world.add_component(entity, WorldTransform3D::identity());
+        )*};
+    }
+    spawn!(DirectionalLight3D, PointLight3D, SpotLight, RectLight, DiscLight);
+    let lights = read_uploaded_lights(&mut world);
+    let kinds: Vec<f32> = lights.iter().map(|light| light.direction_type[3]).collect();
+    assert_eq!(kinds, [0.0, 1.0, 2.0, 3.0, 4.0]);
+    Some(lights)
+}
+
 #[test]
-fn gpu_light_from_directional() {
-    let light = DirectionalLight3D::default()
-        .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
-        .unwrap()
-        .with_intensity(2.0)
-        .unwrap();
-    let transform = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
-    // Forward is +Z rotated by identity = (0, 0, 1)
-    let direction = transform.rotation() * Vec3::Z;
-    let gpu_light = GpuLight3D {
-        position_range: [0.0, 0.0, 0.0, 0.0],
-        direction_type: [direction.x, direction.y, direction.z, 0.0],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
-        spot_angles: [0.0, 0.0, 0.0, 0.0],
-        shape: [0.0; 4],
-        params: [0; 4],
+fn prepare_lights_uploads_the_linear_light_of_an_srgb_color() {
+    let Some(lights) = uploaded_with_color(Color::new(1.0, 0.5, 0.25, 1.0)) else {
+        return;
     };
-    assert_eq!(gpu_light.direction_type, [0.0, 0.0, 1.0, 0.0]);
-    assert_eq!(gpu_light.color_intensity, [1.0, 0.9, 0.8, 2.0]);
+    for light in &lights {
+        let kind = light.direction_type[3];
+        // The linear light of sRGB 1, 0.5 and 0.25.
+        assert_vec_close(
+            &light.color_intensity[..3],
+            Vec3::new(1.0, 0.214_041_14, 0.050_876_09),
+            &format!("light type {kind}"),
+        );
+    }
+    assert_eq!(
+        lights[0].color_intensity[3],
+        DirectionalLight3D::default().intensity(),
+        "an intensity is linear as authored"
+    );
+    assert_eq!(lights[0].direction_type, [0.0, 0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn prepare_lights_uploads_white_as_it_is() {
+    let Some(lights) = uploaded_with_color(Color::WHITE) else {
+        return;
+    };
+    for light in &lights {
+        assert_eq!(
+            light.color_intensity[..3],
+            [1.0; 3],
+            "light type {}",
+            light.direction_type[3]
+        );
+    }
 }
 
 #[test]

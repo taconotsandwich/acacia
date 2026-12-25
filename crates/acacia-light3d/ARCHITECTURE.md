@@ -89,8 +89,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    scripts write through them. A refused write changes nothing. A component
    read from a file meets no rule. Nothing in `engine` adds a component;
    adding one is authoring.
-9. Light colors are linear light: `color()` and `set_color` move the
-   channels of a `Color` as they are and leave its alpha out.
+9. Light colors are encoded in sRGB: `color()` and `set_color` move the
+   channels of a `Color` as they are and leave its alpha out. Whatever
+   turns a light into light decodes them with `Color::to_linear`: the
+   light table, the sky and the lighting bake.
 
 ## Dependencies
 

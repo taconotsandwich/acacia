@@ -154,7 +154,7 @@ impl SurfaceRenderer {
             DirectionalLight3D::default()
                 .with_atmosphere_light(if reference { AtmosphereLight::None } else { scene.role })
                 .with_color(if reference {
-                    Color::new(transmission.x, transmission.y, transmission.z, 1.0)
+                    Color::from_linear(transmission.extend(1.0))
                 } else {
                     Color::WHITE
                 })

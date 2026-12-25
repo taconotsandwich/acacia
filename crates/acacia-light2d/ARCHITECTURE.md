@@ -92,8 +92,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
    pair and return `Light2DError`; the C ABI and Rust scripts write
    through them. A refused write changes nothing. A light read from a
    file meets no rule. Nothing in `engine` adds a component.
-8. Light colors are linear light: `color()` and `set_color` move the
-   channels of a `Color` as they are and leave its alpha out.
+8. Light colors are encoded in sRGB: `color()` and `set_color` move the
+   channels of a `Color` as they are and leave its alpha out, and
+   `prepare_lights_2d` decodes them to the linear light the shaders sum.
 
 ## Dependencies
 

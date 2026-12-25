@@ -1,9 +1,10 @@
 //! 2D lighting component types.
 //!
-//! Color is linear RGB with no alpha, as on the 3D lights: the accessors move
-//! the channels of a `Color` as they are. Intensity is a linear multiplier with
-//! no unit implied — games that want physically-based units should scale by the
-//! camera exposure in a post-pass.
+//! Color is encoded in sRGB with no alpha, as on the 3D lights: the accessors
+//! move the channels of a `Color` as they are, and the light upload decodes
+//! them to linear light. Intensity is a linear multiplier with no unit implied
+//! — games that want physically-based units should scale by the camera exposure
+//! in a post-pass.
 
 use acacia_core::Color;
 use acacia_ecs::{Component, Resource};
@@ -46,7 +47,7 @@ impl Default for PointLight2D {
 }
 
 impl PointLight2D {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
@@ -150,7 +151,7 @@ impl Default for DirectionalLight2D {
 }
 
 impl DirectionalLight2D {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
@@ -235,7 +236,7 @@ impl Default for AmbientLight {
 }
 
 impl AmbientLight {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }

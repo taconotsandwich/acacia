@@ -26,7 +26,7 @@ pub struct RectLight {
 }
 
 impl RectLight {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
@@ -171,7 +171,7 @@ pub struct DiscLight {
 }
 
 impl DiscLight {
-    /// The color, in linear light; alpha reads 1.
+    /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }

@@ -91,7 +91,8 @@ With `runtime-render`, in `PreRender`:
    atmosphere there. A cloud coverage outside 0 to 1 is ignored.
 4. `prepare_atmosphere_lighting` computes the sun's
    `AtmosphereTransmittance` with the CPU model, so lights need no GPU
-   readback and keep their authored units.
+   readback and keep their authored units. The sky decodes a light's
+   sRGB color to linear light, as the light table of the ground does.
 5. The tables rebuild only when the medium changes, by a generation
    counter. Every GPU cache resets when the device changes.
 6. Clouds draw only for an output whose `EnvironmentEffects` include
@@ -134,7 +135,8 @@ With `runtime-render`, in `PreRender`:
   descriptors and the plugin.
 - `src/tests/gpu/` is `gpu_tests`: the tables, sky view, aerial
   perspective, capture with clouds and spherical harmonics, cloud depth
-  and temporal convergence, checked against the CPU model.
+  and temporal convergence, checked against the CPU model; a sun's light
+  on the ground, against the sky's.
 - `tests/integration/` (needs `runtime`) validates loaded cloud and fog.
 - Steps: `breadth.acacia-environment`, `gpu.environment-luts`,
   `gpu.environment-cloud-noise`. Lighting under the atmosphere runs in

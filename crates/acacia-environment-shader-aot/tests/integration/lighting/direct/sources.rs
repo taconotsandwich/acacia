@@ -63,17 +63,16 @@ enum Kind {
 struct Bulb {
     name: &'static str,
     kind: Kind,
-    color: Vec3,
+    color: Color,
     transform: WorldTransform3D,
 }
 
 impl Bulb {
     fn spawn(&self, scene: &mut LitScene) -> Entity {
-        let color = self.color;
         match self.kind {
             Kind::Sphere { power, radius } => scene.spawn(
                 PointLight3D::default()
-                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .with_color(self.color)
                     .unwrap()
                     .with_intensity(power)
                     .unwrap()
@@ -91,7 +90,7 @@ impl Bulb {
                 outer,
             } => scene.spawn(
                 SpotLight::default()
-                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .with_color(self.color)
                     .unwrap()
                     .with_intensity(power)
                     .unwrap()
@@ -108,7 +107,7 @@ impl Bulb {
             ),
             Kind::Sun { illuminance, diameter } => scene.spawn(
                 DirectionalLight3D::default()
-                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .with_color(self.color)
                     .unwrap()
                     .with_intensity(illuminance)
                     .unwrap()
@@ -120,9 +119,10 @@ impl Bulb {
         }
     }
 
-    /// The light as `point` on the wall sees it.
+    /// The light as `point` on the wall sees it, in the linear light of its
+    /// color.
     fn source(&self, point: DVec3) -> Source {
-        let color = self.color.as_dvec3();
+        let color = self.color.to_linear().truncate().as_dvec3();
         let facing = (self.transform.rotation() * Vec3::Z).as_dvec3();
         let position = self.transform.position().as_dvec3();
         let (intensity, radius) = match self.kind {
@@ -174,7 +174,7 @@ fn round() -> [Bulb; 3] {
                 power: 300.0,
                 radius: 0.25,
             },
-            color: Vec3::new(1.0, 0.8, 0.6),
+            color: Color::new(1.0, 0.8, 0.6, 1.0),
             transform: placed(Vec3::new(0.2, 0.1, 1.2), Quat::IDENTITY),
         },
         Bulb {
@@ -185,7 +185,7 @@ fn round() -> [Bulb; 3] {
                 inner: 1.3,
                 outer: 1.45,
             },
-            color: Vec3::new(0.6, 0.8, 1.0),
+            color: Color::new(0.6, 0.8, 1.0, 1.0),
             transform: placed(Vec3::new(-0.3, -0.2, 1.0), Quat::from_rotation_y(std::f32::consts::PI)),
         },
         Bulb {
@@ -194,7 +194,7 @@ fn round() -> [Bulb; 3] {
                 illuminance: 20.0,
                 diameter: 8.0,
             },
-            color: Vec3::new(1.0, 0.95, 0.9),
+            color: Color::new(1.0, 0.95, 0.9, 1.0),
             transform: placed(
                 Vec3::ZERO,
                 Quat::from_rotation_arc(Vec3::Z, -Vec3::new(0.3, 0.2, 1.0).normalize()),
@@ -281,7 +281,7 @@ fn peak_bulb(width: u32, height: u32, power: f32) -> Bulb {
     Bulb {
         name: "point highlight",
         kind: Kind::Sphere { power, radius: 0.0 },
-        color: Vec3::ONE,
+        color: Color::WHITE,
         transform: placed(point + direction, Quat::IDENTITY),
     }
 }

@@ -93,6 +93,8 @@ impl CameraProjection {
     }
 }
 
+/// A light of the model. Its color is linear light, which the emitter encodes
+/// to the sRGB color of the engine's light components.
 #[derive(Debug, Clone, Copy)]
 pub enum ModelLight {
     Directional {

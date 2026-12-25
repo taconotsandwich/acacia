@@ -51,6 +51,12 @@ fn atmosphere_role(role: AtmosphereLight) -> u32 {
     }
 }
 
+/// A light's sRGB `color` as the linear light the shaders sum, with its
+/// intensity.
+fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
+    color.to_linear().truncate().extend(intensity).to_array()
+}
+
 /// An area light facing the transform's +Z, with `half_extents.x` spanning
 /// its local +X axis and `half_extents.y` its local +Y axis, lighting
 /// nothing farther than `range` from its centre.
@@ -69,7 +75,7 @@ fn area_light(
     GpuLight3D {
         position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
-        color_intensity: [color.r, color.g, color.b, luminance],
+        color_intensity: color_intensity(color, luminance),
         spot_angles: [0.0; 4],
         shape: [axis_x.x, axis_x.y, axis_x.z, half_extents.y],
         params,
@@ -122,7 +128,7 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [0.0, 0.0, 0.0, 0.0],
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
-                color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
+                color_intensity: color_intensity(light.color(), light.intensity()),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, (light.angular_diameter() * 0.5).to_radians()],
                 params: {
@@ -152,12 +158,7 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [0.0, 0.0, 0.0, 1.0],
-                color_intensity: [
-                    light.color().r,
-                    light.color().g,
-                    light.color().b,
-                    luminous_intensity(light.intensity(), -1.0),
-                ],
+                color_intensity: color_intensity(light.color(), luminous_intensity(light.intensity(), -1.0)),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
@@ -178,12 +179,10 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [direction.x, direction.y, direction.z, 2.0],
-                color_intensity: [
-                    light.color().r,
-                    light.color().g,
-                    light.color().b,
+                color_intensity: color_intensity(
+                    light.color(),
                     luminous_intensity(light.intensity(), light.outer_angle().cos()),
-                ],
+                ),
                 spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),

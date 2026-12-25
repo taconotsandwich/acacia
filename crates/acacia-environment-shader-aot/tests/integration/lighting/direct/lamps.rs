@@ -26,14 +26,14 @@ enum Kind {
 pub(super) struct Lamp {
     pub(super) name: &'static str,
     kind: Kind,
-    color: Vec3,
+    color: Color,
     pub(super) transform: WorldTransform3D,
 }
 
 impl Lamp {
     fn rect(&self, size: Vec2) -> RectLight {
         RectLight::default()
-            .with_color(Color::new(self.color.x, self.color.y, self.color.z, 1.0))
+            .with_color(self.color)
             .unwrap()
             .with_intensity(POWER)
             .unwrap()
@@ -44,7 +44,7 @@ impl Lamp {
 
     fn disc(&self, radius: f32) -> DiscLight {
         DiscLight::default()
-            .with_color(Color::new(self.color.x, self.color.y, self.color.z, 1.0))
+            .with_color(self.color)
             .unwrap()
             .with_intensity(POWER)
             .unwrap()
@@ -74,7 +74,7 @@ impl Lamp {
     }
 
     /// The lamp as the reference sees it: a Lambertian emitter of its power
-    /// over its area.
+    /// over its area, in the linear light of its color.
     pub(super) fn emitter(&self) -> Emitter {
         let shape = match self.kind {
             Kind::Rect { size } => Shape::Rect {
@@ -89,7 +89,8 @@ impl Lamp {
             shape,
             position: self.transform.position().as_dvec3(),
             rotation: self.transform.rotation().as_dquat(),
-            radiance: self.color.as_dvec3() * f64::from(POWER) / (std::f64::consts::PI * shape.area()),
+            radiance: self.color.to_linear().truncate().as_dvec3() * f64::from(POWER)
+                / (std::f64::consts::PI * shape.area()),
         }
     }
 }
@@ -108,7 +109,7 @@ pub(super) fn lamps() -> [Lamp; 3] {
             kind: Kind::Rect {
                 size: Vec2::new(1.0, 0.5),
             },
-            color: Vec3::new(1.0, 0.8, 0.6),
+            color: Color::new(1.0, 0.8, 0.6, 1.0),
             transform: placed(
                 Vec3::new(0.3, 0.2, 1.0),
                 Quat::from_rotation_x(0.3) * Quat::from_rotation_y(PI),
@@ -117,7 +118,7 @@ pub(super) fn lamps() -> [Lamp; 3] {
         Lamp {
             name: "disc",
             kind: Kind::Disc { radius: 0.4 },
-            color: Vec3::new(0.6, 0.8, 1.0),
+            color: Color::new(0.6, 0.8, 1.0, 1.0),
             transform: placed(Vec3::new(-0.4, -0.3, 0.8), Quat::from_rotation_y(PI + 0.4)),
         },
         Lamp {
@@ -125,7 +126,7 @@ pub(super) fn lamps() -> [Lamp; 3] {
             kind: Kind::Rect {
                 size: Vec2::new(2.0, 1.0),
             },
-            color: Vec3::new(0.9, 1.0, 0.8),
+            color: Color::new(0.9, 1.0, 0.8, 1.0),
             transform: placed(Vec3::new(0.0, 0.8, 3.5), Quat::from_rotation_y(PI)),
         },
     ]
@@ -138,7 +139,7 @@ pub(super) fn turned_away() -> Lamp {
         kind: Kind::Rect {
             size: Vec2::new(1.0, 0.5),
         },
-        color: Vec3::ONE,
+        color: Color::WHITE,
         transform: placed(Vec3::new(0.0, 0.0, 1.0), Quat::IDENTITY),
     }
 }

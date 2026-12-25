@@ -130,6 +130,76 @@ fn a_2d_light_scales_the_linear_light_of_a_sprite_in_every_window() {
     }
 }
 
+/// The frame of a flat sprite under each kind of 2D light of `color`, with the
+/// share of the light that reaches the sprite at the middle of the view.
+fn middle_of_each_light(gpu: &GpuDevice, format: TextureFormat, color: Color) -> [(&'static str, f32, Vec<u8>); 3] {
+    let render_lit_by = |add_light: &dyn Fn(&mut App, acacia_ecs::Entity)| {
+        let (mut app, output) = lit_app(gpu, format);
+        let light = app.world.spawn();
+        app.world.add_component(light, WorldTransform2D::default());
+        add_light(&mut app, light);
+        render(&mut app, gpu, output)
+    };
+    let ambient = render_lit_by(&|app, light| {
+        app.world
+            .add_component(light, AmbientLight::default().with_color(color).unwrap());
+    });
+    let directional = render_lit_by(&|app, light| {
+        app.world.add_component(
+            light,
+            DirectionalLight2D::default()
+                .with_direction(Vec2::X)
+                .and_then(|light| light.with_color(color))
+                .unwrap(),
+        );
+    });
+    // Far wider than the distance of a pixel's middle from the light, which
+    // hangs one unit over the sprite and half a pixel off that middle.
+    let point = render_lit_by(&|app, light| {
+        app.world.add_component(
+            light,
+            PointLight2D::default()
+                .with_radius(1.0e4)
+                .and_then(|light| light.with_color(color))
+                .unwrap(),
+        );
+    });
+    [
+        ("ambient", 1.0, ambient),
+        ("directional", std::f32::consts::FRAC_1_SQRT_2, directional),
+        ("point", 1.0 / 1.5_f32.sqrt(), point),
+    ]
+}
+
+#[test]
+fn a_tinted_2d_light_shines_in_the_linear_light_of_its_color() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let channels = [1.0, 0.5, 0.25];
+    let color = Color::new(channels[0], channels[1], channels[2], 1.0);
+    for format in WINDOW_FORMATS {
+        for (kind, factor, pixels) in middle_of_each_light(&gpu, format, color) {
+            let [red, green, blue] = channels.map(|channel| lit_grey(factor * srgb_to_linear(channel))[0]);
+            eprintln!("{kind}: want {:?}", [red, green, blue]);
+            assert_middle(&pixels, format, [red, green, blue, 255]);
+        }
+    }
+}
+
+#[test]
+fn a_white_2d_light_shines_with_its_intensity_alone() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for format in WINDOW_FORMATS {
+        for (kind, factor, pixels) in middle_of_each_light(&gpu, format, Color::WHITE) {
+            eprintln!("{kind}: want {:?}", lit_grey(factor));
+            assert_middle(&pixels, format, lit_grey(factor));
+        }
+    }
+}
+
 /// The column of the brightest pixel in row `y` of `pixels`, from `start` on.
 fn brightest_column(pixels: &[u8], y: u32, start: u32) -> u32 {
     (start..SIZE)

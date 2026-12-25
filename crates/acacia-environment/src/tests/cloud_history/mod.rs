@@ -584,7 +584,8 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     let expected_transmittance = atmosphere
         .medium()
         .transmittance_to_top(mid_radius, gpu_clouds.lights[0].direction().y);
-    let expected_illuminance = Vec3::new(1.0, 0.9, 0.8) * 100.0 * expected_transmittance;
+    let sun_light = Color::new(1.0, 0.9, 0.8, 1.0).to_linear().truncate();
+    let expected_illuminance = sun_light * 100.0 * expected_transmittance;
     assert!(
         gpu_clouds.lights[0]
             .illuminance()

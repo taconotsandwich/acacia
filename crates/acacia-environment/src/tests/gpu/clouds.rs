@@ -11,7 +11,7 @@ use acacia_rhi::Extent3d;
 use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
 use glam::{Vec2, Vec3, Vec4};
 
-use super::sky_view::{set_output, spawn_light, sun};
+use super::sky_view::{linear, set_output, spawn_light, sun};
 use crate::cloud_noise_upload::{CloudNoiseState, upload_volume};
 use crate::{VolumetricClouds, cloud_render};
 
@@ -257,13 +257,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     set_output(&mut app, Some(camera), 1.0);
     app.world
         .set_component_enabled::<acacia_light3d::DirectionalLight3D>(primary, false);
-    let secondary = spawn_light(
-        &mut app,
-        sun(AtmosphereLight::Secondary, Vec3::splat(0.5), 10.0),
-        Vec3::Y,
-    );
+    let grey = Vec3::splat(0.5);
+    let secondary = spawn_light(&mut app, sun(AtmosphereLight::Secondary, grey, 10.0), Vec3::Y);
     let moon = transport(&mut app, gpu).unwrap();
-    assert_transport(moon, (lit.truncate() * 0.5).extend(lit.w), 0.002);
+    assert_transport(moon, (lit.truncate() * linear(grey)).extend(lit.w), 0.002);
     app.world
         .set_component_enabled::<acacia_light3d::DirectionalLight3D>(primary, true);
     let both = transport(&mut app, gpu).unwrap();

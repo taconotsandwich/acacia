@@ -273,7 +273,7 @@ fn lights_gather_in_the_renderers_units() {
         vec![
             BakeLight::Directional {
                 direction: down * Vec3::Z,
-                color: Vec3::new(1.0, 0.9, 0.8),
+                color: Color::new(1.0, 0.9, 0.8, 1.0).to_linear().truncate(),
                 illuminance: 1000.0,
                 angular_diameter: 0.5_f32.to_radians(),
             },
@@ -310,6 +310,34 @@ fn lights_gather_in_the_renderers_units() {
             },
         ]
     );
+}
+
+#[test]
+fn every_kind_of_light_bakes_the_linear_light_of_its_srgb_color() {
+    let mut app = bake_app();
+    let color = Color::new(1.0, 0.5, 0.25, 1.0);
+    macro_rules! spawn {
+        ($($light:ty),*) => {$(
+            let entity = spawn_at(&mut app, Vec3::ZERO, Quat::IDENTITY, 1.0);
+            app.world
+                .add_component(entity, <$light>::default().with_color(color).unwrap());
+        )*};
+    }
+    spawn!(DirectionalLight3D, PointLight3D, SpotLight, RectLight, DiscLight);
+    let lights = gather_lights(&app.world);
+    assert_eq!(lights.len(), 5);
+    for light in lights {
+        let (BakeLight::Directional { color, .. }
+        | BakeLight::Point { color, .. }
+        | BakeLight::Spot { color, .. }
+        | BakeLight::Rect { color, .. }
+        | BakeLight::Disc { color, .. }) = light;
+        // The linear light of sRGB 1, 0.5 and 0.25, as the renderer shades with.
+        assert!(
+            color.abs_diff_eq(Vec3::new(1.0, 0.214_041_14, 0.050_876_09), 1e-6),
+            "{light:?}"
+        );
+    }
 }
 
 #[test]

@@ -28,6 +28,7 @@ public sealed partial class PointLight3D : Component3D
         );
     }
 
+    /// <summary>Light color, encoded in sRGB; the alpha is ignored.</summary>
     public Color Color
     {
         get

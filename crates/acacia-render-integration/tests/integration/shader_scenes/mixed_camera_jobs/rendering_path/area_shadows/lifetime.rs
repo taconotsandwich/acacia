@@ -173,6 +173,8 @@ fn uploaded_lights(app: &App, gpu: &GpuDevice) -> Vec<GpuLight3D> {
         .collect()
 }
 
+/// Check the shadow slots each light's record carries. The red channel of a
+/// light's color marks its record.
 fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)]) {
     let lights = uploaded_lights(app, gpu);
     assert_eq!(lights.len(), entities.len());
@@ -186,7 +188,7 @@ fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)]) {
         let (index, record) = lights
             .iter()
             .enumerate()
-            .find(|(_, light)| light.color_intensity[0] == marker)
+            .find(|(_, light)| light.color_intensity[0] == acacia_core::color::srgb_to_linear(marker))
             .unwrap();
         if let Some(slots) = state.slots_of(entity, index as u32) {
             assert_eq!(record.spot_angles[2], slots.start as f32);
