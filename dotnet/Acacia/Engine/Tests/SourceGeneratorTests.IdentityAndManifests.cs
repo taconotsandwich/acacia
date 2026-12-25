@@ -621,6 +621,64 @@ public partial class SourceGeneratorTests
             Assert.NotNull(MessageFor(errors, script));
     }
 
+    [Fact]
+    public void BehaviourAndDataGenerators_EmitExactNarrowIntegerFieldKinds()
+    {
+        const string source = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class NarrowScript : AcaciaScript
+                {
+                    public sbyte SignedByte = -5;
+                    public short SignedShort = -300;
+                    public byte UnsignedByte = 200;
+                    public ushort UnsignedShort = 50000;
+                    public List<byte> Bytes = new();
+                }
+
+                public partial class NarrowData : AcaciaDataAsset
+                {
+                    public byte Tier;
+                }
+            }
+            """;
+
+        GeneratorDriverRunResult driverResult = RunAllGenerators(source);
+        GeneratorRunResult behaviourResult = Assert.Single(driverResult.Results, r =>
+            r.GeneratedSources.Any(s => s.HintName == "GeneratedDescriptorManifest.g.cs")
+        );
+        Assert.Empty(behaviourResult.Diagnostics);
+        Dictionary<string, JsonElement> fields = DescriptorComponents(behaviourResult)["NarrowScript"]
+            .GetProperty("fields")
+            .EnumerateArray()
+            .ToDictionary(f => f.GetProperty("name").GetString()!);
+        Assert.Equal("{\"kind\":\"i8\"}", fields["SignedByte"].GetProperty("ty").GetRawText());
+        Assert.Equal("{\"kind\":\"i16\"}", fields["SignedShort"].GetProperty("ty").GetRawText());
+        Assert.Equal("{\"kind\":\"u8\"}", fields["UnsignedByte"].GetProperty("ty").GetRawText());
+        Assert.Equal("{\"kind\":\"u16\"}", fields["UnsignedShort"].GetProperty("ty").GetRawText());
+        Assert.Equal(
+            "{\"kind\":\"array\",\"element\":{\"kind\":\"u8\"}}",
+            fields["Bytes"].GetProperty("ty").GetRawText()
+        );
+
+        GeneratorRunResult dataResult = Assert.Single(driverResult.Results, r =>
+            r.GeneratedSources.Any(s => s.HintName == "DataAssetManifest.g.cs")
+        );
+        Assert.Empty(dataResult.Diagnostics);
+        string dataSource = Assert
+            .Single(dataResult.GeneratedSources, s => s.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument dataManifest = JsonDocument.Parse(ExtractGeneratedConstString(dataSource, "Json"));
+        Assert.Equal(0, dataManifest.RootElement.GetProperty("schemaVersion").GetInt32());
+        JsonElement tierField = Assert.Single(
+            dataManifest.RootElement.GetProperty("types")[0].GetProperty("fields").EnumerateArray()
+        );
+        Assert.Equal("{\"kind\":\"u8\"}", tierField.GetProperty("type").GetRawText());
+    }
+
     private static string MessageFor(Diagnostic[] errors, string script) =>
         Assert.Single(errors, error => error.GetMessage().Contains($"'MyGame.{script}'")).GetMessage();
 

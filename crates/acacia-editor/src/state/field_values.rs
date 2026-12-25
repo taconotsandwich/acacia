@@ -49,8 +49,12 @@ pub(crate) fn parse_component_field_value(
                 "expected 'true' or 'false'",
             )),
         },
+        FieldType::I8 => parse_integer_in(i64::from(i8::MIN)..=i64::from(i8::MAX), value, component, field),
+        FieldType::I16 => parse_integer_in(i64::from(i16::MIN)..=i64::from(i16::MAX), value, component, field),
         FieldType::I32 => parse_integer_in(i64::from(i32::MIN)..=i64::from(i32::MAX), value, component, field),
         FieldType::I64 => parse_integer_in(i64::MIN..=i64::MAX, value, component, field),
+        FieldType::U8 => parse_integer_in(0..=i64::from(u8::MAX), value, component, field),
+        FieldType::U16 => parse_integer_in(0..=i64::from(u16::MAX), value, component, field),
         FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
         FieldType::U64 => {
             let parsed = value
@@ -126,6 +130,11 @@ pub(crate) fn parse_component_field_value(
     }
 }
 
+fn is_whole_number_text(trimmed: &str) -> bool {
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 /// Parse a whole number for an integer field whose type holds `range`. The
 /// stored value is an `i64` whatever the field's width, so a number outside
 /// `range` is refused when it is written rather than stored for the field.
@@ -135,17 +144,22 @@ fn parse_integer_in(
     component: &str,
     field: &str,
 ) -> Result<acacia_binary::Value, EditorStateError> {
-    let parsed = value
-        .trim()
-        .parse::<i64>()
-        .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
-    if !range.contains(&parsed) {
-        return Err(invalid_component_input(
+    let trimmed = value.trim();
+    let out_of_range = || {
+        invalid_component_input(
             component,
             field,
             value,
             format!("expected a whole number from {} to {}", range.start(), range.end()),
-        ));
+        )
+    };
+    let parsed = match trimmed.parse::<i64>() {
+        Ok(parsed) => parsed,
+        Err(_) if is_whole_number_text(trimmed) => return Err(out_of_range()),
+        Err(err) => return Err(invalid_component_input(component, field, value, err.to_string())),
+    };
+    if !range.contains(&parsed) {
+        return Err(out_of_range());
     }
     Ok(acacia_binary::Value::Integer(parsed))
 }

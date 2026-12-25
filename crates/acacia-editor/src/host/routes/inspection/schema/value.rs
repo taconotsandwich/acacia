@@ -29,9 +29,14 @@ fn property_value_from_toml(
 ) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None)
-        }
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None),
         FieldType::F32 | FieldType::F64 => {
             property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None)
         }
@@ -88,7 +93,14 @@ fn property_value_from_toml(
 fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_canonical_value(
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(
             Value::Int(
                 value
                     .as_i64()
@@ -142,9 +154,14 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
 fn property_default_value(ty: &FieldType) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(false), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            property_canonical_value(Value::Int(0), None)
-        }
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(Value::Int(0), None),
         FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(0.0), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(Vec2::ZERO), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(Vec3::ZERO), None),

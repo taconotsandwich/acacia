@@ -591,3 +591,111 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
     assert!(!refused.is_success(), "{refused:?}");
     assert_eq!(stored(&host), Some(acacia_binary::Value::Integer(-3)));
 }
+
+#[test]
+fn narrow_integer_fields_expose_distinct_type_names_and_enforce_ranges_over_host() {
+    let field = |name: &str, kind: &str| {
+        let ty: FieldType = serde_json::from_value(serde_json::json!({ "kind": kind })).expect(kind);
+        acacia_api_desc::FieldDescriptor::new(name, ty).with_display_name(name)
+    };
+    let fields = vec![
+        field("SignedByte", "i8"),
+        field("SignedShort", "i16"),
+        field("UnsignedByte", "u8"),
+        field("UnsignedShort", "u16"),
+    ];
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Narrow").unwrap(),
+        "Narrow",
+        "Narrow",
+        ComponentCategory::Core,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields = fields.clone();
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let mut mover =
+        crate::state::ScriptBehaviorEntry::managed("Game.Narrow", "Narrow", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
+    mover.descriptor.fields = fields;
+
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_script_behavior_manifest(vec![mover], None);
+    let mut node = Node::new("a", "A");
+    node.components.insert(
+        "Narrow".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    node.scripts.insert(
+        "Game.Narrow".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+
+    let inspect = host
+        .dispatch(EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument("node", "a".into()));
+    assert!(inspect.is_success(), "{inspect:?}");
+    let Some(EditorHostValue::Object(context)) = inspect.value else {
+        panic!("expected inspector context: {inspect:?}");
+    };
+    let Some(EditorHostValue::List(components)) = context.get("components") else {
+        panic!("expected components list");
+    };
+    let Some(EditorHostValue::Object(first_component)) = components.first() else {
+        panic!("expected Narrow component state");
+    };
+    let Some(EditorHostValue::List(properties)) = first_component.get("properties") else {
+        panic!("expected property list");
+    };
+    let schemas: Vec<(&str, &str)> = properties
+        .iter()
+        .map(|entry| {
+            let EditorHostValue::Object(prop) = entry else {
+                panic!("expected property state object");
+            };
+            let schema = prop.get("schema").expect("missing property schema");
+            (string_field(schema, "kind"), string_field(schema, "typeName"))
+        })
+        .collect();
+    assert_eq!(
+        schemas,
+        vec![("Int", "i8"), ("Int", "i16"), ("Int", "u8"), ("Int", "u16")]
+    );
+
+    for component in [
+        object([
+            ("stableId", "acacia.test.Narrow".into()),
+            ("displayName", "Narrow".into()),
+        ]),
+        object([
+            ("stableId", "script://GameAssembly/Game.Narrow".into()),
+            ("displayName", "Narrow".into()),
+        ]),
+    ] {
+        for (path, bad, expected_range) in [
+            ("SignedByte", 128_i64, "from -128 to 127"),
+            ("SignedShort", -32769_i64, "from -32768 to 32767"),
+            ("UnsignedByte", 256_i64, "from 0 to 255"),
+            ("UnsignedShort", 65536_i64, "from 0 to 65535"),
+        ] {
+            let refused = host.dispatch(
+                EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+                    .with_argument("node", "a".into())
+                    .with_argument("componentType", component.clone())
+                    .with_argument("path", path.into())
+                    .with_argument("value", EditorHostValue::I64(bad)),
+            );
+            assert!(!refused.is_success(), "{path}: {refused:?}");
+            let message = refused
+                .error
+                .as_ref()
+                .map(|error| error.message.as_str())
+                .unwrap_or_default();
+            assert!(message.contains(expected_range), "{path}: {message}");
+        }
+    }
+}

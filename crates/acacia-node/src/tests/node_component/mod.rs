@@ -115,7 +115,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         .push(desc::field_descriptor!("Speed", "Speed", desc::FieldType::F32,));
     component_descriptor
         .fields
-        .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+        .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
     let mask_field = {
         let mut mask_field = desc::field_descriptor!("Mask", "Layer Mask", desc::FieldType::U32);
         mask_field.attributes.push(desc::FieldAttribute::marker("Flags"));
@@ -297,6 +297,38 @@ fn narrow_integer_fields_reject_out_of_range_values() {
         error.to_string(),
         "component deserialization error: DerivedProbe: field 'SortLayer' must be between 0 and 255"
     );
+}
+
+#[test]
+fn narrow_integer_descriptor_fields_keep_their_exact_widths() {
+    for (actual, expected_ty, expected_kind) in [
+        (
+            <i8 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::I8,
+            "i8",
+        ),
+        (
+            <i16 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::I16,
+            "i16",
+        ),
+        (
+            <u8 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::U8,
+            "u8",
+        ),
+        (
+            <u16 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::U16,
+            "u16",
+        ),
+    ] {
+        assert_eq!(actual, expected_ty);
+        assert_eq!(
+            serde_json::to_value(actual).unwrap(),
+            serde_json::json!({ "kind": expected_kind })
+        );
+    }
 }
 
 struct ProbeAsset;

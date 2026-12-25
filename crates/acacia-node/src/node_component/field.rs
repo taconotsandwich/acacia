@@ -16,8 +16,7 @@ use crate::error::NodeError;
 
 /// A field type a derived component descriptor can describe and transcode.
 pub trait DescriptorField: Sized {
-    /// The schema type this field reports; `u8` and `u16` both widen to `U32`
-    /// because the authored schema has no narrow integer kinds.
+    /// The schema type this field reports.
     fn descriptor_field_type() -> FieldType;
 
     /// The value the decoder substitutes when the authored table has no entry
@@ -336,12 +335,12 @@ macro_rules! integer_field {
     };
 }
 
-integer_field!(u8, FieldType::U32, 0, u8::MAX as i64);
-integer_field!(u16, FieldType::U32, 0, u16::MAX as i64);
+integer_field!(u8, FieldType::U8, 0, u8::MAX as i64);
+integer_field!(u16, FieldType::U16, 0, u16::MAX as i64);
 integer_field!(u32, FieldType::U32, 0, u32::MAX as i64);
 integer_field!(u64, FieldType::U64, 0, i64::MAX);
-integer_field!(i8, FieldType::I32, i8::MIN as i64, i8::MAX as i64);
-integer_field!(i16, FieldType::I32, i16::MIN as i64, i16::MAX as i64);
+integer_field!(i8, FieldType::I8, i8::MIN as i64, i8::MAX as i64);
+integer_field!(i16, FieldType::I16, i16::MIN as i64, i16::MAX as i64);
 integer_field!(i32, FieldType::I32, i32::MIN as i64, i32::MAX as i64);
 integer_field!(i64, FieldType::I64, i64::MIN, i64::MAX);
 use alloc::format;

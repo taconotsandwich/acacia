@@ -62,7 +62,17 @@ impl FieldRange {
             FieldType::Array { element } => element.as_ref(),
             ty => ty,
         };
-        let whole = matches!(ty, FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64);
+        let whole = matches!(
+            ty,
+            FieldType::I8
+                | FieldType::I16
+                | FieldType::I32
+                | FieldType::I64
+                | FieldType::U8
+                | FieldType::U16
+                | FieldType::U32
+                | FieldType::U64
+        );
         let number = whole || matches!(ty, FieldType::F32 | FieldType::F64);
         let bound = |name| {
             argument(field, "Range", name)?

@@ -44,7 +44,16 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
         (FieldType::F32, Value::Float(number)) => (*number as f32).to_string(),
         (FieldType::F64, Value::Float(number)) => number.to_string(),
         (
-            FieldType::F32 | FieldType::F64 | FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64,
+            FieldType::F32
+            | FieldType::F64
+            | FieldType::I8
+            | FieldType::I16
+            | FieldType::I32
+            | FieldType::I64
+            | FieldType::U8
+            | FieldType::U16
+            | FieldType::U32
+            | FieldType::U64,
             Value::Integer(number),
         ) => number.to_string(),
         _ => String::new(),

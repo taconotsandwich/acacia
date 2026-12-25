@@ -183,11 +183,11 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         cd.fields
             .push(desc::field_descriptor!("FillA", "Fill A", desc::FieldType::F32,));
         cd.fields
-            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
         cd.fields.push(desc::field_descriptor!(
             "OrderInLayer",
             "Order In Layer",
-            desc::FieldType::I32,
+            desc::FieldType::I16,
         ));
         cd.fields
             .push(desc::field_descriptor!("Visible", "Visible", desc::FieldType::Bool,));

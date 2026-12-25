@@ -205,9 +205,9 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             desc::FieldType::AssetRef { asset_type: None },
         ));
         cd.fields
-            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
         cd.fields
-            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32,));
+            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I16,));
         cd.fields.push(desc::field_descriptor!(
             "Projection",
             "Projection",
