@@ -1,14 +1,14 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::Phase;
 use acacia_ecs::engine::WorldPlacedComponents;
+use acacia_ecs::{ExecutionPlacement, Phase};
 
 use crate::components::SocketAttachment;
-use crate::runtime_plugin::AnimationRuntimePlugin;
+use crate::runtime_plugin::{AnimationRuntimePlugin, animation_key};
 use crate::systems::{
     controller_outputs::apply_transform_animation_targets, controller_outputs::collect_animation_controller_outputs,
     evaluation::SkinnedMorphSyncCache, render_sync::sync_morph_targets_to_render,
-    render_sync::sync_skinned_mesh_renderers, root_motion::animation_transform_propagate,
-    root_motion::root_motion_clear_deactivated, socket_attachments::collect_socket_attachment_sources,
+    render_sync::sync_skinned_mesh_renderers, root_motion::root_motion_clear_deactivated,
+    root_motion::transform_propagation, socket_attachments::collect_socket_attachment_sources,
     socket_attachments::update_socket_attachments,
 };
 
@@ -44,10 +44,12 @@ impl Plugin for AnimationPlugin3D {
             "AnimationMorphTargetsToRender",
             sync_morph_targets_to_render,
         );
-        app.schedule.add_system_to_set(
+        app.schedule.upsert_boxed_system(
             Phase::PreRender,
+            animation_key(12),
             "AnimationTransformPropagate",
-            animation_transform_propagate,
+            ExecutionPlacement::AnyWorker,
+            transform_propagation(),
         );
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -56,8 +58,13 @@ impl Plugin for AnimationPlugin3D {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "SocketAttachments", update_socket_attachments);
-        app.schedule
-            .add_system_to_set(Phase::PreRender, "SocketChildTransforms", animation_transform_propagate);
+        app.schedule.upsert_boxed_system(
+            Phase::PreRender,
+            animation_key(13),
+            "SocketChildTransforms",
+            ExecutionPlacement::AnyWorker,
+            transform_propagation(),
+        );
 
         for (before, after) in [
             ("AnimationControllerOutputs", "AnimationTransformTargets"),

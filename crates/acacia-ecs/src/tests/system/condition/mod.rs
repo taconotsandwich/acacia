@@ -134,6 +134,41 @@ fn a_change_waits_while_another_condition_holds_the_system_back() {
 }
 
 #[test]
+fn a_change_told_by_either_of_two_conditions_is_enough() {
+    fn world() -> World {
+        let mut world = registered();
+        world.insert_resource(Score(0));
+        let entity = world.spawn();
+        world.add_component(entity, AT_ORIGIN);
+        world
+    }
+    let orders: [fn() -> SystemConfig; 2] = [
+        || count.run_if(resource_changed::<Score>().or(component_changed::<Position>())),
+        || count.run_if(component_changed::<Position>().or(resource_changed::<Score>())),
+    ];
+    for config in orders {
+        on_both_executors(world, config, |mut frames| {
+            assert!(frames.runs());
+            assert!(!frames.runs());
+
+            frames.world.resource_mut::<Score>().0 = 1;
+            assert!(frames.runs());
+            assert!(!frames.runs());
+
+            let entity = frames.world.spawn();
+            frames.world.add_component(entity, AT_ORIGIN);
+            assert!(frames.runs());
+            assert!(!frames.runs());
+
+            frames.world.resource_mut::<Score>().0 = 2;
+            frames.world.get_component_mut::<Position>(entity).unwrap().x = 1.0;
+            assert!(frames.runs());
+            assert!(!frames.runs(), "one run answers both");
+        });
+    }
+}
+
+#[test]
 fn a_skipped_system_sees_every_change_since_its_last_run() {
     struct Seen(Vec<f32>);
     impl Resource for Seen {}
@@ -403,6 +438,18 @@ fn a_conditional_system_declares_what_its_conditions_read() {
     assert!(access.component_reads().contains(&ComponentTypeId::of::<Position>()));
     assert!(access.resource_writes().contains(&TypeId::of::<Runs>()));
     assert!(access.component_writes().is_empty());
+
+    let mut system = count
+        .run_if(gate_is_open.or(component_changed::<Position>()))
+        .into_boxed_system();
+    system.initialize(&mut world);
+    assert!(system.access().resource_reads().contains(&TypeId::of::<Gate>()));
+    assert!(
+        system
+            .access()
+            .component_reads()
+            .contains(&ComponentTypeId::of::<Position>())
+    );
 }
 
 #[test]
@@ -441,7 +488,10 @@ fn a_condition_that_writes_is_refused() {
     fn close(mut gate: ResMut<'_, Gate>) -> bool {
         core::mem::replace(&mut gate.0, false)
     }
-    count.run_if(close).into_boxed_system().initialize(&mut World::new());
+    count
+        .run_if(gate_is_open.or(close))
+        .into_boxed_system()
+        .initialize(&mut World::new());
 }
 
 #[test]
@@ -454,7 +504,7 @@ fn asking_the_supplied_conditions_allocates_nothing() {
     let mut system = count
         .run_if(resource_exists::<Score>())
         .run_if(resource_changed::<Score>())
-        .run_if(component_changed::<Position>())
+        .run_if(component_changed::<Position>().or(component_changed::<Velocity>()))
         .into_boxed_system();
     system.initialize(&mut world);
 

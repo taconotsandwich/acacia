@@ -13,6 +13,7 @@ use crate::skeleton::BoneTransform;
 
 mod deformation_bounds;
 mod idle_changes;
+mod placement;
 
 fn make_app() -> App {
     let mut app = App::new();

@@ -32,9 +32,19 @@ pub trait Condition: Send + Sync + 'static {
 
 /// Convert something into a [`Condition`]: a function of system parameters
 /// that gives back a `bool`, or one of the conditions supplied here.
-pub trait IntoCondition<Params> {
+pub trait IntoCondition<Params>: Sized {
     type Condition: Condition;
     fn into_condition(self) -> Self::Condition;
+
+    /// Hold when this condition holds or `other` does. A change either of
+    /// them tells of is told until the system ran.
+    fn or<OtherParams>(self, other: impl IntoCondition<OtherParams>) -> impl IntoCondition<()> {
+        Either {
+            first: self.into_condition(),
+            second: other.into_condition(),
+            access: Access::new(),
+        }
+    }
 }
 
 impl<F, Params> IntoCondition<Params> for F
@@ -68,6 +78,42 @@ where
 
     fn system_ran(&mut self, cursor: ChangeCursor) {
         self.advance(cursor);
+    }
+}
+
+struct Either<First, Second> {
+    first: First,
+    second: Second,
+    access: Access,
+}
+
+impl<First: Condition, Second: Condition> IntoCondition<()> for Either<First, Second> {
+    type Condition = Self;
+
+    fn into_condition(self) -> Self {
+        self
+    }
+}
+
+impl<First: Condition, Second: Condition> Condition for Either<First, Second> {
+    fn access(&self) -> &Access {
+        &self.access
+    }
+
+    fn initialize(&mut self, world: &mut World) {
+        self.first.initialize(world);
+        self.second.initialize(world);
+        self.access.merge(self.first.access());
+        self.access.merge(self.second.access());
+    }
+
+    fn holds(&mut self, world: WorldAccess<'_>) -> bool {
+        self.first.holds(world) || self.second.holds(world)
+    }
+
+    fn system_ran(&mut self, cursor: ChangeCursor) {
+        self.first.system_ran(cursor);
+        self.second.system_ran(cursor);
     }
 }
 

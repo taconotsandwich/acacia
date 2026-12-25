@@ -303,6 +303,57 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
 }
 
 #[test]
+fn sources_are_only_kept_while_a_node_is_attached() {
+    let mut world = World::new();
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    world.insert_resource(SocketAttachmentCache::default());
+    let at_rest = BoneTransform {
+        translation: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let skeleton_entity = world.spawn();
+    world.add_component(
+        skeleton_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        skeleton_entity,
+        PoseOutput {
+            local_transforms: vec![at_rest],
+        },
+    );
+    world.add_component(skeleton_entity, WorldTransform3D::identity());
+    let mut collect = collect_socket_attachment_sources.into_system();
+    collect.initialize(&mut world);
+    let mut sources = |world: &mut World| {
+        collect.run(world);
+        let cache = world.resource::<SocketAttachmentCache>();
+        cache.sources.keys().copied().collect::<Vec<_>>()
+    };
+    assert_eq!(sources(&mut world), []);
+
+    let node = world.spawn();
+    world.add_component(
+        node,
+        SocketAttachment {
+            skeleton_entity,
+            bone_index: 0,
+            local_offset: at_rest,
+        },
+    );
+    assert_eq!(sources(&mut world), [skeleton_entity]);
+
+    world.remove_component::<SocketAttachment>(node);
+    assert_eq!(sources(&mut world), []);
+}
+
+#[test]
 fn test_update_socket_attachments_resolves_chained_socket_sources() {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");

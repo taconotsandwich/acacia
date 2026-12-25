@@ -29,12 +29,16 @@ use crate::systems::{
     cadence::AnimationEvaluationCadence, clip_evictions::count_clip_segment_evictions,
     evaluation::AnimationControllerOutputCache, evaluation::AnimationGraphSkeletonMismatchReports,
     evaluation_cache::AnimationEvaluationCache, frame_demand::AnimationFrameDemandCache,
-    frame_demand::request_animation_frames, root_motion::animation_transform_propagate, root_motion::root_motion_apply,
-    simulation::animation_evaluate,
+    frame_demand::request_animation_frames, root_motion::install_detachment_hooks, root_motion::root_motion_apply,
+    root_motion::transform_propagation, simulation::animation_evaluate,
 };
 use crate::tags::AnimationTagEvent;
 
 pub struct AnimationRuntimePlugin;
+
+/// Marks a schedule whose world has the hooks of `install_detachment_hooks`,
+/// since the plugin can be added more than once.
+struct DetachmentHooks;
 
 /// Teach `server` to load every asset kind the animation runtime reads.
 pub fn register_animation_loaders(server: &mut AssetServer) {
@@ -118,6 +122,9 @@ impl Plugin for AnimationRuntimePlugin {
 
         #[cfg(feature = "runtime-render")]
         install_view_lod(app);
+        if app.schedule.insert_marker::<DetachmentHooks>() {
+            install_detachment_hooks(&mut app.world);
+        }
         install_simulation::<false>(app, Phase::LateUpdate);
         install_simulation::<true>(app, Phase::FixedUpdate);
         #[cfg(feature = "physics")]
@@ -223,12 +230,12 @@ fn install_simulation<const FIXED: bool>(app: &mut App, phase: Phase) {
         ExecutionPlacement::AnyWorker,
         root_motion_apply::<FIXED>,
     );
-    app.schedule.upsert_system(
+    app.schedule.upsert_boxed_system(
         phase,
         animation_key(3),
         "AnimationTransformPropagate",
         ExecutionPlacement::AnyWorker,
-        animation_transform_propagate,
+        transform_propagation(),
     );
     app.schedule
         .configure_set_order(phase, "AnimEvaluate", "RootMotionApply");

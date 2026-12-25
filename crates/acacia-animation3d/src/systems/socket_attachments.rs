@@ -36,14 +36,23 @@ use super::evaluation::{
 ///
 /// Scheduled in `Phase::PreRender` after root motion. The source pass snapshots
 /// skeleton poses and current transforms, then the update pass writes socket
-/// `WorldTransform3D`s before culling and draw-list collection.
+/// `WorldTransform3D`s before culling and draw-list collection. While nothing is
+/// attached to a socket, no source is collected and none is kept.
 #[cfg(feature = "runtime-render")]
 pub(crate) fn collect_socket_attachment_sources(
+    sockets: Query<&SocketAttachment, Active>,
     transforms: Query<SocketTransformItem<'_>, Active>,
     skeletons: Query<SocketSourceItem<'_>, Active>,
     mut cache: ResMut<SocketAttachmentCache>,
     controllers: Option<Res<AnimationControllerOutputCache>>,
 ) {
+    if sockets.iter().next().is_none() {
+        if !cache.sources.is_empty() {
+            cache.sources.clear();
+        }
+        return;
+    }
+
     let mut snapshots = HashMap::new();
     for (entity, local, global, parent, socket) in transforms.iter() {
         snapshots.insert(
