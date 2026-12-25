@@ -66,7 +66,9 @@ pub(crate) fn absorb_unroutable_scripts(
     }
 }
 
-fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<String>) {
+/// Warn about scripts that wait, once for as long as the same ones do. Without
+/// a `diagnostic` nothing waits, and the next one is reported again.
+pub(crate) fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<String>) {
     let Some(diagnostic) = diagnostic else {
         world.remove_resource::<PendingScriptDiagnosticState>();
         return;

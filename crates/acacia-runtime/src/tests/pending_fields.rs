@@ -256,17 +256,15 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
     let report = attach_pending_managed_scripts_report(&mut world);
     assert_eq!(report.attempted, 1);
     assert_eq!(report.attached, 0);
-    assert_eq!(report.failed, 1);
-    assert_eq!(
-        report.missing_scripts, 1,
-        "the empty registry confirms that the omitted script has no factory"
-    );
+    assert_eq!(report.failed, 0);
+    assert_eq!(report.failed_details, Vec::<String>::new());
     assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
     assert_eq!(
-        report.failed_details,
+        report.waiting,
         vec![format!(
             "Game.Scripts.Spawned on entity {entity_bits:#x}: no registered managed script factory"
-        )]
+        )],
+        "the empty registry confirms that the omitted script has no factory"
     );
     assert!(
         world
@@ -291,7 +289,8 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     assert_eq!(report.attached, 0);
     assert_eq!(report.failed, 1);
     assert_eq!(
-        report.missing_scripts, 0,
+        report.waiting,
+        Vec::<String>::new(),
         "an absent scripting runtime is an integrity failure, not a missing script"
     );
     assert_eq!(

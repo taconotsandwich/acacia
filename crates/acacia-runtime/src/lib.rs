@@ -402,24 +402,11 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
     ))]
     {
         let report = pending_scripts::attach_pending_managed_scripts_report(world);
-        if report.failed > 0 {
-            let details = if report.failed_details.is_empty() {
-                report.attempted_names.join(", ")
-            } else {
-                report.failed_details.join("; ")
-            };
-            let detail = format!(
-                "failed to attach {}/{} authored managed scripts: {details}",
-                report.failed, report.attempted
-            );
-            // Only a batch whose every failure was a script the managed host
-            // has no factory for is recoverable; one integrity failure among
-            // them makes the whole pass fatal.
-            return Err(if report.failed == report.missing_scripts {
-                PendingScriptRoutingError::Unroutable(detail)
-            } else {
-                PendingScriptRoutingError::Fatal(detail)
-            });
+        if let Some(failure) = report.failure() {
+            return Err(PendingScriptRoutingError::Fatal(failure));
+        }
+        if let Some(waiting) = report.waiting_diagnostic() {
+            return Err(PendingScriptRoutingError::Unroutable(waiting));
         }
     }
 

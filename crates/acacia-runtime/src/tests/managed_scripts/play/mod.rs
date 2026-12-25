@@ -13,6 +13,7 @@ mod refused_teardown;
 mod reload;
 mod session;
 mod shutdown;
+mod waiting_scripts;
 
 fn immediate_dispatch_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     callback(world);

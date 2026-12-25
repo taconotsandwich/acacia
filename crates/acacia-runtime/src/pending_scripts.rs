@@ -20,13 +20,43 @@ pub(crate) struct ManagedScriptAttachReport {
     pub(crate) failed: usize,
     pub(crate) attempted_names: Vec<String>,
     pub(crate) failed_details: Vec<String>,
-    /// How many of `failed` are authored scripts absent from the committed
-    /// managed type registry. An omitted response record alone is not enough:
-    /// a registered script can also disappear after construction or bind
-    /// failure, and that is an integrity failure. Counting only the
-    /// registry-confirmed missing-factory bucket keeps every new or ambiguous
-    /// failure path fatal by default.
-    pub(crate) missing_scripts: usize,
+    /// The authored scripts absent from the committed managed type registry,
+    /// one entry each. They have not failed: they stay pending until a reload
+    /// brings their type. An omitted response record alone is not enough: a
+    /// registered script can also disappear after construction or bind
+    /// failure, and that is an integrity failure. Only a script the registry
+    /// confirms as missing waits, so every new or ambiguous failure path
+    /// counts as `failed`.
+    pub(crate) waiting: Vec<String>,
+}
+
+impl ManagedScriptAttachReport {
+    /// What failed to attach, if anything did.
+    pub(crate) fn failure(&self) -> Option<String> {
+        if self.failed == 0 {
+            return None;
+        }
+        let details = if self.failed_details.is_empty() {
+            self.attempted_names.join(", ")
+        } else {
+            self.failed_details.join("; ")
+        };
+        Some(format!(
+            "failed to attach {}/{} authored managed scripts: {details}",
+            self.failed, self.attempted
+        ))
+    }
+
+    /// Which scripts wait for their type, if any do.
+    pub(crate) fn waiting_diagnostic(&self) -> Option<String> {
+        (!self.waiting.is_empty()).then(|| {
+            format!(
+                "{} authored managed script(s) wait for their type: {}",
+                self.waiting.len(),
+                self.waiting.join("; ")
+            )
+        })
+    }
 }
 
 /// Instantiate and attach managed scripts authored in node data, consuming the
@@ -87,7 +117,7 @@ pub(crate) fn attach_pending_managed_scripts_report(world: &mut acacia_ecs::Worl
         failed: ordering_failure_count + requirement_failures.len(),
         attempted_names,
         failed_details,
-        missing_scripts: 0,
+        waiting: Vec::new(),
     };
 
     if entries.is_empty() {
@@ -140,18 +170,18 @@ pub(crate) fn attach_pending_managed_scripts_report(world: &mut acacia_ecs::Worl
     let scope_result = scope_result.expect("script dispatch scope omitted attachment operation");
     report.attached = scope_result.attached;
     report.failed += scope_result.failed;
-    if report.failed == 0 {
-        tracing::info!(
-            "attached {}/{} managed scripts from node data",
-            report.attached,
-            report.attempted
-        );
-    } else {
+    if report.failed > 0 {
         tracing::warn!(
             "attached {}/{} managed scripts from node data ({} failed)",
             report.attached,
             report.attempted,
             report.failed
+        );
+    } else if report.attached > 0 {
+        tracing::info!(
+            "attached {}/{} managed scripts from node data",
+            report.attached,
+            report.attempted
         );
     }
     report

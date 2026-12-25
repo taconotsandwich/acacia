@@ -161,7 +161,7 @@ fn pending_names(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec<
 }
 
 #[test]
-fn only_registry_confirmed_missing_factory_is_recoverable() {
+fn a_script_the_registry_confirms_as_missing_waits() {
     let _serial = TEST_LOCK.lock().unwrap();
     ENTER_MODE.store(ENTER_OMIT_ALL, Ordering::Release);
     let mut world = test_world(&[]);
@@ -170,11 +170,16 @@ fn only_registry_confirmed_missing_factory_is_recoverable() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
-    assert_eq!(report.missing_scripts, 1);
-    assert_eq!(report.failed_details.len(), 1);
-    assert!(report.failed_details[0].contains("no registered managed script factory"));
+    assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 0));
+    assert_eq!(report.failed_details, Vec::<String>::new());
+    assert_eq!(report.waiting.len(), 1);
+    assert!(report.waiting[0].contains("no registered managed script factory"));
     assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING]);
+
+    match crate::route_pending_scripts(&mut world) {
+        Err(crate::PendingScriptRoutingError::Unroutable(detail)) => assert!(detail.contains(TYPE_MISSING), "{detail}"),
+        _ => panic!("a script that waits warns and stops nothing"),
+    }
 }
 
 #[test]
@@ -188,7 +193,7 @@ fn registered_script_omission_is_fatal_to_boot_policy() {
     let report = attach_pending_managed_scripts_report(&mut world);
 
     assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
-    assert_eq!(report.missing_scripts, 0);
+    assert_eq!(report.waiting, Vec::<String>::new());
     assert!(report.failed_details[0].contains("registered managed script omitted its play-enter response record"));
     assert_eq!(pending_names(&world, entity), vec![TYPE_A]);
 
@@ -214,8 +219,8 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
-    assert_eq!(report.missing_scripts, 1);
+    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 0));
+    assert_eq!(report.waiting.len(), 1);
     assert!(world.resource::<ManagedScriptStore>().contains(
         entity,
         ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
@@ -245,9 +250,9 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
-    assert_eq!(report.missing_scripts, 1);
-    assert!(report.failed_details[0].contains("no registered managed script factory"));
+    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 0));
+    assert_eq!(report.waiting.len(), 1);
+    assert!(report.waiting[0].contains("no registered managed script factory"));
     assert!(world.resource::<ManagedScriptStore>().contains(
         entity,
         ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
@@ -275,7 +280,7 @@ fn registered_partial_response_rolls_back_then_pending_fields_retry() {
     let first = attach_pending_managed_scripts_report(&mut world);
 
     assert_eq!((first.attempted, first.attached, first.failed), (2, 0, 2));
-    assert_eq!(first.missing_scripts, 0);
+    assert_eq!(first.waiting, Vec::<String>::new());
     assert!(
         first
             .failed_details
@@ -312,14 +317,10 @@ fn mixed_missing_and_registered_omission_rejects_the_whole_batch() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!((report.attempted, report.attached, report.failed), (3, 0, 3));
-    assert_eq!(report.missing_scripts, 1);
-    assert!(
-        report
-            .failed_details
-            .iter()
-            .any(|detail| detail.contains("no registered managed script factory"))
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (3, 0, 2));
+    assert_eq!(report.failed_details.len(), 2);
+    assert_eq!(report.waiting.len(), 1);
+    assert!(report.waiting[0].contains("no registered managed script factory"));
     assert!(
         report
             .failed_details

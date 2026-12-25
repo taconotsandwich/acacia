@@ -176,7 +176,7 @@ fn attach_managed_play_response(
             diagnostic = %fatal_details,
             "managed play enter omitted a registered script response"
         );
-        report.failed += entries.len();
+        report.failed += returned.len();
         for (_, request, _, _, _) in &returned {
             report.failed_details.push(format!(
                 "{} on entity {:#x}: managed play-enter batch rejected after integrity failure: {fatal_details}",
@@ -184,26 +184,23 @@ fn attach_managed_play_response(
             ));
         }
         for (request, omission) in omissions {
+            let detail = pending_script_omission_detail(&request, &omission);
             if matches!(omission, PendingScriptOmission::MissingFactory) {
-                report.missing_scripts += 1;
+                report.waiting.push(detail);
+            } else {
+                report.failed += 1;
+                report.failed_details.push(detail);
             }
-            report
-                .failed_details
-                .push(pending_script_omission_detail(&request, &omission));
         }
         return ManagedScriptAttachScopeResult::default();
     }
 
-    // Only registry-confirmed missing factories are recoverable. Their fields
-    // stay pending for a later registration/reload and the player may continue.
+    // Only registry-confirmed missing factories are left. Their fields stay
+    // pending for a later registration/reload and the player may continue.
     let mut result = ManagedScriptAttachScopeResult::default();
     for (request, omission) in omissions {
         debug_assert_eq!(omission, PendingScriptOmission::MissingFactory);
-        result.failed += 1;
-        report.missing_scripts += 1;
-        report
-            .failed_details
-            .push(pending_script_omission_detail(&request, &omission));
+        report.waiting.push(pending_script_omission_detail(&request, &omission));
     }
     if returned.is_empty() {
         return result;

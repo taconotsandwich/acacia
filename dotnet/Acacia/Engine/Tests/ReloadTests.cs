@@ -305,20 +305,30 @@ public class ReloadTests
     }
 
     [Fact]
-    public void Deserialize_Rejects_Missing_Keys_Before_Applying_Fields()
+    public void Deserialize_Leaves_A_Script_Without_A_Record_As_It_Was_Attached()
     {
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
         var first = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
         var second = Bind(new ManualScript { Speed = 88f }, SecondEntityBits);
 
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
-            ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f)))
-        );
+        ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f)));
 
-        Assert.Contains("missing from", error.Message, StringComparison.Ordinal);
-        Assert.Equal(99f, first.Speed);
+        Assert.Equal(1f, first.Speed);
         Assert.Equal(88f, second.Speed);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Passes_Over_The_Record_Of_A_Script_That_Waits()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var first = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
+
+        ScriptSerializer.DeserializeAll(Snapshot((SecondEntityBits, 2f), (FirstEntityBits, 1f)));
+
+        Assert.Equal(1f, first.Speed);
         ScriptSerializer.ClearGeneratedBindings();
     }
 
