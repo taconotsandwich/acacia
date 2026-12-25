@@ -23,7 +23,7 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `effect`, `value`, `parameters` | The `ParticleEffect` document: sections, varying values (`ParticleValue`, `ParticleColor`), named parameters, `ParticleParameterOverrides` and the `ParticleParameters`/`ParticleParametersMut` views; `src/effect/schema.rs` reads and writes documents |
 | `validate` | `validate_effect` and `validate_effect_for`; `src/validate/capability.rs` holds `CAPABILITIES` and `ValidationTarget` |
-| `loader` | `ParticleEffectLoader`: decodes the importer's binary value, resolves dependencies, refuses an effect with errors |
+| `loader` | `ParticleEffectLoader` and `VfxMeshDependencies`: decode the importer's binary value, resolve texture, sub-emitter and (when `VfxMeshSource` is present) render and shape mesh dependencies, refuse an effect with errors |
 | `compiled` | `CompiledEffect`, what both backends run: curve tables (`lut`), ops in authored order (`ops`), shapes, values, buffer layout; `CompiledEffectCache` |
 | `emitter` | `define_particle_system!`, `define_particle_system_handle!` (an enum borrowing either backend's component, forwarding what both share), `ParticleSystemComponent`, `EmitterCore`, the playback state machine, controls, particle access; `src/emitter/system.rs` holds every component method once |
 | `buffer`, `space`, `random`, `kill`, `budget`, `lod` | SoA `ParticleBuffer<V>` over `ParticleVec` (its `Rotation` and `Spin` per dimension); `SimVec` (how particles and emitters turn, and shapes, per dimension); counter-based random; swap-remove death; `VfxBudget` and `CullingConfig`; `LodConfig` spawn scaling |
@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, CPU-simulated particle packing/upload (`cpu`), the draw sort (`particle_sort.wgsl` writes the keys, `acacia-render`'s `KeyedSort` orders them), depth collision, alive-count readback, `read_gpu_pool` |
 | `render` | `AcaciaVfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, shared `draw_gpu.wgsl` pipelines and draw order |
 | `geometry`, `mesh_source` | Mesh vertex layout (`VfxGeometryVertex`); mesh surface sampling and its GPU triangle layout |
-| `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |
+| `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin`, `build_particle_plugin` (enables `VfxMeshDependencies` when `VfxMeshSource` is installed) and the system sets |
 | `shader_registry` | `SHADER_VARIANT_SETS` for the offline shader compiler; built with `shader-authoring` or in tests |
 | `authoring`, `ui` | `<acacia-vfx>` authoring data and its mounted UI extension |
 | `src/script.rs` | Explicit opt-in script API re-exports |

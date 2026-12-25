@@ -20,10 +20,61 @@
 //! - each `sub_emitters` child effect — a `ParticleEffect` depending on other
 //!   `ParticleEffect`s.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 
 use crate::effect::{ParticleEffect, decode_effect};
+
+/// Per-world switch shared with [`VfxPlugin`](crate::VfxPlugin)'s registered
+/// particle-effect loader so a dimension that installs
+/// [`VfxMeshSource`](crate::mesh_source::VfxMeshSource) enables render and
+/// shape mesh dependency registration regardless of plugin registration order.
+pub(crate) struct VfxMeshDependencies(Arc<AtomicBool>);
+
+impl acacia_core::Resource for VfxMeshDependencies {}
+
+impl VfxMeshDependencies {
+    pub(crate) fn new() -> Self {
+        Self(Arc::new(AtomicBool::new(false)))
+    }
+
+    pub(crate) fn enable(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn loader(&self) -> WorldParticleEffectLoader {
+        WorldParticleEffectLoader {
+            mesh_dependencies: Arc::clone(&self.0),
+        }
+    }
+}
+
+pub(crate) struct WorldParticleEffectLoader {
+    mesh_dependencies: Arc<AtomicBool>,
+}
+
+impl AssetLoader for WorldParticleEffectLoader {
+    type Asset = ParticleEffect;
+
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
+        let effect = ParticleEffectLoader.load(bytes, ctx)?;
+        if self.mesh_dependencies.load(Ordering::Acquire) {
+            for mesh in [Some(effect.render.mesh), effect.shape.mesh()].into_iter().flatten() {
+                if !mesh.is_nil() {
+                    ctx.add_dependency(mesh.id());
+                }
+            }
+        }
+        Ok(effect)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        ParticleEffectLoader.extensions()
+    }
+}
 
 /// Loads `.acaciadata` files with header `type = "acacia.vfx.particleeffect"`
 /// into [`ParticleEffect`].

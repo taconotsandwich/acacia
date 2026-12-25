@@ -5,7 +5,6 @@
 mod components;
 mod culling;
 mod events;
-mod loader;
 mod mesh;
 mod plugin;
 #[cfg(feature = "physics-3d")]
