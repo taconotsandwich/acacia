@@ -27,6 +27,19 @@ required-features = [
     "acacia-cloth",
 ]
 
+[[bench]]
+name = "gpu_particle_costs"
+path = "benches/gpu_particle_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles2d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
 [[example]]
 name = "game_frame"
 path = "examples/game_frame.rs"
@@ -277,6 +290,7 @@ wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-profiler = { path = "../acacia-profiler" }
 criterion.workspace = true
 
 [lints]

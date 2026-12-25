@@ -341,6 +341,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-net benchmark `replication_sparse` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-particles2d",
+        target: "vfx_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-particles2d benchmark `vfx_frame` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-particles3d",
         target: "particle_draw_prep",
         target_kind: "bench",
@@ -415,6 +425,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
             "because the benchmark registry owns its whole-frame CPU and GPU time measurements; Cargo test ",
             "does not execute this example main and its measurement output has no qualifying libtest ",
             "identity ledger.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "gpu_particle_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `gpu_particle_costs` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

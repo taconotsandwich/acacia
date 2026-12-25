@@ -86,7 +86,8 @@ Package: `acacia-particles2d`. Zone: runtime.
   cameras and viewports; `acacia-gpu` and `acacia-rhi` for render-texture
   sizes; `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-ecs`,
   `acacia-app`, `acacia-core`. `serde` serves the derives inside
-  `define_particle_system!`.
+  `define_particle_system!`. The benchmark uses `acacia-benchmark-support`
+  and `criterion`.
 - `physics-2d` adds `acacia-physics2d`.
 - `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia-particles2d-ffi`, `acacia` (re-exports the root),
@@ -113,6 +114,12 @@ Package: `acacia-particles2d`. Zone: runtime.
   the crate's dev-dependency on itself turns on `native-scripts`.
 - `tests/integration/api_surface.rs` pins every root item and the
   emitter control signatures at compile time.
+- `benches/vfx_frame.rs` (`vfx-frame` in `benchmarks.toml`) counts the
+  instructions of whole frames through `ParticlePlugin2D`: one large and
+  many small emitters, noise, trails, sub-emitters, effects that start and
+  end, and effects that are finished or out of view. It stands for 3D CPU
+  emitters too, which run the same `acacia-vfx` code. It fails when a frame
+  started a thread, so its counts never depend on the number of cores.
 - Steps: `breadth.acacia-particles2d`. GPU parity runs in
   `acacia-vfx-shader-aot` (`gpu.particle-parity-2d`), and the
   storage-buffer contract runs in `acacia-render-integration`

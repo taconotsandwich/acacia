@@ -41,11 +41,17 @@ serde = { workspace = true }
 # turns `native-scripts` on for test builds.
 acacia-particles2d = { path = ".", features = ["native-scripts"] }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+criterion.workspace = true
 uuid = { workspace = true }
+
+[[bench]]
+name = "vfx_frame"
+harness = false
 
 [lints]
 workspace = true
