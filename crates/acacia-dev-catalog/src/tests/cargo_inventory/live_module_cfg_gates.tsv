@@ -6,6 +6,14 @@ acacia-audio-ffi	integration	audio_parameters	+convolution
 acacia-audio-ffi	integration	convolution	+convolution
 acacia-audio-session-editor	integration	play	+runtime
 acacia-audio-session-editor	integration	tween_preview	+tweening
+acacia-behavior-animation	integration	catalog	all(+animation2d,+animation3d,+graph-authoring)
+acacia-behavior-animation	integration	parameter	+animation3d
+acacia-behavior-animation	integration	playback	+animation2d
+acacia-behavior-animation	integration	pose	+animation3d
+acacia-behavior-animation	integration	pose_scene	+animation3d
+acacia-behavior-animation	integration	sprite	+animation2d
+acacia-behavior-animation	integration	sprite_clip	+animation2d
+acacia-behavior-animation	integration	sprite_scene	+animation2d
 acacia-bindgen	integration	cli	+ui
 acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	android_export	+build

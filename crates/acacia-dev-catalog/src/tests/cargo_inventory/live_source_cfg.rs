@@ -30,6 +30,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-audio-ffi:audio_processors:none",
             "acacia-audio-ffi:managed-audio:none",
             "acacia-audio-ffi:managed_audio_processors:none",
+            "acacia-behavior-animation:integration:any(+animation2d,+animation3d)",
             "acacia-behavior-ffi:script_lifecycle:none",
             "acacia-cli:backend_conformance:none",
             "acacia-cli:net_impairment:none",

@@ -237,6 +237,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
     assert_eq!(
         identities,
         [
+            "acacia-behavior-animation:integration-test:test:integration:source=any(+animation2d,+animation3d)",
             "acacia-editor-app:library:lib:acacia_editor_app:source=+editor-package-acacia-editor",
             "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",

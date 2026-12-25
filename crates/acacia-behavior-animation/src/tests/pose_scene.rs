@@ -1,6 +1,8 @@
 //! The pose side of the scene: clips, montages and a graph built from their
 //! descriptors, and the `Animator3D` the tasks drive.
 
+#![allow(dead_code, reason = "the unit tests and the integration tests each use a part of it")]
+
 use acacia_animation3d::clip::LoopMode;
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::descriptor::{
@@ -20,6 +22,7 @@ use glam::{Mat4, Quat, Vec3};
 
 use super::assets;
 use super::fixture::{FRAME, Scene};
+use super::tasks::CHANNEL;
 
 impl Scene {
     /// What `entity`'s pose animator reads of `handle`.
@@ -142,8 +145,7 @@ pub(super) const SLOT: &str = "Upper";
 pub(super) const STATE_TAG: &str = "shooting";
 /// How long the `Shot` and `Land` clips play.
 pub(super) const CLIP_SECONDS: f32 = 2.0 * FRAME;
-/// The rig's playback channel, and the states after `Idle`, by index.
-pub(super) const CHANNEL: u32 = 10;
+/// The states of the rig's playback channel after `Idle`, by index.
 pub(super) const SHOT: u32 = 1;
 pub(super) const LAND: u32 = 2;
 
@@ -217,4 +219,19 @@ impl PoseRig {
         scene.step(FRAME);
         rig
     }
+}
+
+/// A scene with the rig on a new entity.
+pub(super) fn rigged() -> (Scene, PoseRig) {
+    let mut scene = Scene::new();
+    let entity = scene.spawn();
+    let rig = PoseRig::new(&mut scene, entity);
+    (scene, rig)
+}
+
+/// The one playback a task owns on `entity`'s animator.
+pub(super) fn owned(scene: &Scene, entity: Entity) -> PlaybackHandle {
+    let owned = scene.pose_owned(entity);
+    assert_eq!(owned.len(), 1, "one task playback runs");
+    owned[0].handle
 }
