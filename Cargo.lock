@@ -4641,11 +4641,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-app",
+ "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-cloth",
  "acacia-core",
  "acacia-ecs",
+ "acacia-engine-identity",
  "acacia-environment",
  "acacia-environment-shader-aot",
  "acacia-gizmos",
@@ -4702,7 +4704,9 @@ dependencies = [
  "pollster 1.0.1",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
+ "uuid",
  "wgpu",
 ]
 

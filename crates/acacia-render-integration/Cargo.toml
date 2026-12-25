@@ -14,6 +14,12 @@ name = "integration"
 path = "tests/integration/main.rs"
 
 [[bench]]
+name = "asset_loading"
+path = "benches/asset_loading.rs"
+harness = false
+required-features = ["game-frame"]
+
+[[bench]]
 name = "render_pass_costs"
 path = "benches/render_pass_costs.rs"
 harness = false
@@ -55,7 +61,7 @@ gpu-timings = [
     "acacia-render/profiler-gpu",
 ]
 # A player of 2D and 3D games, animated ones among them, with its profiler, for
-# `examples/game_frame.rs`: the runtime capabilities a project's build turns on
+# `examples/game_frame.rs` and `benches/asset_loading.rs`: the runtime capabilities a project's build turns on
 # by default, less those only a window or input uses. The Linux display
 # backends stay, since winit does not compile without one.
 game-frame = [
@@ -269,8 +275,14 @@ toml = { workspace = true, features = ["parse", "display"] }
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-engine-identity = { path = "../acacia-engine-identity" }
+acacia-loader = { path = "../acacia-loader", features = ["authoring", "lz4"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 criterion.workspace = true
+tempfile.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true
