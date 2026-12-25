@@ -10,8 +10,8 @@ here need judgment: each one is legal Rust that breaks something the engine
 relies on. Code in the repo still breaks some of them, so don't take existing
 code as the pattern to copy.
 
-Each check says what to look for, then the fix. The N numbers point to the
-Acacia antipattern audit, which holds the evidence and the places found.
+Each check says what to look for, then the fix. The N numbers name the kinds
+of problem a check covers, so that a finding can cite one.
 
 When you review, list each finding as `N<n> <file>:<line>: <what>: <fix>`.
 Fix only what your brief covers and put the rest in your report. A fix that
@@ -48,9 +48,9 @@ decision to report under `AGENTS.md`.
    `unsafe fn` with a `# Safety` section.
 8. **Handles (N8, N10).** Look for a static `Mutex` map registry, or a raw
    `Box` or `Arc` pointer handed to C# as a handle. Fix: the generational
-   `acacia_ffi_abi::HandleTable` (`SyncHandleTable` in acacia-scripting-core),
-   so a stale or double release returns an error. Plugin function pointers
-   live no longer than their library handle.
+   `acacia_ffi_abi::HandleTable`, or `acacia_ffi_abi::SyncHandleTable` when
+   threads share the table, so a stale or double release returns an error.
+   Plugin function pointers live no longer than their library handle.
 9. **Signature drift (N9).** The ABI contract test compares names only. When
    you add or change an export, compare every parameter and the return type
    with the C# side yourself.
