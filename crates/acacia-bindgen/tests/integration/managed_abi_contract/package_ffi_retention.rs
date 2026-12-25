@@ -12,12 +12,55 @@ use std::path::{Path, PathBuf};
 
 /// The macro a domain crate declares its export table with.
 const DOMAIN_TABLE_MACRO: &str = "domain_ffi_exports!";
+const RETAIN_CALL: &str = "retain_domain_ffi_exports();";
 
-pub(super) fn parse_package_ffi_unmodeled_exports(
-    root: &Path,
-    modeled: &BTreeMap<String, usize>,
-    exports: &mut BTreeMap<String, Vec<usize>>,
-) -> Result<(), String> {
+/// Registered package FFI crates whose non-test sources declare a
+/// `domain_ffi_exports!` table without calling `retain_domain_ffi_exports();`.
+pub(super) fn unretained_domain_ffi_export_crates(root: &Path) -> Result<Vec<String>, String> {
+    let mut unretained = Vec::new();
+    for (crate_ident, _) in registered_package_ffi_crates(root)? {
+        let crate_name = crate_ident.replace('_', "-");
+        let src_dir = root.join("crates").join(&crate_name).join("src");
+        let mut declares_table = false;
+        let mut calls_retain = false;
+        for file in non_test_rust_sources(&src_dir)? {
+            let source =
+                fs::read_to_string(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+            let code = code_only(&source).map_err(|error| format!("{}: {error}", file.display()))?;
+            declares_table |= code.contains(DOMAIN_TABLE_MACRO);
+            calls_retain |= code.contains(RETAIN_CALL);
+        }
+        if declares_table && !calls_retain {
+            unretained.push(crate_name);
+        }
+    }
+    unretained.sort();
+    unretained.dedup();
+    Ok(unretained)
+}
+
+fn non_test_rust_sources(src_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    let mut pending = vec![src_dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(&dir).map_err(|error| format!("cannot read {}: {error}", dir.display()))? {
+            let entry = entry.map_err(|error| format!("cannot read entry in {}: {error}", dir.display()))?;
+            let path = entry.path();
+            let name = entry.file_name();
+            if path.is_dir() {
+                if name != "tests" {
+                    pending.push(path);
+                }
+            } else if name != "tests.rs" && path.extension().is_some_and(|ext| ext == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn registered_package_ffi_crates(root: &Path) -> Result<Vec<(String, usize)>, String> {
     let package_ffi_path = root.join("crates/acacia-runtime/src/package_ffi.rs");
     let source = fs::read_to_string(&package_ffi_path).map_err(|error| {
         format!(
@@ -28,6 +71,7 @@ pub(super) fn parse_package_ffi_unmodeled_exports(
     let code = code_only(&source)?;
     let bytes = code.as_bytes();
     let needle = b"::register";
+    let mut crates = Vec::new();
     let mut cursor = 0_usize;
     while let Some(offset) = find_bytes(&bytes[cursor..], needle) {
         let pos = cursor + offset;
@@ -57,8 +101,18 @@ pub(super) fn parse_package_ffi_unmodeled_exports(
         if !crate_ident.starts_with("acacia_") || !crate_ident.ends_with("_ffi") {
             continue;
         }
-        let line = line_number(bytes, start);
-        for symbol in package_crate_domain_exports(root, crate_ident)? {
+        crates.push((crate_ident.to_owned(), line_number(bytes, start)));
+    }
+    Ok(crates)
+}
+
+pub(super) fn parse_package_ffi_unmodeled_exports(
+    root: &Path,
+    modeled: &BTreeMap<String, usize>,
+    exports: &mut BTreeMap<String, Vec<usize>>,
+) -> Result<(), String> {
+    for (crate_ident, line) in registered_package_ffi_crates(root)? {
+        for symbol in package_crate_domain_exports(root, &crate_ident)? {
             if !modeled.contains_key(&symbol) {
                 exports.entry(symbol).or_default().push(line);
             }

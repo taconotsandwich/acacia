@@ -70,5 +70,5 @@ Package: `acacia-physics2d`. Zone: runtime.
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`; `crates/acacia-bindgen/src/api_sources.rs`
   lists `api/` as the `physics2d` source.
-- `register` installs the component probe;
+- `register` installs the component probe and retains the export table;
   `crates/acacia-runtime/src/package_ffi.rs` calls it.

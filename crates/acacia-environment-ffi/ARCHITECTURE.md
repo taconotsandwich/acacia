@@ -56,5 +56,5 @@ Package: `acacia-environment3d`. Zone: runtime.
 ## Entry points
 
 - The C exports, kept linked through `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe;
+- `register` installs the component probe and retains the export table;
   `crates/acacia-runtime/src/package_ffi.rs` calls it.
