@@ -1,7 +1,6 @@
-//! The example effects in `tests/fixtures/effects` are part of the frozen
-//! content surface: each must decode as a current document and validate
-//! cleanly on the targets its `# targets:` line names, and fail on the ones
-//! its `# rejects:` line names.
+//! Every example effect in `tests/fixtures/effects` must decode as a
+//! current document, validate cleanly on the targets its `# targets:`
+//! line names, and fail on the ones its `# rejects:` line names.
 
 use std::path::Path;
 

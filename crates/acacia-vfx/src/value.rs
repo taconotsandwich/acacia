@@ -131,7 +131,7 @@ fn is_uniform(mode: &RandomMode) -> bool {
 ///
 /// Every number an effect authors that could reasonably vary (a lifetime, a
 /// spawn rate, a gravity vector, a size over lifetime) is a [`ParticleValue`],
-/// and every color is a [`ParticleColor`]. This is the shape Unity's
+/// and every color is a [`ParticleColor`](crate::ParticleColor). This is the shape Unity's
 /// `MinMaxCurve`/`MinMaxGradient`, Godot's `*_min`/`*_max` + curve pairs and
 /// Niagara's distributions converge on: a constant, a random range, a curve, a
 /// random blend between two curves, or a value taken from a named

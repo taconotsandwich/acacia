@@ -45,10 +45,10 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
 
     /// Project a [`Vec3`] down to this dimension.
     ///
-    /// This is the bridge used by the serializable [`crate::effect::ModifierDesc`]
-    /// (which always stores vector-valued fields as `Vec3`) to build a runtime
-    /// [`crate::modifier::Modifier<V>`] for either dimension. For `Vec3` this is
-    /// the identity; for `Vec2` it keeps the `xy` components and drops `z`.
+    /// This is the bridge used when evaluating [`crate::ModifierDesc`] and
+    /// shape vectors (which store vector-valued fields as `Vec3`) in either
+    /// dimension. For `Vec3` this is the identity; for `Vec2` it keeps the
+    /// `xy` components and drops `z`.
     fn from_vec3(value: Vec3) -> Self;
 
     /// Widen this vector back to a [`Vec3`].

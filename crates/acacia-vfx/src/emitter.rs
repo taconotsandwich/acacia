@@ -69,7 +69,7 @@ pub enum ParticleSystemState {
 /// Which simulation backend a particle system runs on.
 ///
 /// The component type decides it (`CpuParticleSystem3D::BACKEND` and
-/// the like), so the same [`ParticleEffect`] asset can drive either path;
+/// the like), so the same [`ParticleEffect`](crate::ParticleEffect) asset can drive either path;
 /// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
 /// one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
