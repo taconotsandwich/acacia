@@ -3,5 +3,5 @@
 
 mod api_snapshot;
 mod api_surface;
+mod capabilities;
 mod example_effects;
-mod spec;
