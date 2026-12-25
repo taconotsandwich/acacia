@@ -7,15 +7,34 @@ use acacia_ui_paint::{
 
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render, render_configured};
 
+fn nine_slice_frame_rgba() -> Vec<u8> {
+    (0..36)
+        .flat_map(|i| {
+            let (x, y) = (i % 6, i / 6);
+            if x == 0 || x == 5 || y == 0 || y == 5 {
+                [255, 0, 0, 255]
+            } else if x == 1 || x == 4 || y == 1 || y == 4 {
+                [0, 255, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        })
+        .collect()
+}
+
 fn resolve_white(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
-    let data = match context.key() {
-        "white.png" => vec![255; 4],
-        "half.png" => [[255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 0], [0, 0, 0, 0]]
-            .concat()
-            .repeat(2),
+    let (width, height, data) = match context.key() {
+        "white.png" => (1, 1, vec![255; 4]),
+        "half.png" => (
+            4,
+            2,
+            [[255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 0], [0, 0, 0, 0]]
+                .concat()
+                .repeat(2),
+        ),
+        "nine_slice_frame.png" => (6, 6, nine_slice_frame_rgba()),
         _ => return None,
     };
-    let (width, height) = if context.key() == "white.png" { (1, 1) } else { (4, 2) };
     assert!(context.upload_texture(&acacia_image::engine::texture_new(
         width,
         height,
@@ -288,4 +307,72 @@ fn css_mask_origin_clip_size_position_repeat_and_transform_pixels() {
         "<div id=\"host\"><div id=\"overflower\"></div></div>",
     );
     assert_pixel(&unclipped_px, [10, 32], [255, 0, 0, 255], 1);
+}
+
+#[test]
+fn fractional_nine_slice_border_image_snaps_onto_whole_device_pixels() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let one_x = render_authored_with_white(
+        &gpu,
+        "#image { display: none; } \
+         #linear { position: absolute; left: 8.6px; top: 12.6px; width: 20px; height: 16px; \
+                   border-image: url(nine_slice_frame.png) 2 fill / 2px stretch; } \
+         #pixel { position: absolute; left: 8.5px; top: 36.5px; width: 20px; height: 16px; \
+                  border-image: url(nine_slice_frame.png) 2 fill / 4px stretch; \
+                  image-rendering: pixelated; }",
+        "<div id=\"linear\"></div><div id=\"pixel\"></div>",
+    );
+    assert_pixel(&one_x, [8, 20], [0, 0, 0, 255], 1);
+    assert_pixel(&one_x, [9, 20], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [10, 20], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [18, 20], [0, 0, 255, 255], 1);
+    assert_pixel(&one_x, [27, 20], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [28, 20], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [29, 20], [0, 0, 0, 255], 1);
+
+    assert_pixel(&one_x, [8, 44], [0, 0, 0, 255], 1);
+    assert_pixel(&one_x, [9, 44], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [10, 44], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [11, 44], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [12, 44], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [18, 44], [0, 0, 255, 255], 1);
+    assert_pixel(&one_x, [25, 44], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [26, 44], [0, 255, 0, 255], 1);
+    assert_pixel(&one_x, [27, 44], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [28, 44], [255, 0, 0, 255], 1);
+    assert_pixel(&one_x, [29, 44], [0, 0, 0, 255], 1);
+
+    let mut two_x_world = gallery::authored(
+        "#image { display: none; } \
+         #hidpi { position: absolute; left: 4.3px; top: 6.3px; width: 10px; height: 8px; \
+                  border-image: url(nine_slice_frame.png) 2 fill / 1px stretch; }",
+        "<div id=\"hidpi\"></div>",
+        false,
+        SIZE / 2,
+    );
+    let list = two_x_world.remove_resource::<UIDrawList>().unwrap();
+    let mut entries = two_x_world.remove_resource::<UIOverlayDrawList>().unwrap();
+    entries.entries[0].layout_size = [(SIZE / 2) as f32; 2];
+    let two_x = render_configured(&gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+        world.insert_resource(acacia_window::WindowState {
+            width: SIZE,
+            height: SIZE,
+            scale_factor: 2.0,
+            ..Default::default()
+        });
+        world.insert_resource(entries);
+        world.insert_resource(acacia_loader::AssetServer::new());
+        let mut resolvers = UIImageResolvers::new();
+        resolvers.register(resolve_white);
+        world.insert_resource(resolvers);
+    });
+    assert_pixel(&two_x, [8, 20], [0, 0, 0, 255], 1);
+    assert_pixel(&two_x, [9, 20], [255, 0, 0, 255], 1);
+    assert_pixel(&two_x, [10, 20], [0, 255, 0, 255], 1);
+    assert_pixel(&two_x, [18, 20], [0, 0, 255, 255], 1);
+    assert_pixel(&two_x, [27, 20], [0, 255, 0, 255], 1);
+    assert_pixel(&two_x, [28, 20], [255, 0, 0, 255], 1);
+    assert_pixel(&two_x, [29, 20], [0, 0, 0, 255], 1);
 }
