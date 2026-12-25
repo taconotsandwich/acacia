@@ -7,8 +7,8 @@ use acacia_import::ImporterMetadata;
 use super::reference_field_commands::SerializedReferenceFieldValue;
 use super::tool::{ToolId, ToolSet};
 use super::{
-    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection, Node, Revised,
-    ScriptBehaviorEntry, TimelinePanelView,
+    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection,
+    InstanceBaselines, Node, Revised, ScriptBehaviorEntry, TimelinePanelView,
 };
 use crate::launcher::RecentProjectEntry;
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
@@ -77,10 +77,9 @@ pub struct EditorPanelSnapshot {
     pub can_redo: bool,
     pub undo_label: String,
     pub redo_label: String,
-    /// Per-expanded-node node_asset baseline component tables, keyed by expanded node
-    /// id. Lets consumers compute per-property override status. Empty for nodes
-    /// that are not node_asset-instance members.
-    pub instance_baselines: HashMap<String, acacia_binary::Table>,
+    /// What the nodes of node instances have in their source, which gives a
+    /// property its override status.
+    pub(crate) instance_baselines: InstanceBaselines,
     /// The selected node's inspector rows grouped into collapsible sections.
     pub inspector_sections: Vec<InspectorSection>,
     /// The fold keys of the Inspector's collapsed sections and `Group`

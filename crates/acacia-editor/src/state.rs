@@ -186,6 +186,7 @@ use inspector_rows::editor_kind_for_script_value;
 pub(crate) use multi_inspector::MIXED_FIELD_VALUE;
 pub(crate) use node_hierarchy_commands::ReparentPlacement;
 use node_instances::ExpansionMeta;
+pub(crate) use node_instances::InstanceBaselines;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;
 pub use reference_field_commands::{
@@ -219,7 +220,7 @@ pub struct EditorState {
     /// instances are present.
     expanded_nodes: Revised<Vec<Node>>,
     /// Per-expanded-node override provenance, keyed by expanded node id.
-    expansion: HashMap<String, ExpansionMeta>,
+    expansion: Revised<HashMap<String, ExpansionMeta>>,
     /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
     node_asset_sources: HashMap<String, NodeFile>,
     saved_nodes: Revised<Vec<Node>>,
@@ -301,7 +302,7 @@ impl Default for EditorState {
             world_document: None,
             nodes: Revised::default(),
             expanded_nodes: Revised::default(),
-            expansion: HashMap::new(),
+            expansion: Revised::default(),
             node_asset_sources: HashMap::new(),
             saved_nodes: Revised::default(),
             assets: Revised::default(),

@@ -13,7 +13,7 @@ use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 
 use super::failed_loads::FailedLoadQueue;
 use super::script_field_defaults::rename_former_script_layer_keys;
-use super::{EditorStateError, Node, ScriptBehaviorEntry};
+use super::{EditorStateError, Node, Revised, ScriptBehaviorEntry};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -52,6 +52,35 @@ pub(super) struct ExpansionMeta {
     /// Why the authored instance root remains as an unexpanded stub. Successful
     /// expanded members have no failure reason.
     pub(super) unexpanded_reason: Option<String>,
+}
+
+/// The components each node of a node instance has in its source, which tell
+/// an overridden property from an inherited one.
+///
+/// It shares the state's expansion, so a snapshot of a world with many
+/// instances copies none of it.
+#[derive(Clone, Debug)]
+pub(crate) struct InstanceBaselines(Revised<HashMap<String, ExpansionMeta>>);
+
+impl InstanceBaselines {
+    pub(super) fn new(expansion: &Revised<HashMap<String, ExpansionMeta>>) -> Self {
+        Self(expansion.clone())
+    }
+
+    /// The source components of an expanded node, `None` for a node that
+    /// belongs to no instance.
+    pub(crate) fn get(&self, node_id: &str) -> Option<&acacia_binary::Table> {
+        self.0.get(node_id).map(|meta| &meta.source_baseline_components)
+    }
+}
+
+/// Only the components count: an expansion that differs in anything else
+/// gives the same baselines.
+impl PartialEq for InstanceBaselines {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.revision() == other.0.revision()
+            || self.0.len() == other.0.len() && self.0.keys().all(|id| self.get(id) == other.get(id))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -4,7 +4,7 @@ use super::diagnostics::{component_descriptor_matches_name, editor_diagnostics_f
 use super::inspector::{InspectorSection, SectionKind, group_fields_into_sections};
 use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
 use super::value_format::{format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless};
-use super::{EditorState, Node, NodeDimension, SelectionState, transform_section_title};
+use super::{EditorState, InstanceBaselines, Node, NodeDimension, SelectionState, transform_section_title};
 
 impl EditorState {
     pub(crate) fn inspector_target_id(&self) -> String {
@@ -157,11 +157,7 @@ impl EditorState {
             dirty_state,
             can_save_world: self.world_document.is_some(),
             can_undo: self.history.can_undo(),
-            instance_baselines: self
-                .expansion
-                .iter()
-                .map(|(id, meta)| (id.clone(), meta.source_baseline_components.clone()))
-                .collect(),
+            instance_baselines: InstanceBaselines::new(&self.expansion),
             inspector_sections,
             collapsed_sections: self.collapsed_sections.clone(),
             selected_is_node_instance: self.expansion.contains_key(&inspector_target.node_id),
