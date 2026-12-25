@@ -13,7 +13,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, Component, Resource};
+use acacia_ecs::{Active, Component, Resource, Without};
 use glam::Vec2;
 
 use crate::camera_selection::active_camera_2d_with_transform;
@@ -28,6 +28,7 @@ pub struct ParallaxOffset(pub Vec2);
 #[derive(Default)]
 pub(crate) struct ParallaxOffsetScratch {
     targets: Vec<(Entity, Vec2)>,
+    stale: Vec<Entity>,
 }
 
 impl Resource for ParallaxOffsetScratch {}
@@ -36,16 +37,35 @@ impl Resource for ParallaxOffsetScratch {}
 /// `ParallaxOffset` of every `ParallaxLayer` entity whose offset it changes.
 ///
 /// Active-camera selection uses highest priority, then lowest entity index.
-/// With no Camera2D entity in the world the system early-returns without
-/// touching components.
+/// With no Camera2D entity in the world the system removes offsets from
+/// entities whose `ParallaxLayer` was removed or disabled and otherwise leaves
+/// components untouched.
 pub fn parallax_offset_system(world: &mut World) {
     let Some((_, _, camera_transform)) = active_camera_2d_with_transform(world) else {
+        remove_stale_parallax_offsets(world);
         return;
     };
     prepare_parallax(world, camera_transform.position());
 }
 
+pub(crate) fn remove_stale_parallax_offsets(world: &mut World) {
+    let mut stale = world
+        .get_resource_mut::<ParallaxOffsetScratch>()
+        .map_or_else(Vec::new, |mut scratch| std::mem::take(&mut scratch.stale));
+    stale.clear();
+    world.query_each::<(Entity, &ParallaxOffset), Active, Without<ParallaxLayer>>(|(entity, _)| {
+        stale.push(entity);
+    });
+    for entity in stale.drain(..) {
+        world.remove_component::<ParallaxOffset>(entity);
+    }
+    if let Some(mut scratch) = world.get_resource_mut::<ParallaxOffsetScratch>() {
+        scratch.stale = stale;
+    }
+}
+
 pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
+    remove_stale_parallax_offsets(world);
     let mut targets = world
         .get_resource_mut::<ParallaxOffsetScratch>()
         .map_or_else(Vec::new, |mut scratch| std::mem::take(&mut scratch.targets));

@@ -190,6 +190,7 @@ fn parallax_reuses_registered_target_scratch() {
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.insert_resource(ParallaxOffsetScratch {
         targets: Vec::with_capacity(16),
+        ..Default::default()
     });
     let original_capacity = world
         .get_resource::<ParallaxOffsetScratch>()
@@ -269,4 +270,208 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
         world.get_component::<WorldTransform2D>(sprite).unwrap().position(),
         Vec2::ZERO
     );
+}
+
+fn setup_parallax_render_world() -> (
+    World,
+    Entity,
+    Entity,
+    crate::gpu_table::SpriteGpuTable,
+    crate::atlas_index::SpriteAtlasIndex,
+    crate::atlas_index::SpriteNormalIndex,
+) {
+    use acacia_core::{AssetId, Rect};
+    use acacia_ecs::RenderLayers;
+    use acacia_gpu::GpuTextureId;
+    use acacia_loader::Handle;
+
+    use crate::camera2d::{PixelsPerUnit, ScreenSize};
+    use crate::renderer::SpriteRenderer;
+    use crate::sort::{IsometricSort, YSort};
+    use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.register_component::<YSort>("YSort");
+    world.register_component::<IsometricSort>("IsometricSort");
+    world.insert_resource(ScreenSize::new(1000, 1000));
+    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(ParallaxOffsetScratch::default());
+
+    let atlas = Handle::<TextureAtlas>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas,
+        TextureAtlas {
+            gpu_texture: GpuTextureId::from_parts(1, 1),
+            width: 64,
+            height: 64,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            ..Default::default()
+        },
+    );
+    let sprite_asset = Handle::<Sprite>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&sprite_asset);
+    acacia_loader::engine::handle_set_loaded(
+        &sprite_asset,
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
+            Vec2::ZERO,
+            1.0,
+        ),
+    );
+
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, make_global(Vec2::new(100.0, 200.0)));
+
+    let entity = world.spawn();
+    world.add_component(entity, SpriteRenderer::new(sprite_asset));
+    world.add_component(entity, make_global(Vec2::new(10.0, 20.0)));
+    world.add_component(
+        entity,
+        ParallaxLayer {
+            scroll_factor: Vec2::splat(0.5),
+        },
+    );
+
+    let mut table = crate::gpu_table::SpriteGpuTable::new();
+    let mut atlases = crate::atlas_index::SpriteAtlasIndex::new();
+    let mut normals = crate::atlas_index::SpriteNormalIndex::new();
+
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    table.clear_dirty_slots();
+
+    (world, camera, entity, table, atlases, normals)
+}
+
+#[test]
+fn removing_parallax_layer_clears_offset_in_collect_and_gpu_table_and_stays_quiet_when_still() {
+    let (mut world, _camera, entity, mut table, mut atlases, mut normals) = setup_parallax_render_world();
+    let mut reader = ChangeReader::from_start();
+    let _ = offsets_written(&world, &mut reader);
+
+    assert_eq!(
+        world.get_component::<ParallaxOffset>(entity).unwrap().0,
+        Vec2::new(50.0, 100.0)
+    );
+    let collected = crate::collect_sprites(&world);
+    assert_eq!(
+        [
+            collected.sprites[0].instance.affine2_row0[2],
+            collected.sprites[0].instance.affine2_row1[2]
+        ],
+        [60.0, 120.0]
+    );
+    assert_eq!([table.records()[0].r0[2], table.records()[0].r1[2]], [60.0, 120.0]);
+
+    // Still camera while active writes nothing.
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+    assert_eq!(offsets_written(&world, &mut reader), 0);
+    assert_eq!(table.dirty_slot_count(), 0);
+
+    // Removing ParallaxLayer removes ParallaxOffset and restores unshifted sprite positions.
+    world.remove_component::<ParallaxLayer>(entity);
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+
+    let collected_after = crate::collect_sprites(&world);
+    assert_eq!(
+        [
+            collected_after.sprites[0].instance.affine2_row0[2],
+            collected_after.sprites[0].instance.affine2_row1[2]
+        ],
+        [10.0, 20.0],
+        "collect_sprites_for_view must draw at unshifted transform after ParallaxLayer removal"
+    );
+    assert_eq!(
+        [table.records()[0].r0[2], table.records()[0].r1[2]],
+        [10.0, 20.0],
+        "SpriteGpuTable must update slot to unshifted transform after ParallaxOffset removal"
+    );
+    assert!(
+        world.get_component::<ParallaxOffset>(entity).is_none(),
+        "removing ParallaxLayer must remove ParallaxOffset"
+    );
+    assert_eq!(table.dirty_slot_count(), 1);
+    table.clear_dirty_slots();
+    let _ = offsets_written(&world, &mut reader);
+
+    // Still camera after removal writes nothing.
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+    assert_eq!(offsets_written(&world, &mut reader), 0);
+    assert_eq!(table.dirty_slot_count(), 0);
+}
+
+#[test]
+fn disabling_parallax_layer_clears_offset_in_collect_and_gpu_table_and_restores_on_reenable() {
+    let (mut world, camera, entity, mut table, mut atlases, mut normals) = setup_parallax_render_world();
+
+    assert!(world.set_component_enabled::<ParallaxLayer>(entity, false));
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+
+    let collected_disabled = crate::collect_sprites(&world);
+    assert_eq!(
+        [
+            collected_disabled.sprites[0].instance.affine2_row0[2],
+            collected_disabled.sprites[0].instance.affine2_row1[2]
+        ],
+        [10.0, 20.0],
+        "collect_sprites_for_view must draw at unshifted transform while ParallaxLayer is disabled"
+    );
+    assert_eq!(
+        [table.records()[0].r0[2], table.records()[0].r1[2]],
+        [10.0, 20.0],
+        "SpriteGpuTable must update slot to unshifted transform while ParallaxLayer is disabled"
+    );
+    assert!(
+        world.get_component::<ParallaxOffset>(entity).is_none(),
+        "disabling ParallaxLayer must remove ParallaxOffset"
+    );
+    assert_eq!(table.dirty_slot_count(), 1);
+    table.clear_dirty_slots();
+
+    let mut reader = ChangeReader::from_start();
+    let _ = offsets_written(&world, &mut reader);
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+    assert_eq!(offsets_written(&world, &mut reader), 0);
+    assert_eq!(table.dirty_slot_count(), 0);
+
+    // Re-enabling ParallaxLayer restores the offset across both paths.
+    assert!(world.set_component_enabled::<ParallaxLayer>(entity, true));
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+    assert_eq!(
+        world.get_component::<ParallaxOffset>(entity).unwrap().0,
+        Vec2::new(50.0, 100.0)
+    );
+    let collected_reenabled = crate::collect_sprites(&world);
+    assert_eq!(
+        [
+            collected_reenabled.sprites[0].instance.affine2_row0[2],
+            collected_reenabled.sprites[0].instance.affine2_row1[2]
+        ],
+        [60.0, 120.0]
+    );
+    assert_eq!([table.records()[0].r0[2], table.records()[0].r1[2]], [60.0, 120.0]);
+    table.clear_dirty_slots();
+
+    // Removing ParallaxLayer when no Camera2D remains still clears stale ParallaxOffset.
+    world.despawn(camera);
+    world.remove_component::<ParallaxLayer>(entity);
+    parallax_offset_system(&mut world);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
+    assert!(world.get_component::<ParallaxOffset>(entity).is_none());
+    assert_eq!([table.records()[0].r0[2], table.records()[0].r1[2]], [10.0, 20.0]);
 }
