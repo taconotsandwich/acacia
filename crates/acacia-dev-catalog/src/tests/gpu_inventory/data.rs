@@ -5,6 +5,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-post-shader-aot/tests/integration/output_sizing.rs",
     "crates/acacia-rendering-shader-aot/tests/integration/graph_volumes.rs",
     "crates/acacia-rendering-shader-aot/tests/integration/compute_storage.rs",
+    "crates/acacia-rendering-shader-aot/tests/integration/compute_storage/bridge.rs",
     "crates/acacia-post-shader-aot/tests/integration/capture_outputs.rs",
     "crates/acacia-post-shader-aot/tests/integration/capture_outputs/post_filters.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/volumetric_fog.rs",
@@ -327,6 +328,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-post-shader-aot/tests/integration/output_sizing.rs", &["gpu.output-sizing"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/graph_volumes.rs", &["gpu.graph-volumes"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/compute_storage.rs", &["gpu.compute-storage-textures"]),
+    (
+        "crates/acacia-rendering-shader-aot/tests/integration/compute_storage/bridge.rs",
+        &["gpu.compute-storage-textures"],
+    ),
     ("crates/acacia-post-shader-aot/tests/integration/capture_outputs.rs", &["gpu.capture-outputs"]),
     ("crates/acacia-post-shader-aot/tests/integration/capture_outputs/post_filters.rs", &["gpu.capture-outputs"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/kept_passes.rs", &["gpu.kept-passes"]),

@@ -131,7 +131,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.runtime-asset-types` (the `asset_types.rs` pin as a server), `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
-  `fast.runtime-plugin-dylib-scripts`.
+  `fast.runtime-plugin-dylib-scripts`, `gpu.compute-storage-textures` (`compute_bridge.rs`, from `acacia-rendering-shader-aot`).
 - Builds and lints: `fast.{,editor-}runtime-plugin-embedded-host`,
   `net.headless-native-sdk`, `isolation.runtime-{featureless,render3d}-build`,
   `isolation.runtime-wasm-{featureless,window,<package>}-check`,

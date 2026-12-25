@@ -39,6 +39,7 @@ acacia-ecs = { path = "../acacia-ecs", features = ["dimension-2d"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-render = { path = "../acacia-render", features = ["immediate", "dimension-2d"] }
 acacia-rhi = { path = "../acacia-rhi" }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-compute"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
 bytemuck.workspace = true
