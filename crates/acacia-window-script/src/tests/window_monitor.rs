@@ -18,16 +18,14 @@ fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
 }
 
 fn monitor(name: &str, position: Option<[i32; 2]>, video_modes: Vec<VideoMode>) -> MonitorInfo {
-    MonitorInfo {
-        name: name.to_string(),
-        position,
-        width: 1920,
-        height: 1080,
-        scale_factor: 1.0,
-        refresh_rate_millihertz: Some(60_000),
-        is_primary: name == "DP-1",
-        video_modes,
-    }
+    let mut monitor = MonitorInfo::default();
+    monitor.name = name.to_string();
+    monitor.position = position;
+    [monitor.width, monitor.height] = [1920, 1080];
+    monitor.refresh_rate_millihertz = Some(60_000);
+    monitor.is_primary = name == "DP-1";
+    monitor.video_modes = video_modes;
+    monitor
 }
 
 /// The monitors as a backend reported them.

@@ -1,4 +1,4 @@
-use acacia_window::{MonitorInfo, VideoMode};
+use acacia_window::VideoMode;
 
 use crate::event_loop::monitors::{MonitorPlatform, ReportedMonitor, list_monitors, unique_names};
 
@@ -35,18 +35,17 @@ fn names(reported: &[Option<&str>]) -> Vec<String> {
 fn a_monitor_is_listed_as_the_platform_reports_it() {
     let listed = list_monitors(vec![reported(Some("DP-1"))], DESKTOP);
 
+    assert_eq!(listed.len(), 1);
+    let monitor = &listed[0];
+    assert_eq!(monitor.name, "DP-1");
+    assert_eq!(monitor.position, Some([1920, -120]));
+    assert_eq!((monitor.width, monitor.height), (2560, 1440));
+    assert_eq!(monitor.scale_factor, 1.5);
+    assert_eq!(monitor.refresh_rate_millihertz, Some(143_998));
+    assert!(monitor.is_primary);
     assert_eq!(
-        listed,
-        [MonitorInfo {
-            name: "DP-1".to_string(),
-            position: Some([1920, -120]),
-            width: 2560,
-            height: 1440,
-            scale_factor: 1.5,
-            refresh_rate_millihertz: Some(143_998),
-            is_primary: true,
-            video_modes: vec![mode(1920, 1080, 60_000), mode(2560, 1440, 143_998)],
-        }]
+        monitor.video_modes,
+        [mode(1920, 1080, 60_000), mode(2560, 1440, 143_998)]
     );
 }
 

@@ -11,16 +11,11 @@ fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
 }
 
 fn monitor(refresh_rate_millihertz: Option<u32>, video_modes: Vec<VideoMode>) -> MonitorInfo {
-    MonitorInfo {
-        name: "DP-1".to_string(),
-        position: Some([0, 0]),
-        width: 2560,
-        height: 1440,
-        scale_factor: 1.0,
-        refresh_rate_millihertz,
-        is_primary: true,
-        video_modes,
-    }
+    let mut monitor = MonitorInfo::default();
+    [monitor.width, monitor.height] = [2560, 1440];
+    monitor.refresh_rate_millihertz = refresh_rate_millihertz;
+    monitor.video_modes = video_modes;
+    monitor
 }
 
 #[test]

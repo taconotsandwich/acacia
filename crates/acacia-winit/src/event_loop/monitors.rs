@@ -79,16 +79,15 @@ pub(super) fn list_monitors(reported: Vec<ReportedMonitor>, platform: MonitorPla
             };
             video_modes.sort_unstable();
             video_modes.dedup();
-            MonitorInfo {
-                name,
-                position: platform.positions.then_some(monitor.position),
-                width: monitor.size[0],
-                height: monitor.size[1],
-                scale_factor: monitor.scale_factor,
-                refresh_rate_millihertz: monitor.refresh_rate_millihertz,
-                is_primary: monitor.is_primary,
-                video_modes,
-            }
+            let mut info = MonitorInfo::default();
+            info.name = name;
+            info.position = platform.positions.then_some(monitor.position);
+            [info.width, info.height] = monitor.size;
+            info.scale_factor = monitor.scale_factor;
+            info.refresh_rate_millihertz = monitor.refresh_rate_millihertz;
+            info.is_primary = monitor.is_primary;
+            info.video_modes = video_modes;
+            info
         })
         .collect()
 }

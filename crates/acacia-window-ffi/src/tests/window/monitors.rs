@@ -11,43 +11,32 @@ fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
     }
 }
 
+fn monitor(name: &str, [width, height]: [u32; 2], scale_factor: f64) -> MonitorInfo {
+    let mut monitor = MonitorInfo::default();
+    monitor.name = name.to_string();
+    monitor.width = width;
+    monitor.height = height;
+    monitor.scale_factor = scale_factor;
+    monitor
+}
+
 fn desk() -> Vec<MonitorInfo> {
-    vec![
-        MonitorInfo {
-            name: "DP-1".to_string(),
-            position: Some([0, 0]),
-            width: 2560,
-            height: 1440,
-            scale_factor: 1.5,
-            refresh_rate_millihertz: Some(143_856),
-            is_primary: true,
-            video_modes: vec![mode(1920, 1080, 60_000), mode(2560, 1440, 143_856)],
-        },
-        MonitorInfo {
-            name: "HDMI-A-1".to_string(),
-            position: Some([-1920, 120]),
-            width: 1920,
-            height: 1080,
-            scale_factor: 1.0,
-            refresh_rate_millihertz: None,
-            is_primary: false,
-            video_modes: vec![mode(1920, 1080, 60_000)],
-        },
-    ]
+    let mut wide = monitor("DP-1", [2560, 1440], 1.5);
+    wide.position = Some([0, 0]);
+    wide.refresh_rate_millihertz = Some(143_856);
+    wide.is_primary = true;
+    wide.video_modes = vec![mode(1920, 1080, 60_000), mode(2560, 1440, 143_856)];
+    let mut second = monitor("HDMI-A-1", [1920, 1080], 1.0);
+    second.position = Some([-1920, 120]);
+    second.video_modes = vec![mode(1920, 1080, 60_000)];
+    vec![wide, second]
 }
 
 /// A platform that keeps its monitors to itself, as Wayland does.
 fn compositor_owned() -> Vec<MonitorInfo> {
-    vec![MonitorInfo {
-        name: "DP-1".to_string(),
-        position: None,
-        width: 2560,
-        height: 1440,
-        scale_factor: 2.0,
-        refresh_rate_millihertz: Some(60_000),
-        is_primary: false,
-        video_modes: Vec::new(),
-    }]
+    let mut panel = monitor("DP-1", [2560, 1440], 2.0);
+    panel.refresh_rate_millihertz = Some(60_000);
+    vec![panel]
 }
 
 const BLANK: FfiMonitorInfo = FfiMonitorInfo {

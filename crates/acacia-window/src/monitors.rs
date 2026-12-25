@@ -24,7 +24,12 @@ pub struct VideoMode {
 }
 
 /// One monitor as the platform reports it.
+///
+/// `#[non_exhaustive]`, because a platform says more of a monitor than is read
+/// here, such as its high dynamic range and its work area. A window backend
+/// starts from [`MonitorInfo::default`] and fills in what its platform says.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct MonitorInfo {
     /// The platform's name for the monitor, made unique in the list. It is
     /// what a game saves to find the monitor again.
@@ -48,6 +53,22 @@ pub struct MonitorInfo {
     /// first. Empty where the platform has no exclusive fullscreen: Wayland,
     /// the web and the mobile platforms.
     pub video_modes: Vec<VideoMode>,
+}
+
+impl Default for MonitorInfo {
+    /// A monitor the platform says nothing of: unnamed, empty and unscaled.
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            position: None,
+            width: 0,
+            height: 0,
+            scale_factor: 1.0,
+            refresh_rate_millihertz: None,
+            is_primary: false,
+            video_modes: Vec::new(),
+        }
+    }
 }
 
 /// The monitors the platform reports, in its order.
@@ -98,14 +119,17 @@ impl Event for MonitorsChangedEvent {}
 /// scripts, in Rust through [`MonitorsChangedEvent`] and in C# through the
 /// engine event queue. Returns whether the list changed.
 pub fn report_monitors(world: &mut World, list: Vec<MonitorInfo>) -> bool {
+    if world
+        .get_resource::<Monitors>()
+        .is_some_and(|monitors| monitors.generation > 0 && monitors.list == list)
+    {
+        return false;
+    }
     if world.get_resource::<Monitors>().is_none() {
         world.insert_resource(Monitors::default());
     }
     let generation = {
         let monitors = world.resource_mut::<Monitors>();
-        if monitors.generation > 0 && monitors.list == list {
-            return false;
-        }
         monitors.list = list;
         monitors.generation += 1;
         monitors.generation

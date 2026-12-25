@@ -28,6 +28,19 @@ fn changes(world: &World) -> Vec<MonitorsChangedEvent> {
 }
 
 #[test]
+fn a_monitor_nothing_is_said_of_is_unscaled_and_lists_no_modes() {
+    let monitor = MonitorInfo::default();
+
+    assert_eq!(monitor.name, "");
+    assert_eq!(monitor.position, None);
+    assert_eq!((monitor.width, monitor.height), (0, 0));
+    assert_eq!(monitor.scale_factor, 1.0);
+    assert_eq!(monitor.refresh_rate_millihertz, None);
+    assert!(!monitor.is_primary);
+    assert!(monitor.video_modes.is_empty());
+}
+
+#[test]
 fn nothing_is_listed_before_a_backend_reports() {
     let monitors = Monitors::default();
 
