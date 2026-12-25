@@ -3,7 +3,9 @@ use acacia_asset::{
     ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
     ImporterSettingsSchema,
 };
-use acacia_editor::project::{create_project_into_state, get_project_asset_by_path, import_project_asset};
+use acacia_editor::project::{
+    create_project_into_state, get_project_asset_by_path, import_project_asset, load_asset_registry,
+};
 
 use super::*;
 

@@ -1,10 +1,7 @@
 use crate::project::UIAuthoringError;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_editor::project::asset_document::sources::{AssetSourceDescription, AssetSourceRewrite};
-use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, load_asset_registry, normalize_asset_stem,
-    open_project_dir_from_state,
-};
+use acacia_editor::project::{AssetFilesystemOperation, create_unimported_project_asset, normalize_asset_stem};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
@@ -22,18 +19,9 @@ pub fn create_ui_document_asset(
     state: &mut EditorState,
     name: &str,
 ) -> Result<String, UIAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/ui/{stem}.html");
-    let document_path = project_dir.join(&relative_path);
-    if document_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(document_path.display().to_string()).into());
-    }
-    if let Some(parent) = document_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&document_path, DEFAULT_UI_DOCUMENT)?;
-    state.set_assets(load_asset_registry(service, &project_dir)?);
+    create_unimported_project_asset(service, state, &relative_path, DEFAULT_UI_DOCUMENT.as_bytes())?;
     state.report_info(format!("Created UI document {stem}."), "assets");
     Ok(relative_path)
 }

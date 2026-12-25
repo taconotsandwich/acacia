@@ -15,9 +15,9 @@ use super::paths::{
     resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, load_project_world_file,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, EditorProjectError, ProjectImportOptions,
+    asset_entries_after_edit, begin_journaled_asset_write, committed_generation, import_project_file,
+    load_project_world_file,
 };
 
 pub(crate) fn resolve_tilemap3d_data_path(state: &EditorState, stem: &str) -> Result<String, EditorProjectError> {
@@ -200,10 +200,8 @@ pub fn write_project_asset_bytes_journaled(
         }
     };
 
-    let transaction_id = state.record_asset_filesystem_edit(
-        label,
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    let transaction_id = state.record_asset_filesystem_edit(label, assets);
     state.report_info(format!("{label}."), "assets");
 
     let operation = AssetFilesystemOperation {

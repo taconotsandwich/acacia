@@ -1,11 +1,6 @@
-#[test]
-fn edit_node_asset_node_field_journaled_rewrites_node_file() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let node_id = Uuid::from_u128(0x2222);
-    let node_file = NodeFile {
+/// A node asset named `Card` with one node, `node_id`.
+fn node_asset_fixture(node_id: Uuid) -> NodeFile {
+    NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0x1111),
             name: "Card".to_string(),
@@ -26,7 +21,17 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
             instance: None,
             overrides: None,
         }],
-    };
+    }
+}
+
+#[test]
+fn edit_node_asset_node_field_journaled_rewrites_node_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let node_id = Uuid::from_u128(0x2222);
+    let node_file = node_asset_fixture(node_id);
     let (_, path) = write_node_asset(&service, &mut state, "card", &node_file).unwrap();
     let asset_id = state
         .snapshot()
@@ -70,28 +75,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let node_id = Uuid::from_u128(0x2222);
-    let node_file = NodeFile {
-        header: NodeHeader {
-            id: Uuid::from_u128(0x1111),
-            name: "Card".to_string(),
-            format_version: acacia_node::NODE_FILE_FORMAT,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![NodeData {
-            id: node_id,
-            name: "Card".into(),
-            order: 0,
-            parent: None,
-            dimension: Some("general".into()),
-            transform_3d: None,
-            transform_2d: None,
-            components: acacia_binary::Table::new(),
-            scripts: acacia_binary::Table::new(),
-            refs: Default::default(),
-            instance: None,
-            overrides: None,
-        }],
-    };
+    let node_file = node_asset_fixture(node_id);
     let relative_path = "assets/node-assets/card.acacia";
     let node_path = project_dir.join(relative_path);
     std::fs::create_dir_all(node_path.parent().unwrap()).unwrap();

@@ -1,7 +1,7 @@
 use acacia_animation3d::clip::ANIMATION_CLIP_SCHEMA;
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, load_asset_registry,
-    normalize_asset_stem, open_project_dir_from_state,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, create_unimported_project_asset,
+    normalize_asset_stem,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -63,18 +63,9 @@ fn create_clip_source(
     name: &str,
     source: &str,
 ) -> Result<String, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/animations/{stem}.acaciadata");
-    let clip_path = project_dir.join(&relative_path);
-    if clip_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(clip_path.display().to_string()));
-    }
-    if let Some(parent) = clip_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&clip_path, source)?;
-    state.set_assets(load_asset_registry(service, &project_dir)?);
+    create_unimported_project_asset(service, state, &relative_path, source.as_bytes())?;
     state.report_info(format!("Created animation clip {stem}."), "assets");
     Ok(relative_path)
 }

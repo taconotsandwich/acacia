@@ -98,7 +98,9 @@ use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 use acacia_scripting_build::msbuild_property_arg;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
-pub use asset_create::{create_data_asset, create_material_asset, create_project_asset};
+pub use asset_create::{
+    create_data_asset, create_material_asset, create_project_asset, create_unimported_project_asset,
+};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
@@ -117,12 +119,12 @@ pub use asset_lifecycle::fixture_worker_executable;
 #[cfg(test)]
 pub(super) use asset_lifecycle::project_import_service_for_project_target;
 pub(super) use asset_lifecycle::{
-    AssetLifecycleScan, AssetRegistryRefreshFailure, PreparedAssetRegistryRefresh,
-    asset_entries_from_import_transaction, asset_entries_from_store, asset_entry_from_registry_entry,
-    begin_journaled_asset_write, commit_project_asset_write, committed_generation, import_project_file,
-    load_asset_registry_with_scan, load_data_asset_manifest, prepare_asset_registry_refresh_with_write,
-    project_import_service_for_project, refresh_data_asset_type_names, register_project_source_asset,
-    stale_source_paths_from_assets, validate_asset_registry_for_project,
+    AssetLifecycleScan, AssetRegistryRefreshFailure, PreparedAssetRegistryRefresh, asset_entries_after_edit,
+    asset_entries_from_import_transaction, asset_entry_from_registry_entry, begin_journaled_asset_write,
+    commit_project_asset_write, committed_generation, import_project_file, load_asset_registry_with_scan,
+    load_data_asset_manifest, prepare_asset_registry_refresh_with_write, project_import_service_for_project,
+    refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
+    validate_asset_registry_for_project,
 };
 pub use asset_lifecycle::{load_asset_registry, project_import_dependency_index, project_importable_extensions};
 pub use build::{

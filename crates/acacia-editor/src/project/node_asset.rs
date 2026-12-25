@@ -11,8 +11,8 @@ use super::paths::{
     resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, EditorProjectError, ProjectImportOptions,
+    asset_entries_after_edit, begin_journaled_asset_write, canonicalize_node_file_script_fields,
     commit_project_asset_write, committed_generation, import_project_file, normalize_asset_stem,
     register_project_source_asset,
 };
@@ -108,10 +108,8 @@ pub fn edit_node_asset_node_field_journaled(
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
-    let transaction_id = state.record_asset_filesystem_edit(
-        label.clone(),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
     state.report_info(format!("Edited Node asset node {node_id}.{field}."), "assets");
 
     Ok(AssetFilesystemOperation {
@@ -176,10 +174,8 @@ pub fn write_node_asset(
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
     let trash_file = editor_asset_trash_file(&project_dir, entry);
     let label = format!("Create node asset {stem}");
-    let transaction_id = state.record_asset_filesystem_edit(
-        label.clone(),
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
     state.report_info(format!("Created node asset {stem}."), "assets");
     let operation = AssetFilesystemOperation {
         transaction_id,
@@ -237,10 +233,8 @@ pub fn write_existing_node_asset(
         }
     };
     let after_generation_sha256 = committed_generation(&store)?;
-    let transaction_id = state.record_asset_filesystem_edit(
-        label,
-        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-    );
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    let transaction_id = state.record_asset_filesystem_edit(label, assets);
     state.report_info(format!("Updated node asset {normalized}."), "assets");
     let operation = AssetFilesystemOperation {
         transaction_id,

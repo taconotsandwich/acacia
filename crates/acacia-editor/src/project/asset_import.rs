@@ -9,9 +9,9 @@ use acacia_import::{
 use crate::state::{AssetEntry, EditorState};
 
 use super::asset_lifecycle::{
-    AssetLifecycleScan, asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, load_asset_registry, load_asset_registry_with_scan, refresh_data_asset_type_names,
-    stale_source_paths_from_assets,
+    AssetLifecycleScan, asset_entries_after_edit, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file, load_asset_registry_with_scan, reconcile_project_store,
+    refresh_data_asset_type_names, stale_source_paths_from_assets,
 };
 use super::paths::{
     editor_asset_trash_file, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
@@ -57,7 +57,8 @@ pub fn import_project_asset_with_options(
 }
 
 /// Fold the import `outcome` of `relative_path`, which the project's store
-/// holds, into `state`.
+/// holds, into `state`, with the project's other new sources. When those
+/// can't be registered, the Console says why.
 pub(super) fn show_imported_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -65,7 +66,15 @@ pub(super) fn show_imported_asset(
     relative_path: &str,
     outcome: &ImportOutcome,
 ) -> Result<(), EditorProjectError> {
-    state.set_assets(load_asset_registry(service, project_dir)?);
+    let store = match reconcile_project_store(service, project_dir) {
+        Ok(store) => store,
+        Err(error) => {
+            state.report_error(format!("Could not register the project's new files: {error}"), "assets");
+            ProjectImportStore::open(project_dir)?
+        }
+    };
+    let assets = asset_entries_after_edit(service, state, project_dir, &store);
+    state.set_assets(assets);
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(outcome));
     sync_store_compiled_diagnostics(service, project_dir, state, &[]);
     state.report_info(
@@ -122,7 +131,7 @@ pub fn reimport_project_asset(
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let label = format!("Reimport {source_path}");
-    let assets = asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?;
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
     let mut operation = AssetFilesystemOperation::unchanged(label, project_dir.clone(), before_generation_sha256);
     operation.after_generation_sha256 = after_generation_sha256;
     record_imported_rows(state, &mut operation, assets);
@@ -346,7 +355,7 @@ fn record_import_step(
         [path] => format!("Import {path}"),
         many => format!("Import {} assets", many.len()),
     };
-    let assets = asset_entries_from_store(service, project_dir, store, AssetLifecycleScan::Fast)?;
+    let assets = asset_entries_after_edit(service, state, project_dir, store);
     let mut operation = AssetFilesystemOperation::unchanged(label, project_dir.to_path_buf(), before_generation_sha256);
     operation.after_generation_sha256 = after_generation_sha256;
     operation.moves = moves;
