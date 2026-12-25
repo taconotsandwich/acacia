@@ -16,6 +16,8 @@ use super::{
     ManagedScriptRetrySnapshot, attach_pending_managed_scripts_report, teardown_managed_play,
 };
 
+use crate::pending_scripts::entries::{PendingScriptRecordKey, consume_pending_script_records};
+use acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
 use acacia_scripting_core::ScriptReloadMode;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -270,7 +272,32 @@ fn cleanup_failed_managed_reload(
 ) -> Result<(), super::ManagedPlayError> {
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
     hold_retry_snapshot(world, retry_snapshot);
-    teardown_managed_play(world).map(|_| ())
+    let teardown = teardown_managed_play(world).map(|_| ());
+    if let Err(error) = remove_reload_records_of_live_scripts(world) {
+        tracing::error!(%error, "could not list the scripts a failed reload left live");
+    }
+    teardown
+}
+
+/// Takes back what [`install_reload_pending_fields`] recorded for scripts that
+/// are live after all: their detach failed and so did the teardown after it.
+/// The attach pass fails on a record of a script that is live.
+fn remove_reload_records_of_live_scripts(world: &mut acacia_ecs::World) -> Result<(), ManagedScriptDetachError> {
+    let records: Vec<_> = collect_managed_reload_intents(world)?
+        .into_iter()
+        .filter(|live| {
+            world
+                .get_component::<PendingScriptFields>(live.entity)
+                .and_then(|pending| pending.origin(&live.script_type_name))
+                == Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+        })
+        .map(|live| PendingScriptRecordKey {
+            entity_bits: live.entity_bits,
+            script_name: live.script_type_name,
+        })
+        .collect();
+    consume_pending_script_records(world, &records);
+    Ok(())
 }
 
 pub(super) fn collect_managed_reload_intents(
@@ -334,13 +361,13 @@ pub(super) fn install_reload_pending_fields(world: &mut acacia_ecs::World, inten
     if intents.is_empty() {
         return;
     }
-    acacia_script_fields::PendingScriptFields::register(world);
+    PendingScriptFields::register(world);
     for intent in intents {
-        if let Some(mut pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(intent.entity) {
+        if let Some(mut pending) = world.get_component_mut::<PendingScriptFields>(intent.entity) {
             pending.insert_existing_native(intent.script_type_name.clone());
             pending.set_enabled(&intent.script_type_name, intent.enabled);
         } else {
-            let mut pending = acacia_script_fields::PendingScriptFields::default();
+            let mut pending = PendingScriptFields::default();
             pending.insert_existing_native(intent.script_type_name.clone());
             pending.set_enabled(&intent.script_type_name, intent.enabled);
             world.add_component(intent.entity, pending);

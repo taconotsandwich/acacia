@@ -1,5 +1,5 @@
 mod attach;
-mod entries;
+pub(crate) mod entries;
 mod ordering;
 mod requirements;
 mod response;
