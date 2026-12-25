@@ -6,6 +6,7 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
+use std::task::Waker;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -133,6 +134,7 @@ struct SharedClientState {
     status: Mutex<ConnectionStatus>,
     session: Mutex<Option<PlaySessionId>>,
     last_error: Mutex<Option<String>>,
+    waker: Mutex<Option<Waker>>,
     auth_refused: AtomicBool,
     stop: AtomicBool,
     next_seq: AtomicU64,
@@ -140,13 +142,36 @@ struct SharedClientState {
 
 impl SharedClientState {
     fn set_state(&self, status: ConnectionStatus, session: Option<PlaySessionId>, err: Option<String>) {
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = session;
+        let changed = {
+            let mut current = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            let changed = *current != session;
+            *current = session;
+            changed
+        };
         *self.last_error.lock().unwrap_or_else(|e| e.into_inner()) = err;
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
+        if changed {
+            self.wake();
+        }
     }
 
     fn set_status_only(&self, status: ConnectionStatus) {
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
+    }
+
+    fn set_waker(&self, waker: Waker) {
+        *self.waker.lock().unwrap_or_else(|e| e.into_inner()) = Some(waker);
+        let has_session = self.session.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if has_session {
+            self.wake();
+        }
+    }
+
+    fn wake(&self) {
+        let waker = self.waker.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
     }
 }
 
@@ -175,6 +200,7 @@ impl RemoteInspectionClient {
             status: Mutex::new(ConnectionStatus::Connecting),
             session: Mutex::new(None),
             last_error: Mutex::new(None),
+            waker: Mutex::new(None),
             auth_refused: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             next_seq: AtomicU64::new(1),
@@ -286,6 +312,10 @@ impl InspectionTransport for RemoteInspectionClient {
         *self.shared.session.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn set_waker(&self, waker: Waker) {
+        self.shared.set_waker(waker);
+    }
+
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
         let start = Instant::now();
         if self.status() == ConnectionStatus::Connecting {
@@ -313,6 +343,7 @@ impl Drop for RemoteInspectionClient {
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
+        self.shared.set_state(ConnectionStatus::Disconnected, None, None);
     }
 }
 

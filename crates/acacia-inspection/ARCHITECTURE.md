@@ -48,10 +48,10 @@ Package: `acacia-core`. Zone: runtime.
 - `InspectionRegistry`: one provider per domain; `answer_capture` and
   `answer_command` check the session, find the provider and wrap its
   records in an `InspectionSnapshot` with the frame number.
-- `InspectionTransport`: `session`, `capture` and `command`, each
-  `Unsupported` by default. `RemoteInspectionClient` implements it here;
-  `acacia-editor-runtime` and `acacia-editor-play` implement it for
-  in-process and child-process sessions.
+- `InspectionTransport`: `session`, `set_waker` (woken after locks release
+  when `session` opens, changes or ends, and on `set_waker` if open),
+  `capture` and `command`. `RemoteInspectionClient` implements it here;
+  `acacia-editor-runtime` and `acacia-editor-play` do for local sessions.
 - `RemoteInspectionServer`: a listener thread, which tries a failed
   accept again, queues requests for the world thread; `drain_captures`
   answers captures on a paused frame, `drain` answers everything, and
@@ -131,11 +131,10 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 - `src/tests/mod.rs`: protocol round trips and session scoping, registry
   building from a world, domain order and replacement, `prepare`, capture
   and command through a transport, and the default transport.
-- `src/tests/remote.rs` (with `remote`): token parsing and verification,
-  frame reassembly and limits, TCP and WebSocket round trips, rejected
-  tokens and stale sessions, a stalled peer, a failed accept, pings that
-  go on while a request waits, and a later `ServerHello` that changes the
-  session, repeats it or is refused.
+- `src/tests/remote.rs` (with `remote`): tokens, frame limits, TCP and
+  WebSocket round trips, rejected tokens, stale sessions, a stalled peer, a
+  failed accept, pings while a request waits, a later `ServerHello` that
+  changes, repeats or is refused, and session wakes on open, change and drop.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end, and the frames one answer holds.
 - `breadth.acacia-inspection` runs the default features, so the remote
