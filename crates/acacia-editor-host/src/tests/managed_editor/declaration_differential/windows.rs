@@ -68,9 +68,9 @@ public sealed class Hooks : EditorWindow
     services.sync_extension_windows();
     services.sync_extension_windows();
     assert_eq!(drain(), "visible\n");
-    services.focus_extension_window(None, Some("hooks")).unwrap();
-    services.focus_extension_window(None, Some("hooks")).unwrap();
-    services.focus_extension_window(Some("other"), None).unwrap();
+    services.focus_extension_window(None, Some("hooks"));
+    services.focus_extension_window(None, Some("hooks"));
+    services.focus_extension_window(Some("other"), None);
     assert_eq!(drain(), "focus\n");
     services.session().borrow_mut().create_node();
     services.deliver_editor_events();

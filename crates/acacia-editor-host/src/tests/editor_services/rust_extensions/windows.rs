@@ -29,8 +29,8 @@ fn package_editor_windows_follow_mounts_prompts_events_intervals_and_reload_in_m
         first.instance
     );
     assert_eq!(fixture.calls(), initial);
-    services.focus_extension_window(None, Some("fixture.window")).unwrap();
-    services.focus_extension_window(None, Some("fixture.window")).unwrap();
+    services.focus_extension_window(None, Some("fixture.window"));
+    services.focus_extension_window(None, Some("fixture.window"));
     let now = Instant::now();
     {
         let _scope = services.extension_scope();
@@ -180,4 +180,96 @@ fn a_package_editor_window_whose_native_window_fails_to_open_is_retired() {
     assert!(services.extension_window_content("fixture.floating").is_none());
     assert_eq!(fixture.calls()[before..], ["first:floating.disable".to_owned()]);
     services.shutdown_with_host();
+}
+
+struct FailingFocusEditors(std::cell::Cell<bool>);
+
+impl acacia_editor_rs::LinkedEditors for FailingFocusEditors {
+    fn plugins(&self) -> std::collections::BTreeSet<&'static str> {
+        Default::default()
+    }
+
+    fn declarations(
+        &self,
+        _: &std::collections::BTreeSet<String>,
+    ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
+        unreachable!("no declarations needed")
+    }
+
+    fn initialize(
+        &self,
+        _: &std::collections::BTreeSet<String>,
+        _: Option<&std::path::Path>,
+        _: &serde_json::Value,
+        _: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<serde_json::Value, String>>,
+    ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
+        unreachable!("not initialized")
+    }
+
+    fn is_running(&self) -> bool {
+        true
+    }
+
+    fn call(
+        &self,
+        operation: &str,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
+        if operation == "windowFocus" && self.0.get() {
+            return Err(acacia_editor_rs::LinkedEditorError::NotRunning);
+        }
+        Ok(serde_json::json!({"open": {}, "registered": [], "closePrompts": []}))
+    }
+
+    fn package_asset(
+        &self,
+        _: &std::collections::BTreeSet<String>,
+        _: &str,
+    ) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
+        unreachable!("no package assets")
+    }
+
+    fn shutdown(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
+}
+
+#[test]
+fn focus_extension_window_reports_each_failure_once_to_the_console() {
+    crate::initialize_editor_registry();
+    let editors = std::rc::Rc::new(FailingFocusEditors(std::cell::Cell::new(true)));
+    let services = std::rc::Rc::new(
+        EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(acacia_editor::session::EditorSession::new())),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: None,
+            logs: acacia_console::LogCollector::channel().1,
+        })
+        .unwrap()
+        .with_linked_editors(editors.clone()),
+    );
+    let errors = || {
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| {
+                entry.source == "editor windows" && entry.message.contains("No linked Rust editor session is running")
+            })
+            .count()
+    };
+
+    services.focus_extension_window(None, None);
+    services.focus_extension_window(None, None);
+    assert_eq!(errors(), 1, "repeated identical focus errors must log once");
+
+    editors.0.set(false);
+    services.focus_extension_window(None, None);
+
+    editors.0.set(true);
+    services.focus_extension_window(None, None);
+    assert_eq!(errors(), 2, "a new failure after a success must log again");
 }
