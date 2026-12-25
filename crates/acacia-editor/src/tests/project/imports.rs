@@ -375,7 +375,7 @@ fn move_project_asset_moves_file_and_updates_registry() {
         .id
         .clone();
 
-    move_project_asset(
+    move_project_asset_journaled(
         &service,
         &mut state,
         &asset_id,
@@ -477,7 +477,7 @@ fn move_project_asset_creates_missing_target_folders() {
         .id
         .clone();
 
-    move_project_asset(
+    move_project_asset_journaled(
         &service,
         &mut state,
         &asset_id,
@@ -522,7 +522,7 @@ fn move_project_asset_rejects_duplicate_target() {
         .id
         .clone();
 
-    let result = move_project_asset(
+    let result = move_project_asset_journaled(
         &service,
         &mut state,
         &asset_id,
@@ -594,7 +594,7 @@ fn rename_project_asset_keeps_parent_folder() {
         .id
         .clone();
 
-    rename_project_asset(&service, &mut state, &asset_id, "hero.node_asset").unwrap();
+    rename_project_asset_journaled(&service, &mut state, &asset_id, "hero.node_asset").unwrap();
 
     assert!(project_dir.join("assets/custom/hero.node_asset").exists());
     assert!(state

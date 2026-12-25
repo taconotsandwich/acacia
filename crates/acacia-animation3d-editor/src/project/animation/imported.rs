@@ -27,7 +27,7 @@ use super::super::read_clip_preview;
 use super::{ANIMATION_CLIP_3D_DATA_TYPE, edit_animation_clip_document_journaled, parse_asset_id};
 use crate::clip_preview::ClipPreviewPlayer;
 use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
+    AssetFilesystemOperation, EditorProjectError, create_project_asset, normalize_asset_stem,
     open_project_dir_from_state, read_data_document, write_keys,
 };
 use acacia_editor::state::{AssetEntry, ClipSourceAction, ClipSourceView, EditorState};
@@ -289,19 +289,12 @@ pub(crate) fn make_editable_clip_copy(
         .collect();
     let stem = normalize_asset_stem(&format!("{stem}_edit"))?;
     let document = source_document(service, state, source)?;
-    let project_dir = open_project_dir_from_state(state)?;
-    let relative_path = format!("assets/animations/{stem}.acaciadata");
-    let path = project_dir.join(&relative_path);
-    if path.exists() {
-        return Err(EditorProjectError::AssetPathExists(path.display().to_string()));
-    }
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&path, document.to_string())?;
-    import_project_asset(service, state, &relative_path, false).inspect_err(|_| {
-        let _ = std::fs::remove_file(&path);
-    })
+    create_project_asset(
+        service,
+        state,
+        &format!("assets/animations/{stem}.acaciadata"),
+        document.to_string().as_bytes(),
+    )
 }
 
 /// The clip the document of `asset` was copied from.

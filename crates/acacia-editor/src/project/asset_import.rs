@@ -52,14 +52,27 @@ pub fn import_project_asset_with_options(
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(relative_path.clone()))?;
 
     let outcome = import_project_file(service, &source_file, options)?;
-    state.set_assets(load_asset_registry(service, &project_dir)?);
-    state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
-    sync_store_compiled_diagnostics(service, &project_dir, state, &[]);
+    show_imported_asset(service, state, &project_dir, &relative_path, &outcome)?;
+    Ok(outcome)
+}
+
+/// Fold the import `outcome` of `relative_path`, which the project's store
+/// holds, into `state`.
+pub(super) fn show_imported_asset(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    project_dir: &std::path::Path,
+    relative_path: &str,
+    outcome: &ImportOutcome,
+) -> Result<(), EditorProjectError> {
+    state.set_assets(load_asset_registry(service, project_dir)?);
+    state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(outcome));
+    sync_store_compiled_diagnostics(service, project_dir, state, &[]);
     state.report_info(
         format!("Imported asset {relative_path} with importer {}.", outcome.importer_id),
         "assets",
     );
-    Ok(outcome)
+    Ok(())
 }
 
 /// The project-relative source file an import of `path` reads, which for a

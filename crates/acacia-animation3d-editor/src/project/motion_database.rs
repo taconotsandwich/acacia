@@ -19,9 +19,11 @@ use acacia_editor::state::EditorState;
 
 use super::draft::{
     DraftSourceRevision, commit_draft_source_edit, load_imported, open_draft_source, prepare_animation_draft_creation,
-    read_imported as read_imported_asset, write_and_import_draft,
+    read_imported as read_imported_asset,
 };
-use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError, open_project_dir_from_state};
+use acacia_editor::project::{
+    AssetFilesystemOperation, EditorProjectError, create_project_asset, open_project_dir_from_state,
+};
 
 const DEFAULT_SAMPLE_RATE: f32 = 30.0;
 const DEFAULT_TRAJECTORY_TIMES: [f32; 3] = [0.2, 0.4, 0.6];
@@ -47,7 +49,7 @@ pub(crate) fn create_motion_database_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MotionDatabaseAuthoringError> {
-    let (path, relative_path, imported): (PathBuf, String, AnimationClip) = prepare_animation_draft_creation(
+    let (relative_path, imported): (String, AnimationClip) = prepare_animation_draft_creation(
         state,
         service.target(),
         name,
@@ -67,7 +69,12 @@ pub(crate) fn create_motion_database_asset(
             retarget: None,
         }],
     ))?;
-    write_and_import_draft(service, state, &path, &relative_path, document.source_bytes())
+    Ok(create_project_asset(
+        service,
+        state,
+        &relative_path,
+        document.source_bytes(),
+    )?)
 }
 
 /// A clip plays through a map from the skeleton the map converts from.

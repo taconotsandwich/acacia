@@ -7,7 +7,7 @@ use acacia_import::ProjectImportService;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
 use super::EditorProjectError;
-use super::paths::{apply_asset_file_moves, rollback_asset_file_moves, write_project_file_atomically};
+use super::paths::{apply_asset_file_moves, write_project_file_atomically};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {
@@ -145,11 +145,7 @@ impl AssetFilesystemOperation {
             })
             .and_then(|()| activation.commit().map(drop).map_err(EditorProjectError::from));
         if let Err(error) = replayed {
-            for (file, held) in written.iter().rev() {
-                let _ = set_project_file(file, *held);
-            }
-            rollback_asset_file_moves(&moves);
-            return Err(error);
+            return Err(take_back_files(error, &written, &moves));
         }
         Ok(self.replay_metadata(undo, head_path))
     }
@@ -210,6 +206,33 @@ impl AssetFilesystemOperation {
             .find(|file_move| file_move.to == path)
             .map(|file_move| file_move.from.clone())
             .unwrap_or_else(|| path.to_path_buf())
+    }
+}
+
+/// Take back the files of an edit that failed with `cause`: each of
+/// `written` holds what it is paired with again, and each of `moves` goes
+/// back. Answers `cause`, which also names every file that could not be put
+/// back and so stays as the edit left it.
+pub(super) fn take_back_files(
+    cause: EditorProjectError,
+    written: &[(PathBuf, Option<&[u8]>)],
+    moves: &[AssetFileMove],
+) -> EditorProjectError {
+    let mut left = Vec::new();
+    for (file, held) in written.iter().rev() {
+        if let Err(error) = set_project_file(file, *held) {
+            left.push(format!("{} still holds the edit: {error}", file.display()));
+        }
+    }
+    for AssetFileMove { from, to } in moves.iter().rev() {
+        if let Err(error) = std::fs::rename(to, from) {
+            left.push(format!("{} is still at {}: {error}", from.display(), to.display()));
+        }
+    }
+    if left.is_empty() {
+        cause
+    } else {
+        EditorProjectError::IO(std::io::Error::other(format!("{cause}; {}", left.join("; "))))
     }
 }
 

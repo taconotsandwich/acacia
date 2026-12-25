@@ -21,7 +21,7 @@ fn delete_project_asset_removes_file_when_present() {
         .id
         .clone();
 
-    delete_project_asset(&service, &mut state, &asset_id).unwrap();
+    delete_project_asset_journaled(&service, &mut state, &asset_id).unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert!(
@@ -277,4 +277,27 @@ fn engine_clip_types_show_no_generic_data_rows() {
             "engine clip types must not show the generic Build Scripts data hint"
         );
     }
+}
+
+/// A new asset nothing can import leaves neither a file nor an asset, and a
+/// file that is there already is kept.
+#[test]
+fn create_project_asset_leaves_nothing_behind_when_it_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let path = "assets/custom/player.unknown";
+
+    let error = create_project_asset(&service, &mut state, path, b"player").unwrap_err();
+
+    assert!(matches!(error, EditorProjectError::Import(_)), "{error}");
+    assert!(!project_dir.join(path).exists());
+    assert!(read_test_registry(&project_dir).lookup_by_path(path).is_none());
+
+    std::fs::write(project_dir.join(path), "authored").unwrap();
+    let error = create_project_asset(&service, &mut state, path, b"player").unwrap_err();
+
+    assert!(matches!(error, EditorProjectError::AssetPathExists(_)), "{error}");
+    assert_eq!(std::fs::read(project_dir.join(path)).unwrap(), b"authored");
 }

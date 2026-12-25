@@ -1,12 +1,41 @@
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
+use acacia_paths::project_relative::writable_project_relative_file;
 
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
+use super::asset_import::show_imported_asset;
 use super::data_types::package_editor_of_data_type;
-use super::paths::open_project_dir_from_state;
-use super::{EditorProjectError, import_project_asset, load_data_asset_manifest, normalize_asset_stem};
+use super::journal::take_back_files;
+use super::paths::{open_project_dir_from_state, write_project_file_atomically};
+use super::{
+    EditorProjectError, ProjectImportOptions, import_project_file, load_data_asset_manifest, normalize_asset_stem,
+};
+
+/// Write `bytes` to the new project file `path` and import it. An import
+/// that fails takes the file away again. Once the registry holds the asset
+/// its file stays, also when listing the project's assets fails after that.
+pub fn create_project_asset(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    path: &str,
+    bytes: &[u8],
+) -> Result<AssetId, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let (path, file) = writable_project_relative_file(&project_dir, path)?;
+    if file.exists() {
+        return Err(EditorProjectError::AssetPathExists(file.display().to_string()));
+    }
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    write_project_file_atomically(&file, bytes)?;
+    let outcome = import_project_file(service, &file, ProjectImportOptions::new(false))
+        .map_err(|error| take_back_files(error.into(), &[(file, None)], &[]))?;
+    show_imported_asset(service, state, &project_dir, &path, &outcome)?;
+    Ok(outcome.asset_id)
+}
 
 /// Create an unlit material asset at `assets/materials/<name>.acaciadata` with
 /// the given base color and import it so it loads at runtime. Returns the new
@@ -17,28 +46,13 @@ pub fn create_material_asset(
     name: &str,
     base_color: [f32; 4],
 ) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/materials/{stem}.acaciadata");
-    let material_path = project_dir.join(&relative_path);
-    if material_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(material_path.display().to_string()));
-    }
-    if let Some(parent) = material_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let [r, g, b, a] = base_color;
     let content = format!(
         "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
     );
-    std::fs::write(&material_path, content)?;
-    let asset_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&material_path);
-            return Err(err);
-        }
-    };
+    let asset_id = create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created material {stem}."), "assets");
     Ok((relative_path, asset_id))
 }
@@ -70,21 +84,12 @@ pub fn create_data_asset(
         })?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/data/{stem}.acaciadata");
-    let data_path = project_dir.join(&relative_path);
-    if data_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(data_path.display().to_string()));
-    }
-    if let Some(parent) = data_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&data_path, default_data_asset_document(&schema))?;
-    let asset_id = match import_project_asset(service, state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&data_path);
-            return Err(err);
-        }
-    };
+    let asset_id = create_project_asset(
+        service,
+        state,
+        &relative_path,
+        default_data_asset_document(&schema).as_bytes(),
+    )?;
     state.report_info(format!("Created {} data asset {stem}.", schema.name), "assets");
     Ok((relative_path, asset_id))
 }

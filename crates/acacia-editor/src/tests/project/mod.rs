@@ -22,6 +22,7 @@ include!("import_settings.rs");
 include!("lifecycle.rs");
 include!("dotnet_tools.rs");
 include!("engine_output.rs");
+mod failed_registry_writes;
 mod field_map_writer;
 mod import_refresh;
 mod managed_importers;

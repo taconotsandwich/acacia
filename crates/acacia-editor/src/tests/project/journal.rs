@@ -138,3 +138,33 @@ fn a_replay_that_fails_part_way_puts_back_every_file_it_moved_or_wrote() {
     created.redo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), b"authored");
 }
+
+/// A file that cannot be put back stays as the failed edit left it, and the
+/// error says where that is; the other files still go back.
+#[test]
+fn a_failed_edit_names_the_file_it_could_not_put_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let moved = |name: &str| AssetFileMove {
+        from: dir.path().join(name),
+        to: dir.path().join("trash").join(name),
+    };
+    let (lost, kept) = (moved("lost.txt"), moved("kept.txt"));
+    let written = dir.path().join("written.txt");
+    std::fs::create_dir(dir.path().join("trash")).unwrap();
+    std::fs::write(&kept.to, "kept").unwrap();
+    std::fs::write(&written, "edited").unwrap();
+
+    let error = take_back_files(
+        EditorProjectError::AssetPathExists("assets/taken.txt".into()),
+        &[(written.clone(), Some(b"before"))],
+        &[lost.clone(), kept.clone()],
+    )
+    .to_string();
+
+    assert!(error.contains("asset path already exists: assets/taken.txt"), "{error}");
+    let stranded = format!("{} is still at {}", lost.from.display(), lost.to.display());
+    assert!(error.contains(&stranded), "{error}");
+    assert!(!error.contains("kept.txt"), "{error}");
+    assert_eq!(std::fs::read(&kept.from).unwrap(), b"kept");
+    assert_eq!(std::fs::read(&written).unwrap(), b"before");
+}

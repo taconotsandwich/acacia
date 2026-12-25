@@ -98,7 +98,7 @@ use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 use acacia_scripting_build::msbuild_property_arg;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
-pub use asset_create::{create_data_asset, create_material_asset};
+pub use asset_create::{create_data_asset, create_material_asset, create_project_asset};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
@@ -198,11 +198,10 @@ pub(crate) use settings_tables::table_editors;
 use std::process::Command;
 
 pub use asset_registry::{
-    ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome, delete_project_asset,
-    delete_project_asset_journaled, get_project_asset_by_path, move_project_asset, move_project_asset_journaled,
-    refresh_project_assets, refresh_project_assets_after_script_build, refresh_project_assets_with_options,
-    register_project_asset, rename_project_asset, rename_project_asset_journaled, rescan_project_assets,
-    set_project_asset_labels,
+    ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome, delete_project_asset_journaled,
+    get_project_asset_by_path, move_project_asset_journaled, refresh_project_assets,
+    refresh_project_assets_after_script_build, refresh_project_assets_with_options, register_project_asset,
+    rename_project_asset_journaled, rescan_project_assets, set_project_asset_labels,
 };
 pub(crate) use asset_registry::{asset_replays_stranded, import_generation};
 

@@ -21,7 +21,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
   the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last.
 - Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
-  undo and redo restore exact bytes; a step that fails part way puts every file of the step back.
+  undo and redo restore exact bytes; an edit or a replay that fails part way puts every file back.
   Folders and imports with an effect are steps through the editor trash, a batch's imports one at its
   outermost stop, a background import one while the history replays from its base (`apply_requested_import`);
   a custom step runs loaded extension code's `CustomOperationCommands`; a barrier drops it on unload.
