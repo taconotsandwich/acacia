@@ -54,8 +54,12 @@ impl Transport for QuicTransport {
     type ConnectionId = QuicConnId;
 
     fn poll(&mut self, ctx: &mut TransportContext<Self::ConnectionId>) {
-        // Drain inbound events.
-        while let Ok(queued) = self.inbound_rx.try_recv() {
+        // The readers that wait for room refill the queue as it empties: the
+        // bound ends the poll however fast the peers send.
+        for _ in 0..INBOUND_QUEUE_CAPACITY {
+            let Ok(queued) = self.inbound_rx.try_recv() else {
+                break;
+            };
             let QueuedInboundEvent {
                 event: ev,
                 _reservation,
@@ -136,14 +140,11 @@ pub(super) async fn drive_connection(
     inbound_byte_budget: Arc<InboundBudget>,
     shutdown: watch::Sender<bool>,
 ) {
-    // Shared per-connection last-warned timestamp. All stream
-    // readers and the datagram path clone this `Arc` so overflow warnings
-    // against this connection share one rate-limit window.
+    // When this connection last warned that a datagram was dropped.
     let last_warn: LastWarn = Arc::new(Mutex::new(None));
 
     let reader_conn = conn.clone();
     let reader_tx = inbound_tx.clone();
-    let reader_last_warn = last_warn.clone();
     let budget = inbound_byte_budget.connection();
     let reader_budget = budget.clone();
     let reader_shutdown = shutdown.clone();
@@ -152,7 +153,6 @@ pub(super) async fn drive_connection(
         connection: conn.clone(),
         out: inbound_tx.clone(),
         budget,
-        last_warn: last_warn.clone(),
     };
     let reader_handle = tokio::spawn(async move {
         let mut stream_readers = JoinSet::new();
@@ -189,7 +189,7 @@ pub(super) async fn drive_connection(
                                 &reader_tx,
                                 &reader_budget,
                                 conn_id,
-                                &reader_last_warn,
+                                &last_warn,
                                 TransportEvent::Received {
                                     conn: conn_id,
                                     channel: ChannelKind::Unreliable,
@@ -328,7 +328,6 @@ struct StreamReaders {
     connection: quinn::Connection,
     out: FlumeSender<QueuedInboundEvent>,
     budget: ConnectionInboundBudget,
-    last_warn: LastWarn,
 }
 
 async fn read_stream(
@@ -397,17 +396,19 @@ async fn read_stream(
                 return;
             }
         }
-        if !try_send_received_reserved(
-            &streams.out,
-            conn_id,
-            &streams.last_warn,
-            TransportEvent::Received {
-                conn: conn_id,
-                channel,
-                bytes: Bytes::from(payload),
-            },
-            reservation,
-        ) {
+        // A full queue holds the frame, and with it the stream, until `poll`
+        // makes room: a reliable frame is never dropped.
+        let received = TransportEvent::Received {
+            conn: conn_id,
+            channel,
+            bytes: Bytes::from(payload),
+        };
+        let queued = tokio::select! {
+            biased;
+            _ = wait_for_shutdown(&mut shutdown) => return,
+            queued = streams.out.send_async(QueuedInboundEvent::received(received, reservation)) => queued,
+        };
+        if queued.is_err() {
             return;
         }
     }

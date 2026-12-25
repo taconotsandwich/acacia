@@ -7,9 +7,9 @@ pub const MAX_FRAME_BYTES: usize = crate::core::limits::MAX_TRANSPORT_FRAME_BYTE
 /// messages per frame (3 * 60 * 50 = 9000). The channel sits between the
 /// async reader tasks and the synchronous `poll` drain on the engine
 /// thread; its bound keeps a slow or stalled engine from accumulating
-/// frames without limit. On overflow the sender drops the frame and emits a
-/// per-connection rate-limited `tracing::warn`; the QUIC stream itself
-/// stays open so the peer is never silently disconnected.
+/// frames without limit. While it is full, a stream's reader waits with its
+/// frame and QUIC flow control holds the peer back; a datagram is dropped
+/// with a per-connection rate-limited `tracing::warn`.
 pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
 
 /// Maximum received payload bytes waiting in one transport's engine-facing

@@ -276,6 +276,29 @@ fn accepted_sender_and_principal_are_installed_before_connected_is_observable() 
     assert_eq!(publication_budget.available_permits(), 1);
 }
 
+#[tokio::test]
+async fn a_poll_takes_no_more_than_a_full_queue_however_many_events_wait() {
+    let mut transport = inert_client();
+    let event = |conn| {
+        QueuedInboundEvent::lifecycle(TransportEvent::Connected {
+            conn,
+            addr: "127.0.0.1:1".parse().unwrap(),
+        })
+    };
+    for conn in 0..INBOUND_QUEUE_CAPACITY as u64 {
+        assert!(transport.inbound_tx.try_send(event(conn)).is_ok());
+    }
+    let sender = transport.inbound_tx.clone();
+    let waiting = tokio::spawn(async move { sender.send_async(event(u64::MAX)).await.is_ok() });
+    tokio::task::yield_now().await;
+    assert!(!waiting.is_finished(), "the queue is full");
+
+    let mut events = Vec::new();
+    transport.poll(&mut TransportContext::new(&mut events, Duration::ZERO));
+    assert_eq!(events.len(), INBOUND_QUEUE_CAPACITY);
+    assert_eq!(transport.inbound_rx.len(), 1);
+}
+
 #[test]
 fn datagram_is_dropped_nonblocking_when_inbound_byte_budget_is_full() {
     let transport = inert_client();

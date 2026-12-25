@@ -25,7 +25,6 @@ impl ByteBudget {
         Some(ByteReservation { _permit: permit })
     }
 
-    #[cfg(feature = "quic")]
     pub(crate) async fn reserve(self: &Arc<Self>, bytes: usize) -> Option<ByteReservation> {
         if bytes > self.capacity {
             return None;

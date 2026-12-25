@@ -131,7 +131,7 @@ use driver::drive_connection;
 use driver::{FrameBodyError, frame_body_deadline, read_frame_body};
 use inbound::{
     ConnectionInboundBudget, InboundBudget, LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received,
-    try_send_received_reserved, wait_for_shutdown,
+    wait_for_shutdown,
 };
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 use tls::make_client_config_insecure;

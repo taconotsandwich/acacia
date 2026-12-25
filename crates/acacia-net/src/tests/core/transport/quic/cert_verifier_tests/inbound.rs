@@ -228,3 +228,48 @@ fn a_peer_parks_no_more_than_a_stream_window_behind_each_frame_that_waits() {
         "the peer sent {sent} bytes: {read} are read, and {parked} may wait unread"
     );
 }
+
+#[test]
+fn a_reliable_stream_arrives_whole_past_a_full_queue() {
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let mut server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+
+    let numbers = 0..u32::try_from(INBOUND_QUEUE_CAPACITY).unwrap() + 1000;
+    let frames: Vec<u8> = numbers
+        .clone()
+        .flat_map(|number| [4_u32.to_be_bytes(), number.to_be_bytes()].concat())
+        .collect();
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+    let sender = connection.clone();
+    runtime.spawn(async move {
+        let mut send = sender.open_uni().await?;
+        send.write_all(&frames).await?;
+        send.finish()?;
+        Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+    });
+    let deadline = Instant::now() + WAIT;
+    while server.inbound_rx.len() < INBOUND_QUEUE_CAPACITY {
+        assert!(Instant::now() < deadline, "{} events queued", server.inbound_rx.len());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let mut received = Vec::new();
+    let deadline = Instant::now() + WAIT;
+    while received.len() < numbers.len() {
+        assert!(
+            Instant::now() < deadline,
+            "{} of {} frames arrived",
+            received.len(),
+            numbers.len()
+        );
+        let mut events = Vec::new();
+        server.poll(&mut TransportContext::new(&mut events, Duration::ZERO));
+        received.extend(events.into_iter().filter_map(|event| match event {
+            TransportEvent::Received { bytes, .. } => Some(u32::from_be_bytes(bytes.as_ref().try_into().unwrap())),
+            _ => None,
+        }));
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(received.into_iter().eq(numbers), "the frames arrive in order");
+}
