@@ -211,19 +211,6 @@ pub fn get_project_asset_by_path(
         .transpose()
 }
 
-pub fn rename_project_asset(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    asset_id: &str,
-    new_name: &str,
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let write = ProjectImportStore::begin_write(&project_dir)?;
-    let id = parse_asset_id(asset_id)?;
-    let target_path = renamed_asset_target(write.registry(), id, asset_id, new_name)?;
-    move_project_asset_with_write(service, state, &project_dir, write, id, &target_path)
-}
-
 pub fn rename_project_asset_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -243,70 +230,6 @@ pub fn rename_project_asset_journaled(
         id,
         &target_path,
     )
-}
-
-pub fn move_project_asset(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    asset_id: &str,
-    target_path: &str,
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let write = ProjectImportStore::begin_write(&project_dir)?;
-    let id = parse_asset_id(asset_id)?;
-    let target_path = normalize_asset_path(target_path)?;
-    move_project_asset_with_write(service, state, &project_dir, write, id, &target_path)
-}
-
-fn move_project_asset_with_write(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    project_dir: &Path,
-    mut write: ProjectImportWrite,
-    id: AssetId,
-    target_path: &str,
-) -> Result<(), EditorProjectError> {
-    let registry = write.registry_mut();
-    let source_path = registry
-        .lookup(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(id.to_string()))?
-        .path()
-        .to_owned();
-    let source_file_path = source_path_from_registry_path(&source_path);
-    if source_file_path == target_path {
-        state.report_info(format!("Asset already at {target_path}"), "assets");
-        return Ok(());
-    }
-
-    retarget_project_source(registry, id, target_path)?;
-    validate_asset_registry_for_project(service, registry)?;
-    let (_, source_file) = existing_project_relative_file(project_dir, &source_file_path)?;
-    let (_, target_file) = writable_project_relative_file(project_dir, target_path)?;
-    if target_file.exists() {
-        return Err(EditorProjectError::AssetPathExists(target_path.to_owned()));
-    }
-    let script_rename = prepare_script_class_rename(id, &source_file_path, target_path, &source_file, &target_file)?;
-    if let Some(parent) = target_file.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::rename(&source_file, &target_file)?;
-    if let Some(rewrite) = &script_rename.rewrite {
-        write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
-    }
-
-    let store = commit_project_asset_write(service, write)?;
-    state.set_assets(asset_entries_from_store(
-        service,
-        project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
-    state.report_info(format!("Moved asset to {target_path}"), "assets");
-    report_script_rename_outcome(state, &script_rename);
-    if is_csharp_source_move(&source_file_path, target_path) {
-        state.mark_scripts_dirty();
-    }
-    Ok(())
 }
 
 pub fn move_project_asset_journaled(
@@ -449,37 +372,6 @@ pub fn set_project_asset_labels(
         asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
-    Ok(())
-}
-
-pub fn delete_project_asset(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    asset_id: &str,
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let mut write = ProjectImportStore::begin_write(&project_dir)?;
-    let registry = write.registry_mut();
-    let id = parse_asset_id(asset_id)?;
-    let removed_entry = registry
-        .remove_source_or_subasset(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-
-    if removed_entry.path() == source_path_from_registry_path(removed_entry.path())
-        && let Ok((_, asset_file)) = existing_project_relative_file(&project_dir, removed_entry.path())
-        && asset_file.is_file()
-    {
-        std::fs::remove_file(asset_file)?;
-    }
-
-    let store = commit_project_asset_write(service, write)?;
-    state.set_assets(asset_entries_from_store(
-        service,
-        &project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
-    state.report_info(format!("Removed asset {asset_id}"), "assets");
     Ok(())
 }
 

@@ -114,7 +114,7 @@ fn register_refresh_and_delete_project_asset_update_registry() {
             .any(|asset| asset.path == "assets/custom/player.node_asset")
     );
 
-    delete_project_asset(&reopened_service, &mut reopened, &registered.id).unwrap();
+    delete_project_asset_journaled(&reopened_service, &mut reopened, &registered.id).unwrap();
     refresh_project_assets(&reopened_service, &mut reopened).unwrap();
 
     assert!(
@@ -450,7 +450,7 @@ fn delete_selected_project_asset_clears_stale_selection_status() {
         .clone();
 
     state.select_asset(&asset_id);
-    delete_project_asset(&service, &mut state, &asset_id).unwrap();
+    delete_project_asset_journaled(&service, &mut state, &asset_id).unwrap();
     let snapshot = state.snapshot();
 
     assert!(snapshot.selected_asset_id.is_empty());

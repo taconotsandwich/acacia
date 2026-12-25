@@ -21,7 +21,7 @@ fn delete_project_asset_removes_file_when_present() {
         .id
         .clone();
 
-    delete_project_asset(&service, &mut state, &asset_id).unwrap();
+    delete_project_asset_journaled(&service, &mut state, &asset_id).unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert!(
