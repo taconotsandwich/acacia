@@ -68,6 +68,8 @@ thiserror = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
@@ -75,6 +77,11 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
+
+[[bench]]
+name = "water_hot_paths"
+harness = false
+required-features = ["runtime"]
 
 [lints]
 workspace = true

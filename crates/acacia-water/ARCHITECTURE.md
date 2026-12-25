@@ -100,7 +100,8 @@ Package: `acacia-water`. Zone: runtime.
   `acacia-shader`, `bytemuck`, `tracing`. Build: `acacia-wgsl-minify`.
 - Dependents: `acacia` (re-exported as `water`), `acacia-runtime`,
   `acacia-editor-manifest`, `acacia-build`, `acacia-water-ffi`,
-  `acacia-water-shader-aot`, `acacia-rendering3d-shader-aot`.
+  `acacia-water-shader-aot`, `acacia-rendering3d-shader-aot`,
+  `acacia-render-integration`.
 
 ## Features
 
@@ -125,8 +126,10 @@ Package: `acacia-water`. Zone: runtime.
   CPU field.
 - `src/tests/gpu/draw/` (`runtime-render`): the water pass stays in the
   pipeline and draws only while there is water.
-- Steps: `breadth.acacia-water`, `gpu.water-cascades`. The drawn
-  surface runs in `acacia-rendering3d-shader-aot` with its
+- `benches/water_hot_paths.rs` (`runtime`): `water-hot-paths`, the counted
+  cost of raising waves, moving them, asking for heights and idle frames.
+- Steps: `breadth.acacia-water`, `gpu.water-cascades`,
+  `formal.reachability.benchmark-workloads`. The drawn surface runs in `acacia-rendering3d-shader-aot` with its
   `acacia-water` feature (`gpu.motion-vectors`, `gpu.render3d-lights`).
 
 ## Entry points

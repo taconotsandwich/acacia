@@ -77,6 +77,8 @@ const REGISTRIES: &[CrateRegistry] = &[
     ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
     #[cfg(feature = "acacia-terrain3d")]
     ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+    #[cfg(feature = "acacia-water")]
+    ("acacia-water", acacia_water::shader_registry::variant_sets()),
 ];
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {

@@ -386,6 +386,7 @@ _lint-runtime *args:
         --features acacia-render-integration/acacia-terrain3d \
         --features acacia-render-integration/acacia-tilemap \
         --features acacia-render-integration/acacia-ui \
+        --features acacia-render-integration/acacia-water \
         --features acacia-render-integration/gpu-timings \
         --features acacia-render2d/lighting-2d \
         --features acacia-render2d/render \

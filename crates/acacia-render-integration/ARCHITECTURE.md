@@ -19,6 +19,8 @@ and shader scene integration suites.
   `acacia-runtime`'s package reach.
 - Measure what a 3D terrain costs the GPU (`terrain_passes`) and the CPU that
   draws it (`terrain_draw_prep`).
+- Measure what water costs the GPU (`water_passes`) and the CPU that draws it
+  (`water_draw_prep`).
 
 ## Layout
 
@@ -57,6 +59,10 @@ and shader scene integration suites.
   hills of `benches/terrain_scene.rs`. They take their device and `prepare`
   step from `benches/frame_device.rs`, and from `benches/frame_room.rs` the
   timing of frames and the check that a picture shows what a case times.
+- `benches/water_passes.rs`, `benches/water_draw_prep.rs`: `water-pass-costs`
+  and `water-draw-prep` (`acacia-water`), over the sea of
+  `benches/water_scene.rs`, with the same helpers. `benches/water_cascades.rs`
+  times the wave cascades, which are no pass of the frame.
 
 ## Key types
 
@@ -109,5 +115,7 @@ and shader scene integration suites.
 - Integration harness: `tests/integration/main.rs`.
 - Terrain benchmarks: `benches/terrain_passes.rs` (`terrain-pass-costs`) and
   `benches/terrain_draw_prep.rs` (`terrain-draw-prep`).
+- Water benchmarks: `benches/water_passes.rs` (`water-pass-costs`) and
+  `benches/water_draw_prep.rs` (`water-draw-prep`).
 - Benchmark harnesses: `benches/render_pass_costs.rs` (`render-pass-costs` in
   `benchmarks.toml`) and `examples/game_frame.rs` (`game-frame`).
