@@ -105,7 +105,7 @@ fn the_poster_shows_until_the_picture_does() {
         "<div><Video id=\"clip\" src=\"{key}\" poster=\"project://ui/loading.png\"/></div>"
     );
     let (mut world, entity) = world_with_video(&markup);
-    install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
+    let gate = install_gated_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
     acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
@@ -123,6 +123,7 @@ fn the_poster_shows_until_the_picture_does() {
         content(&world, entity),
         Some(UIImageSource::Key("project://ui/loading.png".to_owned()))
     );
+    gate.release();
 
     update_until(&mut world, |world| {
         world

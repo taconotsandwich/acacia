@@ -206,9 +206,14 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
                     && session.stream().is_none()
             })
     });
+    // `clip().get()` reads the handle directly, so tick once more after it is
+    // loaded to ensure `tick_loaded` has recorded the initial clip while hidden.
+    acacia_ui_mount::ui_extension_system(&mut world);
     let (id, handle, before) = {
         let state = world.resource::<VideoState>();
         let (id, session) = state.sessions.iter().next().expect("hidden session");
+        assert!(!session.picture_wanted());
+        assert!(session.stream().is_none());
         (
             id.clone(),
             session.clip().clone(),
