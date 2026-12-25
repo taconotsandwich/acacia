@@ -201,6 +201,32 @@ fn an_asset_kind_needs_its_own_asset_type_and_a_finished_load() {
 }
 
 #[test]
+fn a_texture_asset_handle_needs_a_texture_in_the_catalog_or_the_server() {
+    let server = asset_server();
+    let image = AssetId::new();
+    let target = AssetId::new();
+    let unknown = AssetId::new();
+    let loaded = server.load_from_bytes::<Texture>(image, &atex());
+    let _target = server.load_from_bytes::<RenderTextureAsset>(target, &render_texture_asset(4, 4));
+
+    assert_eq!(
+        texture_asset_handle(&server, image).map(|handle| handle.id()),
+        Ok(loaded.id())
+    );
+    assert_eq!(
+        texture_asset_handle(&server, target).map(|handle| handle.id()),
+        Err(TextureResolveError::WrongAssetType {
+            id: target,
+            expected: Texture::TYPE_NAME,
+        })
+    );
+    assert_eq!(
+        texture_asset_handle(&server, unknown).map(|handle| handle.id()),
+        Err(TextureResolveError::UnknownAsset(unknown))
+    );
+}
+
+#[test]
 fn an_image_the_device_cannot_sample_is_refused_before_any_upload() {
     let Fixture { gpu, raw: _raw } = Fixture::with_resources();
     let mut world = world_with(gpu);

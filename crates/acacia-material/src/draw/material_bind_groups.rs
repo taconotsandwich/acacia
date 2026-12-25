@@ -4,7 +4,10 @@ use acacia_core::TextureColorSpace;
 
 use super::*;
 
+mod object_materials;
 mod texture_resolution;
+
+pub(crate) use object_materials::{AuthoredObjectValues, ObjectMaterialStore, prepare_object_materials};
 
 /// Default material bind groups created during GPU pipeline initialization.
 pub struct DefaultMaterialBindGroups {
@@ -45,6 +48,14 @@ impl DefaultMaterialBindGroups {
     pub fn for_passes(&self, pipeline: MaterialPipelineKind, passes: MaterialPassMask) -> MaterialPassBindGroups {
         MaterialPassBindGroups::for_passes(passes, self.for_pipeline(pipeline))
     }
+}
+
+/// The stores whose materials and objects keep imported textures uploaded.
+#[derive(Clone, Copy, Default)]
+pub struct TextureUsers<'a> {
+    pub materials: Option<&'a MaterialStore>,
+    pub authored: Option<&'a crate::project_material::AuthoredMaterialStore>,
+    pub objects: Option<&'a ObjectMaterialStore>,
 }
 
 #[derive(Clone, Debug)]
@@ -122,7 +133,6 @@ impl MaterialBindGroupStore {
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
         textures: &mut TextureStore,
-        runtime_textures: &mut RuntimeTextureRegistry,
         samplers: &mut SamplerCache,
         layout: GpuBindGroupLayoutId,
         white_texture: GpuTextureId,
@@ -134,8 +144,7 @@ impl MaterialBindGroupStore {
         {
             return None;
         }
-        let texture_bindings =
-            self.resolve_pipeline_textures(material, gpu, textures, runtime_textures, samplers, white_texture);
+        let texture_bindings = self.resolve_pipeline_textures(material, gpu, textures, samplers, white_texture);
         let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
@@ -181,8 +190,7 @@ impl MaterialBindGroupStore {
     pub fn cleanup_stale(
         &mut self,
         live_materials: &HashSet<MaterialId>,
-        material_store: Option<&MaterialStore>,
-        authored_store: Option<&crate::project_material::AuthoredMaterialStore>,
+        users: TextureUsers<'_>,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
         texture_store: &mut TextureStore,
@@ -206,8 +214,8 @@ impl MaterialBindGroupStore {
             }
         }
 
-        if material_store.is_some() || authored_store.is_some() {
-            let live_textures = Self::collect_live_pipeline_textures(material_store, authored_store);
+        if users.materials.is_some() || users.authored.is_some() {
+            let live_textures = Self::collect_live_pipeline_textures(users);
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
                 .keys()

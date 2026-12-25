@@ -28,7 +28,7 @@ impl PbrMaterial {
         texture_handle: GpuTextureId,
         sampler_handle: GpuSamplerId,
     ) -> (GpuBufferId, GpuBindGroupId) {
-        let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+        let texture_flags = if self.albedo_texture.is_some() {
             PBR_TEXTURE_BASE_COLOR
         } else {
             0

@@ -4,7 +4,10 @@ mod component_probe;
 pub mod light;
 pub mod line_renderer;
 mod loaded_assets;
-pub mod material;
+pub mod material_overrides;
+#[cfg(any(test, feature = "test-fixtures"))]
+#[path = "tween_test_fixtures/material_scene.rs"]
+mod material_scene;
 pub mod mesh;
 pub mod mesh_renderer;
 pub mod overlays;
@@ -44,19 +47,10 @@ use line_renderer::{
     acacia_line_renderer_set_start_color, acacia_line_renderer_set_start_width, acacia_line_renderer_set_texture_mode,
     acacia_line_renderer_set_use_world_space,
 };
-use material::{
-    acacia_material_create_lit, acacia_material_create_pbr, acacia_material_create_stylized,
-    acacia_material_create_unlit, acacia_material_destroy, acacia_material_exists, acacia_material_get_alpha_mode,
-    acacia_material_get_base_runtime_texture, acacia_material_get_base_texture, acacia_material_get_color,
-    acacia_material_get_offset, acacia_material_get_pbr_slot, acacia_material_get_pipeline_kind,
-    acacia_material_get_shininess, acacia_material_get_stylized_color, acacia_material_get_stylized_double_sided,
-    acacia_material_get_stylized_scalar, acacia_material_get_stylized_texture, acacia_material_get_tiling,
-    acacia_material_set_alpha_mode, acacia_material_set_base_runtime_texture, acacia_material_set_base_texture,
-    acacia_material_set_color, acacia_material_set_offset, acacia_material_set_pbr_slot, acacia_material_set_shininess,
-    acacia_material_set_stylized_color, acacia_material_set_stylized_double_sided, acacia_material_set_stylized_scalar,
-    acacia_material_set_stylized_texture, acacia_material_set_tiling, acacia_project_material_clear_overrides,
-    acacia_project_material_get_texture, acacia_project_material_get_uniform, acacia_project_material_set_texture,
-    acacia_project_material_set_uniform,
+use material_overrides::{
+    acacia_material_overrides_clear, acacia_material_overrides_clear_all, acacia_material_overrides_get_texture,
+    acacia_material_overrides_get_uniform, acacia_material_overrides_set_texture,
+    acacia_material_overrides_set_uniform, acacia_project_material_get_texture, acacia_project_material_get_uniform,
 };
 use mesh::{
     acacia_mesh_create_from_data, acacia_mesh_create_primitive, acacia_mesh_release, acacia_mesh_update_from_data,
@@ -64,9 +58,8 @@ use mesh::{
 use mesh_renderer::{
     acacia_billboard_renderer_get, acacia_billboard_renderer_set, acacia_decal_get, acacia_decal_set,
     acacia_mesh_filter_get, acacia_mesh_filter_set, acacia_mesh_renderer_get, acacia_mesh_renderer_set,
-    acacia_mesh_renderer_set_color, acacia_skinned_mesh_renderer_get_skin_influence_count,
-    acacia_skinned_mesh_renderer_get_skin_matrix_count, acacia_skinned_mesh_renderer_set_skin_influences,
-    acacia_skinned_mesh_renderer_set_skin_matrices,
+    acacia_skinned_mesh_renderer_get_skin_influence_count, acacia_skinned_mesh_renderer_get_skin_matrix_count,
+    acacia_skinned_mesh_renderer_set_skin_influences, acacia_skinned_mesh_renderer_set_skin_matrices,
 };
 pub use registration::register;
 use shadows::{
@@ -143,42 +136,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_line_renderer_set_start_width,
         acacia_line_renderer_set_texture_mode,
         acacia_line_renderer_set_use_world_space,
-        acacia_material_get_tiling,
-        acacia_material_set_tiling,
-        acacia_material_get_offset,
-        acacia_material_set_offset,
-        acacia_material_get_base_runtime_texture,
-        acacia_material_set_base_runtime_texture,
-        acacia_material_get_color,
-        acacia_material_set_color,
-        acacia_material_get_alpha_mode,
-        acacia_material_set_alpha_mode,
-        acacia_material_exists,
-        acacia_material_get_pipeline_kind,
-        acacia_material_destroy,
-        acacia_material_create_unlit,
-        acacia_material_create_lit,
-        acacia_material_create_stylized,
-        acacia_material_get_pbr_slot,
-        acacia_material_set_pbr_slot,
-        acacia_material_get_shininess,
-        acacia_material_set_shininess,
-        acacia_material_create_pbr,
-        acacia_material_get_base_texture,
-        acacia_material_set_base_texture,
-        acacia_project_material_set_uniform,
+        acacia_material_overrides_set_uniform,
+        acacia_material_overrides_get_uniform,
+        acacia_material_overrides_set_texture,
+        acacia_material_overrides_get_texture,
+        acacia_material_overrides_clear,
+        acacia_material_overrides_clear_all,
         acacia_project_material_get_uniform,
-        acacia_project_material_set_texture,
         acacia_project_material_get_texture,
-        acacia_project_material_clear_overrides,
-        acacia_material_get_stylized_texture,
-        acacia_material_set_stylized_texture,
-        acacia_material_get_stylized_color,
-        acacia_material_set_stylized_color,
-        acacia_material_get_stylized_scalar,
-        acacia_material_set_stylized_scalar,
-        acacia_material_get_stylized_double_sided,
-        acacia_material_set_stylized_double_sided,
         acacia_mesh_create_from_data,
         acacia_mesh_update_from_data,
         acacia_mesh_release,
@@ -191,7 +156,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_mesh_filter_set,
         acacia_mesh_renderer_get,
         acacia_mesh_renderer_set,
-        acacia_mesh_renderer_set_color,
         acacia_skinned_mesh_renderer_set_skin_matrices,
         acacia_skinned_mesh_renderer_get_skin_matrix_count,
         acacia_skinned_mesh_renderer_set_skin_influences,

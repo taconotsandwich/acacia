@@ -283,7 +283,7 @@ pub(super) fn collect_override_candidates(
                 if filter_tag.is_some_and(|tag| cmd.tag != *tag) {
                     continue;
                 }
-                if matches_culling_filter(table, cmd.slot, cmd.entity_index, culling_mask, culling_results) {
+                if matches_culling_filter(table, cmd.slot, cmd.entity.index(), culling_mask, culling_results) {
                     out.push(GeometryCandidate {
                         vertex_buffer: cmd.vertex_buffer(),
                         index_buffer: cmd.gpu_mesh.index_buffer,
@@ -509,6 +509,9 @@ pub(super) fn create_single_texture_bg(
     })
 }
 
+/// The group of `asset` with the pass globals, the blit source and the tint
+/// over its values: those of `object` for a renderer that draws its own
+/// overrides, the material's otherwise.
 #[expect(
     clippy::too_many_arguments,
     reason = "authored material bind group override resolves shader properties, globals, and optional blit source"
@@ -520,6 +523,7 @@ pub(super) fn resolve_authored_bind_group(
     asset: &AuthoredMaterialAsset,
     material_layout_id: GpuBindGroupLayoutId,
     globals: &PassGlobals,
+    object: Option<AuthoredObjectValues<'_>>,
     blit_source: Option<&TextureView>,
     blit_tint: Option<Color>,
 ) -> Option<BindGroup> {
@@ -534,7 +538,9 @@ pub(super) fn resolve_authored_bind_group(
     let fallback_view = res.textures.view(defaults.white_texture).ok()?;
     let fallback_sampler = res.samplers.get(defaults.material_sampler).ok()?;
 
-    let mut uniform_words = asset.uniform_words.clone();
+    let mut uniform_words = object
+        .map_or(asset.instance.uniform_words.as_slice(), |object| object.words)
+        .to_vec();
     patch_authored_uniforms(&asset.shader.properties, &mut uniform_words, globals, blit_tint);
 
     let uniform_buffer = if asset.shader.uniform_size > 0 {
@@ -572,7 +578,7 @@ pub(super) fn resolve_authored_bind_group(
     }
 
     let material_textures = world.get_resource::<MaterialBindGroupStore>();
-    for (tex_desc, handle) in asset.instance.textures.iter().zip(&asset.textures) {
+    for (index, (tex_desc, handle)) in asset.instance.textures.iter().zip(&asset.textures).enumerate() {
         let override_view = globals
             .textures
             .iter()
@@ -585,6 +591,10 @@ pub(super) fn resolve_authored_bind_group(
             && let Some(src) = blit_source
         {
             src
+        } else if let Some(texture) = object.and_then(|object| object.textures.get(index))
+            && let Ok(view) = res.textures.view(texture.texture)
+        {
+            view
         } else if let (Some(store), Some(handle)) = (material_textures.as_deref(), handle.as_ref())
             && let Some(gpu_tex) = store.cached_base_texture(handle)
             && let Ok(view) = res.textures.view(gpu_tex)

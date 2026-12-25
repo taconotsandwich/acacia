@@ -57,6 +57,13 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
                 crate::mesh_renderer::write_decal(world, entity, &data);
             }
         }
+        Render3dCommand::EditMaterialOverrides { entity, edit } => {
+            if world.is_alive(entity)
+                && let Some(mut overrides) = world.get_component_mut::<acacia_render3d::MaterialOverrides>(entity)
+            {
+                edit.apply(&mut overrides);
+            }
+        }
     }
 }
 

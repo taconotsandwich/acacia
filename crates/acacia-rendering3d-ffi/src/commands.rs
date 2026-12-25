@@ -1,4 +1,5 @@
 use crate::camera::FfiCamera3D;
+use crate::material_overrides::MaterialOverrideEdit;
 use crate::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer};
 use acacia_core::Entity;
 
@@ -21,4 +22,5 @@ pub enum Render3dCommand {
     SetMeshFilter { entity: Entity, data: FfiMeshFilter },
     SetBillboardRenderer { entity: Entity, data: FfiBillboardRenderer },
     SetDecal { entity: Entity, data: FfiDecal },
+    EditMaterialOverrides { entity: Entity, edit: MaterialOverrideEdit },
 }

@@ -1,14 +1,15 @@
 # acacia-rendering3d-ffi
 
 The C ABI that C# scripts use for 3D rendering: `extern "C"` exports over
-the cameras, lights, materials, meshes and renderers of the 3D crates.
+the cameras, lights, meshes, renderers and material overrides of the 3D
+crates.
 
 Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports camera, light, probe, material, mesh, renderer, decal, line and
-  trail access. A replaced 3D renderer's shadows apply through the
+- Exports camera, light, probe, mesh, renderer, material override, decal,
+  line and trail access. A replaced 3D renderer's shadows apply through the
   Camera3D settings hook `acacia-material` registers, not here.
 - Exports the `acacia_shadows_get_*`/`_set_*` shadow quality, atlas size,
   cascade count and filter over `acacia-light3d`'s `Shadows`.
@@ -17,7 +18,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `camera`, `light`, `material`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
+| `camera`, `light`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
+| `material_overrides` | The exports over a renderer's `MaterialOverrides`; `src/material_overrides/project.rs` reads the drawn values behind a generated project material class |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
 | `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |
 | `shadows` | The `Shadows` options; -1 or 0 crosses as an option the renderer's settings fill |
@@ -32,10 +34,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`; the material tween fixtures join it only with
    `test-fixtures`.
-2. A setter called during script dispatch defers: camera and renderer
-   writes as a `Render3dCommand` (`push_domain_command`), light, probe,
-   line, trail and shadow option writes through `push_world_command`.
-   Camera, light, probe and line point getters read the overlay first.
+2. A setter called during script dispatch defers: camera, renderer and
+   override writes as a `Render3dCommand` (`push_domain_command`), light,
+   probe, line, trail and shadow option writes through
+   `push_world_command`, whose queue applies first. Camera, light, probe
+   and line point getters read the overlay first. An override write is
+   checked against the renderer, material and set the overlay shows and
+   lands after the renderer write before it, so a renderer added in the
+   same dispatch takes overrides, starting with none.
 3. Script-built meshes are validated here as well as in C#: in-range
    triangles, and each optional channel one value per position or none.
    Skin influences arrive as two arrays, a count per vertex and the
@@ -51,13 +57,17 @@ Package: `acacia-rendering3d`. Zone: runtime.
 5. A set refuses with `InvalidArgument`. When a builder refused the value,
    `acacia_light3d_last_error` returns its `Light3DError` by position; an
    undefined enum or flag byte is this crate's own refusal and leaves 255.
+6. The material tween fixtures publish one built-in PBR material and one
+   project material straight into `MaterialBindingLayouts` and spawn mesh
+   renderers that draw them; `src/tween_test_fixtures/material_scene.rs`
+   names no material store, so `acacia-tween`'s tests include it by path.
 
 ## Dependencies
 
 - `acacia-render3d`, `acacia-light3d`, `acacia-material`, `acacia-mesh`,
   `acacia-line`, `acacia-render`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
-  `acacia-scripting-core`, `acacia-scripting-ffi` and the GPU, loader and
-  ECS crates.
+  `acacia-scripting-core`, `acacia-scripting-ffi` and the loader and ECS
+  crates.
 - Dependent: `acacia-runtime`.
 
 ## Testing

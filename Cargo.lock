@@ -4759,7 +4759,9 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-render",
+ "acacia-render3d",
  "acacia-rhi",
+ "acacia-script-host",
  "acacia-shader",
  "acacia-wgsl-minify",
  "acacia-zone",
@@ -5071,9 +5073,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-shader",
  "acacia-shader-aot",
- "acacia-value",
  "glam 0.34.2",
- "serde_json",
  "toml",
  "uuid",
 ]
@@ -6274,14 +6274,12 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-input",
  "acacia-loader",
- "acacia-material",
  "acacia-node",
  "acacia-profiler",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
  "acacia-script-time",
- "acacia-shader",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -6302,7 +6300,6 @@ dependencies = [
  "smallvec",
  "thiserror 2.0.21",
  "tracing",
- "uuid",
 ]
 
 [[package]]

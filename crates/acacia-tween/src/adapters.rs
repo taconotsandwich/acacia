@@ -14,7 +14,7 @@ mod material;
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum AdapterTarget {
-    Material { id_lo: u64, id_hi: u64, parameter: String },
+    Material { entity: u64, key: u64 },
     AudioVolume { voice: u32 },
     AudioPitch { voice: u32 },
     CameraFieldOfView { entity: u64 },
@@ -34,18 +34,14 @@ pub(crate) enum ResolvedAdapter {
 impl ResolvedAdapter {
     pub(crate) fn new(world: &World, target: &AdapterTarget, shape: ValueShape) -> Result<Self, TweenError> {
         match target {
-            AdapterTarget::Material {
-                id_lo,
-                id_hi,
-                parameter,
-            } => {
+            AdapterTarget::Material { entity, key } => {
                 #[cfg(feature = "material")]
                 {
-                    material::MaterialTarget::resolve(world, *id_lo, *id_hi, parameter, shape).map(Self::Material)
+                    material::MaterialTarget::resolve(world, *entity, *key, shape).map(Self::Material)
                 }
                 #[cfg(not(feature = "material"))]
                 {
-                    let _ = (world, id_lo, id_hi, parameter, shape);
+                    let _ = (world, entity, key, shape);
                     Err(TweenError::MissingBinding)
                 }
             }
@@ -151,6 +147,8 @@ impl ResolvedAdapter {
         match self {
             #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
             Self::Camera(target) => target.entity,
+            #[cfg(feature = "material")]
+            Self::Material(target) => target.entity,
             #[allow(unreachable_patterns)]
             _ => acacia_core::Entity::PLACEHOLDER,
         }
@@ -194,13 +192,17 @@ impl ResolvedAdapter {
             _ => {}
         }
     }
-    #[cfg(feature = "material")]
-    pub(crate) fn resource_range(&self) -> Option<(u8, u128, u64, u64)> {
-        match self {
-            #[cfg(feature = "material")]
-            Self::Material(target) => Some(target.resource_range()),
-            #[allow(unreachable_patterns)]
-            _ => None,
-        }
-    }
+}
+
+/// An entity as an adapter target holds it: the generation in the upper 32
+/// bits and the index in the lower, as `Entity` packs them.
+#[cfg(any(feature = "camera-2d", feature = "camera-3d", feature = "material"))]
+fn entity_bits(entity: acacia_core::Entity) -> u64 {
+    (u64::from(entity.generation()) << 32) | u64::from(entity.index())
+}
+
+/// The entity an adapter target's bits name.
+#[cfg(any(feature = "camera-2d", feature = "camera-3d", feature = "material"))]
+fn entity_from_bits(bits: u64) -> acacia_core::Entity {
+    acacia_core::Entity::new(bits as u32, (bits >> 32) as u32)
 }

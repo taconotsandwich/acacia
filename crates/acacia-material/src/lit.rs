@@ -5,16 +5,15 @@ use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
-    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    GpuTextureId, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
-use acacia_rhi::Handle as GpuHandle;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, BaseTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
+    AlphaMode, AssetTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
     MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, MaterialUniforms,
 };
 
@@ -27,7 +26,6 @@ pub use pipeline::LitPipelineRes;
 pub struct LitMaterial {
     pub(crate) base_color: Color,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
-    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub(crate) shininess: f32,
     pub(crate) alpha_mode: AlphaMode,
     pub(crate) tiling: [f32; 2],
@@ -57,9 +55,8 @@ impl MaterialEngine for LitMaterial {
     }
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Lit(LitTextureSources {
-            base: BaseTextureSource {
+            base: AssetTextureSource {
                 asset: self.albedo_texture.as_ref(),
-                runtime: self.albedo_runtime_texture,
                 sampler: Default::default(),
             },
         })
@@ -108,7 +105,6 @@ impl Default for LitMaterial {
         Self {
             base_color: Color::WHITE,
             albedo_texture: None,
-            albedo_runtime_texture: None,
             shininess: 32.0,
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
@@ -231,11 +227,7 @@ impl LitMaterial {
             ],
             shininess: self.shininess,
             alpha_cutoff,
-            has_texture: if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
-                1
-            } else {
-                0
-            },
+            has_texture: if self.albedo_texture.is_some() { 1 } else { 0 },
             _padding: 0.0,
             tiling: self.tiling,
             offset: self.offset,

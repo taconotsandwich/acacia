@@ -5,8 +5,7 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, RenderLayers, WorldTransform3D};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, RuntimeTextureRegistry,
-    SamplerCache, TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
 use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
@@ -21,7 +20,7 @@ use glam::{Mat4, Vec2, Vec3};
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 use crate::draw::{
     AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
-    MaterialPassBindGroups,
+    MaterialPassBindGroups, ObjectMaterialStore,
 };
 use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
@@ -36,6 +35,7 @@ mod draw_preparation;
 mod frame_plan;
 pub(crate) use frame_plan::register_camera_3d_frame;
 mod material_assets;
+mod material_layouts;
 mod probe_capture;
 pub(crate) use probe_capture::{ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state};
 mod static_instance_draws;
@@ -54,6 +54,7 @@ pub use camera_preparation::upload_output_camera_uniforms;
 pub(crate) use draw_collection::resolved_entity_lod;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
+pub(crate) use material_layouts::{PublishedMaterials, publish_material_layouts};
 
 pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::RenderOutputDescriptor> {
     let mut outputs = Vec::new();

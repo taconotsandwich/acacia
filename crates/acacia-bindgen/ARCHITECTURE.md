@@ -23,9 +23,9 @@ Package: none. Zone: tooling.
 |---|---|
 | `api_sources` | `API_SOURCE_DIRS` and `compose`: every source's descriptor files, ordered by stem |
 | `schema` | The descriptor format: `ApiFile`, `TypeDef`, `FunctionDesc`, `ParamDesc`, `FfiCallMode`, `FfiTargets`, `ManagedComponentDesc`, `MaterialSlot`, `MaterialProperties` |
-| `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement, material property names and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
+| `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement, material property names and texture slots, and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
 | `validate`, `type_size` | Alignment-gap warnings; C sizes and alignments |
-| `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; PBR parameter and slot tables for Rust and C#; the built-in material field table |
+| `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; the PBR parameter structs for Rust; the built-in material field table and the property keys with their hashes and layout rows |
 | `emit_csharp` | C# FFI types (one `FfiTypes.g.cs` per declared namespace) and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
 | `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
@@ -60,8 +60,8 @@ sources), an unknown type, inconsistent enablement or a bad Rust owner.
 
 - Rust into `bindings/output`: `ffi_types.rs`, `layout_assertions.rs`,
   `layout_hashes.rs`, `managed_component_enablement.rs`, `ffi_retain.rs`,
-  `pbr_parameters.rs`, `pbr_slots.rs`, `builtin_material_fields.rs` and
-  one file per Rust owner, such as `ffi_acacia_audio_plugin_api.rs`; plus
+  `pbr_parameters.rs`, `builtin_material_fields.rs`,
+  `material_property_keys.rs` and one file per Rust owner, such as `ffi_acacia_audio_plugin_api.rs`; plus
   `acacia.h`. A package module's types go to its FFI crate, such as
   `crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs`, split into
   numbered part files above 640 lines.
@@ -109,13 +109,13 @@ output names. It never writes. `--plugin-api` writes one plugin's
   browser bridge checks), `acacia-editor-protocol` (`RouteId`),
   `acacia-ui-api` (the UI contract), `acacia-ui-style` under `ui`.
   Third-party: `serde`, `toml`, `thiserror`, `xxhash-rust`.
-- Dependents: `acacia-build`, `acacia-editor-cli`,
-  `acacia-audio-authoring-editor`, `acacia-audio-mixer-editor`,
-  `acacia-audio-session-editor`.
+- Dependents: `acacia-build`, `acacia-editor-cli`, `acacia-audio-authoring-editor`,
+  `acacia-audio-mixer-editor`, `acacia-audio-session-editor`.
 - Generated-file readers include `crates/acacia-scripting-core/src/types.rs`,
   `crates/acacia-runtime/src/lib.rs`, `crates/acacia-material/src/pbr.rs` and
-  `src/engine/builtin_fields.rs`, `crates/acacia-scripting-ffi/src/ffi/component_probe.rs`
-  and `crates/acacia-audio-plugin-api/src/lib.rs`.
+  `src/engine/builtin_fields.rs`, `crates/acacia-render3d/src/material_overrides.rs`,
+  `crates/acacia-scripting-ffi/src/ffi/component_probe.rs` and
+  `crates/acacia-audio-plugin-api/src/lib.rs`.
 
 ## Features
 

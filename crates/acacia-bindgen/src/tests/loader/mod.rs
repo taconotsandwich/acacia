@@ -213,6 +213,40 @@ fn duplicate_material_property_error() {
 }
 
 #[test]
+fn material_texture_property_fills_one_slot_of_its_own() {
+    let result = ApiModel::load_str(
+        r#"
+        [[material_properties]]
+        material = "Pbr"
+        properties = [
+            { name = "albedo_texture", kind = "texture", slot = 0 },
+            { name = "normal_texture", kind = "texture", slot = 0 },
+        ]
+    "#,
+    );
+    assert!(matches!(
+        result.unwrap_err(),
+        LoadError::DuplicateMaterialTextureSlot { material, name, slot: 0 }
+            if material == "Pbr" && name == "normal_texture"
+    ));
+}
+
+#[test]
+fn material_property_slot_goes_with_the_texture_kind() {
+    for property in [
+        r#"{ name = "albedo_texture", kind = "texture" }"#,
+        r#"{ name = "metallic", kind = "float", slot = 2 }"#,
+    ] {
+        let source = format!("[[material_properties]]\nmaterial = \"Pbr\"\nproperties = [{property}]\n");
+        let error = ApiModel::load_str(&source).unwrap_err();
+        assert!(
+            matches!(&error, LoadError::MaterialTextureSlotMismatch { material, .. } if material == "Pbr"),
+            "{property}: {error}"
+        );
+    }
+}
+
+#[test]
 fn material_properties_load_in_declaration_order() {
     let model = ApiModel::load_str(
         r#"

@@ -20,7 +20,7 @@ fn camera_target(entity: Entity, fov: bool) -> Result<TweenTarget<f32>, TweenErr
     if entity.generation() == 0 {
         return Err(TweenError::MissingBinding);
     }
-    let entity = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    let entity = super::entity_bits(entity);
     Ok(TweenTarget::adapter(if fov {
         AdapterTarget::CameraFieldOfView { entity }
     } else {
@@ -51,7 +51,7 @@ impl CameraTarget {
         if shape != ValueShape::Float {
             return Err(TweenError::TypeMismatch);
         }
-        let entity = Entity::new(entity as u32, (entity >> 32) as u32);
+        let entity = super::entity_from_bits(entity);
         if !world.is_alive(entity) {
             return Err(TweenError::MissingBinding);
         }

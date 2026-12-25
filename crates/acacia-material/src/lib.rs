@@ -93,9 +93,8 @@ pub use pbr_features::{
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
-    AuthoredMaterialAsset, AuthoredMaterialError, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
-    AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet,
-    AuthoredMaterialOverrideStore, AuthoredMaterialPipelines, AuthoredMaterialStore,
+    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialIdentity,
+    AuthoredMaterialPipelines, AuthoredMaterialStore,
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{

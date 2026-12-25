@@ -288,9 +288,9 @@ pub enum MaterialSlotKind {
     Samplers,
 }
 
-/// One `[[material_properties]]` entry: the properties of the built-in
-/// material kind `material` (such as `Pbr`, whose Rust type is
-/// `PbrMaterial`), in key order.
+/// One `[[material_properties]]` entry: the overridable properties of the
+/// built-in material kind `material` (such as `Pbr`, whose Rust type is
+/// `PbrMaterial`), in layout order.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialProperties {
@@ -305,9 +305,10 @@ pub struct MaterialProperties {
 pub struct MaterialProperty {
     pub name: String,
     pub kind: MaterialPropertyKind,
-    /// A write to the property recomputes the PBR lobe flags.
+    /// The texture slot a `texture` property fills, in the kind's slot
+    /// order; the other kinds have none.
     #[serde(default)]
-    pub activates: bool,
+    pub slot: Option<u8>,
 }
 
 /// A property's value kind, spelled as the engine's `MaterialPropertyKind`.
@@ -316,6 +317,8 @@ pub struct MaterialProperty {
 #[non_exhaustive]
 pub enum MaterialPropertyKind {
     Float,
+    Vec2,
     Vec3,
     Color,
+    Texture,
 }

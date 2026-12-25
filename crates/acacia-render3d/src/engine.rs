@@ -93,3 +93,13 @@ pub const fn camera_3d_clear_color_offset() -> usize {
 pub const fn skinned_mesh_morph_revision(renderer: &SkinnedMeshRenderer) -> u64 {
     renderer.morph_revision_internal()
 }
+
+mod material_overrides;
+
+pub use material_overrides::{
+    MAX_MATERIAL_OVERRIDES, MaterialBindingLayouts, MaterialOverrideEntry, MaterialOverrideIndex,
+    MaterialOverrideRemovals, MaterialOverrideValue, MaterialOverrideWrite, MaterialOverridesState, PropertyCheck,
+    apply_clear, apply_clear_all, apply_set, bind_material_overrides, check_set_texture, check_set_uniform,
+    install_material_overrides, material_property_key_bits, material_property_key_from_bits, override_value,
+    property_check, renderer_material, reserve_entries, world_renderer_material,
+};

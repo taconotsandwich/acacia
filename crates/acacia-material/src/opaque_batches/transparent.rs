@@ -373,7 +373,7 @@ fn collect_authored_command(
             base_vertex: mesh.base_vertex,
         },
         layer_order: layer_order_from_sort_key(cmd.sort_key),
-        entity_index: cmd.entity_index,
+        entity_index: cmd.entity.index(),
         gi_override: 0,
         first_slot: cmd.slot,
         instance_count: 1,

@@ -5,17 +5,16 @@ use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
-    GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    GpuSamplerId, GpuTextureId, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
-use acacia_rhi::Handle as GpuHandle;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialPassInfo,
-    MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
+    AlphaMode, AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
+    MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
 
 mod pipeline;
@@ -30,7 +29,6 @@ pub struct StylizedMaterial {
     pub(crate) rim_color: Color,
     pub(crate) outline_color: Color,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
-    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub(crate) normal_texture_asset: Option<Handle<Texture>>,
     pub(crate) shade_texture_asset: Option<Handle<Texture>>,
     pub(crate) shade_mask_texture_asset: Option<Handle<Texture>>,
@@ -73,15 +71,10 @@ impl MaterialEngine for StylizedMaterial {
         MaterialPassInfo::for_builtin(MaterialPipelineKind::Stylized, self.alpha_mode)
     }
 
-    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
-        self.albedo_runtime_texture = texture;
-    }
-
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Stylized(StylizedTextureSources {
-            base: BaseTextureSource {
+            base: AssetTextureSource {
                 asset: self.albedo_texture.as_ref(),
-                runtime: self.albedo_runtime_texture,
                 sampler: Default::default(),
             },
             normal: AssetTextureSource {
@@ -173,7 +166,6 @@ impl Default for StylizedMaterial {
             rim_color: Color::new(0.85, 0.78, 1.0, 1.0),
             outline_color: Color::new(0.025, 0.023, 0.032, 1.0),
             albedo_texture: None,
-            albedo_runtime_texture: None,
             normal_texture_asset: None,
             shade_texture_asset: None,
             shade_mask_texture_asset: None,
@@ -544,7 +536,7 @@ impl StylizedMaterial {
     }
 
     pub(crate) fn to_uniforms(&self) -> StylizedMaterialUniforms {
-        let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+        let texture_flags = if self.albedo_texture.is_some() {
             PBR_TEXTURE_BASE_COLOR
         } else {
             0

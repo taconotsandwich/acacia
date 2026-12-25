@@ -2,8 +2,8 @@ use acacia_core::TextureColorSpace;
 
 use super::*;
 use crate::material::{
-    AssetTextureSource, BaseTextureSource, LitTextureBindings, MaterialTextureBindings, MaterialTextureSources,
-    PbrTextureBindings, ResolvedTextureBinding, StylizedTextureBindings, UnlitTextureBindings,
+    AssetTextureSource, LitTextureBindings, MaterialTextureBindings, MaterialTextureSources, PbrTextureBindings,
+    ResolvedTextureBinding, StylizedTextureBindings, UnlitTextureBindings,
 };
 
 const BASE_TEXTURE_COLOR_SPACES: [TextureColorSpace; 1] = [TextureColorSpace::Srgb];
@@ -29,12 +29,6 @@ const STYLIZED_TEXTURE_COLOR_SPACES: [TextureColorSpace; 8] = [
     TextureColorSpace::Linear,
     TextureColorSpace::Linear,
 ];
-
-/// One base texture and the color space its bytes are uploaded in.
-struct BaseTextureRequest<'a> {
-    source: BaseTextureSource<'a>,
-    color_space: TextureColorSpace,
-}
 
 pub(super) fn pipeline_texture_color_spaces(pipeline: MaterialPipelineKind) -> &'static [TextureColorSpace] {
     match pipeline {
@@ -62,121 +56,43 @@ impl MaterialBindGroupStore {
         material: &dyn Material,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-        runtime_textures: &mut RuntimeTextureRegistry,
         samplers: &mut SamplerCache,
         white_texture: GpuTextureId,
     ) -> MaterialTextureBindings {
-        match material.texture_sources() {
-            MaterialTextureSources::Unlit(sources) => {
-                let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Unlit);
-                MaterialTextureBindings::Unlit(UnlitTextureBindings {
-                    base: self.resolve_base(
-                        BaseTextureRequest {
-                            source: sources.base,
-                            color_space: color_spaces[0],
-                        },
-                        gpu,
-                        textures,
-                        runtime_textures,
-                        samplers,
-                        white_texture,
-                    ),
-                })
-            }
-            MaterialTextureSources::Lit(sources) => {
-                let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Lit);
-                MaterialTextureBindings::Lit(LitTextureBindings {
-                    base: self.resolve_base(
-                        BaseTextureRequest {
-                            source: sources.base,
-                            color_space: color_spaces[0],
-                        },
-                        gpu,
-                        textures,
-                        runtime_textures,
-                        samplers,
-                        white_texture,
-                    ),
-                })
-            }
-            MaterialTextureSources::Pbr(sources) => {
-                let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
-                let base = self.resolve_base(
-                    BaseTextureRequest {
-                        source: sources.base,
-                        color_space: color_spaces[0],
-                    },
-                    gpu,
-                    textures,
-                    runtime_textures,
-                    samplers,
-                    white_texture,
-                );
-                let mut resolve = |source, color_space| {
-                    self.resolve_asset(source, color_space, gpu, textures, samplers, white_texture)
-                };
-                MaterialTextureBindings::Pbr(PbrTextureBindings {
-                    base,
-                    normal: resolve(sources.normal, color_spaces[1]),
-                    metallic_roughness: resolve(sources.metallic_roughness, color_spaces[2]),
-                    emissive: resolve(sources.emissive, color_spaces[3]),
-                    clearcoat: resolve(sources.clearcoat, color_spaces[4]),
-                    clearcoat_normal: resolve(sources.clearcoat_normal, color_spaces[5]),
-                    sheen_color: resolve(sources.sheen_color, color_spaces[6]),
-                    specular: resolve(sources.specular, color_spaces[7]),
-                    transmission: resolve(sources.transmission, color_spaces[8]),
-                    anisotropy: resolve(sources.anisotropy, color_spaces[9]),
-                })
-            }
-            MaterialTextureSources::Stylized(sources) => {
-                let color_spaces = pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
-                let base = self.resolve_base(
-                    BaseTextureRequest {
-                        source: sources.base,
-                        color_space: color_spaces[0],
-                    },
-                    gpu,
-                    textures,
-                    runtime_textures,
-                    samplers,
-                    white_texture,
-                );
-                let mut resolve = |source, color_space| {
-                    self.resolve_asset(source, color_space, gpu, textures, samplers, white_texture)
-                };
-                MaterialTextureBindings::Stylized(StylizedTextureBindings {
-                    base,
-                    normal: resolve(sources.normal, color_spaces[1]),
-                    shade: resolve(sources.shade, color_spaces[2]),
-                    shade_mask: resolve(sources.shade_mask, color_spaces[3]),
-                    matcap: resolve(sources.matcap, color_spaces[4]),
-                    matcap_mask: resolve(sources.matcap_mask, color_spaces[5]),
-                    rim_mask: resolve(sources.rim_mask, color_spaces[6]),
-                    outline_mask: resolve(sources.outline_mask, color_spaces[7]),
-                })
-            }
-        }
-    }
-
-    fn resolve_base(
-        &mut self,
-        request: BaseTextureRequest<'_>,
-        gpu: &GpuDevice,
-        textures: &mut TextureStore,
-        runtime_textures: &mut RuntimeTextureRegistry,
-        samplers: &mut SamplerCache,
-        white_texture: GpuTextureId,
-    ) -> ResolvedTextureBinding {
-        let BaseTextureRequest { source, color_space } = request;
-        let (texture, ready) = if let Some(runtime) = source.runtime {
-            self.texture_for_runtime_source(runtime, gpu, textures, runtime_textures, white_texture)
-        } else {
-            self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture)
+        let sources = material.texture_sources();
+        let color_spaces = pipeline_texture_color_spaces(sources.pipeline_kind());
+        let mut resolve = |source, slot: usize| {
+            self.resolve_asset(source, color_spaces[slot], gpu, textures, samplers, white_texture)
         };
-        ResolvedTextureBinding {
-            texture,
-            sampler: samplers.get_or_create(gpu, &acacia_render::engine::texture_sampler_descriptor(&source.sampler)),
-            ready,
+        match sources {
+            MaterialTextureSources::Unlit(sources) => MaterialTextureBindings::Unlit(UnlitTextureBindings {
+                base: resolve(sources.base, 0),
+            }),
+            MaterialTextureSources::Lit(sources) => MaterialTextureBindings::Lit(LitTextureBindings {
+                base: resolve(sources.base, 0),
+            }),
+            MaterialTextureSources::Pbr(sources) => MaterialTextureBindings::Pbr(PbrTextureBindings {
+                base: resolve(sources.base, 0),
+                normal: resolve(sources.normal, 1),
+                metallic_roughness: resolve(sources.metallic_roughness, 2),
+                emissive: resolve(sources.emissive, 3),
+                clearcoat: resolve(sources.clearcoat, 4),
+                clearcoat_normal: resolve(sources.clearcoat_normal, 5),
+                sheen_color: resolve(sources.sheen_color, 6),
+                specular: resolve(sources.specular, 7),
+                transmission: resolve(sources.transmission, 8),
+                anisotropy: resolve(sources.anisotropy, 9),
+            }),
+            MaterialTextureSources::Stylized(sources) => MaterialTextureBindings::Stylized(StylizedTextureBindings {
+                base: resolve(sources.base, 0),
+                normal: resolve(sources.normal, 1),
+                shade: resolve(sources.shade, 2),
+                shade_mask: resolve(sources.shade_mask, 3),
+                matcap: resolve(sources.matcap, 4),
+                matcap_mask: resolve(sources.matcap_mask, 5),
+                rim_mask: resolve(sources.rim_mask, 6),
+                outline_mask: resolve(sources.outline_mask, 7),
+            }),
         }
     }
 
@@ -197,7 +113,7 @@ impl MaterialBindGroupStore {
         }
     }
 
-    fn texture_for_asset_source(
+    pub(super) fn texture_for_asset_source(
         &mut self,
         texture_source: Option<&Handle<Texture>>,
         color_space: TextureColorSpace,
@@ -235,37 +151,25 @@ impl MaterialBindGroupStore {
         (texture, true)
     }
 
-    fn texture_for_runtime_source(
-        &mut self,
-        texture_source: GpuHandle<RuntimeTexture>,
-        gpu: &GpuDevice,
-        textures: &mut TextureStore,
-        runtime_textures: &mut RuntimeTextureRegistry,
-        white_texture: GpuTextureId,
-    ) -> (GpuTextureId, bool) {
-        let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures) else {
-            return (white_texture, false);
-        };
-        (texture, true)
-    }
-
-    pub(super) fn collect_live_pipeline_textures(
-        material_store: Option<&MaterialStore>,
-        authored_store: Option<&crate::project_material::AuthoredMaterialStore>,
-    ) -> HashSet<MaterialTextureKey> {
+    pub(super) fn collect_live_pipeline_textures(users: TextureUsers<'_>) -> HashSet<MaterialTextureKey> {
         let mut live_textures = HashSet::new();
-        if let Some(material_store) = material_store {
-            for (_, material) in material_store.iter() {
+        if let Some(materials) = users.materials {
+            for (_, material) in materials.iter() {
                 visit_asset_sources(material.texture_sources(), |source, color_space| {
                     insert_live_texture(&mut live_textures, source, color_space);
                 });
             }
         }
-        if let Some(authored_store) = authored_store {
-            for (_, material) in authored_store.iter() {
+        if let Some(authored) = users.authored {
+            for (_, material) in authored.iter() {
                 for (texture, handle) in material.instance.textures.iter().zip(&material.textures) {
                     insert_live_texture(&mut live_textures, handle.as_ref(), texture.color_space);
                 }
+            }
+        }
+        if let Some(objects) = users.objects {
+            for (handle, color_space) in objects.asset_textures() {
+                insert_live_texture(&mut live_textures, Some(handle), color_space);
             }
         }
         live_textures

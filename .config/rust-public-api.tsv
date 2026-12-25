@@ -6438,40 +6438,9 @@ acacia-loader	Acacia.Engine	method	Text	with_text	self	script
 acacia-loader	Acacia.Engine	struct	Bytes			script
 acacia-loader	Acacia.Engine	struct	Handle			script
 acacia-loader	Acacia.Engine	struct	Text			script
-acacia-material	Acacia.Engine	data_enum	AlphaMode			script
-acacia-material	Acacia.Engine	enum	ShadingModel			script
-acacia-material	Acacia.Engine	enum	ShadingPath			script
-acacia-material	Acacia.Engine	field	Anisotropy	rotation		script
-acacia-material	Acacia.Engine	field	Anisotropy	strength		script
-acacia-material	Acacia.Engine	field	Anisotropy	texture_asset		script
-acacia-material	Acacia.Engine	field	Clearcoat	factor		script
-acacia-material	Acacia.Engine	field	Clearcoat	normal_texture_asset		script
-acacia-material	Acacia.Engine	field	Clearcoat	roughness		script
-acacia-material	Acacia.Engine	field	Clearcoat	texture_asset		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	length		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	max_distance		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	thickness		script
-acacia-material	Acacia.Engine	field	Eye	cornea_ior		script
-acacia-material	Acacia.Engine	field	Eye	iris_depth		script
-acacia-material	Acacia.Engine	field	Hair	scatter		script
-acacia-material	Acacia.Engine	field	Hair	shift		script
-acacia-material	Acacia.Engine	field	Hair	specular		script
-acacia-material	Acacia.Engine	field	Sheen	color		script
-acacia-material	Acacia.Engine	field	Sheen	roughness		script
-acacia-material	Acacia.Engine	field	Sheen	texture_asset		script
-acacia-material	Acacia.Engine	field	Specular	color		script
-acacia-material	Acacia.Engine	field	Specular	factor		script
-acacia-material	Acacia.Engine	field	Specular	ior		script
-acacia-material	Acacia.Engine	field	Specular	texture_asset		script
-acacia-material	Acacia.Engine	field	Subsurface	mask		script
-acacia-material	Acacia.Engine	field	Subsurface	profile		script
-acacia-material	Acacia.Engine	field	Subsurface	texture_asset		script
-acacia-material	Acacia.Engine	field	Subsurface	thickness		script
-acacia-material	Acacia.Engine	field	Transmission	attenuation_color		script
-acacia-material	Acacia.Engine	field	Transmission	attenuation_distance		script
-acacia-material	Acacia.Engine	field	Transmission	factor		script
-acacia-material	Acacia.Engine	field	Transmission	texture_asset		script
-acacia-material	Acacia.Engine	field	Transmission	thickness		script
 acacia-material	Acacia.Engine	method	ContactShadowOverride	inherit	assoc	script
 acacia-material	Acacia.Engine	method	DiffusionProfile	ior	self	script
 acacia-material	Acacia.Engine	method	DiffusionProfile	scatter_color	self	script
@@ -6488,231 +6457,8 @@ acacia-material	Acacia.Engine	method	DiffusionProfile	with_scatter_color	self	sc
 acacia-material	Acacia.Engine	method	DiffusionProfile	with_scatter_distance	self	script
 acacia-material	Acacia.Engine	method	DiffusionProfile	with_thickness_range	self	script
 acacia-material	Acacia.Engine	method	DiffusionProfile	with_transmission_tint	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	albedo_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	LitMaterial	alpha_mode	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	base_color	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	offset	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_base_color	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_offset	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_shininess	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	set_tiling	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	shininess	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	tiling	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_base_color	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_offset	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_shininess	self	script
-acacia-material	Acacia.Engine	method	LitMaterial	with_tiling	self	script
-acacia-material	Acacia.Engine	method	Material	alpha_mode	trait	script
-acacia-material	Acacia.Engine	method	Material	double_sided	trait	script
-acacia-material	Acacia.Engine	method	Material	has_forward_lobes	trait	script
-acacia-material	Acacia.Engine	method	Material	has_transmission	trait	script
-acacia-material	Acacia.Engine	method	PbrMaterial	albedo_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	PbrMaterial	alpha_mode	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	anisotropy	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	base_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	clearcoat	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	double_sided	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	emissive_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	emissive_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	emissive_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	PbrMaterial	eye	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	hair	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	ior	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	lobe_flags	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	metallic	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	metallic_roughness_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	PbrMaterial	normal_scale	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	normal_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	PbrMaterial	occlusion_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	offset	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	roughness	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	samplers	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_anisotropy	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_base_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_clearcoat	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_double_sided	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_eye	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_hair	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_ior	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_lobe_flags	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_metallic	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_metallic_roughness_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_normal_scale	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_normal_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_occlusion_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_offset	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_roughness	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_samplers	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_shading_model	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_sheen	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_specular	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_subsurface	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_tiling	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_transmission	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	set_uv_rotation	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	shading_model	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	shading_path	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	sheen	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	specular	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	subsurface	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	tiling	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	transmission	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	uv_rotation	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_anisotropy	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_base_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_clearcoat	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_double_sided	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_color	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_eye	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_hair	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_ior	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_lobe_flags	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_metallic	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_metallic_roughness_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_normal_scale	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_normal_texture	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_occlusion_strength	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_offset	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_roughness	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_samplers	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_shading_model	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_sheen	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_specular	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_subsurface	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_tiling	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_transmission	self	script
-acacia-material	Acacia.Engine	method	PbrMaterial	with_uv_rotation	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	albedo_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	alpha_mode	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	base_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	double_sided	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_mask_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	normal_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	offset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	outline_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	outline_mask_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	outline_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	rim_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	rim_mask_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	rim_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	rim_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_base_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_double_sided	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_normal_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_offset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_softness	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_threshold	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	set_tiling	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shade_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shade_mask_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shade_texture_asset	self|fallible	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_softness	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_threshold	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	tiling	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_base_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_double_sided	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_normal_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_offset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_width	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_color	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_mask_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_texture_asset	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_softness	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_strength	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_threshold	self	script
-acacia-material	Acacia.Engine	method	StylizedMaterial	with_tiling	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	albedo_texture	self|fallible	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	alpha_mode	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	base_color	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	base_color_sampler	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	double_sided	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	offset	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_base_color	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_base_color_sampler	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_double_sided	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_offset	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_tiling	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	set_uv_rotation	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	tiling	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	uv_rotation	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_albedo_texture	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_alpha_mode	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_base_color	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_base_color_sampler	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_double_sided	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_offset	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_tiling	self	script
-acacia-material	Acacia.Engine	method	UnlitMaterial	with_uv_rotation	self	script
-acacia-material	Acacia.Engine	struct	Anisotropy			script
-acacia-material	Acacia.Engine	struct	Clearcoat			script
 acacia-material	Acacia.Engine	struct	ContactShadowOverride		pub_fields=length,max_distance,thickness	script
 acacia-material	Acacia.Engine	struct	DiffusionProfile			script
-acacia-material	Acacia.Engine	struct	Eye			script
-acacia-material	Acacia.Engine	struct	Hair			script
-acacia-material	Acacia.Engine	struct	LitMaterial			script
-acacia-material	Acacia.Engine	struct	PbrMaterial			script
-acacia-material	Acacia.Engine	struct	Sheen			script
-acacia-material	Acacia.Engine	struct	Specular			script
-acacia-material	Acacia.Engine	struct	StylizedMaterial			script
-acacia-material	Acacia.Engine	struct	Subsurface			script
-acacia-material	Acacia.Engine	struct	Transmission			script
-acacia-material	Acacia.Engine	struct	UnlitMaterial			script
-acacia-material	Acacia.Engine	trait	Material			script
-acacia-material	Acacia.Engine	variant	AlphaMode	Blend	unit	script
-acacia-material	Acacia.Engine	variant	AlphaMode	Cutoff	data	script
-acacia-material	Acacia.Engine	variant	AlphaMode	Opaque	unit	script
-acacia-material	Acacia.Engine	variant	ShadingModel	Eye	unit	script
-acacia-material	Acacia.Engine	variant	ShadingModel	Hair	unit	script
-acacia-material	Acacia.Engine	variant	ShadingModel	Standard	unit	script
-acacia-material	Acacia.Engine	variant	ShadingPath	Deferred	unit	script
-acacia-material	Acacia.Engine	variant	ShadingPath	ForwardOpaque	unit	script
-acacia-material	Acacia.Engine	variant	ShadingPath	ForwardTransmissive	unit	script
-acacia-material	Acacia.Engine	variant	ShadingPath	Transparent	unit	script
 acacia-mesh	Acacia.Engine	method	Mesh	bounds	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	colors	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	index_count	self	script
@@ -8283,11 +8029,6 @@ acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
 acacia-render	Acacia.Engine	field	CameraViewport	x		script
 acacia-render	Acacia.Engine	field	CameraViewport	y		script
-acacia-render	Acacia.Engine	field	TextureSampler	mag		script
-acacia-render	Acacia.Engine	field	TextureSampler	min		script
-acacia-render	Acacia.Engine	field	TextureSampler	mip		script
-acacia-render	Acacia.Engine	field	TextureSampler	wrap_u		script
-acacia-render	Acacia.Engine	field	TextureSampler	wrap_v		script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	clear_mode	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	culling_mask	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	entity	self|fallible	script
@@ -8594,7 +8335,6 @@ acacia-render	Acacia.Engine	struct	RenderingPaths			script
 acacia-render	Acacia.Engine	struct	ScreenSize			script
 acacia-render	Acacia.Engine	struct	SortLayerSettings			script
 acacia-render	Acacia.Engine	struct	TextRenderer			script
-acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
 acacia-render	Acacia.Engine	trait	AcaciaRenderFeature			script
 acacia-render	Acacia.Engine	trait	AcaciaRenderPipeline			script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DepthOnly	unit	script
@@ -8792,12 +8532,64 @@ acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
 acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Asset	unit	script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Override	data	script
+acacia-render3d	Acacia.Engine	const		ALBEDO_TEXTURE	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		ALPHA_CUTOFF	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_ROTATION	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ATTENUATION_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ATTENUATION_DISTANCE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		BASE_COLOR	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_NORMAL_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		IOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		METALLIC	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		METALLIC_ROUGHNESS_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		NORMAL_SCALE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		NORMAL_TEXTURE	mods=pbr_material_keys,stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OCCLUSION_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		OFFSET	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_WIDTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_WIDTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_SOFTNESS	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_THRESHOLD	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_COLOR_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHININESS	mods=lit_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		THICKNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		TILING	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		TRANSMISSION	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		TRANSMISSION_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		UV_ROTATION	mods=pbr_material_keys,unlit_material_keys	script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALBEDO		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NONE		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NORMAL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
+acacia-render3d	Acacia.Engine	data_enum	MaterialOverrideError			script
 acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
@@ -8913,6 +8705,27 @@ acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_from_aperture_shutte
 acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_range	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	exposure_multiplier_at	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	metered_fractions	self	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	clear	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	clear_all	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_bool	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_color	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_float	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_int	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_texture	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_uint	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec2	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec3	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec4	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_bool	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_color	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_float	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_int	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_texture	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_uint	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec2	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec3	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec4	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialPropertyKey	new	assoc	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	lod_mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	lod_meshes	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
@@ -8955,6 +8768,8 @@ acacia-render3d	Acacia.Engine	struct	DecalChannels			script
 acacia-render3d	Acacia.Engine	struct	ExposureOverride		pub_fields=ev100,compensation,min_ev100,max_ev100	script
 acacia-render3d	Acacia.Engine	struct	ExposureSettings		pub_fields=mode,ev100,compensation,min_ev100,max_ev100,dark_to_light_speed,light_to_dark_speed,metering,low_percent,high_percent	script
 acacia-render3d	Acacia.Engine	struct	MaterialId			script
+acacia-render3d	Acacia.Engine	struct	MaterialOverrides			script
+acacia-render3d	Acacia.Engine	struct	MaterialPropertyKey			script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
@@ -8967,10 +8782,24 @@ acacia-render3d	Acacia.Engine	variant	ExposureMetering	CenterWeighted	unit	scrip
 acacia-render3d	Acacia.Engine	variant	ExposureMetering	Spot	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	Lightmap	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	ProbeVolumes	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	MissingMaterialLayouts	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	MissingRenderer	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	NilTexture	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	NotFinite	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKeyCollision	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKindMismatch	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	SeveralRenderers	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NilTexture	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NotFinite	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKeyCollision	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKindMismatch	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::UnknownProperty	key		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	bottom		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script

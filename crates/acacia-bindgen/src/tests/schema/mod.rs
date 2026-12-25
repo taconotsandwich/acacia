@@ -170,8 +170,10 @@ fn parse_material_properties() {
         material = "Pbr"
         properties = [
             { name = "base_color", kind = "color" },
-            { name = "sheen_color", kind = "vec3", activates = true },
+            { name = "sheen_color", kind = "vec3" },
             { name = "metallic", kind = "float" },
+            { name = "tiling", kind = "vec2" },
+            { name = "normal_texture", kind = "texture", slot = 1 },
         ]
     "#;
     let file: ApiFile = toml::from_str(toml_str).unwrap();
@@ -182,14 +184,16 @@ fn parse_material_properties() {
     let properties: Vec<_> = entry
         .properties
         .iter()
-        .map(|property| (property.name.as_str(), property.kind, property.activates))
+        .map(|property| (property.name.as_str(), property.kind, property.slot))
         .collect();
     assert_eq!(
         properties,
         [
-            ("base_color", MaterialPropertyKind::Color, false),
-            ("sheen_color", MaterialPropertyKind::Vec3, true),
-            ("metallic", MaterialPropertyKind::Float, false),
+            ("base_color", MaterialPropertyKind::Color, None),
+            ("sheen_color", MaterialPropertyKind::Vec3, None),
+            ("metallic", MaterialPropertyKind::Float, None),
+            ("tiling", MaterialPropertyKind::Vec2, None),
+            ("normal_texture", MaterialPropertyKind::Texture, Some(1)),
         ]
     );
 }
@@ -197,8 +201,8 @@ fn parse_material_properties() {
 #[test]
 fn material_properties_reject_unknown_attributes_and_kinds() {
     for property in [
-        r#"{ name = "tiling", kind = "vec2" }"#,
-        r#"{ name = "metallic", kind = "float", slot = 1 }"#,
+        r#"{ name = "tint", kind = "vec4" }"#,
+        r#"{ name = "metallic", kind = "float", channel = 1 }"#,
     ] {
         let toml_str = format!("[[material_properties]]\nmaterial = \"Pbr\"\nproperties = [{property}]\n");
         assert!(toml::from_str::<ApiFile>(&toml_str).is_err(), "{property}");

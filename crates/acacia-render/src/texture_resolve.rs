@@ -79,6 +79,13 @@ pub fn resolve_sampled(
     }
 }
 
+/// The loader handle of the imported texture asset `id`: the one `server`
+/// already has, or a load of it when the catalog lists `id` as a texture. A
+/// consumer that keeps the asset resident while it uses it holds the handle.
+pub fn texture_asset_handle(server: &AssetServer, id: AssetId) -> Result<AssetHandle<Texture>, TextureResolveError> {
+    asset_handle::<Texture>(server, id)
+}
+
 /// The loaded, complete image of the texture asset `id`.
 fn loaded_image(world: &World, id: AssetId) -> Result<Arc<Texture>, TextureResolveError> {
     let server = world

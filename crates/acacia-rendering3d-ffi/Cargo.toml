@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = []
-test-fixtures = ["dep:serde_json"]
+test-fixtures = []
 
 [dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
@@ -16,11 +16,7 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-rhi = { path = "../acacia-rhi" }
-acacia-image = { path = "../acacia-image", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", default-features = false }
 acacia-line = { path = "../acacia-line", default-features = false }
 acacia-material = { path = "../acacia-material", default-features = false }
@@ -28,20 +24,22 @@ acacia-mesh = { path = "../acacia-mesh", default-features = false }
 acacia-render3d = { path = "../acacia-render3d", default-features = false }
 acacia-render = { path = "../acacia-render", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-shader = { path = "../acacia-shader", default-features = false }
 glam.workspace = true
-serde_json = { workspace = true, optional = true }
 uuid.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
 acacia-post = { path = "../acacia-post", default-features = false, features = ["post3d"] }
 acacia-render3d = { path = "../acacia-render3d", default-features = false, features = ["shader-authoring"] }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader", default-features = false }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 toml = { workspace = true, features = ["parse", "display"] }
 

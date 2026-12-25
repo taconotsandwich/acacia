@@ -49,6 +49,8 @@ use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 ))]
 #[path = "render_pass_scenes/deform.rs"]
 pub(crate) mod deform;
+#[path = "render_pass_scenes/overrides.rs"]
+pub(crate) mod overrides;
 
 pub(crate) const WIDTH: u32 = 1920;
 pub(crate) const HEIGHT: u32 = 1080;

@@ -552,6 +552,10 @@ mod wiring {
             resources.register::<acacia_physics3d::PhysicsSettings3D>();
             resources.register::<acacia_physics3d::PhysicsDebugConfig>();
         }
+        // The material layouts a `MaterialOverrides` call checks its key
+        // against.
+        #[cfg(feature = "acacia-rendering3d")]
+        resources.register::<acacia_render3d::engine::MaterialBindingLayouts>();
         // The checkpoint store `Animator3D::capture_checkpoint` queues into.
         #[cfg(feature = "acacia-animation3d")]
         resources.register::<acacia_animation3d::systems::AnimationCheckpoints>();

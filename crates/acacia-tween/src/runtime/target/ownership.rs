@@ -70,10 +70,8 @@ impl ResolvedTarget {
             )),
             TargetBinding::Adapter(target) => {
                 let adapter = self.adapter()?;
-                #[cfg(feature = "material")]
-                if let Some((kind, id, start, length)) = adapter.resource_range() {
-                    return Some((PhysicalOwner::Resource(kind, id), start, length));
-                }
+                // An adapter with no component range owns its whole target:
+                // a material target is one property of one renderer entity.
                 Some(adapter.component_range().map_or(
                     (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
                     |(component, start, length)| (PhysicalOwner::Component(component), start, length),

@@ -1,7 +1,6 @@
 use super::common::{FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer};
 use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::MeshRenderer;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_overlaid_merged, with_alive_entity, with_alive_entity_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -62,41 +61,6 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
         with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
             write_mesh_renderer(world, e, &ffi_mr);
             Ok(StatusCode::Ok)
-        })
-        .unwrap_or_else(|status| status)
-    })
-}
-
-/// This mutates the shared material asset immediately rather than the renderer
-/// component. Scripts that need per-entity color should assign a distinct
-/// material before changing color.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-            let Some(material) = world.get_component::<MeshRenderer>(e).map(|mr| mr.material()) else {
-                set_last_error("entity has no MeshRenderer");
-                return Err(StatusCode::ComponentNotFound);
-            };
-            let store = world.get_resource_mut::<acacia_material::MaterialStore>();
-            let color = acacia_core::Color::new(r, g, b, a);
-            if let Some(mut store) = store {
-                if let Some(mat) = store.get_mut::<acacia_material::UnlitMaterial>(material) {
-                    mat.set_base_color(color);
-                    return Ok(StatusCode::Ok);
-                }
-                if let Some(mat) = store.get_mut::<acacia_material::LitMaterial>(material) {
-                    mat.set_base_color(color);
-                    return Ok(StatusCode::Ok);
-                }
-                if let Some(mat) = store.get_mut::<acacia_material::PbrMaterial>(material) {
-                    mat.set_base_color(color);
-                    return Ok(StatusCode::Ok);
-                }
-            }
-            set_last_error("material not found in store");
-            Err(StatusCode::InternalError)
         })
         .unwrap_or_else(|status| status)
     })

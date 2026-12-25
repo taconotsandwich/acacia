@@ -1,51 +1,22 @@
 mod gpu;
-mod overrides;
 mod pipeline;
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetRef, Resource};
+use acacia_core::{AssetId, Resource};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
 use acacia_shader::Shader;
-use acacia_value::Value;
 
-use acacia_render::material::{
-    MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialPropertyValueError, MaterialShader,
-    material_binding_signature, material_property_key,
-};
-
-/// Error validating, reading, or applying overrides on an [`AuthoredMaterialAsset`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum AuthoredMaterialError {
-    #[error("material binding signature does not match its shader")]
-    BindingSignatureMismatch,
-    #[error("material override binding signature does not match its shader")]
-    OverrideBindingSignatureMismatch,
-    #[error("material shader has no property with key {key:#018x}")]
-    UnknownProperty { key: u64 },
-    #[error("material shader property-key collision for {key:#018x}")]
-    PropertyKeyCollision { key: u64 },
-    #[error("material property '{name}' is {}, not the requested value kind", .actual.as_str())]
-    PropertyKindMismatch { name: String, actual: MaterialPropertyKind },
-    #[error("material property '{name}' is {}, not the override value kind", .actual.as_str())]
-    OverrideKindMismatch { name: String, actual: MaterialPropertyKind },
-    #[error("{0}")]
-    Value(#[from] MaterialPropertyValueError),
-    #[error("material uniform payload is shorter than its shader layout")]
-    ShortUniformPayload,
-    #[error("material texture payload is shorter than its shader layout")]
-    ShortTexturePayload,
-    #[error("material instance has no texture payload for '{name}'")]
-    MissingTexturePayload { name: String },
-}
+use acacia_render::material::{MaterialBindingLayout, MaterialInstance, MaterialShader, material_property_key};
 
 pub use gpu::{
     AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialPipelines, prepare_authored_material_gpu,
 };
-pub use overrides::{AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore};
+pub(crate) use gpu::{create_authored_bind_group, create_authored_uniform_buffer, resolve_textures};
 pub(crate) use pipeline::{blend_state, cull_mode};
 
 #[derive(Clone)]
@@ -53,11 +24,8 @@ pub struct AuthoredMaterialAsset {
     pub instance: Arc<MaterialInstance>,
     pub shader: Arc<MaterialShader>,
     pub shader_asset: Arc<Shader>,
-    pub uniform_words: Vec<u32>,
-    pub texture_refs: Vec<AssetRef<Texture>>,
+    /// The loader handle of each instance texture, in the instance's order.
     pub textures: Vec<Option<Handle<Texture>>>,
-    runtime_revision: u64,
-    applied_override_revision: Option<u64>,
 }
 
 /// Retains the source identity of one authored material across hot reloads.
@@ -98,17 +66,11 @@ impl AuthoredMaterialAsset {
         shader_asset: Arc<Shader>,
         textures: Vec<Option<Handle<Texture>>>,
     ) -> Self {
-        let uniform_words = instance.uniform_words.clone();
-        let texture_refs = instance.textures.iter().map(|texture| texture.texture).collect();
         Self {
             instance,
             shader,
             shader_asset,
-            uniform_words,
-            texture_refs,
             textures,
-            runtime_revision: 0,
-            applied_override_revision: None,
         }
     }
 
@@ -117,11 +79,7 @@ impl AuthoredMaterialAsset {
     }
 
     pub fn binding_signature(&self) -> u64 {
-        material_binding_signature(&self.shader.properties)
-    }
-
-    pub fn runtime_revision(&self) -> u64 {
-        self.runtime_revision
+        MaterialBindingLayout::from_shader(&self.shader).signature()
     }
 
     pub fn matches_sources(&self, other: &Self) -> bool {
@@ -130,171 +88,27 @@ impl AuthoredMaterialAsset {
             && Arc::ptr_eq(&self.shader_asset, &other.shader_asset)
     }
 
-    pub fn validate_property(
-        &self,
-        binding_signature: u64,
-        property_key: u64,
-        kind: MaterialPropertyKind,
-    ) -> Result<(), AuthoredMaterialError> {
-        if self.binding_signature() != binding_signature {
-            return Err(AuthoredMaterialError::BindingSignatureMismatch);
-        }
-        let property = self.property(property_key)?;
-        if property.kind != kind {
-            return Err(AuthoredMaterialError::PropertyKindMismatch {
-                name: property.name().to_owned(),
-                actual: property.kind,
-            });
-        }
-        Ok(())
-    }
-
-    pub fn uniform(
-        &self,
-        binding_signature: u64,
-        property_key: u64,
-        kind: MaterialPropertyKind,
-    ) -> Result<&[u32], AuthoredMaterialError> {
-        self.validate_property(binding_signature, property_key, kind)?;
-        let property = self.property(property_key)?;
-        let (offset, words) = uniform_layout(property).ok_or(AuthoredMaterialError::Value(
-            MaterialPropertyValueError::TextureHasNoUniformPayload,
-        ))?;
-        self.uniform_words
-            .get(offset..offset + words)
-            .ok_or(AuthoredMaterialError::ShortUniformPayload)
-    }
-
-    pub fn texture(
-        &self,
-        binding_signature: u64,
-        property_key: u64,
-    ) -> Result<AssetRef<Texture>, AuthoredMaterialError> {
-        self.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)?;
-        let property = self.property(property_key)?;
-        let index = self.texture_index(property.name())?;
-        self.texture_refs
-            .get(index)
-            .copied()
-            .ok_or(AuthoredMaterialError::ShortTexturePayload)
-    }
-
-    pub fn apply_overrides(
-        &mut self,
-        overrides: Option<&AuthoredMaterialOverrideSet>,
-    ) -> Result<bool, AuthoredMaterialError> {
-        let requested_revision = overrides.map(AuthoredMaterialOverrideSet::revision);
-        if self.applied_override_revision == requested_revision {
-            return Ok(false);
-        }
-
-        self.uniform_words.clone_from(&self.instance.uniform_words);
-        self.texture_refs.clear();
-        self.texture_refs
-            .extend(self.instance.textures.iter().map(|texture| texture.texture));
-        let result = self.apply_override_values(overrides);
-        self.applied_override_revision = requested_revision;
-        self.runtime_revision = self.runtime_revision.wrapping_add(1).max(1);
-        result.map(|()| true)
-    }
-
-    fn apply_override_values(
-        &mut self,
-        overrides: Option<&AuthoredMaterialOverrideSet>,
-    ) -> Result<(), AuthoredMaterialError> {
-        let Some(overrides) = overrides else {
-            return Ok(());
-        };
-        if overrides.binding_signature() != self.binding_signature() {
-            return Err(AuthoredMaterialError::OverrideBindingSignatureMismatch);
-        }
-        for (key, kind, value) in overrides.values() {
-            self.validate_override_value(key, kind, value)?;
-        }
-        for (key, kind, value) in overrides.values() {
-            let property = self.property(key)?;
-            match (kind, value) {
-                (MaterialPropertyKind::Texture, Value::Asset(id)) => {
-                    let index = self.texture_index(property.name())?;
-                    *self
-                        .texture_refs
-                        .get_mut(index)
-                        .ok_or(AuthoredMaterialError::ShortTexturePayload)? = AssetRef::new(*id);
-                }
-                _ => {
-                    let (words, count) = kind.pack_uniform_words(value)?;
-                    let (offset, layout_count) = uniform_layout(property).ok_or(AuthoredMaterialError::Value(
-                        MaterialPropertyValueError::TextureHasNoUniformPayload,
-                    ))?;
-                    let target = self
-                        .uniform_words
-                        .get_mut(offset..offset + layout_count)
-                        .ok_or(AuthoredMaterialError::ShortUniformPayload)?;
-                    target.copy_from_slice(&words[..count]);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn validate_override_value(
-        &self,
-        key: u64,
-        kind: MaterialPropertyKind,
-        value: &Value,
-    ) -> Result<(), AuthoredMaterialError> {
-        let property = self.property(key)?;
-        if kind != property.kind {
-            return Err(AuthoredMaterialError::OverrideKindMismatch {
-                name: property.name().to_owned(),
-                actual: property.kind,
-            });
-        }
-        kind.validate_value(value)?;
-        match kind {
-            MaterialPropertyKind::Texture => {
-                let index = self.texture_index(property.name())?;
-                if self.texture_refs.get(index).is_none() {
-                    return Err(AuthoredMaterialError::ShortTexturePayload);
-                }
-            }
-            _ => {
-                let (offset, count) = uniform_layout(property).ok_or(AuthoredMaterialError::Value(
-                    MaterialPropertyValueError::TextureHasNoUniformPayload,
-                ))?;
-                if self.uniform_words.get(offset..offset + count).is_none() {
-                    return Err(AuthoredMaterialError::ShortUniformPayload);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn property(&self, key: u64) -> Result<&MaterialProperty, AuthoredMaterialError> {
-        let mut matches = self
+    /// The words of the uniform property `key` within the instance's
+    /// uniform words; `None` for a texture or a key no property names.
+    pub fn uniform_range(&self, key: u64) -> Option<Range<usize>> {
+        let property = self
             .shader
             .properties
             .iter()
-            .filter(|property| material_property_key(property.name()) == key);
-        let property = matches.next().ok_or(AuthoredMaterialError::UnknownProperty { key })?;
-        if matches.next().is_some() {
-            return Err(AuthoredMaterialError::PropertyKeyCollision { key });
-        }
-        Ok(property)
+            .find(|property| material_property_key(property.name()) == key)?;
+        let words = property.kind.uniform_word_count()?;
+        let offset = (property.offset / 4) as usize;
+        Some(offset..offset + words)
     }
 
-    fn texture_index(&self, name: &str) -> Result<usize, AuthoredMaterialError> {
+    /// The index within the instance's textures of the texture property
+    /// `key`; `None` for a uniform or a key no texture names.
+    pub fn texture_index(&self, key: u64) -> Option<usize> {
         self.instance
             .textures
             .iter()
-            .position(|texture| texture.name == name)
-            .ok_or_else(|| AuthoredMaterialError::MissingTexturePayload { name: name.to_owned() })
+            .position(|texture| material_property_key(&texture.name) == key)
     }
-}
-
-fn uniform_layout(property: &MaterialProperty) -> Option<(usize, usize)> {
-    let words = property.kind.uniform_word_count()?;
-    Some(((property.offset / 4) as usize, words))
 }
 
 pub struct AuthoredMaterialStore {
@@ -351,4 +165,4 @@ impl Default for AuthoredMaterialStore {
 
 #[cfg(test)]
 #[path = "tests/project_material/mod.rs"]
-mod tests;
+pub(crate) mod tests;

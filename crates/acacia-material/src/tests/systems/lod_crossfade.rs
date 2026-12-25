@@ -37,7 +37,7 @@ fn builtin(pipeline_kind: MaterialPipelineKind) -> PreparedRendererMaterial {
 
 fn emit(prepared: PreparedRendererMaterial, draw_lists: &mut DrawLists, visible: bool) -> PreparedDrawEmit<'_> {
     PreparedDrawEmit {
-        entity_index: 4,
+        entity: Entity::new(4, 0),
         meta: DrawMeta {
             material_id: MaterialId(AssetId::NIL),
             casts_shadows: true,
@@ -262,7 +262,6 @@ fn lod_world() -> Option<LodScene> {
     world.insert_resource(uploads);
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
-    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(SamplerCache::new());
     world.insert_resource(MeshGpuStore::new());
     world.insert_resource(MaterialBindGroupStore::new());

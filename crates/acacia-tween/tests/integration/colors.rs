@@ -170,15 +170,26 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
 #[cfg(feature = "material")]
 #[test]
 fn hdr_material_vectors_preserve_values_above_one() {
-    use acacia_material::{MaterialStore, PbrMaterial};
+    use acacia_render3d::engine::{
+        MaterialBindingLayouts, MaterialOverrideValue, MaterialOverridesState, install_material_overrides,
+    };
+    use acacia_render3d::{MaterialId, MaterialOverrides, MeshRenderer, pbr_material_keys};
     let mut world = World::new();
-    let id = acacia_render3d::MaterialId(acacia_core::AssetId::new());
-    let mut store = MaterialStore::new();
-    store.insert(id, PbrMaterial::default());
-    world.insert_resource(store);
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<acacia_render3d::BillboardRenderer>("BillboardRenderer");
+    world.register_component::<acacia_render3d::Decal>("Decal");
+    install_material_overrides(&mut world);
+    let material = MaterialId(acacia_core::AssetId::new());
+    world.resource_mut::<MaterialBindingLayouts>().publish_builtin(
+        material,
+        acacia_core::MaterialPipelineKind::Pbr,
+        |_, _| [0; 4],
+    );
+    let renderer = world.spawn();
+    world.insert(renderer, MeshRenderer::default().with_material(material));
     acacia_tween::engine::clip_play(
         &TweenClip::to(
-            TweenTarget::<Vec4>::material_color(id, "emissive_color").unwrap(),
+            TweenTarget::<Vec4>::material_color(renderer, pbr_material_keys::EMISSIVE_COLOR).unwrap(),
             Vec4::new(4., 6., 8., 1.),
             1.,
             manual(),
@@ -188,21 +199,19 @@ fn hdr_material_vectors_preserve_values_above_one() {
     )
     .unwrap();
     tick(&mut world, 1.);
+    let overrides = world.get_component::<MaterialOverrides>(renderer).unwrap();
     assert_eq!(
-        world
-            .resource::<MaterialStore>()
-            .material(id)
-            .unwrap()
-            .as_any()
-            .downcast_ref::<PbrMaterial>()
-            .unwrap()
-            .emissive_color(),
-        [4., 6., 8.]
+        MaterialOverridesState::of(&overrides).value(pbr_material_keys::EMISSIVE_COLOR),
+        Some(MaterialOverrideValue::Uniform {
+            kind: acacia_render::material::MaterialPropertyKind::Vec3,
+            words: [4f32.to_bits(), 6f32.to_bits(), 8f32.to_bits(), 0],
+        })
     );
+    drop(overrides);
     assert!(
         acacia_tween::engine::clip_play(
             &TweenClip::to(
-                TweenTarget::<Color>::material_color(id, "emissive_color").unwrap(),
+                TweenTarget::<Color>::material_color(renderer, pbr_material_keys::EMISSIVE_COLOR).unwrap(),
                 Color::WHITE,
                 1.,
                 manual()

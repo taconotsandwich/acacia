@@ -220,6 +220,40 @@ fn the_transparent_and_billboard_scenes_draw_every_entity_in_the_transparent_pas
 }
 
 #[test]
+fn overridden_objects_bind_a_group_of_their_own_in_the_pass_their_cases_time() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (pass, mut app) in [
+        ("gbuffer", scenes::opaque_scene(&gpu, 200)),
+        ("transparent", scenes::transparent_scene(&gpu, 200)),
+        ("transparent", scenes::billboard_scene(&gpu, 200)),
+    ] {
+        scenes::overrides::override_base_color(&mut app, 10);
+        scenes::start_timing(&mut app, &gpu);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(pass_time(&passes, |name| name == pass) > 0.0, "{pass} must be timed");
+            let lists = app.world.resource::<acacia_material::DrawLists>();
+            let groups: Vec<_> = lists
+                .gbuffer
+                .iter()
+                .map(|draw| draw.material_bind_groups.gbuffer)
+                .chain(
+                    lists
+                        .transparent
+                        .iter()
+                        .map(|draw| draw.material_bind_groups.transparent),
+                )
+                .collect();
+            assert_eq!(groups.len(), 200, "{pass}: every object is in view");
+            let distinct: std::collections::HashSet<_> = groups.into_iter().map(Option::unwrap).collect();
+            assert_eq!(distinct.len(), 21, "{pass}: 20 objects and the shared material");
+        }
+    }
+}
+
+#[test]
 fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;

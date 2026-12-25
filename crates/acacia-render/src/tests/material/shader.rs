@@ -24,7 +24,10 @@ fn streaming_binding_signature_preserves_the_existing_wire_hash() {
             bytes.push(0);
         }
         assert_eq!(
-            material_binding_signature(&properties),
+            material_binding_signature(
+                PROJECT_MATERIAL_BINDING_DOMAIN,
+                properties.iter().map(|property| (property.kind, property.name()))
+            ),
             xxhash_rust::xxh64::xxh64(&bytes, 0)
         );
     }

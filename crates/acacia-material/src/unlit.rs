@@ -5,18 +5,17 @@ use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
-    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    GpuTextureId, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
-use acacia_rhi::Handle as GpuHandle;
 
 use acacia_render::material::TextureSampler;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, BaseTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
+    AlphaMode, AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
     MaterialTextureSources, MaterialUniforms, UnlitTextureSources,
 };
 
@@ -29,7 +28,6 @@ pub use pipeline::UnlitPipelineRes;
 pub struct UnlitMaterial {
     pub(crate) base_color: Color,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
-    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub(crate) alpha_mode: AlphaMode,
     pub(crate) tiling: [f32; 2],
     pub(crate) offset: [f32; 2],
@@ -57,17 +55,13 @@ impl MaterialEngine for UnlitMaterial {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Unlit
     }
-    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
-        self.albedo_runtime_texture = texture;
-    }
     fn pass_info(&self) -> MaterialPassInfo {
         MaterialPassInfo::for_builtin(MaterialPipelineKind::Unlit, self.alpha_mode)
     }
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Unlit(UnlitTextureSources {
-            base: BaseTextureSource {
+            base: AssetTextureSource {
                 asset: self.albedo_texture.as_ref(),
-                runtime: self.albedo_runtime_texture,
                 sampler: self.base_color_sampler,
             },
         })
@@ -119,7 +113,6 @@ impl Default for UnlitMaterial {
         Self {
             base_color: Color::WHITE,
             albedo_texture: None,
-            albedo_runtime_texture: None,
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
@@ -276,11 +269,7 @@ impl UnlitMaterial {
             tiling: self.tiling,
             offset: self.offset,
             alpha_cutoff,
-            has_texture: if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
-                1
-            } else {
-                0
-            },
+            has_texture: if self.albedo_texture.is_some() { 1 } else { 0 },
             uv_rotation: self.uv_rotation,
             _padding: 0.0,
         }

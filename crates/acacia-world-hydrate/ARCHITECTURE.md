@@ -7,9 +7,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Fills the `MeshFilter` and `MeshRenderer` references of a world
-  from import-store artifacts the caller resolves, so a fresh project's
-  imported geometry draws before anything is packaged.
+- Fills the meshes of a world's `MeshFilter`s and the materials its
+  `MeshRenderer`s, `BillboardRenderer`s and `Decal`s name from import-store
+  artifacts the caller resolves, so a fresh project's imported assets draw
+  before anything is packaged.
 - Reloads and unloads meshes and their LOD subassets when imports change
   or disappear, and removes the materials it inserted.
 - Reads no files and knows no import store: every byte comes through a
@@ -32,12 +33,13 @@ None.
 1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter` mesh with
    `MeshLoader`, sets the handle loaded and rebuilds `lod_meshes` from the
    LOD subassets, falling back to LOD geometry embedded in the base.
-2. `hydrate_material_assets` reads each `MeshRenderer` material missing
-   from the `MaterialStore`, matches `PbrMaterial`, `StylizedMaterial`,
-   `UnlitMaterial` and untyped scaffolds explicitly into `MaterialStore`,
-   leaves `MaterialInstance` for the authored `AssetServer` path, reports
-   any unknown or non-string `type` through `ArtifactReader::undecodable`,
-   and loads texture dependencies through the texture reader.
+2. `hydrate_material_assets` reads each `MeshRenderer`, `BillboardRenderer`
+   and `Decal` material missing from the `MaterialStore`, matches
+   `PbrMaterial`, `StylizedMaterial`, `UnlitMaterial` and untyped scaffolds
+   explicitly into `MaterialStore`, leaves `MaterialInstance` for the
+   authored `AssetServer` path, reports any unknown or non-string `type`
+   through `ArtifactReader::undecodable`, and loads texture dependencies
+   through the texture reader.
 
 ## Invariants and decisions
 
@@ -59,10 +61,10 @@ None.
 
 ## Dependencies
 
-- `acacia-render3d` (`MeshFilter`, `MeshRenderer`), `acacia-render`
-  (`MaterialInstance`), `acacia-mesh`, `acacia-material`, `acacia-image`,
-  `acacia-loader` (with `lz4` and `zstd`), `acacia-binary`, `acacia-ecs`,
-  `acacia-core`.
+- `acacia-render3d` (`MeshFilter`, `MeshRenderer`, `BillboardRenderer`,
+  `Decal`), `acacia-render` (`MaterialInstance`), `acacia-mesh`,
+  `acacia-material`, `acacia-image`, `acacia-loader` (with `lz4` and
+  `zstd`), `acacia-binary`, `acacia-ecs`, `acacia-core`.
 - Dependents: `acacia-rendering3d-editor` and `acacia-lightbake`
   (`scene`).
 
@@ -71,9 +73,9 @@ None.
 - `src/tests/material`: albedo, extension and effect-mask textures,
   explicit unlit and untyped scaffold routing, `MaterialInstance` skip,
   unknown and non-string `type` rejection, idempotence, missing textures,
-  rejected raw PNG artifacts, and cleanup that keeps programmatic
-  materials. `src/tests/mesh.rs`: external LOD subassets hydrate and
-  reload.
+  rejected raw PNG artifacts, billboard and decal materials, and cleanup
+  that keeps programmatic materials. `src/tests/mesh.rs`: external LOD
+  subassets hydrate and reload.
 - Steps: `breadth.acacia-world-hydrate`.
 
 ## Entry points

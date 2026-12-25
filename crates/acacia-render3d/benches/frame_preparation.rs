@@ -1,16 +1,21 @@
 use acacia_benchmark_support::criterion_case;
-use acacia_core::{AssetId, Entity, SkinInfluence, SkinInfluences};
+use acacia_core::{AssetId, Entity, MaterialPipelineKind, SkinInfluence, SkinInfluences};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
+use acacia_render::material::MaterialPropertyKind;
+use acacia_render3d::engine::{
+    MaterialBindingLayouts, apply_set, bind_material_overrides, check_set_uniform, install_material_overrides,
+    property_check,
+};
 use acacia_render3d::systems::sync_referenced_mesh_assets;
 use acacia_render3d::{
-    Camera3D, CameraLens, InstanceTable, LodConfig, LodCrossfade, LodIndex, MaterialId, MeshFilter, MeshRenderer,
-    MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, ProjectionType, SkinnedMeshRenderer,
-    VisibilityBitset3D, frustum_cull_system, install_instance_table, lod_bridge_system, lod_select_system,
-    sync_instance_table,
+    BillboardRenderer, Camera3D, CameraLens, Decal, InstanceTable, LodConfig, LodCrossfade, LodIndex, MaterialId,
+    MaterialOverrides, MeshFilter, MeshRenderer, MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight,
+    ProjectionType, SkinnedMeshRenderer, VisibilityBitset3D, frustum_cull_system, install_instance_table,
+    lod_bridge_system, lod_select_system, sync_instance_table, unlit_material_keys,
 };
 use criterion::{Bencher, Criterion, criterion_main};
 use glam::{Mat4, Vec3};
@@ -142,6 +147,49 @@ fn unchanged_frame(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructi
     });
 }
 
+/// One frame of `count` renderers of one material, `changed` of them setting
+/// their base color: the publish of the material's layout and values, and the
+/// judging of the sets.
+fn material_overrides(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructions>, count: usize, changed: usize) {
+    let mut world = World::new();
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<Decal>("Decal");
+    install_material_overrides(&mut world);
+    let material = MaterialId(AssetId::new());
+    let entities: Vec<Entity> = (0..count)
+        .map(|_| {
+            let entity = world.spawn();
+            world.insert(entity, MeshRenderer::default().with_material(material));
+            entity
+        })
+        .collect();
+    let mut frame = 0_u32;
+    let (key, kind) = (unlit_material_keys::BASE_COLOR, MaterialPropertyKind::Color);
+    let mut run = |world: &mut World| {
+        frame = frame.wrapping_add(1);
+        world.resource_mut::<MaterialBindingLayouts>().publish_builtin(
+            material,
+            MaterialPipelineKind::Unlit,
+            |_, _| [frame; 4],
+        );
+        for &entity in &entities[..changed] {
+            let property = property_check(&world.resource::<MaterialBindingLayouts>(), material, key, kind)
+                .expect("the unlit kind has a base color");
+            let overrides = &mut *world.get_component_mut::<MaterialOverrides>(entity).unwrap();
+            let color = [(frame % 256) as f32, 0.0, 0.0, 1.0].map(f32::to_bits);
+            let write = check_set_uniform(overrides, property, key, kind, color).expect("a finite color");
+            apply_set(overrides, write);
+        }
+        bind_material_overrides(world);
+    };
+    run(&mut world);
+    bencher.iter(|| {
+        run(&mut world);
+        black_box(world.resource::<MaterialBindingLayouts>().material_count());
+    });
+}
+
 /// One target moving every vertex along x, with normals along y.
 struct SyntheticTarget {
     positions: Vec<[f32; 3]>,
@@ -235,6 +283,12 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     },);
     criterion_case!(group, "render3d.instances.unchanged-frame.20000", |bencher| {
         unchanged_frame(bencher, 20_000);
+    },);
+    criterion_case!(group, "render3d.material-overrides.unchanged.20000", |bencher| {
+        material_overrides(bencher, 20_000, 0);
+    },);
+    criterion_case!(group, "render3d.material-overrides.changed-200.20000", |bencher| {
+        material_overrides(bencher, 20_000, 200);
     },);
     group.finish();
 }

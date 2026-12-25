@@ -658,7 +658,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
     );
 
     let authored = vec![AuthoredDrawCommand {
-        entity_index: 2,
+        entity: acacia_core::Entity::new(2, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: mesh_a,
         vertex_buffer_override: None,

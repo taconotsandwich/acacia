@@ -36,7 +36,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | `imported_assets` | The `ImportedAssetHydrator` and its placeholder stand-in |
 | `camera_status`, `projection` | The `Camera3D` describer of the Game View status line |
 | `editor_capture` | The editor viewport a project test captures |
-| `tween_preview` | Camera field of view and renderer material tween bindings |
+| `tween_preview` | Camera field of view and renderer material tween bindings: a material parameter binds the renderer entity's override of the property its name keys, so a preview writes that entity's set in the viewport world alone and its restore puts the set back |
 | `world_transform3d`, `model_meshes`, `model_thumbnails`, `primitive_meshes` | World transform composition and localizing, model mesh reading, the thumbnail world, the primitive mesh asset template |
 
 ## Key types

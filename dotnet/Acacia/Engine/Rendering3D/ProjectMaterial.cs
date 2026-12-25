@@ -1,216 +1,139 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering3D;
 
+/// <summary>
+/// The typed view of one renderer's project material that the source generator emits for a material
+/// shader with a <c>managed_type</c>. Its setters write the renderer's <see cref="Overrides"/>; its
+/// getters return the drawn value: the override when one is set, else the material's own value.
+/// </summary>
+[NoRustTwin("generated per project shader; Rust uses MaterialOverrides with MaterialPropertyKey")]
 public abstract class ProjectMaterial
 {
-    private readonly ulong _idLo;
-    private readonly ulong _idHi;
-    private readonly ulong _bindingSignature;
-
-    protected ProjectMaterial(AssetRef<MaterialAsset> asset, ulong bindingSignature)
+    protected ProjectMaterial(MaterialOverrides overrides)
     {
-        if (asset.IsEmpty)
-            throw new ArgumentException("Project material asset must not be empty.", nameof(asset));
-
-        Asset = asset;
-        (_idLo, _idHi) = Material.GuidToLoHi(asset.Id.Value);
-        _bindingSignature = bindingSignature;
+        ArgumentNullException.ThrowIfNull(overrides);
+        Overrides = overrides;
     }
 
-    public AssetRef<MaterialAsset> Asset { get; }
+    /// <summary>The renderer's override set this view writes.</summary>
+    public MaterialOverrides Overrides { get; }
 
-    public void ClearOverrides() =>
-        Material.ThrowIfFailed(NativeMethods.acacia_project_material_clear_overrides(_idLo, _idHi, _bindingSignature));
+    /// <summary>Draw the material's own value for every property again.</summary>
+    public void ClearOverrides() => Overrides.ClearAll();
 
-    protected float GetFloat(ulong propertyKey)
+    protected float GetFloat(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Float, words);
-        return BitConverter.Int32BitsToSingle(unchecked((int)words[0]));
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Float, words);
+        return MaterialOverrides.Float(words[0]);
     }
 
-    protected void SetFloat(ulong propertyKey, float value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { unchecked((uint)BitConverter.SingleToInt32Bits(value)) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Float, words);
-    }
+    protected void SetFloat(MaterialPropertyKey key, float value) => Overrides.SetFloat(key, value);
 
-    protected Vector2 GetVector2(ulong propertyKey)
+    protected Vector2 GetVector2(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[2];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Vec2, words);
-        return new Vector2(Float(words[0]), Float(words[1]));
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Vec2, words);
+        return new Vector2(MaterialOverrides.Float(words[0]), MaterialOverrides.Float(words[1]));
     }
 
-    protected void SetVector2(ulong propertyKey, Vector2 value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Vec2, words);
-    }
+    protected void SetVector2(MaterialPropertyKey key, Vector2 value) => Overrides.SetVector2(key, value);
 
-    protected Vector3 GetVector3(ulong propertyKey)
+    protected Vector3 GetVector3(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[3];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Vec3, words);
-        return new Vector3(Float(words[0]), Float(words[1]), Float(words[2]));
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Vec3, words);
+        return new Vector3(
+            MaterialOverrides.Float(words[0]),
+            MaterialOverrides.Float(words[1]),
+            MaterialOverrides.Float(words[2])
+        );
     }
 
-    protected void SetVector3(ulong propertyKey, Vector3 value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y), Bits(value.Z) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Vec3, words);
-    }
+    protected void SetVector3(MaterialPropertyKey key, Vector3 value) => Overrides.SetVector3(key, value);
 
-    protected Vector4 GetVector4(ulong propertyKey)
-    {
-        Span<uint> words = stackalloc uint[4];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Vec4, words);
-        return new Vector4(Float(words[0]), Float(words[1]), Float(words[2]), Float(words[3]));
-    }
-
-    protected void SetVector4(ulong propertyKey, Vector4 value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y), Bits(value.Z), Bits(value.W) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Vec4, words);
-    }
-
-    protected Color GetColor(ulong propertyKey)
+    protected Vector4 GetVector4(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[4];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Color, words);
-        return new Color(Float(words[0]), Float(words[1]), Float(words[2]), Float(words[3]));
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Vec4, words);
+        return new Vector4(
+            MaterialOverrides.Float(words[0]),
+            MaterialOverrides.Float(words[1]),
+            MaterialOverrides.Float(words[2]),
+            MaterialOverrides.Float(words[3])
+        );
     }
 
-    protected void SetColor(ulong propertyKey, Color value)
+    protected void SetVector4(MaterialPropertyKey key, Vector4 value) => Overrides.SetVector4(key, value);
+
+    protected Color GetColor(MaterialPropertyKey key)
     {
-        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.R), Bits(value.G), Bits(value.B), Bits(value.A) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Color, words);
+        Span<uint> words = stackalloc uint[4];
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Color, words);
+        return new Color(
+            MaterialOverrides.Float(words[0]),
+            MaterialOverrides.Float(words[1]),
+            MaterialOverrides.Float(words[2]),
+            MaterialOverrides.Float(words[3])
+        );
     }
 
-    protected int GetInt(ulong propertyKey)
+    protected void SetColor(MaterialPropertyKey key, Color value) => Overrides.SetColor(key, value);
+
+    protected int GetInt(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Int, words);
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Int, words);
         return unchecked((int)words[0]);
     }
 
-    protected void SetInt(ulong propertyKey, int value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { unchecked((uint)value) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Int, words);
-    }
+    protected void SetInt(MaterialPropertyKey key, int value) => Overrides.SetInt(key, value);
 
-    protected uint GetUInt(ulong propertyKey)
+    protected uint GetUInt(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.UInt, words);
+        ReadDrawn(key, MaterialOverrides.PropertyKind.UInt, words);
         return words[0];
     }
 
-    protected void SetUInt(ulong propertyKey, uint value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { value };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.UInt, words);
-    }
+    protected void SetUInt(MaterialPropertyKey key, uint value) => Overrides.SetUInt(key, value);
 
-    protected bool GetBool(ulong propertyKey)
+    protected bool GetBool(MaterialPropertyKey key)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Bool, words);
+        ReadDrawn(key, MaterialOverrides.PropertyKind.Bool, words);
         return words[0] != 0;
     }
 
-    protected void SetBool(ulong propertyKey, bool value)
-    {
-        ReadOnlySpan<uint> words = stackalloc uint[] { value ? 1u : 0u };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Bool, words);
-    }
+    protected void SetBool(MaterialPropertyKey key, bool value) => Overrides.SetBool(key, value);
 
-    protected unsafe AssetRef<TextureAsset> GetTexture(ulong propertyKey)
+    protected unsafe TextureRef GetTexture(MaterialPropertyKey key)
     {
-        byte* assetId = stackalloc byte[16];
-        Material.ThrowIfFailed(
-            NativeMethods.acacia_project_material_get_texture(
-                _idLo,
-                _idHi,
-                _bindingSignature,
-                propertyKey,
-                (nint)assetId
-            )
+        FfiTextureRef texture;
+        MaterialOverrides.ThrowIfFailed(
+            NativeMethods.acacia_project_material_get_texture(Overrides.Entity, key.Bits, (nint)(&texture))
         );
-        Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16));
-        return id == Guid.Empty ? AssetRef<TextureAsset>.Empty : AssetRef<TextureAsset>.From(id);
+        return TextureRef.FromFfi(texture);
     }
 
-    protected unsafe void SetTexture(ulong propertyKey, AssetRef<TextureAsset> value)
-    {
-        byte* assetId = stackalloc byte[16];
-        UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(assetId, 16));
-        Material.ThrowIfFailed(
-            NativeMethods.acacia_project_material_set_texture(
-                _idLo,
-                _idHi,
-                _bindingSignature,
-                propertyKey,
-                (nint)assetId
-            )
-        );
-    }
+    protected void SetTexture(MaterialPropertyKey key, TextureRef value) => Overrides.SetTexture(key, value);
 
-    private unsafe void GetUniform(ulong propertyKey, ProjectMaterialPropertyKind kind, Span<uint> words)
+    private unsafe void ReadDrawn(MaterialPropertyKey key, MaterialOverrides.PropertyKind kind, Span<uint> words)
     {
         fixed (uint* wordsPtr = words)
         {
-            Material.ThrowIfFailed(
+            MaterialOverrides.ThrowIfFailed(
                 NativeMethods.acacia_project_material_get_uniform(
-                    _idLo,
-                    _idHi,
-                    _bindingSignature,
-                    propertyKey,
+                    Overrides.Entity,
+                    key.Bits,
                     (byte)kind,
                     (nint)wordsPtr,
                     (nuint)words.Length
                 )
             );
         }
-    }
-
-    private unsafe void SetUniform(ulong propertyKey, ProjectMaterialPropertyKind kind, ReadOnlySpan<uint> words)
-    {
-        fixed (uint* wordsPtr = words)
-        {
-            Material.ThrowIfFailed(
-                NativeMethods.acacia_project_material_set_uniform(
-                    _idLo,
-                    _idHi,
-                    _bindingSignature,
-                    propertyKey,
-                    (byte)kind,
-                    (nint)wordsPtr,
-                    (nuint)words.Length
-                )
-            );
-        }
-    }
-
-    private static uint Bits(float value) => unchecked((uint)BitConverter.SingleToInt32Bits(value));
-
-    private static float Float(uint value) => BitConverter.Int32BitsToSingle(unchecked((int)value));
-
-    private enum ProjectMaterialPropertyKind : byte
-    {
-        Float = 0,
-        Vec2 = 1,
-        Vec3 = 2,
-        Vec4 = 3,
-        Color = 4,
-        Int = 5,
-        UInt = 6,
-        Bool = 7,
-        Texture = 8,
     }
 }

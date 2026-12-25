@@ -11,7 +11,7 @@ pub(crate) use billboard::write_billboard_renderer;
 pub use billboard::{FfiBillboardRenderer, acacia_billboard_renderer_get, acacia_billboard_renderer_set};
 
 mod renderer;
-pub use renderer::{acacia_mesh_renderer_get, acacia_mesh_renderer_set, acacia_mesh_renderer_set_color};
+pub use renderer::{acacia_mesh_renderer_get, acacia_mesh_renderer_set};
 
 mod skinned;
 pub use skinned::{

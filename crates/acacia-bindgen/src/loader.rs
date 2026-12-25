@@ -73,6 +73,10 @@ pub enum LoadError {
     },
     #[error("duplicate property {name} of material {material}")]
     DuplicateMaterialProperty { material: String, name: String },
+    #[error("property {name} of material {material} fills texture slot {slot}, which another property fills")]
+    DuplicateMaterialTextureSlot { material: String, name: String, slot: u8 },
+    #[error("property {name} of material {material} is a texture with no slot, or a value with one")]
+    MaterialTextureSlotMismatch { material: String, name: String },
     #[error("undefined type reference: {0}")]
     UndefinedType(String),
     #[error(
@@ -237,15 +241,33 @@ impl ApiModel {
         self.material_properties.extend(file.material_properties);
     }
 
-    /// Each property is one key of its material, so a name appears once.
+    /// Each property is one key of its material, so a name appears once, and
+    /// each texture property fills a slot of its own.
     fn validate_material_properties(&self) -> Result<(), LoadError> {
         for entry in &self.material_properties {
             let mut names = HashSet::new();
+            let mut slots = HashSet::new();
             for property in &entry.properties {
                 if !names.insert(property.name.as_str()) {
                     return Err(LoadError::DuplicateMaterialProperty {
                         material: entry.material.clone(),
                         name: property.name.clone(),
+                    });
+                }
+                let texture = property.kind == crate::MaterialPropertyKind::Texture;
+                if texture != property.slot.is_some() {
+                    return Err(LoadError::MaterialTextureSlotMismatch {
+                        material: entry.material.clone(),
+                        name: property.name.clone(),
+                    });
+                }
+                if let Some(slot) = property.slot
+                    && !slots.insert(slot)
+                {
+                    return Err(LoadError::DuplicateMaterialTextureSlot {
+                        material: entry.material.clone(),
+                        name: property.name.clone(),
+                        slot,
                     });
                 }
             }

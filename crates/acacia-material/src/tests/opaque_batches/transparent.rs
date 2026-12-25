@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Frustum, MaterialPipelineKind};
+use acacia_core::{AssetId, Entity, Frustum, MaterialPipelineKind};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_mesh::MeshVertexAttributes;
@@ -533,7 +533,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
     // Authored draw with empty pipelines or zero indices, and builtin draws missing TRANSPARENT,
     // bind group, index_count, or instances are skipped.
     lists.authored_transparent.push(AuthoredDrawCommand {
-        entity_index: 1,
+        entity: Entity::new(1, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: gpu_mesh(3, 1 << 32),
         vertex_buffer_override: None,
@@ -548,7 +548,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         crossfade: false,
     });
     lists.authored_transparent.push(AuthoredDrawCommand {
-        entity_index: 1,
+        entity: Entity::new(1, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: gpu_mesh(0, 1 << 32),
         vertex_buffer_override: None,
@@ -736,7 +736,7 @@ fn build_plan_and_draw_steps_cover_multi_mesh_interleaved_and_grouped_layer_orde
         .transparent
         .push(transparent_cmd(1, 0, 1 << 32, 1 << 32, 6, 0, 0));
     interleaved.authored_transparent.push(AuthoredDrawCommand {
-        entity_index: 2,
+        entity: Entity::new(2, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: gpu_mesh(6, 2 << 32),
         vertex_buffer_override: None,
