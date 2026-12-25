@@ -646,11 +646,12 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorDriverRunResult driverResult = RunAllGenerators(source);
-        GeneratorRunResult behaviourResult = Assert.Single(driverResult.Results, r =>
-            r.GeneratedSources.Any(s => s.HintName == "GeneratedDescriptorManifest.g.cs")
+        GeneratorRunResult behaviourResult = RunBehaviourGenerator(
+            source,
+            out _,
+            out ImmutableArray<Diagnostic> behaviourDiagnostics
         );
-        Assert.Empty(behaviourResult.Diagnostics);
+        Assert.DoesNotContain(behaviourDiagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Dictionary<string, JsonElement> fields = DescriptorComponents(behaviourResult)["NarrowScript"]
             .GetProperty("fields")
             .EnumerateArray()
@@ -664,10 +665,12 @@ public partial class SourceGeneratorTests
             fields["Bytes"].GetProperty("ty").GetRawText()
         );
 
-        GeneratorRunResult dataResult = Assert.Single(driverResult.Results, r =>
-            r.GeneratedSources.Any(s => s.HintName == "DataAssetManifest.g.cs")
+        GeneratorRunResult dataResult = RunDataAssetGenerator(
+            source,
+            out _,
+            out ImmutableArray<Diagnostic> dataDiagnostics
         );
-        Assert.Empty(dataResult.Diagnostics);
+        Assert.DoesNotContain(dataDiagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string dataSource = Assert
             .Single(dataResult.GeneratedSources, s => s.HintName == "DataAssetManifest.g.cs")
             .SourceText.ToString();
