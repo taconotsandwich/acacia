@@ -297,14 +297,14 @@ pub enum GizmoShape {
     },
     /// A marker of fixed screen size at `position`.
     Point { position: [f32; 3], color: [f32; 4] },
-    /// A solid/oriented box with `rotation` (x, y, z, w) and `size`.
+    /// A filled oriented box with `rotation` (x, y, z, w) and `size`.
     Box {
         center: [f32; 3],
         rotation: [f32; 4],
         size: [f32; 3],
         color: [f32; 4],
     },
-    /// A sphere outline of `radius` around `center`.
+    /// A filled sphere of `radius` around `center`.
     Sphere {
         center: [f32; 3],
         radius: f32,
@@ -370,7 +370,8 @@ pub enum GizmoShape {
         rotation: [f32; 4],
         length: f32,
     },
-    /// A screen-sized marker at `position` with pixel size and shape name.
+    /// A screen-sized marker at `position`. Accepted `shape` values:
+    /// `"dot"`, `"circle"`, `"ring"`, `"diamond"`, `"cross"`, `"square"`, `"squareOutline"`.
     Marker {
         position: [f32; 3],
         #[serde(rename = "sizePx")]
@@ -387,8 +388,9 @@ pub enum GizmoShape {
 }
 
 impl ToolShape {
-    /// Rejects non-finite coordinates, degenerate vectors, negative sizes,
-    /// and nil or malformed mesh asset identifiers.
+    /// Rejects non-finite coordinates, degenerate vectors, negative radii or
+    /// pixel sizes, and nil or malformed mesh asset identifiers. Box sizes may
+    /// be negative as long as they are finite.
     pub fn validate(&self) -> Result<(), ShapeValidationError> {
         match self {
             Self::Line { from, to, color, .. } => {
@@ -464,8 +466,9 @@ impl ToolShape {
 }
 
 impl GizmoShape {
-    /// Rejects non-finite coordinates, degenerate vectors, negative sizes,
-    /// and unknown marker shape names.
+    /// Rejects non-finite coordinates, degenerate vectors, negative radii,
+    /// heights, lengths, head sizes or pixel sizes, and unknown marker shape
+    /// names. Box and rect sizes may be negative as long as they are finite.
     pub fn validate(&self) -> Result<(), ShapeValidationError> {
         match self {
             Self::Line { from, to, color } => {
