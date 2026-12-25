@@ -1,7 +1,7 @@
 use super::AssetDocument;
 use crate::project::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
-    asset_entries_from_store, committed_generation, import_project_file, write_project_file_atomically,
+    AssetFileRewrite, AssetFilesystemOperation, EditorProjectError, ProjectImportOptions, asset_entries_after_edit,
+    committed_generation, import_project_file, write_project_file_atomically,
 };
 use crate::state::EditorState;
 use acacia_asset::ProjectImportStore;
@@ -60,10 +60,8 @@ impl AssetDocument {
         let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
         let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
         let after_generation_sha256 = committed_generation(&store)?;
-        let transaction_id = state.record_asset_filesystem_edit(
-            label.clone(),
-            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-        );
+        let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+        let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
         state.report_info(report, source);
         Ok((
             AssetFilesystemOperation {

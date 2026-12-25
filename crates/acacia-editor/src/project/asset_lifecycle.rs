@@ -166,19 +166,27 @@ pub(crate) fn load_asset_registry_with_scan(
     if scan == AssetLifecycleScan::Fast {
         return prepare_asset_registry_refresh(service, project_dir)?.commit(service);
     }
-    let mut write = ProjectImportStore::begin_write(project_dir)?;
-    let changed = reconcile_source_assets(project_dir, write.registry_mut(), service)?;
-    let store = if changed {
-        commit_project_asset_write(service, write)?
-    } else if let Some(base_generation_sha256) = write.base_generation_sha256().cloned() {
-        let store = write.open_generation(&base_generation_sha256)?;
-        drop(write);
-        store
-    } else {
-        drop(write);
-        ProjectImportStore::open(project_dir)?
-    };
+    let store = reconcile_project_store(service, project_dir)?;
     asset_entries_from_store(service, project_dir, &store, scan)
+}
+
+/// Register the project's new sources, as [`reconcile_source_assets`] finds
+/// them, and answer the store that holds them.
+pub(super) fn reconcile_project_store(
+    service: &ProjectImportService,
+    project_dir: &Path,
+) -> Result<ProjectImportStore, EditorProjectError> {
+    let mut write = ProjectImportStore::begin_write(project_dir)?;
+    if reconcile_source_assets(project_dir, write.registry_mut(), service)? {
+        return commit_project_asset_write(service, write);
+    }
+    match write.base_generation_sha256() {
+        Some(generation) => Ok(write.open_generation(generation)?),
+        None => {
+            drop(write);
+            Ok(ProjectImportStore::open(project_dir)?)
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -380,6 +388,58 @@ pub(crate) fn asset_entries_from_store(
     store: &ProjectImportStore,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    asset_entries_from_store_with(service, project_dir, store, scan, refuse_unreadable)
+}
+
+/// The asset rows after an edit that `store` already holds, which stands and
+/// has to stay undoable whether or not every asset can be read. An asset
+/// that can't keeps the row `state` shows, and the Console names it; the
+/// next refresh reads it again.
+pub(crate) fn asset_entries_after_edit(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    project_dir: &Path,
+    store: &ProjectImportStore,
+) -> Vec<AssetEntry> {
+    let mut failures = Vec::new();
+    let shown = state.assets();
+    let listed =
+        asset_entries_from_store_with(service, project_dir, store, AssetLifecycleScan::Fast, |entry, error| {
+            failures.push(format!("{} ({error})", entry.path()));
+            let id = entry.id().to_string();
+            Ok(shown.iter().find(|asset| asset.id == id).cloned())
+        });
+    let assets = listed.unwrap_or_else(|error| {
+        failures = vec![error.to_string()];
+        shown.to_vec()
+    });
+    if !failures.is_empty() {
+        state.report_error(
+            format!(
+                "The asset list still shows what it last read of assets that can't be read now: {}",
+                failures.join("; ")
+            ),
+            "assets",
+        );
+    }
+    assets
+}
+
+/// What a listing shows of an asset that can't be read: the row to show, or
+/// none, or the error that ends the listing.
+type Unreadable = Result<Option<AssetEntry>, EditorProjectError>;
+
+fn refuse_unreadable(_: &RegistryEntry, error: EditorProjectError) -> Unreadable {
+    Err(error)
+}
+
+fn asset_entries_from_store_with(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    store: &ProjectImportStore,
+    scan: AssetLifecycleScan,
+    unreadable: impl FnMut(&RegistryEntry, EditorProjectError) -> Unreadable,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
     service.validate_registry(store.registry())?;
     let empty_manifest = ImportManifest::new(service.target().clone());
@@ -395,6 +455,7 @@ pub(crate) fn asset_entries_from_store(
             import_manifest,
             &catalog,
             AssetLifecycleScanContext::Fast,
+            unreadable,
         ),
         AssetLifecycleScan::Full => asset_entries_from_registry_with_context(
             project_dir,
@@ -406,6 +467,7 @@ pub(crate) fn asset_entries_from_store(
                     .as_ref()
                     .expect("full lifecycle scan resolves stale assets"),
             ),
+            unreadable,
         ),
     }
 }
@@ -425,6 +487,7 @@ fn asset_entries_from_write(
         import_manifest,
         &catalog,
         AssetLifecycleScanContext::Fast,
+        refuse_unreadable,
     )
 }
 
@@ -441,6 +504,7 @@ pub(crate) fn asset_entries_from_import_transaction(
         transaction.manifest(),
         &catalog,
         AssetLifecycleScanContext::Fast,
+        refuse_unreadable,
     )
 }
 
@@ -450,6 +514,7 @@ fn asset_entries_from_registry_with_context(
     import_manifest: &ImportManifest,
     catalog: &ImporterCatalog,
     scan: AssetLifecycleScanContext<'_>,
+    mut unreadable: impl FnMut(&RegistryEntry, EditorProjectError) -> Unreadable,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     // The harvested data-asset schema is read once per registry rebuild and
     // reused for every entry.
@@ -457,7 +522,7 @@ fn asset_entries_from_registry_with_context(
     registry
         .all_entries()
         .iter()
-        .map(|entry| {
+        .filter_map(|entry| {
             entries::from_registry_entry(
                 project_dir,
                 registry,
@@ -467,6 +532,9 @@ fn asset_entries_from_registry_with_context(
                 &data_manifest,
                 scan,
             )
+            .map(Some)
+            .or_else(|error| unreadable(entry, error))
+            .transpose()
         })
         .collect()
 }

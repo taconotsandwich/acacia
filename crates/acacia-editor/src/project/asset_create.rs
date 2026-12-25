@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 use acacia_paths::project_relative::writable_project_relative_file;
@@ -6,6 +8,7 @@ use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
 use super::asset_import::show_imported_asset;
+use super::asset_lifecycle::{asset_entries_after_edit, reconcile_project_store};
 use super::data_types::package_editor_of_data_type;
 use super::journal::take_back_files;
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
@@ -15,7 +18,7 @@ use super::{
 
 /// Write `bytes` to the new project file `path` and import it. An import
 /// that fails takes the file away again. Once the registry holds the asset
-/// its file stays, also when listing the project's assets fails after that.
+/// it is created, also when another asset of the project can't be read.
 pub fn create_project_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -23,7 +26,36 @@ pub fn create_project_asset(
     bytes: &[u8],
 ) -> Result<AssetId, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let (path, file) = writable_project_relative_file(&project_dir, path)?;
+    let (path, file) = write_new_source(&project_dir, path, bytes)?;
+    let outcome = import_project_file(service, &file, ProjectImportOptions::new(false))
+        .map_err(|error| take_back_files(error.into(), &[(file, None)], &[]))?;
+    show_imported_asset(service, state, &project_dir, &path, &outcome)?;
+    Ok(outcome.asset_id)
+}
+
+/// Write `bytes` to the new project file `path` and register it, with the
+/// project's other new sources, as [`create_project_asset`] does but leaving
+/// its import for later. A source that can't be registered is taken away
+/// again.
+pub fn create_unimported_project_asset(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    path: &str,
+    bytes: &[u8],
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let (_, file) = write_new_source(&project_dir, path, bytes)?;
+    let store =
+        reconcile_project_store(service, &project_dir).map_err(|error| take_back_files(error, &[(file, None)], &[]))?;
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    state.set_assets(assets);
+    Ok(())
+}
+
+/// Write `bytes` to `path`, which no project file may hold yet. Answers the
+/// normalized path and the file.
+fn write_new_source(project_dir: &Path, path: &str, bytes: &[u8]) -> Result<(String, PathBuf), EditorProjectError> {
+    let (path, file) = writable_project_relative_file(project_dir, path)?;
     if file.exists() {
         return Err(EditorProjectError::AssetPathExists(file.display().to_string()));
     }
@@ -31,10 +63,7 @@ pub fn create_project_asset(
         std::fs::create_dir_all(parent)?;
     }
     write_project_file_atomically(&file, bytes)?;
-    let outcome = import_project_file(service, &file, ProjectImportOptions::new(false))
-        .map_err(|error| take_back_files(error.into(), &[(file, None)], &[]))?;
-    show_imported_asset(service, state, &project_dir, &path, &outcome)?;
-    Ok(outcome.asset_id)
+    Ok((path, file))
 }
 
 /// Create an unlit material asset at `assets/materials/<name>.acaciadata` with

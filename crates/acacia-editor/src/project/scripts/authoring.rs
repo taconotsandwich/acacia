@@ -22,7 +22,7 @@ pub fn create_project_script_asset(
     let store = publish_registered_asset(service, &project_dir, &path)
         .map_err(|error| take_back_files(error, &[(project_dir.join(&path), None)], &[]))?;
     state.mark_scripts_dirty();
-    show_registered_asset(service, state, &project_dir, &store, &path)?;
+    show_registered_asset(service, state, &project_dir, &store, &path);
     state.report_info(format!("Created C# script {path}."), "scripting");
     Ok(path)
 }

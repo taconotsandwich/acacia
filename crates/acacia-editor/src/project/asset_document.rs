@@ -20,8 +20,8 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation, import_project_file,
+    AssetFileRewrite, AssetFilesystemOperation, EditorProjectError, ProjectImportOptions, asset_entries_after_edit,
+    begin_journaled_asset_write, committed_generation, import_project_file,
 };
 
 /// The source of one asset, with the import write lease held until its edited
@@ -127,10 +127,8 @@ impl AssetDocument {
         let imported = import_project_file(service, &source_file, ProjectImportOptions::new(true));
         let store = ProjectImportStore::open(&project_dir)?;
         let after_generation_sha256 = committed_generation(&store)?;
-        let transaction_id = state.record_asset_filesystem_edit(
-            label.clone(),
-            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-        );
+        let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+        let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
         state.report_info(format!("{label}."), "assets");
         // The asset's import diagnostic follows what this edit left: the
         // failure, which names the refused field when the importer gave one,
@@ -212,10 +210,8 @@ impl AssetDocument {
         }
         let store = ProjectImportStore::open(&project_dir)?;
         let after_generation_sha256 = committed_generation(&store)?;
-        let transaction_id = state.record_asset_filesystem_edit(
-            label,
-            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
-        );
+        let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+        let transaction_id = state.record_asset_filesystem_edit(label, assets);
         state.report_info(format!("{label}."), source);
         Ok(AssetFilesystemOperation {
             transaction_id,
@@ -272,7 +268,7 @@ impl SourceRewrite {
         state: &mut EditorState,
     ) -> Result<AssetFilesystemOperation, EditorProjectError> {
         let store = ProjectImportStore::open_generation(&self.project_dir, &self.after_generation)?;
-        let assets = asset_entries_from_store(service, &self.project_dir, &store, AssetLifecycleScan::Fast)?;
+        let assets = asset_entries_after_edit(service, state, &self.project_dir, &store);
         let transaction_id = state.record_asset_filesystem_edit(self.label.clone(), assets);
         state.clear_asset_import_diagnostics([self.asset_id.to_string().as_str()]);
         Ok(AssetFilesystemOperation {
