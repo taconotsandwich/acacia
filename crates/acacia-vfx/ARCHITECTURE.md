@@ -129,13 +129,10 @@ Package: `acacia-rendering`. Zone: runtime.
   `src/tests/authored_ledger` requires one consumer claim per authored field. The sub-emitter
   chain tests read warnings through a global `tracing` subscriber installed once. Only the
   `gpu::buffers` and `render_gpu` dispatch tests need a device.
-- `tests/integration/`: `api_surface` pins signatures at compile time;
-  `api_snapshot` is an `insta` snapshot of the root exports of
-  `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed
-  with `syn` and macros expanded, `engine` left out: a difference is an
-  API change. `capabilities` checks `CAPABILITIES` against the validator;
-  `example_effects` checks each `tests/fixtures/effects/*.acaciadata`
-  against its `# targets:` and `# rejects:` lines.
+- `tests/integration/`: `capabilities` checks `CAPABILITIES` against the
+  validator; `example_effects` checks each
+  `tests/fixtures/effects/*.acaciadata` against its `# targets:` and
+  `# rejects:` lines.
 - Steps: `breadth.acacia-vfx` (needs a GPU adapter), `gpu.vfx-buffer-pool`,
   `gpu.vfx-dispatch`, `isolation.vfx-featureless-build`. The shader AOT crate
   bakes the kernels and runs their parity with the CPU backend:

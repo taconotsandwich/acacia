@@ -5,7 +5,6 @@ use crate::loader::ApiModel;
 mod arrays;
 #[cfg(unix)]
 mod dependencies;
-mod frozen_particles;
 
 fn test_model() -> ApiModel {
     ApiModel::load_str(

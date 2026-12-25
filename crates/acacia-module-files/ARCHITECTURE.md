@@ -61,8 +61,7 @@ Package: none. Zone: dev.
 - External: `syn` with `full`, `thiserror`.
 - Dependents: `acacia-dev-catalog` (`source_modules` and the
   `cargo_inventory` walks that find test sites, feature gates and item
-  macros) and `acacia-vfx` (a dev-dependency for the `api_snapshot`
-  crate walk).
+  macros).
 
 ## Testing
 

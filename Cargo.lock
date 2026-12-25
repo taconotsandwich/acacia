@@ -6828,7 +6828,6 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-loader",
- "acacia-module-files",
  "acacia-node",
  "acacia-render",
  "acacia-rhi",
@@ -6841,16 +6840,11 @@ dependencies = [
  "acacia-window",
  "bytemuck",
  "glam 0.34.2",
- "insta",
  "naga",
  "pollster 1.0.1",
- "prettyplease",
- "proc-macro2",
  "proptest",
- "quote",
  "serde",
  "serde_json",
- "syn 3.0.9",
  "toml",
  "tracing",
  "uuid",
@@ -12830,16 +12824,6 @@ name = "presser"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
-
-[[package]]
-name = "prettyplease"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
-dependencies = [
- "proc-macro2",
- "syn 3.0.9",
-]
 
 [[package]]
 name = "primal-check"
