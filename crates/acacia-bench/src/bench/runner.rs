@@ -67,63 +67,14 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
     let mut samples = Vec::new();
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
-    let mut plans = Vec::new();
-    for target in &selection.targets {
-        let program = candidate_programs
-            .iter()
-            .find(|program| program.target == target.id)
-            .ok_or_else(|| format!("{} is not prepared", target.id))?;
-        let comparison_reason = baseline
-            .as_ref()
-            .filter(|run| {
-                run.samples
-                    .iter()
-                    .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
-            })
-            .and_then(|run| storage::environment_difference(&artifact, &run.artifact, &target.id, false));
-        let reference = reference_programs
-            .iter()
-            .find(|program| program.target == target.id && comparison_reason.is_none());
-        plans.push(Plan {
-            target,
-            program,
-            reference_target: reference::target(target, baseline.as_ref()),
-            reference,
-            comparison_reason,
-        });
-    }
-    let in_baseline = |cases: &[&str]| {
-        baseline
-            .as_ref()
-            .is_some_and(|run| run.samples.iter().any(|sample| within_cases(&sample.id, cases)))
-    };
-    let mut measurements = Vec::new();
-    for plan in &plans {
-        let prepared = !plan.program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
-            && !plan.program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED");
-        if !prepared || !counted::side_by_side(selection, plan.target) {
-            continue;
-        }
-        for case in &plan.target.cases {
-            for repeat in 0..options.repeat {
-                let folder = raw.join(&plan.target.id).join(case).join(repeat.to_string());
-                measurements.push(counted::Measurement {
-                    target: plan.target,
-                    program: plan.program,
-                    case,
-                    folder: folder.join("candidate"),
-                });
-                if let Some(program) = plan.reference.filter(|_| in_baseline(&[case])) {
-                    measurements.push(counted::Measurement {
-                        target: &plan.reference_target,
-                        program,
-                        case,
-                        folder: folder.join("reference"),
-                    });
-                }
-            }
-        }
-    }
+    let plans = plans(
+        &selection.targets,
+        &artifact,
+        baseline.as_ref(),
+        &candidate_programs,
+        &reference_programs,
+    )?;
+    let measurements = counted_measurements(selection, &plans, baseline.as_ref(), &raw, options.repeat);
     let mut counted = counted::collect(measurements, counted::width());
     let mut quiet_session = selection
         .targets
@@ -150,7 +101,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                 || target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
                 |case| vec![case],
             );
-            let reference = reference.filter(|_| in_baseline(&cases));
+            let reference = reference.filter(|_| in_baseline(baseline.as_ref(), &cases));
             let timed = needs_quiet(target, &cases);
             for sample in unqualified(target, &cases, "").samples {
                 sample_targets.insert(sample.id, target.id.clone());
@@ -199,13 +150,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                             if kind == "warmup-candidate" && comparison_reason.is_none() {
                                 comparison_reason = qualify_context(
                                     target,
-                                    baseline
-                                        .as_ref()
-                                        .filter(|run| {
-                                            run.samples
-                                                .iter()
-                                                .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
-                                        })
+                                    baseline_of(baseline.as_ref(), target)
                                         .map(|run| &run.artifact)
                                         .or(context_seen.then_some(&artifact)),
                                     &mut batch,
@@ -300,13 +245,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                         if comparison_reason.is_none() {
                             comparison_reason = qualify_context(
                                 target,
-                                baseline
-                                    .as_ref()
-                                    .filter(|run| {
-                                        run.samples
-                                            .iter()
-                                            .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
-                                    })
+                                baseline_of(baseline.as_ref(), target)
                                     .map(|run| &run.artifact)
                                     .or(context_seen.then_some(&artifact)),
                                 &mut batch,
@@ -402,7 +341,6 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
             }
         }
     }
-    let mut inconclusive = samples.iter().any(|sample| sample.inconclusive.is_some());
     let completed = Run {
         id: attempt_id,
         artifact,
@@ -414,11 +352,102 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
     };
     let result = storage::publish_run(home, key, &completed)?;
     println!("RESULT {}", result.display());
-    for line in completed.samples.iter().filter_map(super::metrics::value_line) {
+    report(&completed)
+}
+
+/// The baseline, if it holds a sample of `target`.
+fn baseline_of<'a>(baseline: Option<&'a Run>, target: &BenchmarkTarget) -> Option<&'a Run> {
+    baseline.filter(|run| {
+        run.samples
+            .iter()
+            .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
+    })
+}
+
+/// Whether the baseline holds a sample of one of `cases`.
+fn in_baseline(baseline: Option<&Run>, cases: &[&str]) -> bool {
+    baseline.is_some_and(|run| run.samples.iter().any(|sample| within_cases(&sample.id, cases)))
+}
+
+/// Pair each target's program with the baseline's.
+fn plans<'a>(
+    targets: &'a [BenchmarkTarget],
+    artifact: &Artifact,
+    baseline: Option<&Run>,
+    candidates: &'a [Program],
+    references: &'a [Program],
+) -> Result<Vec<Plan<'a>>, String> {
+    targets
+        .iter()
+        .map(|target| {
+            let program = candidates
+                .iter()
+                .find(|program| program.target == target.id)
+                .ok_or_else(|| format!("{} is not prepared", target.id))?;
+            let comparison_reason = baseline_of(baseline, target)
+                .and_then(|run| storage::environment_difference(artifact, &run.artifact, &target.id, false));
+            let reference = references
+                .iter()
+                .find(|program| program.target == target.id && comparison_reason.is_none());
+            Ok(Plan {
+                target,
+                program,
+                reference_target: reference::target(target, baseline),
+                reference,
+                comparison_reason,
+            })
+        })
+        .collect()
+}
+
+/// Every measurement of `plans` that can run beside others, with its raw
+/// output under `raw`.
+fn counted_measurements<'a>(
+    selection: &BenchmarkSelection,
+    plans: &'a [Plan<'a>],
+    baseline: Option<&Run>,
+    raw: &Path,
+    repeats: usize,
+) -> Vec<counted::Measurement<'a>> {
+    let mut measurements = Vec::new();
+    for plan in plans {
+        let prepared = !plan.program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
+            && !plan.program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED");
+        if !prepared || !counted::side_by_side(selection, plan.target) {
+            continue;
+        }
+        for case in &plan.target.cases {
+            for repeat in 0..repeats {
+                let folder = raw.join(&plan.target.id).join(case).join(repeat.to_string());
+                measurements.push(counted::Measurement {
+                    target: plan.target,
+                    program: plan.program,
+                    case,
+                    folder: folder.join("candidate"),
+                });
+                if let Some(program) = plan.reference.filter(|_| in_baseline(baseline, &[case])) {
+                    measurements.push(counted::Measurement {
+                        target: &plan.reference_target,
+                        program,
+                        case,
+                        folder: folder.join("reference"),
+                    });
+                }
+            }
+        }
+    }
+    measurements
+}
+
+/// Print what `run` measured and which samples failed or broke a limit. `true`
+/// means that the run is inconclusive.
+fn report(run: &Run) -> Result<bool, String> {
+    for line in run.samples.iter().filter_map(super::metrics::value_line) {
         println!("{line}");
     }
+    let mut inconclusive = run.samples.iter().any(|sample| sample.inconclusive.is_some());
     let mut failed = false;
-    for sample in &completed.samples {
+    for sample in &run.samples {
         if super::metrics::absolute(sample)?.is_some() {
             if let Some(error) = &sample.failed {
                 println!("FAILED {} ({:?}): {error}", sample.id, sample.metric);
@@ -428,7 +457,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
             failed = true;
         }
     }
-    for sample in completed.reference.iter().flatten() {
+    for sample in run.reference.iter().flatten() {
         if super::metrics::absolute(sample)?.is_some() {
             inconclusive = true;
             if let Some(reason) = &sample.failed {
