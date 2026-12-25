@@ -21,6 +21,9 @@ editor_cli_feature_entries = ["dep:acacia-zone-editor", "acacia-zone-editor/host
 facade_features = ["acacia-core"]
 facade_feature_entries = []
 
+[packages.server_dropped_dependencies]
+"acacia.node.nodeasset" = ["acacia.mesh.mesh"]
+
 [[packages]]
 id = "acacia-script-cs"
 display_name = "C# Scripting"
@@ -613,6 +616,10 @@ editor_app_feature_entries = ["acacia-animation3d-editor/host", "acacia-animatio
 facade_features = ["acacia-animation3d"]
 facade_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
 build_feature_entries = ["dep:acacia-animation3d"]
+
+[packages.server_dropped_dependencies]
+"acacia.animation3d.morphtargetdata" = ["acacia.mesh.mesh"]
+"acacia.animation3d.skin" = ["acacia.mesh.mesh"]
 
 [[packages]]
 id = "acacia-timeline"

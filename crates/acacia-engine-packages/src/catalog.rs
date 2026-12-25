@@ -1,10 +1,13 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::OnceLock,
 };
 
 mod editor_crates;
 use editor_crates::validate_editor_crates;
+
+mod server_dropped_dependencies;
+use server_dropped_dependencies::validate_server_dropped_dependencies;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
@@ -43,6 +46,13 @@ impl BundleArtifact {
     }
 }
 
+/// The dependencies a dedicated server does without in the assets of one type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DroppedDependencies {
+    pub asset_type: &'static str,
+    pub dependency_types: &'static [&'static str],
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnginePackageSpec {
     pub id: &'static str,
@@ -72,6 +82,10 @@ pub struct EnginePackageSpec {
     /// or data-asset hook for. A type some package lists is packed only for a
     /// role whose runtime package set includes a package that lists it.
     pub asset_types: &'static [&'static str],
+    /// Per asset type of the package, the dependencies its server loader never
+    /// asks for. A server build leaves them out of the assets' catalog
+    /// entries, and refuses any other dependency its runtime does not load.
+    pub server_dropped_dependencies: &'static [DroppedDependencies],
     pub import_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
@@ -145,6 +159,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     asset_types: Vec<String>,
     #[serde(default)]
+    server_dropped_dependencies: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
     import_features: Vec<String>,
     #[serde(default)]
     editor_features: Vec<String>,
@@ -215,6 +231,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
                     settings_providers: leak_string_slice(raw.settings_providers),
                     asset_types: leak_string_slice(raw.asset_types),
+                    server_dropped_dependencies: leak_dropped_dependencies(raw.server_dropped_dependencies),
                     import_features: leak_string_slice(import_features),
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
@@ -302,6 +319,7 @@ fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
         }
         validate_editor_crates(package);
     }
+    validate_server_dropped_dependencies(packages);
 }
 
 fn leak_string(value: String) -> &'static str {
@@ -310,6 +328,17 @@ fn leak_string(value: String) -> &'static str {
 
 fn leak_string_slice(values: Vec<String>) -> &'static [&'static str] {
     let values = values.into_iter().map(leak_string).collect::<Vec<_>>();
+    Box::leak(values.into_boxed_slice())
+}
+
+fn leak_dropped_dependencies(values: BTreeMap<String, Vec<String>>) -> &'static [DroppedDependencies] {
+    let values = values
+        .into_iter()
+        .map(|(asset_type, dependency_types)| DroppedDependencies {
+            asset_type: leak_string(asset_type),
+            dependency_types: leak_string_slice(dependency_types),
+        })
+        .collect::<Vec<_>>();
     Box::leak(values.into_boxed_slice())
 }
 
@@ -432,6 +461,14 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         feed_hash(&mut hash, "|");
         for type_name in spec.asset_types {
             feed_hash(&mut hash, type_name);
+        }
+        feed_hash(&mut hash, "|");
+        for dropped in spec.server_dropped_dependencies {
+            feed_hash(&mut hash, dropped.asset_type);
+            feed_hash(&mut hash, "=");
+            for type_name in dropped.dependency_types {
+                feed_hash(&mut hash, type_name);
+            }
         }
         feed_hash(&mut hash, "|");
         for feature in spec.import_features {

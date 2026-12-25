@@ -200,6 +200,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             }
             let dependencies = role_dependencies(
                 ctx,
+                &role_types,
                 &registry,
                 &role_excluded,
                 entry.path(),
@@ -257,6 +258,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             }
             let dependencies = role_dependencies(
                 ctx,
+                &role_types,
                 &registry,
                 &role_excluded,
                 entry.path(),
@@ -310,10 +312,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     Ok(())
 }
 
-/// The ids of the registry entries the role's catalog leaves out because the
-/// role does not load their type, with a count of them in the build summary.
-/// A type that only disabled packages load fails the build: nothing in the
-/// project could load the asset in any role.
+/// The ids of the registry entries the role's catalog leaves out: those whose
+/// type the role does not load, and those nothing it packs asks for
+/// ([`unrequested_asset_ids`]). A type that only disabled packages load fails
+/// the build: nothing in the project could load the asset in any role.
 fn role_excluded_asset_ids(
     role_types: &RoleAssetTypes,
     registry: &AssetRegistry,
@@ -340,7 +342,42 @@ fn role_excluded_asset_ids(
             }
         }
     }
+    let unrequested = unrequested_asset_ids(role_types, registry, output_index, |id| {
+        !excluded.contains(&id) && !editor_only.contains(&id) && !output_index.is_build_only(id)
+    });
+    excluded.extend(unrequested);
     Ok(excluded)
+}
+
+/// The packed assets of the types the role's nodes do without that no other
+/// packed asset depends on. A dedicated server loads a mesh for the tileset
+/// whose tiles collide with it, never for the node that draws it.
+fn unrequested_asset_ids(
+    role_types: &RoleAssetTypes,
+    registry: &AssetRegistry,
+    output_index: &ImportOutputIndex,
+    is_packed: impl Fn(AssetId) -> bool,
+) -> HashSet<AssetId> {
+    let (dropped_by_nodes, mut requesting): (Vec<_>, Vec<_>) = registry
+        .all_entries()
+        .iter()
+        .filter(|entry| is_packed(entry.id()))
+        .partition(|entry| role_types.drops(NODE_TYPE_NAME, entry.type_name()));
+    let mut unrequested: HashSet<AssetId> = dropped_by_nodes.iter().map(|entry| entry.id()).collect();
+    if unrequested.is_empty() {
+        return unrequested;
+    }
+    while let Some(entry) = requesting.pop() {
+        for dependency in output_index.dependencies(entry.id()) {
+            let Some(requested) = registry.lookup(dependency) else {
+                continue;
+            };
+            if !role_types.drops(entry.type_name(), requested.type_name()) && unrequested.remove(&dependency) {
+                requesting.push(requested);
+            }
+        }
+    }
+    unrequested
 }
 
 fn report_role_excluded(ctx: &BuildContext, registry: &AssetRegistry, excluded: &HashSet<AssetId>) {
@@ -363,43 +400,44 @@ fn report_role_excluded(ctx: &BuildContext, registry: &AssetRegistry, excluded: 
     );
 }
 
-/// The dependencies a packed asset keeps. A node asset drops its edges to
-/// types the role leaves out: the components that carried them are stripped
-/// from a server's nodes. Any other asset's loader asks for its dependencies,
-/// so an edge to a type the role leaves out fails the build.
+/// The dependencies a packed asset keeps. A server leaves out the ones its
+/// packages declare their loaders never ask for ([`RoleAssetTypes::drops`]). A
+/// node asset also drops its edges to assets the role leaves out: the
+/// components that carried them are stripped from a server's nodes. Any other
+/// asset's loader asks for its dependencies, so an edge to an asset the role
+/// leaves out fails the build.
 fn role_dependencies(
     ctx: &BuildContext,
+    role_types: &RoleAssetTypes,
     registry: &AssetRegistry,
     role_excluded: &HashSet<AssetId>,
     asset_path: &str,
     asset_type: &str,
     dependencies: Vec<AssetId>,
 ) -> Result<Vec<AssetId>, BuildError> {
-    if !dependencies.iter().any(|dependency| role_excluded.contains(dependency)) {
-        return Ok(dependencies);
+    let mut kept = Vec::with_capacity(dependencies.len());
+    for dependency in dependencies {
+        let Some(entry) = registry.lookup(dependency) else {
+            kept.push(dependency);
+            continue;
+        };
+        if role_types.drops(asset_type, entry.type_name()) {
+            continue;
+        }
+        if !role_excluded.contains(&dependency) {
+            kept.push(dependency);
+        } else if asset_type != NODE_TYPE_NAME {
+            return Err(ContentGroupBuildError::RoleExcludedDependency {
+                asset: asset_path.to_owned(),
+                asset_type: asset_type.to_owned(),
+                dependency: entry.path().to_owned(),
+                dependency_type: entry.type_name().to_owned(),
+                role: ctx.role.as_str(),
+            }
+            .into());
+        }
     }
-    if asset_type == NODE_TYPE_NAME {
-        return Ok(dependencies
-            .into_iter()
-            .filter(|dependency| !role_excluded.contains(dependency))
-            .collect());
-    }
-    let excluded = dependencies
-        .iter()
-        .find(|dependency| role_excluded.contains(dependency))
-        .and_then(|dependency| registry.lookup(*dependency));
-    let (dependency, dependency_type) = excluded.map_or_else(
-        || (String::new(), String::new()),
-        |entry| (entry.path().to_owned(), entry.type_name().to_owned()),
-    );
-    Err(ContentGroupBuildError::RoleExcludedDependency {
-        asset: asset_path.to_owned(),
-        asset_type: asset_type.to_owned(),
-        dependency,
-        dependency_type,
-        role: ctx.role.as_str(),
-    }
-    .into())
+    Ok(kept)
 }
 
 /// Every dependency a catalog entry declares must itself be an entry in the

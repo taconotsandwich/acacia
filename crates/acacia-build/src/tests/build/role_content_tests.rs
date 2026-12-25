@@ -13,6 +13,11 @@ mod role_content {
     const ATLAS_TYPE: &str = "acacia.render2d.textureatlas";
     const SPRITE_CLIP_TYPE: &str = "acacia.animation2d.spriteanimationclip";
     const NODE_ASSET_TYPE: &str = "acacia.node.nodeasset";
+    const MESH_TYPE: &str = "acacia.mesh.mesh";
+    const MATERIAL_TYPE: &str = "acacia.material.pbrmaterial";
+    const TILESET_3D_TYPE: &str = "acacia.tilemap.tileset3d";
+    const SKIN_TYPE: &str = "acacia.animation3d.skin";
+    const MORPH_TYPE: &str = "acacia.animation3d.morphtargetdata";
 
     const ALL_PACKAGES: &str = "[\"acacia-input\", \"acacia-rendering2d\", \"acacia-animation2d\", \
                                 \"acacia-tilemap\", \"acacia-physics2d\"]";
@@ -158,6 +163,24 @@ path = "Keyboard/Space"
             .collect()
     }
 
+    /// Each packed asset of `assets` with the assets its catalog entry
+    /// depends on, all by path.
+    fn packed_dependencies(ctx: &BuildContext, assets: &[FixtureAsset]) -> Vec<(&'static str, Vec<&'static str>)> {
+        let catalog = catalog_of(ctx);
+        assets
+            .iter()
+            .filter_map(|asset| {
+                let entry = catalog.resolve_id(asset.id)?;
+                let dependencies = assets
+                    .iter()
+                    .filter(|candidate| entry.dependencies.contains(&candidate.id))
+                    .map(|candidate| candidate.path)
+                    .collect();
+                Some((asset.path, dependencies))
+            })
+            .collect()
+    }
+
     fn content_group_error(result: Result<(), BuildError>) -> crate::error::ContentGroupBuildError {
         match result.expect_err("the build must fail") {
             BuildError::ContentGroups(inner) => *inner,
@@ -204,6 +227,92 @@ path = "Keyboard/Space"
                 assert_eq!(dependency, "assets/controls.acaciadata");
                 assert_eq!(dependency_type, INPUT_MAP_TYPE);
                 assert_eq!(role, "server");
+            }
+            other => panic!("expected RoleExcludedDependency, got: {other:?}"),
+        }
+    }
+
+    /// A prefab that draws a skinned hero, and a tileset whose tile has a mesh
+    /// with a level of detail. Both models name a texture in their settings.
+    fn hero_and_tiles() -> Vec<FixtureAsset> {
+        let texture = FixtureAsset::new("stone.png", TEXTURE_TYPE, "image");
+        let material = FixtureAsset::new("stone.acaciadata", MATERIAL_TYPE, "acaciadata").depending_on(texture.id);
+        let hero = FixtureAsset::new("hero.glb", MESH_TYPE, "gltf").depending_on(texture.id);
+        let skin = FixtureAsset::new("hero-skin.acaciadata", SKIN_TYPE, "acaciadata").depending_on(hero.id);
+        let morph = FixtureAsset::new("hero-morph.acaciadata", MORPH_TYPE, "acaciadata").depending_on(hero.id);
+        let prefab = FixtureAsset::new("hero.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(node_with_roles("server"))
+            .depending_on(hero.id)
+            .depending_on(material.id)
+            .depending_on(skin.id);
+        let far_block = FixtureAsset::new("block-far.glb", MESH_TYPE, "gltf");
+        let block = FixtureAsset::new("block.glb", MESH_TYPE, "gltf")
+            .depending_on(texture.id)
+            .depending_on(far_block.id);
+        let tileset = FixtureAsset::new("blocks.acaciadata", TILESET_3D_TYPE, "acaciadata")
+            .depending_on(block.id)
+            .depending_on(material.id)
+            .depending_on(texture.id);
+        vec![texture, material, hero, skin, morph, prefab, far_block, block, tileset]
+    }
+
+    #[test]
+    fn a_client_packs_every_mesh_with_every_edge() {
+        let assets = hero_and_tiles();
+        let dir = tempfile::tempdir().unwrap();
+        let packages = "[\"acacia-animation3d\", \"acacia-tilemap3d\"]";
+        let (ctx, result) = build_project(dir.path(), RuntimeRole::Client, packages, &assets);
+        result.unwrap();
+        assert_eq!(
+            packed_dependencies(&ctx, &assets),
+            [
+                ("stone.png", vec![]),
+                ("stone.acaciadata", vec!["stone.png"]),
+                ("hero.glb", vec!["stone.png"]),
+                ("hero-skin.acaciadata", vec!["hero.glb"]),
+                ("hero-morph.acaciadata", vec!["hero.glb"]),
+                (
+                    "hero.acacia",
+                    vec!["stone.acaciadata", "hero.glb", "hero-skin.acaciadata"]
+                ),
+                ("block-far.glb", vec![]),
+                ("block.glb", vec!["stone.png", "block-far.glb"]),
+                ("blocks.acaciadata", vec!["stone.png", "stone.acaciadata", "block.glb"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_server_without_tilemaps_packs_a_skin_and_a_morph_target_without_their_mesh() {
+        let assets = hero_and_tiles().into_iter().take(6).collect::<Vec<_>>();
+        let dir = tempfile::tempdir().unwrap();
+        let packages = "[\"acacia-animation3d\", \"acacia-rendering3d\"]";
+        let (ctx, result) = build_project(dir.path(), RuntimeRole::Server, packages, &assets);
+        result.unwrap();
+        assert_eq!(
+            packed_dependencies(&ctx, &assets),
+            [
+                ("hero-skin.acaciadata", vec![]),
+                ("hero-morph.acaciadata", vec![]),
+                ("hero.acacia", vec!["hero-skin.acaciadata"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_3d_tileset_depending_on_an_excluded_type_it_never_names_fails_the_server_build() {
+        let map = input_map_asset();
+        let tileset = FixtureAsset::new("blocks.acaciadata", TILESET_3D_TYPE, "acaciadata").depending_on(map.id);
+        let assets = vec![map, tileset];
+        let dir = tempfile::tempdir().unwrap();
+        let packages = "[\"acacia-input\", \"acacia-tilemap3d\"]";
+        let (_, result) = build_project(dir.path(), RuntimeRole::Server, packages, &assets);
+        match content_group_error(result) {
+            crate::error::ContentGroupBuildError::RoleExcludedDependency {
+                asset, dependency_type, ..
+            } => {
+                assert_eq!(asset, "assets/blocks.acaciadata");
+                assert_eq!(dependency_type, INPUT_MAP_TYPE);
             }
             other => panic!("expected RoleExcludedDependency, got: {other:?}"),
         }

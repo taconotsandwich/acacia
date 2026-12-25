@@ -28,6 +28,75 @@ fn catalog_hash_includes_asset_types() {
 }
 
 #[test]
+fn catalog_hash_includes_server_dropped_dependencies() {
+    let hash = |dropped: &'static [DroppedDependencies]| {
+        let mut spec = facade_probe_spec();
+        spec.server_dropped_dependencies = dropped;
+        catalog_hash_for(&[spec], "")
+    };
+    let hashes = [
+        hash(&[]),
+        hash(&[DroppedDependencies {
+            asset_type: "probe.tileset",
+            dependency_types: &["probe.material"],
+        }]),
+        hash(&[DroppedDependencies {
+            asset_type: "probe.mesh",
+            dependency_types: &["probe.material"],
+        }]),
+        hash(&[DroppedDependencies {
+            asset_type: "probe.tileset",
+            dependency_types: &["probe.texture"],
+        }]),
+    ];
+    assert_eq!(hashes.iter().collect::<HashSet<_>>().len(), hashes.len(), "{hashes:?}");
+}
+
+#[test]
+fn a_package_drops_server_dependencies_only_of_the_types_it_loads() {
+    let probe = |fields: &str| {
+        let fields = format!("server_runtime_features = [\"probe\"]\nasset_types = [\"probe.tileset\"]\n{fields}");
+        raw_package(&fields)
+    };
+    let mut renderer = raw_package("asset_types = [\"probe.material\"]");
+    renderer.id = "acacia-probe-rendering".to_owned();
+    let declared = probe("server_dropped_dependencies = { \"probe.tileset\" = [\"probe.material\"] }");
+    validate_server_dropped_dependencies(&[declared, renderer]);
+
+    let materials = || raw_package("asset_types = [\"probe.material\"]");
+    for (package, reason) in [
+        (
+            raw_package(concat!(
+                "asset_types = [\"probe.tileset\"]\n",
+                "server_dropped_dependencies = { \"probe.tileset\" = [\"probe.material\"] }",
+            )),
+            "does not run on a server",
+        ),
+        (
+            probe("server_dropped_dependencies = { \"probe.material\" = [\"probe.material\"] }"),
+            "not among its asset types",
+        ),
+        (
+            probe("server_dropped_dependencies = { \"probe.tileset\" = [] }"),
+            "names no server dependency",
+        ),
+        (
+            probe("server_dropped_dependencies = { \"probe.tileset\" = [\"probe.material\", \"probe.material\"] }"),
+            "more than once",
+        ),
+        (
+            probe("server_dropped_dependencies = { \"probe.tileset\" = [\"probe.unknown\"] }"),
+            "a type no package loads",
+        ),
+    ] {
+        let packages = [package, materials()];
+        let panic = std::panic::catch_unwind(|| validate_server_dropped_dependencies(&packages)).unwrap_err();
+        let message = panic.downcast_ref::<String>().unwrap();
+        assert!(message.contains(reason), "{message}");
+    }
+}
+
+#[test]
 fn catalog_parses_settings_providers_from_the_catalog_source() {
     let providers = |id: &str| package_spec(id).unwrap().settings_providers;
 
@@ -87,6 +156,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         server_runtime_features: &[],
         settings_providers: &[],
         asset_types: &[],
+        server_dropped_dependencies: &[],
         import_features: &[],
         editor_features: &[],
         editor_manifest_features: &[],
