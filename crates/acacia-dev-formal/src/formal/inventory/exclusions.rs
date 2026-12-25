@@ -434,6 +434,17 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-vfx build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-video-ffmpeg",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-video-ffmpeg build script links the FFmpeg libraries of the bindings' major ",
+            "versions by name on Linux; it has no independent Cargo target selector and only this ",
+            "implementation target is excluded from target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-water",
         target: "build-script-build",
         target_kind: "custom-build",
