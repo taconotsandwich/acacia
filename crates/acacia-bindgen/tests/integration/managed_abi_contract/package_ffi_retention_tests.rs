@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::fs;
 
-use super::{domain_table_exports, parse_package_ffi_unmodeled_exports};
+use super::{domain_table_exports, parse_package_ffi_unmodeled_exports, unretained_domain_ffi_export_crates};
 
 #[test]
 fn domain_export_table_is_read_from_the_owning_crate() {
@@ -45,4 +46,49 @@ fn package_ffi_unmodeled_exports_skips_modeled_symbols_and_retains_fixtures() {
 
     assert!(!exports.contains_key("acacia_audio_play"));
     assert!(exports.contains_key("acacia_nav3d_tiled_bake_test_grid_tile"));
+}
+
+#[test]
+fn every_domain_ffi_export_table_crate_retains_its_exports() {
+    let root = crate::checkout::workspace_root();
+    let unretained = unretained_domain_ffi_export_crates(&root).expect("scan package FFI crates for domain retention");
+    assert!(
+        unretained.is_empty(),
+        "crates declaring domain_ffi_exports! without calling retain_domain_ffi_exports(): {unretained:?}"
+    );
+}
+
+#[test]
+fn domain_export_retention_scan_ignores_commented_retain_calls() {
+    let temp = tempfile::tempdir().expect("create temporary workspace root");
+    let root = temp.path();
+
+    let runtime = root.join("crates/acacia-runtime/src");
+    fs::create_dir_all(&runtime).expect("create runtime src");
+    fs::write(
+        runtime.join("package_ffi.rs"),
+        "pub fn register() { acacia_retained_ffi::register(); acacia_unretained_ffi::register(); }\n",
+    )
+    .expect("write package_ffi.rs");
+
+    let retained = root.join("crates/acacia-retained-ffi/src");
+    fs::create_dir_all(&retained).expect("create retained crate");
+    fs::write(
+        retained.join("lib.rs"),
+        "acacia_scripting_core::domain_ffi_exports! {}\npub fn register() { retain_domain_ffi_exports(); }\n",
+    )
+    .expect("write retained lib.rs");
+
+    let unretained = root.join("crates/acacia-unretained-ffi/src");
+    fs::create_dir_all(&unretained).expect("create unretained crate");
+    fs::write(
+        unretained.join("lib.rs"),
+        "// retain_domain_ffi_exports();\nacacia_scripting_core::domain_ffi_exports! {}\npub fn register() {}\n",
+    )
+    .expect("write unretained lib.rs");
+
+    assert_eq!(
+        unretained_domain_ffi_export_crates(root).expect("scan fixture crates"),
+        vec!["acacia-unretained-ffi".to_owned()]
+    );
 }

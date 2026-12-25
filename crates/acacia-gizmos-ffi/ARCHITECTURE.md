@@ -64,5 +64,6 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register`, a no-op that `crates/acacia-runtime/src/package_ffi.rs`
-  calls under the `acacia-rendering` feature.
+- `register` retains the export table;
+  `crates/acacia-runtime/src/package_ffi.rs` calls it under the
+  `acacia-rendering` feature.

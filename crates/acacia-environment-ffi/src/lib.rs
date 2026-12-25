@@ -234,6 +234,7 @@ acacia_scripting_core::domain_ffi_exports! {
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
+    retain_domain_ffi_exports();
 }
 
 #[cfg(test)]

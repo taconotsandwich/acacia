@@ -69,6 +69,7 @@ pub fn register() {
         "acacia.tilemap.tileset",
     ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
+    retain_domain_ffi_exports();
 }
 
 acacia_scripting_core::domain_ffi_exports! {

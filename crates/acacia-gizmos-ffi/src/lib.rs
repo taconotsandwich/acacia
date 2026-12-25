@@ -270,7 +270,9 @@ acacia_scripting_core::domain_ffi_exports! {
     ],
 }
 
-pub fn register() {}
+pub fn register() {
+    retain_domain_ffi_exports();
+}
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

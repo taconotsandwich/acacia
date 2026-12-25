@@ -62,5 +62,6 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-runtime` calls it
-  from `crates/acacia-runtime/src/package_ffi.rs`.
+- `register` registers requested assets, installs the component probe and
+  retains the export table; `acacia-runtime` calls it from
+  `crates/acacia-runtime/src/package_ffi.rs`.
