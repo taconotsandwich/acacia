@@ -1711,6 +1711,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-input-core",
  "acacia-node",
  "raw-window-handle",
