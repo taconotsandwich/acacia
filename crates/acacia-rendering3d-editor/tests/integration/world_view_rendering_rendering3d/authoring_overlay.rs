@@ -167,7 +167,34 @@ fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
     if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
         return;
     }
-    acacia_rendering_editor::viewport::test_support::scene_view2d::spawn_red_cube(&mut r, 1.0);
+    let material = acacia_render3d::components::MaterialId(acacia_core::AssetId::new());
+    r.app
+        .world
+        .get_resource_mut::<acacia_material::MaterialStore>()
+        .expect("editor viewport registers a MaterialStore")
+        .insert(
+            material,
+            acacia_material::UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
+        );
+    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, acacia_mesh::cube_mesh());
+    let cube = r.app.world.spawn();
+    r.app
+        .world
+        .add_component(cube, acacia_render3d::components::MeshFilter::new(mesh));
+    r.app.world.add_component(
+        cube,
+        acacia_render3d::components::MeshRenderer::default().with_material(material),
+    );
+    r.app.world.add_component(
+        cube,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(glam::Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(1.0))
+            .to_world(),
+    );
     let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 50;
     let count_yellow = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().filter(|px| is_yellow(**px)).count();
     let yellow = [1.0, 1.0, 0.0, 1.0];

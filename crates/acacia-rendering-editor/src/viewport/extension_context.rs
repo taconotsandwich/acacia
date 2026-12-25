@@ -155,17 +155,20 @@ impl<'a> GuidePainter<'a> {
         }
     }
 
-    fn camera_for(&self, projection: Mat4) -> std::borrow::Cow<'_, acacia_gizmos::GizmoCameraView> {
-        if projection == self.camera.view_proj {
-            std::borrow::Cow::Borrowed(self.camera)
+    fn camera_for(
+        base: &'a acacia_gizmos::GizmoCameraView,
+        projection: Mat4,
+    ) -> std::borrow::Cow<'a, acacia_gizmos::GizmoCameraView> {
+        if projection == base.view_proj {
+            std::borrow::Cow::Borrowed(base)
         } else {
             std::borrow::Cow::Owned(acacia_gizmos::GizmoCameraView::from_view_proj(
-                self.camera.position,
-                self.camera.forward,
-                self.camera.up,
+                base.position,
+                base.forward,
+                base.up,
                 projection,
-                self.camera.viewport_size,
-                self.camera.fov_y_rad,
+                base.viewport_size,
+                base.fov_y_rad,
             ))
         }
     }
@@ -187,13 +190,13 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     }
 
     fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
-        let camera = self.camera_for(projection);
+        let camera = Self::camera_for(self.camera, projection);
         self.renderer
             .draw_canvas3d_rect(self.marks, transform, size.to_array(), &camera, color);
     }
 
     fn segment_3d(&mut self, from: Vec3, to: Vec3, projection: Mat4, color: [u8; 4]) {
-        let camera = self.camera_for(projection);
+        let camera = Self::camera_for(self.camera, projection);
         let project = |world: Vec3| {
             camera
                 .world_to_screen(world)

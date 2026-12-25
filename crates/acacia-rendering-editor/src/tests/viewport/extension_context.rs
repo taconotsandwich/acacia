@@ -119,7 +119,8 @@ fn the_3d_projection_places_a_world_point_on_the_pixel_the_camera_draws_it() {
 fn the_guide_painter_draws_screen_lines_discs_and_rings_as_overlay_marks() {
     let renderer = ViewportRenderer::new_without_gpu(16, 16);
     let mut marks = OverlayMarks::new(16, 16);
-    let mut painter = super::super::extension_context::GuidePainter::new(&renderer, &mut marks);
+    let camera = renderer.gizmo_camera_view();
+    let mut painter = super::super::extension_context::GuidePainter::new(&renderer, &mut marks, &camera);
     painter.screen_disc([4.0, 4.0], 4.0, [10, 20, 30, 255]);
     painter.screen_ring([11.0, 4.0], 6.0, 1.0, [40, 50, 60, 255]);
     painter.screen_line([2.0, 12.0], [14.0, 12.0], 2.0, [70, 80, 90, 255]);

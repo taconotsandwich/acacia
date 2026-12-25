@@ -36,6 +36,7 @@ fn the_2d_view_projects_and_picks_nodes_across_the_full_ortho_depth() {
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r, "near_cube", Vec3::new(0.0, 0.0, 500.0), 1.0);
+    r.configure_editor_camera_2d();
     assert_eq!(
         r.screen_point([0.0, 0.0, 500.0]),
         Some([128, 128]),
@@ -50,6 +51,7 @@ fn the_2d_view_projects_and_picks_nodes_across_the_full_ortho_depth() {
     let mut r_far = ViewportRenderer::new(256, 256);
     r_far.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r_far, "far_cube", Vec3::new(0.0, 0.0, -950.0), 1.0);
+    r_far.configure_editor_camera_2d();
     assert_eq!(
         r_far.screen_point([0.0, 0.0, -950.0]),
         Some([128, 128]),

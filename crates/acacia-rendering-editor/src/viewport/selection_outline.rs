@@ -2,7 +2,6 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{rgba_f32, with_alpha};
 use acacia_render::{OutlineKind, OutlineShape, OutlineStyle, SelectionOutline};
-use glam::Vec3;
 
 use super::ViewportRenderer;
 use super::picking2d;

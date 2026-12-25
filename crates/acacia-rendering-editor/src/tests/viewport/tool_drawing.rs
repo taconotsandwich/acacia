@@ -529,10 +529,7 @@ fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
 fn extension_gizmos_skip_queueing_during_frame_override() {
     struct NoopOverride;
     impl acacia_editor_host::world_view::FrameOverride for NoopOverride {
-        fn draw(
-            &self,
-            _app: &mut acacia_app::App,
-        ) -> Result<(), acacia_editor_host::world_view::FrameOverrideError> {
+        fn draw(&self, _app: &mut acacia_app::App) -> Result<(), acacia_editor_host::world_view::FrameOverrideError> {
             Ok(())
         }
     }

@@ -76,7 +76,10 @@ impl ViewportRenderer {
     /// The part of `target` under viewport pixel `(x, y)`; a locked axis's
     /// handle is no part.
     pub(super) fn target_part_at(&self, target: &GizmoTarget, x: f64, y: f64) -> TransformGizmoPart {
-        let view_proj_3d = self.view_3d.as_ref().map(|view| view.view_projection(self.editor_view_pose()));
+        let view_proj_3d = self
+            .view_3d
+            .as_ref()
+            .map(|view| view.view_projection(self.editor_view_pose()));
         let part = self
             .gizmo_camera()
             .hit_test_part(target.pose, target.tool, target.space, view_proj_3d, x, y);
