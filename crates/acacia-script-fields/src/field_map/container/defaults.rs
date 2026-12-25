@@ -325,7 +325,7 @@ pub(super) fn json_scalar_to_value(value: &JsonValue, tag: u8) -> io::Result<aca
         DYNAMIC_TAG_U32 => unsigned_in_range::<u32>(value, tag),
         DYNAMIC_TAG_U64 => value
             .as_u64()
-            .map(acacia_binary::Value::from_u64)
+            .map(acacia_binary::u64_to_value)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a u64")),
         DYNAMIC_TAG_VECTOR2 => json_float_vector_to_value(value, tag, 2),
         DYNAMIC_TAG_VECTOR3 => json_float_vector_to_value(value, tag, 3),

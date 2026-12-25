@@ -30,7 +30,7 @@ pub(crate) fn raw_number_field(
             .0
             .as_i64()
             .map(acacia_binary::Value::Integer)
-            .or_else(|| default.0.as_u64().map(acacia_binary::Value::from_u64))
+            .or_else(|| default.0.as_u64().map(acacia_binary::u64_to_value))
             .or_else(|| default.0.as_f64().map(acacia_binary::Value::Float))
             .or_else(|| {
                 default
@@ -53,7 +53,9 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
     match (ty, value) {
         (FieldType::F32, Value::Float(number)) => (*number as f32).to_string(),
         (FieldType::F64, Value::Float(number)) => number.to_string(),
-        (FieldType::U64, value) => value.as_u64().map(|number| number.to_string()).unwrap_or_default(),
+        (FieldType::U64, value) => acacia_binary::value_to_u64(value)
+            .map(|number| number.to_string())
+            .unwrap_or_default(),
         (
             FieldType::F32
             | FieldType::F64

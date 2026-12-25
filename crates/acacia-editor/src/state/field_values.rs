@@ -129,7 +129,7 @@ pub(crate) fn parse_component_field_value(
 fn parse_u64(value: &str, component: &str, field: &str) -> Result<acacia_binary::Value, EditorStateError> {
     let trimmed = value.trim();
     match trimmed.parse::<u64>() {
-        Ok(parsed) => Ok(acacia_binary::Value::from_u64(parsed)),
+        Ok(parsed) => Ok(acacia_binary::u64_to_value(parsed)),
         Err(_) if is_whole_number_text(trimmed) => Err(invalid_component_input(
             component,
             field,

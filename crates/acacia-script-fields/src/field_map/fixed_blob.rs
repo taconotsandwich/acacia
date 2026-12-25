@@ -80,7 +80,7 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
                 // u64
                 if offset + 8 <= blob.len() {
                     let v = u64::from_le_bytes(blob[offset..offset + 8].try_into().unwrap());
-                    acacia_binary::Value::from_u64(v)
+                    acacia_binary::u64_to_value(v)
                 } else {
                     continue;
                 }
@@ -260,7 +260,7 @@ pub fn apply_value_table_to_blob(table: &acacia_binary::Table, fields: &[FieldEn
             }
             7 => {
                 // u64
-                if let Some(v) = value.as_u64()
+                if let Some(v) = acacia_binary::value_to_u64(value)
                     && offset + 8 <= blob.len()
                 {
                     blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
@@ -436,7 +436,7 @@ pub fn try_apply_value_table_to_blob(
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             7 => {
-                let value = value.as_u64().ok_or_else(|| field_error(field, "must be a u64"))?;
+                let value = acacia_binary::value_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             8 => write_strict_vector(blob, offset, value, field, 2)?,

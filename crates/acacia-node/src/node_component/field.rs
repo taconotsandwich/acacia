@@ -353,12 +353,11 @@ impl DescriptorField for u64 {
     }
 
     fn encode_field(&self) -> Value {
-        Value::from_u64(*self)
+        acacia_binary::u64_to_value(*self)
     }
 
     fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
-        value
-            .as_u64()
+        acacia_binary::value_to_u64(value)
             .ok_or_else(|| field_error(component, field, format!("must be between 0 and {}", u64::MAX)))
     }
 }

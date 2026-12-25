@@ -94,7 +94,7 @@ impl Serializer for ValueSerializer {
     }
 
     fn serialize_u64(self, value: u64) -> Result<Self::Ok, Self::Error> {
-        Ok(Some(Value::from_u64(value)))
+        Ok(Some(super::u64_to_value(value)))
     }
 
     fn serialize_f32(self, value: f32) -> Result<Self::Ok, Self::Error> {

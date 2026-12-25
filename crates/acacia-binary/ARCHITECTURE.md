@@ -25,7 +25,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `BinaryError`; re-exports the value types |
-| `value` | `Value`, `Table`, `ValueError`, `f32_to_decimal_f64`, `f32_to_value`, `to_value`, `from_value`; the serde bridges in `src/value/ser.rs` and `src/value/de.rs` |
+| `value` | `Value`, `Table`, `ValueError`, `u64_to_value`, `value_to_u64`, `f32_to_decimal_f64`, `f32_to_value`, `to_value`, `from_value`; the serde bridges in `src/value/ser.rs` and `src/value/de.rs` |
 | `binary_io` | `checked_u16_len`, `checked_u32_len`, the `read_*` and `write_*` functions, `ByteWriter`, `ByteReader` |
 | `binary_value` | `encode`, `encode_table`, `decode`, `decode_table`, `ValueDecode`, `EntryResolver` |
 | `typed_payload` | `encode`, `decode`, `decode_prefix` |
@@ -34,7 +34,7 @@ Package: none. Zone: runtime.
 ## Key types
 
 - `Value`: one node of the tree; the `as_*` accessors and `get` read it,
-  and `from_u64`/`as_u64` share the exact full-range `u64` encoding
+  and `u64_to_value`/`value_to_u64` share the exact full-range `u64` encoding
   (`Integer` up to `i64::MAX`, decimal `String` above).
 - `BinaryError`: `Deserialize` for a short or malformed buffer,
   `Serialize` for a rejected value, `Length` for a length that does not

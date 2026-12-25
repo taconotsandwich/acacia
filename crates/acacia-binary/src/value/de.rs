@@ -31,7 +31,7 @@ impl<'de> Visitor<'de> for ValueVisitor {
     }
 
     fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
-        Ok(Value::from_u64(value))
+        Ok(super::u64_to_value(value))
     }
 
     fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
@@ -190,7 +190,7 @@ impl<'de> Deserializer<'de> for Value {
     where
         V: Visitor<'de>,
     {
-        match self.as_u64() {
+        match super::value_to_u64(&self) {
             Some(value) => visitor.visit_u64(value),
             None => self.deserialize_any(visitor),
         }

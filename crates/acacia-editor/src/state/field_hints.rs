@@ -96,8 +96,8 @@ impl FieldRange {
                     Value::Integer(value.clamp(low as i64, high as i64))
                 }
             }
-            Value::String(_) if self.whole && value.as_u64().is_some() => {
-                let parsed = value.as_u64().expect("checked above");
+            Value::String(_) if self.whole && acacia_binary::value_to_u64(&value).is_some() => {
+                let parsed = acacia_binary::value_to_u64(&value).expect("checked above");
                 let (low, high) = (self.min.ceil(), self.max.floor());
                 if low > high {
                     value
@@ -111,7 +111,7 @@ impl FieldRange {
                             bound as u64
                         }
                     };
-                    Value::from_u64(parsed.clamp(clamp_bound(low), clamp_bound(high)))
+                    acacia_binary::u64_to_value(parsed.clamp(clamp_bound(low), clamp_bound(high)))
                 }
             }
             value => value,

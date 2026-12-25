@@ -150,22 +150,22 @@ fn integer_and_boolean_map_keys_become_string_keys() {
 #[test]
 fn u64_serde_round_trips_across_signed_boundary() {
     for small in [0_u64, 42, i64::MAX as u64] {
-        let encoded = Value::from_u64(small);
+        let encoded = u64_to_value(small);
         assert_eq!(encoded, Value::Integer(small as i64));
-        assert_eq!(encoded.as_u64(), Some(small));
+        assert_eq!(value_to_u64(&encoded), Some(small));
         assert_eq!(to_value(small).unwrap(), encoded);
         assert_eq!(from_value::<u64>(encoded).unwrap(), small);
     }
     for large in [i64::MAX as u64 + 1, u64::MAX] {
-        let encoded = Value::from_u64(large);
+        let encoded = u64_to_value(large);
         assert_eq!(encoded, Value::String(large.to_string()));
-        assert_eq!(encoded.as_u64(), Some(large));
+        assert_eq!(value_to_u64(&encoded), Some(large));
         assert_eq!(to_value(large).unwrap(), encoded);
         assert_eq!(from_value::<u64>(encoded).unwrap(), large);
     }
-    assert_eq!(Value::String(" 42 ".to_owned()).as_u64(), Some(42));
-    assert_eq!(Value::String("\u{a0}42".to_owned()).as_u64(), None);
-    assert_eq!(Value::Integer(-1).as_u64(), None);
+    assert_eq!(value_to_u64(&Value::String(" 42 ".to_owned())), Some(42));
+    assert_eq!(value_to_u64(&Value::String("\u{a0}42".to_owned())), None);
+    assert_eq!(value_to_u64(&Value::Integer(-1)), None);
     assert!(from_value::<u64>(Value::Integer(-1)).is_err());
     assert!(from_value::<u64>(Value::String("18446744073709551616".to_owned())).is_err());
 }

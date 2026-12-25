@@ -143,10 +143,10 @@ pub(super) fn bounded_int_value(
     }
 }
 
-/// A `u64` decoded via [`Value::as_u64`], preserving field-specific
-/// [`AuthoredFieldError::TypeMismatch`] diagnostics.
+/// A `u64` decoded via [`acacia_binary::value_to_u64`], preserving
+/// field-specific [`AuthoredFieldError::TypeMismatch`] diagnostics.
 pub(super) fn u64_value(value: &Value, slot: Slot<'_>) -> Result<u64, AuthoredFieldError> {
-    if let Some(parsed) = value.as_u64() {
+    if let Some(parsed) = acacia_binary::value_to_u64(value) {
         return Ok(parsed);
     }
     match value {
