@@ -65,13 +65,14 @@ Package: `acacia-editor`. Zone: tooling.
    editor crate registers its presenter, setup, session extension, UI provider, camera
    describer or baker, and carrying the package is all the runtime does about it. A bake
    with no baker registered is refused.
-2. A session runs the enabled packages that
-   `acacia_engine_packages::engine_package_runs_in_role` gives its role,
+2. A session runs the enabled packages that `acacia_engine_packages::engine_package_runs_in_role` gives its role,
    and Play refuses one of them the host does not link. A client host's package brings those
    it requires, so only those the project names are checked; a server host names all it links.
    A server and a client whose `instance.view` is `headless` open no window, graphics device, audio
    output or input device: the window and input crates a server links as libraries register nothing.
-   A server's scripts are in `acacia_paths::editor_server_scripts_native_dir`.
+   A server's scripts are in `acacia_paths::editor_server_scripts_native_dir`. A session is served its
+   imports, and each refresh of them, without the dependencies `acacia_engine_packages::RoleAssetTypes`
+   drops for its role in the project's packages, so it waits for the assets a build of the role packs.
 3. A headless client (`acacia_runtime::player_output`) is the player's `Headless` assembly, with no
    presenter, package start, Game View size or frame. With no presenter linked, Play draws nothing.
 4. Entry keeps a built player's boot order: launch values, authored
@@ -84,9 +85,8 @@ Package: `acacia-editor`. Zone: tooling.
    taking the editor down. The runtime alone records the scripts a reload detaches, so a refused reload
    leaves the game running with the scripts it had.
 6. Built C# scripts load into a fresh collectible managed context, which is released on Stop.
-7. In-process native play is opt-in (`native-play`), because only it
-   puts the script ABI and `acacia-script-host` in the dependency closure;
-   the play child enables it.
+7. In-process native play is opt-in (`native-play`), because only it puts the script ABI and
+   `acacia-script-host` in the dependency closure; the play child enables it.
 8. A controlled clock is installed only while play is inactive.
 9. After each frame a world notes the served assets whose load failed to decode,
    with the object it read, once per object, as it notes the imported assets a
@@ -129,8 +129,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: the backend contract, backend equivalence (with `presentation`), entry hydration and
-  hooks, the role a host plays and its nodes, headless games, the loaded world's ownership, stepping, world diffs, live
+- `src/tests/`: the backend contract, backend equivalence (with `presentation`), entry hydration and hooks, the role
+  a host plays, its nodes and assets, headless games, the loaded world's ownership, stepping, world diffs, live
   authoring, script reloads, native plugins, offscreen render, camera status, inspection, logs, launch values.
 - The test project that hosts the script scheduler carries a published editor-target import
   manifest, including when an authoring case edits a separate copy of its fixture project.

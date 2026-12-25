@@ -7,6 +7,10 @@ use crate::provider::AssetProvider;
 
 use super::{AssetEvent, AssetFrameDemand, AssetServer, PendingCompletion};
 
+/// Whether a dependency goes, asked with the type names of an asset and of an
+/// asset it depends on.
+pub(super) type DropsDependency = dyn Fn(&str, &str) -> bool + Send + Sync;
+
 pub(super) struct ProjectImportMount {
     store: Arc<acacia_asset::ProjectImportStore>,
     target: acacia_asset::ImportTarget,
@@ -31,6 +35,29 @@ impl Drop for ImportLoadGuard {
 }
 
 impl AssetServer {
+    /// Mounts project imports without the dependencies this world's loaders
+    /// never ask for. `drops` is asked with the type names of an asset and of
+    /// an asset it depends on; where it holds, the loaded asset does not wait
+    /// for the other one. Every later mount follows it.
+    ///
+    /// # Panics
+    ///
+    /// Once project imports are mounted: their dependencies are already
+    /// decided.
+    pub fn set_dropped_dependencies(&mut self, drops: impl Fn(&str, &str) -> bool + Send + Sync + 'static) {
+        assert!(
+            self.project_imports.is_none(),
+            "project imports are mounted already: call set_dropped_dependencies before the first mount_project_imports"
+        );
+        self.dropped_dependencies = Some(Box::new(drops));
+    }
+
+    pub(crate) fn drops_dependency(&self, asset_type: &str, dependency_type: &str) -> bool {
+        self.dropped_dependencies
+            .as_ref()
+            .is_some_and(|drops| drops(asset_type, dependency_type))
+    }
+
     pub(crate) fn replace_project_imports(
         &mut self,
         store: Arc<acacia_asset::ProjectImportStore>,

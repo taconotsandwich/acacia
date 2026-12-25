@@ -34,6 +34,7 @@ Package: none. Zone: tooling.
 | `catalog` | Parses the embedded catalog once into `EnginePackageSpec`s, rejects a malformed one, `catalog_hash`; `src/catalog/editor_crates.rs` checks editor crate lists, `src/catalog/server_dropped_dependencies.rs` the dependencies a server drops |
 | `resolution` | `resolve_engine_packages` and `resolve_editor_engine_packages`: the `requires` closure, `EnginePackageError` |
 | `features` | `CargoFeatureContext`, `cargo_feature_context_for_crate`, base and package features, generated defaults, host dependency forwards, and which packages run in a player or a server (`engine_packages_for_role`) |
+| `role_asset_types` | `RoleAssetTypes`: the asset types a project's client or server loads, and the dependencies that role does without (`drops_dependency`) |
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
 | `profiles`, `editor_build_plan`, `manifest` | Editor build profiles and `*` expansion; `resolve_editor_build_plan`, `EditorBuildPlanError`; `EditorPackageBuildManifest` (`editor-package-build.json`) |
 | `managed`, `managed_sources` | C# defines per package, the defines of a whole managed build (`managed_build_defines`: its package filter and a server's `ACACIA_SERVER`) and the editor engine assembly sniff; `ManagedSourceCatalog`, `ManagedSourceError` and the generated props; `src/managed_sources/props_check.rs` |
@@ -101,8 +102,9 @@ Package entries select input independently of settings authoring.
    and Play leave out a file none of the role's packages reads (`engine_packages_read_settings`).
    `asset_types` names those its loaders read, packed only for a role running such a package.
    `server_dropped_dependencies` names, per asset type of the package, the dependency types its
-   server loader never asks for. A server build drops those edges and refuses any other to a type
-   the server does not load; an entry for a type its package does not load fails the catalog.
+   server loader never asks for; an entry for a type its package does not load fails the catalog.
+   `RoleAssetTypes` is the one place that reads both: a server drops those edges and a node's edges
+   to types outside the role, and a build refuses any other to a type the server does not load.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.
@@ -111,8 +113,7 @@ Package entries select input independently of settings authoring.
    by substring.
 9. Generated Cargo defaults include every base feature for the host. `scoped_cargo_features` selects
    base features whose required packages are enabled, then adds the package features for that host.
-   For `PlayChild`, the base features are `play-backend`, `gamepad`, `input-maps` and
-   `node-references`.
+   `PlayChild`'s base features are `play-backend`, `gamepad`, `input-maps` and `node-references`.
 10. `acacia-rendering` enables `acacia-import/shader-compiler` only on
     pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`, `build`) and never in
     `import_feature_entries`, keeping shader AOT compilers out of

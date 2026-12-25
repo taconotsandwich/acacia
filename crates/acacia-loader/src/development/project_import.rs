@@ -29,7 +29,9 @@ pub fn decode_failures<'a>(
 
 /// Mount one published import snapshot and target. It remains pinned until the
 /// caller explicitly mounts another snapshot. Replacing a mount updates tracked
-/// assets through the loader's normal dependency and event processing.
+/// assets through the loader's normal dependency and event processing. The
+/// catalog leaves out the dependencies `server` drops
+/// ([`AssetServer::set_dropped_dependencies`]).
 ///
 /// Rejects stores that carry no manifest for `target`; a published empty
 /// manifest for `target` is valid and mounts an empty catalog.
@@ -54,13 +56,19 @@ pub fn mount_project_imports(
         target.cache_key()
     );
     let mut catalog = DevelopmentCatalog::new();
+    let registry = store.registry();
     for output in manifest.published_outputs() {
-        let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
+        let source = registry.lookup(output.asset_id).ok_or_else(|| {
             AssetRegistryError::Import(format!("imported asset {} has no registry entry", output.asset_id))
         })?;
         catalog.register(output.asset_id, &output.type_name, &group, Some(source.key().as_str()));
         let entry = catalog.entries.last_mut().expect("registered entry");
         entry.dependencies = output.dependencies;
+        entry.dependencies.retain(|dependency| {
+            registry
+                .lookup(*dependency)
+                .is_none_or(|dependency| !server.drops_dependency(source.type_name(), dependency.type_name()))
+        });
         entry.labels = source.labels().to_vec();
     }
     let provider = ImportProvider {

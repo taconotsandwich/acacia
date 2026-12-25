@@ -361,7 +361,7 @@ fn pack_node_file(
         }
         .into());
     }
-    super::role_asset_types::filter_nodes_for_role(ctx, authoring, &mut tree_file).map_err(|issues| {
+    super::role_nodes::filter_nodes_for_role(ctx, authoring, &mut tree_file).map_err(|issues| {
         AssetBuildError::UnpackableComponents {
             path: source_path.to_path_buf(),
             issues,
