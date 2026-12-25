@@ -3,6 +3,8 @@ mod timing;
 use timing::{needs_quiet, timing_reason};
 #[path = "runner/context.rs"]
 mod context;
+#[path = "runner/counted.rs"]
+mod counted;
 #[path = "runner/reference.rs"]
 mod reference;
 #[path = "runner/workspace.rs"]
@@ -21,6 +23,16 @@ use context::qualify_context;
 mod samples;
 use samples::*;
 use std::{collections::BTreeMap, path::Path};
+
+/// What a run measures of one target: its program, and the baseline's beside
+/// it unless `comparison_reason` says why the two cannot be compared.
+struct Plan<'a> {
+    target: &'a BenchmarkTarget,
+    program: &'a Program,
+    reference_target: BenchmarkTarget,
+    reference: Option<&'a Program>,
+    comparison_reason: Option<String>,
+}
 
 pub(super) fn run(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions) -> Result<bool, String> {
     run_at(
@@ -51,23 +63,17 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
         .map(|run| working.prepare(home, &run.artifact, "reference"))
         .transpose()?
         .unwrap_or_default();
-    let mut quiet_session = selection
-        .targets
-        .iter()
-        .any(|target| needs_quiet(target, &target.cases.iter().map(String::as_str).collect::<Vec<_>>()))
-        .then(|| super::quiet::Session::begin(options.quiet));
     let raw = home.join("raw").join(&attempt_id);
     let mut samples = Vec::new();
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
+    let mut plans = Vec::new();
     for target in &selection.targets {
-        let reference_target = reference::target(target, baseline.as_ref());
         let program = candidate_programs
             .iter()
             .find(|program| program.target == target.id)
-            .ok_or_else(|| format!("{} is not prepared", target.id))?
-            .clone();
-        let mut comparison_reason = baseline
+            .ok_or_else(|| format!("{} is not prepared", target.id))?;
+        let comparison_reason = baseline
             .as_ref()
             .filter(|run| {
                 run.samples
@@ -78,6 +84,60 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
         let reference = reference_programs
             .iter()
             .find(|program| program.target == target.id && comparison_reason.is_none());
+        plans.push(Plan {
+            target,
+            program,
+            reference_target: reference::target(target, baseline.as_ref()),
+            reference,
+            comparison_reason,
+        });
+    }
+    let in_baseline = |cases: &[&str]| {
+        baseline
+            .as_ref()
+            .is_some_and(|run| run.samples.iter().any(|sample| within_cases(&sample.id, cases)))
+    };
+    let mut measurements = Vec::new();
+    for plan in &plans {
+        let prepared = !plan.program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
+            && !plan.program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED");
+        if !prepared || !counted::side_by_side(selection, plan.target) {
+            continue;
+        }
+        for case in &plan.target.cases {
+            for repeat in 0..options.repeat {
+                let folder = raw.join(&plan.target.id).join(case).join(repeat.to_string());
+                measurements.push(counted::Measurement {
+                    target: plan.target,
+                    program: plan.program,
+                    case,
+                    folder: folder.join("candidate"),
+                });
+                if let Some(program) = plan.reference.filter(|_| in_baseline(&[case])) {
+                    measurements.push(counted::Measurement {
+                        target: &plan.reference_target,
+                        program,
+                        case,
+                        folder: folder.join("reference"),
+                    });
+                }
+            }
+        }
+    }
+    let mut counted = counted::collect(measurements, counted::width());
+    let mut quiet_session = selection
+        .targets
+        .iter()
+        .any(|target| needs_quiet(target, &target.cases.iter().map(String::as_str).collect::<Vec<_>>()))
+        .then(|| super::quiet::Session::begin(options.quiet));
+    for Plan {
+        target,
+        program,
+        reference_target,
+        reference,
+        mut comparison_reason,
+    } in plans
+    {
         let mut context_seen = false;
         let grouped = target.grouped();
         let groups = if grouped {
@@ -90,11 +150,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                 || target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
                 |case| vec![case],
             );
-            let reference = reference.filter(|_| {
-                baseline
-                    .as_ref()
-                    .is_some_and(|run| run.samples.iter().any(|sample| within_cases(&sample.id, &cases)))
-            });
+            let reference = reference.filter(|_| in_baseline(&cases));
             let timed = needs_quiet(target, &cases);
             for sample in unqualified(target, &cases, "").samples {
                 sample_targets.insert(sample.id, target.id.clone());
@@ -123,7 +179,7 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                     continue;
                 }
                 if timed && repeat == 0 {
-                    warmup(&program, reference, |executable, kind| {
+                    warmup(program, reference, |executable, kind| {
                         if kind == "warmup-reference" && comparison_reason.is_some() {
                             return Ok(());
                         }
@@ -202,20 +258,19 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
                 let mut previous = None;
                 for candidate in if repeat % 2 == 0 { [true, false] } else { [false, true] } {
                     let executable = if candidate {
-                        Some(&program)
+                        Some(program)
                     } else {
                         reference.filter(|_| comparison_reason.is_none())
                     };
                     let Some(executable) = executable else {
                         continue;
                     };
-                    let result = execute::collect(
-                        if candidate { target } else { &reference_target },
-                        executable,
-                        case,
-                        &folder.join(if candidate { "candidate" } else { "reference" }),
-                    )
-                    .and_then(|batch| {
+                    let folder = folder.join(if candidate { "candidate" } else { "reference" });
+                    let measured = counted.remove(&folder).unwrap_or_else(|| {
+                        let target = if candidate { target } else { &reference_target };
+                        execute::collect(target, executable, case, &folder)
+                    });
+                    let result = measured.and_then(|batch| {
                         if candidate {
                             validate(target, &cases, &batch)?;
                         }

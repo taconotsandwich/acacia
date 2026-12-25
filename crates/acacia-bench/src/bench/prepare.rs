@@ -520,7 +520,7 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
 #[path = "../tests/bench/prepare/workloads.rs"]
 mod tests;
 
-fn resolve_program(target: &BenchmarkTarget, executable: &str) -> Result<std::path::PathBuf, String> {
+pub(super) fn resolve_program(target: &BenchmarkTarget, executable: &str) -> Result<std::path::PathBuf, String> {
     if Path::new(executable).is_absolute() {
         Ok(Path::new(executable).to_path_buf())
     } else {

@@ -27,7 +27,7 @@ Package: none. Zone: dev.
 | `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show`, `functions` and `compare` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
-| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
+| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate; `counted.rs` measures counted cases side by side |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
 | `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
 | `src/bench/functions.rs` | The instructions each function of a counted case holds, read from the Callgrind output its run keeps |
@@ -98,6 +98,9 @@ one target.
    memory, more than Valgrind can hand out on a large machine.
    A count repeats under any load: threads take turns (`--fair-sched=yes`),
    and run names have one length, since that of its path moves a program's heap.
+   Counted cases run side by side, one per core within the free memory of
+   the host (`counted::width`). Targets that need a probed device, and all
+   timed ones, run one case at a time.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
    of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`
