@@ -80,12 +80,7 @@ format_version = {NODE_FORMAT}
 id = "{parent_authoring}"
 name = "Parent"
 order = 0
-dimension = "3d"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
+dimension = "general"
 
 [node.scripts.RefHolder]
 TargetNode = "{child_authoring}"
@@ -94,13 +89,8 @@ TargetNode = "{child_authoring}"
 id = "{child_authoring}"
 name = "Child"
 order = 1
-dimension = "3d"
+dimension = "general"
 parent = "{parent_authoring}"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
 "#
     );
 
@@ -178,12 +168,7 @@ format_version = {NODE_FORMAT}
 id = "00000000-0000-0000-0000-0000000000a0"
 name = "Root"
 order = 0
-dimension = "3d"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
+dimension = "general"
 
 [node.scripts.RefHolder]
 TargetNode = "{external}"
@@ -269,12 +254,7 @@ format_version = {NODE_FORMAT}
 id = "{parent_authoring}"
 name = "Parent"
 order = 0
-dimension = "3d"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
+dimension = "general"
 
 [node.scripts.RefListHolder]
 Targets = ["{child_a_authoring}", "{external}", "{child_b_authoring}"]
@@ -283,25 +263,15 @@ Targets = ["{child_a_authoring}", "{external}", "{child_b_authoring}"]
 id = "{child_a_authoring}"
 name = "ChildA"
 order = 1
-dimension = "3d"
+dimension = "general"
 parent = "{parent_authoring}"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
 
 [[node]]
 id = "{child_b_authoring}"
 name = "ChildB"
 order = 2
-dimension = "3d"
+dimension = "general"
 parent = "{parent_authoring}"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
 "#
     );
 
