@@ -294,7 +294,6 @@ server = [
     "acacia-render?/server",
     "acacia-render3d?/server",
 ]
-web = []
 acacia-core = ["dep:acacia-spline-ffi"]
 platform-accessibility = ["acacia-winit?/accessibility"]
 linux-x11 = ["acacia-winit?/x11"]

@@ -148,7 +148,7 @@ fn write_host_crate(
     plugins: &[EmbeddedNativePlugin],
     node_capabilities: &PackedNodeCapabilities,
 ) -> Result<Vec<String>, BuildError> {
-    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.role, ctx.target);
+    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.role);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
