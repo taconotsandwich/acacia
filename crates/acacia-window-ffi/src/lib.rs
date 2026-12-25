@@ -93,6 +93,7 @@ pub fn window_error_status(error: &WindowError) -> StatusCode {
         WindowError::UnknownWindow(_) => StatusCode::InvalidHandle,
         WindowError::EmptyTitle | WindowError::EmptySize => StatusCode::InvalidArgument,
         WindowError::UnsupportedPointer(_) => StatusCode::Unsupported,
+        WindowError::ClipboardUnavailable | WindowError::ClipboardFocusLost => StatusCode::NotReady,
         _ => StatusCode::InternalError,
     }
 }
@@ -158,6 +159,14 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     }
 }
 
+#[path = "window/clipboard.rs"]
+mod clipboard;
+pub use clipboard::{
+    acacia_window_clipboard_async_dispose, acacia_window_clipboard_async_is_complete,
+    acacia_window_clipboard_async_take, acacia_window_read_clipboard_text_async_by_id,
+    acacia_window_write_clipboard_text_async_by_id,
+};
+
 #[path = "window/lifecycle.rs"]
 mod lifecycle;
 pub use lifecycle::{
@@ -182,6 +191,11 @@ pub use properties::{
     acacia_window_set_title_by_id,
 };
 
+#[cfg(feature = "test-fixtures")]
+mod test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use test_fixtures::{acacia_test_window_backend_install, acacia_test_window_backend_serve_clipboard};
+
 #[cfg(test)]
 #[path = "tests/window/mod.rs"]
 mod tests;
@@ -193,6 +207,9 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "acacia-window-ffi",
     exports: [
+        acacia_window_clipboard_async_dispose,
+        acacia_window_clipboard_async_is_complete,
+        acacia_window_clipboard_async_take,
         acacia_window_count,
         acacia_window_create,
         acacia_window_exists,
@@ -218,6 +235,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_is_resizable_by_id,
         acacia_window_is_resized_this_frame_by_id,
         acacia_window_primary_id,
+        acacia_window_read_clipboard_text_async_by_id,
         acacia_window_request_attention_by_id,
         acacia_window_request_close_by_id,
         acacia_window_set_cursor_lock_mode_by_id,
@@ -231,6 +249,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_set_size_by_id,
         acacia_window_set_theme_by_id,
         acacia_window_set_title_by_id,
+        acacia_window_write_clipboard_text_async_by_id,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_window_backend_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_window_backend_serve_clipboard,
     ],
 }
 

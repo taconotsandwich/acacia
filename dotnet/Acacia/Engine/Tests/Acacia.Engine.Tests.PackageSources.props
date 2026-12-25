@@ -891,6 +891,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
     <Compile Include="AppRuntimeApiValidationTests.cs" />
+    <Compile Include="WindowClipboardNativeTests.cs" />
     <Compile Include="WindowNativeTests.cs" />
     <Compile Include="WindowSizingTests.cs" />
   </ItemGroup>

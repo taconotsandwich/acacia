@@ -52261,6 +52261,126 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Begin reading a runtime window's clipboard as text and return an operation handle, or 0 with the last error set when the window is unknown or no window backend serves the world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_read_clipboard_text_async_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_window_read_clipboard_text_async_by_id_native(ulong window_id);
+
+    internal static ulong acacia_window_read_clipboard_text_async_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_read_clipboard_text_async_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_read_clipboard_text_async_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_read_clipboard_text_async_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Begin putting UTF-8 text on a runtime window's clipboard and return an operation handle, or 0 with the last error set when the text is rejected, the window is unknown or no window backend serves the world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_write_clipboard_text_async_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_window_write_clipboard_text_async_by_id_native(ulong window_id, IntPtr ptr, int len);
+
+    internal static ulong acacia_window_write_clipboard_text_async_by_id(ulong window_id, IntPtr ptr, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_write_clipboard_text_async_by_id_native(window_id, ptr, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_write_clipboard_text_async_by_id_native(window_id, ptr, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_write_clipboard_text_async_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return 1 once a window clipboard operation has ended, 0 while the platform has not answered, or 255 with the last error set when the handle names no operation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_clipboard_async_is_complete")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_clipboard_async_is_complete_native(ulong handle);
+
+    internal static byte acacia_window_clipboard_async_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_clipboard_async_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_clipboard_async_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_clipboard_async_is_complete", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Take the result of a window clipboard operation that has ended. Copies a read's UTF-8 text and writes its byte length, 0 for a write; the handle is released once the text fits the buffer, and kept when the buffer is null or too small. A failed operation returns its status with the last error set and releases the handle; a pending one returns InvalidArgument and keeps it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_clipboard_async_take")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_clipboard_async_take_native(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    internal static StatusCode acacia_window_clipboard_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_clipboard_async_take_native(handle, out_buf, buf_len, out_written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_clipboard_async_take_native(handle, out_buf, buf_len, out_written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_clipboard_async_take", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Release a window clipboard operation whose result will not be taken. The operation itself still runs.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_clipboard_async_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_clipboard_async_dispose_native(ulong handle);
+
+    internal static StatusCode acacia_window_clipboard_async_dispose(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_clipboard_async_dispose_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_clipboard_async_dispose_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_clipboard_async_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is maximized, as the platform last reported it, 0 when it is not, or 255 when the window is unknown.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_maximized_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

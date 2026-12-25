@@ -14,7 +14,7 @@ fn text(value: &str) -> WindowClipboardOutcome {
 #[test]
 fn a_request_stays_pending_until_the_backend_answers_it() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
+    exchange.expect(FIRST, None);
 
     assert!(exchange.is_pending(FIRST));
     assert!(exchange.results().is_empty());
@@ -28,7 +28,7 @@ fn a_request_stays_pending_until_the_backend_answers_it() {
 #[test]
 fn an_answer_nobody_is_waiting_for_is_discarded() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
+    exchange.expect(FIRST, None);
     exchange.ingest(&answer(SECOND, text("someone else")));
 
     assert!(exchange.is_pending(FIRST));
@@ -38,7 +38,7 @@ fn an_answer_nobody_is_waiting_for_is_discarded() {
 #[test]
 fn a_request_is_answered_only_once() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
+    exchange.expect(FIRST, None);
     exchange.ingest(&answer(FIRST, text("first")));
     exchange.ingest(&answer(FIRST, text("again")));
 
@@ -48,8 +48,8 @@ fn a_request_is_answered_only_once() {
 #[test]
 fn answers_keep_arrival_order() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
-    exchange.expect(SECOND);
+    exchange.expect(FIRST, None);
+    exchange.expect(SECOND, None);
     exchange.ingest(&answer(SECOND, WindowClipboardOutcome::Written));
     exchange.ingest(&answer(FIRST, WindowClipboardOutcome::Empty));
 
@@ -65,8 +65,8 @@ fn answers_keep_arrival_order() {
 #[test]
 fn results_are_frame_scoped_but_outstanding_requests_survive() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
-    exchange.expect(SECOND);
+    exchange.expect(FIRST, None);
+    exchange.expect(SECOND, None);
     exchange.ingest(&answer(FIRST, WindowClipboardOutcome::Empty));
     exchange.begin_frame();
 
@@ -81,7 +81,7 @@ fn results_are_frame_scoped_but_outstanding_requests_survive() {
 #[test]
 fn losing_focus_abandons_outstanding_requests() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
+    exchange.expect(FIRST, None);
     exchange.lose_focus();
 
     assert!(!exchange.is_pending(FIRST));
@@ -94,7 +94,7 @@ fn losing_focus_abandons_outstanding_requests() {
 #[test]
 fn losing_focus_keeps_answers_already_reported_this_frame() {
     let mut exchange = WindowClipboardExchange::default();
-    exchange.expect(FIRST);
+    exchange.expect(FIRST, None);
     exchange.ingest(&answer(FIRST, text("copied")));
     exchange.lose_focus();
 

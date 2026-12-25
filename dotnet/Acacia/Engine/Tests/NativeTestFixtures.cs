@@ -211,4 +211,22 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_persistence_world_uninstall(ulong handle);
+
+    /// <summary>
+    /// Give the pinned world what a window backend gives it: the window list, the input frames
+    /// and the command queue. Returns zero when no world is pinned.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_window_backend_install();
+
+    /// <summary>
+    /// Take the pinned world's window commands as a backend does after a frame and answer the
+    /// clipboard ones: 0 refuses each, 1 serves each from a clipboard that keeps what writes hand
+    /// it, and 2 takes focus from the window that asked instead. Returns how many clipboard
+    /// commands it took, or -1 on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_test_window_backend_serve_clipboard(byte answer);
 }

@@ -49,6 +49,7 @@ mod setting;
 mod skin;
 pub mod slot_map;
 mod sphere;
+mod task;
 mod texture_ref;
 mod triangle;
 #[cfg(feature = "std")]
@@ -88,7 +89,7 @@ pub use oriented_box::OrientedBox;
 pub use persistence::{
     AutoSaveConfig, MAX_SLOT_NAME_LEN, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema,
     PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo,
-    SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveTaskHandle, SaveThumbnail, validate_slot_name,
+    SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveThumbnail, validate_slot_name,
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use ray::Ray;
@@ -104,6 +105,7 @@ pub use setting::{
 pub use skin::{SkinInfluence, SkinInfluences, SkinInfluencesError};
 pub use slot_map::SlotTable;
 pub use sphere::Sphere;
+pub use task::{Task, TaskHandle};
 pub use texture_ref::{TextureKind, TextureRef};
 pub use triangle::Triangle;
 #[cfg(feature = "std")]

@@ -57,6 +57,7 @@ pub use crate::SkinInfluence;
 pub use crate::SkinInfluences;
 pub use crate::SkinInfluencesError;
 pub use crate::Sphere;
+pub use crate::Task;
 pub use crate::TextureKind;
 pub use crate::TextureRef;
 pub use crate::TextureWrapMode;

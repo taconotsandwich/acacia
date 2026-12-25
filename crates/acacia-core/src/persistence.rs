@@ -9,7 +9,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::__private::sync::Mutex;
+use crate::Task;
 
 /// Why a persistence operation could not be carried out.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -470,98 +470,10 @@ impl PersistenceTypeSchema {
     }
 }
 
-/// Backend driver behind a pollable [`SaveTask`].
-pub trait SaveTaskHandle<T>: Send {
-    /// Whether the background operation has finished.
-    fn is_done(&self) -> bool;
-    /// Take the finished result without blocking, or `None` while pending.
-    fn try_take(&mut self) -> Option<Result<T, PersistenceError>>;
-}
-
-struct ReadyTaskHandle<T>(Option<Result<T, PersistenceError>>);
-
-impl<T: Send> SaveTaskHandle<T> for ReadyTaskHandle<T> {
-    fn is_done(&self) -> bool {
-        true
-    }
-
-    fn try_take(&mut self) -> Option<Result<T, PersistenceError>> {
-        self.0.take()
-    }
-}
-
-struct MappedTaskHandle<T, U, F> {
-    inner: Box<dyn SaveTaskHandle<T>>,
-    map: Option<F>,
-    _marker: core::marker::PhantomData<fn() -> U>,
-}
-
-impl<T, U, F> SaveTaskHandle<U> for MappedTaskHandle<T, U, F>
-where
-    T: Send + 'static,
-    U: Send + 'static,
-    F: FnOnce(T) -> Result<U, PersistenceError> + Send + 'static,
-{
-    fn is_done(&self) -> bool {
-        self.inner.is_done()
-    }
-
-    fn try_take(&mut self) -> Option<Result<U, PersistenceError>> {
-        let result = self.inner.try_take()?;
-        let map = self.map.take()?;
-        Some(result.and_then(map))
-    }
-}
-
-/// Pollable handle to an asynchronous save operation, the Rust twin of C#'s
-/// `ValueTask<T>` returned by `SaveSystem.*Async`.
-///
-/// Polling never blocks. Dropping the task detaches it: the operation still
-/// runs. The task is `Sync` for any `Send` output, so a script, which must
-/// be `Sync`, can hold one.
-pub struct SaveTask<T> {
-    handle: Mutex<Box<dyn SaveTaskHandle<T>>>,
-}
-
-impl<T: Send + 'static> SaveTask<T> {
-    /// Create a task that is already complete with `result`.
-    pub fn ready(result: Result<T, PersistenceError>) -> Self {
-        Self::from_handle(ReadyTaskHandle(Some(result)))
-    }
-
-    /// Wrap a backend driver in a [`SaveTask`].
-    pub(crate) fn from_handle(handle: impl SaveTaskHandle<T> + 'static) -> Self {
-        Self {
-            handle: Mutex::new(Box::new(handle)),
-        }
-    }
-
-    /// Return `true` once the operation has finished.
-    pub fn is_done(&self) -> bool {
-        self.handle.lock().is_done()
-    }
-
-    /// Take the finished result without blocking, returning `Err(self)` if
-    /// the operation is still running.
-    pub fn try_take(mut self) -> Result<Result<T, PersistenceError>, Self> {
-        match self.handle.get_mut().try_take() {
-            Some(result) => Ok(result),
-            None => Err(self),
-        }
-    }
-
-    /// Transform the task's output once it completes.
-    pub fn map<U: Send + 'static>(
-        self,
-        f: impl FnOnce(T) -> Result<U, PersistenceError> + Send + 'static,
-    ) -> SaveTask<U> {
-        SaveTask::from_handle(MappedTaskHandle {
-            inner: self.handle.into_inner(),
-            map: Some(f),
-            _marker: core::marker::PhantomData,
-        })
-    }
-}
+/// A [`Task`] that fails with a [`PersistenceError`]: what every asynchronous
+/// save and options call returns, the Rust twin of the awaitable C#'s
+/// `SaveSystem.*Async` returns.
+pub type SaveTask<T> = Task<T, PersistenceError>;
 
 #[cfg(test)]
 #[path = "tests/persistence.rs"]

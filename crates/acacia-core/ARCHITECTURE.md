@@ -49,10 +49,10 @@ Package: `acacia-core`. Zone: runtime.
 | `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
 | `seeded_random` | `Random`: a seeded SplitMix64 stream of integers, unit floats, ranges, points in and on the unit circle and sphere, and rotations; C# `Acacia.Engine.Mathematics.Random` draws the same values |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
-| `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
+| `persistence`, `task` | `task`: `Task<T, E>`, the pollable handle of an async operation, and `TaskHandle`, the driver a backend gives it. `persistence`: `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask` (`Task` with `PersistenceError`), `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`); `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
+| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`) and `task_from_handle`; `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -76,8 +76,8 @@ Package: `acacia-core`. Zone: runtime.
   `Error`. Scripts reach it and `ObjectPool` through `acacia::collections`.
 - `ObjectPool<T>`: `get` reuses the latest released value first; `release` keeps at most `max_size` values,
   destroys the rest and refuses a value when none is out. Dropping the pool destroys what it holds.
-- `SaveTask<T>`: an async save operation's result, polled without blocking; dropping it detaches the
-  operation. It is `Sync` for any `Send` output, so a script can hold one.
+- `Task<T, E>`: an async operation's result, polled without blocking or a script context; dropping it
+  detaches the operation. It is `Sync` for any `Send` output, so a script can hold one.
 - Save slots are named: `validate_slot_name` accepts 1 to `MAX_SLOT_NAME_LEN` lowercase ASCII letters,
   digits, `-` and `_`. A save carries the game's data version (its type's version) and an optional
   `SaveThumbnail` of RGBA8 pixels, top row first, whose size `SaveThumbnail::new` checks.
@@ -147,4 +147,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), texture (`TextureRef`, `TextureKind`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), texture (`TextureRef`, `TextureKind`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Task`, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.

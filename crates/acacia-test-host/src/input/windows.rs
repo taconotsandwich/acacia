@@ -2,8 +2,8 @@ use super::{PendingInput, TestCommand, TestInputError, queue_pending, window_id}
 use acacia_ecs::{Resource, World};
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames, Windows,
-    injection::window_events,
+    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, Windows,
+    engine::advance_window_input_frames, injection::window_events,
 };
 use std::collections::BTreeMap;
 
@@ -137,17 +137,7 @@ fn queue_inner(
 pub fn report_frame(world: &mut World, primary: &PendingInput) {
     let mut input = world.remove_resource::<WindowInput>().unwrap_or_default();
     input.primary(primary);
-    let backend_events = world
-        .get_resource_mut::<WindowEvents>()
-        .map(|mut events| std::mem::take(&mut events.queue))
-        .unwrap_or_default();
-    if let Some(mut frames) = world.get_resource_mut::<WindowInputFrames>() {
-        frames.begin_frame();
-        for event in backend_events.into_iter().chain(input.events.drain(..)) {
-            frames.ingest(&event);
-        }
-    }
-    input.events.clear();
+    advance_window_input_frames(world, input.events.drain(..));
     input.primary_reported = 0;
     for pending in input.pending.values_mut() {
         pending.finish_frame();

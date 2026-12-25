@@ -1,7 +1,12 @@
 //! Cross-crate engine plumbing for windowing that sits outside the game script API.
 
 use crate::WindowDescriptor;
+pub use crate::clipboard::task::{
+    CheckedClipboardWindow, apply_read_clipboard_text, apply_write_clipboard_text, check_clipboard_window,
+    read_window_clipboard_text, write_window_clipboard_text,
+};
 use crate::cursor::{PointerCapabilities, UnsupportedPointerOperation};
+pub use crate::input::advance_window_input_frames;
 pub use crate::logical_sizes::{LogicalSizes, keep_logical_sizes, physical_size, track_logical_sizes};
 pub use crate::player::{apply_player_settings, player_window_descriptor, record_primary_pointer, reset_player_cursor};
 pub use crate::writes::{

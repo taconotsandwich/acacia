@@ -3,6 +3,7 @@ use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeB
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_input::{Input, InputDeviceId};
 
+mod clipboard;
 mod clock;
 #[cfg(feature = "input-maps")]
 mod debugger;

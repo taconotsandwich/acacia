@@ -243,6 +243,8 @@ fn advance_tick(app: &mut App, timing: HeadlessLoopTiming) -> Result<(), Headles
         acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(timing.fixed_delta_secs);
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
+    #[cfg(feature = "internal-window")]
+    acacia_window::engine::advance_window_input_frames(&mut app.world, []);
     app.update_guarded().map_err(HeadlessLoopError::Tick)?;
     #[cfg(feature = "acacia-http-server")]
     if let Some(error) = app

@@ -26,10 +26,10 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `WindowId`, `WindowTheme`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
 | `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
-| `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed` |
+| `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed`; `advance_window_input_frames`, which begins a frame for a host with no platform event loop |
 | `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game, each claim asking for an `acacia-input-core` `TextInputPurpose` |
 | `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
-| `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
+| `clipboard`, `src/clipboard/task.rs` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult`; `task`: the `acacia_core::Task` a script's exchange ends, begun by `check_clipboard_window` and `apply_read_clipboard_text` or `apply_write_clipboard_text`, and by `read_window_clipboard_text` and `write_window_clipboard_text`, which run them on a `World` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
@@ -40,7 +40,7 @@ Package: `acacia-window`. Zone: runtime.
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer`, and the `player` and `logical_sizes` items; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `validate_window_descriptor_pointer` and the `player` and `logical_sizes` items; `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -70,7 +70,7 @@ copies them with each window's scale, and the platform's
 `acacia-input`), queue `WindowCommand`s, and the backend applies the
 queue after the frame presents. Hosts without a platform window drive
 the same frames through `drive_pointer`, `drive_ray_pointer` and
-`drive_wheel`.
+`drive_wheel`, or begin each with `advance_window_input_frames`.
 
 ## Invariants and decisions
 
@@ -88,9 +88,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    platform reports its release, unless the pointer left the window,
    which cancels it as `PointerCancel` does: its button edges are
    `canceled`, never releases.
-5. Clipboard requests stay pending on the asking window's frame until
-   answered; focus loss abandons them, and request ids are unique across
-   windows.
+5. Clipboard requests stay pending on the asking window's frame until answered; focus loss abandons them, and
+   request ids are unique across windows. A script's task ends with the answer, on focus loss, when the frame goes,
+   or by itself after `ANSWER_TIMEOUT` of real time, since a host may never answer, nor begin another frame.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
    allocates an id above every existing one, never 0.
 7. `CursorIcon::Hidden` is a shape: only a change into or out of
@@ -116,7 +116,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
   `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
   `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
-  `raw-window-handle`, `thiserror`; optional `acacia-input` and `rfd`.
+  `raw-window-handle`, `thiserror`, `web-time`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,

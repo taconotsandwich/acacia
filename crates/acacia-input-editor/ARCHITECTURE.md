@@ -59,6 +59,9 @@ Key-produced text reaches the window feed beside its owning press.
    package declares (`validate_key`).
 5. The input resource is installed only for sessions with scripts or an
    existing `Input`.
+6. The window's own events reach the game with the play input, before each
+   frame. The play child reaches no clipboard, so a script's clipboard task
+   ends as unavailable in the frame after the request.
 
 ## Dependencies
 
@@ -85,8 +88,8 @@ Key-produced text reaches the window feed beside its owning press.
 
 ## Testing
 
-- `src/tests/`, a file per module; `src/tests/play/` covers clock,
-  debugger, edges, hydration, viewport and `project_tests`.
+- `src/tests/`, a file per module; `src/tests/play/` covers clipboard,
+  clock, debugger, edges, hydration, viewport and `project_tests`.
 - Steps: `breadth.acacia-input-editor` (`runtime`, `host`, import-worker
   fixture), `fast.test-framework-ui`, which runs
   `play::tests::project_tests` by name.

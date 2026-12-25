@@ -302,6 +302,51 @@ params = [
 doc = "Copy the UTF-8 path of one file or folder dropped on a runtime window this frame. Returns its byte length, negated when the buffer is null or too small, or i32::MIN when the window is unknown or the index is out of range."
 
 [[functions]]
+name = "acacia_window_read_clipboard_text_async_by_id"
+returns = "u64"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Begin reading a runtime window's clipboard as text and return an operation handle, or 0 with the last error set when the window is unknown or no window backend serves the world."
+
+[[functions]]
+name = "acacia_window_write_clipboard_text_async_by_id"
+returns = "u64"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Begin putting UTF-8 text on a runtime window's clipboard and return an operation handle, or 0 with the last error set when the text is rejected, the window is unknown or no window backend serves the world."
+
+[[functions]]
+name = "acacia_window_clipboard_async_is_complete"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Return 1 once a window clipboard operation has ended, 0 while the platform has not answered, or 255 with the last error set when the handle names no operation."
+
+[[functions]]
+name = "acacia_window_clipboard_async_take"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
+]
+doc = "Take the result of a window clipboard operation that has ended. Copies a read's UTF-8 text and writes its byte length, 0 for a write; the handle is released once the text fits the buffer, and kept when the buffer is null or too small. A failed operation returns its status with the last error set and releases the handle; a pending one returns InvalidArgument and keeps it."
+
+[[functions]]
+name = "acacia_window_clipboard_async_dispose"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release a window clipboard operation whose result will not be taken. The operation itself still runs."
+
+[[functions]]
 name = "acacia_window_is_maximized_by_id"
 returns = "u8"
 params = [
