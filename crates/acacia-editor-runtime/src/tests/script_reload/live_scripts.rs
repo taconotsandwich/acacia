@@ -314,6 +314,32 @@ fn a_failed_reload_leaves_the_records_that_were_there_before_it() {
 }
 
 #[test]
+fn a_reload_brings_back_the_live_scripts_and_leaves_a_waiting_one() {
+    let project = TestProjectDir::new();
+    let (mut backend, entity) = play(&project);
+    author(game_mut(&mut backend), entity, WITHOUT_FACTORY, 5);
+    let waiting = records(game(&backend), entity);
+
+    let error = reload(&mut backend, |_| reattach(0)).unwrap_err();
+    assert!(error.to_string().contains("reattached 0/1"), "{error}");
+
+    reload(&mut backend, |_| reattach(1)).expect("the live script is back and the other one waits");
+    assert_eq!(records(game(&backend), entity), waiting);
+    backend.step(1).expect("the game runs on");
+    assert_eq!(records(game(&backend), entity), waiting);
+    backend.exit().expect("the game stops");
+}
+
+#[test]
+fn a_reload_may_bring_a_script_the_game_did_not_have() {
+    let project = TestProjectDir::new();
+    let (mut backend, _) = play(&project);
+
+    reload(&mut backend, |_| reattach(2)).expect("a script now requires another one");
+    backend.exit().expect("the game stops");
+}
+
+#[test]
 fn a_reload_brings_back_as_many_scripts_as_the_game_had() {
     let project = TestProjectDir::new();
     let (mut backend, _) = play(&project);
