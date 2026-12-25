@@ -26,14 +26,27 @@ mod runner;
 #[path = "bench/storage.rs"]
 mod storage;
 
+const COMMANDS: [&str; 9] = [
+    "list",
+    "check",
+    "build",
+    "run",
+    "show",
+    "functions",
+    "compare",
+    "record",
+    "gate",
+];
+
 pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
     if action == "help" {
         print_help();
         return Ok(false);
     }
-    if !["list", "check", "build", "run", "show", "functions", "compare"].contains(&action) {
+    if !COMMANDS.contains(&action) {
         return Err(format!(
-            "unknown benchmark command '{action}'; expected list, check, build, run, show, functions or compare"
+            "unknown benchmark command '{action}'; expected one of {}",
+            COMMANDS.join(", ")
         ));
     }
     let gate_value = match env::var("ACACIA_BENCH_GATE") {
@@ -44,7 +57,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         }
     };
     let comparison_gate = storage::ComparisonGate::parse(gate_value.as_deref())?;
-    let options = options::BenchOptions::parse(action, args)?;
+    let mut options = options::BenchOptions::parse(action, args)?;
     if options.help {
         print_help();
         return Ok(false);
@@ -67,7 +80,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         return Ok(false);
     }
     let selection = registry.select(&options.set).map_err(|error| error.to_string())?;
-    if matches!(action, "build" | "run") {
+    if matches!(action, "build" | "run" | "record" | "gate") {
         let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
         let _reservation = storage::retention::reserve(&home)?;
         storage::retention::prune_current_targets(&home, &registry.targets.keys().cloned().collect())?;
@@ -98,20 +111,30 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 println!("{line}");
             }
         }
-        "compare" => {
-            let name = options.baseline.as_deref().ok_or("compare requires --baseline NAME")?;
-            return storage::compare_run(
-                &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?.directory,
+        "compare" | "record" | "gate" => {
+            // Taken, so that a run of `record` or `gate` measures the candidate alone.
+            let name = options.baseline.take().ok_or("a comparison requires --baseline NAME")?;
+            let open = || storage::namespace::Namespace::open(&storage::home()?, &root, action);
+            if action == "gate" {
+                let targets = selection.targets.iter().map(|target| target.id.clone()).collect();
+                storage::require_baseline(&open()?.directory, &options.set, &name, &targets)?;
+            }
+            if action != "compare" {
+                runner::run(&root, &selection, &options)?;
+            }
+            let judged = storage::judge_run(
+                &open()?.directory,
                 &options.set,
                 &provenance::source(&root)?,
-                name,
-                if options.set_baseline {
-                    options.reason.as_deref()
-                } else {
-                    None
-                },
+                &name,
+                options.reason.as_deref(),
                 comparison_gate,
-            );
+            )?;
+            return if action == "gate" {
+                judged.gate().map(|()| false)
+            } else {
+                Ok(judged.inconclusive > 0)
+            };
         }
         _ => unreachable!("validated action"),
     }
@@ -134,17 +157,22 @@ fn print_help() {
     println!("                       and those that moved when it ran beside a baseline.");
     println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline;");
     println!("                       each verdict shows the baseline and current medians and the change.");
+    println!("  record [SET|TARGET]   Run, then save the results as a named baseline.");
+    println!("  gate [SET|TARGET]     Run, then fail on a regression against a named baseline, on a");
+    println!("                       missing baseline, and when no sample could be judged.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
     println!();
-    println!("Build and run options:");
+    println!("Build, run, record and gate options:");
     println!("  --engine-profile SEL Scope host crates to a bundled profile, package list, or .toml file;");
     println!("                       defaults to {DEFAULT_ENGINE_PROFILE}; name the packages a target needs.");
     println!();
-    println!("Run options:");
+    println!("Run, record and gate options:");
     println!("  --repeat N           Independent repeats, 1..30 (default 5).");
     println!("  --quiet              Attest a reserved host for relative timing comparisons.");
-    println!("  --baseline NAME      Run retained baseline programs beside the candidate for pairing.");
-    println!("                       Omit when collecting new cases for baseline promotion.");
+    println!("  --baseline NAME      With run: run retained baseline programs beside the candidate for");
+    println!("                       pairing; omit when collecting new cases for baseline promotion.");
+    println!("                       With record: the name to save. With gate: the reference.");
+    println!("  --reason TEXT        Required nonempty explanation with record.");
     println!("  Available timed targets always execute; absolute bounds apply on every host.");
     println!("  --quiet qualifies relative timing only; missing/noisy qualification is INCONCLUSIVE.");
     println!();

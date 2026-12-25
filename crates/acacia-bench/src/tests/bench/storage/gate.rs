@@ -48,7 +48,7 @@ fn local_comparisons_fail_every_conclusive_regression() {
             let home = home_path.as_path();
             candidate(home, metric.clone(), os, None);
             assert_eq!(
-                compare_run(home, "core", "source-inputs", "reviewed", None, ComparisonGate::All),
+                judge_run(home, "core", "source-inputs", "reviewed", None, ComparisonGate::All),
                 Err("benchmark regression".into()),
                 "{os} {metric:?}"
             );
@@ -70,7 +70,7 @@ fn ci_comparisons_gate_only_linux_instruction_regressions() {
             let home_path = crate::test_support::namespace(storage_directory.path());
             let home = home_path.as_path();
             candidate(home, metric.clone(), os, None);
-            let result = compare_run(
+            let result = judge_run(
                 home,
                 "core",
                 "source-inputs",
@@ -81,7 +81,11 @@ fn ci_comparisons_gate_only_linux_instruction_regressions() {
             if os == "linux" && metric == crate::test_support::metric("instructions") {
                 assert_eq!(result, Err("benchmark regression".into()));
             } else {
-                assert_eq!(result, Ok(false), "{os} {metric:?} must be advisory");
+                let judged = Judged {
+                    conclusive: 1,
+                    inconclusive: 0,
+                };
+                assert_eq!(result, Ok(judged), "{os} {metric:?} must be advisory");
             }
         }
     }
@@ -99,7 +103,7 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
         let home = home_path.as_path();
         candidate(home, metric.clone(), "linux", Some("busy qualification host"));
         assert_eq!(
-            compare_run(
+            judge_run(
                 home,
                 "core",
                 "source-inputs",
@@ -107,7 +111,10 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
                 None,
                 ComparisonGate::LinuxInstructions
             ),
-            Ok(true)
+            Ok(Judged {
+                conclusive: 0,
+                inconclusive: 1,
+            })
         );
     }
     for metric in [
@@ -123,7 +130,7 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
         run.samples[0].values = vec![100.0, 200.0, 800.0, 1.0, 350.0];
         write(&path, &run).unwrap();
         assert_eq!(
-            compare_run(
+            judge_run(
                 home,
                 "core",
                 "source-inputs",
@@ -131,7 +138,10 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
                 None,
                 ComparisonGate::LinuxInstructions
             ),
-            Ok(true)
+            Ok(Judged {
+                conclusive: 0,
+                inconclusive: 1,
+            })
         );
     }
 }
@@ -170,4 +180,18 @@ fn shared_ci_worker_entrypoint_exports_the_instruction_gate_to_its_workload() {
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(output.stdout, b"linux-instructions");
+}
+
+#[test]
+fn a_gate_passes_only_when_it_judged_something() {
+    let judged = |conclusive, inconclusive| Judged {
+        conclusive,
+        inconclusive,
+    };
+    assert_eq!(judged(1, 0).gate(), Ok(()));
+    assert_eq!(judged(1, 7).gate(), Ok(()));
+    for empty in [judged(0, 7), judged(0, 0)] {
+        let error = empty.gate().unwrap_err();
+        assert!(error.contains("no sample could be judged"), "{error}");
+    }
 }

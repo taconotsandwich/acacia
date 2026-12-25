@@ -11,7 +11,7 @@ fn compare_all(
     name: &str,
     reason: Option<&str>,
 ) -> Result<bool, String> {
-    super::compare_run(home, selection, provenance, name, reason, ComparisonGate::All)
+    judge_run(home, selection, provenance, name, reason, ComparisonGate::All).map(|judged| judged.inconclusive > 0)
 }
 
 fn measurement() -> Sample {

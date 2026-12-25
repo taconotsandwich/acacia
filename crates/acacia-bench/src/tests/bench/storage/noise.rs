@@ -141,7 +141,10 @@ fn failed_or_out_of_bounds_references_are_inconclusive_and_named_as_references()
                 write(&path, &run).unwrap();
                 write(&baseline_path, &baseline).unwrap();
                 assert!(
-                    super::super::compare_run(home, "core", "source-inputs", "reviewed", None, gate).unwrap(),
+                    super::super::judge_run(home, "core", "source-inputs", "reviewed", None, gate)
+                        .unwrap()
+                        .inconclusive
+                        > 0,
                     "gate={gate:?}, metric={metric}, workload_failed={workload_failed}"
                 );
                 assert!(matches!(
@@ -190,7 +193,8 @@ fn a_missing_baseline_does_not_make_a_failed_reference_a_candidate_failure() {
             }],
             "missing",
         );
-        assert!(super::super::compare_run(home, "core", "source-inputs", "missing", None, gate).unwrap());
+        let judged = super::super::judge_run(home, "core", "source-inputs", "missing", None, gate).unwrap();
+        assert_eq!((judged.conclusive, judged.inconclusive), (0, 1));
     }
 }
 

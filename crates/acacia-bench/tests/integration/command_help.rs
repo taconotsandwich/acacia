@@ -22,6 +22,8 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["show"],
             vec!["functions"],
             vec!["compare"],
+            vec!["record"],
+            vec!["gate"],
             vec!["check"],
         ],
         |arguments, help| {

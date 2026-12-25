@@ -54,8 +54,43 @@ fn baseline_replacement_requires_a_recorded_reason_and_compare_action() {
         let error = BenchOptions::parse("compare", args).unwrap_err();
         assert!(error.contains("nonempty --reason"), "{error}");
     }
+    let error = BenchOptions::parse("record", strings(["--baseline=main"])).unwrap_err();
+    assert!(error.contains("nonempty --reason"), "{error}");
     let error = BenchOptions::parse("compare", strings(["--reason", "reviewed"])).unwrap_err();
     assert!(error.contains("--reason requires --set-baseline"), "{error}");
+}
+
+#[test]
+fn record_and_gate_measure_as_run_does_and_name_a_baseline() {
+    let measured = [
+        "core",
+        "--repeat=1",
+        "--quiet",
+        "--engine-profile=2d",
+        "--baseline=main",
+    ];
+    let gate = BenchOptions::parse("gate", strings(measured)).unwrap();
+    assert_eq!((gate.set.as_str(), gate.repeat, gate.quiet), ("core", 1, true));
+    assert_eq!(gate.engine_profile.as_deref(), Some("2d"));
+    assert_eq!(gate.baseline.as_deref(), Some("main"));
+
+    let mut arguments = strings(measured);
+    arguments.push("--reason=main at a commit".into());
+    let record = BenchOptions::parse("record", arguments.clone()).unwrap();
+    assert_eq!(record.repeat, 1);
+    assert_eq!(record.reason.as_deref(), Some("main at a commit"));
+    let error = BenchOptions::parse("gate", arguments).unwrap_err();
+    assert!(error.contains("--reason requires"), "{error}");
+
+    for (action, arguments) in [
+        ("gate", vec!["core"]),
+        ("compare", vec!["core"]),
+        ("record", vec!["core", "--reason=a commit"]),
+    ] {
+        let arguments = arguments.into_iter().map(str::to_string).collect();
+        let error = BenchOptions::parse(action, arguments).unwrap_err();
+        assert_eq!(error, format!("bench {action} requires --baseline NAME"));
+    }
 }
 
 #[test]
