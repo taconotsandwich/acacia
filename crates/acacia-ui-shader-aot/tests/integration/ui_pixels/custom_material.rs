@@ -27,6 +27,9 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use super::{CanvasMode, SIZE, assert_pixel, render_prepared};
 
+/// A color whose channels all differ, in sRGB bytes.
+const TINT: [u8; 4] = [230, 120, 60, 255];
+
 const CUSTOM_SHADER_WGSL: &str = r#"
 #import "@acacia/ui/material.wgsl"
 
@@ -74,6 +77,7 @@ struct MaterialFixture {
     blue_tex_id: AssetId,
     green_tex_id: AssetId,
     red_instance_key: &'static str,
+    tint_instance_key: &'static str,
     cov_instance_key: &'static str,
     tex_instance_key: &'static str,
 }
@@ -169,6 +173,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         blue_tex_id,
         green_tex_id,
         red_instance_key: "assets/fx_red.mat",
+        tint_instance_key: "assets/fx_tint.mat",
         cov_instance_key: "assets/fx_cov.mat",
         tex_instance_key: "assets/fx_tex.mat",
     }
@@ -196,6 +201,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     let shader_bytes = binary_value::encode(&to_value(&fixture.shader_asset).unwrap()).unwrap();
 
     let red_id = AssetId::new();
+    let tint_id = AssetId::new();
     let cov_id = AssetId::new();
     let tex_mat_id = AssetId::new();
     let encode_inst = |words: Vec<u32>, tex_id: AssetId| {
@@ -242,6 +248,12 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
         Some(fixture.red_instance_key),
     );
     catalog.register(
+        tint_id,
+        MaterialInstance::TYPE_NAME,
+        "fx_tint.acaciadata",
+        Some(fixture.tint_instance_key),
+    );
+    catalog.register(
         cov_id,
         MaterialInstance::TYPE_NAME,
         "fx_cov.acaciadata",
@@ -263,6 +275,11 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
         red_id,
         encode_inst(instance_words([1.0, 0.0, 0.0, 1.0], 0.0, 0.0, 0.0), fixture.blue_tex_id),
     );
+    let tint = TINT.map(|channel| f32::from(channel) / 255.0);
+    provider.insert(
+        tint_id,
+        encode_inst(instance_words(tint, 0.0, 0.0, 0.0), fixture.blue_tex_id),
+    );
     provider.insert(
         cov_id,
         encode_inst(instance_words([1.0, 0.0, 0.0, 1.0], 0.0, 1.0, 0.0), fixture.blue_tex_id),
@@ -279,13 +296,11 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     let _ = server.load::<MaterialShader>(fixture.shader_id);
     let _ = server.load::<Texture>(fixture.blue_tex_id);
     let _ = server.load::<Texture>(fixture.green_tex_id);
-    let h1 = server.load::<MaterialInstance>(red_id);
-    let h2 = server.load::<MaterialInstance>(cov_id);
-    let h3 = server.load::<MaterialInstance>(tex_mat_id);
+    let instances = [red_id, tint_id, cov_id, tex_mat_id].map(|id| server.load::<MaterialInstance>(id));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         server.process_dependencies();
-        if !server.has_loads_in_flight() && h1.get().is_some() && h2.get().is_some() && h3.get().is_some() {
+        if !server.has_loads_in_flight() && instances.iter().all(|instance| instance.get().is_some()) {
             break;
         }
         if std::time::Instant::now() >= deadline {
@@ -294,7 +309,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
         std::thread::yield_now();
         std::thread::sleep(std::time::Duration::from_micros(200));
     }
-    assert!(h1.get().is_some() && h2.get().is_some() && h3.get().is_some());
+    assert!(instances.iter().all(|instance| instance.get().is_some()));
 }
 
 fn setup_app(gpu: &GpuDevice, fixture: &MaterialFixture, html: &str) -> (App, acacia_core::Entity) {
@@ -430,6 +445,33 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
     let pixels_half = render_overlay(&gpu, &app.world);
     assert_pixel(&pixels_half, [16, 16], [128, 0, 0, 255], 2);
+}
+
+#[test]
+fn a_material_color_draws_what_a_background_of_it_draws() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let fixture = compile_fixture(&gpu);
+    // The color of a background, of a material, and of a style over one.
+    let html = r#"<!DOCTYPE html><html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+        div { position: absolute; top: 0; width: 16px; height: 16px; }
+        #background { left: 0; background-color: rgb(230, 120, 60); }
+        #material { left: 16px; -acacia-material: url("assets/fx_tint.mat"); }
+        #style {
+            left: 32px;
+            -acacia-material: url("assets/fx_red.mat");
+            -acacia-material-tint: rgb(230, 120, 60);
+        }
+    </style></head><body>
+        <div id="background"></div><div id="material"></div><div id="style"></div>
+    </body></html>"#;
+    let (app, _) = setup_app(&gpu, &fixture, html);
+    let pixels = render_overlay(&gpu, &app.world);
+    for x in [8, 24, 40] {
+        assert_pixel(&pixels, [x, 8], TINT, 1);
+    }
 }
 
 #[test]
