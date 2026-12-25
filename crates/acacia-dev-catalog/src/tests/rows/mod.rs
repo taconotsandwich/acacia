@@ -169,7 +169,11 @@ fn generated_rows_keep_their_waits() {
     let (breadth, features) = workspace_rows();
     // Each acacia-build row waits for the producer of the worker its tests
     // run, then for the step that stages that worker beside its libtest hosts.
-    for id in ["breadth.acacia-build", "breadth.acacia-build.nativeaot"] {
+    for id in [
+        "breadth.acacia-build",
+        "breadth.acacia-build.nativeaot",
+        "breadth.acacia-build.tileset3d",
+    ] {
         let row = breadth.iter().find(|row| row.id == id).unwrap();
         assert_eq!(
             row.waits,

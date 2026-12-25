@@ -137,9 +137,9 @@ optionally measure the bundle. The import service shuts down after node packing.
   end to end (NativeAOT, no-std, embedded Rust, Web) through the import worker
   staged beside the test (`fixture_import_worker_path`).
 - Steps: `breadth.acacia-build` (needs node and the sibling import worker);
-  `breadth.acacia-build.nativeaot`, which runs
-  `desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig`
-  by exact name; `fast.build-tests` after `import.build-libtest-worker`;
+  `breadth.acacia-build.nativeaot` (one ignored test by its exact name);
+  `breadth.acacia-build.tileset3d` (`role_tileset3d::`, left out of a profile
+  without its four packages); `fast.build-tests` after `import.build-libtest-worker`;
   `release.build-target-profile-contracts` (`platform::tests::`);
   `release.desktop-bundle-contracts` (`bundle::tests::test_bundle_`).
 ## Entry points
