@@ -110,8 +110,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     #access_lists,
                     &__ACACIA_FIELDS,
                 );
-                #[allow(unused_imports)]
-                use #SCRIPT_API::{BehaviorSlot, BehaviorSlotFallback};
+                use #SCRIPT_API::{BehaviorSlot as _, BehaviorSlotFallback as _};
                 __acacia_record.behavior = (&#SCRIPT_API::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
