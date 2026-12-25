@@ -17,8 +17,8 @@ use crate::ctx::{ReparentMode, ScriptCtx};
 use crate::export::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
 use crate::field_access::{CaptureScriptFields, ScriptFieldValues};
 use crate::test_support::{record, registry_of};
-use acacia_app::Time;
 use acacia_app::engine::TimeState;
+use acacia_app::{App, Time};
 
 mod declared;
 mod faults;
@@ -436,6 +436,23 @@ fn new_registers_what_is_linked_into_the_binary() {
     assert!(harness.ctx(node, |cx| cx.is_alive(node)));
     let mut harness = ScriptHarness::default();
     let node = harness.spawn();
+    assert!(harness.ctx(node, |cx| cx.resource::<Time>().is_some()));
+}
+
+#[test]
+fn from_app_runs_over_the_world_the_apps_plugins_built() {
+    let mut app = App::new();
+    app.world.register_component::<Position>(Position::name());
+    let node = app.world.spawn();
+    app.world.add_component(node, Position(4.0));
+
+    let mut harness = ScriptHarness::from_app(app);
+    harness.update();
+
+    assert_eq!(
+        harness.ctx(node, |cx| cx.get::<Position>().map(|position| position.0)),
+        Some(4.0)
+    );
     assert!(harness.ctx(node, |cx| cx.resource::<Time>().is_some()));
 }
 

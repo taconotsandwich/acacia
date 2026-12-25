@@ -24,8 +24,8 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use acacia_app::Time;
 use acacia_app::engine::TimeState;
+use acacia_app::{App, Time};
 use acacia_binary::Table;
 use acacia_binary::binary_value::encode_table;
 use acacia_core::__private::sync::Mutex;
@@ -58,6 +58,15 @@ use crate::storage::register_script_components;
 use crate::teardown::run_native_despawn_teardown;
 use crate::transitions::settle_subtree;
 
+/// Every `#[script]` linked into this binary.
+fn linked_scripts() -> NativeScriptRegistry {
+    let mut registry = NativeScriptRegistry::new();
+    registry
+        .register_linked(None)
+        .unwrap_or_else(|error| panic!("the linked scripts do not register: {error}"));
+    registry
+}
+
 /// The harness's script registry. It lives in the world so the despawn and
 /// activity observers resolve scripts through the allowlist
 /// [`ScriptHarness::insert_resource`] last widened.
@@ -83,19 +92,31 @@ pub struct ScriptHarness {
 impl ScriptHarness {
     /// A world with every `#[script]` linked into this binary registered.
     pub fn new() -> Self {
-        let mut registry = NativeScriptRegistry::new();
-        registry
-            .register_linked(None)
-            .unwrap_or_else(|error| panic!("the linked scripts do not register: {error}"));
-        Self::from_registry(registry)
+        Self::from_registry(linked_scripts())
+    }
+
+    /// The world `app`'s plugins built, as a game's plugins build its world,
+    /// with every `#[script]` linked into this binary registered. A test adds
+    /// the plugins of the packages its scripts use, so their component
+    /// columns and node registrations exist, and a script's required
+    /// components are added as a game adds them. The harness wires the script
+    /// host itself; `app` holds no script host plugin. `app`'s schedule does
+    /// not run: only the harness's passes do.
+    pub fn from_app(app: App) -> Self {
+        Self::from_world(app.world, linked_scripts())
     }
 
     /// A world running the scripts `registry` holds, wired as boot wires a
+    /// player.
+    pub(crate) fn from_registry(registry: NativeScriptRegistry) -> Self {
+        Self::from_world(World::new(), registry)
+    }
+
+    /// `world` running the scripts `registry` holds, wired as boot wires a
     /// player: the hierarchy, the script columns, the staged-fields column,
     /// the frame clock, the teardown and activity observers, and a fault
     /// observer.
-    pub(crate) fn from_registry(mut registry: NativeScriptRegistry) -> Self {
-        let mut world = World::new();
+    fn from_world(mut world: World, mut registry: NativeScriptRegistry) -> Self {
         world.register_component::<Parent>(Parent::name());
         world.register_component::<Children>(Children::name());
         register_script_components(&mut world, &mut registry)
