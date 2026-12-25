@@ -1,3 +1,5 @@
+use acacia_core::Color;
+
 use super::*;
 
 #[test]
@@ -70,12 +72,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
             .to_world(),
     );
     let light = app.world.spawn();
-    app.world.add_component(
-        light,
-        acacia_light2d::AmbientLight::default()
-            .with_color(Vec3::ONE)
-            .with_intensity(1.0),
-    );
+    app.world.add_component(light, acacia_light2d::AmbientLight::default());
     let pixels = render(&mut app, &target, &gpu);
     let got = pixel(&pixels, 48);
     assert!(
@@ -124,17 +121,16 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                     app.world.add_component(
                         light,
                         acacia_light2d::PointLight2D::default()
-                            .with_color(Vec3::Z)
-                            .with_radius(8.0)
-                            .with_intensity(8.0),
+                            .with_color(Color::BLUE)
+                            .and_then(|light| light.with_radius(8.0))
+                            .and_then(|light| light.with_intensity(8.0))
+                            .unwrap(),
                     );
                     app.world.add_component(light, WorldTransform2D::default());
                 } else {
                     app.world.add_component(
                         light,
-                        acacia_light2d::AmbientLight::default()
-                            .with_color(Vec3::X)
-                            .with_intensity(1.0),
+                        acacia_light2d::AmbientLight::default().with_color(Color::RED).unwrap(),
                     );
                 }
                 let pixels = render(&mut app, &target, &gpu);

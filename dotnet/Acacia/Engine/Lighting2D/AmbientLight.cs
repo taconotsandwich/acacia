@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.Mathematics;
+
 namespace Acacia.Engine.Lighting2D;
 
 /// <summary>
@@ -30,94 +32,39 @@ public sealed partial class AmbientLight : Component2D
 
     private unsafe void WriteData(FfiAmbientLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_ambient_light_set(Entity, (nint)(&data)));
+        Light2DException.ThrowIfFailed(
+            NativeMethods.acacia_ambient_light_set(Entity, (nint)(&data)),
+            "Native AmbientLight call failed"
+        );
     }
 
-    /// <summary>Light color red channel (linear RGB, 0-1).</summary>
-    public float ColorR
+    /// <summary>Light color in linear RGB; the alpha is ignored.</summary>
+    public Color Color
     {
         get
         {
-            unsafe
-            {
-                return ReadData().ColorR;
-            }
+            var data = ReadData();
+            return new Color(data.ColorR, data.ColorG, data.ColorB);
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            unsafe
-            {
-                FfiAmbientLight data = ReadData();
-                data.ColorR = value;
-                WriteData(data);
-            }
-        }
-    }
-
-    /// <summary>Light color green channel (linear RGB, 0-1).</summary>
-    public float ColorG
-    {
-        get
-        {
-            unsafe
-            {
-                return ReadData().ColorG;
-            }
-        }
-        set
-        {
-            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            unsafe
-            {
-                FfiAmbientLight data = ReadData();
-                data.ColorG = value;
-                WriteData(data);
-            }
-        }
-    }
-
-    /// <summary>Light color blue channel (linear RGB, 0-1).</summary>
-    public float ColorB
-    {
-        get
-        {
-            unsafe
-            {
-                return ReadData().ColorB;
-            }
-        }
-        set
-        {
-            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            unsafe
-            {
-                FfiAmbientLight data = ReadData();
-                data.ColorB = value;
-                WriteData(data);
-            }
+            var data = ReadData();
+            data.ColorR = value.R;
+            data.ColorG = value.G;
+            data.ColorB = value.B;
+            WriteData(data);
         }
     }
 
     /// <summary>Linear intensity multiplier.</summary>
     public float Intensity
     {
-        get
-        {
-            unsafe
-            {
-                return ReadData().Intensity;
-            }
-        }
+        get => ReadData().Intensity;
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiAmbientLight data = ReadData();
-                data.Intensity = value;
-                WriteData(data);
-            }
+            var data = ReadData();
+            data.Intensity = value;
+            WriteData(data);
         }
     }
 

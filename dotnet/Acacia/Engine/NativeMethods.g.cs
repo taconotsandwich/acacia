@@ -27668,6 +27668,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+    /// <summary>The Light2DError the last 2D light set on this thread was refused for, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light2d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_light2d_last_error_native();
+
+    internal static byte acacia_light2d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_light2d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_light2d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light2d_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
     /// <summary>Read the PointLight2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_point_light2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

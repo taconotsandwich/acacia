@@ -3,7 +3,7 @@
 //! window.
 
 use acacia_app::App;
-use acacia_core::Rect;
+use acacia_core::{Color, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
@@ -11,7 +11,7 @@ use acacia_render::{AcaciaRenderer, CameraClearMode};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 use acacia_shader_test_support::{SIZE, loaded, texture};
 
@@ -122,7 +122,7 @@ fn a_2d_light_scales_the_linear_light_of_a_sprite_in_every_window() {
         let (mut app, output) = lit_app(&gpu, format);
         let light = app.world.spawn();
         app.world
-            .add_component(light, AmbientLight::default().with_color(Vec3::ONE).with_intensity(0.5));
+            .add_component(light, AmbientLight::default().with_intensity(0.5).unwrap());
 
         let pixels = render(&mut app, &gpu, output);
 
@@ -168,7 +168,8 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         );
         // Lights world x in [-16, 0], centred on the window column 40.
         let light = app.world.spawn();
-        app.world.add_component(light, PointLight2D::default().with_radius(8.0));
+        app.world
+            .add_component(light, PointLight2D::default().with_radius(8.0).unwrap());
         app.world.add_component(
             light,
             acacia_ecs::Transform2D::identity()
@@ -203,17 +204,16 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
         spawn_tile(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         spawn_full_camera(&mut app);
         let ambient = app.world.spawn();
-        app.world.add_component(
-            ambient,
-            AmbientLight::default().with_color(Vec3::ONE).with_intensity(0.5),
-        );
+        app.world
+            .add_component(ambient, AmbientLight::default().with_intensity(0.5).unwrap());
         // Lights a flat surface by the cosine of its 45 degrees to it.
         let directional = app.world.spawn();
         app.world.add_component(
             directional,
             DirectionalLight2D::default()
                 .with_direction(Vec2::X)
-                .with_intensity(0.5),
+                .and_then(|light| light.with_intensity(0.5))
+                .unwrap(),
         );
         app.world.add_component(directional, WorldTransform2D::default());
 
@@ -237,7 +237,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
             Vec2::splat(0.5),
             1.0,
         ));
-        for (index, x, color) in [(0, -64.0, Vec3::X), (1, 64.0, Vec3::Z)] {
+        for (index, x, color) in [(0, -64.0, Color::RED), (1, 64.0, Color::BLUE)] {
             spawn_camera(
                 &mut app,
                 camera(
@@ -255,8 +255,13 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
             app.world.add_component(entity, SpriteRenderer::new(sprite.clone()));
             app.world.add_component(entity, transform);
             let light = app.world.spawn();
-            app.world
-                .add_component(light, PointLight2D::default().with_color(color).with_radius(8.0));
+            app.world.add_component(
+                light,
+                PointLight2D::default()
+                    .with_color(color)
+                    .and_then(|light| light.with_radius(8.0))
+                    .unwrap(),
+            );
             app.world.add_component(light, transform);
         }
         let pixels = render(&mut app, &gpu, output);
@@ -304,10 +309,8 @@ fn a_lit_camera2d_keeps_its_clear_unlit_and_replaces_the_view_it_clears() {
                     Vec2::ZERO,
                 );
                 let light = app.world.spawn();
-                app.world.add_component(
-                    light,
-                    AmbientLight::default().with_color(Vec3::ONE).with_intensity(0.25),
-                );
+                app.world
+                    .add_component(light, AmbientLight::default().with_intensity(0.25).unwrap());
                 let pixels = render(&mut app, &gpu, output);
                 let clear = [GREY, GREY, GREY, (alpha * 255.0_f32).round() as u8];
                 let left = if camera_before { [0, 0, 255, 255] } else { clear };
@@ -392,10 +395,8 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                     .to_world(),
             );
             let light = app.world.spawn();
-            app.world.add_component(
-                light,
-                AmbientLight::default().with_color(Vec3::ONE).with_intensity(0.25),
-            );
+            app.world
+                .add_component(light, AmbientLight::default().with_intensity(0.25).unwrap());
             let pixels = render(&mut app, &gpu, output);
             assert!(
                 app.world

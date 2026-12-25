@@ -1,6 +1,7 @@
 //! Integration tests for `LightPlugin2D`.
 
 use acacia_app::App;
+use acacia_core::Color;
 use acacia_light2d::{
     AmbientLight, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
     ShadowCaster,
@@ -118,17 +119,20 @@ fn light2d_round_trips_non_default_values() {
     let entity = app.world.spawn();
 
     let point = PointLight2D::default()
-        .with_color(Vec3::new(1.0, 0.5, 0.0))
-        .with_intensity(3.0)
-        .with_radius(8.0)
-        .with_falloff(2.0);
+        .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
+        .and_then(|light| light.with_intensity(3.0))
+        .and_then(|light| light.with_radius(8.0))
+        .and_then(|light| light.with_falloff(2.0))
+        .unwrap();
     let directional = DirectionalLight2D::default()
-        .with_color(Vec3::new(0.8, 0.8, 1.0))
-        .with_intensity(0.5)
-        .with_direction(Vec2::new(1.0, 0.0));
+        .with_color(Color::new(0.8, 0.8, 1.0, 1.0))
+        .and_then(|light| light.with_intensity(0.5))
+        .and_then(|light| light.with_direction(Vec2::new(1.0, 0.0)))
+        .unwrap();
     let ambient = AmbientLight::default()
-        .with_color(Vec3::new(0.2, 0.2, 0.2))
-        .with_intensity(0.1);
+        .with_color(Color::new(0.2, 0.2, 0.2, 1.0))
+        .and_then(|light| light.with_intensity(0.1))
+        .unwrap();
     let shadow =
         ShadowCaster::default().with_shape(vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)]);
 
@@ -244,14 +248,15 @@ fn gpu_light2d_directional_field_encoding() {
     use glam::Vec2;
 
     let light = DirectionalLight2D::default()
-        .with_color(Vec3::new(1.0, 0.9, 0.8))
-        .with_intensity(2.0)
-        .with_direction(Vec2::new(1.0, 0.0));
+        .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
+        .and_then(|light| light.with_intensity(2.0))
+        .and_then(|light| light.with_direction(Vec2::new(1.0, 0.0)))
+        .unwrap();
     let dir = light.direction().normalize_or_zero();
     let gpu = GpuLight2D {
         position_range: [0.0, 0.0, 0.0, 0.0],
         direction_type: [dir.x, dir.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
-        color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
     };
 
@@ -294,12 +299,13 @@ fn gpu_light2d_ambient_field_encoding() {
     use acacia_light2d::light_buffer::LIGHT_2D_TYPE_AMBIENT;
 
     let light = AmbientLight::default()
-        .with_color(Vec3::new(0.1, 0.2, 0.3))
-        .with_intensity(0.5);
+        .with_color(Color::new(0.1, 0.2, 0.3, 1.0))
+        .and_then(|light| light.with_intensity(0.5))
+        .unwrap();
     let gpu = GpuLight2D {
         position_range: [0.0, 0.0, 0.0, 0.0],
         direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
-        color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
     };
 

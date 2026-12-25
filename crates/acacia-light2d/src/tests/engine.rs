@@ -1,105 +1,83 @@
+use std::fmt::Debug;
+
 use super::*;
 
-type Error = Light2DWriteError;
+/// The setter `set` refuses its value with `error` and leaves `start` as it
+/// was.
+#[track_caller]
+fn refuses<C: Clone + PartialEq + Debug>(
+    start: &C,
+    error: Light2DError,
+    set: impl FnOnce(&mut C) -> Result<(), Light2DError>,
+) {
+    let mut target = start.clone();
+    assert_eq!(set(&mut target), Err(error));
+    assert_eq!(&target, start);
+}
+
+/// The color and intensity rules every light kind has.
+macro_rules! assert_shared_light_rules {
+    ($light:ty) => {{
+        let start = <$light>::default();
+        for bad in [
+            Color::new(1.1, 0.0, 0.0, 1.0),
+            Color::new(0.0, f32::NAN, 0.0, 1.0),
+            Color::new(0.0, 0.0, -0.1, 1.0),
+        ] {
+            refuses(&start, Light2DError::ColorOutOfRange, |light| light.set_color(bad));
+        }
+        for bad in [-0.1, f32::NAN, f32::INFINITY] {
+            refuses(&start, Light2DError::IntensityOutOfRange, |light| {
+                light.set_intensity(bad)
+            });
+        }
+
+        let mut light = start;
+        light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
+        light.set_intensity(0.0).unwrap();
+        assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
+        assert_eq!(light.intensity(), 0.0);
+        let built = <$light>::default()
+            .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
+            .and_then(|light| light.with_intensity(0.0));
+        assert_eq!(built, Ok(light));
+    }};
+}
 
 #[test]
-fn point_replacement_keeps_valid_values_and_names_each_bad_field() {
-    let current = PointLight2D::default();
-    let next = PointLight2D::default()
-        .with_color(Vec3::new(1.0, 0.0, 0.5))
-        .with_intensity(0.0)
+fn every_light_refuses_a_bad_color_or_intensity() {
+    assert_shared_light_rules!(PointLight2D);
+    assert_shared_light_rules!(DirectionalLight2D);
+    assert_shared_light_rules!(AmbientLight);
+}
+
+#[test]
+fn a_point_light_needs_a_positive_radius_and_falloff() {
+    let start = PointLight2D::default();
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        refuses(&start, Light2DError::RadiusOutOfRange, |light| light.set_radius(bad));
+        refuses(&start, Light2DError::FalloffOutOfRange, |light| light.set_falloff(bad));
+    }
+    let light = start
         .with_radius(0.01)
-        .with_falloff(0.5);
-    assert_eq!(check_replace_point_light_2d(&current, next.clone()), Ok(next.clone()));
-    let mut target = current.clone();
-    apply_replace_point_light_2d(&mut target, next.clone());
-    assert_eq!(target, next);
-    for (bad, error) in [
-        (
-            next.clone().with_color(Vec3::new(1.1, 0.0, 0.0)),
-            Error::ColorChannelOutOfRange("2D light color red"),
-        ),
-        (
-            next.clone().with_color(Vec3::new(0.0, f32::NAN, 0.0)),
-            Error::ColorChannelOutOfRange("2D light color green"),
-        ),
-        (
-            next.clone().with_color(Vec3::new(0.0, 0.0, -0.1)),
-            Error::ColorChannelOutOfRange("2D light color blue"),
-        ),
-        (
-            next.clone().with_intensity(-0.1),
-            Error::NegativeOrNonFinite("2D light intensity"),
-        ),
-        (
-            next.clone().with_radius(0.0),
-            Error::NonPositiveOrNonFinite("2D point light radius"),
-        ),
-        (
-            next.clone().with_falloff(f32::INFINITY),
-            Error::NonPositiveOrNonFinite("2D point light falloff"),
-        ),
-    ] {
-        assert_eq!(check_replace_point_light_2d(&current, bad), Err(error));
-    }
+        .and_then(|light| light.with_falloff(0.5))
+        .unwrap();
+    assert_eq!((light.radius(), light.falloff()), (0.01, 0.5));
 }
 
 #[test]
-fn directional_replacement_needs_a_finite_non_zero_direction() {
-    let current = DirectionalLight2D::default();
-    let next = DirectionalLight2D::default()
-        .with_intensity(2.0)
-        .with_direction(Vec2::new(1.0e-3, 0.0));
-    assert_eq!(
-        check_replace_directional_light_2d(&current, next.clone()),
-        Ok(next.clone())
-    );
-    let mut target = current.clone();
-    apply_replace_directional_light_2d(&mut target, next.clone());
-    assert_eq!(target, next);
-    for (bad, error) in [
-        (next.clone().with_direction(Vec2::ZERO), Error::ZeroDirection),
-        (
-            next.clone().with_direction(Vec2::new(f32::MAX, f32::MAX)),
-            Error::ZeroDirection,
-        ),
-        (
-            next.clone().with_direction(Vec2::new(f32::NAN, 1.0)),
-            Error::NonFiniteDirection,
-        ),
-        (
-            next.clone().with_direction(Vec2::new(1.0, f32::INFINITY)),
-            Error::NonFiniteDirection,
-        ),
-        (
-            next.clone().with_intensity(f32::NAN),
-            Error::NegativeOrNonFinite("2D light intensity"),
-        ),
-        (
-            next.clone().with_color(Vec3::new(2.0, 0.0, 0.0)),
-            Error::ColorChannelOutOfRange("2D light color red"),
-        ),
+fn a_directional_light_needs_a_direction_it_can_normalize() {
+    let start = DirectionalLight2D::default();
+    for bad in [
+        Vec2::ZERO,
+        Vec2::new(f32::MAX, f32::MAX),
+        Vec2::new(f32::NAN, 1.0),
+        Vec2::new(1.0, f32::INFINITY),
     ] {
-        assert_eq!(check_replace_directional_light_2d(&current, bad), Err(error));
+        refuses(&start, Light2DError::DirectionOutOfRange, |light| {
+            light.set_direction(bad)
+        });
     }
-}
-
-#[test]
-fn ambient_replacement_checks_colour_and_intensity() {
-    let current = AmbientLight::default();
-    let next = AmbientLight::default()
-        .with_color(Vec3::new(0.1, 0.2, 0.3))
-        .with_intensity(0.0);
-    assert_eq!(check_replace_ambient_light(&current, next.clone()), Ok(next.clone()));
-    let mut target = current.clone();
-    apply_replace_ambient_light(&mut target, next.clone());
-    assert_eq!(target, next);
-    assert_eq!(
-        check_replace_ambient_light(&current, next.clone().with_intensity(-1.0)),
-        Err(Error::NegativeOrNonFinite("2D light intensity"))
-    );
-    assert_eq!(
-        check_replace_ambient_light(&current, next.with_color(Vec3::new(0.0, 0.0, 1.5))),
-        Err(Error::ColorChannelOutOfRange("2D light color blue"))
-    );
+    let light = start.with_direction(Vec2::new(1.0e-3, 0.0)).unwrap();
+    assert_eq!(light.direction(), Vec2::new(1.0e-3, 0.0));
 }

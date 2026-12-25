@@ -21,6 +21,7 @@
 
 mod components;
 pub mod engine;
+mod error;
 pub mod frame_prep;
 pub mod light_buffer;
 pub mod node_descriptors;
@@ -32,6 +33,7 @@ pub mod shadow;
 pub mod shadow_pass;
 
 pub use components::{AmbientLight, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster};
+pub use error::Light2DError;
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
     register_ambient_light_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,

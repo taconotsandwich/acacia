@@ -1,105 +1,129 @@
-//! Engine-facing validated `check_*` / `apply_*` writes for 2D lighting
-//! components.
+//! The checked field writes of the 2D lighting components.
+//!
+//! Each `check_set_*` is the one copy of the rule for its field, and its
+//! `apply_set_*` writes what the check returned. The component setters and
+//! builders run the pair, so the C ABI and Rust scripts, which write through
+//! them, refuse the same values.
 
+use acacia_core::Color;
 use glam::{Vec2, Vec3};
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
+use crate::error::Light2DError;
 
-/// Validation failure for a 2D lighting component write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum Light2DWriteError {
-    #[error("{0} must be finite and in 0..=1")]
-    ColorChannelOutOfRange(&'static str),
-    #[error("{0} must be finite and non-negative")]
-    NegativeOrNonFinite(&'static str),
-    #[error("{0} must be finite and positive")]
-    NonPositiveOrNonFinite(&'static str),
-    #[error("2D directional light direction must be finite")]
-    NonFiniteDirection,
-    #[error("2D directional light direction must not be zero")]
-    ZeroDirection,
-}
-
-fn check_unit(value: f32, field: &'static str) -> Result<f32, Light2DWriteError> {
-    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return Err(Light2DWriteError::ColorChannelOutOfRange(field));
+fn check_color(color: Color) -> Result<Color, Light2DError> {
+    if [color.r, color.g, color.b]
+        .iter()
+        .all(|channel| (0.0..=1.0).contains(channel))
+    {
+        Ok(color)
+    } else {
+        Err(Light2DError::ColorOutOfRange)
     }
-    Ok(value)
 }
 
-fn check_color(color: Vec3) -> Result<Vec3, Light2DWriteError> {
-    check_unit(color.x, "2D light color red")?;
-    check_unit(color.y, "2D light color green")?;
-    check_unit(color.z, "2D light color blue")?;
-    Ok(color)
-}
-
-fn check_non_negative(value: f32, field: &'static str) -> Result<f32, Light2DWriteError> {
-    if !value.is_finite() || value < 0.0 {
-        return Err(Light2DWriteError::NegativeOrNonFinite(field));
+fn check_intensity(intensity: f32) -> Result<f32, Light2DError> {
+    if intensity.is_finite() && intensity >= 0.0 {
+        Ok(intensity)
+    } else {
+        Err(Light2DError::IntensityOutOfRange)
     }
-    Ok(value)
 }
 
-fn check_positive(value: f32, field: &'static str) -> Result<f32, Light2DWriteError> {
-    if !value.is_finite() || value <= 0.0 {
-        return Err(Light2DWriteError::NonPositiveOrNonFinite(field));
+fn check_positive(value: f32, error: Light2DError) -> Result<f32, Light2DError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(error)
     }
-    Ok(value)
 }
 
-/// Check a replacement [`PointLight2D`] for an existing component.
-pub fn check_replace_point_light_2d(
-    _current: &PointLight2D,
-    next: PointLight2D,
-) -> Result<PointLight2D, Light2DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "2D light intensity")?;
-    check_positive(next.radius, "2D point light radius")?;
-    check_positive(next.falloff, "2D point light falloff")?;
-    Ok(next)
+pub fn check_set_point_light_2d_color(_current: &PointLight2D, color: Color) -> Result<Color, Light2DError> {
+    check_color(color)
 }
 
-/// Replace `target` with a validated [`PointLight2D`].
-pub fn apply_replace_point_light_2d(target: &mut PointLight2D, validated: PointLight2D) {
-    *target = validated;
+pub fn apply_set_point_light_2d_color(target: &mut PointLight2D, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
 }
 
-/// Check a replacement [`DirectionalLight2D`] for an existing component.
-pub fn check_replace_directional_light_2d(
+pub fn check_set_point_light_2d_intensity(_current: &PointLight2D, intensity: f32) -> Result<f32, Light2DError> {
+    check_intensity(intensity)
+}
+
+pub fn apply_set_point_light_2d_intensity(target: &mut PointLight2D, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_point_light_2d_radius(_current: &PointLight2D, radius: f32) -> Result<f32, Light2DError> {
+    check_positive(radius, Light2DError::RadiusOutOfRange)
+}
+
+pub fn apply_set_point_light_2d_radius(target: &mut PointLight2D, radius: f32) {
+    target.radius = radius;
+}
+
+pub fn check_set_point_light_2d_falloff(_current: &PointLight2D, falloff: f32) -> Result<f32, Light2DError> {
+    check_positive(falloff, Light2DError::FalloffOutOfRange)
+}
+
+pub fn apply_set_point_light_2d_falloff(target: &mut PointLight2D, falloff: f32) {
+    target.falloff = falloff;
+}
+
+pub fn check_set_directional_light_2d_color(
     _current: &DirectionalLight2D,
-    next: DirectionalLight2D,
-) -> Result<DirectionalLight2D, Light2DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "2D light intensity")?;
-    if !next.direction.x.is_finite() || !next.direction.y.is_finite() {
-        return Err(Light2DWriteError::NonFiniteDirection);
+    color: Color,
+) -> Result<Color, Light2DError> {
+    check_color(color)
+}
+
+pub fn apply_set_directional_light_2d_color(target: &mut DirectionalLight2D, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_directional_light_2d_intensity(
+    _current: &DirectionalLight2D,
+    intensity: f32,
+) -> Result<f32, Light2DError> {
+    check_intensity(intensity)
+}
+
+pub fn apply_set_directional_light_2d_intensity(target: &mut DirectionalLight2D, intensity: f32) {
+    target.intensity = intensity;
+}
+
+/// Refuses a direction whose squared length is zero or not finite, since the
+/// renderer normalizes it.
+pub fn check_set_directional_light_2d_direction(
+    _current: &DirectionalLight2D,
+    direction: Vec2,
+) -> Result<Vec2, Light2DError> {
+    let length_squared = direction.length_squared();
+    if length_squared.is_finite() && length_squared > 0.0 {
+        Ok(direction)
+    } else {
+        Err(Light2DError::DirectionOutOfRange)
     }
-    let len_sq = next.direction.length_squared();
-    if !len_sq.is_finite() || len_sq <= 0.0 {
-        return Err(Light2DWriteError::ZeroDirection);
-    }
-    Ok(next)
 }
 
-/// Replace `target` with a validated [`DirectionalLight2D`].
-pub fn apply_replace_directional_light_2d(target: &mut DirectionalLight2D, validated: DirectionalLight2D) {
-    *target = validated;
+pub fn apply_set_directional_light_2d_direction(target: &mut DirectionalLight2D, direction: Vec2) {
+    target.direction = direction;
 }
 
-/// Check a replacement [`AmbientLight`] for an existing component.
-pub fn check_replace_ambient_light(
-    _current: &AmbientLight,
-    next: AmbientLight,
-) -> Result<AmbientLight, Light2DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "2D light intensity")?;
-    Ok(next)
+pub fn check_set_ambient_light_color(_current: &AmbientLight, color: Color) -> Result<Color, Light2DError> {
+    check_color(color)
 }
 
-/// Replace `target` with a validated [`AmbientLight`].
-pub fn apply_replace_ambient_light(target: &mut AmbientLight, validated: AmbientLight) {
-    *target = validated;
+pub fn apply_set_ambient_light_color(target: &mut AmbientLight, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_ambient_light_intensity(_current: &AmbientLight, intensity: f32) -> Result<f32, Light2DError> {
+    check_intensity(intensity)
+}
+
+pub fn apply_set_ambient_light_intensity(target: &mut AmbientLight, intensity: f32) {
+    target.intensity = intensity;
 }
 
 /// Apply a replacement polygon shape to a [`ShadowCaster`].

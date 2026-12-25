@@ -1427,6 +1427,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-lighting2d"]]
 files = [
+  "Lighting2D/FfiTypes.g.cs",
+  "Lighting2D/Light2DException.cs",
   "Lighting2D/AmbientLight.cs",
   "Enablement/AmbientLight.g.cs",
   "Lighting2D/DirectionalLight2D.cs",
@@ -3350,7 +3352,7 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-cloth"], ["acacia-compute"], ["acacia-lighting2d"], ["acacia-ui"]]
+requirements = [["acacia-cloth"], ["acacia-compute"], ["acacia-rendering2d"], ["acacia-ui"]]
 files = [
   "RenderingApiValidationTests.cs",
 ]
@@ -3481,6 +3483,12 @@ files = [
   "SourceGeneratorTests.InputProviders.cs",
   "SourceGeneratorTests.ProviderLayouts.cs",
   "SourceGeneratorTests.ReferenceValidationAndHashes.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-lighting2d"]]
+files = [
+  "Light2DExceptionTests.cs",
 ]
 
 [[projects.groups]]

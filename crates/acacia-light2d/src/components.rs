@@ -1,12 +1,16 @@
 //! 2D lighting component types.
 //!
-//! Color is `glam::Vec3` (linear RGB, no alpha), matching the 3D light
-//! convention in `acacia-render`. Intensity is a linear multiplier with no
-//! unit implied — games that want physically-based units should scale by the
+//! Color is linear RGB with no alpha, as on the 3D lights: the accessors move
+//! the channels of a `Color` as they are. Intensity is a linear multiplier with
+//! no unit implied — games that want physically-based units should scale by the
 //! camera exposure in a post-pass.
 
+use acacia_core::Color;
 use acacia_ecs::{Component, Resource};
 use glam::{Vec2, Vec3};
+
+use crate::engine;
+use crate::error::Light2DError;
 
 /// Emits light in all directions from a single 2D point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
@@ -42,60 +46,74 @@ impl Default for PointLight2D {
 }
 
 impl PointLight2D {
-    pub fn color(&self) -> Vec3 {
-        self.color
+    /// The color, in linear light; alpha reads 1.
+    pub fn color(&self) -> Color {
+        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
-    pub fn set_color(&mut self, color: Vec3) {
-        self.color = color;
+    /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
+    pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
+        let color = engine::check_set_point_light_2d_color(self, color)?;
+        engine::apply_set_point_light_2d_color(self, color);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_color(mut self, color: Vec3) -> Self {
-        self.color = color;
-        self
+    /// This light with the given color.
+    pub fn with_color(mut self, color: Color) -> Result<Self, Light2DError> {
+        self.set_color(color)?;
+        Ok(self)
     }
 
     pub fn intensity(&self) -> f32 {
         self.intensity
     }
 
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
+    /// Set the intensity. Refuses a negative or non-finite value.
+    pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light2DError> {
+        let intensity = engine::check_set_point_light_2d_intensity(self, intensity)?;
+        engine::apply_set_point_light_2d_intensity(self, intensity);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_intensity(mut self, intensity: f32) -> Self {
-        self.intensity = intensity;
-        self
+    /// This light with the given intensity.
+    pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light2DError> {
+        self.set_intensity(intensity)?;
+        Ok(self)
     }
 
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    pub fn set_radius(&mut self, radius: f32) {
-        self.radius = radius;
+    /// Set the radius in world units. Refuses anything but a finite value
+    /// above 0.
+    pub fn set_radius(&mut self, radius: f32) -> Result<(), Light2DError> {
+        let radius = engine::check_set_point_light_2d_radius(self, radius)?;
+        engine::apply_set_point_light_2d_radius(self, radius);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
+    /// This light with the given radius.
+    pub fn with_radius(mut self, radius: f32) -> Result<Self, Light2DError> {
+        self.set_radius(radius)?;
+        Ok(self)
     }
 
     pub fn falloff(&self) -> f32 {
         self.falloff
     }
 
-    pub fn set_falloff(&mut self, falloff: f32) {
-        self.falloff = falloff;
+    /// Set the falloff exponent. Refuses anything but a finite value above 0.
+    pub fn set_falloff(&mut self, falloff: f32) -> Result<(), Light2DError> {
+        let falloff = engine::check_set_point_light_2d_falloff(self, falloff)?;
+        engine::apply_set_point_light_2d_falloff(self, falloff);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_falloff(mut self, falloff: f32) -> Self {
-        self.falloff = falloff;
-        self
+    /// This light with the given falloff.
+    pub fn with_falloff(mut self, falloff: f32) -> Result<Self, Light2DError> {
+        self.set_falloff(falloff)?;
+        Ok(self)
     }
 }
 
@@ -113,7 +131,7 @@ pub struct DirectionalLight2D {
     pub(crate) color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
-    /// Normalized direction the light travels (not the direction it faces).
+    /// Direction the light travels (not the direction it faces), of any length.
     #[node_component(
         rename = "Direction",
         group = crate::node_descriptors::lights::LightDirectionKeys
@@ -132,46 +150,57 @@ impl Default for DirectionalLight2D {
 }
 
 impl DirectionalLight2D {
-    pub fn color(&self) -> Vec3 {
-        self.color
+    /// The color, in linear light; alpha reads 1.
+    pub fn color(&self) -> Color {
+        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
-    pub fn set_color(&mut self, color: Vec3) {
-        self.color = color;
+    /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
+    pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
+        let color = engine::check_set_directional_light_2d_color(self, color)?;
+        engine::apply_set_directional_light_2d_color(self, color);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_color(mut self, color: Vec3) -> Self {
-        self.color = color;
-        self
+    /// This light with the given color.
+    pub fn with_color(mut self, color: Color) -> Result<Self, Light2DError> {
+        self.set_color(color)?;
+        Ok(self)
     }
 
     pub fn intensity(&self) -> f32 {
         self.intensity
     }
 
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
+    /// Set the intensity. Refuses a negative or non-finite value.
+    pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light2DError> {
+        let intensity = engine::check_set_directional_light_2d_intensity(self, intensity)?;
+        engine::apply_set_directional_light_2d_intensity(self, intensity);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_intensity(mut self, intensity: f32) -> Self {
-        self.intensity = intensity;
-        self
+    /// This light with the given intensity.
+    pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light2DError> {
+        self.set_intensity(intensity)?;
+        Ok(self)
     }
 
     pub fn direction(&self) -> Vec2 {
         self.direction
     }
 
-    pub fn set_direction(&mut self, direction: Vec2) {
-        self.direction = direction;
+    /// Set the direction the light travels, of any length but 0. Refuses a
+    /// zero or non-finite one.
+    pub fn set_direction(&mut self, direction: Vec2) -> Result<(), Light2DError> {
+        let direction = engine::check_set_directional_light_2d_direction(self, direction)?;
+        engine::apply_set_directional_light_2d_direction(self, direction);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_direction(mut self, direction: Vec2) -> Self {
-        self.direction = direction;
-        self
+    /// This light with the given direction.
+    pub fn with_direction(mut self, direction: Vec2) -> Result<Self, Light2DError> {
+        self.set_direction(direction)?;
+        Ok(self)
     }
 }
 
@@ -206,32 +235,39 @@ impl Default for AmbientLight {
 }
 
 impl AmbientLight {
-    pub fn color(&self) -> Vec3 {
-        self.color
+    /// The color, in linear light; alpha reads 1.
+    pub fn color(&self) -> Color {
+        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
-    pub fn set_color(&mut self, color: Vec3) {
-        self.color = color;
+    /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
+    pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
+        let color = engine::check_set_ambient_light_color(self, color)?;
+        engine::apply_set_ambient_light_color(self, color);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_color(mut self, color: Vec3) -> Self {
-        self.color = color;
-        self
+    /// This light with the given color.
+    pub fn with_color(mut self, color: Color) -> Result<Self, Light2DError> {
+        self.set_color(color)?;
+        Ok(self)
     }
 
     pub fn intensity(&self) -> f32 {
         self.intensity
     }
 
-    pub fn set_intensity(&mut self, intensity: f32) {
-        self.intensity = intensity;
+    /// Set the intensity. Refuses a negative or non-finite value.
+    pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light2DError> {
+        let intensity = engine::check_set_ambient_light_intensity(self, intensity)?;
+        engine::apply_set_ambient_light_intensity(self, intensity);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_intensity(mut self, intensity: f32) -> Self {
-        self.intensity = intensity;
-        self
+    /// This light with the given intensity.
+    pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light2DError> {
+        self.set_intensity(intensity)?;
+        Ok(self)
     }
 }
 
