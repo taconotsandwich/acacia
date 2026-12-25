@@ -164,7 +164,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     parallax_offset_system(&mut world);
     assert_eq!(
         world.get_component::<ParallaxOffset>(parallax).map(|offset| offset.0),
-        Some(lower_position * Vec2::new(0.5, 0.25))
+        Some(lower_position * Vec2::new(0.5, 0.75))
     );
 }
 

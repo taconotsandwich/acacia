@@ -90,6 +90,10 @@ fn an_offset_is_written_only_when_its_bits_change() {
         world.get_component::<ParallaxOffset>(near).unwrap().0,
         Vec2::new(5.0, 0.0)
     );
+    assert_eq!(
+        world.get_component::<ParallaxOffset>(far).unwrap().0,
+        Vec2::new(7.5, 0.0)
+    );
 
     *world.get_component_mut::<WorldTransform2D>(camera).unwrap() = make_global(Vec2::new(12.0, 0.0));
     parallax_offset_system(&mut world);
@@ -104,7 +108,7 @@ fn an_offset_is_written_only_when_its_bits_change() {
     );
     assert_eq!(
         world.get_component::<ParallaxOffset>(far).unwrap().0,
-        Vec2::new(3.0, 0.0)
+        Vec2::new(9.0, 0.0)
     );
 
     // Minus zero equals zero but is another value: it is still written.
@@ -474,4 +478,44 @@ fn disabling_parallax_layer_clears_offset_in_collect_and_gpu_table_and_restores_
     table.sync_cpu(&mut world, &mut atlases, &mut normals, false);
     assert!(world.get_component::<ParallaxOffset>(entity).is_none());
     assert_eq!([table.records()[0].r0[2], table.records()[0].r1[2]], [10.0, 20.0]);
+}
+
+#[test]
+fn scroll_factor_endpoints_match_camera_relative_depth_convention() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+
+    let cam_pos = Vec2::new(40.0, -20.0);
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, make_global(cam_pos));
+
+    let cases = [
+        (Vec2::ONE, Vec2::ZERO),
+        (Vec2::ZERO, cam_pos),
+        (Vec2::new(0.5, 0.25), Vec2::new(20.0, -15.0)),
+        (Vec2::new(2.0, 1.5), Vec2::new(-40.0, 10.0)),
+        (Vec2::new(-0.5, -1.0), Vec2::new(60.0, -40.0)),
+    ];
+    let entities: Vec<(Entity, Vec2)> = cases
+        .into_iter()
+        .map(|(factor, expected)| {
+            let entity = world.spawn();
+            world.add_component(entity, ParallaxLayer { scroll_factor: factor });
+            world.add_component(entity, make_global(Vec2::ZERO));
+            (entity, expected)
+        })
+        .collect();
+
+    parallax_offset_system(&mut world);
+
+    for (entity, expected) in entities {
+        assert_eq!(
+            world.get_component::<ParallaxOffset>(entity).unwrap().0,
+            expected,
+        );
+    }
 }

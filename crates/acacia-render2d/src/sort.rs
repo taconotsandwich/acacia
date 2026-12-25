@@ -25,14 +25,9 @@ pub struct YSort;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 pub struct IsometricSort;
 
-/// Parallax scrolling: the `PreRender` system in `2d/sprite` offsets the
-/// entity's `WorldTransform2D.position` by `(camera_position * scroll_factor)`
-/// to simulate depth via differential scroll speeds.
-///
-/// This first-slice implementation only differentially scrolls the layer; it
-/// does not yet tile/wrap when the camera leaves the layer's authored bounds.
-/// A `repeat` field will return alongside the wrap-mode and instance-
-/// duplication logic in a later slice.
+/// Parallax scrolling: the parallax systems in [`crate::parallax`] compute a
+/// sidecar `ParallaxOffset` of `camera_position * (1 - scroll_factor)` so a
+/// sprite's apparent motion relative to the camera scales by `scroll_factor`.
 #[derive(
     Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]

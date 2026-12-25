@@ -73,7 +73,7 @@ pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {
     // An offset that already holds these bits is left alone, so a layer under
     // a still camera does not read as changed.
     world.query_each::<(Entity, &ParallaxLayer, Option<&ParallaxOffset>), Active, ()>(|(entity, layer, current)| {
-        let offset = cam_pos * layer.scroll_factor;
+        let offset = cam_pos * (Vec2::ONE - layer.scroll_factor);
         if current.map(|current| bits(current.0)) != Some(bits(offset)) {
             targets.push((entity, offset));
         }
