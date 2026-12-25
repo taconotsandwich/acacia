@@ -35,7 +35,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Key types
 
 - `FfiPointLight2D`, `FfiDirectionalLight2D`, `FfiAmbientLight`: one
-  record per light, of linear colour, intensity and the light's own
+  record per light, of sRGB colour, intensity and the light's own
   fields. Generated, as is the managed copy.
 - `Lighting2dCommand`: a caster write buffered during a deferred script
   callback.

@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Color, Entity};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
@@ -21,13 +21,21 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
     ) else {
         return;
     };
+    if let Err(error) = light_buf.upload(&gpu, &visible_lights(world, viewport.as_ref())) {
+        tracing::warn!("light2d: light upload failed: {error}");
+    }
+}
+
+/// The records of the world's lights, less the point lights that miss the
+/// viewport.
+fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuLight2D> {
     let mut lights = Vec::with_capacity(MAX_LIGHTS_2D);
     world.query_each::<&AmbientLight, Active, ()>(|light| {
         if lights.len() < MAX_LIGHTS_2D {
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],
                 direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
-                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
             });
         }
@@ -38,7 +46,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],
                 direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
-                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
             });
         }
@@ -50,7 +58,6 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         }
         let position = transform.position();
         if viewport
-            .as_ref()
             .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))
         {
             return;
@@ -58,7 +65,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            color_intensity: color_intensity(light.color(), light.intensity),
             spot_angles: [
                 light.falloff,
                 shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
@@ -67,9 +74,13 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
             ],
         });
     });
-    if let Err(error) = light_buf.upload(&gpu, &lights) {
-        tracing::warn!("light2d: light upload failed: {error}");
-    }
+    lights
+}
+
+/// A light's sRGB `color` as the linear light the shaders sum, with its
+/// intensity.
+fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
+    color.to_linear().truncate().extend(intensity).to_array()
 }
 
 /// Returns `true` when a point light's bounding circle overlaps the viewport

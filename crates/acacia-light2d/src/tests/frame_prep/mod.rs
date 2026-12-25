@@ -1,43 +1,88 @@
 use super::*;
 use acacia_ecs::world::World;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
-fn build_ambient(color: Vec3, intensity: f32) -> GpuLight2D {
-    GpuLight2D {
-        position_range: [0.0, 0.0, 0.0, 0.0],
-        direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
-        color_intensity: [color.x, color.y, color.z, intensity],
-        spot_angles: [0.0, 0.0, 0.0, 0.0],
+/// The records of one light of every kind, all of `color`: ambient,
+/// directional and point.
+fn records_with_color(color: Color) -> [GpuLight2D; 3] {
+    let mut world = World::new();
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<AmbientLight>("AmbientLight");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    let ambient = world.spawn();
+    world.add_component(
+        ambient,
+        AmbientLight::default()
+            .with_color(color)
+            .and_then(|light| light.with_intensity(0.5))
+            .unwrap(),
+    );
+    let directional = world.spawn();
+    world.add_component(directional, WorldTransform2D::default());
+    world.add_component(
+        directional,
+        DirectionalLight2D::default()
+            .with_color(color)
+            .and_then(|light| light.with_intensity(2.0))
+            .and_then(|light| light.with_direction(Vec2::new(3.0, 4.0)))
+            .unwrap(),
+    );
+    let point = world.spawn();
+    world.add_component(
+        point,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE),
+    );
+    world.add_component(
+        point,
+        PointLight2D::default()
+            .with_color(color)
+            .and_then(|light| light.with_intensity(3.0))
+            .and_then(|light| light.with_radius(6.0))
+            .and_then(|light| light.with_falloff(1.5))
+            .unwrap(),
+    );
+    visible_lights(&world, None).try_into().expect("one record per light")
+}
+
+#[test]
+fn a_light_uploads_the_linear_light_of_its_srgb_color() {
+    let records = records_with_color(Color::new(1.0, 0.5, 0.25, 1.0));
+    for (record, intensity) in records.iter().zip([0.5, 2.0, 3.0]) {
+        let [r, g, b, uploaded] = record.color_intensity;
+        // The linear light of sRGB 1, 0.5 and 0.25.
+        assert!(
+            Vec3::new(r, g, b).abs_diff_eq(Vec3::new(1.0, 0.214_041_14, 0.050_876_09), 1e-6),
+            "{record:?}"
+        );
+        assert_eq!(uploaded, intensity, "an intensity is linear as authored");
     }
 }
 
 #[test]
-fn ambient_gpu_light_fields() {
-    let light = AmbientLight {
-        color: Vec3::new(0.2, 0.3, 0.4),
-        intensity: 0.5,
-    };
-    let gpu = build_ambient(light.color, light.intensity);
-    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_AMBIENT);
-    assert_eq!(gpu.color_intensity, [0.2, 0.3, 0.4, 0.5]);
-    assert_eq!(gpu.position_range, [0.0; 4]);
-    assert_eq!(gpu.spot_angles, [0.0; 4]);
-}
+fn a_white_light_uploads_as_it_is() {
+    let [ambient, directional, point] = records_with_color(Color::WHITE);
 
-#[test]
-fn directional_gpu_light_fields() {
-    use glam::Vec2;
-    let dir = Vec2::new(1.0, 0.0);
-    let normalized = dir.normalize_or_zero();
-    let gpu = GpuLight2D {
-        position_range: [0.0, 0.0, 0.0, 0.0],
-        direction_type: [normalized.x, normalized.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
-        color_intensity: [1.0, 1.0, 1.0, 2.0],
-        spot_angles: [0.0, 0.0, 0.0, 0.0],
-    };
-    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_DIRECTIONAL);
-    assert!((gpu.direction_type[0] - 1.0).abs() < 1e-6);
-    assert_eq!(gpu.direction_type[1], 0.0);
+    assert_eq!(ambient.color_intensity, [1.0, 1.0, 1.0, 0.5]);
+    assert_eq!(ambient.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT]);
+    assert_eq!(ambient.position_range, [0.0; 4]);
+    assert_eq!(ambient.spot_angles, [0.0; 4]);
+
+    assert_eq!(directional.color_intensity, [1.0, 1.0, 1.0, 2.0]);
+    let [x, y, z, kind] = directional.direction_type;
+    assert!(Vec3::new(x, y, z).abs_diff_eq(Vec3::new(0.6, 0.8, 0.0), 1e-6));
+    assert_eq!(kind, LIGHT_2D_TYPE_DIRECTIONAL);
+    assert_eq!(directional.position_range, [0.0; 4]);
+    assert_eq!(directional.spot_angles, [0.0; 4]);
+
+    assert_eq!(point.color_intensity, [1.0, 1.0, 1.0, 3.0]);
+    assert_eq!(point.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
+    assert_eq!(point.position_range, [3.0, 4.0, 0.0, 6.0]);
+    assert_eq!(
+        point.spot_angles,
+        [1.5, -1.0, 0.0, 0.0],
+        "a light without a shadow slot"
+    );
 }
 
 #[test]

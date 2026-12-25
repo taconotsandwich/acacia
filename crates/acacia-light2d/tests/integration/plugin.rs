@@ -8,7 +8,7 @@ use acacia_light2d::{
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::AcaciaRenderer;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 #[test]
 fn light2d_plugin_instantiates() {
@@ -238,79 +238,6 @@ fn gpu_light2d_type_constants() {
     assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0_f32);
     assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0_f32);
     assert_eq!(LIGHT_2D_TYPE_POINT, 2.0_f32);
-}
-
-/// Construct a directional-light `GpuLight2D` and verify field encoding matches
-/// what `prepare_lights_2d` would produce (pure-CPU path, no GPU needed).
-#[test]
-fn gpu_light2d_directional_field_encoding() {
-    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_DIRECTIONAL;
-    use glam::Vec2;
-
-    let light = DirectionalLight2D::default()
-        .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
-        .and_then(|light| light.with_intensity(2.0))
-        .and_then(|light| light.with_direction(Vec2::new(1.0, 0.0)))
-        .unwrap();
-    let dir = light.direction().normalize_or_zero();
-    let gpu = GpuLight2D {
-        position_range: [0.0, 0.0, 0.0, 0.0],
-        direction_type: [dir.x, dir.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
-        spot_angles: [0.0, 0.0, 0.0, 0.0],
-    };
-
-    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_DIRECTIONAL);
-    assert!((gpu.direction_type[0] - 1.0).abs() < 1e-6);
-    assert_eq!(gpu.direction_type[1], 0.0);
-    assert_eq!(gpu.color_intensity, [1.0, 0.9, 0.8, 2.0]);
-    assert_eq!(gpu.position_range, [0.0; 4]);
-    assert_eq!(gpu.spot_angles, [0.0; 4]);
-}
-
-/// Construct a point-light `GpuLight2D` and verify field encoding matches
-/// what `prepare_lights_2d` would produce (pure-CPU path, no GPU needed).
-#[test]
-fn gpu_light2d_point_field_encoding() {
-    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_POINT;
-
-    let position = Vec3::new(3.0, 4.0, 0.0);
-    let radius = 6.0_f32;
-    let color = Vec3::new(1.0, 0.5, 0.25);
-    let intensity = 2.0_f32;
-    let falloff = 1.5_f32;
-
-    let gpu = GpuLight2D {
-        position_range: [position.x, position.y, 0.0, radius],
-        direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
-        color_intensity: [color.x, color.y, color.z, intensity],
-        spot_angles: [falloff, 0.0, 0.0, 0.0],
-    };
-
-    assert_eq!(gpu.position_range, [3.0, 4.0, 0.0, 6.0]);
-    assert_eq!(gpu.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
-    assert_eq!(gpu.color_intensity, [1.0, 0.5, 0.25, 2.0]);
-    assert_eq!(gpu.spot_angles, [1.5, 0.0, 0.0, 0.0]);
-}
-
-/// Construct an ambient-light `GpuLight2D` and verify field encoding.
-#[test]
-fn gpu_light2d_ambient_field_encoding() {
-    use acacia_light2d::light_buffer::LIGHT_2D_TYPE_AMBIENT;
-
-    let light = AmbientLight::default()
-        .with_color(Color::new(0.1, 0.2, 0.3, 1.0))
-        .and_then(|light| light.with_intensity(0.5))
-        .unwrap();
-    let gpu = GpuLight2D {
-        position_range: [0.0, 0.0, 0.0, 0.0],
-        direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
-        spot_angles: [0.0, 0.0, 0.0, 0.0],
-    };
-
-    assert_eq!(gpu.direction_type[3], LIGHT_2D_TYPE_AMBIENT);
-    assert_eq!(gpu.color_intensity, [0.1, 0.2, 0.3, 0.5]);
 }
 
 /// Phase 7 contract: when a live `GpuDevice` exists in the world,

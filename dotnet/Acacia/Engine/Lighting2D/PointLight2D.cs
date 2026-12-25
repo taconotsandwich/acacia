@@ -35,7 +35,7 @@ public sealed partial class PointLight2D : Component2D
         );
     }
 
-    /// <summary>Light color in linear RGB; the alpha is ignored.</summary>
+    /// <summary>Light color, encoded in sRGB; the alpha is ignored.</summary>
     public Color Color
     {
         get
