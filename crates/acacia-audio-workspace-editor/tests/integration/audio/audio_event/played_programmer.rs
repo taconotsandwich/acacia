@@ -61,8 +61,8 @@ fn the_programmer_panel_plays_its_clip_and_the_saved_file_plays_what_a_game_answ
             .shown(STATUS_LINE)
             .starts_with("Playing the bound clip silently:")
     });
-    editor.settle("the silent audition ends too", |editor| {
-        editor.shown(STATUS_LINE) == "Ended."
+    editor.settle("the silent audition ends too, and still says why", |editor| {
+        editor.shown(STATUS_LINE).starts_with("Ended. Nothing could be heard: ")
     });
 
     editor.settle_status("Unsaved changes");

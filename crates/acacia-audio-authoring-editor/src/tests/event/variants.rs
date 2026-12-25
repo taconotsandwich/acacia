@@ -343,6 +343,22 @@ fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
     }
 }
 
+/// Everything an audition of a short clip said, asked for only once its thread
+/// has ended.
+fn heard_late(output: PreviewOutput) -> Vec<AuditionState> {
+    let folder = tempfile::tempdir().unwrap();
+    let playing = Arc::new(AtomicBool::new(false));
+    let plan = AuditionPlan {
+        output,
+        ..plan(Some(sound_file(&folder, 480)))
+    };
+    let worker = AuditionWorker::spawn(plan, playing.clone()).unwrap();
+    acacia_benchmark_support::wait_until("the audition's thread did not end", None, || {
+        (Arc::strong_count(&playing) == 1).then_some(())
+    });
+    std::iter::from_fn(|| worker.report()).collect()
+}
+
 fn hear(worker: &AuditionWorker, wanted: &AuditionState) {
     acacia_benchmark_support::wait_until(&format!("audition worker did not report {wanted:?}"), None, || {
         (worker.report().as_ref() == Some(wanted)).then_some(())
@@ -374,17 +390,27 @@ fn an_audition_the_game_takes_over_ends_by_itself() {
 /// again: it still hears what happened, one state at a time.
 #[test]
 fn a_panel_that_asks_late_hears_every_state_in_order() {
-    let folder = tempfile::tempdir().unwrap();
-    let playing = Arc::new(AtomicBool::new(false));
-    let worker = AuditionWorker::spawn(plan(Some(sound_file(&folder, 480))), playing.clone()).unwrap();
-    acacia_benchmark_support::wait_until("the audition's thread did not end", None, || {
-        (Arc::strong_count(&playing) == 1).then_some(())
-    });
-
-    let heard: Vec<_> = std::iter::from_fn(|| worker.report()).collect();
+    let heard = heard_late(PreviewOutput::Manual);
 
     assert!(
         heard.ends_with(&[AuditionState::Playing, AuditionState::Ended]),
         "{heard:?}"
     );
+}
+
+#[test]
+fn an_audition_nobody_could_hear_ends_with_the_reason() {
+    let heard = heard_late(PreviewOutput::Unavailable);
+
+    let [
+        ..,
+        AuditionState::Silent(while_playing),
+        AuditionState::EndedUnheard(at_the_end),
+    ] = heard.as_slice()
+    else {
+        panic!("{heard:?}");
+    };
+    assert_eq!(while_playing, at_the_end);
+    let shown = AuditionState::EndedUnheard("no device".to_owned()).text();
+    assert_eq!(shown, "Ended. Nothing could be heard: no device");
 }
