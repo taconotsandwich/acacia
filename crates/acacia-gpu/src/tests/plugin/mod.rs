@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "compute")]
+use crate::readback::ReadbackRegistry;
 use crate::test_helpers::try_init_gpu;
 
 // The plugin opens its own backend instance in the two tests that build it
@@ -51,6 +53,7 @@ fn plugin_inserts_only_rendering_resources() {
     let _ = app.world.resource::<PipelineCache>();
     let _ = app.world.resource::<RuntimeTextureRegistry>();
     let _ = app.world.resource::<RenderTextureRegistry>();
+    let _ = app.world.resource::<crate::readback::TextureReadbackQueue>();
     #[cfg(feature = "compute")]
     {
         assert!(app.world.get_resource::<ComputeShaderRegistry>().is_none());
@@ -172,6 +175,108 @@ fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
     assert!(buffers.get(kept_buffer).is_some());
     assert!(buffers.get(dropped_buffer).is_none());
     assert!(buffers.dropped_handles().take().is_empty());
+}
+
+#[test]
+fn plugin_destroys_dropped_runtime_and_render_textures_once() {
+    use crate::TextureFormat;
+
+    let fixture = crate::test_helpers::backend::Fixture::new();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    let (kept_rt, dropped_rt) = {
+        let mut reg = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let limits = reg.limits().clone();
+        let kept = reg.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+        let dropped = reg.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+        reg.dropped_handles().push(dropped);
+        reg.dropped_handles().push(dropped);
+        (kept, dropped)
+    };
+    let (kept_target, dropped_target) = {
+        let mut reg = app.world.resource_mut::<RenderTextureRegistry>();
+        let kept = reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
+        let dropped = reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
+        reg.dropped_handles().push(dropped);
+        reg.dropped_handles().push(dropped);
+        (kept, dropped)
+    };
+
+    app.update();
+
+    let (reused_rt, reused_target) = {
+        let mut rt_reg = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let limits = rt_reg.limits().clone();
+        assert!(rt_reg.get(kept_rt).is_some());
+        assert!(rt_reg.get(dropped_rt).is_none());
+        assert!(rt_reg.dropped_handles().take().is_empty());
+        let reused_rt = rt_reg.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+        assert!(rt_reg.get(dropped_rt).is_none());
+        rt_reg.dropped_handles().push(dropped_rt);
+
+        let mut target_reg = app.world.resource_mut::<RenderTextureRegistry>();
+        assert!(target_reg.get(kept_target).is_some());
+        assert!(target_reg.get(dropped_target).is_none());
+        assert!(target_reg.dropped_handles().take().is_empty());
+        let reused_target = target_reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
+        assert!(target_reg.get(dropped_target).is_none());
+        target_reg.dropped_handles().push(dropped_target);
+        (reused_rt, reused_target)
+    };
+
+    app.update();
+
+    assert!(app.world.resource::<RuntimeTextureRegistry>().get(reused_rt).is_some());
+    assert!(
+        app.world
+            .resource::<RenderTextureRegistry>()
+            .get(reused_target)
+            .is_some()
+    );
+}
+
+#[test]
+fn empty_texture_readback_queue_leaves_change_stamps_alone() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+
+    use crate::TextureFormat;
+    use crate::readback::TextureReadbackQueue;
+
+    struct Written([bool; 2]);
+    impl Resource for Written {}
+
+    fn read_written(
+        queue: Res<'_, TextureReadbackQueue>,
+        render_textures: Res<'_, RenderTextureRegistry>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [queue.is_changed(), render_textures.is_changed()];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::new();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    let _handle = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(4, 4, TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    app.world.insert_resource(Written([false; 2]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true, true]);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false],
+        "empty queue must not mark TextureReadbackQueue or RenderTextureRegistry changed"
+    );
 }
 
 #[test]

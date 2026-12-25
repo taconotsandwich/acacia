@@ -1,6 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderFrame;
 use acacia_rhi::Handle as GpuHandle;
@@ -26,7 +26,7 @@ struct ActiveBake {
 pub(super) struct RuntimeState {
     probes: HashMap<Entity, RuntimeProbe>,
     bakes: HashMap<Entity, ActiveBake>,
-    target: Option<GpuHandle<RenderTexture>>,
+    target: Option<GpuHandle<RenderTextureEntry>>,
     filter: Option<Arc<IblFilter>>,
 }
 

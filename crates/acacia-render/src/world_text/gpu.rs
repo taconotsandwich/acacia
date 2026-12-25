@@ -438,7 +438,7 @@ fn world_text_target_formats(world: &World, ldr_format: TextureFormat) -> Vec<Te
         .get_resource::<CurrentRenderCamera>()
         .and_then(|camera| camera.target_texture)
         .and_then(|bits| {
-            let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> = acacia_rhi::Handle::from_bits(bits)?;
+            let handle: acacia_rhi::Handle<acacia_gpu::RenderTextureEntry> = acacia_rhi::Handle::from_bits(bits)?;
             world
                 .get_resource::<acacia_gpu::RenderTextureRegistry>()?
                 .get(handle)

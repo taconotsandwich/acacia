@@ -13,7 +13,7 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore,
+    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
@@ -203,7 +203,7 @@ fn renderer() -> AssetId {
 
 /// A split screen, its right half drawn with another renderer whose
 /// pipeline has the tally feature too, and a camera into a render texture.
-fn outputs(texture: Handle<RenderTexture>) -> Vec<RenderOutputDescriptor> {
+fn outputs(texture: Handle<RenderTextureEntry>) -> Vec<RenderOutputDescriptor> {
     let camera = |id: u32, viewport: CameraViewport| {
         RenderOutputDescriptor::new(Some(Entity::new(id, 1)), None)
             .with_viewport(viewport)
@@ -223,7 +223,7 @@ fn outputs(texture: Handle<RenderTexture>) -> Vec<RenderOutputDescriptor> {
 struct FrameApp {
     app: App,
     gpu: GpuDevice,
-    render_texture: Handle<RenderTexture>,
+    render_texture: Handle<RenderTextureEntry>,
 }
 
 impl FrameApp {

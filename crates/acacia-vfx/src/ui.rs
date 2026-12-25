@@ -1,7 +1,7 @@
 //! Mounted UI presentation of a VFX camera's render texture target.
 //!
 //! `<acacia-vfx camera="...">` binds a mounted UI element to the
-//! [`RenderTexture`](acacia_gpu::RenderTexture) target of the named camera via
+//! [`RenderTextureEntry`](acacia_gpu::RenderTextureEntry) target of the named camera via
 //! UI's [`UIDynamicImageSources`](acacia_ui_paint::UIDynamicImageSources) and
 //! [`UIElementImages`](acacia_ui_mount::UIElementImages) pipeline. CSS
 //! `object-fit` and `object-position` apply automatically like any dynamic image.

@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId, AssetRef, TextureKind};
 use acacia_ecs::{Active, Component, ComponentClone, Entity, IncludeInactive, Phase, Resource, World};
-use acacia_gpu::{RenderTexture, RenderTextureRegistry};
+use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
 use acacia_loader::{
     AssetError, AssetServer, Handle,
     loader::{AssetLoader, LoadContext},
@@ -169,7 +169,7 @@ pub fn with_render_texture_asset<C: RenderTextureCamera>(
 
 struct AssetTarget {
     asset: Handle<RenderTextureAsset>,
-    target: Option<acacia_rhi::Handle<RenderTexture>>,
+    target: Option<acacia_rhi::Handle<RenderTextureEntry>>,
 }
 
 #[derive(Default)]

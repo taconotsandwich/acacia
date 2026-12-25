@@ -10,7 +10,7 @@ use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Asset, AssetId, AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, RenderTexture, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat as GpuTextureFormat,
+    GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat as GpuTextureFormat,
     TextureStore,
 };
 use acacia_loader::{AssetError, AssetProvider, AssetServer, CatalogEntry, DevelopmentCatalog, GroupDescriptor};
@@ -165,7 +165,7 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
 
 /// Fill a 4x2 render texture with `top` over `bottom`, as a camera drawing
 /// into it would.
-fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top: [u8; 4], bottom: [u8; 4]) {
+fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTextureEntry>, top: [u8; 4], bottom: [u8; 4]) {
     let color = world
         .resource::<RenderTextureRegistry>()
         .get(target)
@@ -279,7 +279,7 @@ const GREEN: [u8; 4] = [0, 255, 0, 255];
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 
 /// The image of the render texture `target`.
-fn render_image(target: Handle<RenderTexture>) -> UIImage {
+fn render_image(target: Handle<RenderTextureEntry>) -> UIImage {
     UIImage::from(texture_ref_from_parts(TextureRefParts::Render(target.value())))
 }
 
@@ -289,7 +289,11 @@ fn asset_image(id: AssetId) -> UIImage {
 }
 
 /// Two 4x2 render textures of `formats` in `authored`, on `gpu`.
-fn two_targets(gpu: &GpuDevice, authored: &mut World, formats: [GpuTextureFormat; 2]) -> [Handle<RenderTexture>; 2] {
+fn two_targets(
+    gpu: &GpuDevice,
+    authored: &mut World,
+    formats: [GpuTextureFormat; 2],
+) -> [Handle<RenderTextureEntry>; 2] {
     let mut targets = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let made = formats.map(|format| {

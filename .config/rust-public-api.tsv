@@ -2369,7 +2369,7 @@ acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	scr
 acacia-compute	Acacia.Engine	data_enum	ComputeBufferError			script
 acacia-compute	Acacia.Engine	data_enum	ComputeShaderError			script
 acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_buffer	ctx|fallible	script
-acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
+acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	ctx|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	buffer_type	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	byte_length	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	count	self	script
@@ -3565,14 +3565,6 @@ acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	SquareOutline	unit	script
 acacia-gpu	Acacia.Engine	enum	ComputeBufferType			script
 acacia-gpu	Acacia.Engine	enum	TextureFilterMode			script
 acacia-gpu	Acacia.Engine	enum	TextureFormat			script
-acacia-gpu	Acacia.Engine	field	RenderTexture	format		script
-acacia-gpu	Acacia.Engine	field	RenderTexture	height		script
-acacia-gpu	Acacia.Engine	field	RenderTexture	width		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	filter_mode		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	format		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	height		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	width		script
-acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self	script
@@ -3581,8 +3573,6 @@ acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
 acacia-gpu	Acacia.Engine	struct	GpuReadbackRequest			script
-acacia-gpu	Acacia.Engine	struct	RenderTexture			script
-acacia-gpu	Acacia.Engine	struct	RuntimeTexture			script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Default	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	IndirectArguments	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Raw	unit	script
@@ -7606,6 +7596,71 @@ acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		s
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	top		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		script
+acacia-rendering-script	Acacia.Engine	data_enum	RenderTextureError			script
+acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
+acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script
+acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	height		script
+acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	width		script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_hdr	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_ldr	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	format	self	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	height	self	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	is_hdr	self	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	new	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RenderTexture	width	self	script
+acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	hdr	assoc	script
+acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	is_hdr	self	script
+acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	ldr	assoc	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	apply	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	get_pixel	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	get_pixels	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	height	self	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	new	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	set_filter_mode	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	set_pixel	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	set_pixels	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	set_wrap_mode	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	width	self	script
+acacia-rendering-script	Acacia.Engine	struct	RenderTexture			script
+acacia-rendering-script	Acacia.Engine	struct	RenderTextureDescriptor		pub_fields=width,height,format	script
+acacia-rendering-script	Acacia.Engine	struct	RuntimeTexture			script
+acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	InvalidSampleCount	data	script
+acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	MissingResource	data	script
+acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	SideOverLimit	data	script
+acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	UnsupportedFormat	data	script
+acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	ZeroSize	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	Allocation	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	DataLengthMismatch	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	InvalidHandle	unit	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	MissingResource	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	PixelOutOfBounds	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	SideOverLimit	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	SizeOverflow	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	UnsupportedFormat	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	ZeroSize	data	script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::InvalidSampleCount	sample_count		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	limit		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::UnsupportedFormat	format		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::ZeroSize	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::ZeroSize	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	bytes		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::DataLengthMismatch	expected		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::DataLengthMismatch	found		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::PixelOutOfBounds	x		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::PixelOutOfBounds	y		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SideOverLimit	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SideOverLimit	limit		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SideOverLimit	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SizeOverflow	format		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SizeOverflow	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::SizeOverflow	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::UnsupportedFormat	format		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::ZeroSize	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::ZeroSize	width		script
 acacia-script-rs	Acacia.Engine	attribute		data	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		inspector_attribute	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		options	proc_macro_attribute	script

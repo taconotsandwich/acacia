@@ -15,7 +15,7 @@ use acacia_gpu::api::{
     VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+    GpuDevice, RenderTextureEntry, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
@@ -263,7 +263,7 @@ fn camera_seen_from(
 struct TemporalApp {
     app: App,
     gpu: GpuDevice,
-    render_texture: Handle<RenderTexture>,
+    render_texture: Handle<RenderTextureEntry>,
 }
 
 impl TemporalApp {

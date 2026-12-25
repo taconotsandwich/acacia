@@ -71,6 +71,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-rendering-script = { path = "../acacia-rendering-script", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-text = { path = "../acacia-text", optional = true }
@@ -313,6 +314,7 @@ acacia-rendering = [
     "dep:acacia-gizmos",
     "dep:acacia-image",
     "dep:acacia-render",
+    "dep:acacia-rendering-script",
     "dep:acacia-text",
 ]
 acacia-rendering2d = [

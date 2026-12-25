@@ -16,8 +16,8 @@ use crate::handle::{
     GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
 };
 use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
-use crate::render_texture::{RenderTexture, RenderTextureRegistry};
-use crate::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
+use crate::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 use crate::{SamplerCache, TextureStore};
 
@@ -399,7 +399,7 @@ fn build_dispatch_plan(
                 name: layout.name.clone(),
             });
         };
-        let Some(handle) = Handle::<RuntimeTexture>::from_bits(*bits) else {
+        let Some(handle) = Handle::<RuntimeTextureEntry>::from_bits(*bits) else {
             return Err(ComputeDispatchError::InvalidTextureHandle {
                 name: layout.name.clone(),
             });
@@ -454,7 +454,7 @@ fn build_dispatch_plan(
 fn storage_texture_binding(
     entry: &ComputeShaderEntry,
     layout: &ComputeStorageTextureLayout,
-) -> Result<Handle<RenderTexture>, ComputeDispatchError> {
+) -> Result<Handle<RenderTextureEntry>, ComputeDispatchError> {
     let bits = entry.storage_texture_bindings.get(&layout.name).ok_or_else(|| {
         ComputeDispatchError::MissingStorageTextureBinding {
             name: layout.name.clone(),
@@ -469,7 +469,7 @@ fn storage_texture_binding(
 /// `layout`: single sample, and of the format the shader declares.
 fn check_storage_render_texture(
     layout: &ComputeStorageTextureLayout,
-    texture: &RenderTexture,
+    texture: &RenderTextureEntry,
 ) -> Result<(), ComputeDispatchError> {
     if RenderTextureState::of(texture).sample_count != 1 {
         return Err(ComputeDispatchError::MultisampledStorageTexture {
@@ -809,7 +809,7 @@ pub fn record_compute_dispatch_into_pass(
             .map(|(_, view)| *view)
             .or_else(|| {
                 let bits = entry.texture_bindings.get(&layout.name)?;
-                let handle = Handle::<RuntimeTexture>::from_bits(*bits)?;
+                let handle = Handle::<RuntimeTextureEntry>::from_bits(*bits)?;
                 let rt = runtime_textures?.get(handle)?;
                 let gpu_id = crate::engine::RuntimeTextureState::of(rt).gpu_texture?;
                 texture_store.view(gpu_id).ok()

@@ -78,6 +78,24 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot() {
     );
 }
 
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn rendering_scripts_reach_the_texture_registries_by_their_bare_type_names() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources
+            .resolve("RuntimeTextureRegistry")
+            .map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_gpu::RuntimeTextureRegistry>())
+    );
+    assert_eq!(
+        resources
+            .resolve("RenderTextureRegistry")
+            .map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_gpu::RenderTextureRegistry>())
+    );
+}
+
 /// Without the compute package a script reaches the graphics snapshot, never the
 /// device itself.
 #[cfg(all(feature = "acacia-rendering", not(feature = "acacia-compute")))]
@@ -108,6 +126,7 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
             TypeId::of::<acacia_gpu::ComputeBufferRegistry>(),
         ),
         ("ComputeDispatchQueue", TypeId::of::<acacia_gpu::ComputeDispatchQueue>()),
+        ("TextureReadbackQueue", TypeId::of::<acacia_gpu::TextureReadbackQueue>()),
         ("GpuDevice", TypeId::of::<acacia_gpu::GpuDevice>()),
         ("BufferStore", TypeId::of::<acacia_gpu::BufferStore>()),
         ("ShaderModuleStore", TypeId::of::<acacia_gpu::ShaderModuleStore>()),

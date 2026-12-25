@@ -1,0 +1,7 @@
+//! Script-facing API re-exports.
+
+pub use crate::RenderTexture;
+pub use crate::RenderTextureDescriptor;
+pub use crate::RenderTextureError;
+pub use crate::RuntimeTexture;
+pub use crate::RuntimeTextureError;

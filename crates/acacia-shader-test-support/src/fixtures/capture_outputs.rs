@@ -1,12 +1,16 @@
 use acacia_ecs::World;
 use acacia_gpu::api::TexelCopyTextureInfo;
-use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, TextureStore};
 use acacia_rhi::{BufferDataLayout, Extent3d, Handle, Origin3d, TextureAspect};
 
 const CAPTURE_WIDTH: u32 = 32;
 const CAPTURE_HEIGHT: u32 = 24;
 
-pub(crate) fn initialize_capture(world: &mut World, gpu: &GpuDevice, handle: Handle<RenderTexture>) -> GpuTextureId {
+pub(crate) fn initialize_capture(
+    world: &mut World,
+    gpu: &GpuDevice,
+    handle: Handle<RenderTextureEntry>,
+) -> GpuTextureId {
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut targets = world.remove_resource::<RenderTextureRegistry>().unwrap();
     let target = targets.ensure_gpu_target(handle, gpu, &mut textures).unwrap();

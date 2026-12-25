@@ -147,7 +147,7 @@ fn resolve_pending_imports(
         let mut resolved = Vec::with_capacity(pending_textures.len());
         let mut error = None;
         for (index, handle_bits) in pending_textures {
-            let Some(handle) = acacia_rhi::Handle::<RenderTexture>::from_bits(handle_bits) else {
+            let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(handle_bits) else {
                 error = Some(crate::RenderGraphError::InvalidHandle);
                 break;
             };

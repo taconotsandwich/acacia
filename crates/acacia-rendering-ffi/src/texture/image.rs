@@ -7,7 +7,7 @@ use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_gpu::TextureFormat;
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -76,7 +76,11 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
 
 /// A runtime texture holding `image`'s pixels, uploaded when the world has a
 /// GPU. Nothing is left behind when it fails.
-fn create(world: &mut World, image: &Texture, format: TextureFormat) -> Result<Handle<RuntimeTexture>, StatusCode> {
+fn create(
+    world: &mut World,
+    image: &Texture,
+    format: TextureFormat,
+) -> Result<Handle<RuntimeTextureEntry>, StatusCode> {
     let limits = super::texture_limits(world);
     let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
     let handle = reg

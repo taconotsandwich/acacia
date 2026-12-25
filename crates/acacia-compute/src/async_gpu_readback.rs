@@ -1,5 +1,6 @@
-use acacia_gpu::engine::request_render_texture_readback;
-use acacia_gpu::{BufferStore, ComputeBufferRegistry, GpuDevice, GpuReadbackRequest, RenderTexture};
+use acacia_gpu::{BufferStore, ComputeBufferRegistry, GpuDevice, GpuReadbackRequest, TextureReadbackQueue};
+use acacia_rendering_script::RenderTexture;
+use acacia_rendering_script::engine::render_texture_handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -11,10 +12,11 @@ use crate::{ComputeBuffer, ComputeBufferError};
 /// A request copies the data on the GPU and maps it on a worker thread, so
 /// no call waits for the GPU. A script keeps the [`GpuReadbackRequest`] and
 /// polls [`GpuReadbackRequest::done`] on later frames, or waits for it with a
-/// `BehaviorStep::until` step, then reads the bytes.
+/// `BehaviorStep::until`, then reads the bytes.
 ///
 /// A declared-access script declares `call_write(AsyncGpuReadback)` to
-/// request a buffer readback: [`CallAccess`] says what it reaches.
+/// request a buffer or render texture readback: [`CallAccess`] says what it
+/// reaches.
 pub struct AsyncGpuReadback;
 
 impl CallAccess for AsyncGpuReadback {
@@ -23,6 +25,7 @@ impl CallAccess for AsyncGpuReadback {
         layout_claim::<GpuDevice>("GpuDevice", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<ComputeBufferRegistry>("ComputeBufferRegistry", CLAIM_AXIS_RESOURCE_WRITE),
         layout_claim::<BufferStore>("BufferStore", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<TextureReadbackQueue>("TextureReadbackQueue", CLAIM_AXIS_RESOURCE_WRITE),
     ];
 }
 
@@ -50,11 +53,25 @@ impl AsyncGpuReadback {
             .ok_or(ComputeBufferError::GpuBufferUnavailable)
     }
 
-    /// Request a readback of `source`'s color texture. `None` when `source`
-    /// has no GPU backing texture, has zero dimensions, uses MSAA, or cannot
-    /// submit the copy.
-    pub fn request_texture(source: &RenderTexture) -> Option<GpuReadbackRequest> {
-        request_render_texture_readback(source)
+    /// Queue a readback of `source`'s color texture for the host to submit in
+    /// `Phase::PostRender`. No GPU call runs inside this method.
+    ///
+    /// Because the copy is submitted after this frame's rendering, the request
+    /// holds the picture of the frame in which it was asked for. C#
+    /// `AsyncGpuReadback.Request(RenderTexture)` submits immediately, so there
+    /// it holds the last finished picture.
+    ///
+    /// A render texture that nothing has drawn to yet gets its GPU target
+    /// allocated when the host submits the copy, matching C#. A dead handle
+    /// fails the request.
+    pub fn request_texture(
+        ctx: &mut ScriptCtx<'_>,
+        source: &RenderTexture,
+    ) -> Result<GpuReadbackRequest, ComputeBufferError> {
+        let mut queue = ctx
+            .resource_mut::<TextureReadbackQueue>()
+            .ok_or(ComputeBufferError::MissingResource("TextureReadbackQueue"))?;
+        Ok(queue.enqueue(render_texture_handle(source)))
     }
 }
 

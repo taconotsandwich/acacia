@@ -25,7 +25,7 @@ impl CameraView2D {
                 let target = if camera.target_texture() == 0 {
                     screen.copied()
                 } else {
-                    acacia_rhi::Handle::<acacia_gpu::RenderTexture>::from_bits(camera.target_texture())
+                    acacia_rhi::Handle::<acacia_gpu::RenderTextureEntry>::from_bits(camera.target_texture())
                         .and_then(|handle| targets.and_then(|targets| targets.get(handle)))
                         .map(|target| ScreenSize::new(target.width, target.height))
                 };

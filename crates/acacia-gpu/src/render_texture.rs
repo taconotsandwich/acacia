@@ -6,14 +6,15 @@ use acacia_rhi::{
 };
 
 use crate::device::GpuDevice;
+use crate::dropped_handles::DroppedHandles;
 use crate::engine::{RenderTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
-/// A render target texture for offscreen rendering.
-pub struct RenderTexture {
+/// A render target texture entry for offscreen rendering.
+pub struct RenderTextureEntry {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -30,49 +31,120 @@ pub struct RenderTextureTarget {
     pub sample_count: u32,
 }
 
+/// Why [`RenderTextureRegistry::create_checked`] made no texture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RenderTextureError {
+    #[error("a render texture needs a non-zero width and height, not {width}x{height}")]
+    ZeroSize { width: u32, height: u32 },
+    #[error("{format:?} is not a render texture format")]
+    UnsupportedFormat { format: TextureFormat },
+    #[error(
+        "a {width}x{height} render texture is larger than this device's textures, at most {limit} texels on a side"
+    )]
+    SideOverLimit { width: u32, height: u32, limit: u32 },
+    #[error("{sample_count} is not a supported sample count (expected 1, 2, 4 or 8)")]
+    InvalidSampleCount { sample_count: u32 },
+}
+
 /// Registry for render textures, backed by a generational slot map.
 pub struct RenderTextureRegistry {
-    targets: SlotMap<RenderTexture>,
+    targets: SlotMap<RenderTextureEntry>,
+    dropped: DroppedHandles<RenderTextureEntry>,
+    limits: GraphicsLimits,
 }
 
 impl Resource for RenderTextureRegistry {}
 
 impl RenderTextureRegistry {
     pub fn new() -> Self {
+        Self::with_limits(GraphicsLimits::default())
+    }
+
+    /// Create a registry whose default creation checks use `limits`.
+    pub fn with_limits(limits: GraphicsLimits) -> Self {
         Self {
             targets: SlotMap::new("render_texture"),
+            dropped: DroppedHandles::new(),
+            limits,
         }
+    }
+
+    /// The device limits used when creating textures without passing explicit limits.
+    pub fn limits(&self) -> &GraphicsLimits {
+        &self.limits
+    }
+
+    /// The list an owner that cannot reach the registry pushes its handle onto
+    /// as it drops; `GpuPlugin` destroys those entries in `PostRender`.
+    pub fn dropped_handles(&self) -> DroppedHandles<RenderTextureEntry> {
+        self.dropped.clone()
     }
 
     /// Create a new render texture. Returns `None` if width or height is zero,
     /// a side is past [`GraphicsLimits::default`], which every device holds,
     /// or the format is not supported for render textures.
-    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTexture>> {
-        self.insert(
+    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTextureEntry>> {
+        self.insert_checked(
             width,
             height,
             format,
+            1,
             GraphicsLimits::default().max_texture_dimension_2d,
+        )
+        .ok()
+    }
+
+    /// Create a render texture, validating size, format, `sample_count` and
+    /// this registry's limits before inserting an entry.
+    pub fn create_checked(
+        &mut self,
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+        sample_count: u32,
+    ) -> Result<Handle<RenderTextureEntry>, RenderTextureError> {
+        self.insert_checked(
+            width,
+            height,
+            format,
+            sample_count,
+            self.limits.max_texture_dimension_2d,
         )
     }
 
     /// Create a render texture whose sides are at most `limit` texels.
-    fn insert(&mut self, width: u32, height: u32, format: TextureFormat, limit: u32) -> Option<Handle<RenderTexture>> {
-        if width == 0 || height == 0 || width > limit || height > limit || !format.supports_render_texture() {
-            return None;
+    fn insert_checked(
+        &mut self,
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+        sample_count: u32,
+        limit: u32,
+    ) -> Result<Handle<RenderTextureEntry>, RenderTextureError> {
+        if width == 0 || height == 0 {
+            return Err(RenderTextureError::ZeroSize { width, height });
         }
-        let rt = RenderTexture {
+        if !format.supports_render_texture() {
+            return Err(RenderTextureError::UnsupportedFormat { format });
+        }
+        if width > limit || height > limit {
+            return Err(RenderTextureError::SideOverLimit { width, height, limit });
+        }
+        if !matches!(sample_count, 1 | 2 | 4 | 8) {
+            return Err(RenderTextureError::InvalidSampleCount { sample_count });
+        }
+        let rt = RenderTextureEntry {
             width,
             height,
             format,
             state: RenderTextureState {
-                sample_count: 1,
+                sample_count,
                 color_texture: None,
                 depth_texture: None,
                 gpu_backing: None,
             },
         };
-        Some(self.targets.insert(rt))
+        Ok(self.targets.insert(rt))
     }
 
     /// Create a render texture and allocate its GPU color target immediately.
@@ -85,8 +157,10 @@ impl RenderTextureRegistry {
         format: TextureFormat,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<Handle<RenderTexture>> {
-        let handle = self.insert(width, height, format, gpu.limits().max_texture_dimension_2d)?;
+    ) -> Option<Handle<RenderTextureEntry>> {
+        let handle = self
+            .insert_checked(width, height, format, 1, gpu.limits().max_texture_dimension_2d)
+            .ok()?;
         if self.ensure_gpu_target(handle, gpu, textures).is_none() {
             let _ = self.targets.remove(handle);
             return None;
@@ -98,7 +172,7 @@ impl RenderTextureRegistry {
     ///
     /// Returns `false` for GPU-backed render textures. Use
     /// [`Self::destroy_with_gpu_textures`] when a `TextureStore` is available.
-    pub fn destroy(&mut self, handle: Handle<RenderTexture>) -> bool {
+    pub fn destroy(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
         let Ok(rt) = self.targets.get(handle) else {
             return false;
         };
@@ -109,7 +183,11 @@ impl RenderTextureRegistry {
     }
 
     /// Destroy a render texture and its GPU backing textures, if any.
-    pub fn destroy_with_gpu_textures(&mut self, handle: Handle<RenderTexture>, textures: &mut TextureStore) -> bool {
+    pub fn destroy_with_gpu_textures(
+        &mut self,
+        handle: Handle<RenderTextureEntry>,
+        textures: &mut TextureStore,
+    ) -> bool {
         let Ok(rt) = self.targets.remove(handle) else {
             return false;
         };
@@ -127,7 +205,7 @@ impl RenderTextureRegistry {
     /// it refuses.
     pub fn ensure_gpu_target(
         &mut self,
-        handle: Handle<RenderTexture>,
+        handle: Handle<RenderTextureEntry>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
     ) -> Option<RenderTextureTarget> {
@@ -183,13 +261,13 @@ impl RenderTextureRegistry {
     }
 
     /// Get an immutable reference to a render texture.
-    pub fn get(&self, handle: Handle<RenderTexture>) -> Option<&RenderTexture> {
+    pub fn get(&self, handle: Handle<RenderTextureEntry>) -> Option<&RenderTextureEntry> {
         self.targets.get(handle).ok()
     }
 
     /// Get a mutable reference to a render texture.
     #[allow(dead_code)]
-    pub fn get_mut(&mut self, handle: Handle<RenderTexture>) -> Option<&mut RenderTexture> {
+    pub fn get_mut(&mut self, handle: Handle<RenderTextureEntry>) -> Option<&mut RenderTextureEntry> {
         self.targets.get_mut(handle).ok()
     }
 }

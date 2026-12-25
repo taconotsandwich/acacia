@@ -29,7 +29,7 @@ use acacia_core::{AssetId, AssetRef, AssetState, Entity, TextureColorSpace, Text
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture as GpuTexture};
 use acacia_gpu::{
-    GpuDevice, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureRegistry, TextureConsumer,
+    GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry, TextureConsumer,
     TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
 };
 use acacia_image::Texture;
@@ -480,12 +480,12 @@ fn is_live(image: UIImage, targets: Option<&RenderTextureRegistry>, textures: Op
     match texture_ref_parts(texture) {
         TextureRefParts::Runtime(bits) => textures.is_some_and(|textures| {
             textures
-                .get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                .get(Handle::<RuntimeTextureEntry>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 .is_some()
         }),
         TextureRefParts::Render(bits) => targets.is_some_and(|targets| {
             targets
-                .get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                .get(Handle::<RenderTextureEntry>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 .is_some()
         }),
         _ => true,

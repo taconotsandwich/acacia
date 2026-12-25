@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
+use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
 use acacia_rhi::{GraphicsLimits, Handle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
             let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
             let world = &mut *gpu_resources.world;
             let mut reg = world.resource_mut::<RenderTextureRegistry>();
-            let h: Handle<RenderTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             let destroyed = if let Some(texture_store) = gpu_resources.textures.as_mut() {
                 reg.destroy_with_gpu_textures(h, texture_store)
             } else {
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>
         }
         match with_world(|world| {
             let reg = world.resource::<RenderTextureRegistry>();
-            let h: Handle<RenderTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get(h) {
                 Some(rt) => {
                     out.write(rt.width);
@@ -137,7 +137,7 @@ pub extern "C" fn acacia_render_texture_get_height(handle: u64, out: Out<'_, u32
         }
         match with_world(|world| {
             let reg = world.resource::<RenderTextureRegistry>();
-            let h: Handle<RenderTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get(h) {
                 Some(rt) => {
                     out.write(rt.height);

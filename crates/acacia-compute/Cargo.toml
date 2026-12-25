@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
+acacia-rendering-script = { path = "../acacia-rendering-script" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 acacia-shader = { path = "../acacia-shader", default-features = false, features = ["compute"] }
 glam.workspace = true

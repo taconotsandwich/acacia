@@ -9,7 +9,7 @@ use acacia_app::RenderLayerMask;
 use acacia_core::{Entity, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
-use acacia_gpu::{RenderTexture, RenderTextureRegistry};
+use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
 use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
 use acacia_rhi::Handle;
@@ -371,7 +371,7 @@ pub(crate) fn target_size(
     if camera.target_texture == 0 {
         return screen;
     }
-    let handle: Handle<RenderTexture> = Handle::from_bits(camera.target_texture).unwrap_or(Handle::PLACEHOLDER);
+    let handle: Handle<RenderTextureEntry> = Handle::from_bits(camera.target_texture).unwrap_or(Handle::PLACEHOLDER);
     targets
         .and_then(|targets| targets.get(handle))
         .map_or(screen, |target| ScreenSize::new(target.width, target.height))

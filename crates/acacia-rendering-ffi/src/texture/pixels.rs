@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_runtime_texture_set_pixel(
         }
         match with_world_mut(|world| {
             let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
-            let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RuntimeTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.set_pixel(h, x as u32, y as u32, r, g, b, a) {
                 StatusCode::Ok
             } else {
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_runtime_texture_get_pixel(
 
         match with_world(|world| {
             let reg = world.resource::<RuntimeTextureRegistry>();
-            let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RuntimeTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_pixel(h, x as u32, y as u32) {
                 Some(px) => {
                     out_r.write(px[0]);
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_set_pixels(handle: u64, data: *c
 
         match with_world_mut(|world| {
             let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
-            let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RuntimeTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.set_pixels(h, data) {
                 StatusCode::Ok
             } else {
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_get_pixels(handle: u64, out_data
 
         match with_world(|world| {
             let reg = world.resource::<RuntimeTextureRegistry>();
-            let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<RuntimeTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_pixels(h) {
                 Some(pixels) => {
                     // A short buffer receives the leading bytes; the status stays Ok.

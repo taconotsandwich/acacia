@@ -190,14 +190,14 @@ fn a_shape_is_named_by_its_number_for_the_managed_tests() {
 mod window {
     use super::*;
     use acacia_gpu::TextureFormat;
-    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+    use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
     use acacia_rhi::Handle;
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
 
     /// A world whose window draws pictures, holding one texture of the
     /// given size and format with every byte numbered.
-    fn world_with_texture(width: u32, height: u32, format: TextureFormat) -> (World, Handle<RuntimeTexture>) {
+    fn world_with_texture(width: u32, height: u32, format: TextureFormat) -> (World, Handle<RuntimeTextureEntry>) {
         let mut world = World::new();
         world.insert_resource(PointerCapabilities {
             custom_images: true,

@@ -204,7 +204,7 @@ pub mod post {
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
     pub use acacia_core::script::{TextureKind, TextureRef, TextureWrapMode};
-    pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
+    pub use acacia_gpu::script::{TextureFilterMode, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
@@ -216,6 +216,9 @@ pub mod rendering {
         RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock,
         RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings,
         TextRenderer,
+    };
+    pub use acacia_rendering_script::script::{
+        RenderTexture, RenderTextureDescriptor, RenderTextureError, RuntimeTexture, RuntimeTextureError,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }

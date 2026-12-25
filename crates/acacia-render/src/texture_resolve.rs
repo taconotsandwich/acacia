@@ -7,7 +7,8 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{Asset, AssetId, AssetState, TextureColorSpace, TextureRef};
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureRegistry, TextureStore,
+    GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
+    TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle as AssetHandle};
@@ -142,7 +143,7 @@ fn render_asset_target(world: &mut World, id: AssetId) -> Result<u64, TextureRes
 }
 
 fn runtime_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<GpuTextureId, TextureResolveError> {
-    let handle = Handle::<RuntimeTexture>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
+    let handle = Handle::<RuntimeTextureEntry>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
     with_gpu(world, |world, gpu, textures| {
         let mut registry = world
             .get_resource_mut::<RuntimeTextureRegistry>()
@@ -157,7 +158,7 @@ fn runtime_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<
 }
 
 fn render_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<GpuTextureId, TextureResolveError> {
-    let handle = Handle::<RenderTexture>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
+    let handle = Handle::<RenderTextureEntry>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
     with_gpu(world, |world, gpu, textures| {
         let mut registry = world
             .get_resource_mut::<RenderTextureRegistry>()

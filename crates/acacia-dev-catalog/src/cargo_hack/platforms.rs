@@ -251,6 +251,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-render"
         | "acacia-render-integration"
         | "acacia-rendering-ffi"
+        | "acacia-rendering-script"
         | "acacia-render2d"
         | "acacia-rendering2d-ffi"
         | "acacia-light2d-ffi"

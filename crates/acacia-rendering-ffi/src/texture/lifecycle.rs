@@ -1,7 +1,7 @@
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_runtime_texture_apply(handle: u64, _update_mipmaps: u8)
 
 /// Destroy `handle` and the GPU texture backing it, if any. False when no
 /// texture lives under the handle.
-pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool {
+pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTextureEntry>) -> bool {
     let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
     let world = &mut *gpu_resources.world;
     let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
@@ -102,7 +102,7 @@ pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool
 /// Upload `handle`'s pixels to its GPU texture, creating that texture first,
 /// when the world has a GPU; without one, mark the pixels for the upload that
 /// follows once it does.
-pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> StatusCode {
+pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTextureEntry>) -> StatusCode {
     let mut gpu_resources =
         RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
     let world = &mut *gpu_resources.world;

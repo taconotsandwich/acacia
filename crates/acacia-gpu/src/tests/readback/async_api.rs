@@ -6,8 +6,10 @@ fn request(status: ReadbackStatus, data: Option<Vec<u8>>) -> GpuReadbackRequest 
     entry.status = status;
     entry.data = data;
     GpuReadbackRequest {
-        gpu: Fixture::new().gpu,
-        entry: Mutex::new(entry),
+        shared: Arc::new(Mutex::new(SharedReadback {
+            gpu: Some(Fixture::new().gpu),
+            entry,
+        })),
     }
 }
 
