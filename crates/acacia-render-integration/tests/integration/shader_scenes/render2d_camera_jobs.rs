@@ -19,6 +19,7 @@ use super::render2d_frame::tilemap_app;
 
 #[cfg(all(feature = "acacia-lighting2d", feature = "acacia-post"))]
 mod lighting;
+pub(super) mod output_stage;
 #[cfg(feature = "acacia-post")]
 mod post_chain;
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]

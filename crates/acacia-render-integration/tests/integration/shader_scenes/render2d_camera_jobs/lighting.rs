@@ -7,7 +7,7 @@ use acacia_core::{Color, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
-use acacia_render::{AcaciaRenderer, CameraClearMode};
+use acacia_render::{AcaciaRenderer, CameraClearMode, Graphics};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
@@ -16,6 +16,7 @@ use glam::Vec2;
 use acacia_shader_test_support::{SIZE, loaded, texture};
 
 use super::super::render2d_frame::{RENDER2D_REGISTRIES, add_render2d_plugins, atlas, render2d_resources, spawn_tile};
+use super::output_stage::shown;
 use super::post_chain::{linear_to_srgb, srgb_to_linear};
 use super::{assert_pixels, camera, camera_app_from, render, spawn_camera};
 
@@ -65,12 +66,15 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
 }
 
 /// A 2D app with 2D lighting, nothing to draw and no camera, rendering into a
-/// 64x64 window of `format`.
+/// 64x64 window of `format`, with the shaders of the output stage.
 fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
-        .chain([("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS)])
+        .chain([
+            ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ])
         .collect();
     let mut app = render2d_resources(gpu, &registries, AcaciaRenderer::new());
     // The lighting plugin creates its light buffer in these stores, and goes
@@ -110,6 +114,27 @@ fn a_lit_sprite_with_no_light_keeps_its_colour_in_every_window() {
         let pixels = render(&mut app, &gpu, output);
 
         assert_middle(&pixels, format, lit_grey(1.0));
+    }
+}
+
+#[test]
+fn a_lit_sprite_is_shown_once_at_the_brightness_in_every_window() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for format in WINDOW_FORMATS {
+        let (mut app, output) = lit_app(&gpu, format);
+        let pixels = render(&mut app, &gpu, output);
+        assert_middle(&pixels, format, lit_grey(1.0));
+        let middle = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
+        let drawn: [u8; 4] = pixels[middle..middle + 4].try_into().unwrap();
+
+        let mut graphics = Graphics::default();
+        graphics.set_brightness(2.0).expect("a brightness above zero");
+        app.world.insert_resource(graphics);
+        let pixels = render(&mut app, &gpu, output);
+
+        assert_middle(&pixels, format, shown(drawn, None, 2.0));
     }
 }
 
