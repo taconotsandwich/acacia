@@ -408,6 +408,10 @@ fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() 
     );
 
     let second = gizmos.draw(&snapshot);
-    assert!(second.errors.is_empty(), "errors must be reported once: {:?}", second.errors);
+    assert!(
+        second.errors.is_empty(),
+        "errors must be reported once: {:?}",
+        second.errors
+    );
     assert_eq!(second.shapes.len(), 1, "valid line should keep passing");
 }

@@ -130,7 +130,9 @@ impl WorldViewProjection for ViewportRenderer {
         self.viewport_authoring_frame_rect()
     }
     fn screen_point(&self, world: Vec3) -> Option<[f32; 2]> {
-        self.gizmo_camera_view().world_to_screen(world).map(|point| point.to_array())
+        self.gizmo_camera_view()
+            .world_to_screen(world)
+            .map(|point| point.to_array())
     }
 }
 

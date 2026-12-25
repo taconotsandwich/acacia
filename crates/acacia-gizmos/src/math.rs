@@ -117,7 +117,14 @@ pub fn gizmo_hit_test(
                 let s1 = camera.world_to_screen(p1);
 
                 if let (Some(a), Some(b)) = (s0, s1) {
-                    let dist = point_to_segment_dist(click_x, click_y, f64::from(a.x), f64::from(a.y), f64::from(b.x), f64::from(b.y));
+                    let dist = point_to_segment_dist(
+                        click_x,
+                        click_y,
+                        f64::from(a.x),
+                        f64::from(a.y),
+                        f64::from(b.x),
+                        f64::from(b.y),
+                    );
                     if dist < best_dist {
                         best_dist = dist;
                         best_axis = *axis;
@@ -135,7 +142,14 @@ pub fn gizmo_hit_test(
         let screen_end = camera.world_to_screen(tip);
 
         if let (Some(s), Some(e)) = (screen_start, screen_end) {
-            let dist = point_to_segment_dist(click_x, click_y, f64::from(s.x), f64::from(s.y), f64::from(e.x), f64::from(e.y));
+            let dist = point_to_segment_dist(
+                click_x,
+                click_y,
+                f64::from(s.x),
+                f64::from(s.y),
+                f64::from(e.x),
+                f64::from(e.y),
+            );
             if dist < best_dist {
                 best_dist = dist;
                 best_axis = *axis;

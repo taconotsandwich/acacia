@@ -12,9 +12,7 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use super::ViewportRenderer;
-use acacia_editor_host::viewport_contract::{
-    ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
-};
+use acacia_editor_host::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
 use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewError};

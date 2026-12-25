@@ -35,7 +35,9 @@ fn tool_modifiers_pack_bits_in_interop_order() {
 fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
     let valid_mesh = ToolShape::Mesh {
         mesh: "00000000-0000-0000-0000-000000000007".into(),
-        world: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        world: [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ],
         tint: [1.0; 4],
     };
     assert_eq!(valid_mesh.validate(), Ok(()));
@@ -161,9 +163,7 @@ fn gizmo_shape_validation_checks_vectors_sizes_marker_shapes_and_unknown_fields(
         })
     );
     assert!(
-        serde_json::from_str::<GizmoShape>(
-            r#"{"kind":"point","position":[0,0,0],"color":[1,1,1,1],"extra":true}"#
-        )
-        .is_err()
+        serde_json::from_str::<GizmoShape>(r#"{"kind":"point","position":[0,0,0],"color":[1,1,1,1],"extra":true}"#)
+            .is_err()
     );
 }

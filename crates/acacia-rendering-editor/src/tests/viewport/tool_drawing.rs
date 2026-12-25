@@ -68,7 +68,11 @@ fn screen_disc_paints_all_quadrants_and_rows() {
     install_test_view_3d(&mut renderer, None, 0);
     renderer.resize_display(64, 64, 2.0);
     let [cx, cy] = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
-    let centre = renderer.gizmo_camera_view().world_to_screen(Vec3::ZERO).unwrap().to_array();
+    let centre = renderer
+        .gizmo_camera_view()
+        .world_to_screen(Vec3::ZERO)
+        .unwrap()
+        .to_array();
 
     renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
         at: [0.0, 0.0, 0.0],
@@ -204,6 +208,7 @@ fn viewport_without_view_3d_projects_with_editor_camera_and_rejects_behind_near_
     );
 }
 
+#[cfg(test)]
 fn collect_gizmo_batch(renderer: &mut ViewportRenderer) -> acacia_gizmos::GizmoPrimitiveBatch {
     let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
     let config = acacia_gizmos::GizmoConfigStore::default();
@@ -213,7 +218,11 @@ fn collect_gizmo_batch(renderer: &mut ViewportRenderer) -> acacia_gizmos::GizmoP
     batch
 }
 
-fn replay_one_gizmo_shape(scale_factor: f64, shape: acacia_editor_protocol::viewport::GizmoShape) -> acacia_gizmos::GizmoPrimitiveBatch {
+#[cfg(test)]
+fn replay_one_gizmo_shape(
+    scale_factor: f64,
+    shape: acacia_editor_protocol::viewport::GizmoShape,
+) -> acacia_gizmos::GizmoPrimitiveBatch {
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
     renderer.app.add_plugin(acacia_gizmos::GizmosPlugin);
     renderer.resize_display(64, 64, scale_factor);
@@ -310,7 +319,10 @@ fn extension_gizmos_queue_depth_tested_solids_markers_and_shapes_with_acacia_giz
             color: red,
         },
     );
-    assert!(!solid_sphere.triangles.is_empty(), "Sphere must be filled with triangles");
+    assert!(
+        !solid_sphere.triangles.is_empty(),
+        "Sphere must be filled with triangles"
+    );
     assert!(solid_sphere.segments.is_empty());
     assert_eq!(unpack_depth_mode_tag(solid_sphere.triangles[0].style_flags), 0);
 

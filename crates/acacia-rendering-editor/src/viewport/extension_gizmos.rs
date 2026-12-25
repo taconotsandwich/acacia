@@ -122,12 +122,7 @@ impl ViewportRenderer {
                     head_size,
                     color,
                 } => {
-                    scoped.arrow(
-                        Vec3::from_array(from),
-                        Vec3::from_array(to),
-                        head_size,
-                        color_of(color),
-                    );
+                    scoped.arrow(Vec3::from_array(from), Vec3::from_array(to), head_size, color_of(color));
                 }
                 &GizmoShape::Arc {
                     center,

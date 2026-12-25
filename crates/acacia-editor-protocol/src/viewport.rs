@@ -110,15 +110,7 @@ pub struct ToolView {
 }
 
 /// Marker shape names accepted by [`GizmoShape::Marker`].
-pub const GIZMO_MARKER_SHAPES: [&str; 7] = [
-    "dot",
-    "circle",
-    "ring",
-    "diamond",
-    "cross",
-    "square",
-    "squareOutline",
-];
+pub const GIZMO_MARKER_SHAPES: [&str; 7] = ["dot", "circle", "ring", "diamond", "cross", "square", "squareOutline"];
 
 /// Why a [`ToolShape`] or [`GizmoShape`] was rejected by host validation.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -411,9 +403,7 @@ impl ToolShape {
     /// and nil or malformed mesh asset identifiers.
     pub fn validate(&self) -> Result<(), ShapeValidationError> {
         match self {
-            Self::Line {
-                from, to, color, ..
-            } => {
+            Self::Line { from, to, color, .. } => {
                 check_finite("line", "from", from)?;
                 check_finite("line", "to", to)?;
                 check_finite("line", "color", color)
