@@ -5,9 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::engine;
 use crate::error::Light3DError;
 
-/// The most probes along one axis of a probe volume.
-pub const MAX_PROBES_PER_AXIS: u32 = 64;
-
 /// How a probe volume gets its lighting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProbeVolumeMode {
@@ -50,54 +47,19 @@ impl Default for ProbeVolume {
 }
 
 impl ProbeVolume {
+    /// The most probes along one axis of a probe volume.
+    pub const MAX_PROBES_PER_AXIS: u32 = 64;
+
     pub fn mode(&self) -> ProbeVolumeMode {
         self.mode
-    }
-
-    pub fn set_mode(&mut self, mode: ProbeVolumeMode) {
-        self.mode = mode;
-    }
-
-    #[must_use]
-    pub fn with_mode(mut self, mode: ProbeVolumeMode) -> Self {
-        self.mode = mode;
-        self
     }
 
     pub fn size(&self) -> Vec3 {
         self.size
     }
 
-    /// Set the size in metres. Refuses a side that is not a finite value
-    /// above 0.
-    pub fn set_size(&mut self, size: Vec3) -> Result<(), Light3DError> {
-        let size = engine::check_set_probe_volume_size(self, size)?;
-        engine::apply_set_probe_volume_size(self, size);
-        Ok(())
-    }
-
-    /// This volume with the given size.
-    pub fn with_size(mut self, size: Vec3) -> Result<Self, Light3DError> {
-        self.set_size(size)?;
-        Ok(self)
-    }
-
     pub fn spacing(&self) -> f32 {
         self.spacing
-    }
-
-    /// Set the probe spacing in metres. Refuses anything but a
-    /// finite value above 0.
-    pub fn set_spacing(&mut self, spacing: f32) -> Result<(), Light3DError> {
-        let spacing = engine::check_set_probe_volume_spacing(self, spacing)?;
-        engine::apply_set_probe_volume_spacing(self, spacing);
-        Ok(())
-    }
-
-    /// This volume with the given probe spacing.
-    pub fn with_spacing(mut self, spacing: f32) -> Result<Self, Light3DError> {
-        self.set_spacing(spacing)?;
-        Ok(self)
     }
 
     pub fn blend_distance(&self) -> f32 {
@@ -141,12 +103,14 @@ impl ProbeVolume {
     }
 
     /// The probes along each axis: one on each face of the box and the
-    /// spacing rounded to fit, between 2 and [`MAX_PROBES_PER_AXIS`].
+    /// spacing rounded to fit, between 2 and [`Self::MAX_PROBES_PER_AXIS`].
     pub fn probe_counts(&self) -> [u32; 3] {
         // `as` saturates, and maps NaN to zero.
-        (self.size / self.spacing)
-            .to_array()
-            .map(|cells| (cells.round() as u32).saturating_add(1).clamp(2, MAX_PROBES_PER_AXIS))
+        (self.size / self.spacing).to_array().map(|cells| {
+            (cells.round() as u32)
+                .saturating_add(1)
+                .clamp(2, Self::MAX_PROBES_PER_AXIS)
+        })
     }
 
     /// The position of every probe in the volume's frame, x fastest, then

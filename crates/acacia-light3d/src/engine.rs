@@ -16,7 +16,7 @@ use crate::bake_profile::LightingBakeProfile;
 use crate::components::{DirectionalLight3D, PointLight3D, SpotLight};
 use crate::error::Light3DError;
 use crate::lightmap_data::LightmapData;
-use crate::probe_volume::ProbeVolume;
+use crate::probe_volume::{ProbeVolume, ProbeVolumeMode};
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
 use crate::reflection::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeRequests};
 use crate::reflection_data::ReflectionProbeData;
@@ -446,6 +446,27 @@ pub fn check_set_reflection_probe_blend_distance(
 
 pub fn apply_set_reflection_probe_blend_distance(target: &mut ReflectionProbe, blend_distance: f32) {
     target.blend_distance = blend_distance;
+}
+
+/// Set a [`ProbeVolume`]'s mode. Scripts cannot change bake layout at runtime.
+pub fn set_probe_volume_mode(volume: &mut ProbeVolume, mode: ProbeVolumeMode) {
+    volume.mode = mode;
+}
+
+/// Set a [`ProbeVolume`]'s size after validating it. Scripts cannot change
+/// bake layout at runtime.
+pub fn set_probe_volume_size(volume: &mut ProbeVolume, size: Vec3) -> Result<(), Light3DError> {
+    let size = check_set_probe_volume_size(volume, size)?;
+    apply_set_probe_volume_size(volume, size);
+    Ok(())
+}
+
+/// Set a [`ProbeVolume`]'s probe spacing after validating it. Scripts cannot
+/// change bake layout at runtime.
+pub fn set_probe_volume_spacing(volume: &mut ProbeVolume, spacing: f32) -> Result<(), Light3DError> {
+    let spacing = check_set_probe_volume_spacing(volume, spacing)?;
+    apply_set_probe_volume_spacing(volume, spacing);
+    Ok(())
 }
 
 pub fn check_set_probe_volume_size(_current: &ProbeVolume, size: Vec3) -> Result<Vec3, Light3DError> {

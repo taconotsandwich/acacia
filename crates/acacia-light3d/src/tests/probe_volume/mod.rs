@@ -22,7 +22,13 @@ fn probe_counts_round_the_spacing_and_put_a_probe_on_each_face() {
         spacing: 0.5,
         ..Default::default()
     };
-    assert_eq!(dense.probe_counts(), [MAX_PROBES_PER_AXIS; 3]);
+    assert_eq!(dense.probe_counts(), [ProbeVolume::MAX_PROBES_PER_AXIS; 3]);
+    let wide = ProbeVolume {
+        size: Vec3::new(1000.0, 1.0, 1.0),
+        spacing: 1.0,
+        ..Default::default()
+    };
+    assert_eq!(wide.probe_counts(), [64, 2, 2]);
     let half = ProbeVolume {
         size: Vec3::new(2.5, 3.5, 1.0),
         spacing: 1.0,

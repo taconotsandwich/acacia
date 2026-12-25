@@ -8,16 +8,13 @@ use acacia_rhi::BufferUsages;
 use glam::{Quat, Vec3};
 
 fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeData) {
-    let volume = ProbeVolume::default()
-        .with_size(Vec3::new(
-            (counts[0] - 1) as f32,
-            (counts[1] - 1) as f32,
-            (counts[2] - 1) as f32,
-        ))
-        .unwrap()
-        .with_spacing(1.0)
-        .unwrap()
-        .with_priority(priority);
+    let mut volume = ProbeVolume::default().with_priority(priority);
+    acacia_light3d::engine::set_probe_volume_size(
+        &mut volume,
+        Vec3::new((counts[0] - 1) as f32, (counts[1] - 1) as f32, (counts[2] - 1) as f32),
+    )
+    .unwrap();
+    acacia_light3d::engine::set_probe_volume_spacing(&mut volume, 1.0).unwrap();
     let samples: Vec<_> = (0..counts.into_iter().product::<u32>())
         .map(|probe| {
             let value = |block: f32| Vec3::splat(id * 100.0 + probe as f32 + block * 0.25);

@@ -27,23 +27,7 @@ public sealed partial class ProbeVolume : Component3D
         return data;
     }
 
-    private unsafe void WriteData(FfiProbeVolume data) =>
-        Light3DException.ThrowIfFailed(
-            NativeMethods.acacia_probe_volume_set(Entity, (nint)(&data)),
-            "Native ProbeVolume call failed"
-        );
-
-    public ProbeVolumeMode Mode
-    {
-        get => ReadData().Mode;
-        set
-        {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            var data = ReadData();
-            data.Mode = value;
-            WriteData(data);
-        }
-    }
+    public ProbeVolumeMode Mode => ReadData().Mode;
 
     /// <summary>Full box dimensions in metres.</summary>
     public Vector3 Size
@@ -53,50 +37,31 @@ public sealed partial class ProbeVolume : Component3D
             var data = ReadData();
             return new(data.SizeX, data.SizeY, data.SizeZ);
         }
-        set
-        {
-            var data = ReadData();
-            data.SizeX = value.X;
-            data.SizeY = value.Y;
-            data.SizeZ = value.Z;
-            WriteData(data);
-        }
     }
 
     /// <summary>The distance between neighbouring probes the grid aims for, in metres.</summary>
-    public float Spacing
-    {
-        get => ReadData().Spacing;
-        set
-        {
-            var data = ReadData();
-            data.Spacing = value;
-            WriteData(data);
-        }
-    }
+    public float Spacing => ReadData().Spacing;
 
     /// <summary>The depth inside the box over which the volume fades out, in metres.</summary>
     public float BlendDistance
     {
         get => ReadData().BlendDistance;
-        set
-        {
-            var data = ReadData();
-            data.BlendDistance = value;
-            WriteData(data);
-        }
+        set =>
+            Light3DException.ThrowIfFailed(
+                NativeMethods.acacia_probe_volume_set_blend_distance(Entity, value),
+                "Native ProbeVolume call failed"
+            );
     }
 
     /// <summary>Where volumes overlap, the one with the higher priority wins.</summary>
     public int Priority
     {
         get => ReadData().Priority;
-        set
-        {
-            var data = ReadData();
-            data.Priority = value;
-            WriteData(data);
-        }
+        set =>
+            Light3DException.ThrowIfFailed(
+                NativeMethods.acacia_probe_volume_set_priority(Entity, value),
+                "Native ProbeVolume call failed"
+            );
     }
 
     /// <summary>The probes along each axis: one on each face of the box and the spacing rounded to fit.</summary>
@@ -105,23 +70,8 @@ public sealed partial class ProbeVolume : Component3D
         get
         {
             var data = ReadData();
-            return ProbeCountsFor(new(data.SizeX, data.SizeY, data.SizeZ), data.Spacing);
+            return (data.CountX, data.CountY, data.CountZ);
         }
-    }
-
-    /// <summary>
-    /// The probes along each axis of a box of <paramref name="size"/> metres, between 2 and
-    /// <see cref="MaxProbesPerAxis"/>.
-    /// </summary>
-    public static (uint X, uint Y, uint Z) ProbeCountsFor(Vector3 size, float spacing) =>
-        (Count(size.X / spacing), Count(size.Y / spacing), Count(size.Z / spacing));
-
-    private static uint Count(float cells)
-    {
-        if (float.IsNaN(cells))
-            return 2;
-        double rounded = Math.Round(cells, MidpointRounding.AwayFromZero) + 1;
-        return (uint)Math.Clamp(rounded, 2, MaxProbesPerAxis);
     }
 
     private static void ThrowIfFailed(StatusCode status)

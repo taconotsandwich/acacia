@@ -75,14 +75,13 @@ fn change_data(scene: &mut LitScene, entity: acacia_ecs::Entity, index: usize) {
 }
 
 fn volume(priority: i32) -> ProbeVolume {
-    ProbeVolume::default()
-        .with_size(Vec3::splat(8.0))
-        .unwrap()
-        .with_spacing(8.0)
-        .unwrap()
+    let mut volume = ProbeVolume::default()
         .with_blend_distance(0.0)
         .unwrap()
-        .with_priority(priority)
+        .with_priority(priority);
+    acacia_light3d::engine::set_probe_volume_size(&mut volume, Vec3::splat(8.0)).unwrap();
+    acacia_light3d::engine::set_probe_volume_spacing(&mut volume, 8.0).unwrap();
+    volume
 }
 
 fn set_sky(scene: &mut LitScene, gpu: &GpuDevice, color: Vec3) {
@@ -279,16 +278,10 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             acacia_light3d::engine::probe_volume_data_from_samples([2; 3], &[normal; 8]).unwrap(),
         ];
         let (id, _handles) = load_behavior_data(&mut scene, &data);
-        let entity = scene.spawn(
-            ProbeVolume::default()
-                .with_size(Vec3::splat(4.0))
-                .unwrap()
-                .with_spacing(4.0)
-                .unwrap()
-                .with_blend_distance(0.0)
-                .unwrap(),
-            WorldTransform3D::default(),
-        );
+        let mut initial_volume = ProbeVolume::default().with_blend_distance(0.0).unwrap();
+        acacia_light3d::engine::set_probe_volume_size(&mut initial_volume, Vec3::splat(4.0)).unwrap();
+        acacia_light3d::engine::set_probe_volume_spacing(&mut initial_volume, 4.0).unwrap();
+        let entity = scene.spawn(initial_volume, WorldTransform3D::default());
         attach_source(&mut scene, entity, Some(id), 0);
         for (masked, z_shift) in [(false, 0.0), (false, 0.75), (true, 0.0)] {
             change_data(&mut scene, entity, usize::from(masked));
@@ -322,8 +315,8 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         }
         {
             let mut volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
-            volume.set_size(Vec3::new(2.0, 8.0, 8.0)).unwrap();
-            volume.set_spacing(8.0).unwrap();
+            acacia_light3d::engine::set_probe_volume_size(&mut volume, Vec3::new(2.0, 8.0, 8.0)).unwrap();
+            acacia_light3d::engine::set_probe_volume_spacing(&mut volume, 8.0).unwrap();
             volume.set_blend_distance(1.0).unwrap();
         }
         change_data(&mut scene, entity, 2);
@@ -343,8 +336,10 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         scene.despawn(entity);
         let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         scene.orient_receiver(rotation, u32::MAX);
+        let mut rotated = volume(0);
+        acacia_light3d::engine::set_probe_volume_size(&mut rotated, Vec3::new(4.0, 8.0, 2.0)).unwrap();
         let entity = scene.spawn(
-            volume(0).with_size(Vec3::new(4.0, 8.0, 2.0)).unwrap(),
+            rotated,
             acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), rotation, Vec3::new(0.01, 7.0, 2.0)),
         );
         attach_source(&mut scene, entity, Some(id), 3);

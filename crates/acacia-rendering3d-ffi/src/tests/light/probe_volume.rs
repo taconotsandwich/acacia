@@ -14,32 +14,46 @@ fn get_volume(entity: FfiEntity) -> FfiProbeVolume {
         spacing: 0.0,
         blend_distance: 0.0,
         priority: 0,
+        count_x: 0,
+        count_y: 0,
+        count_z: 0,
     };
     assert_eq!(acacia_probe_volume_get(entity, Out::from(&mut volume)), StatusCode::Ok);
     volume
 }
 
 #[test]
-fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
+fn probe_volume_round_trips_settings_counts_discovery_and_deferred_writes() {
     crate::register();
     let mut world = acacia_ecs::World::new();
     world.register_component::<ProbeVolume>("ProbeVolume");
     let entity = world.spawn();
-    world.add_component(entity, ProbeVolume::default());
-    let authored = ProbeVolume::default()
-        .with_mode(ProbeVolumeMode::Baked)
-        .with_size(glam::Vec3::new(8.0, 3.0, 6.0))
-        .unwrap()
-        .with_spacing(1.5)
-        .unwrap()
+    let mut authored = ProbeVolume::default()
         .with_blend_distance(0.5)
         .unwrap()
         .with_priority(4);
-    let mut data = encode(&authored);
+    engine::set_probe_volume_mode(&mut authored, ProbeVolumeMode::Baked);
+    engine::set_probe_volume_size(&mut authored, glam::Vec3::new(8.0, 3.0, 6.0)).unwrap();
+    engine::set_probe_volume_spacing(&mut authored, 1.5).unwrap();
+    let expected_counts = authored.probe_counts();
+    world.add_component(entity, authored.clone());
     enter_world(&mut world, |scope| {
-        assert_eq!(acacia_probe_volume_set(entity.into(), Some(&data)), StatusCode::Ok);
-        data = get_volume(entity.into());
-        assert_eq!(decode(&data), Ok(authored.clone()));
+        let initial = get_volume(entity.into());
+        assert_eq!([initial.count_x, initial.count_y, initial.count_z], expected_counts);
+        assert_eq!(
+            (initial.size_x, initial.size_y, initial.size_z, initial.spacing),
+            (8.0, 3.0, 6.0, 1.5)
+        );
+        assert_eq!((initial.blend_distance, initial.priority), (0.5, 4));
+        assert_eq!(
+            acacia_probe_volume_set_blend_distance(entity.into(), 1.25),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_probe_volume_set_priority(entity.into(), 7), StatusCode::Ok);
+        let updated = get_volume(entity.into());
+        assert_eq!((updated.blend_distance, updated.priority), (1.25, 7));
+        assert_eq!([updated.count_x, updated.count_y, updated.count_z], expected_counts);
+
         scope.with_mut(|world| {
             assert_eq!(
                 acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 81),
@@ -54,46 +68,95 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
                 acacia_scripting_ffi::ffi::component_probe::managed_component_at(world, entity, 0, index) == Some(81)
             }));
         });
-        for invalid in [
-            FfiProbeVolume {
-                size_y: f32::NAN,
-                ..data
-            },
-            FfiProbeVolume { size_x: 0.0, ..data },
-            FfiProbeVolume { spacing: 0.0, ..data },
-            FfiProbeVolume {
-                mode: FfiProbeVolumeMode(255),
-                ..data
-            },
-            FfiProbeVolume {
-                blend_distance: -1.0,
-                ..data
-            },
-        ] {
+
+        for bad in [-1.0, f32::NAN, f32::INFINITY] {
             assert_eq!(
-                acacia_probe_volume_set(entity.into(), Some(&invalid)),
+                acacia_probe_volume_set_blend_distance(entity.into(), bad),
                 StatusCode::InvalidArgument
             );
+            assert_eq!(
+                crate::light::acacia_light3d_last_error(),
+                Light3DError::BlendDistanceOutOfRange as u8
+            );
         }
+        assert_eq!(get_volume(entity.into()).blend_distance, 1.25);
+
         script_commands::enter_deferred();
         script_commands::begin_script_overlay();
-        data.priority = 9;
         assert_eq!(
-            read_world(|_| acacia_probe_volume_set(entity.into(), Some(&data))).unwrap(),
+            read_world(|_| acacia_probe_volume_set_priority(entity.into(), 9)).unwrap(),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_world(|_| acacia_probe_volume_set_blend_distance(entity.into(), 2.0)).unwrap(),
             StatusCode::Ok
         );
         let read = get_volume(entity.into());
-        assert_eq!(read.priority, 9);
+        assert_eq!((read.priority, read.blend_distance), (9, 2.0));
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority(), 4);
+            let live = world.get_component::<ProbeVolume>(entity).unwrap();
+            assert_eq!((live.priority(), live.blend_distance()), (7, 1.25));
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
         scope.with_mut(|world| {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
+            let live = world.get_component::<ProbeVolume>(entity).unwrap();
+            assert_eq!((live.priority(), live.blend_distance()), (9, 2.0));
         });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn probe_volume_get_reports_rust_probe_counts_for_three_volumes() {
+    crate::register();
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<ProbeVolume>("ProbeVolume");
+    for (size, spacing) in [
+        (glam::Vec3::new(10.0, 2.4, 0.1), 1.0),
+        (glam::Vec3::new(1000.0, 1.0, 1.0), 1.0),
+        (glam::Vec3::new(8.0, 3.0, 6.0), 1.5),
+    ] {
+        let mut volume = ProbeVolume::default();
+        engine::set_probe_volume_size(&mut volume, size).unwrap();
+        engine::set_probe_volume_spacing(&mut volume, spacing).unwrap();
+        let expected = volume.probe_counts();
+        let entity = world.spawn();
+        world.add_component(entity, volume);
+        enter_world(&mut world, |_| {
+            let ffi = get_volume(entity.into());
+            assert_eq!([ffi.count_x, ffi.count_y, ffi.count_z], expected);
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
+fn probe_volume_set_same_value_does_not_mark_component_changed() {
+    crate::register();
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<ProbeVolume>("ProbeVolume");
+    let entity = world.spawn();
+    let volume = ProbeVolume::default()
+        .with_blend_distance(1.5)
+        .unwrap()
+        .with_priority(3);
+    world.add_component(entity, volume);
+    let mut reader = acacia_ecs::change_detection::ChangeReader::from_cursor(world.change_cursor());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_probe_volume_set_blend_distance(entity.into(), 1.5),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_probe_volume_set_priority(entity.into(), 3), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority(), 9);
+            use acacia_core::Entity;
+            use acacia_ecs::query::filter::Changed;
+            use acacia_ecs::query::policy::Active;
+            let mut changed = 0;
+            world.query_each_tracked::<Entity, Active, Changed<ProbeVolume>>(&mut reader, |_| changed += 1);
+            assert_eq!(changed, 0, "setting the same value must not mark changed");
         });
     })
     .expect("no world is bound");
@@ -105,17 +168,20 @@ fn probe_volume_set_without_the_component_fails_and_adds_nothing() {
     let mut world = acacia_ecs::World::new();
     world.register_component::<ProbeVolume>("ProbeVolume");
     let entity = world.spawn();
-    let data = encode(&ProbeVolume::default());
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_probe_volume_set(entity.into(), Some(&data)),
+            acacia_probe_volume_set_blend_distance(entity.into(), 2.0),
             StatusCode::ComponentNotFound
         );
         assert_eq!(peek_last_error(), "entity has no ProbeVolume");
+        assert_eq!(
+            acacia_probe_volume_set_priority(entity.into(), 5),
+            StatusCode::ComponentNotFound
+        );
         script_commands::enter_deferred();
         script_commands::begin_script_overlay();
         assert_eq!(
-            acacia_probe_volume_set(entity.into(), Some(&data)),
+            acacia_probe_volume_set_priority(entity.into(), 5),
             StatusCode::ComponentNotFound
         );
         script_commands::end_script_overlay();

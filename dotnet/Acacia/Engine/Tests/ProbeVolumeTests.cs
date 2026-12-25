@@ -34,20 +34,6 @@ public class ProbeVolumeTests
     }
 
     [Fact]
-    public void ProbeCountsPlaceOneProbeOnEachFaceAndStayInRange()
-    {
-        Assert.Equal((11u, 3u, 2u), ProbeVolume.ProbeCountsFor(new Vector3(10, 2.4f, 0.1f), 1));
-        Assert.Equal((64u, 2u, 2u), ProbeVolume.ProbeCountsFor(new Vector3(1000, 1, 1), 1));
-    }
-
-    [Fact]
-    public void VolumeRejectsUndefinedModesBeforeNativeCalls()
-    {
-        var volume = new ProbeVolume(new Entity(1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => volume.Mode = (ProbeVolumeMode)255);
-    }
-
-    [Fact]
     public void BakeProfileDefaultsMatchTheBaker()
     {
         var profile = new LightingBakeProfileAsset();

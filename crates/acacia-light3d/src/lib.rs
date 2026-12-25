@@ -55,7 +55,7 @@ pub use probe_atlas::{
     GpuProbeVolume, GpuProbeVolumeTable, MAX_PROBE_VOLUMES, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
     ProbeVolumeAtlasError, ProbeVolumeAtlasGpu,
 };
-pub use probe_volume::{MAX_PROBES_PER_AXIS, ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor};
+pub use probe_volume::{ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor};
 pub use probe_volume_data::{PROBE_VOLUME_TEXELS_PER_PROBE, ProbeVolumeData, ProbeVolumeSample};
 pub use reflection::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests, ReflectionProbeUpdate,

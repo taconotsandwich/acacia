@@ -43,13 +43,9 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         assert!(removed.pixel(removed.width / 2, removed.height / 2).max_element() < 0.0001);
         println!("li33 {role} {config}: sky-positive and removal-black reached");
 
-        let volume = ProbeVolume::default()
-            .with_size(Vec3::splat(8.0))
-            .unwrap()
-            .with_spacing(8.0)
-            .unwrap()
-            .with_blend_distance(0.0)
-            .unwrap();
+        let mut volume = ProbeVolume::default().with_blend_distance(0.0).unwrap();
+        acacia_light3d::engine::set_probe_volume_size(&mut volume, Vec3::splat(8.0)).unwrap();
+        acacia_light3d::engine::set_probe_volume_spacing(&mut volume, 8.0).unwrap();
         let sample = ProbeVolumeSample {
             l0: Vec3::new(0.3, 0.8, 1.5),
             l1: [Vec3::ZERO, Vec3::ZERO, Vec3::new(0.1, -0.2, 0.5)],

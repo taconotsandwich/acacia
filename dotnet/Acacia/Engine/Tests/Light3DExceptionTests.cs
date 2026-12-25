@@ -69,11 +69,11 @@ public sealed class Light3DExceptionTests
         });
         WithComponent<ProbeVolume>(volume =>
         {
-            volume.Spacing = 2;
-            Refuses(Light3DError.SizeOutOfRange, () => volume.Size = new Vector3(1, 0, 1));
-            Refuses(Light3DError.SpacingOutOfRange, () => volume.Spacing = 0);
+            volume.BlendDistance = 2;
+            volume.Priority = 7;
             Refuses(Light3DError.BlendDistanceOutOfRange, () => volume.BlendDistance = -1);
-            Assert.Equal(2f, volume.Spacing);
+            Assert.Equal((2f, 7), (volume.BlendDistance, volume.Priority));
+            Assert.Equal((11u, 11u, 11u), volume.ProbeCounts);
         });
     }
 

@@ -188,11 +188,13 @@ fn a_reflection_probe_needs_a_finite_positive_volume() {
 fn a_probe_volume_needs_a_positive_box_and_spacing() {
     let start = ProbeVolume::default();
     for bad in [Vec3::new(0.0, 1.0, 1.0), Vec3::new(1.0, f32::NAN, 1.0)] {
-        refuses(&start, Light3DError::SizeOutOfRange, |volume| volume.set_size(bad));
+        refuses(&start, Light3DError::SizeOutOfRange, |volume| {
+            set_probe_volume_size(volume, bad)
+        });
     }
     for bad in [0.0, f32::INFINITY] {
         refuses(&start, Light3DError::SpacingOutOfRange, |volume| {
-            volume.set_spacing(bad)
+            set_probe_volume_spacing(volume, bad)
         });
     }
     for bad in [-1.0, f32::NAN] {
@@ -200,11 +202,10 @@ fn a_probe_volume_needs_a_positive_box_and_spacing() {
             volume.set_blend_distance(bad)
         });
     }
-    let volume = start
-        .with_size(Vec3::new(4.0, 2.0, 1.0))
-        .and_then(|volume| volume.with_spacing(0.5))
-        .and_then(|volume| volume.with_blend_distance(0.0))
-        .unwrap();
+    let mut volume = start;
+    set_probe_volume_size(&mut volume, Vec3::new(4.0, 2.0, 1.0)).unwrap();
+    set_probe_volume_spacing(&mut volume, 0.5).unwrap();
+    volume.set_blend_distance(0.0).unwrap();
     assert_eq!(volume.size(), Vec3::new(4.0, 2.0, 1.0));
     assert_eq!(volume.spacing(), 0.5);
     assert_eq!(volume.blend_distance(), 0.0);
