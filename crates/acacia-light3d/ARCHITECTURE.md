@@ -33,7 +33,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `shadows` | `Shadows` (`ShadowsError`), the runtime shadow quality, atlas size, cascade count and filter a game sets over its renderer's; `acacia-material` lays them over the renderer's shadow settings |
-| `reflection`, `reflection_data` | `ReflectionProbe` and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |
+| `reflection`, `reflection_data` | `ReflectionProbe` (and `request_capture` with `native-scripts`) and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |
 | `probe_volume`, `probe_volume_data`, `probe_atlas` | `ProbeVolume` and its descriptor; baked L1 probes (`ProbeVolumeSample`); packing up to `MAX_PROBE_VOLUMES` into one storage buffer (`ProbeVolumeAtlasGpu`) |
 | `lightmap_data`, `lightmap_atlas` | Four-layer L1 lightmaps and their loader; `LightmapAtlasLayout` packs and uploads them, `GpuLightmap` rows ride in the probe atlas |
 | `bake_profile`, `data_source` | `LightingBakeProfile`; the TOML source form of the baked assets (`authoring`) |
@@ -116,6 +116,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
   crates and by `acacia-render3d/authoring`.
 - `shader-authoring`: compiles `shader_registry`; turned on by the
   `-shader-aot` crates that bake its kernels.
+- `native-scripts`: adds `acacia-script-host` for
+  `ReflectionProbe::request_capture` and its `CallAccess`; turned on by
+  `acacia/script` and the crate's self dev-dependency.
 
 ## Testing
 

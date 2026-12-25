@@ -88,6 +88,9 @@ impl Plugin for LightPlugin3D {
         app.world.register_component::<DiscLight>("DiscLight");
         app.world.register_component::<ReflectionProbe>("ReflectionProbe");
         app.world.register_component::<ProbeVolume>("ProbeVolume");
+        if app.world.get_resource::<ReflectionProbeRequests>().is_none() {
+            app.add_resource(ReflectionProbeRequests::default());
+        }
         if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
             app.add_resource(acacia_loader::AssetServer::new());
         }

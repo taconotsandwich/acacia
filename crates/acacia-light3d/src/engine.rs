@@ -18,7 +18,7 @@ use crate::error::Light3DError;
 use crate::lightmap_data::LightmapData;
 use crate::probe_volume::ProbeVolume;
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
-use crate::reflection::ReflectionProbe;
+use crate::reflection::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeRequests};
 use crate::reflection_data::ReflectionProbeData;
 use crate::shadow::{ShadowFilter, ShadowQuality};
 use crate::shadows::{Shadows, ShadowsError};
@@ -85,10 +85,49 @@ pub fn reflection_probe_data_decode(bytes: &[u8]) -> Result<ReflectionProbeData,
     ReflectionProbeData::decode(bytes)
 }
 
+/// Check whether `probe` can queue a realtime capture.
+pub fn check_reflection_probe_capture(probe: Option<&ReflectionProbe>) -> Result<(), Light3DError> {
+    match probe {
+        None => Err(Light3DError::MissingReflectionProbe),
+        Some(probe) if probe.mode != ReflectionProbeMode::Realtime => Err(Light3DError::NotRealtimeProbe),
+        Some(_) => Ok(()),
+    }
+}
+
+/// Queue a realtime capture for `entity` in `requests`, coalescing repeated
+/// requests.
+pub fn enqueue_reflection_probe_capture(requests: &mut ReflectionProbeRequests, entity: Entity) {
+    requests.insert(entity);
+}
+
+/// Drain all pending realtime capture requests without removing the resource.
+pub fn take_reflection_probe_requests(world: &mut World) -> ReflectionProbeRequests {
+    let Some(existing) = world.get_resource::<ReflectionProbeRequests>() else {
+        return ReflectionProbeRequests::default();
+    };
+    if existing.is_empty() {
+        return ReflectionProbeRequests::default();
+    }
+    drop(existing);
+    let mut requests = world.resource_mut::<ReflectionProbeRequests>();
+    requests.take()
+}
+
 /// Request a complete realtime capture for `entity`, coalescing repeated
 /// requests.
 pub fn request_reflection_probe_capture(world: &mut World, entity: Entity) -> bool {
-    ReflectionProbe::request_capture(world, entity)
+    if check_reflection_probe_capture(world.get_component::<ReflectionProbe>(entity).as_deref()).is_err() {
+        return false;
+    }
+    if world.get_resource::<ReflectionProbeRequests>().is_none() {
+        world.insert_resource(ReflectionProbeRequests::default());
+    }
+    let already_queued = world.resource::<ReflectionProbeRequests>().contains(entity);
+    if !already_queued {
+        let mut requests = world.resource_mut::<ReflectionProbeRequests>();
+        enqueue_reflection_probe_capture(&mut requests, entity);
+    }
+    true
 }
 
 fn check_color(color: Color) -> Result<Color, Light3DError> {

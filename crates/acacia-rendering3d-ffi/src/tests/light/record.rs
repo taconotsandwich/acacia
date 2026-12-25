@@ -94,6 +94,15 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
             FfiLight3DError::BLEND_DISTANCE_OUT_OF_RANGE,
         ),
         (Light3DError::SpacingOutOfRange, FfiLight3DError::SPACING_OUT_OF_RANGE),
+        (Light3DError::NotRealtimeProbe, FfiLight3DError::NOT_REALTIME_PROBE),
+        (
+            Light3DError::MissingReflectionProbe,
+            FfiLight3DError::MISSING_REFLECTION_PROBE,
+        ),
+        (
+            Light3DError::MissingReflectionProbeRequests,
+            FfiLight3DError::MISSING_REFLECTION_PROBE_REQUESTS,
+        ),
     ] {
         assert_eq!(error as u8, twin.0, "{error:?}");
     }

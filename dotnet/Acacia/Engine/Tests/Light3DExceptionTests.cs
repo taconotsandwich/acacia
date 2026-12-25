@@ -99,6 +99,19 @@ public sealed class Light3DExceptionTests
         });
     }
 
+    [Fact]
+    public void ReflectionProbeRequestCaptureMatchesRustErrors()
+    {
+        WithComponent<ReflectionProbe>(probe =>
+        {
+            Refuses(Light3DError.NotRealtimeProbe, () => probe.RequestCapture());
+            probe.Mode = ReflectionProbeMode.Realtime;
+            probe.RequestCapture();
+            var missing = new ReflectionProbe(World.CreateNode(NodeDimension.D3).Entity);
+            Refuses(Light3DError.MissingReflectionProbe, () => missing.RequestCapture());
+        });
+    }
+
     private static void Refuses(Light3DError error, Action write) =>
         Assert.Equal(error, Assert.Throws<Light3DException>(write).Error);
 

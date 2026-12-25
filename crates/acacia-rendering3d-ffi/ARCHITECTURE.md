@@ -54,7 +54,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    key: on an entity without the component it fails with
    `ComponentNotFound` and adds nothing. Rect and disc luminance and range
    are derived, so they have read-only getters and no record field.
-5. A set refuses with `InvalidArgument`. When a builder refused the value,
+5. A set or capture request refuses with `InvalidArgument` (or
+   `ComponentNotFound` for a missing probe). When a rule refused it,
    `acacia_light3d_last_error` returns its `Light3DError` by position; an
    undefined enum or flag byte is this crate's own refusal and leaves 255.
 6. The material tween fixtures publish one built-in PBR material and one

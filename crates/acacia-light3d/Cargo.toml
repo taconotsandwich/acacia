@@ -17,6 +17,10 @@ shader-authoring = ["acacia-shader/authoring"]
 # Mirrors acacia-render3d so a server build that keeps the lighting domain
 # forwards the cfg to GPU.
 server = ["acacia-gpu/server"]
+# The `ReflectionProbe::request_capture` call of Rust scripts, which reaches
+# the world through the script context. The `script` feature of `acacia` turns
+# it on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -28,6 +32,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 crunch = "=0.5.3"
@@ -45,6 +50,11 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+# The script call tests run a script context in a `ScriptHarness`; the self
+# edge turns `native-scripts` on for test builds.
+acacia-light3d = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
 
 [[test]]
 name = "integration"

@@ -164,7 +164,11 @@ public sealed partial class ReflectionProbe : Component3D
         }
     }
 
-    public void RequestCapture() => ThrowIfFailed(NativeMethods.acacia_reflection_probe_request_capture(Entity));
+    public void RequestCapture() =>
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_reflection_probe_request_capture(Entity),
+            "Native ReflectionProbe call failed"
+        );
 
     private static void ThrowIfFailed(StatusCode status)
     {

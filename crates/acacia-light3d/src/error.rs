@@ -31,4 +31,10 @@ pub enum Light3DError {
     BlendDistanceOutOfRange,
     #[error("probe volume spacing must be finite and positive")]
     SpacingOutOfRange,
+    #[error("only realtime reflection probes can request a capture")]
+    NotRealtimeProbe,
+    #[error("entity has no ReflectionProbe")]
+    MissingReflectionProbe,
+    #[error("reflection probe requests resource is not in this app")]
+    MissingReflectionProbeRequests,
 }

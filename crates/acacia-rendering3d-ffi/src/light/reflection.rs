@@ -12,7 +12,7 @@ use acacia_scripting_core::ffi::access::with_alive_entity_mut;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::record::{RecordError, set_record};
+use super::record::{RecordError, clear_refused, set_record, set_refused};
 
 const KEY: &str = "acacia.render3d.ReflectionProbe";
 const MISSING: &str = "entity has no ReflectionProbe";
@@ -114,13 +114,21 @@ pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, Ff
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_refused();
         let entity = entity.into();
         if script_commands::is_deferred() {
             let probe = match read_component::<ReflectionProbe>(entity, KEY, MISSING) {
                 Ok(probe) => probe,
-                Err(status) => return status,
+                Err(status) => {
+                    if status == StatusCode::ComponentNotFound {
+                        set_refused(Some(acacia_light3d::Light3DError::MissingReflectionProbe));
+                    }
+                    return status;
+                }
             };
-            if probe.mode() != ReflectionProbeMode::Realtime {
+            if let Err(error) = engine::check_reflection_probe_capture(Some(&probe)) {
+                set_refused(Some(error));
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
             script_commands::push_world_command(move |world| {
@@ -129,14 +137,18 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
             return StatusCode::Ok;
         }
         with_alive_entity_mut(entity, |world, entity| {
-            if world.get_component::<ReflectionProbe>(entity).is_none() {
-                return Err(StatusCode::ComponentNotFound);
+            let probe = world.get_component::<ReflectionProbe>(entity);
+            if let Err(error) = engine::check_reflection_probe_capture(probe.as_deref()) {
+                set_refused(Some(error));
+                set_last_error(&error.to_string());
+                return Err(match error {
+                    acacia_light3d::Light3DError::MissingReflectionProbe => StatusCode::ComponentNotFound,
+                    _ => StatusCode::InvalidArgument,
+                });
             }
-            if engine::request_reflection_probe_capture(world, entity) {
-                Ok(StatusCode::Ok)
-            } else {
-                Err(StatusCode::InvalidArgument)
-            }
+            drop(probe);
+            engine::request_reflection_probe_capture(world, entity);
+            Ok(StatusCode::Ok)
         })
         .unwrap_or_else(|status| status)
     })
