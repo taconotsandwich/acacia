@@ -135,3 +135,36 @@ fn a_2d_view_draws_extension_gizmos_over_sprites() {
         "mixed 2D+3D project in 2D view must draw extension gizmo over sprite at (48, 16), got {mixed_px:?}"
     );
 }
+
+#[test]
+fn a_2d_view_draws_non_overlay_tool_shapes_over_sprites() {
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    let yellow = [1.0, 1.0, 0.0, 1.0];
+    let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 50;
+    // Sprite spans x 40..56, y 8..24 (world x 0.08..0.24, y 0.08..0.24).
+    renderer.set_tool_shapes(vec![acacia_editor_protocol::viewport::ToolShape::Line {
+        from: [0.08, 0.16, 0.0],
+        to: [0.24, 0.16, 0.0],
+        color: yellow,
+        overlay: false,
+    }]);
+
+    let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let direct_px = scene_pixel(&direct_pixels, 48, 16);
+    assert!(
+        is_yellow(direct_px),
+        "direct 2D-only project must draw non-overlay tool shape over sprite at (48, 16), got {direct_px:?}"
+    );
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    let mixed_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let mixed_px = scene_pixel(&mixed_pixels, 48, 16);
+    assert!(
+        is_yellow(mixed_px),
+        "mixed 2D+3D project in 2D view must draw non-overlay tool shape over sprite at (48, 16), got {mixed_px:?}"
+    );
+}
