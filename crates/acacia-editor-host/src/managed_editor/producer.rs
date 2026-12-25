@@ -24,9 +24,10 @@ pub trait DeclarationProducer {
     /// `engine_packages` are the open project's enabled engine packages; the
     /// declarations other engine packages own are left out.
     /// A producer that runs code calls `before_stop` after candidate
-    /// validation passes and before stopping old code, then calls `after_stop`
-    /// once its old code has stopped and before its new code starts, returning
-    /// the libraries the new code can import.
+    /// validation passes and before stopping old code (marking the point of
+    /// no return), then calls `after_stop` once its old code has stopped and
+    /// before its new code starts, returning the libraries the new code can
+    /// import.
     fn reload_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,

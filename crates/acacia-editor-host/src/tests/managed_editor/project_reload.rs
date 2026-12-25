@@ -516,22 +516,26 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
     assert_eq!(retired.get(), 0, "validate must not retire linked editors before stop");
 }
 
-#[test]
-fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() {
+fn linked_reload_fixture(
+    name: &str,
+) -> (
+    tempfile::TempDir,
+    std::rc::Rc<crate::editor_services::EditorServices>,
+    LinkedDeclarations,
+) {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[project]\nname = \"post-stop-fallback\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        format!("[project]\nname = \"{name}\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n"),
     )
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_project("post-stop-fallback", project.path().display().to_string(), "ready");
+    state.set_project(name, project.path().display().to_string(), "ready");
     let services =
         crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
-    let linked_fixture = crate::managed_editor::LinkedDeclarations::of(
+    let linked_fixture = LinkedDeclarations::of(
         &acacia_editor_rs::LinkedEditorSession::default(),
         [crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN.to_owned()].into(),
     )
@@ -543,6 +547,13 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
     );
     assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
     assert!(!services.managed_editor().borrow().commands.is_empty());
+    (project, services, linked_fixture)
+}
+
+#[test]
+fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("post-stop-fallback");
 
     struct CommitFailsProducer;
     impl DeclarationProducer for CommitFailsProducer {
@@ -552,11 +563,12 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
             _: Option<&EditorWindowStateLocation>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-            _: &dyn Fn(),
+            before_stop: &dyn Fn(),
             after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations::default();
             validate(&candidate)?;
+            before_stop();
             after_stop()?;
             Err(ManagedEditorLoadError::BootstrapFailed {
                 code: -2,
@@ -593,6 +605,96 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
     assert_eq!(notifications.len(), 1);
     assert_eq!(notifications[0].kind, crate::notifications::NotificationKind::Error);
     assert!(notifications[0].message.contains("commit exploded"));
+    assert!(services.take_notifications().is_empty());
+    services.shutdown_with_host();
+}
+
+#[test]
+fn before_stop_failure_falls_back_to_builtin_with_error_and_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("stop-fallback");
+
+    struct StopFailsProducer;
+    impl DeclarationProducer for StopFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            before_stop: &dyn Fn(),
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            before_stop();
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "managed stop failed".into(),
+            })
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &StopFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("managed stop failed"), "{err}");
+    assert!(services.rust_providers().is_empty());
+    assert!(
+        !services
+            .managed_editor()
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id.contains("Fixture"))
+    );
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error
+                && entry.message.contains("fell back to built-in declarations")
+                && entry.message.contains("managed stop failed"))
+    );
+    let notifications = services.take_notifications();
+    assert_eq!(notifications.len(), 1);
+    assert_eq!(notifications[0].kind, crate::notifications::NotificationKind::Error);
+    assert!(notifications[0].message.contains("managed stop failed"));
+    services.shutdown_with_host();
+}
+
+#[test]
+fn validation_failure_keeps_old_declarations_and_linked_editors_without_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("validate-failure");
+    let before = services.managed_editor().borrow().clone();
+
+    struct ValidateFailsProducer;
+    impl DeclarationProducer for ValidateFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn(),
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            Err(ManagedEditorLoadError::Project("candidate rejected".into()))
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &ValidateFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("candidate rejected"), "{err}");
+    assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
+    assert_eq!(*services.managed_editor().borrow(), before);
     assert!(services.take_notifications().is_empty());
     services.shutdown_with_host();
 }

@@ -198,7 +198,7 @@ impl EditorServices {
         let _host = self.extension_scope();
         let user_paths = self.dock.borrow().user_paths().cloned();
         let linked = linked()?;
-        let managed_stopped = Cell::new(false);
+        let stop_started = Cell::new(false);
         let declarations = crate::managed_editor::load_project_startup_declarations(
             &project,
             Some(managed),
@@ -206,11 +206,11 @@ impl EditorServices {
             user_paths.as_ref(),
             &linked,
             crate::managed_editor::ReloadHooks {
-                before_stop: &|| self.retire_asset_previews(),
-                retire_rust: &|| {
-                    managed_stopped.set(true);
-                    self.retire_rust_editor_for_reload()
+                before_stop: &|| {
+                    stop_started.set(true);
+                    self.retire_asset_previews();
                 },
+                retire_rust: &|| self.retire_rust_editor_for_reload(),
                 replace_native_plugins: &|| self.replace_native_plugins(),
             },
         )
@@ -221,7 +221,7 @@ impl EditorServices {
         match declarations {
             Ok(()) => Ok(Some(manifest)),
             Err(error) => {
-                if managed_stopped.get() {
+                if stop_started.get() {
                     self.fall_back_to_builtin_extensions(&error);
                 }
                 Err(error)
