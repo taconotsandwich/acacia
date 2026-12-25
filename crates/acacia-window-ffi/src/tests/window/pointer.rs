@@ -24,6 +24,22 @@ fn grab_requests_queue_for_backend_fallback_without_changing_applied_state() {
     .expect("no world is bound");
 }
 
+/// The visibility a window reports is whether its pointer shows: one whose
+/// shape is `Hidden` does not, though the window is asked to show it.
+#[test]
+fn a_pointer_with_the_hidden_shape_reads_as_not_visible() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_window_is_cursor_visible_by_id(0), 1);
+        let mut take = |icon| scope.with_mut(|world| world.resource_mut::<WindowState>().cursor_icon = icon);
+        take(CursorIcon::Hidden);
+        assert_eq!(acacia_window_is_cursor_visible_by_id(0), 0);
+        take(CursorIcon::Text);
+        assert_eq!(acacia_window_is_cursor_visible_by_id(0), 1);
+    })
+    .expect("no world is bound");
+}
+
 #[test]
 fn unsupported_creation_does_not_publish_a_window_id_or_command() {
     let mut world = setup_world();

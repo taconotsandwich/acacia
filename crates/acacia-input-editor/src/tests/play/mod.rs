@@ -5,6 +5,7 @@ use acacia_input::{Input, InputDeviceId};
 
 mod clipboard;
 mod clock;
+mod cursor;
 #[cfg(feature = "input-maps")]
 mod debugger;
 #[cfg(feature = "gamepad")]
@@ -18,8 +19,13 @@ mod viewport;
 /// A session on a plain world that reads input as a scripted one does.
 fn input_backend() -> RuntimePlayBackend {
     crate::initialize_editor_registry();
-    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[]);
+    enter_input_session(&mut backend);
+    backend
+}
+
+fn enter_input_session(backend: &mut RuntimePlayBackend) {
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     backend
         .enter(PlaySessionStart::new(
             &acacia_editor_runtime::test_support::two_root_world(),
@@ -29,7 +35,6 @@ fn input_backend() -> RuntimePlayBackend {
     let app = backend.play_session_mut().unwrap().app_mut();
     app.add_plugin(acacia_input::InputPlugin);
     install_input_resource(app);
-    backend
 }
 
 fn gamepad(pad: u32, control: &str, value: PlayGamepadValue) -> PlayInput {

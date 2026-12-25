@@ -277,8 +277,13 @@ fn take_window_commands(world: &mut World) {
             tracing::debug!("an offscreen player has no window of its own and ignores {kind} window commands");
         }
     }
-    if let Some(commands) = acacia_window::take_input_cursor_request(world, PRIMARY_WINDOW_ID) {
-        for command in &commands {
+    let mut asked = acacia_window::take_input_cursor_request(world, PRIMARY_WINDOW_ID).map_or_else(Vec::new, Vec::from);
+    asked.extend(acacia_window::take_input_cursor_appearance_commands(
+        world,
+        PRIMARY_WINDOW_ID,
+    ));
+    if !asked.is_empty() {
+        for command in &asked {
             hold_pointer(world, PRIMARY_WINDOW_ID, command);
         }
         acacia_window::report_input_cursor(world);

@@ -578,13 +578,12 @@ pub(super) struct WindowFrame {
     pub(super) target: FrameTarget,
 }
 
-/// The platform shape winit draws for one of the engine's cursor icons.
-///
-/// `Hidden` never reaches here: hiding the pointer is a visibility call, not a
-/// shape, so the caller handles it before asking for one.
+/// The platform shape winit draws for one of the engine's cursor icons, or
+/// the default one for a shape with no arm here. `Hidden` never reaches here:
+/// hiding the pointer is a visibility call, not a shape, so the caller
+/// handles it before asking for one.
 pub(super) fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
     match icon {
-        AcaciaCursorIcon::Default | AcaciaCursorIcon::Hidden => CursorIcon::Default,
         AcaciaCursorIcon::Pointer => CursorIcon::Pointer,
         AcaciaCursorIcon::Text => CursorIcon::Text,
         AcaciaCursorIcon::Crosshair => CursorIcon::Crosshair,
@@ -601,5 +600,6 @@ pub(super) fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
         AcaciaCursorIcon::NwseResize => CursorIcon::NwseResize,
         AcaciaCursorIcon::ColResize => CursorIcon::ColResize,
         AcaciaCursorIcon::RowResize => CursorIcon::RowResize,
+        _ => CursorIcon::Default,
     }
 }

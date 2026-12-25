@@ -79,48 +79,117 @@ fn a_picture_and_an_icon_replace_each_other() {
     state.record_pointer_command(&set_icon(CursorIcon::Pointer));
     assert_eq!(state.cursor_image, None);
     assert_eq!(state.cursor_icon, CursorIcon::Pointer);
-    assert!(state.cursor_visible);
+    assert!(state.shows_cursor());
 }
 
-/// A picture shows a pointer the `Hidden` shape hid, as any other shape
-/// would, and leaves alone one that was hidden for another reason.
-#[test]
-fn a_picture_reveals_only_the_pointer_a_hidden_shape_hid() {
-    let mut state = WindowState::default();
-    state.record_pointer_command(&set_icon(CursorIcon::Hidden));
-    assert!(!state.cursor_visible);
-    state.record_pointer_command(&set_image(image(2, 2, [0, 0])));
-    assert!(state.cursor_visible, "the shape that hid it is gone");
-
-    state.record_pointer_command(&WindowCommand::SetCursorVisible {
+fn set_visible(visible: bool) -> WindowCommand {
+    WindowCommand::SetCursorVisible {
         id: PRIMARY_WINDOW_ID,
-        visible: false,
-    });
-    state.record_pointer_command(&set_image(image(4, 4, [0, 0])));
-    assert!(
-        !state.cursor_visible,
-        "a pointer hidden on purpose stays hidden under a new picture"
+        visible,
+    }
+}
+
+/// A window shows its pointer while it is asked to and the shape is not
+/// `Hidden`, whichever of the two it was asked first.
+#[test]
+fn a_pointer_shows_while_it_is_asked_to_and_its_shape_is_not_hidden() {
+    for (visible, icon, shows) in [
+        (true, CursorIcon::Text, true),
+        (true, CursorIcon::Hidden, false),
+        (false, CursorIcon::Text, false),
+        (false, CursorIcon::Hidden, false),
+    ] {
+        for asked in [
+            [set_visible(visible), set_icon(icon)],
+            [set_icon(icon), set_visible(visible)],
+        ] {
+            let mut state = WindowState::default();
+            for command in &asked {
+                state.record_pointer_command(command);
+            }
+            assert_eq!(state.shows_cursor(), shows, "{asked:?}");
+            assert_eq!(state.cursor_icon, icon, "{asked:?}");
+        }
+    }
+}
+
+/// The shape after `Hidden` shows a pointer the window is asked to show, and
+/// leaves hidden one it is asked to hide: `Hidden` forgets neither.
+#[test]
+fn the_shape_after_hidden_shows_only_a_pointer_the_window_is_asked_to_show() {
+    for visible in [true, false] {
+        for next in [set_icon(CursorIcon::Pointer), set_image(image(2, 2, [0, 0]))] {
+            let mut state = WindowState::default();
+            state.record_pointer_command(&set_visible(visible));
+            state.record_pointer_command(&set_icon(CursorIcon::Hidden));
+            assert!(!state.shows_cursor());
+            state.record_pointer_command(&next);
+            assert_eq!(state.shows_cursor(), visible, "{next:?}");
+        }
+    }
+}
+
+/// A standing request for the `Hidden` shape and a game that asks its window
+/// to show the pointer every frame do not undo each other: the window holds
+/// both, shows nothing, and is asked for nothing more. Another shape in the
+/// request's place then shows the pointer.
+#[test]
+fn showing_the_pointer_does_not_undo_a_standing_hidden_request() {
+    use acacia_input_core::cursor::CursorRequest;
+
+    let hidden = CursorRequest::Icon(CursorIcon::Hidden);
+    let mut world = World::new();
+    world.insert_resource(WindowCommands::default());
+    world.insert_resource(WindowState::default());
+    world.insert_resource(CursorState::new());
+    let frame = |world: &mut World, request: Option<&CursorRequest>| {
+        world
+            .resource_mut::<CursorState>()
+            .set_window_appearance(PRIMARY_WINDOW_ID.0, request, false);
+        world.resource_mut::<WindowCommands>().set_cursor_visible(true);
+        sync_input_cursor_commands(world);
+        let asked = std::mem::take(&mut world.resource_mut::<WindowCommands>().queue);
+        for command in &asked {
+            world.resource_mut::<WindowState>().record_pointer_command(command);
+        }
+        report_input_cursor(world);
+        (asked, world.resource::<WindowState>().shows_cursor())
+    };
+
+    assert_eq!(
+        frame(&mut world, Some(&hidden)),
+        (vec![set_visible(true), set_icon(CursorIcon::Hidden)], false)
+    );
+    for _ in 0..2 {
+        assert_eq!(frame(&mut world, Some(&hidden)), (vec![set_visible(true)], false));
+    }
+    assert_eq!(
+        frame(&mut world, None),
+        (vec![set_visible(true), set_icon(CursorIcon::Default)], true)
     );
 }
 
-/// An icon shows a pointer only the `Hidden` shape hid, and leaves alone one
-/// that was hidden for another reason.
+/// The input API is told what the window was asked and not what the `Hidden`
+/// shape makes of it, so a request of its own that asks for the same again
+/// leaves a pointer that shows with the next shape.
 #[test]
-fn an_icon_reveals_only_the_pointer_a_hidden_shape_hid() {
+fn the_input_api_does_not_take_the_hidden_shape_for_a_hidden_pointer() {
+    let mut world = World::new();
     let mut state = WindowState::default();
-    state.record_pointer_command(&WindowCommand::SetCursorVisible {
-        id: PRIMARY_WINDOW_ID,
-        visible: false,
-    });
-    state.record_pointer_command(&set_icon(CursorIcon::Text));
-    assert!(
-        !state.cursor_visible,
-        "a pointer hidden on purpose stays hidden under a new shape"
-    );
-
     state.record_pointer_command(&set_icon(CursorIcon::Hidden));
-    state.record_pointer_command(&set_icon(CursorIcon::Pointer));
-    assert!(state.cursor_visible, "the shape that hid it is gone");
+    world.insert_resource(state);
+    world.insert_resource(CursorState::new());
+    report_input_cursor(&mut world);
+
+    world.resource_mut::<CursorState>().dirty = true;
+    let asked = take_input_cursor_request(&mut world, PRIMARY_WINDOW_ID).expect("the input API asked");
+    let mut state = world.resource_mut::<WindowState>();
+    for command in &asked {
+        state.record_pointer_command(command);
+    }
+    assert!(!state.shows_cursor());
+    state.record_pointer_command(&set_icon(CursorIcon::Default));
+    assert!(state.shows_cursor());
 }
 
 /// A window with no state to compare against gets the shape the input API

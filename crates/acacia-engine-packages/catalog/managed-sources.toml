@@ -2348,6 +2348,7 @@ requirements = [["acacia-window"]]
 files = [
   "Window/FfiTypes.g.cs",
   "Window/Cursor.cs",
+  "Window/CursorIcon.cs",
   "Window/CursorLockMode.cs",
   "Window/CursorMode.cs",
   "Window/PresentMode.cs",
@@ -3470,6 +3471,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-input"], ["acacia-window"]]
 files = [
+  "CursorTests.cs",
   "TextInputSessionTests.cs",
 ]
 

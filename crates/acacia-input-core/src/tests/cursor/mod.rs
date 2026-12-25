@@ -83,3 +83,14 @@ fn set_window_appearance_returns_true_only_when_changed() {
     assert!(!state.set_window_appearance(1, Some(&CursorRequest::Icon(CursorIcon::Pointer)), false));
     assert!(state.set_window_appearance(1, None, false));
 }
+
+/// A shape's number is its place in `ALL`, with none skipped, so the byte
+/// that crosses the C ABI and the C# enum's value both name the shape by
+/// position.
+#[test]
+fn every_shape_is_listed_at_its_own_number() {
+    for (position, icon) in CursorIcon::ALL.iter().enumerate() {
+        assert_eq!(*icon as usize, position, "{icon:?}");
+    }
+    assert_eq!(CursorIcon::ALL.first(), Some(&CursorIcon::default()));
+}

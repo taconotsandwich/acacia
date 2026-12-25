@@ -304,11 +304,10 @@ fn publish_tabs(doc: &Document<'_>, snapshot: &EditorPanelSnapshot, rows: &mut U
 }
 
 /// The CSS shape the pointer takes over the frame for the game's `icon`, or
-/// none for the arrow the frame shows anyway.
+/// none for the arrow the frame shows anyway and for a shape with no arm here.
 fn css_cursor(icon: acacia_window::CursorIcon) -> Option<&'static str> {
     use acacia_window::CursorIcon;
     Some(match icon {
-        CursorIcon::Default | CursorIcon::Hidden => return None,
         CursorIcon::Pointer => "pointer",
         CursorIcon::Text => "text",
         CursorIcon::Crosshair => "crosshair",
@@ -325,5 +324,6 @@ fn css_cursor(icon: acacia_window::CursorIcon) -> Option<&'static str> {
         CursorIcon::NwseResize => "nwse-resize",
         CursorIcon::ColResize => "col-resize",
         CursorIcon::RowResize => "row-resize",
+        _ => return None,
     })
 }

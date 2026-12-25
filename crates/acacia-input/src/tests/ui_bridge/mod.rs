@@ -220,6 +220,28 @@ fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
     assert_eq!(cursor.take_window_appearances(), vec![(0, CursorIcon::Crosshair, None)]);
 }
 
+/// A script's request reads back while it stands, for its own window and
+/// whatever outranks it.
+#[test]
+fn a_scripts_cursor_request_reads_back_while_it_stands() {
+    let crosshair = CursorRequest::Icon(CursorIcon::Crosshair);
+    let mut input = InputState::new();
+    assert_eq!(input.script_cursor_request(0), None);
+
+    input.set_script_cursor_request(0, Some(crosshair.clone()));
+    input.apply_ui_context_claims(&[UIWindowContextClaim {
+        window: 0,
+        owns_pointer: true,
+        cursor_request: Some(CursorRequest::Icon(CursorIcon::Pointer)),
+        ..Default::default()
+    }]);
+    assert_eq!(input.script_cursor_request(0), Some(&crosshair));
+    assert_eq!(input.script_cursor_request(1), None);
+
+    input.set_script_cursor_request(0, None);
+    assert_eq!(input.script_cursor_request(0), None);
+}
+
 #[test]
 fn ui_modal_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     struct PadPromptProvider {

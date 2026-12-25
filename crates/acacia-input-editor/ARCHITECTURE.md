@@ -12,6 +12,8 @@ Package: `acacia-input`. Zone: tooling.
   production input provider, one frame at a time.
 - Reports a session's input state (devices, users, schemes, actions,
   contexts, managed handlers) to the play input debugger.
+- Drops the cursor a session's scripts ask for before they reload, and a
+  request that hides it when the editor frees the game's cursor.
 - Edits the control schemes in the input project settings.
 - Reads the machine's gamepads and the keyboard's labels for Play.
 
@@ -89,7 +91,7 @@ Key-produced text reaches the window feed beside its owning press.
 ## Testing
 
 - `src/tests/`, a file per module; `src/tests/play/` covers clipboard,
-  clock, debugger, edges, hydration, viewport and `project_tests`.
+  clock, cursor, debugger, edges, hydration, viewport and `project_tests`.
 - Steps: `breadth.acacia-input-editor` (`runtime`, `host`, import-worker
   fixture), `fast.test-framework-ui`, which runs
   `play::tests::project_tests` by name.

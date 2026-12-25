@@ -119,7 +119,7 @@ pub use raw_mouse::{
 
 mod cursor;
 
-pub use cursor::acacia_cursor_set_custom;
+pub use cursor::{acacia_cursor_set_custom, acacia_cursor_set_icon, acacia_input_test_cursor_icon_name};
 
 mod text;
 
@@ -271,6 +271,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_read_control_custom,
         acacia_input_read_control,
         acacia_cursor_set_custom,
+        acacia_cursor_set_icon,
+        acacia_input_test_cursor_icon_name,
         acacia_input_device_count,
         acacia_input_device_id,
         acacia_input_device_type,

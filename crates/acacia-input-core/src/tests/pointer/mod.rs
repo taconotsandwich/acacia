@@ -49,3 +49,18 @@ fn explicit_requests_require_their_backend_capability() {
             .is_err()
     );
 }
+
+/// Hiding the pointer is a visibility call to a platform and every other
+/// shape an icon call, of which only the default is one a backend without
+/// icons already shows.
+#[test]
+fn an_icon_asks_for_visibility_only_when_it_hides() {
+    for &icon in CursorIcon::ALL {
+        let expected = match icon {
+            CursorIcon::Hidden => PointerOperation::Visibility(false),
+            CursorIcon::Default => PointerOperation::Icon { default: true },
+            _ => PointerOperation::Icon { default: false },
+        };
+        assert_eq!(PointerOperation::for_icon(icon), expected, "{icon:?}");
+    }
+}

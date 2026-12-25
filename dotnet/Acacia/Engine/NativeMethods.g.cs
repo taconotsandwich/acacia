@@ -26844,6 +26844,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Set the cursor's shape by its CursorIcon number. Pass 0, the default shape, to give the cursor back.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_icon")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cursor_set_icon_native(byte icon);
+
+    internal static StatusCode acacia_cursor_set_icon(byte icon)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cursor_set_icon_native(icon);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cursor_set_icon_native(icon);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_icon", __ffiStart);
+        }
+    }
+
     /// <summary>Count the current input users.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

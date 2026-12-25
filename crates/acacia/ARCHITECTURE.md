@@ -54,7 +54,7 @@ Package: none. Zone: runtime.
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture (`Texture`, `TextureRef`, `TextureKind`, `RenderTextureAsset`), `Font`, `GlyphRasterMode`, `TextRenderer`, `ColorSpace`, `RenderLayerMask`, `RenderLayerSettings`, `SortLayer`, `SortOrder`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes, `ColorVision`, its enums and `ColorVisionError`), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`, `SkinInfluences`, `SkinInfluencesError`, `MaterialId`, `ProjectionType`), `persistence` (save types,
-  `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `acacia-window-script`'s `Window`,
+  `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `acacia-window-script`'s `Window` and `Cursor`,
   `WindowMode`, `PresentMode`, `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
 - `editor`, on with `editor-assets`: its one submodule `assets` (`Acacia.Editor.Assets`) holds the importer API of
   `acacia-asset`'s script module (`Importer`, `ImporterMetadata`, `invoke_importer`, ...).

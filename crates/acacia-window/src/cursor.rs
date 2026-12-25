@@ -16,6 +16,16 @@ impl crate::WindowDescriptor {
 }
 
 impl crate::WindowState {
+    /// Whether the pointer shows over this window: the window is asked to
+    /// show it, and its shape is not [`CursorIcon::Hidden`].
+    ///
+    /// This is the one place that decides it, from what was last asked of
+    /// each. Neither writes the other, so a pointer shows the same whichever
+    /// was asked first, and a request that stands undoes nothing.
+    pub fn shows_cursor(&self) -> bool {
+        self.cursor_visible && self.cursor_icon != CursorIcon::Hidden
+    }
+
     /// Record a pointer command the window applied. A command that is not
     /// about the pointer changes nothing.
     pub fn record_pointer_command(&mut self, command: &crate::WindowCommand) {
@@ -24,18 +34,10 @@ impl crate::WindowState {
             WindowCommand::SetCursorVisible { visible, .. } => self.cursor_visible = *visible,
             WindowCommand::SetCursorGrab { mode, .. } => self.cursor_grab = *mode,
             WindowCommand::SetCursorIcon { icon, .. } => {
-                if *icon == CursorIcon::Hidden {
-                    self.cursor_visible = false;
-                } else if self.cursor_icon == CursorIcon::Hidden {
-                    self.cursor_visible = true;
-                }
                 self.cursor_icon = *icon;
                 self.cursor_image = None;
             }
             WindowCommand::SetCursorImage { image, .. } => {
-                if self.cursor_icon == CursorIcon::Hidden {
-                    self.cursor_visible = true;
-                }
                 self.cursor_icon = CursorIcon::Default;
                 self.cursor_image = Some(image.clone());
             }
@@ -175,27 +177,13 @@ impl crate::WindowCommand {
         match self {
             Self::SetCursorVisible { visible, .. } => Some(PointerOperation::Visibility(*visible)),
             Self::SetCursorGrab { mode, .. } => Some(PointerOperation::Grab(*mode)),
-            Self::SetCursorIcon {
-                icon: CursorIcon::Hidden,
-                ..
-            } => Some(PointerOperation::Visibility(false)),
-            Self::SetCursorIcon { icon, .. } => Some(PointerOperation::Icon {
-                default: *icon == CursorIcon::Default,
-            }),
+            Self::SetCursorIcon { icon, .. } => Some(PointerOperation::for_icon(*icon)),
             Self::SetCursorImage { .. } => Some(PointerOperation::CustomImage { reset: false }),
             _ => None,
         }
     }
 }
 
-/// The shape a window's pointer takes.
-///
-/// This is the engine's own closed set rather than a backend's: a backend maps
-/// it onto whatever its platform calls the same shapes, so nothing above the
-/// backend names a platform cursor. `Hidden` is one of the shapes, not the
-/// absence of one, so a single decision covers everything the pointer looks
-/// like -- and a window whose pointer is hidden for another reason keeps it
-/// hidden, because only a change into or out of `Hidden` touches visibility.
 #[cfg(test)]
 #[path = "tests/cursor/mod.rs"]
 mod tests;

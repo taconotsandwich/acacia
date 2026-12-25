@@ -349,7 +349,11 @@ public sealed partial class Window
         }
     }
 
-    /// <summary>Whether the operating-system cursor is visible over the window.</summary>
+    /// <summary>
+    /// Whether the operating-system cursor is visible over the window. Setting it to false hides the cursor in every
+    /// shape. Setting it to true shows the cursor in its shape: one whose shape is <see cref="CursorIcon.Hidden"/>
+    /// stays hidden, and this reads false, until another shape takes its place.
+    /// </summary>
     public bool CursorVisible
     {
         get => ReadBoolByte(NativeMethods.acacia_window_is_cursor_visible_by_id(Id.Value), nameof(CursorVisible));

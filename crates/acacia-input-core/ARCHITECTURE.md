@@ -27,7 +27,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `CursorIcon`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 
@@ -84,8 +84,13 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
    `extends` cycle, or a duplicate control or usage (`LayoutError`).
    `Layout::declaration_errors` reports a device whose controls differ
    from its layout's.
-5. `CursorIcon` is a closed, engine-owned set, and `CursorIcon::Hidden` is
-   a shape rather than the absence of a request.
+5. `CursorIcon` is an engine-owned set that is `#[non_exhaustive]`: a
+   backend shows the default shape for one it has not mapped. One list
+   defines the shapes, their numbers and `CursorIcon::ALL`; a shape's
+   number is its place in `ALL` and the byte the C ABI and the C# enum
+   carry it as. `CursorIcon::Hidden` is a shape rather than the absence of
+   a request, and `PointerOperation::for_icon` is the one place that says
+   hiding is a visibility call.
 6. The crate forbids unsafe code.
 
 ## Dependencies

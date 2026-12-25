@@ -24,7 +24,9 @@ pub trait PlaySessionExtension: Sync {
     }
 
     /// Take `input` for the session's game, or `None` when the package takes
-    /// no input of its kind.
+    /// no input of its kind. One package takes each input, but
+    /// [`PlayInput::FreeCursor`] reaches every package: each lets go of what
+    /// it holds of the game's cursor.
     fn send_input(&self, _session: &mut PlaySession, _input: &PlayInput) -> Option<Result<(), PlayError>> {
         None
     }
@@ -80,13 +82,18 @@ pub(super) fn before_frame(session: &mut PlaySession) -> Result<(), PlayError> {
 }
 
 pub(super) fn send_input(session: &mut PlaySession, input: &PlayInput) -> Result<(), PlayError> {
+    if matches!(input, PlayInput::FreeCursor) {
+        return linked()
+            .iter()
+            .filter_map(|extension| extension.send_input(session, input))
+            .collect();
+    }
     linked()
         .iter()
         .find_map(|extension| extension.send_input(session, input))
         .unwrap_or_else(|| match input {
-            // Labels name keys for a game that reads keys, and a session
-            // without a window holds no cursor to free.
-            PlayInput::KeyLabels(_) | PlayInput::FreeCursor => Ok(()),
+            // Labels name keys for a game that reads keys.
+            PlayInput::KeyLabels(_) => Ok(()),
             _ => Err(PlayError::backend(
                 "this play session links no package that takes play input",
             )),

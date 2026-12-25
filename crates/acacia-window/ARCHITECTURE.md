@@ -93,8 +93,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    or by itself after `ANSWER_TIMEOUT` of real time, since a host may never answer, nor begin another frame.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
    allocates an id above every existing one, never 0.
-7. `CursorIcon::Hidden` is a shape: only a change into or out of
-   `Hidden` touches cursor visibility.
+7. `CursorIcon::Hidden` is a shape. `WindowState::shows_cursor` alone says
+   whether a cursor shows: the window is asked to, and its shape is another.
 8. A focused UI field's caret area and purpose win over the game's claim
    on the same window; the game's area stands only while no field has
    focus.
@@ -147,4 +147,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
 - `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, and `WindowTheme`.
+- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, and `acacia-input-core`'s `CursorIcon`.

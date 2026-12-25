@@ -142,7 +142,8 @@ impl InputState {
         self.known_cursor_windows.insert(window);
     }
 
-    /// Sets or clears a script-owned cursor request (`Cursor.SetCursor`) for `window`.
+    /// Sets or clears the script's cursor request for `window`: the picture of
+    /// `Cursor.SetCursor` or the shape of `Cursor.SetIcon`, each replacing the other.
     pub fn set_script_cursor_request(&mut self, window: u64, request: Option<CursorRequest>) {
         self.known_cursor_windows.insert(window);
         #[cfg(feature = "action-maps")]
@@ -169,6 +170,27 @@ impl InputState {
         #[cfg(not(feature = "action-maps"))]
         {
             self.upsert_fallback_cursor(FallbackCursorRole::ScriptCursor, 50, window, request.is_some(), request);
+        }
+    }
+
+    /// The script's cursor request for `window` that
+    /// [`Self::set_script_cursor_request`] last set, while it stands.
+    pub fn script_cursor_request(&self, window: u64) -> Option<&CursorRequest> {
+        #[cfg(feature = "action-maps")]
+        {
+            let role = crate::context::SystemContextRole::ScriptCursor { window };
+            let mut contexts = self.primary().context_stack.iter();
+            contexts
+                .find(|context| context.system_role.as_ref() == Some(&role))?
+                .cursor_request()
+        }
+        #[cfg(not(feature = "action-maps"))]
+        {
+            let mut entries = self.fallback_cursor_contexts.iter();
+            entries
+                .find(|entry| entry.role == FallbackCursorRole::ScriptCursor && entry.window == window)?
+                .cursor
+                .as_ref()
         }
     }
 
