@@ -27,8 +27,8 @@ public sealed partial class Window
     /// monitor, and <see cref="PlatformNotSupportedException"/> for a window that is not fullscreen where the
     /// platform does not say where its monitors are, as on Wayland. Before the platform has reported its monitors,
     /// which on a player is while the startup world's scripts attach, there is no list to refuse by: the request is
-    /// kept, and a monitor that is gone leaves the window where the platform put it. <see cref="Monitor"/> then reads
-    /// where the window is.
+    /// kept, and the window stays where the platform put it when the monitor is gone or the platform places the
+    /// window itself. <see cref="Monitor"/> then reads where the window is.
     /// </summary>
     public unsafe void SetMonitor(string name)
     {

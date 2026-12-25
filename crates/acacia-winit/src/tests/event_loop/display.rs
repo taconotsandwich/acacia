@@ -1,6 +1,9 @@
-use acacia_window::{MonitorInfo, VideoMode};
+use acacia_app::WindowMode;
+use acacia_window::{MonitorInfo, VideoMode, WindowCommand, WindowId};
 
-use crate::event_loop::display::{centred_on, current_video_mode, deepest_mode};
+use crate::event_loop::display::{
+    AskedDisplay, MonitorMove, asked_displays, centred_on, current_video_mode, deepest_mode, monitor_move,
+};
 
 fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
     VideoMode {
@@ -95,4 +98,88 @@ fn a_window_is_centred_on_the_monitor_it_moves_to() {
 fn a_window_larger_than_the_monitor_starts_at_its_corner() {
     assert_eq!(centred_on([1920, -200], [1280, 720], [1600, 900]), [1920, -200]);
     assert_eq!(centred_on([1920, -200], [1280, 720], [1600, 600]), [1920, -140]);
+}
+
+#[test]
+fn a_batch_asks_one_display_of_each_window_whatever_the_order() {
+    let (main, map) = (WindowId(0), WindowId(3));
+    let to = |id, name: &str| WindowCommand::SetMonitor {
+        id,
+        name: name.to_string(),
+    };
+    let fullscreen = |id, mode| WindowCommand::SetFullscreen { id, mode };
+    let borderless_on = |name: &str| AskedDisplay {
+        mode: Some(WindowMode::Borderless),
+        monitor: Some(name.to_string()),
+    };
+
+    let monitor_first = asked_displays(&[to(main, "DP-2"), fullscreen(main, WindowMode::Borderless)]);
+    let mode_first = asked_displays(&[fullscreen(main, WindowMode::Borderless), to(main, "DP-2")]);
+    assert_eq!(monitor_first, mode_first);
+    assert_eq!(monitor_first[&main], borderless_on("DP-2"));
+
+    let both = asked_displays(&[
+        to(main, "DP-1"),
+        to(map, "HDMI-1"),
+        fullscreen(main, WindowMode::Windowed),
+        WindowCommand::Focus { id: WindowId(7) },
+        fullscreen(main, WindowMode::Borderless),
+        WindowCommand::SetVideoMode {
+            id: map,
+            mode: mode(1920, 1080, 60_000),
+        },
+        to(main, "DP-2"),
+    ]);
+    assert_eq!(both.len(), 2);
+    assert_eq!(both[&main], borderless_on("DP-2"));
+    assert_eq!(
+        both[&map],
+        AskedDisplay {
+            mode: Some(WindowMode::Exclusive),
+            monitor: Some("HDMI-1".to_string()),
+        }
+    );
+}
+
+#[test]
+fn a_batch_that_asks_nothing_of_a_display_names_no_window() {
+    let id = WindowId(0);
+    let commands = [
+        WindowCommand::Focus { id },
+        WindowCommand::SetMaximized { id, maximized: true },
+    ];
+
+    assert!(asked_displays(&commands).is_empty());
+    assert!(asked_displays(&[]).is_empty());
+}
+
+#[test]
+fn a_fullscreen_mode_asked_for_beside_a_monitor_takes_the_window_there() {
+    for held in [WindowMode::Windowed, WindowMode::Borderless, WindowMode::Exclusive] {
+        for positions in [true, false] {
+            for asked in [WindowMode::Borderless, WindowMode::Exclusive] {
+                assert_eq!(monitor_move(Some(asked), held, positions), MonitorMove::WithMode);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_fullscreen_window_covers_the_monitor_it_is_moved_to() {
+    for held in [WindowMode::Borderless, WindowMode::Exclusive] {
+        for positions in [true, false] {
+            assert_eq!(monitor_move(None, held, positions), MonitorMove::Cover);
+        }
+    }
+}
+
+#[test]
+fn a_window_out_of_fullscreen_is_centred_where_the_platform_says_where_monitors_are() {
+    assert_eq!(monitor_move(None, WindowMode::Windowed, true), MonitorMove::Centre);
+    assert_eq!(monitor_move(None, WindowMode::Windowed, false), MonitorMove::Refuse);
+    for held in [WindowMode::Windowed, WindowMode::Borderless, WindowMode::Exclusive] {
+        let leaving = Some(WindowMode::Windowed);
+        assert_eq!(monitor_move(leaving, held, true), MonitorMove::Centre);
+        assert_eq!(monitor_move(leaving, held, false), MonitorMove::Refuse);
+    }
 }

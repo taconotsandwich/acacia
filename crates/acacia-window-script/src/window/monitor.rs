@@ -24,7 +24,8 @@ impl Window {
     /// its monitors, which on a player is while the startup world's scripts
     /// attach, there is no list to refuse by: the request is kept for the
     /// backend, which leaves the window where the platform put it when the
-    /// monitor is gone. [`Self::monitor`] then reads where the window is.
+    /// monitor is gone or the platform places the window itself.
+    /// [`Self::monitor`] then reads where the window is.
     pub fn set_monitor(&self, ctx: &mut ScriptCtx<'_>, name: &str) -> Result<(), WindowError> {
         self.write(
             ctx,
