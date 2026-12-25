@@ -399,6 +399,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-play-child example `play-pacing` is excluded from libtest correctness evidence because the benchmark registry owns its Play frame pacing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-play-child",
+        target: "script_reload",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-play-child benchmark `script_reload` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-project",
         target: "play_image_reuse",
         target_kind: "example",
@@ -454,6 +464,26 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_class: "benchmark",
         rationale: concat!(
             "acacia-render-integration benchmark `render_pass_costs` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "asset_loading",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `asset_loading` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "startup",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `startup` is excluded from correctness ",
             "evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
