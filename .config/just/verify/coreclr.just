@@ -131,7 +131,7 @@ coreclr-editor-tilemap-palette: import-fixture-worker editor-managed-declaration
 
 # Ignored CoreCLR and linked-GPU package window Play-child sessions
 [private, group("coreclr")]
-[metadata("id=coreclr.editor-package-windows-play", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet", "packages=every")]
+[metadata("id=coreclr.editor-package-windows-play", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet", "packages=every", "play-packages=acacia-animation2d,acacia-animation3d,acacia-behavior,acacia-graph,acacia-import-gltf,acacia-script-cs")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

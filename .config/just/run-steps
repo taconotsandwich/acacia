@@ -66,6 +66,9 @@
 #   packages=<id>[,<id>]   the engine packages the step tests beyond its
 #                          crates' own, or every; checked by
 #                          `acacia-dev-catalog package-steps`, not here
+#   play-packages=<id>[,<id>]  the engine packages the staged Play child of a
+#                          fixtures=play-child step needs: a profile without
+#                          them leaves the step out
 #   profile=full           the step runs only under the full engine profile
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:
@@ -103,7 +106,7 @@ def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo
   "cargo-nextest", "kani", "mdbook", "miri", "node", "sccache", "chrome-for-testing",
   "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
 def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures",
-  "packages", "profile"];
+  "packages", "play-packages", "profile"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
   "after", "profile_reason"];
 def member_keys: ["id", "group", "reads", "list", "folders", "command", "lines", "env", "profile_reason"];

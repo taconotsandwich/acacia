@@ -65,6 +65,9 @@ pub struct CatalogStep {
     /// The engine packages it tests beyond its crates' own: catalog ids, or
     /// `every`.
     pub packages: Vec<String>,
+    /// The engine packages the staged Play child must be built with for the
+    /// projects its tests play.
+    pub play_packages: Vec<String>,
     /// Whether `profile=full` restricts this step to the full engine profile.
     pub profile_full: bool,
     /// Whether an active engine profile rewrote `command` and `lines`.
@@ -113,6 +116,8 @@ const HOSTS: &[&str] = &[
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 /// The `packages` value of a step that tests every engine package.
 pub const EVERY_PACKAGE: &str = "every";
+/// The fixture environment of a step whose tests start the staged Play child.
+const PLAY_CHILD_FIXTURE: &str = "play-child";
 pub const RESOURCES: &[&str] = &[
     "acacia-bindgen-bin",
     "acacia-cli-bin",
@@ -429,26 +434,19 @@ fn recipe_step(
             kind: kind.to_owned(),
         });
     }
-    let packages = metadata
-        .get("packages")
-        .map(|ids| ids.split(',').map(str::to_owned).collect::<Vec<_>>())
-        .unwrap_or_default();
-    for (index, id) in packages.iter().enumerate() {
-        if id == EVERY_PACKAGE {
-            if packages.len() > 1 {
-                return Err(RecipeError::AllPackagesWithOthers { recipe: what });
-            }
-        } else if acacia_engine_packages::package_spec(id).is_none() {
-            return Err(RecipeError::UnknownPackage {
-                recipe: what,
-                package: id.clone(),
-            });
-        } else if packages[..index].contains(id) {
-            return Err(RecipeError::DuplicatePackage {
-                recipe: what,
-                package: id.clone(),
-            });
+    let packages = match metadata.get("packages") {
+        Some(ids) if ids == EVERY_PACKAGE => vec![ids.clone()],
+        Some(ids) if ids.split(',').any(|id| id == EVERY_PACKAGE) => {
+            return Err(RecipeError::AllPackagesWithOthers { recipe: what });
         }
+        ids => catalog_packages(&what, ids)?,
+    };
+    let play_packages = catalog_packages(&what, metadata.get("play-packages"))?;
+    let stages_play_child = metadata
+        .get("fixtures")
+        .is_some_and(|names| names.split(',').any(|name| name == PLAY_CHILD_FIXTURE));
+    if !play_packages.is_empty() && !stages_play_child {
+        return Err(RecipeError::PlayPackagesWithoutPlayChild { recipe: what });
     }
     let profile_full = match metadata.get("profile").map(String::as_str) {
         None => false,
@@ -506,6 +504,7 @@ fn recipe_step(
         resources,
         kind,
         packages,
+        play_packages,
         profile_full,
         rewritten: false,
         left_out_reason: None,
@@ -515,6 +514,28 @@ fn recipe_step(
         lines: body.lines,
         dependencies,
     })
+}
+
+/// The catalog packages a metadata list names, each once.
+fn catalog_packages(what: &str, ids: Option<&String>) -> Result<Vec<String>, RecipeError> {
+    let packages = ids
+        .map(|ids| ids.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .unwrap_or_default();
+    for (index, id) in packages.iter().enumerate() {
+        if acacia_engine_packages::package_spec(id).is_none() {
+            return Err(RecipeError::UnknownPackage {
+                recipe: what.to_owned(),
+                package: id.clone(),
+            });
+        }
+        if packages[..index].contains(id) {
+            return Err(RecipeError::DuplicatePackage {
+                recipe: what.to_owned(),
+                package: id.clone(),
+            });
+        }
+    }
+    Ok(packages)
 }
 
 fn rows_family(
@@ -599,6 +620,7 @@ fn row_step(row: &Row) -> CatalogStep {
         resources: row.resources().iter().map(|name| (*name).to_owned()).collect(),
         kind: row.runner_kind().map(str::to_owned),
         packages: Vec::new(),
+        play_packages: Vec::new(),
         profile_full: false,
         rewritten: false,
         left_out_reason: None,

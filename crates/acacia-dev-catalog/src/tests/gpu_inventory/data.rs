@@ -866,7 +866,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-rendering-editor/src/tests/present.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-play-cpu"]),
-    ("crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs", &["gpu.host-play-cpu"]),
+    ("crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs", &["gpu.host-play-child"]),
     (
         "crates/acacia-rendering-editor/src/tests/viewport/capture/convergence.rs",
         &["gpu.project-tests-viewport-capture"],

@@ -12,6 +12,7 @@ use crate::{
 };
 
 mod dotnet_tests;
+mod play_child;
 mod scoped_hosts;
 
 fn workspace_inventory() -> CargoInventory {
