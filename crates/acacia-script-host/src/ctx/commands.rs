@@ -252,6 +252,11 @@ fn enqueue_created_node(
 }
 
 impl ScriptCtx<'_> {
+    /// Queue `command` in the image that owns the world.
+    pub(crate) fn push_world_command(&self, command: WorldCommandOp) {
+        (self.seams().commands().push_world_command)(Vec::new(), command);
+    }
+
     /// Instantiate `prototype`: reserve a fresh entity id - returned immediately,
     /// already alive and usable this frame - and enqueue a deep clone of the
     /// prototype's subtree onto it.

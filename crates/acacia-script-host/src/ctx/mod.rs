@@ -75,6 +75,7 @@ use acacia_ecs::{
     Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, ResMut,
     Resource, WorldAccess,
 };
+use acacia_scripting_core::ScriptTypeId;
 
 use crate::access::{read_component, read_resource, resource_name, write_resource};
 use crate::mask::Callback;
@@ -230,6 +231,26 @@ impl<'w> ScriptCtx<'w> {
         self
     }
 
+    /// The type and the attachment identity of the instance this context
+    /// dispatches into, if any.
+    pub(crate) fn attachment(&self) -> Option<(ScriptTypeId, u64)> {
+        let column = self.self_cid?;
+        let identity = self.native_script_states()?.attachment_identity(self.entity, column)?;
+        let script = self.component_registry().get(column)?;
+        Some((ScriptTypeId::from_name(script.name), identity))
+    }
+
+    /// Whether this context is declared-access and `component` is a host
+    /// component its declaration does not name in `write`.
+    pub(crate) fn undeclared_write(&self, component: &str) -> bool {
+        self.declared_view().is_some_and(|view| {
+            self.component_registry()
+                .iter()
+                .find(|info| info.name == component)
+                .is_some_and(|info| !view.access().component_writes().contains(&info.type_id))
+        })
+    }
+
     #[cfg(feature = "ui")]
     pub(crate) fn ui_listener_instance(&self) -> crate::ui::ListenerInstance {
         let component = self.self_cid.expect("UI listeners require a running script instance");
@@ -352,7 +373,7 @@ impl<'w> ScriptCtx<'w> {
     /// either arm. Every world helper projects through it, and `WorldAccess`'s
     /// component and resource accessors hand back *guards*, so a borrow taken
     /// here is checked by the ECS's own cells for as long as it is held.
-    fn world_access(&self) -> WorldAccess<'w> {
+    pub(crate) fn world_access(&self) -> WorldAccess<'w> {
         match self.world {
             CtxWorld::Exclusive(world) => world,
             CtxWorld::Declared(view) => view.world,
@@ -402,7 +423,7 @@ impl<'w> ScriptCtx<'w> {
     /// T` handed out by [`component_mut_ref`](Self::component_mut_ref) keeps
     /// `*self` exclusively borrowed for its whole life, so no path taking
     /// `&self` - this one included - can run while one is alive.
-    fn release_component_borrow(&self) {
+    pub(crate) fn release_component_borrow(&self) {
         self.held.take();
     }
 
