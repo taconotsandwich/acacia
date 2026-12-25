@@ -10,6 +10,7 @@ fields = [
     { name = "visible", type = "u8" },
     { name = "pixels_per_unit", type = "f32" },
     { name = "max_width", type = "f32" },
+    { name = "raster_mode", type = "u8" },
 ]
 
 [[functions]]

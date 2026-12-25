@@ -86,3 +86,56 @@ fn caret_splits_a_collapsed_white_space_cluster_by_source_grapheme() {
     assert_eq!(line.caret_offset_x(source, 4), 40.0);
     assert_eq!(line.caret_offset_x(source, 5), 50.0);
 }
+
+#[test]
+fn pixel_glyph_quad_position_snaps_fractional_baseline_and_preserves_equal_native_gaps() {
+    let mut first = glyph(0, 1, 0, 0.0, 5.0);
+    first.y = 7.8;
+    first.raster_offset = [1.0, -7.0];
+    let mut second = glyph(1, 2, 0, 6.0, 5.0);
+    second.y = 7.8;
+    second.raster_offset = [1.0, -7.0];
+    let mut third = glyph(2, 3, 0, 12.0, 5.0);
+    third.y = 8.8;
+    third.raster_offset = [1.0, -6.0];
+
+    let mut shaped_line = line(vec![first, second, third], false);
+    shaped_line.y = 7.8;
+
+    let p0 = shaped_line.glyph_quad_position(&shaped_line.glyphs[0], GlyphRasterMode::Pixel);
+    let p1 = shaped_line.glyph_quad_position(&shaped_line.glyphs[1], GlyphRasterMode::Pixel);
+    let p2 = shaped_line.glyph_quad_position(&shaped_line.glyphs[2], GlyphRasterMode::Pixel);
+    assert_eq!(p0, [1.0, 1.0]);
+    assert_eq!(p1, [7.0, 1.0]);
+    assert_eq!(p2, [13.0, 3.0]);
+    assert_eq!(p1[0] - (p0[0] + first.width), p2[0] - (p1[0] + second.width));
+
+    for mode in [GlyphRasterMode::Smooth, GlyphRasterMode::Sdf] {
+        assert_eq!(
+            shaped_line.glyph_quad_position(&shaped_line.glyphs[0], mode),
+            [1.0, 0.8000002]
+        );
+        assert_eq!(
+            shaped_line.glyph_quad_position(&shaped_line.glyphs[1], mode),
+            [7.0, 0.8000002]
+        );
+    }
+}
+
+#[test]
+fn centered_origin_pixels_rounds_half_extents_only_in_pixel_mode() {
+    assert_eq!(
+        centered_origin_pixels([25.0, 9.6], GlyphRasterMode::Pixel),
+        [-12.0, 4.0]
+    );
+    assert_eq!(
+        centered_origin_pixels([24.0, 8.0], GlyphRasterMode::Pixel),
+        [-12.0, 4.0]
+    );
+    assert_eq!(centered_origin_pixels([0.0, -3.0], GlyphRasterMode::Pixel), [-0.0, 0.0]);
+    assert_eq!(
+        centered_origin_pixels([25.0, 9.6], GlyphRasterMode::Smooth),
+        [-12.5, 4.8]
+    );
+    assert_eq!(centered_origin_pixels([25.0, 9.6], GlyphRasterMode::Sdf), [-12.5, 4.8]);
+}

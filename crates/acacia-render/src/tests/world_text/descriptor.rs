@@ -290,6 +290,11 @@ fn text_renderer_descriptor_contract_and_validation_preserve_existing_component(
         desc::field_descriptor!("Visible", "Visible", FieldType::Bool),
         desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", FieldType::F32),
         desc::field_descriptor!("MaxWidth", "Max Width", FieldType::F32),
+        desc::field_descriptor!(
+            "RasterMode",
+            "Raster Mode",
+            desc::enum_field_type!(vec!["Smooth".to_string(), "Sdf".to_string(), "Pixel".to_string(),]),
+        ),
     ];
     assert_eq!(
         descriptor_report(&descriptor.component_descriptor),
@@ -315,6 +320,7 @@ fn text_renderer_descriptor_contract_and_validation_preserve_existing_component(
         visible: true,
         pixels_per_unit: 80.0,
         max_width: 4.0,
+        raster_mode: acacia_text::GlyphRasterMode::Pixel,
     };
     world.add_component(entity, initial.clone());
 
@@ -333,6 +339,8 @@ fn text_renderer_descriptor_contract_and_validation_preserve_existing_component(
     mutate("PixelsPerUnit", Value::Float(-1.0));
     mutate("MaxWidth", Value::Float(-0.25));
     mutate("MaxWidth", Value::Float(f64::INFINITY));
+    mutate("RasterMode", Value::String("Bicubic".to_string()));
+    mutate("RasterMode", Value::Integer(2));
     mutate(
         "Color",
         Value::Array(vec![Value::Float(1.0), Value::Float(1.0), Value::Float(1.0)]),

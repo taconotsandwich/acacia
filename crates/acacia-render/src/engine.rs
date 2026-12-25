@@ -345,6 +345,11 @@ pub enum TextRendererWriteError {
     Invalid(&'static str),
 }
 
+/// Decode a raw C ABI byte ordinal into a [`acacia_text::GlyphRasterMode`].
+pub const fn text_renderer_raster_mode_from_raw(raw: u8) -> Option<acacia_text::GlyphRasterMode> {
+    crate::world_text::pixel_grid::raster_mode_from_raw(raw)
+}
+
 /// Validated non-text fields of a [`TextRenderer`], ready to apply.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ValidatedTextRendererFields {
@@ -356,6 +361,7 @@ pub struct ValidatedTextRendererFields {
     pub visible: bool,
     pub pixels_per_unit: f32,
     pub max_width: f32,
+    pub raster_mode: acacia_text::GlyphRasterMode,
 }
 
 /// Validate [`TextRenderer`] fields before mutating or constructing a component.
@@ -369,6 +375,7 @@ pub fn check_text_renderer_fields(
     visible: bool,
     pixels_per_unit: f32,
     max_width: f32,
+    raster_mode: acacia_text::GlyphRasterMode,
 ) -> Result<ValidatedTextRendererFields, TextRendererWriteError> {
     let candidate = TextRenderer {
         text: String::new(),
@@ -380,6 +387,7 @@ pub fn check_text_renderer_fields(
         visible,
         pixels_per_unit,
         max_width,
+        raster_mode,
     };
     candidate.validate_internal().map_err(TextRendererWriteError::Invalid)?;
     Ok(ValidatedTextRendererFields {
@@ -391,6 +399,7 @@ pub fn check_text_renderer_fields(
         visible,
         pixels_per_unit,
         max_width,
+        raster_mode,
     })
 }
 
@@ -404,6 +413,7 @@ pub fn apply_text_renderer_fields(renderer: &mut TextRenderer, fields: Validated
     renderer.visible = fields.visible;
     renderer.pixels_per_unit = fields.pixels_per_unit;
     renderer.max_width = fields.max_width;
+    renderer.raster_mode = fields.raster_mode;
 }
 
 /// Construct a validated [`TextRenderer`] from validated fields and text.
@@ -418,5 +428,6 @@ pub fn build_text_renderer(fields: ValidatedTextRendererFields, text: String) ->
         visible: fields.visible,
         pixels_per_unit: fields.pixels_per_unit,
         max_width: fields.max_width,
+        raster_mode: fields.raster_mode,
     }
 }

@@ -2902,6 +2902,7 @@ struct acacia_ffi_text_renderer {
     uint8_t visible;
     float pixels_per_unit;
     float max_width;
+    uint8_t raster_mode;
 };
 
 typedef uint8_t acacia_body_type;

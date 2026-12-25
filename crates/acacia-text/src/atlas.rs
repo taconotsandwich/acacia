@@ -20,15 +20,16 @@ const MAX_SIZE: u32 = 4096;
 const PADDING: u32 = 1;
 
 /// How a glyph's bitmap is rasterized into the shared [`GlyphAtlas`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GlyphRasterMode {
     /// Antialiased pixel-grid alpha coverage bitmap.
     #[default]
-    Smooth,
+    Smooth = 0,
     /// Single-channel signed distance field at [`SDF_CANONICAL_RASTER_SIZE`].
-    Sdf,
+    Sdf = 1,
     /// Unhinted 1-bit (`0` or `255`) binary pixel-art coverage mask.
-    Pixel,
+    Pixel = 2,
 }
 
 /// Identity of one rasterized glyph bitmap.

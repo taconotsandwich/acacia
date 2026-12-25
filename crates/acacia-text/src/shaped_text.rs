@@ -203,6 +203,39 @@ impl ShapedLine {
 
         0.0
     }
+
+    /// Top-left logical quad origin of `glyph` on this line under `raster_mode`.
+    ///
+    /// [`GlyphRasterMode::Pixel`] snaps the line's baseline and each glyph's
+    /// bearing to whole logical pixels so every glyph on the line shares one
+    /// integer row; [`GlyphRasterMode::Smooth`] and [`GlyphRasterMode::Sdf`]
+    /// preserve subpixel layout coordinates.
+    pub fn glyph_quad_position(&self, glyph: &ShapedGlyph, raster_mode: GlyphRasterMode) -> [f32; 2] {
+        match raster_mode {
+            GlyphRasterMode::Pixel => [
+                (glyph.x + glyph.raster_offset[0]).round(),
+                self.y.round() + (glyph.y - self.y).round() + glyph.raster_offset[1].round(),
+            ],
+            GlyphRasterMode::Smooth | GlyphRasterMode::Sdf => {
+                [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]]
+            }
+        }
+    }
+}
+
+/// Logical top-left offset that centres a shaped text box of `layout_size`
+/// around `(0, 0)` under `raster_mode`.
+///
+/// [`GlyphRasterMode::Pixel`] rounds the half-extents down to whole logical
+/// pixels so odd-width or fractional-line-height boxes do not shift every
+/// glyph onto a half-pixel boundary; other modes keep exact half-extents.
+pub fn centered_origin_pixels(layout_size: [f32; 2], raster_mode: GlyphRasterMode) -> [f32; 2] {
+    let width = layout_size[0].max(1.0);
+    let height = layout_size[1].max(1.0);
+    match raster_mode {
+        GlyphRasterMode::Pixel => [-(width * 0.5).floor(), (height * 0.5).floor()],
+        GlyphRasterMode::Smooth | GlyphRasterMode::Sdf => [-width * 0.5, height * 0.5],
+    }
 }
 
 /// The visual x of one cluster edge: where a caret at source offset `caret`

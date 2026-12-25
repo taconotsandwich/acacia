@@ -214,7 +214,7 @@ pub mod rendering {
         RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize,
         SortLayerSettings, TextRenderer,
     };
-    pub use acacia_text::script::Font;
+    pub use acacia_text::script::{Font, GlyphRasterMode};
 }
 #[cfg(feature = "acacia-rendering2d")]
 pub use acacia_render2d::script as rendering2d;

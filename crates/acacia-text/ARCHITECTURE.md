@@ -34,7 +34,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan` and the bidi level it resolved to over a paragraph wider than the text shaped (`bidi_level`): once any span of a call has one, every span is written at exactly its level, the base mark opening each paragraph and one override per level raised and one pop per level dropped only where the level changes, so spans at one level still shape as one run, their own `direction` and `unicode-bidi` unread and a level below the base's laid out at the base; family runs and indent; buffer offsets back to each prepared text |
 | `line_break`, `direction`, `ellipsis` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (`unicode-bidi`), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow` (uses `cosmic-text` `Ellipsize::End` for single-line single-span unemboldened text and `Elision` otherwise) |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from `cosmic-text` `DecorationSpan` metrics during shaping and font metrics for re-sliced lines; `ClassedRange`; synthetic bold strength |
-| `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
+| `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, `centered_origin_pixels`, and the raster keys a glyph paints under |
 | `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `GlyphRasterMode`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`, `glyph_atlas_frame_end_system`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
 | `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
 | `editing` | `apply_text_edit`, `TextFieldState`, `TextEditHistory`, `TextSelection`, `TextComposition`, clipboard, input filters, masking and word steps |
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `FontLoader`, registered with the asset server by `acacia-render`.
+- `FontLoader`, registered with the asset server by `acacia-render`; `script` re-exports `Font` and `GlyphRasterMode`.

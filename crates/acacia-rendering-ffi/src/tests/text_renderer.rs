@@ -32,6 +32,7 @@ fn data() -> FfiTextRenderer {
         visible: 1,
         pixels_per_unit: 100.0,
         max_width: 0.0,
+        raster_mode: 1,
     }
 }
 
@@ -80,6 +81,45 @@ fn visible_is_zero_or_one() {
             Ok(0),
             "a refused update leaves the renderer as it was"
         );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn raster_mode_round_trips_and_refuses_unknown_ordinals() {
+    let mut world = setup();
+    let entity = FfiEntity::from(world.spawn());
+    enter_world(&mut world, |_| {
+        let initial = data();
+        assert_eq!(
+            // SAFETY: a zero length never reads the text.
+            unsafe { acacia_text_renderer_add(entity, Some(&initial), std::ptr::null(), 0) },
+            StatusCode::Ok
+        );
+        assert_eq!(renderer_of(entity).map(|renderer| renderer.raster_mode), Ok(1));
+
+        for raw in [0_u8, 2_u8, 1_u8] {
+            let next = FfiTextRenderer {
+                raster_mode: raw,
+                ..initial
+            };
+            assert_eq!(acacia_text_renderer_set(entity, Some(&next)), StatusCode::Ok);
+            assert_eq!(renderer_of(entity).map(|renderer| renderer.raster_mode), Ok(raw));
+        }
+
+        let invalid = FfiTextRenderer {
+            raster_mode: 3,
+            ..initial
+        };
+        assert_eq!(
+            acacia_text_renderer_set(entity, Some(&invalid)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            peek_last_error(),
+            "RasterMode must be Smooth (0), Sdf (1), or Pixel (2)"
+        );
+        assert_eq!(renderer_of(entity).map(|renderer| renderer.raster_mode), Ok(1));
     })
     .expect("no world is bound");
 }

@@ -6972,11 +6972,13 @@ acacia-render	Acacia.Engine	method	TextRenderer	font	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	font_size	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	max_width	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	raster_mode	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_color	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_font	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_font_size	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_max_width	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_raster_mode	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_sort_layer	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_sort_order	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	set_text	self	script
@@ -6990,6 +6992,7 @@ acacia-render	Acacia.Engine	method	TextRenderer	with_font	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_font_size	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_max_width	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_raster_mode	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_sort_layer	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_sort_order	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_text	self	script
@@ -8157,9 +8160,13 @@ acacia-test	Acacia.Testing	variant_field	InputRecordingError::InvalidClock	frame
 acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	duration_frames		script
 acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	frame		script
 acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	previous_frame		script
+acacia-text	Acacia.Engine	enum	GlyphRasterMode			script
 acacia-text	Acacia.Engine	method	Font	family	self	script
 acacia-text	Acacia.Engine	method	Font	weight	self	script
 acacia-text	Acacia.Engine	struct	Font			script
+acacia-text	Acacia.Engine	variant	GlyphRasterMode	Pixel	unit	script
+acacia-text	Acacia.Engine	variant	GlyphRasterMode	Sdf	unit	script
+acacia-text	Acacia.Engine	variant	GlyphRasterMode	Smooth	unit	script
 acacia-tilemap	Acacia.Engine	const	CellAxis	ALL		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	COUNT		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	IDENTITY		script

@@ -86,6 +86,10 @@ pub struct TextRenderer {
     /// Wrap width in world units, or zero for unbounded lines.
     #[node_component(rename = "MaxWidth")]
     pub(crate) max_width: f32,
+    /// How glyphs are rasterized into the shared glyph atlas and placed on the world plane.
+    #[serde(default = "super::pixel_grid::default_raster_mode")]
+    #[node_component(rename = "RasterMode", group = super::pixel_grid::RasterModeKey)]
+    pub(crate) raster_mode: acacia_text::GlyphRasterMode,
 }
 
 impl Default for TextRenderer {
@@ -100,6 +104,7 @@ impl Default for TextRenderer {
             visible: true,
             pixels_per_unit: 100.0,
             max_width: 0.0,
+            raster_mode: acacia_text::GlyphRasterMode::Sdf,
         }
     }
 }
@@ -228,6 +233,20 @@ impl TextRenderer {
     #[must_use]
     pub const fn with_max_width(mut self, max_width: f32) -> Self {
         self.max_width = max_width;
+        self
+    }
+
+    pub const fn raster_mode(&self) -> acacia_text::GlyphRasterMode {
+        self.raster_mode
+    }
+
+    pub fn set_raster_mode(&mut self, raster_mode: acacia_text::GlyphRasterMode) {
+        self.raster_mode = raster_mode;
+    }
+
+    #[must_use]
+    pub const fn with_raster_mode(mut self, raster_mode: acacia_text::GlyphRasterMode) -> Self {
+        self.raster_mode = raster_mode;
         self
     }
 

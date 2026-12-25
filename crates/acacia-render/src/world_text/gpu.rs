@@ -125,7 +125,7 @@ pub struct WorldTextGpu {
     view_bg_layout: BindGroupLayout,
     atlas_bg_layout: BindGroupLayout,
     pipeline_layout: PipelineLayout,
-    sampler: Sampler,
+    samplers: [Sampler; 2],
     pipelines: TargetPipelines<TextureFormat, FormatPipelines>,
     view_buffer: Buffer,
     view_capacity: usize,
@@ -134,7 +134,7 @@ pub struct WorldTextGpu {
     view_bind_group: BindGroup,
     atlas_texture: Texture,
     atlas_size: (u32, u32),
-    atlas_bind_group: BindGroup,
+    atlas_bind_groups: [BindGroup; 2],
     uploaded_atlas_revision: u64,
 }
 
@@ -229,6 +229,18 @@ impl WorldTextGpu {
         })
     }
 
+    fn create_atlas_bind_groups(
+        gpu: &GpuDevice,
+        layout: &BindGroupLayout,
+        view: &TextureView,
+        samplers: &[Sampler; 2],
+    ) -> Result<[BindGroup; 2], GpuError> {
+        Ok([
+            Self::create_atlas_bind_group(gpu, layout, view, &samplers[0])?,
+            Self::create_atlas_bind_group(gpu, layout, view, &samplers[1])?,
+        ])
+    }
+
     fn new(gpu: &GpuDevice, depth_format: TextureFormat) -> Result<Self, GpuError> {
         let alignment = gpu.limits().min_uniform_buffer_offset_alignment.max(1) as u64;
         let view_matrix_stride = align_to(VIEW_MATRIX_SIZE, alignment) as u32;
@@ -283,23 +295,29 @@ impl WorldTextGpu {
             bind_group_layouts: &[Some(&view_bg_layout), Some(&atlas_bg_layout)],
             immediate_size: 0,
         })?;
-        let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("world_text_atlas_sampler".into()),
-            address_mode_u: AddressMode::ClampToEdge,
-            address_mode_v: AddressMode::ClampToEdge,
-            address_mode_w: AddressMode::ClampToEdge,
-            mag_filter: FilterMode::Linear,
-            min_filter: FilterMode::Linear,
-            mipmap_filter: FilterMode::Linear,
-            ..Default::default()
-        })?;
+        let make_sampler = |label: &'static str, filter: FilterMode| {
+            gpu.create_sampler(&SamplerDescriptor {
+                label: Some(label.into()),
+                address_mode_u: AddressMode::ClampToEdge,
+                address_mode_v: AddressMode::ClampToEdge,
+                address_mode_w: AddressMode::ClampToEdge,
+                mag_filter: filter,
+                min_filter: filter,
+                mipmap_filter: filter,
+                ..Default::default()
+            })
+        };
+        let samplers = [
+            make_sampler("world_text_atlas_linear_sampler", FilterMode::Linear)?,
+            make_sampler("world_text_atlas_nearest_sampler", FilterMode::Nearest)?,
+        ];
         let view_capacity = 8;
         let instance_capacity = 64;
         let view_buffer = Self::create_view_buffer(gpu, view_capacity, view_matrix_stride)?;
         let instance_buffer = Self::create_instance_buffer(gpu, instance_capacity)?;
         let view_bind_group = Self::create_view_bind_group(gpu, &view_bg_layout, &view_buffer, &instance_buffer)?;
         let (atlas_texture, atlas_view) = Self::create_atlas_texture(gpu, 1, 1)?;
-        let atlas_bind_group = Self::create_atlas_bind_group(gpu, &atlas_bg_layout, &atlas_view, &sampler)?;
+        let atlas_bind_groups = Self::create_atlas_bind_groups(gpu, &atlas_bg_layout, &atlas_view, &samplers)?;
         Ok(Self {
             device_id: gpu.id(),
             depth_format,
@@ -307,7 +325,7 @@ impl WorldTextGpu {
             view_bg_layout,
             atlas_bg_layout,
             pipeline_layout,
-            sampler,
+            samplers,
             pipelines: TargetPipelines::default(),
             view_buffer,
             view_capacity,
@@ -316,7 +334,7 @@ impl WorldTextGpu {
             view_bind_group,
             atlas_texture,
             atlas_size: (1, 1),
-            atlas_bind_group,
+            atlas_bind_groups,
             uploaded_atlas_revision: u64::MAX,
         })
     }
@@ -362,8 +380,8 @@ impl WorldTextGpu {
         if self.uploaded_atlas_revision != atlas_rev || self.atlas_size != atlas_dims {
             if self.atlas_size != atlas_dims {
                 let (texture, view) = Self::create_atlas_texture(gpu, atlas_dims.0, atlas_dims.1)?;
-                self.atlas_bind_group =
-                    Self::create_atlas_bind_group(gpu, &self.atlas_bg_layout, &view, &self.sampler)?;
+                self.atlas_bind_groups =
+                    Self::create_atlas_bind_groups(gpu, &self.atlas_bg_layout, &view, &self.samplers)?;
                 self.atlas_texture = texture;
                 self.atlas_size = atlas_dims;
             }
@@ -536,11 +554,15 @@ pub fn draw_world_text_entry(
     let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
         return;
     };
-    let Some(matrix) = world_text_matrix(entry, world, &current_view) else {
+    let Some(mut matrix) = world_text_matrix(entry, world, &current_view) else {
         return;
     };
     if !projected_text_is_stable(entry, matrix, &current_view) {
         return;
+    }
+    let is_pixel = entry.raster_mode == acacia_text::GlyphRasterMode::Pixel;
+    if is_pixel {
+        matrix = super::pixel_grid::snap_world_text_matrix(matrix, viewport);
     }
     if entry.view_slot >= state.view_capacity {
         return;
@@ -559,7 +581,7 @@ pub fn draw_world_text_entry(
     pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &state.view_bind_group, &[offset]);
-    pass.set_bind_group(1, &state.atlas_bind_group, &[]);
+    pass.set_bind_group(1, &state.atlas_bind_groups[usize::from(is_pixel)], &[]);
     let start = entry.instance_start.saturating_mul(6);
     let end = start.saturating_add(entry.instance_count.saturating_mul(6));
     pass.draw(start..end, 0..1);

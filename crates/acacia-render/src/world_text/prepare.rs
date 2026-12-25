@@ -33,6 +33,7 @@ pub struct WorldTextDrawEntry {
     pub instance_start: u32,
     pub instance_count: u32,
     pub view_slot: usize,
+    pub raster_mode: acacia_text::GlyphRasterMode,
 }
 
 /// Prepared world-space text draws for the current frame, sorted by `(sort_layer, sort_order)`.
@@ -115,10 +116,7 @@ fn world_plane_transform(world: &World, entity: Entity, space: RenderViewSpace) 
     Some(Mat4::from_scale_rotation_translation(scale, rotation, position))
 }
 
-fn local_from_text_pixels(pixels_per_unit: f32, world_size: [f32; 2]) -> Mat4 {
-    let ppu = pixels_per_unit.max(0.0001);
-    let world_width = world_size[0].max(0.0001);
-    let world_height = world_size[1].max(0.0001);
+fn local_from_text_pixels_with_translation(ppu: f32, translation: [f32; 2]) -> Mat4 {
     Mat4::from_cols_array(&[
         1.0 / ppu,
         0.0,
@@ -132,17 +130,31 @@ fn local_from_text_pixels(pixels_per_unit: f32, world_size: [f32; 2]) -> Mat4 {
         0.0,
         1.0,
         0.0,
-        -world_width * 0.5,
-        world_height * 0.5,
+        translation[0],
+        translation[1],
         0.0,
         1.0,
     ])
 }
 
+fn local_from_text_pixels(pixels_per_unit: f32, world_size: [f32; 2]) -> Mat4 {
+    let ppu = pixels_per_unit.max(0.0001);
+    let world_width = world_size[0].max(0.0001);
+    let world_height = world_size[1].max(0.0001);
+    local_from_text_pixels_with_translation(ppu, [-world_width * 0.5, world_height * 0.5])
+}
+
 /// View-projection matrix mapping `entry`'s logical glyph pixel coordinates to clip space.
 pub fn world_text_matrix(entry: &WorldTextDrawEntry, world: &World, view: &CurrentRenderView) -> Option<Mat4> {
     let model = world_plane_transform(world, entry.entity, view.space)?;
-    Some(view.view_projection * model * local_from_text_pixels(entry.pixels_per_unit, entry.world_size))
+    let local = if entry.raster_mode == acacia_text::GlyphRasterMode::Pixel {
+        let ppu = entry.pixels_per_unit.max(0.0001);
+        let origin_px = acacia_text::centered_origin_pixels(entry.layout_size, entry.raster_mode);
+        local_from_text_pixels_with_translation(ppu, [origin_px[0] / ppu, origin_px[1] / ppu])
+    } else {
+        local_from_text_pixels(entry.pixels_per_unit, entry.world_size)
+    };
+    Some(view.view_projection * model * local)
 }
 
 /// Whether all four corners of `entry` project cleanly in front of a 3D camera.
@@ -251,13 +263,21 @@ pub fn world_text_prepare_system(world: &mut World) {
                     .unwrap_or_default(),
                 width,
             );
-            shaped.raster_mode = acacia_text::GlyphRasterMode::Sdf;
+            shaped.raster_mode = renderer.raster_mode;
             let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
             let world_size = [
                 layout_size[0] / renderer.pixels_per_unit,
                 layout_size[1] / renderer.pixels_per_unit,
             ];
-            let scale = world_text_raster_scale(world, entity, renderer.pixels_per_unit, world_size).unwrap_or(1.0);
+            let scale = match shaped.raster_mode {
+                acacia_text::GlyphRasterMode::Smooth => {
+                    let max_scale = (512.0 / renderer.font_size.max(1.0)).max(1.0);
+                    world_text_raster_scale(world, entity, renderer.pixels_per_unit, world_size)
+                        .unwrap_or(1.0)
+                        .clamp(0.01, max_scale)
+                }
+                acacia_text::GlyphRasterMode::Sdf | acacia_text::GlyphRasterMode::Pixel => 1.0,
+            };
             acacia_text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, scale);
             prepared.push(PreparedWorldText {
                 entity,
@@ -287,16 +307,17 @@ pub fn world_text_prepare_system(world: &mut World) {
         ..Default::default()
     };
     for (view_slot, text) in prepared.into_iter().enumerate() {
+        let raster_mode = text.shaped.raster_mode;
         let instance_start = list.instances.len() as u32;
         for line in &text.shaped.lines {
             for glyph in &line.glyphs {
                 if glyph.width <= 0.0 || glyph.height <= 0.0 {
                     continue;
                 }
-                let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, acacia_text::GlyphRasterMode::Sdf);
+                let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, raster_mode);
                 list.glyph_keys.push(glyph_key);
                 list.instances.push(WorldTextGpuInstance {
-                    position: [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]],
+                    position: line.glyph_quad_position(glyph, raster_mode),
                     size: [glyph.width, glyph.height],
                     uv_min: glyph.uv_min,
                     uv_max: glyph.uv_max,
@@ -319,6 +340,7 @@ pub fn world_text_prepare_system(world: &mut World) {
             instance_start,
             instance_count,
             view_slot,
+            raster_mode,
         });
     }
 
