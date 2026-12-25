@@ -39,7 +39,9 @@ and shader scene integration suites.
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
   render-pass scene validation suites, among them which components an idle
-  frame of a still scene marks changed.
+  frame of a still scene marks changed, and that one color draws one pixel
+  whether a saved material, a script or a tween sets it
+  (`mixed_camera_jobs/material_colors.rs`, `acacia-tweening`).
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
@@ -74,6 +76,9 @@ and shader scene integration suites.
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
   `benches/render_pass_costs.rs` and `examples/game_frame.rs`.
+- The `acacia-tweening` feature alone turns on `acacia-tween` and the script
+  crates: `acacia-rendering3d-ffi`, `acacia-script-host` and
+  `acacia-scripting-core`.
 - The `game-frame` feature alone turns on `acacia-runtime`, without its
   defaults, and `acacia-profiler`.
 

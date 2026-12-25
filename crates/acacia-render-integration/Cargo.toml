@@ -202,6 +202,17 @@ acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water-shader-aot",
 ]
+# Tweens of a material property, beside the C# and Rust script calls that set
+# the same property.
+acacia-tweening = [
+    "acacia-rendering3d",
+    "dep:acacia-rendering3d-ffi",
+    "dep:acacia-script-host",
+    "dep:acacia-scripting-core",
+    "dep:acacia-tween",
+    "acacia-render3d/native-scripts",
+    "acacia-tween/material",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -235,10 +246,13 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, optio
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
+acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", optional = true }
 acacia-rendering3d-shader-aot = { path = "../acacia-rendering3d-shader-aot", optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"], optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, features = ["authoring"], optional = true }
 acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }
@@ -248,6 +262,7 @@ acacia-terrain2d-shader-aot = { path = "../acacia-terrain2d-shader-aot", optiona
 acacia-terrain3d-shader-aot = { path = "../acacia-terrain3d-shader-aot", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap2d-shader-aot = { path = "../acacia-tilemap2d-shader-aot", optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }

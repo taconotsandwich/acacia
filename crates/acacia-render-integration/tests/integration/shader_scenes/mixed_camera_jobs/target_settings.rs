@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_app::{App, SettingsProvider};
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Color};
 use acacia_ecs::{IncludeInactive, WorldTransform3D};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId};
@@ -227,13 +227,24 @@ fn red_sky(app: &mut App) {
         });
 }
 
-/// Spawn a box at z = 10 right of the blue one, over the sprite, in a
-/// project material whose shader draws it blue, compiled and baked the way a
-/// project build bakes it and loaded through the app's asset server.
+/// The [`project_box`] in blue.
 pub(super) fn project_material_box(app: &mut App) -> acacia_core::Entity {
+    project_box(app, Color::new(0.0, 0.0, 1.0, 1.0))
+}
+
+/// Spawn a box at z = 10 right of the blue one, over the sprite, in a
+/// project material whose `tint` is saved as `tint` and drawn by its shader,
+/// compiled and baked the way a project build bakes it and loaded through the
+/// app's asset server.
+pub(super) fn project_box(app: &mut App, tint: Color) -> acacia_core::Entity {
     let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
         "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
         "shader": "33333333-3333-3333-3333-333333333333",
+        "properties": [{
+            "kind": "color",
+            "name": "tint",
+            "default": {"color": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}}
+        }],
         "passes": [{
             "name": "surface",
             "vertex_entry": "vs_surface",
@@ -243,9 +254,16 @@ pub(super) fn project_material_box(app: &mut App) -> acacia_core::Entity {
     .unwrap();
     let source = ProjectShaderSource {
         library_key: format!("project://{}", descriptor.shader.id()),
-        virtual_path: "assets/shaders/blue.wgsl".to_string(),
+        virtual_path: "assets/shaders/tint.wgsl".to_string(),
         source: format!(
             r#"#import "{SURFACE_SHADER_IMPORT}"
+
+struct Material {{
+    tint: vec4<f32>,
+}}
+
+@group(3) @binding(0)
+var<uniform> material: Material;
 
 @vertex
 fn vs_surface(
@@ -258,7 +276,7 @@ fn vs_surface(
 // Display-referred, as the engine's unlit shader writes its color.
 @fragment
 fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
-    return vec4<f32>(0.0, 0.0, 1.0, 1.0);
+    return material.tint;
 }}
 "#
         ),
@@ -293,7 +311,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     let instance_descriptor: MaterialInstanceDescriptor = serde_json::from_value(serde_json::json!({
         "schema": acacia_render::material::MATERIAL_INSTANCE_SCHEMA,
         "shader": material_shader_id,
-        "properties": {}
+        "properties": {"tint": {"color": {"r": tint.r, "g": tint.g, "b": tint.b, "a": tint.a}}}
     }))
     .unwrap();
     let instance = compile_material_instance_descriptor(&instance_descriptor, material_shader_id, &material_shader)
@@ -304,9 +322,9 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(ShaderLoader);
     server.add_catalog(ProjectCatalog(vec![
-        entry::<Shader>(shader_id, "assets/shaders/blue.wgsl"),
-        entry::<MaterialShader>(material_shader_id, "assets/shaders/blue.acaciadata"),
-        entry::<MaterialInstance>(instance_id, "assets/materials/blue.acaciadata"),
+        entry::<Shader>(shader_id, "assets/shaders/tint.wgsl"),
+        entry::<MaterialShader>(material_shader_id, "assets/shaders/tint.acaciadata"),
+        entry::<MaterialInstance>(instance_id, "assets/materials/tint.acaciadata"),
     ]));
     // Each after what it depends on, so each load completes in one pass.
     server.load_from_bytes::<Shader>(shader_id, &acacia_shader::engine::encode_shader(&shader).unwrap());

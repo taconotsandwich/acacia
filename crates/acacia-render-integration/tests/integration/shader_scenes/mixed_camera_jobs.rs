@@ -28,6 +28,8 @@ mod emissive;
 pub(super) mod jitter;
 #[cfg(feature = "acacia-lighting2d")]
 mod lighting;
+#[cfg(feature = "acacia-tweening")]
+mod material_colors;
 mod multisampling;
 mod output_preparation;
 mod pixels;
