@@ -213,7 +213,23 @@ internal static partial class NativeEditorHostWire
                         : EditorHostWireValue.Null(),
                 }
             ),
-            AssetSearchQuery typed => AssetSearchQueryValue(typed),
+            AssetSearchQuery typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["text"] = typed.Text is { } text
+                        ? EditorHostWireValue.String(text)
+                        : EditorHostWireValue.Null(),
+                    ["folder"] = typed.Folder is { } folder
+                        ? EditorHostWireValue.String(folder)
+                        : EditorHostWireValue.Null(),
+                    ["typeName"] = typed.TypeName is { } typeName
+                        ? EditorHostWireValue.String(typeName)
+                        : EditorHostWireValue.Null(),
+                    ["labels"] = typed.Labels is { } labels
+                        ? EditorHostWireValue.List(labels.Select(EditorHostWireValue.String).ToArray())
+                        : EditorHostWireValue.Null(),
+                }
+            ),
             ConsoleLogFilter typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
@@ -283,28 +299,6 @@ internal static partial class NativeEditorHostWire
                 $"Editor host argument type {value.GetType().FullName} is not supported by the native transport."
             ),
         };
-
-    private static EditorHostWireValue AssetSearchQueryValue(AssetSearchQuery typed)
-    {
-        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-        {
-            ["folder"] = typed.Folder is { } folder
-                ? EditorHostWireValue.String(folder)
-                : EditorHostWireValue.Null(),
-            ["typeName"] = typed.TypeName is { } typeName
-                ? EditorHostWireValue.String(typeName)
-                : EditorHostWireValue.Null(),
-            ["labels"] = typed.Labels is { } labels
-                ? EditorHostWireValue.List(labels.Select(EditorHostWireValue.String).ToArray())
-                : EditorHostWireValue.Null(),
-        };
-        if (typed.Text is { } text)
-        {
-            fields["text"] = EditorHostWireValue.String(text);
-        }
-
-        return EditorHostWireValue.Object(fields);
-    }
 
     private static EditorHostWireValue AssetFieldEditValue(AssetFieldEdit edit) =>
         EditorHostWireValue.Object(

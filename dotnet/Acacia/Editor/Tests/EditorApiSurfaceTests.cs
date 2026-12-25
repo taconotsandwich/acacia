@@ -475,7 +475,7 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_OmitsAbsentAssetSearchQueryTextOnTheWire()
+    public void NativeEditorHost_SerializesNullAssetSearchQueryTextOnTheWire()
     {
         var transport = new RecordingTransport
         {
@@ -499,13 +499,13 @@ public sealed partial class EditorApiSurfaceTests
         using (var emptyQuery = JsonDocument.Parse(transport.RequestJsons[0]))
         {
             var query = emptyQuery.RootElement.GetProperty("arguments").GetProperty("query");
-            Assert.False(query.TryGetProperty("text", out _));
+            Assert.Equal(JsonValueKind.Null, query.GetProperty("text").ValueKind);
         }
 
         using (var withoutText = JsonDocument.Parse(transport.RequestJsons[1]))
         {
             var query = withoutText.RootElement.GetProperty("arguments").GetProperty("query");
-            Assert.False(query.TryGetProperty("text", out _));
+            Assert.Equal(JsonValueKind.Null, query.GetProperty("text").ValueKind);
             Assert.Equal("textures", query.GetProperty("folder").GetString());
         }
 
