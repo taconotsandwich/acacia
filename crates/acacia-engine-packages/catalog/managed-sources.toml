@@ -1773,6 +1773,7 @@ files = [
 requirements = [["acacia-rendering"]]
 files = [
   "Rendering/FontAsset.cs",
+  "Rendering/GlyphRasterMode.cs",
   "Rendering/MsaaSampleCount.cs",
   "Rendering/CameraRenderOverrides.cs",
   "Enablement/CameraRenderOverrides.g.cs",

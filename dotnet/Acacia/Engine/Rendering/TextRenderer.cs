@@ -47,6 +47,7 @@ public sealed partial class TextRenderer : Component
             Visible = 1,
         };
         UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
+        data.RasterMode = (byte)GlyphRasterMode.Sdf;
         byte[] bytes = TextBytes(text);
         fixed (byte* pointer = bytes)
             ThrowIfFailed(
@@ -194,6 +195,20 @@ public sealed partial class TextRenderer : Component
                 throw new ArgumentOutOfRangeException(nameof(value));
             var data = ReadData();
             data.MaxWidth = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>How glyphs are rasterized into the shared glyph atlas and placed on the world plane.</summary>
+    public GlyphRasterMode RasterMode
+    {
+        get => (GlyphRasterMode)ReadData().RasterMode;
+        set
+        {
+            if (value is not (GlyphRasterMode.Smooth or GlyphRasterMode.Sdf or GlyphRasterMode.Pixel))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            var data = ReadData();
+            data.RasterMode = (byte)value;
             WriteData(data);
         }
     }

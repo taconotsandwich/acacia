@@ -77,6 +77,7 @@ pub struct FfiTextRenderer {
     pub visible: u8,
     pub pixels_per_unit: f32,
     pub max_width: f32,
+    pub raster_mode: u8,
 }
 
 impl FfiTextRenderer {
@@ -85,6 +86,10 @@ impl FfiTextRenderer {
             set_last_error("Visible must be zero or one");
             return Err(StatusCode::InvalidArgument);
         }
+        let Some(raster_mode) = acacia_render::engine::text_renderer_raster_mode_from_raw(self.raster_mode) else {
+            set_last_error("RasterMode must be Smooth (0), Sdf (1), or Pixel (2)");
+            return Err(StatusCode::InvalidArgument);
+        };
         acacia_render::engine::check_text_renderer_fields(
             AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
             self.font_size,
@@ -94,6 +99,7 @@ impl FfiTextRenderer {
             self.visible != 0,
             self.pixels_per_unit,
             self.max_width,
+            raster_mode,
         )
         .map_err(|error| {
             set_last_error(&error.to_string());
@@ -127,6 +133,7 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
             visible: u8::from(renderer.visible()),
             pixels_per_unit: renderer.pixels_per_unit(),
             max_width: renderer.max_width(),
+            raster_mode: renderer.raster_mode() as u8,
         });
         StatusCode::Ok
     })

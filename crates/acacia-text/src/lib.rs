@@ -44,7 +44,7 @@ pub use font_system::FontSystem;
 pub use line_break::{BreakPolicy, LineBreaks};
 pub use preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 pub use prepared_text::{PreparedRun, PreparedText};
-pub use shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
+pub use shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText, centered_origin_pixels};
 pub use shaper::{RichShapingOptions, RichSpan, ShapingSpan, TextAttributes, TextShaper};
 pub use shelf_packer::ShelfPacker;
 pub use style::{
@@ -55,5 +55,5 @@ pub use text_ranges::ClassedRange;
 
 /// Script-facing API re-exports.
 pub mod script {
-    pub use crate::Font;
+    pub use crate::{Font, GlyphRasterMode};
 }

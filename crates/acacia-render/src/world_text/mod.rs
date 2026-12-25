@@ -6,6 +6,7 @@ mod descriptor;
 mod feature;
 mod fonts;
 mod gpu;
+pub(crate) mod pixel_grid;
 mod prepare;
 mod scene_assets;
 

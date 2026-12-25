@@ -2547,6 +2547,7 @@ internal unsafe struct FfiTextRenderer
     public byte Visible;
     public float PixelsPerUnit;
     public float MaxWidth;
+    public byte RasterMode;
 }
 
 #endif
