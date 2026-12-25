@@ -427,6 +427,39 @@ fn app_install_registers_and_unregisters_local_nuget_source_in_home() {
     );
 
     assert!(transaction::uninstall(&layout).unwrap());
-    let uninstalled_config = fs::read_to_string(nuget_config).unwrap();
-    assert!(!uninstalled_config.contains(r#"key="Acacia""#), "{uninstalled_config}");
+    assert!(!nuget_config.exists());
+}
+
+#[test]
+fn uninstall_leaves_no_lock_and_no_folder_of_its_own() {
+    for platform in [TargetPlatform::Ubuntu, TargetPlatform::MacOS] {
+        let root = tempfile::tempdir().unwrap();
+        let layout = layout(root.path(), platform);
+        let source = stage(root.path(), platform, b"release");
+
+        let lock = layout.lock().unwrap();
+        transaction::install(&source, &layout, |_| Ok(())).unwrap();
+        assert!(transaction::uninstall(&layout).unwrap());
+        layout.remove_lock(lock).unwrap();
+        assert_eq!(snapshot(&layout.prefix), BTreeMap::new());
+        assert!(!layout.prefix.join("share/acacia").exists());
+        assert!(layout.prefix.is_dir());
+
+        let lock = layout.lock().unwrap();
+        let slot = layout.payload.with_file_name("dev-bundles");
+        fs::create_dir(&slot).unwrap();
+        layout.remove_lock(lock).unwrap();
+        assert!(slot.is_dir());
+        layout.lock().unwrap();
+    }
+}
+
+#[test]
+fn a_removed_lock_file_is_told_from_the_one_in_place() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("lock");
+    let file = fs::File::create(&path).unwrap();
+    assert!(layout::has_name(&file).unwrap());
+    fs::remove_file(&path).unwrap();
+    assert!(!layout::has_name(&file).unwrap());
 }

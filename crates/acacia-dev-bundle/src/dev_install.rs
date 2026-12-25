@@ -38,7 +38,7 @@ mod slot_uninstall;
 use layout::BundleLayout;
 pub(crate) use links::{LinkState, create_symlink, read_link_state};
 use metadata::BundleShape;
-pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
+pub(crate) use ownership::{path_entry_exists, remove_dir_if_empty, sibling_transaction_path, transaction_token};
 
 pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), InstallError> {
     for ancestor in path.ancestors() {

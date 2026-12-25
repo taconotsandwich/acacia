@@ -1,5 +1,6 @@
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -10,8 +11,8 @@ use serde_json::json;
 use crate::{
     InstallError,
     dev_install::{
-        canonicalize_available_path, path_entry_exists as entry_exists, validate_managed_directory,
-        validate_stable_prefix,
+        canonicalize_available_path, path_entry_exists as entry_exists, remove_dir_if_empty,
+        validate_managed_directory, validate_stable_prefix,
     },
     target_platform::{BundleTargetPlatform, TargetPlatform},
 };
@@ -125,11 +126,34 @@ impl Layout {
             source,
         })?;
         regular_file(&self.lock)?;
-        FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
+        let lock = FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
             owner: "application operation",
             path: self.lock.clone(),
             source,
-        })
+        })?;
+        let named = has_name(lock.file()).map_err(|source| InstallError::IO {
+            action: "inspect",
+            path: self.lock.clone(),
+            source,
+        })?;
+        // An uninstall that ends between the open and the lock removes the
+        // file, and the next operation would lock another one of that name.
+        if named { Ok(lock) } else { self.lock() }
+    }
+
+    /// Ends an uninstall, which leaves neither `lock` nor, where the folder
+    /// around it is the engine's own, that folder once it is empty.
+    pub(super) fn remove_lock(&self, lock: FileLock) -> Result<(), InstallError> {
+        fs::remove_file(&self.lock).map_err(|source| InstallError::IO {
+            action: "remove",
+            path: self.lock.clone(),
+            source,
+        })?;
+        drop(lock);
+        if self.platform.is_macos() {
+            return Ok(());
+        }
+        remove_dir_if_empty(self.lock.parent().unwrap())
     }
 
     pub(super) fn installed(&self) -> Result<Option<Receipt>, InstallError> {
@@ -285,6 +309,18 @@ fn regular_file(path: &Path) -> Result<(), InstallError> {
             path: path.to_path_buf(),
         })
     }
+}
+
+/// Whether an open file still has a name in some directory.
+#[cfg(unix)]
+pub(super) fn has_name(file: &File) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(file.metadata()?.nlink() > 0)
+}
+
+#[cfg(not(unix))]
+pub(super) fn has_name(_file: &File) -> io::Result<bool> {
+    Ok(true)
 }
 
 /// The directory's inode. The device number stays out of it: macOS renumbers

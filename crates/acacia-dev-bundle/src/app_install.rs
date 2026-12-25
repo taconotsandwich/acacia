@@ -112,15 +112,18 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {
         println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
         println!();
         println!("Remove the normal Acacia application with the .NET SDK in it, the caches it");
-        println!("kept beside it on Linux, its desktop entry, and the ~/.local/bin/acacia link");
-        println!("it made, while that link still points into it.");
+        println!("kept beside it on Linux, its desktop entry, its NuGet source with the packages");
+        println!("NuGet cached from it, and the ~/.local/bin/acacia link it made, while that link");
+        println!("still points into it.");
         println!("Development slots, their command links, projects, and preferences are preserved.");
         return Ok(());
     }
     let platform = TargetPlatform::parse(host_target_platform()?)?;
     let layout = current_layout(options.prefix.as_deref(), platform)?;
-    let _lock = layout.lock()?;
-    if transaction::uninstall(&layout)? {
+    let lock = layout.lock()?;
+    let uninstalled = transaction::uninstall(&layout)?;
+    layout.remove_lock(lock)?;
+    if uninstalled {
         println!("uninstalled Acacia from {}", layout.payload.display());
     } else {
         println!("Acacia is not installed at {}", layout.payload.display());

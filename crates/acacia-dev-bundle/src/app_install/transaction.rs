@@ -122,7 +122,11 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, InstallError> {
     transaction.commit()?;
     if let Some(config_path) = &layout.nuget_config {
         let sdk_source = layout.bundle_at(&layout.payload).dotnet_sdk_source_dir();
-        crate::nuget_source::unregister_nuget_source_if_matching(config_path, &sdk_source)?;
+        crate::nuget_source::unregister_nuget_source_if_matching(
+            config_path,
+            layout.nuget_packages.as_deref(),
+            &sdk_source,
+        )?;
     }
     Ok(true)
 }
