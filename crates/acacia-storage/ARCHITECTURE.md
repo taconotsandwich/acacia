@@ -141,6 +141,8 @@ Package: `acacia-persistence`. Zone: runtime.
   `ACACIA_UPDATE_SERIALIZATION_FIXTURES` rewrites them.
 - Steps: `breadth.acacia-storage`; `fast.runtime-persistence-tests`
   runs Rust script saves and options against a real store.
+- `benches/save_games.rs`, the `save-games` benchmark, counts a slot's
+  write and read, protected or not, the slot list and what a frame calls.
 
 ## Entry points
 

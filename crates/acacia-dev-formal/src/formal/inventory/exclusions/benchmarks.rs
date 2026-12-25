@@ -474,6 +474,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-storage",
+        target: "save_games",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-storage benchmark `save_games` is excluded from correctness evidence ",
+            "because its save and options instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-terrain",
         target: "terrain_hot_paths",
         target_kind: "bench",

@@ -5710,12 +5710,14 @@ dependencies = [
 name = "acacia-storage"
 version = "0.1.0"
 dependencies = [
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-paths",
  "acacia-tree",
  "aes-gcm",
  "base64 0.23.1",
+ "criterion",
  "dirs",
  "hmac",
  "js-sys",

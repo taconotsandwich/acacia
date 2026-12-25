@@ -22,7 +22,13 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = ["Storage", "Window"] }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 tempfile.workspace = true
+
+[[bench]]
+name = "save_games"
+harness = false
 
 [lints]
 workspace = true
