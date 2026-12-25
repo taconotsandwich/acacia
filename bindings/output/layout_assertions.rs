@@ -1489,6 +1489,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera2D, pixel_snap_mode) == 87);
     assert!(std::mem::offset_of!(FfiCamera2D, reference_width) == 88);
     assert!(std::mem::offset_of!(FfiCamera2D, reference_height) == 92);
+    assert!(std::mem::size_of::<FfiParallaxLayer>() == 24);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, scroll_factor_x) == 0);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, scroll_factor_y) == 4);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, repeat_size_x) == 8);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, repeat_size_y) == 12);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, autoscroll_x) == 16);
+    assert!(std::mem::offset_of!(FfiParallaxLayer, autoscroll_y) == 20);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);

@@ -7146,6 +7146,7 @@ acacia-render	Acacia.Engine	variant_field	RenderGraphError::SameSourceAndDestina
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::UnsupportedOperation	reason		script
 acacia-render2d	Acacia.Engine	const		FLAG_VISIBLE	mods=render2d,renderer	script
 acacia-render2d	Acacia.Engine	data_enum	PivotMode			script
+acacia-render2d	Acacia.Engine	enum	ParallaxLayerError			script
 acacia-render2d	Acacia.Engine	enum	PixelFramingMode			script
 acacia-render2d	Acacia.Engine	enum	PixelScalingMode			script
 acacia-render2d	Acacia.Engine	enum	PixelSnapMode			script
@@ -7189,6 +7190,18 @@ acacia-render2d	Acacia.Engine	method	Camera2D	with_zoom	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	zone_anchor	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	zone_layers	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	zoom	self	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	autoscroll	self	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	clock	self	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	repeat_size	self	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	scroll_factor	self	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_autoscroll	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_clock	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_repeat_size	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	set_scroll_factor	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_autoscroll	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_clock	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_repeat_size	self|fallible	script
+acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_scroll_factor	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Sprite	atlas	self	script
 acacia-render2d	Acacia.Engine	method	Sprite	border	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Sprite	filter	self	script
@@ -7232,10 +7245,15 @@ acacia-render2d	Acacia.Engine	method	TextureAtlas	height	self	script
 acacia-render2d	Acacia.Engine	method	TextureAtlas	sprite_count	self	script
 acacia-render2d	Acacia.Engine	method	TextureAtlas	width	self	script
 acacia-render2d	Acacia.Engine	struct	Camera2D			script
+acacia-render2d	Acacia.Engine	struct	ParallaxLayer			script
 acacia-render2d	Acacia.Engine	struct	PixelsPerUnit			script
 acacia-render2d	Acacia.Engine	struct	Sprite			script
 acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
 acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
+acacia-render2d	Acacia.Engine	variant	ParallaxLayerError	AutoscrollOutOfRange	unit	script
+acacia-render2d	Acacia.Engine	variant	ParallaxLayerError	InvalidClock	unit	script
+acacia-render2d	Acacia.Engine	variant	ParallaxLayerError	RepeatSizeOutOfRange	unit	script
+acacia-render2d	Acacia.Engine	variant	ParallaxLayerError	ScrollFactorOutOfRange	unit	script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Asset	unit	script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Override	data	script
 acacia-render2d	Acacia.Engine	variant	PixelFramingMode	Crop	unit	script

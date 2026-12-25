@@ -3,7 +3,58 @@ use super::*;
 #[test]
 fn parallax_default_scroll_factor_is_one_one() {
     let p = ParallaxLayer::default();
-    assert_eq!(p.scroll_factor, Vec2::ONE);
+    assert_eq!(p.scroll_factor(), Vec2::ONE);
+    assert_eq!(p.repeat_size(), Vec2::ZERO);
+    assert_eq!(p.autoscroll(), Vec2::ZERO);
+    assert_eq!(p.clock(), "game");
+}
+
+#[test]
+fn parallax_checked_setters_and_builders_validate_all_fields() {
+    let mut layer = ParallaxLayer::default()
+        .with_scroll_factor(Vec2::new(0.25, 1.5))
+        .unwrap()
+        .with_repeat_size(Vec2::new(128.0, 0.0))
+        .unwrap()
+        .with_autoscroll(Vec2::new(-8.0, 4.0))
+        .unwrap()
+        .with_clock("real")
+        .unwrap();
+
+    assert_eq!(layer.scroll_factor(), Vec2::new(0.25, 1.5));
+    assert_eq!(layer.repeat_size(), Vec2::new(128.0, 0.0));
+    assert_eq!(layer.autoscroll(), Vec2::new(-8.0, 4.0));
+    assert_eq!(layer.clock(), "real");
+
+    assert_eq!(
+        layer.set_scroll_factor(Vec2::new(f32::NAN, 1.0)),
+        Err(ParallaxLayerError::ScrollFactorOutOfRange)
+    );
+    assert_eq!(
+        layer.set_scroll_factor(Vec2::new(1.0, f32::INFINITY)),
+        Err(ParallaxLayerError::ScrollFactorOutOfRange)
+    );
+    assert_eq!(
+        layer.set_repeat_size(Vec2::new(-0.001, 0.0)),
+        Err(ParallaxLayerError::RepeatSizeOutOfRange)
+    );
+    assert_eq!(
+        layer.set_repeat_size(Vec2::new(0.0, f32::NEG_INFINITY)),
+        Err(ParallaxLayerError::RepeatSizeOutOfRange)
+    );
+    assert_eq!(
+        layer.set_autoscroll(Vec2::new(f32::NAN, 0.0)),
+        Err(ParallaxLayerError::AutoscrollOutOfRange)
+    );
+    assert_eq!(layer.set_clock(""), Err(ParallaxLayerError::InvalidClock));
+    assert_eq!(layer.set_clock(" game"), Err(ParallaxLayerError::InvalidClock));
+    assert_eq!(layer.set_clock(&"a".repeat(65)), Err(ParallaxLayerError::InvalidClock));
+
+    // Rejected writes leave previous values intact.
+    assert_eq!(layer.scroll_factor(), Vec2::new(0.25, 1.5));
+    assert_eq!(layer.repeat_size(), Vec2::new(128.0, 0.0));
+    assert_eq!(layer.autoscroll(), Vec2::new(-8.0, 4.0));
+    assert_eq!(layer.clock(), "real");
 }
 
 #[test]

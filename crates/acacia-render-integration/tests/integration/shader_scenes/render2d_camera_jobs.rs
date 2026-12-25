@@ -381,9 +381,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         app.world.add_component(entity, WorldTransform2D::default());
         app.world.add_component(
             entity,
-            ParallaxLayer {
-                scroll_factor: Vec2::splat(0.5),
-            },
+            ParallaxLayer::default().with_scroll_factor(Vec2::splat(0.5)).unwrap(),
         );
         acacia_render2d::parallax_offset_system(&mut app.world);
         let pixels = render(&mut app, &gpu, output);
@@ -414,9 +412,9 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
-        acacia_render2d::ParallaxLayer {
-            scroll_factor: Vec2::splat(0.5),
-        },
+        acacia_render2d::ParallaxLayer::default()
+            .with_scroll_factor(Vec2::splat(0.5))
+            .unwrap(),
     );
     app.run_frame(FrameExecution::UpdateAndRender);
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();

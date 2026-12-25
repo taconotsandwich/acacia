@@ -101,7 +101,7 @@ pub use instance::{
 };
 pub use loader::SpriteLoader;
 #[cfg(feature = "render")]
-pub use parallax::{ParallaxOffset, parallax_offset_system};
+pub use parallax::{MAX_PARALLAX_COPIES, ParallaxCopyRange, ParallaxOffset, parallax_offset_system};
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::shader_variants::{
     RENDER2D_SHADER_VARIANTS, SPRITE_CULL_SHADER_SRC, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS,
@@ -138,7 +138,8 @@ pub use renderer::{
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, YSort, apply_sort_settings, sort_depth, sprite_sort_key,
+    IsometricProjection, IsometricSort, ParallaxLayer, ParallaxLayerError, YSort, apply_sort_settings, sort_depth,
+    sprite_sort_key,
 };
 pub use sprite_asset::{
     AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,

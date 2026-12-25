@@ -293,6 +293,7 @@ pub(crate) fn build_gpu_sprite_record(
 pub(crate) struct SpriteGpuTable {
     records: Vec<GpuSpriteRecord>,
     entity_to_slot: HashMap<Entity, u32>,
+    entity_extra_slots: HashMap<Entity, Vec<u32>>,
     slot_to_entity: Vec<Option<Entity>>,
     slot_atlas_id: Vec<Option<AssetId>>,
     slot_normal_asset: Vec<Option<AssetId>>,
@@ -302,6 +303,7 @@ pub(crate) struct SpriteGpuTable {
     slot_interpolated_pos: Vec<u32>,
     slot_seen_interpolated: Vec<bool>,
     slot_layer_mask: Vec<u32>,
+    slot_copy_coord: Vec<[i32; 2]>,
     free_slots: Vec<u32>,
     interpolated_slots: Vec<u32>,
     interpolated_now_scratch: Vec<u32>,
@@ -365,6 +367,7 @@ impl SpriteGpuTable {
         Self {
             records: Vec::new(),
             entity_to_slot: HashMap::new(),
+            entity_extra_slots: HashMap::new(),
             slot_to_entity: Vec::new(),
             slot_atlas_id: Vec::new(),
             slot_normal_asset: Vec::new(),
@@ -374,6 +377,7 @@ impl SpriteGpuTable {
             slot_interpolated_pos: Vec::new(),
             slot_seen_interpolated: Vec::new(),
             slot_layer_mask: Vec::new(),
+            slot_copy_coord: Vec::new(),
             free_slots: Vec::new(),
             interpolated_slots: Vec::new(),
             interpolated_now_scratch: Vec::new(),
@@ -486,6 +490,16 @@ impl SpriteGpuTable {
     #[cfg(test)]
     pub(crate) fn clear_dirty_slots(&mut self) {
         self.dirty_slots.clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn free_slot_count(&self) -> usize {
+        self.free_slots.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn extra_slot_count(&self, entity: Entity) -> usize {
+        self.entity_extra_slots.get(&entity).map_or(0, Vec::len)
     }
 }
 

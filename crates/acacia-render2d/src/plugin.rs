@@ -18,7 +18,7 @@ use crate::camera2d_serde::register_camera_2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
-use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, parallax_offset_system};
+use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, ParallaxPhase, parallax_offset_system};
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, YSort};
 use crate::sort_serde::{
@@ -45,6 +45,7 @@ impl Plugin for SpritePlugin {
         app.world.register_component::<IsometricSort>("IsometricSort");
         app.world.register_component::<ParallaxLayer>("ParallaxLayer");
         app.world.register_component::<ParallaxOffset>("ParallaxOffset");
+        app.world.register_component::<ParallaxPhase>("ParallaxPhase");
         app.world.register_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the

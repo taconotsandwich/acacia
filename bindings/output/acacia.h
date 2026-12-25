@@ -255,6 +255,7 @@ typedef struct acacia_quat acacia_quat;
 typedef struct acacia_transform3_d acacia_transform3_d;
 typedef struct acacia_transform2_d acacia_transform2_d;
 typedef struct acacia_camera2_d acacia_camera2_d;
+typedef struct acacia_parallax_layer acacia_parallax_layer;
 typedef struct acacia_component_type_id acacia_component_type_id;
 typedef struct acacia_script_type_id acacia_script_type_id;
 typedef struct acacia_gc_handle acacia_gc_handle;
@@ -2812,6 +2813,15 @@ struct acacia_camera2_d {
     uint32_t reference_height;
 };
 
+struct acacia_parallax_layer {
+    float scroll_factor_x;
+    float scroll_factor_y;
+    float repeat_size_x;
+    float repeat_size_y;
+    float autoscroll_x;
+    float autoscroll_y;
+};
+
 struct acacia_component_type_id {
     size_t id;
 };
@@ -4767,6 +4777,13 @@ uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
 acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_node_spawn_options options);
+acacia_status_code acacia_parallax_layer_add(acacia_entity entity);
+acacia_status_code acacia_parallax_layer_remove(acacia_entity entity);
+acacia_status_code acacia_parallax_layer_get(acacia_entity entity, acacia_parallax_layer* out);
+acacia_status_code acacia_parallax_layer_set(acacia_entity entity, const acacia_parallax_layer* data);
+acacia_status_code acacia_parallax_layer_get_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_parallax_layer_set_clock(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+uint8_t acacia_parallax_layer_last_error(void);
 acacia_status_code acacia_particle_system2d_get(acacia_entity entity, uint8_t backend, acacia_particle_system* out);
 acacia_status_code acacia_particle_system2d_set(acacia_entity entity, uint8_t backend, const acacia_particle_system* data);
 acacia_status_code acacia_particle_system2d_get_status(acacia_entity entity, uint8_t backend, acacia_particle_system_status* out);

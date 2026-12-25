@@ -34739,6 +34739,174 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Attach a default ParallaxLayer component to an entity. Returns AlreadyExists when one is already present.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_add")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_add_native(Entity entity);
+
+    internal static StatusCode acacia_parallax_layer_add(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_add_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_add_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_add", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Remove an entity's ParallaxLayer component. Returns ComponentNotFound when absent.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_remove_native(Entity entity);
+
+    internal static StatusCode acacia_parallax_layer_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the entity's ParallaxLayer scroll_factor, repeat_size, and autoscroll fields.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_parallax_layer_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Validate and write the entity's ParallaxLayer scroll_factor, repeat_size, and autoscroll fields.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_parallax_layer_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Write the clock domain name driving an entity's ParallaxLayer autoscroll.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_parallax_layer_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Validate and assign the clock domain name driving an entity's ParallaxLayer autoscroll.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_parallax_layer_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_parallax_layer_set_clock(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_set_clock_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_set_clock_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_set_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Return the ParallaxLayerError ordinal from the most recent failed ParallaxLayer write on this thread, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_parallax_layer_last_error_native();
+
+    internal static byte acacia_parallax_layer_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_parallax_layer_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_parallax_layer_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
     /// <summary>Read a particle system's authored fields.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_get")]

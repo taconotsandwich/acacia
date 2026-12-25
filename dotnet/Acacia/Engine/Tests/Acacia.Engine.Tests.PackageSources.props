@@ -738,6 +738,9 @@
     <Compile Include="SourceGeneratorTests.EditorTools.cs" />
     <Compile Include="SourceGeneratorTests.MaterialBindings.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
+    <Compile Include="ParallaxLayerTests.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2DTests.cs" />
   </ItemGroup>

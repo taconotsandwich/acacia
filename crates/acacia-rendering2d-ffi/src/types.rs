@@ -26,3 +26,17 @@ pub struct FfiCamera2D {
     pub reference_width: u32,
     pub reference_height: u32,
 }
+
+/// FFI-safe `ParallaxLayer` scalar payload (`scroll_factor`, `repeat_size`, `autoscroll`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FfiParallaxLayer {
+    pub scroll_factor_x: f32,
+    pub scroll_factor_y: f32,
+    pub repeat_size_x: f32,
+    pub repeat_size_y: f32,
+    pub autoscroll_x: f32,
+    pub autoscroll_y: f32,
+}
+
+const _: () = assert!(core::mem::size_of::<FfiParallaxLayer>() == 24);

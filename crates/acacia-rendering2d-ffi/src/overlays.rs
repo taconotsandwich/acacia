@@ -1,4 +1,5 @@
 use acacia_core::{AssetId, Color, Entity};
+use acacia_render2d::ParallaxLayer;
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,4 +119,17 @@ pub fn overlay_record_sprite_renderer_order(entity: Entity, value: i16) {
 
 pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRenderer> {
     overlay_get_value(entity, "acacia.sprite_renderer")
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct PendingParallaxLayer {
+    pub layer: Option<ParallaxLayer>,
+}
+
+pub fn overlay_record_parallax_layer(entity: Entity, layer: Option<ParallaxLayer>) {
+    overlay_record_value(entity, "acacia.parallax_layer", PendingParallaxLayer { layer });
+}
+
+pub fn overlay_get_parallax_layer(entity: Entity) -> Option<PendingParallaxLayer> {
+    overlay_get_value(entity, "acacia.parallax_layer")
 }

@@ -2788,6 +2788,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_options_poll_changes();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_add();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_get();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_get_clock();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_last_error();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_remove();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_set();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_parallax_layer_set_clock();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_clear();
         #[cfg(feature = "acacia-particles2d")]
@@ -7169,6 +7183,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_options_poll_changes as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_add as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_get_clock as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_remove as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_parallax_layer_set_clock as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_clear as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]

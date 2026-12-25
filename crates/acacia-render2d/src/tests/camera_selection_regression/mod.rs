@@ -156,15 +156,17 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     let parallax = world.spawn();
     world.add_component(
         parallax,
-        ParallaxLayer {
-            scroll_factor: Vec2::new(0.5, 0.25),
-        },
+        ParallaxLayer::default()
+            .with_scroll_factor(Vec2::new(0.5, 0.25))
+            .unwrap(),
     );
     world.add_component(parallax, transform(Vec2::ZERO));
     parallax_offset_system(&mut world);
     assert_eq!(
-        world.get_component::<ParallaxOffset>(parallax).map(|offset| offset.0),
-        Some(lower_position * Vec2::new(0.5, 0.25))
+        world
+            .get_component::<ParallaxOffset>(parallax)
+            .map(|offset| offset.offset),
+        Some(lower_position * Vec2::new(0.5, 0.75))
     );
 }
 

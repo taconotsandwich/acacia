@@ -651,3 +651,264 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
         "0.25-texel thin sprite under PixelSnapMode::Vertex must stay 1 px wide rather than vanishing"
     );
 }
+
+#[test]
+fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
+    use crate::camera2d::{Camera2D, PixelScalingMode, PixelSnapMode, ScreenSize};
+    use crate::sort::ParallaxLayer;
+    use crate::units::PixelsPerUnit;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
+    use glam::UVec2;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+    let ppu = 16.0_f32;
+    let tie_texel = (0.5_f32 - (1.0_f32 / 64.0_f32)) / 0.7_f32;
+    let mut cam_steps_texels: Vec<f32> = (0..40).map(|i| i as f32 * 0.13_f32).collect();
+    for delta in [-1e-4_f32, -1e-6_f32, 0.0_f32, 1e-6_f32, 1e-4_f32] {
+        cam_steps_texels.push(tie_texel + delta);
+        cam_steps_texels.push(-tie_texel + delta);
+    }
+
+    // Sub-case 1: PixelPerfectDirect at 2x art-pixel scale (128x32 output for 64x16 reference
+    // resolution) with a single 8x8 sprite at scroll_factor 0.3. Every whole art pixel spans 2x2
+    // output pixels, so landing on whole art pixels requires an even start column and exact 16-px
+    // width at every fractional camera position.
+    {
+        let mut textures = TextureStore::new();
+        let mut world = sprite_world();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<ParallaxLayer>("ParallaxLayer");
+        world.insert_resource(gpu.clone());
+        world.insert_resource(ScreenSize::new(128, 32));
+        world.insert_resource(PixelsPerUnit(ppu));
+        world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        world.insert_resource(RenderTargetSettings::default());
+        let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
+            .expect("build sprite render resources");
+        world.insert_resource(resources);
+
+        let target_handle = textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 128,
+                    height: 32,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("render2d.gpu_test.parallax_snap_single_target"),
+        );
+        world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            target_handle,
+            128,
+            32,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+
+        let cam = world.spawn();
+        world.add_component(
+            cam,
+            Camera2D::default()
+                .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
+                .with_reference_resolution(UVec2::new(64, 16))
+                .with_pixel_snap_mode(PixelSnapMode::Vertex),
+        );
+        world.add_component(cam, WorldTransform2D::default());
+
+        let sprite = upload_solid_white_sprite(&gpu, &mut textures, 8, 8, Vec2::splat(0.5), ppu);
+        let entity = world.spawn();
+        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, WorldTransform2D::default());
+        world.add_component(
+            entity,
+            ParallaxLayer::default().with_scroll_factor(Vec2::splat(0.3)).unwrap(),
+        );
+
+        let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
+        let mut buffers = BufferStore::new();
+        let pipeline_cache = PipelineCache::new();
+        let bind_groups = BindGroupStore::new();
+        let samplers = SamplerCache::new();
+
+        for &cam_texels in &cam_steps_texels {
+            let cam_pos = Vec2::new(cam_texels / ppu, (cam_texels * 0.5) / ppu);
+            world.add_component(
+                cam,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(cam_pos)
+                    .to_world(),
+            );
+            crate::parallax::parallax_offset_system(&mut world);
+            crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
+            crate::frame_prep::prepare_sprite_frame_system(&mut world);
+
+            let mut graph = RhiRenderGraph::new(128, 32);
+            graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target_handle);
+            acacia_render::engine::run_feature_passes(&crate::AcaciaSpritesFeature::default(), &mut graph, &world);
+            graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+            graph
+                .execute_with_world(
+                    &gpu,
+                    &mut pool,
+                    &mut buffer_pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipeline_cache,
+                    &bind_groups,
+                    &samplers,
+                    &world,
+                )
+                .expect("execute single parallax snap pass");
+
+            let pixels = block_on_gpu(
+                &gpu,
+                acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 128, 32),
+            );
+            let lit_xs: Vec<u32> = (0..128)
+                .filter(|&x| pixels[((16 * 128 + x) * 4) as usize] == 255)
+                .collect();
+            assert_eq!(
+                lit_xs.len(),
+                16,
+                "8-art-px parallax sprite at 2x PixelPerfectDirect must span 16 output px at cam_texels={cam_texels}"
+            );
+            assert_eq!(
+                lit_xs.last().unwrap() - lit_xs[0] + 1,
+                16,
+                "lit pixels must be contiguous at cam_texels={cam_texels}"
+            );
+            assert_eq!(
+                lit_xs[0] % 2,
+                0,
+                "parallax sprite left edge must land on an even 2x column at cam_texels={cam_texels}, got {}",
+                lit_xs[0]
+            );
+        }
+    }
+
+    // Sub-case 2: Repeated parallax layer (16-art-px wide sprite with repeat_size = 16 art px,
+    // scroll_factor = 0.3) under PixelPerfectViewport (64x16) and PixelPerfectDirect (128x32 for
+    // 64x16 reference). Every column across the viewport must stay covered with zero gap.
+    for (mode, out_w, out_h) in [
+        (PixelScalingMode::PixelPerfectViewport, 64_u32, 16_u32),
+        (PixelScalingMode::PixelPerfectDirect, 128_u32, 32_u32),
+    ] {
+        let mut textures = TextureStore::new();
+        let mut world = sprite_world();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<ParallaxLayer>("ParallaxLayer");
+        world.insert_resource(gpu.clone());
+        world.insert_resource(ScreenSize::new(out_w, out_h));
+        world.insert_resource(PixelsPerUnit(ppu));
+        world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        world.insert_resource(RenderTargetSettings::default());
+        let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
+            .expect("build sprite render resources");
+        world.insert_resource(resources);
+
+        let target_handle = textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: out_w,
+                    height: out_h,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("render2d.gpu_test.parallax_snap_repeat_target"),
+        );
+        world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            target_handle,
+            out_w,
+            out_h,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+
+        let cam = world.spawn();
+        world.add_component(
+            cam,
+            Camera2D::default()
+                .with_scaling_mode(mode)
+                .with_reference_resolution(UVec2::new(64, 16))
+                .with_pixel_snap_mode(PixelSnapMode::Vertex),
+        );
+        world.add_component(cam, WorldTransform2D::default());
+
+        let sprite = upload_solid_white_sprite(&gpu, &mut textures, 16, 8, Vec2::splat(0.5), ppu);
+        let entity = world.spawn();
+        world.add_component(entity, SpriteRenderer::new(sprite));
+        world.add_component(entity, WorldTransform2D::default());
+        world.add_component(
+            entity,
+            ParallaxLayer::default()
+                .with_scroll_factor(Vec2::new(0.3, 1.0))
+                .unwrap()
+                .with_repeat_size(Vec2::new(16.0 / ppu, 0.0))
+                .unwrap(),
+        );
+
+        let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
+        let mut buffers = BufferStore::new();
+        let pipeline_cache = PipelineCache::new();
+        let bind_groups = BindGroupStore::new();
+        let samplers = SamplerCache::new();
+
+        let mid_y = out_h / 2;
+        for &cam_texels in &cam_steps_texels {
+            let cam_pos = Vec2::new(cam_texels / ppu, 0.0);
+            world.add_component(
+                cam,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(cam_pos)
+                    .to_world(),
+            );
+            crate::parallax::parallax_offset_system(&mut world);
+            crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
+            crate::frame_prep::prepare_sprite_frame_system(&mut world);
+
+            let mut graph = RhiRenderGraph::new(out_w, out_h);
+            graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target_handle);
+            acacia_render::engine::run_feature_passes(&crate::AcaciaSpritesFeature::default(), &mut graph, &world);
+            graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+            graph
+                .execute_with_world(
+                    &gpu,
+                    &mut pool,
+                    &mut buffer_pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipeline_cache,
+                    &bind_groups,
+                    &samplers,
+                    &world,
+                )
+                .expect("execute repeated parallax snap pass");
+
+            let pixels = block_on_gpu(
+                &gpu,
+                acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), out_w, out_h),
+            );
+            let gap_xs: Vec<u32> = (0..out_w)
+                .filter(|&x| pixels[((mid_y * out_w + x) * 4) as usize] != 255)
+                .collect();
+            assert!(
+                gap_xs.is_empty(),
+                "repeated parallax layer under {mode:?} showed gap columns {gap_xs:?} at cam_texels={cam_texels}"
+            );
+        }
+    }
+}

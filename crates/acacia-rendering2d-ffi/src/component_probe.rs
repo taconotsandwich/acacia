@@ -17,6 +17,16 @@ pub(crate) fn exists(
                 .unwrap_or_else(|| world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some())
         }),
         34 => component_exists!(34, world, entity, acacia_render2d::Camera2D),
+        87 => component_exists!(87, acacia_render2d::ParallaxLayer, {
+            use crate::overlays::overlay_get_parallax_layer;
+            use acacia_scripting_core::script_commands::is_deferred;
+
+            is_deferred()
+                .then(|| overlay_get_parallax_layer(entity))
+                .flatten()
+                .map(|pending| pending.layer.is_some())
+                .unwrap_or_else(|| world.get_component::<acacia_render2d::ParallaxLayer>(entity).is_some())
+        }),
         _ => None,
     }
 }

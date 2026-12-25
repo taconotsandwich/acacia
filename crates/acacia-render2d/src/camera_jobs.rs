@@ -146,7 +146,7 @@ fn resolve_camera2d_zone_query(
 /// Prepare the view, sprites and contributed draws for `camera`, replacing
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera_2d_job(world: &mut World, camera: &RenderCamera2D) {
-    crate::parallax::prepare_parallax(world, camera.transform.position());
+    crate::parallax::prepare_parallax_for_camera_2d(world, camera);
     prepare_sprite_view_uniform(world, Some(camera));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)), false);
     let hooks: Vec<PrepareRenderDraws2D> = world
@@ -182,7 +182,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
         match view {
             Render2DView::Camera2D(camera) => prepare_camera_2d_job(world, &camera),
             Render2DView::World3D { view_projection, .. } => {
-                crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
+                crate::parallax::prepare_parallax_for_world_3d(world);
                 prepare_world_sprite_view_uniform(world, view_projection);
                 prepare_sprite_frame(world, Some(&view), false);
             }

@@ -11,15 +11,34 @@ use std::sync::Arc;
 use acacia_api_desc as desc;
 use acacia_binary::Table;
 use acacia_core::ComponentTypeId;
-use acacia_node::node_component::group_key;
+use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 
+fn two_axis_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+    ["X", "Y"]
+        .into_iter()
+        .map(|axis| {
+            desc::field_descriptor!(
+                format!("{field}{axis}"),
+                format!("{display} {axis}"),
+                desc::FieldType::F32,
+            )
+        })
+        .collect()
+}
+
+fn encode_two_axes(value: &Vec2, field: &str, table: &mut Table) {
+    for (axis, component) in ["X", "Y"].into_iter().zip(value.to_array()) {
+        table.insert(format!("{field}{axis}"), component.encode_field());
+    }
+}
+
 /// A parallax scroll factor authors as two scalars suffixed `X` and `Y`, each
-/// defaulting to one — the factor that moves a layer with the camera, so a
-/// layer authored without either key simply does not parallax.
+/// defaulting to one — the factor that moves a layer with the world without
+/// parallax when neither key is authored.
 ///
 /// It stays separate from the directional light's two-axis adapter, whose
 /// default is the down vector rather than a neutral one.
@@ -28,29 +47,71 @@ pub struct ParallaxScrollKeys;
 impl DescriptorFieldGroup for ParallaxScrollKeys {
     type Value = Vec2;
 
-    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        ["X", "Y"]
-            .into_iter()
-            .map(|axis| {
-                desc::field_descriptor!(
-                    format!("{field}{axis}"),
-                    format!("{_display} {axis}"),
-                    desc::FieldType::F32,
-                )
-            })
-            .collect()
+    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+        two_axis_fields(field, display)
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        for (axis, component) in ["X", "Y"].into_iter().zip(value.to_array()) {
-            table.insert(format!("{field}{axis}"), component.encode_field());
-        }
+        encode_two_axes(value, field, table);
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
         Ok(Vec2::new(
             group_key(component, &format!("{field}X"), table, 1.0)?,
             group_key(component, &format!("{field}Y"), table, 1.0)?,
+        ))
+    }
+}
+
+/// Repeat step per axis (`RepeatSizeX`, `RepeatSizeY`), defaulting to zero
+/// (repeating off) and refusing negative values on load.
+pub struct ParallaxRepeatSizeKeys;
+
+impl DescriptorFieldGroup for ParallaxRepeatSizeKeys {
+    type Value = Vec2;
+
+    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+        two_axis_fields(field, display)
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        encode_two_axes(value, field, table);
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let kx = format!("{field}X");
+        let ky = format!("{field}Y");
+        let x: f32 = group_key(component, &kx, table, 0.0)?;
+        if x < 0.0 {
+            return Err(field_error(component, &kx, "must be non-negative"));
+        }
+        let y: f32 = group_key(component, &ky, table, 0.0)?;
+        if y < 0.0 {
+            return Err(field_error(component, &ky, "must be non-negative"));
+        }
+        Ok(Vec2::new(x, y))
+    }
+}
+
+/// Autoscroll velocity per axis (`AutoscrollX`, `AutoscrollY`), defaulting to
+/// zero.
+pub struct ParallaxAutoscrollKeys;
+
+impl DescriptorFieldGroup for ParallaxAutoscrollKeys {
+    type Value = Vec2;
+
+    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+        two_axis_fields(field, display)
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        encode_two_axes(value, field, table);
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        Ok(Vec2::new(
+            group_key(component, &format!("{field}X"), table, 0.0)?,
+            group_key(component, &format!("{field}Y"), table, 0.0)?,
         ))
     }
 }
