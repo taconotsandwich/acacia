@@ -483,6 +483,7 @@ acacia-navigation3d = [
     "dep:acacia-navigation3d",
     "dimension-3d",
     "dep:acacia-navigation3d-ffi",
+    "acacia-render3d?/navigation-3d",
     "acacia-tilemap?/navigation-3d",
 ]
 internal-terrain-authoring = [

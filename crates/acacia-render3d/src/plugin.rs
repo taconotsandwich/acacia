@@ -120,6 +120,26 @@ impl Plugin for RenderPlugin3D {
             .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "BindMaterialOverrides");
         app.schedule
             .configure_set_order(Phase::PreRender, "BindMaterialOverrides", "CollectDrawLists");
+
+        #[cfg(feature = "navigation-3d")]
+        {
+            crate::navigation::register_components(&mut app.world);
+            app.schedule.add_exclusive_system_to_set(
+                Phase::PreRender,
+                crate::navigation::GENERATE_RENDER3D_NAVIGATION_SET,
+                crate::navigation::mesh_filter_navigation_sources_system,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                "SyncMeshAssets",
+                crate::navigation::GENERATE_RENDER3D_NAVIGATION_SET,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                crate::navigation::GENERATE_RENDER3D_NAVIGATION_SET,
+                acacia_navigation3d::engine::CHECK_EMPTY_NAV_SURFACES_3D_SET,
+            );
+        }
     }
 }
 

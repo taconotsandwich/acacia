@@ -32,6 +32,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
+| `navigation` | `GENERATE_RENDER3D_NAVIGATION_SET`, `mesh_filter_navigation_sources_system`: extracts `NavMeshSource3D` from active `MeshFilter`s under `NavMeshSurface3D` (`navigation-3d`) |
 | `material_overrides`, `src/engine/material_overrides.rs` | `MaterialOverrides`, `MaterialPropertyKey`, the generated `*_material_keys` and built-in layout rows, `MaterialOverrideError`, the `ScriptCtx` calls (`native-scripts`); the `check_*`/`apply_*` writes, `MaterialBindingLayouts`, `MaterialOverrideIndex`, `bind_material_overrides` |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
@@ -67,9 +68,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect` writes
    `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` rebuilds records on
    a component write, a mesh load or asset event, or a vertex override flip.
-3. `UploadStaticInstances` writes static batches into `InstanceTable` and
-   queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
+3. `UploadStaticInstances` writes static batches into `InstanceTable` and queues
+   uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
    `BindMaterialOverrides` runs after `SyncMaterialAssets`, before draw lists.
+   With `navigation-3d`, `GenerateRender3DNavigation` runs after `SyncMeshAssets`,
+   before `CHECK_EMPTY_NAV_SURFACES_3D_SET`, incrementally updating `NavMeshSource3D`
+   for changed `MeshFilter`s under `NavMeshSurface3D` (skipping agents/obstacles, `Tilemap3D`, other writers).
 4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
    `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
    rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
@@ -117,30 +121,26 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`), `acacia-light3d`,
-  `acacia-mesh`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-loader`,
-  `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-binary`, `acacia-api-desc`,
-  `acacia-derive`, `acacia-script-host` (`native-scripts`), `glam`, `bytemuck`,
-  `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify` to build.
-- Dependents: `acacia-material`, `acacia-post` (`post3d`), `acacia-runtime`,
-  `acacia`, `acacia-world-hydrate`, `acacia-lightbake`, `acacia-rendering3d-ffi`,
-  `acacia-rendering3d-editor`, `acacia-rendering-editor`, `acacia-editor-manifest`,
-  the animation, cloth, particle, line, terrain, tilemap, environment and
-  tween crates, `acacia-build`, and the 3D `-shader-aot` crates.
+- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`), `acacia-light3d`, `acacia-mesh`,
+  `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
+  `acacia-binary`, `acacia-api-desc`, `acacia-derive`, `acacia-script-host` (`native-scripts`),
+  `acacia-navigation`/`acacia-navigation3d` (`navigation-3d`), `glam`, `bytemuck`, `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify`.
+- Dependents: `acacia-material`, `acacia-post` (`post3d`), `acacia-runtime`, `acacia`,
+  `acacia-world-hydrate`, `acacia-lightbake`, `acacia-rendering3d-{ffi,editor}`,
+  `acacia-rendering-editor`, `acacia-editor-manifest`, animation/cloth/particle/line/terrain/tilemap/environment/tween crates, `acacia-build`, 3D `-shader-aot` crates.
 
 ## Features
 
-- `authoring`: dimensioned descriptor names (build, bake, runtime, editor-manifest).
-- `shader-authoring`: compiles `shader_registry` (`-shader-aot`).
-  `server`: forwards `server` to `acacia-render`.
-  `native-scripts`: the `MaterialOverrides` script calls (`acacia/script`).
+- `authoring`: dimensioned descriptors. `shader-authoring`: `shader_registry` (`-shader-aot`).
+- `server`: forwards `server` to `acacia-render`.
+- `native-scripts`: `MaterialOverrides` script calls (`acacia/script`).
+- `navigation-3d`: node-mesh `NavMeshSource3D` extraction (weakly enabled by `acacia-navigation3d`).
 
 ## Testing
 
-- `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests,
-  `ScriptHarness` for script calls); `-shader-aot` tests the deformation kernels.
-- `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size` proptest,
-  cull parity, zero-instance culling, indirect fallback, `shader_registry`.
+- `src/tests/` mirrors modules (`acacia-gpu-test-support`, `acacia-tracing-test-support`,
+  `ScriptHarness`); `-shader-aot` tests deformation kernels; `tests/integration/`
+  covers LOD, cull parity, indirect fallback, `shader_registry`.
 - `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync, an unchanged frame.
 - Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 

@@ -29,7 +29,7 @@ mod collect;
 mod output;
 pub use collect::add_area_modifiers_from_world;
 pub(crate) use collect::{
-    add_sources, collect_world_into_builder, owning_surface_entity, scene_builder, transform_source_surface,
+    add_sources, collect_world_into_builder, owning_surface, scene_builder, transform_source_surface,
 };
 pub use output::TiledBakeOutput;
 

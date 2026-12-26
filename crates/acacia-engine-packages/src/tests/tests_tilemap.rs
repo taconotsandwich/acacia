@@ -48,7 +48,11 @@ fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
     let physics = generated_cargo_feature_entries_for_package(Runtime, "acacia-physics3d");
     assert!(physics.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
     let navigation = generated_cargo_feature_entries_for_package(Runtime, "acacia-navigation3d");
+    assert!(navigation.iter().any(|i| i == "acacia-render3d?/navigation-3d"));
     assert!(navigation.iter().any(|i| i == "acacia-tilemap?/navigation-3d"));
+    let facade_navigation =
+        generated_cargo_feature_entries_for_package(CargoFeatureContext::Facade, "acacia-navigation3d");
+    assert!(facade_navigation.iter().any(|i| i == "acacia-render3d?/navigation-3d"));
     let manifest = generated_cargo_feature_entries_for_package(EditorManifest, "acacia-physics3d");
     assert!(manifest.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
 }

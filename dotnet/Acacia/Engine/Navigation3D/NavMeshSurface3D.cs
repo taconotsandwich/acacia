@@ -8,6 +8,16 @@ namespace Acacia.Engine.Navigation3D;
 /// collected at bake time and rasterized into the heightfield. Runtime
 /// modification is intentionally limited because navmesh data is precomputed.
 /// </summary>
+/// <remarks>
+/// Node mesh geometry is collected from <c>MeshFilter</c> when the 3D render
+/// domain (<c>acacia-rendering3d</c>) is present, alongside <c>Tilemap3D</c>
+/// navigation sources. A dedicated server build without the 3D render domain
+/// has no <c>MeshFilter</c> and therefore collects no geometry from node
+/// meshes. Transform motion on a navigation source triggers automatic rebaking
+/// only after the transform has rested for 30 fixed ticks; objects that never
+/// rest stay in the navmesh where the last bake saw them and belong outside
+/// the surface or should use a <see cref="NavMeshObstacle3D"/>.
+/// </remarks>
 public sealed partial class NavMeshSurface3D : Component3D
 {
     private NavAgentTypeId[] _agentTypeIds = Array.Empty<NavAgentTypeId>();

@@ -1,5 +1,6 @@
 //! Engine-internal APIs for 3D navigation worlds, builders, and tiled meshes.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_core::Entity;
@@ -17,18 +18,44 @@ use crate::obstacle::ObstacleVolume;
 use crate::query::NavMeshQuery3D;
 use crate::resources::NavigationWorld3D;
 use crate::source::NavMeshSource3D;
-use crate::systems::auto_bake_is_pending as is_auto_bake_pending;
+use crate::systems::{
+    CHECK_EMPTY_NAV_SURFACES_3D_SET as CHECK_EMPTY_SURFACES_SET, auto_bake_is_pending as is_auto_bake_pending,
+    set_pending_nav_surfaces_3d as update_pending_nav_surfaces_3d,
+};
 use crate::tiled::TileCoord;
 use crate::tiled::format::{NavMeshTile, TilePortal};
 use crate::tiled::mesh::TiledNavMesh;
 use crate::tiled_streaming::{StreamingTickResult, TileSource, TileStreamingPolicy};
 
+/// The `PreRender` set that warns once per active [`crate::NavMeshSurface3D`]
+/// that settles with no navigation source geometry.
+pub const CHECK_EMPTY_NAV_SURFACES_3D_SET: &str = CHECK_EMPTY_SURFACES_SET;
+
 pub fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError3D> {
     NavigationWorld3D::bake_scene(world, agent_type_id)
 }
 
+/// Returns `true` while an automatic 3D navmesh bake is queued, in flight,
+/// or waiting for a moving navigation source, static obstacle, or area
+/// modifier to rest. Stays `true` while a navigation object keeps moving, so
+/// callers must not wait on it in a scene with a permanent mover.
 pub fn auto_bake_is_pending(world: &World) -> bool {
     is_auto_bake_pending(world)
+}
+
+/// Returns the active [`crate::NavMeshSurface3D`] entity that owns `entity`
+/// (either `entity` itself, or its nearest active ancestor whose
+/// `collect_children` is enabled).
+pub fn owning_nav_surface_3d(world: &World, entity: Entity) -> Option<Entity> {
+    let (owner, surface) = crate::bake::owning_surface(world, entity)?;
+    (owner == entity || surface.collect_children).then_some(owner)
+}
+
+/// Records the active [`crate::NavMeshSurface3D`] entities whose geometry for
+/// `provider` is still loading, suppressing empty-surface warnings until
+/// those assets finish loading.
+pub fn set_pending_nav_surfaces_3d(world: &mut World, provider: &'static str, pending: BTreeSet<Entity>) {
+    update_pending_nav_surfaces_3d(world, provider, pending);
 }
 
 pub fn builder_add_source(builder: &mut NavMeshBuilder3D, source: &NavMeshSource3D, transform: Affine3A) {

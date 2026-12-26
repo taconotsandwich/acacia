@@ -94,6 +94,11 @@ impl Plugin for TilemapPlugin3D {
                 HYDRATE_TILEMAP3D_SET,
                 GENERATE_TILEMAP3D_NAVIGATION_SET,
             );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                GENERATE_TILEMAP3D_NAVIGATION_SET,
+                acacia_navigation3d::engine::CHECK_EMPTY_NAV_SURFACES_3D_SET,
+            );
         }
     }
 }

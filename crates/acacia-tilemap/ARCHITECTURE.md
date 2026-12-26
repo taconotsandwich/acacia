@@ -62,9 +62,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 3. `TilemapPlugin3D` registers `MeshLoader` with its own loaders: a `Tileset3D` loads its tiles'
    meshes in every role and their materials only with `render-3d`. It runs `HYDRATE_TILEMAP3D_SET`,
    then `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`) and `GENERATE_TILEMAP3D_NAVIGATION_SET`
-   (`navigation-3d`, updating `NavMeshSource3D` per chunk and area once assets finish loading).
-   `TilemapRenderPlugin3D` runs `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before
-   `UploadStaticInstances`: `StaticInstanceBatch` per chunk/tile/part.
+   (`navigation-3d`, updating `NavMeshSource3D` per chunk and area and reporting pending loads
+   before `CHECK_EMPTY_NAV_SURFACES_3D_SET`). `TilemapRenderPlugin3D` runs
+   `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before `UploadStaticInstances`.
 
 ## Invariants and decisions
 

@@ -276,6 +276,7 @@ acacia-navigation3d = [
     "acacia-navigation",
     "dep:acacia-navigation3d",
     "dimension-3d",
+    "acacia-render3d?/navigation-3d",
     "acacia-tilemap?/navigation-3d",
 ]
 acacia-http-server = [

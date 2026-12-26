@@ -27,6 +27,8 @@ pub mod material_overrides;
 pub mod mesh_filter_serde;
 pub mod mesh_pool;
 pub mod mesh_renderer_serde;
+#[cfg(feature = "navigation-3d")]
+pub mod navigation;
 pub mod node_descriptors;
 pub mod plugin;
 #[cfg(feature = "shader-authoring")]
