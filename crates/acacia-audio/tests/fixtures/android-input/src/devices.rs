@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use acacia_audio::{AudioDeviceInfo, AudioDevices};
 
 fn log(env: &mut jni::Env<'_>, message: &str) -> Result<(), String> {
@@ -18,11 +16,9 @@ fn log(env: &mut jni::Env<'_>, message: &str) -> Result<(), String> {
 }
 
 fn wait_for(mut condition: impl FnMut() -> bool) -> Result<(), String> {
-    crate::wait::wait_until(
-        "device notification did not arrive before polling",
-        None,
-        || condition().then_some(()),
-    )
+    crate::wait::wait_until("device notification did not arrive before polling", None, || {
+        condition().then_some(())
+    })
 }
 
 fn contains(devices: &[AudioDeviceInfo], candidate: &AudioDeviceInfo) -> bool {
@@ -33,41 +29,26 @@ fn contains(devices: &[AudioDeviceInfo], candidate: &AudioDeviceInfo) -> bool {
 
 pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     let mut devices = AudioDevices::new();
-    devices
-        .watch(Duration::from_secs(120))
-        .map_err(|error| error.to_string())?;
+    devices.watch().map_err(|error| error.to_string())?;
     wait_for(|| !devices.list().is_empty())?;
     let previous = devices.list();
     log(env, &format!("READY {previous:?}"))?;
-    wait_for(|| {
-        devices
-            .list()
-            .iter()
-            .any(|device| !contains(&previous, device))
-    })?;
+    wait_for(|| devices.list().iter().any(|device| !contains(&previous, device)))?;
     let added: Vec<_> = devices
         .list()
         .into_iter()
         .filter(|device| !contains(&previous, device))
         .collect();
     log(env, &format!("ADDED {added:?}"))?;
-    wait_for(|| {
-        added
-            .iter()
-            .all(|device| !contains(&devices.list(), device))
-    })?;
+    wait_for(|| added.iter().all(|device| !contains(&devices.list(), device)))?;
     log(env, "REMOVED")?;
     devices.unwatch();
     for _ in 0..16 {
-        devices
-            .watch(Duration::from_secs(120))
-            .map_err(|error| error.to_string())?;
+        devices.watch().map_err(|error| error.to_string())?;
         devices.unwatch();
     }
     let mut detached = AudioDevices::new();
-    detached
-        .watch(Duration::from_secs(120))
-        .map_err(|error| error.to_string())?;
+    detached.watch().map_err(|error| error.to_string())?;
     wait_for(|| !detached.list().is_empty())?;
     // SAFETY: the fixture clears the activity only after other captures have
     // stopped. Notification cleanup owns its VM independently of this pointer.

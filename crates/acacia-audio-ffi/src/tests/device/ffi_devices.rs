@@ -204,11 +204,9 @@ fn the_list_crosses_by_index_with_kinds_defaults_formats_and_text() {
 }
 
 #[test]
-fn watching_needs_an_interval_and_unwatch_is_idle_without_a_watcher() {
+fn unwatch_is_idle_without_a_watcher() {
     let mut world = seeded_world();
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_devices_is_watching(), 0);
-        assert_eq!(acacia_audio_devices_watch(0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_devices_is_watching(), 0);
         assert_eq!(acacia_audio_devices_unwatch(), StatusCode::Ok);
         assert_eq!(acacia_audio_devices_is_watching(), 0);
@@ -226,7 +224,7 @@ fn watching_and_refreshing_the_host_fill_the_list_through_the_exports() {
         assert_eq!(acacia_audio_devices_refresh(), StatusCode::Ok);
         let refreshed = acacia_audio_devices_count();
         assert!(refreshed > 0);
-        assert_eq!(acacia_audio_devices_watch(50), StatusCode::Ok);
+        assert_eq!(acacia_audio_devices_watch(), StatusCode::Ok);
         assert_eq!(acacia_audio_devices_is_watching(), 1);
         assert_eq!(acacia_audio_devices_count(), refreshed);
         assert_eq!(acacia_audio_devices_unwatch(), StatusCode::Ok);
@@ -253,7 +251,7 @@ fn unavailable_devices_report_failure_on_every_export_without_writing() {
     );
     assert_eq!(generation, 7);
     assert_eq!(acacia_audio_devices_refresh(), StatusCode::InternalError);
-    assert_eq!(acacia_audio_devices_watch(100), StatusCode::InternalError);
+    assert_eq!(acacia_audio_devices_watch(), StatusCode::InternalError);
     assert_eq!(acacia_audio_devices_unwatch(), StatusCode::InternalError);
     assert_eq!(acacia_audio_devices_is_watching(), FFI_ERROR_BOOL);
 }

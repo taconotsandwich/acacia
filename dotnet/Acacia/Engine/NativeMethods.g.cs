@@ -9403,18 +9403,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_devices_watch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_devices_watch_native(uint interval_ms);
+    private static partial StatusCode acacia_audio_devices_watch_native();
 
-    internal static StatusCode acacia_audio_devices_watch(uint interval_ms)
+    internal static StatusCode acacia_audio_devices_watch()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_devices_watch_native(interval_ms);
+            return acacia_audio_devices_watch_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_devices_watch_native(interval_ms);
+            return acacia_audio_devices_watch_native();
         }
         finally
         {

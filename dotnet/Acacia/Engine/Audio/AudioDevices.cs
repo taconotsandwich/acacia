@@ -65,26 +65,10 @@ public static unsafe partial class AudioDevices
         AudioInterop.Check(NativeMethods.acacia_audio_devices_refresh(), "Audio device refresh failed");
 
     /// <summary>
-    /// Keep the list current. Apple/Windows/Android notifications wake enumeration immediately; native hosts also poll
-    /// every <paramref name="interval"/> as fallback. Calling again restarts the watcher.
+    /// Keep the list current via platform device notifications. Calling again restarts the watcher.
     /// </summary>
-    public static void Watch(TimeSpan interval)
-    {
-        double milliseconds = Math.Round(interval.TotalMilliseconds);
-        if (milliseconds < 1.0)
-            throw new ArgumentOutOfRangeException(
-                nameof(interval),
-                interval,
-                "interval must be at least one millisecond."
-            );
-        if (milliseconds > uint.MaxValue)
-            throw new ArgumentOutOfRangeException(
-                nameof(interval),
-                interval,
-                "interval is too large to encode as milliseconds."
-            );
-        AudioInterop.Check(NativeMethods.acacia_audio_devices_watch((uint)milliseconds), "Audio device watch failed");
-    }
+    public static void Watch() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_devices_watch(), "Audio device watch failed");
 
     public static void Unwatch() =>
         AudioInterop.Check(NativeMethods.acacia_audio_devices_unwatch(), "Audio device unwatch failed");

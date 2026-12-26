@@ -3688,7 +3688,7 @@ int32_t acacia_audio_devices_get_id(uint32_t index, uint8_t* out, int32_t capaci
 int32_t acacia_audio_devices_get_name(uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_devices_get_generation(uint64_t* out);
 acacia_status_code acacia_audio_devices_refresh(void);
-acacia_status_code acacia_audio_devices_watch(uint32_t interval_ms);
+acacia_status_code acacia_audio_devices_watch(void);
 acacia_status_code acacia_audio_devices_unwatch(void);
 uint8_t acacia_audio_devices_is_watching(void);
 int32_t acacia_audio_get_session_state(void);

@@ -3095,7 +3095,7 @@ params = []
 name = "acacia_audio_devices_watch"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "interval_ms", type = "u32" }]
+params = []
 
 [[functions]]
 name = "acacia_audio_devices_unwatch"

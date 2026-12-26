@@ -1,6 +1,5 @@
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
 
 use crate::AudioDevices;
 
@@ -27,7 +26,7 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
 #[ignore = "creates an owned temporary CoreAudio aggregate device; requires the Swift toolchain"]
 fn coreaudio_notifications_report_addition_and_removal_before_polling() {
     let mut devices = AudioDevices::new();
-    devices.watch(Duration::from_secs(120)).unwrap();
+    devices.watch().unwrap();
     wait_for(|| devices.generation() != 0);
     devices.take_change().unwrap();
     let default_input = devices.default_input().map(|device| device.id);

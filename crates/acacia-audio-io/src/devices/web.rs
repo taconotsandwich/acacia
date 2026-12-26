@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
 
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
@@ -83,7 +82,7 @@ fn refresh_while(cache: &Arc<DeviceCache>, active: Option<Arc<AtomicBool>>) -> R
 }
 
 impl Watcher {
-    pub(super) fn start(cache: Arc<DeviceCache>, _interval: Duration) -> Result<Self, AudioError> {
+    pub(super) fn start(cache: Arc<DeviceCache>) -> Result<Self, AudioError> {
         let media = media_devices()?;
         let active = Arc::new(AtomicBool::new(true));
         let event_active = active.clone();
