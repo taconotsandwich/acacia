@@ -1,4 +1,3 @@
-pub use acacia_audio_analysis as analysis;
 pub use acacia_audio_analysis::AudioClipAnalysis;
 pub use acacia_audio_analysis::AudioClipAnalysisOptions;
 pub use acacia_audio_analysis::AudioClipAnalysisProgress;
@@ -568,7 +567,6 @@ pub use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
 pub use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 pub use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
-pub use acacia_audio_clock as clock;
 pub use acacia_audio_codec::stream;
 pub use acacia_audio_core::clip;
 pub use acacia_audio_device::command_capture;
@@ -590,7 +588,6 @@ pub use acacia_audio_io::output;
 #[cfg(all(not(test), target_os = "android"))]
 pub use acacia_audio_io::set_android_activity;
 pub use acacia_audio_io::{OutputProbeError, probe_default_audio_output_device};
-pub use acacia_audio_midi_io as midi;
 pub use acacia_audio_mixer::config;
 #[cfg(feature = "dimension-2d")]
 pub use acacia_audio_mixer::node_descriptors::register_audio_source_2d_descriptor;
@@ -600,7 +597,6 @@ pub use acacia_audio_pcm::AudioPcmFormat;
 pub use acacia_audio_pcm::AudioPcmOptions;
 pub use acacia_audio_pcm::AudioPcmStatus;
 pub use acacia_audio_pcm::AudioPcmSubscription;
-pub use acacia_audio_source_graph as source_graph;
 pub use acacia_audio_spatial::spatial;
 pub use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 #[cfg(feature = "dimension-2d")]

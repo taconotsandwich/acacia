@@ -79,6 +79,7 @@ acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 acacia-audio-event-model = { path = "../acacia-audio-event-model" }

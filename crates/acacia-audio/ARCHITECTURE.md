@@ -12,9 +12,10 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Re-exports, from `src/lib.rs`, the public types, constants and
-  functions of 20 audio crates, and the `analysis`, `clock`, `midi`
-  (`acacia-audio-midi-io`), `source_graph`, `schema`, `config`,
-  `spatial`, `voice`, `input` and `output` modules.
+  functions of 20 audio crates, and sub-crate modules (`stream`, `clip`,
+  `command_capture`, `mixer`, `processor`, `state`, `effects`, `event`,
+  `inspection`, `live_update`, `plugin`, `schema`, `input`, `output`,
+  `config`, `spatial` and `voice`).
 - Declares the package's script API in `script`, each item by the path
   of the sub-crate that defines it, so
   `acacia::audio` is this module and the twin check files the items
