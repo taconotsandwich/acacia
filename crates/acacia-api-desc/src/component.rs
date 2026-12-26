@@ -417,6 +417,8 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("YSort", "acacia.render2d.YSort"),
     ("IsometricSort", "acacia.render2d.IsometricSort"),
     ("ParallaxLayer", "acacia.render2d.ParallaxLayer"),
+    ("SortingGroup", "acacia.render2d.SortingGroup"),
+    ("SpriteMask", "acacia.render2d.SpriteMask"),
     ("Tilemap2D", "acacia.render2d.Tilemap2D"),
     ("TilemapAnimator", "acacia.render2d.TilemapAnimator"),
     ("Terrain2D", "acacia.terrain.Terrain2D"),

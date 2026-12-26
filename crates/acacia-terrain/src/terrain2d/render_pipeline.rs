@@ -5,7 +5,7 @@ use acacia_gpu::api::{
     RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render2d::{RenderPassTarget2D, SpriteAlphaEncoding, blend_state_for};
+use acacia_render2d::{RenderPassTarget2D, SpriteAlphaEncoding, blend_state_for, sprite_stencil_depth_state};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, ColorWrites,
     MultisampleState, PrimitiveState, ShaderStages, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
@@ -110,7 +110,7 @@ pub(super) fn pipeline(
             compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState::default(),
-        depth_stencil: None,
+        depth_stencil: sprite_stencil_depth_state(target.stencil_format, target.mask_interaction),
         multisample: MultisampleState {
             count: target.sample_count,
             ..Default::default()

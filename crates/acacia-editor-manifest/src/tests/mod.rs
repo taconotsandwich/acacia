@@ -153,6 +153,8 @@ fn builtin_manifest_contains_2d_components() {
         ("YSort", ComponentCategory::Rendering),
         ("IsometricSort", ComponentCategory::Rendering),
         ("ParallaxLayer", ComponentCategory::Rendering),
+        ("SortingGroup", ComponentCategory::Rendering),
+        ("SpriteMask", ComponentCategory::Rendering),
         // Tilemap (rendering).
         ("Tilemap2D", ComponentCategory::Rendering),
         ("TilemapAnimator", ComponentCategory::Rendering),
@@ -236,6 +238,7 @@ fn manifest_types_2d_asset_ref_fields() {
         ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
         ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
         ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
+        ("SpriteMask", "Sprite", "acacia.render2d.sprite"),
         ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
         ("Tilemap2D", "TileData", "acacia.tilemap.tiledata"),
         ("TilemapAnimator", "Clip", "acacia.tilemap.animationclip"),
@@ -352,6 +355,8 @@ fn builtin_manifest_carries_component_dimensions() {
     let expected: &[(&str, ComponentDimension)] = &[
         // 2D renderers / physics / lights require a 2D node.
         ("SpriteRenderer", ComponentDimension::Requires2D),
+        ("SortingGroup", ComponentDimension::Requires2D),
+        ("SpriteMask", ComponentDimension::Requires2D),
         ("Tilemap2D", ComponentDimension::Requires2D),
         ("TilemapAnimator", ComponentDimension::Requires2D),
         ("Camera2D", ComponentDimension::Requires2D),

@@ -23,6 +23,8 @@ use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer, SpriteRe
 #[cfg(feature = "render")]
 use crate::sort::{ParallaxLayer, ParallaxLayerError};
 use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, TextureAtlas};
+#[cfg(feature = "render")]
+use crate::sprite_mask::{SpriteMask, SpriteMaskError, SpriteMaskInteraction};
 
 /// Engine-side full field bundle for constructing a [`Sprite`].
 #[derive(Debug, Clone)]
@@ -411,6 +413,43 @@ pub const fn sprite_filter_mode_from_u8(raw: u8) -> Option<SpriteFilterMode> {
         2 => Some(SpriteFilterMode::Linear),
         _ => None,
     }
+}
+
+#[cfg(feature = "render")]
+pub const fn sprite_mask_interaction_from_u8(raw: u8) -> Option<SpriteMaskInteraction> {
+    SpriteMaskInteraction::from_raw(raw)
+}
+
+#[cfg(feature = "render")]
+pub const fn sprite_mask_interaction_to_u8(interaction: SpriteMaskInteraction) -> u8 {
+    interaction.to_raw()
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_mask_interaction(
+    _current: &SpriteRenderer,
+    interaction: SpriteMaskInteraction,
+) -> Result<SpriteMaskInteraction, SpriteRendererError> {
+    Ok(interaction)
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_mask_interaction(target: &mut SpriteRenderer, interaction: SpriteMaskInteraction) {
+    target.mask_interaction = interaction;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_alpha_cutoff(_current: &SpriteMask, cutoff: f32) -> Result<f32, SpriteMaskError> {
+    if cutoff.is_finite() && (0.0..=1.0).contains(&cutoff) {
+        Ok(cutoff)
+    } else {
+        Err(SpriteMaskError::AlphaCutoffOutOfRange)
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_alpha_cutoff(target: &mut SpriteMask, cutoff: f32) {
+    target.alpha_cutoff = cutoff;
 }
 
 #[cfg(feature = "render")]

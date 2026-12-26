@@ -19,15 +19,16 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
-    BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthStencilState, MultisampleState, PrimitiveState,
-    PrimitiveTopology, SamplerBindingType, ShaderStages, StencilState, TextureFormat, TextureSampleType,
-    TextureViewDimension,
+    BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState,
+    PrimitiveState, PrimitiveTopology, SamplerBindingType, ShaderStages, StencilFaceState, StencilOperation,
+    StencilState, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
 use crate::instance;
 use crate::sprite_asset::SpriteAlphaEncoding;
+use crate::sprite_mask::{MaskStencilOp, SpriteMaskInteraction};
 
 use self::shader_variants::{SPRITE_CULL_SHADER, SPRITE_SHADER};
 
@@ -370,6 +371,42 @@ pub(crate) fn bindless_normal_bind_group_layout(gpu: &GpuDevice, capacity: u32) 
 /// `crates/acacia-material/src/pbr_features.rs:50`.
 pub const SPRITE_NORMAL_FORMAT: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
+/// Depth-stencil attachment format used by the 2D sprite pass when any
+/// [`crate::SpriteMask`] or masked draw is active in a `Camera2D` view.
+pub const SPRITE_STENCIL_FORMAT: TextureFormat = TextureFormat::Depth24PlusStencil8;
+
+/// Depth-stencil state for a 2D draw participating in the sprite pass when a
+/// stencil attachment is active. Returns `None` when `stencil_format` is `None`.
+pub fn sprite_stencil_depth_state(
+    stencil_format: Option<TextureFormat>,
+    mask_interaction: SpriteMaskInteraction,
+) -> Option<DepthStencilState> {
+    let format = stencil_format?;
+    let compare = match mask_interaction {
+        SpriteMaskInteraction::None => CompareFunction::Always,
+        SpriteMaskInteraction::VisibleInsideMask => CompareFunction::NotEqual,
+        SpriteMaskInteraction::VisibleOutsideMask => CompareFunction::Equal,
+    };
+    let face = StencilFaceState {
+        compare,
+        fail_op: StencilOperation::Keep,
+        depth_fail_op: StencilOperation::Keep,
+        pass_op: StencilOperation::Keep,
+    };
+    Some(DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::Always),
+        stencil: StencilState {
+            front: face,
+            back: face,
+            read_mask: 0xff,
+            write_mask: 0x00,
+        },
+        bias: DepthBiasState::default(),
+    })
+}
+
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,
 /// OneMinusSrcAlpha)`.
@@ -441,6 +478,29 @@ pub fn create_sprite_pipeline(
     normal_bgl: Option<&BindGroupLayout>,
     lighting_bgl: Option<&BindGroupLayout>,
     desc: SpritePipelineDescriptor<'_>,
+) -> Result<RenderPipeline, GpuError> {
+    create_sprite_pipeline_with_depth_stencil(
+        gpu,
+        shader,
+        view_bgl,
+        atlas_bgl,
+        normal_bgl,
+        lighting_bgl,
+        desc,
+        sprite_depth_state(desc.depth_format),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn create_sprite_pipeline_with_depth_stencil(
+    gpu: &GpuDevice,
+    shader: &ShaderModule,
+    view_bgl: &BindGroupLayout,
+    atlas_bgl: &BindGroupLayout,
+    normal_bgl: Option<&BindGroupLayout>,
+    lighting_bgl: Option<&BindGroupLayout>,
+    desc: SpritePipelineDescriptor<'_>,
+    depth_stencil: Option<DepthStencilState>,
 ) -> Result<RenderPipeline, GpuError> {
     let label = if desc.motion_layout.is_some() {
         "acacia.render2d.pipeline_motion"
@@ -531,9 +591,99 @@ pub fn create_sprite_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: sprite_depth_state(desc.depth_format),
+        depth_stencil,
         multisample: MultisampleState {
             count: desc.sample_count,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Build the pipeline that writes a [`crate::SpriteMask`] silhouette into the
+/// hardware stencil attachment (`IncrementClamp` or `DecrementClamp`, zero
+/// colour writes).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn create_sprite_mask_pipeline(
+    gpu: &GpuDevice,
+    shader: &ShaderModule,
+    view_bgl: &BindGroupLayout,
+    atlas_bgl: &BindGroupLayout,
+    color_format: TextureFormat,
+    sample_count: u32,
+    stencil_format: TextureFormat,
+    lit: bool,
+    op: MaskStencilOp,
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.render2d.mask_pipeline_layout"),
+        bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl)],
+        immediate_size: 0,
+    })?;
+    let vertex_layouts = [
+        acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<SpriteQuadVertex>() as u64),
+        instance::vertex_buffer_layout(),
+    ];
+    let no_write = |format| {
+        Some(ColorTargetState {
+            format,
+            blend: None,
+            write_mask: ColorWrites::empty(),
+        })
+    };
+    let lit_targets = [no_write(color_format), no_write(SPRITE_NORMAL_FORMAT)];
+    let unlit_targets = [no_write(color_format)];
+    let targets: &[Option<ColorTargetState>] = if lit { &lit_targets } else { &unlit_targets };
+    let pass_op = match op {
+        MaskStencilOp::Increment => StencilOperation::IncrementClamp,
+        MaskStencilOp::Decrement => StencilOperation::DecrementClamp,
+    };
+    let face = StencilFaceState {
+        compare: CompareFunction::Always,
+        fail_op: StencilOperation::Keep,
+        depth_fail_op: StencilOperation::Keep,
+        pass_op,
+    };
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(match (lit, op) {
+            (false, MaskStencilOp::Increment) => "acacia.render2d.mask_inc",
+            (false, MaskStencilOp::Decrement) => "acacia.render2d.mask_dec",
+            (true, MaskStencilOp::Increment) => "acacia.render2d.mask_inc_lit",
+            (true, MaskStencilOp::Decrement) => "acacia.render2d.mask_dec_lit",
+        }),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            buffers: &vertex_layouts,
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_mask"),
+            targets,
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: Some(DepthStencilState {
+            format: stencil_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(CompareFunction::Always),
+            stencil: StencilState {
+                front: face,
+                back: face,
+                read_mask: 0xff,
+                write_mask: 0xff,
+            },
+            bias: DepthBiasState::default(),
+        }),
+        multisample: MultisampleState {
+            count: sample_count,
             mask: !0,
             alpha_to_coverage_enabled: false,
         },
@@ -551,6 +701,24 @@ pub fn create_sprite_fill_pipeline(
     color_format: TextureFormat,
     sample_count: u32,
     depth_format: Option<TextureFormat>,
+    lit: bool,
+) -> Result<RenderPipeline, GpuError> {
+    create_sprite_fill_pipeline_with_depth_stencil(
+        gpu,
+        shader,
+        color_format,
+        sample_count,
+        sprite_depth_state(depth_format),
+        lit,
+    )
+}
+
+pub(crate) fn create_sprite_fill_pipeline_with_depth_stencil(
+    gpu: &GpuDevice,
+    shader: &ShaderModule,
+    color_format: TextureFormat,
+    sample_count: u32,
+    depth_stencil: Option<DepthStencilState>,
     lit: bool,
 ) -> Result<RenderPipeline, GpuError> {
     let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -597,7 +765,7 @@ pub fn create_sprite_fill_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: sprite_depth_state(depth_format),
+        depth_stencil,
         multisample: MultisampleState {
             count: sample_count,
             mask: !0,

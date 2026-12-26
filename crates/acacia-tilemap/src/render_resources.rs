@@ -16,7 +16,8 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_render2d::{
-    RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace, atlas_bind_group_layout,
+    RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteMaskInteraction, SpriteRenderResources, SpriteTargetSpace,
+    atlas_bind_group_layout,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 
@@ -79,6 +80,8 @@ impl TilemapRenderResources {
                 color_format,
                 sample_count: 1,
                 lit: false,
+                stencil_format: None,
+                mask_interaction: SpriteMaskInteraction::None,
             },
         )?;
         let sampler =
@@ -104,6 +107,8 @@ impl TilemapRenderResources {
             sample_count: 1,
             space: SpriteTargetSpace::Display,
             lit: false,
+            stencil_format: None,
+            mask_interaction: SpriteMaskInteraction::None,
         }
     }
 
@@ -138,6 +143,8 @@ impl TilemapRenderResources {
                         color_format: target.color_format,
                         sample_count: target.sample_count,
                         lit: target.lit,
+                        stencil_format: target.stencil_format,
+                        mask_interaction: target.mask_interaction,
                     },
                 )
                 .map_err(ShaderError::from)

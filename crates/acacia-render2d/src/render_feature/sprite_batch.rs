@@ -9,9 +9,12 @@ use crate::atlas_index::SpriteAtlasIndex;
 #[cfg(feature = "lighting-2d")]
 use crate::atlas_index::SpriteNormalIndex;
 use crate::gpu_cull::{GpuPreparedDrawBuffers, NonSpriteDraw, PreparedGpuView};
-use crate::gpu_table::{PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable};
+use crate::gpu_table::{PreparedMaskedSpriteDraw, PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable};
 use crate::instance::SpriteInstance;
 use crate::polygon_mesh::SpritePolygonMeshCache;
+use crate::render_resources::SpriteStencilPipelines;
+use crate::sorting_group::{SORTING_GROUP_W1_TAG, sort_depth_bits};
+use crate::sprite_mask::{MaskStencilOp, PreparedSpriteMaskDraw};
 
 use super::quad_bounds;
 
@@ -160,9 +163,137 @@ pub(crate) fn submit_polygon_sprite_draw(
     pass.draw_indexed(0..mesh.index_count, 0, (poly_index as u32)..(poly_index as u32 + 1));
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn submit_masked_sprite_draw(
+    world: &World,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    resources: &crate::render_resources::SpriteRenderResources,
+    pipelines: &crate::render_resources::SpritePipelines,
+    stencil_pipelines: Option<&SpriteStencilPipelines>,
+    masked_instances: &(acacia_gpu::api::Buffer, u64),
+    draw: &PreparedMaskedSpriteDraw,
+    masked_index: usize,
+    lit: bool,
+    #[cfg(feature = "lighting-2d")] lighting: Option<&acacia_gpu::api::BindGroup>,
+) {
+    use crate::view_uniform::SpriteViewBuffer;
+
+    let (Some(view), Some(atlas_index)) = (
+        world.get_resource::<SpriteViewBuffer>(),
+        world.get_resource::<SpriteAtlasIndex>(),
+    ) else {
+        return;
+    };
+    let Some(atlas_entry) = atlas_index.entries().get(draw.atlas_index as usize) else {
+        return;
+    };
+    let Ok(atlas_view) = textures.view(atlas_entry.texture) else {
+        return;
+    };
+    let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, draw.filter_mode, atlas_view) else {
+        return;
+    };
+    let pipeline = match stencil_pipelines {
+        Some(sp) => sp.sprite_for(draw.mask_interaction, draw.alpha_mode, lit),
+        None => pipelines.sprite(draw.alpha_mode, lit),
+    };
+    let index_count = if let Some(sprite_id) = draw.mesh_sprite_id {
+        let Some(mesh_cache) = world.get_resource::<SpritePolygonMeshCache>() else {
+            return;
+        };
+        let Some(mesh) = mesh_cache.get(sprite_id) else {
+            return;
+        };
+        pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+        pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        mesh.index_count
+    } else {
+        pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+        pass.set_index_buffer(resources.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        6
+    };
+    pass.set_pipeline(pipeline);
+    pass.set_vertex_buffer(1, masked_instances.0.slice(0..masked_instances.1));
+    pass.set_bind_group(0, &view.bind_group, &[]);
+    pass.set_bind_group(1, &atlas_bg, &[]);
+    #[cfg(feature = "lighting-2d")]
+    if lit {
+        let normal_handle = world
+            .get_resource::<SpriteNormalIndex>()
+            .and_then(|idx| idx.textures().get(draw.normal_index as usize).copied())
+            .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
+            .unwrap_or(resources.default_normal_texture);
+        let Ok(normal_view) = textures.view(normal_handle) else {
+            return;
+        };
+        let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, draw.filter_mode, normal_view) else {
+            return;
+        };
+        pass.set_bind_group(2, &normal_bg, &[]);
+        if let Some(group) = lighting {
+            pass.set_bind_group(3, group, &[]);
+        }
+    }
+    pass.draw_indexed(0..index_count, 0, (masked_index as u32)..(masked_index as u32 + 1));
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn submit_mask_op_draw(
+    world: &World,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    resources: &crate::render_resources::SpriteRenderResources,
+    stencil_pipelines: &SpriteStencilPipelines,
+    mask_instances: &(acacia_gpu::api::Buffer, u64),
+    draw: &PreparedSpriteMaskDraw,
+    mask_index: usize,
+    op: MaskStencilOp,
+    lit: bool,
+) {
+    use crate::view_uniform::SpriteViewBuffer;
+
+    let (Some(view), Some(atlas_index)) = (
+        world.get_resource::<SpriteViewBuffer>(),
+        world.get_resource::<SpriteAtlasIndex>(),
+    ) else {
+        return;
+    };
+    let Some(atlas_entry) = atlas_index.entries().get(draw.atlas_index as usize) else {
+        return;
+    };
+    let Ok(atlas_view) = textures.view(atlas_entry.texture) else {
+        return;
+    };
+    let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, draw.filter_mode, atlas_view) else {
+        return;
+    };
+    let index_count = if let Some(sprite_id) = draw.mesh_sprite_id {
+        let Some(mesh_cache) = world.get_resource::<SpritePolygonMeshCache>() else {
+            return;
+        };
+        let Some(mesh) = mesh_cache.get(sprite_id) else {
+            return;
+        };
+        pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+        pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        mesh.index_count
+    } else {
+        pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+        pass.set_index_buffer(resources.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        6
+    };
+    pass.set_pipeline(stencil_pipelines.mask(op, lit));
+    pass.set_vertex_buffer(1, mask_instances.0.slice(0..mask_instances.1));
+    pass.set_bind_group(0, &view.bind_group, &[]);
+    pass.set_bind_group(1, &atlas_bg, &[]);
+    pass.draw_indexed(0..index_count, 0, (mask_index as u32)..(mask_index as u32 + 1));
+}
+
 pub(crate) struct FallbackSpriteEntry {
-    pub sort_key: u128,
-    pub entity_tie: (u32, u32),
+    pub sort_words: [u32; 4],
     pub atlas_index: u32,
     pub normal_index: u32,
     pub filter_mode: FilterMode,
@@ -178,7 +309,8 @@ pub(crate) fn cull_and_sort_table_records(
     params: &SpriteCullParams,
 ) -> Vec<FallbackSpriteEntry> {
     use crate::gpu_table::{
-        FILTER_LINEAR_BIT, FLAG_ATLAS_READY, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT, SORT_MODE_YSORT,
+        FILTER_LINEAR_BIT, FLAG_ATLAS_READY, FLAG_IN_SORTING_GROUP, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT,
+        SORT_MODE_YSORT,
     };
     let viewport = Rect::from_min_max(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
@@ -207,7 +339,22 @@ pub(crate) fn cull_and_sort_table_records(
         let order = SortOrder::new((((rec.sort_meta >> 8) & 0xFFFF) as i32 - 0x8000) as i16);
         let translucent = ((rec.sort_meta >> 24) & 1) != 0;
         let atlas_index = (rec.flags_atlas >> 8) & 0x00FF_FFFF;
-        let sort_key = acacia_render::sort_key::encode(layer, translucent, order, depth, atlas_index, 0);
+        let sort_words = if (rec.sort_meta & FLAG_IN_SORTING_GROUP) != 0 {
+            let depth_bits = sort_depth_bits(depth);
+            let w0 = (u32::from(layer.index()) << 24)
+                | (u32::from(acacia_render::sort_key::bias_order(order)) << 8)
+                | (depth_bits >> 24);
+            let w1 = ((depth_bits & 0x00FF_FFFF) << 8) | SORTING_GROUP_W1_TAG;
+            [w0, w1, rec.entity_gen, rec.entity_index]
+        } else {
+            let sort_key = acacia_render::sort_key::encode(layer, translucent, order, depth, atlas_index, 0);
+            [
+                ((sort_key >> 64) & 0xFFFF_FFFF) as u32,
+                ((sort_key >> 32) & 0xFFFF_FFFF) as u32,
+                ((((sort_key >> 15) & 0x1_FFFF) as u32) << 15) | rec.entity_gen.min(0x7FFF),
+                rec.entity_index,
+            ]
+        };
 
         let unpack_u16x2 = |v: u32| [v as u16, (v >> 16) as u16];
         let unpack_u8x4 = |v: u32| [v as u8, (v >> 8) as u8, (v >> 16) as u8, (v >> 24) as u8];
@@ -237,8 +384,7 @@ pub(crate) fn cull_and_sort_table_records(
             FilterMode::Nearest
         };
         entries.push(FallbackSpriteEntry {
-            sort_key,
-            entity_tie: (rec.entity_gen.min(0x7FFF), rec.entity_index),
+            sort_words,
             atlas_index,
             normal_index: rec.normal_index,
             filter_mode,
@@ -246,7 +392,7 @@ pub(crate) fn cull_and_sort_table_records(
             previous,
         });
     }
-    entries.sort_unstable_by_key(|e| (e.sort_key, e.entity_tie));
+    entries.sort_unstable_by_key(|e| e.sort_words);
     entries
 }
 
@@ -354,8 +500,8 @@ pub(crate) fn submit_table_fallback(
     let mut sprite_cursor = 0usize;
     for &draw in non_sprite_draws {
         let mut next = sprite_cursor;
-        // Contributors with equal sort_key draw before sprites (`<`, not `<=`).
-        while next < entries.len() && entries[next].sort_key < draw.sort_key {
+        // Contributors with equal boundary_key draw before sprites (`<`, not `<=`).
+        while next < entries.len() && entries[next].sort_words < draw.boundary_key {
             next += 1;
         }
         if next > sprite_cursor {

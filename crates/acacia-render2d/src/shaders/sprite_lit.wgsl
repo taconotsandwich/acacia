@@ -177,3 +177,28 @@ fn fs_clear() -> FragmentOutput {
     out.normal = vec4<f32>(1.0);
     return out;
 }
+
+@fragment
+#ifdef FORWARD_LIGHTING
+fn fs_mask(in: VertexOutput) -> @location(0) vec4<f32> {
+#else
+fn fs_mask(in: VertexOutput) -> FragmentOutput {
+#endif
+#ifdef BINDLESS
+    let sampled = sprite_texel_at(in.atlas_index, in.filter_linear, in.uv, in.region_min, in.region_max);
+#else
+    let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
+#endif
+    let cutoff = in.tint.r + in.tint.g / 255.0;
+    if (sampled.a <= 0.0 || sampled.a < cutoff) {
+        discard;
+    }
+#ifdef FORWARD_LIGHTING
+    return vec4<f32>(0.0);
+#else
+    var out: FragmentOutput;
+    out.color = vec4<f32>(0.0);
+    out.normal = vec4<f32>(0.0);
+    return out;
+#endif
+}

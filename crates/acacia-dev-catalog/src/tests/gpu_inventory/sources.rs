@@ -171,6 +171,8 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render2d/src/tests/gpu/filter_mode.rs",
     "crates/acacia-render2d/src/tests/gpu/mod.rs",
     "crates/acacia-render2d/src/tests/gpu/pixel_perfect.rs",
+    "crates/acacia-render2d/src/tests/gpu/sorting_group.rs",
+    "crates/acacia-render2d/src/tests/gpu/sprite_mask.rs",
     "crates/acacia-render3d/src/tests/gpu_cull/mod.rs",
     "crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs",
     "crates/acacia-render3d/src/tests/instance_table/mod.rs",

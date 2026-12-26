@@ -24,6 +24,10 @@ use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor, register_ysort_descriptor,
 };
+use crate::sorting_group::SortingGroup;
+use crate::sorting_group_serde::register_sorting_group_descriptor;
+use crate::sprite_mask::SpriteMask;
+use crate::sprite_mask_serde::register_sprite_mask_descriptor;
 use crate::sprite_renderer_serde::register_sprite_renderer_descriptor;
 use crate::visibility::VisibilityBitset2D;
 #[cfg(feature = "render")]
@@ -47,6 +51,8 @@ impl Plugin for SpritePlugin {
         app.world.register_component::<ParallaxOffset>("ParallaxOffset");
         app.world.register_component::<ParallaxPhase>("ParallaxPhase");
         app.world.register_component::<SpriteRenderer>("SpriteRenderer");
+        app.world.register_component::<SortingGroup>("SortingGroup");
+        app.world.register_component::<SpriteMask>("SpriteMask");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -57,6 +63,8 @@ impl Plugin for SpritePlugin {
             register_isometric_sort_descriptor(&mut registry);
             register_parallax_layer_descriptor(&mut registry);
             register_sprite_renderer_descriptor(&mut registry);
+            register_sorting_group_descriptor(&mut registry);
+            register_sprite_mask_descriptor(&mut registry);
         }
 
         // Resource defaults.

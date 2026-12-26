@@ -19,6 +19,7 @@ use crate::renderer::{
 };
 use crate::serde_helpers::{bool_field, field_error, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
+use crate::sprite_mask::SpriteMaskInteraction;
 
 const SCHEMA_NAME: &str = "SpriteRenderer";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.SpriteRenderer";
@@ -71,6 +72,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert(
             "FilterMode".into(),
             acacia_binary::Value::String(r.filter_mode.as_str().to_string()),
+        );
+        t.insert(
+            "MaskInteraction".into(),
+            acacia_binary::Value::String(r.mask_interaction.as_str().to_string()),
         );
         Ok(Some(acacia_binary::Value::Table(t)))
     });
@@ -136,6 +141,16 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
                     .ok_or_else(|| field_error(SCHEMA_NAME, "FilterMode", format!("has invalid value '{text}'")))?
             }
         };
+        let mask_interaction = match t.get("MaskInteraction") {
+            None => SpriteMaskInteraction::None,
+            Some(value) => {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "MaskInteraction", "must be a string"))?;
+                SpriteMaskInteraction::from_name(text)
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "MaskInteraction", format!("has invalid value '{text}'")))?
+            }
+        };
 
         let mut flags = SpriteRendererFlags(0);
         flags.set(FLAG_VISIBLE, visible);
@@ -168,6 +183,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             draw_mode,
             size,
             filter_mode,
+            mask_interaction,
         };
         world.add_component(entity, renderer);
         Ok(())
@@ -202,6 +218,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert(
             "FilterMode".into(),
             acacia_binary::Value::String(SpriteFilterMode::Atlas.as_str().to_string()),
+        );
+        t.insert(
+            "MaskInteraction".into(),
+            acacia_binary::Value::String(SpriteMaskInteraction::None.as_str().to_string()),
         );
         Ok(acacia_binary::Value::Table(t))
     }));
@@ -269,6 +289,15 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "FilterMode",
             "Filter Mode",
             desc::enum_field_type!(vec!["Atlas".to_string(), "Nearest".to_string(), "Linear".to_string(),]),
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "MaskInteraction",
+            "Mask Interaction",
+            desc::enum_field_type!(vec![
+                "None".to_string(),
+                "VisibleInsideMask".to_string(),
+                "VisibleOutsideMask".to_string(),
+            ]),
         ));
         cd
     };

@@ -87,5 +87,5 @@ fn build_slice_schedule_coalesces_equal_boundaries_and_preserves_order() {
     assert_eq!(schedule.boundary_keys.len(), 3);
     assert_eq!(schedule.non_sprite_groups, vec![0..2, 2..3, 3..6]);
     assert_eq!(schedule.boundary_keys[0][3], 0);
-    assert_eq!(schedule.boundary_keys[1][3], 0x7FFF);
+    assert_eq!(schedule.boundary_keys[1][3], u32::MAX);
 }

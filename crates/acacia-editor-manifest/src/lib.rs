@@ -231,7 +231,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Transform2D" | "WorldTransform2D" => "acacia-rendering2d",
         "Transform3D" | "WorldTransform3D" => "acacia-rendering3d",
 
-        "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
+        "Camera2D" | "SpriteRenderer" | "SortingGroup" | "SpriteMask" | "YSort" | "IsometricSort" | "ParallaxLayer" => {
+            "acacia-rendering2d"
+        }
         "SpriteAnimator" | "Animator2D" => "acacia-animation2d",
 
         "Camera3D"
@@ -331,6 +333,7 @@ const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Skeleton", "acacia.animation2d.skeleton2d"),
     ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
     ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
+    ("SpriteMask", "Sprite", "acacia.render2d.sprite"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
     ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),
     ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),

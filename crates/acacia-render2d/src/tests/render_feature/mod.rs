@@ -146,8 +146,7 @@ fn lit_batching_splits_same_atlas_by_normal_index() {
         fill: [0; 4],
     };
     let entry = FallbackSpriteEntry {
-        sort_key: 0,
-        entity_tie: (1, 0),
+        sort_words: [0, 0, 1, 0],
         atlas_index: 2,
         normal_index: 5,
         filter_mode: FilterMode::Nearest,

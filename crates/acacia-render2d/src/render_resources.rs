@@ -7,6 +7,7 @@
 //! `RenderPlugin2D` is safe to bundle into every render2d build.
 
 pub(crate) mod pipelines;
+pub(crate) mod stencil_pipelines;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -37,6 +38,10 @@ type SpritePipelineTarget = (
     u32,
     SpriteTargetSpace,
 );
+
+type SpriteStencilTarget = (acacia_rhi::TextureFormat, u32, SpriteTargetSpace);
+
+pub(crate) use stencil_pipelines::SpriteStencilPipelines;
 
 /// The sprite pipelines that draw into one colour format.
 #[derive(Clone)]
@@ -91,6 +96,9 @@ pub struct SpriteRenderResources {
     /// Pipelines for the other targets cameras render into, by colour and
     /// depth format, sample count and light.
     other_targets: Mutex<TargetPipelines<SpritePipelineTarget, SpritePipelines>>,
+    /// Stencil-enabled pipelines built on demand for `Camera2D` passes that
+    /// carry active [`crate::SpriteMask`] or masked draws.
+    stencil_targets: Mutex<TargetPipelines<SpriteStencilTarget, SpriteStencilPipelines>>,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -220,6 +228,7 @@ impl SpriteRenderResources {
             lighting_bgl,
             pipelines,
             other_targets: Mutex::default(),
+            stencil_targets: Mutex::default(),
             quad_vertex_buffer,
             quad_index_buffer,
             nearest_sampler,
@@ -351,6 +360,49 @@ impl SpriteRenderResources {
                     ?color_format,
                     sample_count,
                     "failed to build sprite pipelines"
+                );
+            },
+        )
+    }
+
+    /// Stencil-enabled sprite pipelines for a `Camera2D` pass carrying the
+    /// [`crate::SPRITE_STENCIL_FORMAT`] attachment. Built lazily on first use.
+    pub(crate) fn stencil_pipelines(
+        &self,
+        gpu: &GpuDevice,
+        shaders: Option<&ShaderLibrary>,
+        color_format: acacia_rhi::TextureFormat,
+        sample_count: u32,
+        space: SpriteTargetSpace,
+    ) -> Option<SpriteStencilPipelines> {
+        let target = (color_format, sample_count, space);
+        let mut targets = self
+            .stencil_targets
+            .lock()
+            .expect("sprite stencil pipeline cache poisoned");
+        let layouts = SpritePipelineLayouts {
+            view: &self.view_bgl,
+            atlas: &self.atlas_bgl,
+            bindless_atlas: self.bindless_atlas_bgl.as_ref(),
+            #[cfg(feature = "lighting-2d")]
+            normal: &self.normal_bgl,
+            #[cfg(feature = "lighting-2d")]
+            bindless_normal: self.bindless_normal_bgl.as_ref(),
+            #[cfg(feature = "lighting-2d")]
+            lighting: &self.lighting_bgl,
+        };
+        targets.get_or_build(
+            target,
+            || {
+                let shaders = shaders.ok_or(GpuError::PipelineNotReady)?;
+                SpriteStencilPipelines::new(gpu, shaders, layouts, color_format, sample_count, space)
+            },
+            |error| {
+                tracing::error!(
+                    %error,
+                    ?color_format,
+                    sample_count,
+                    "failed to build stencil sprite pipelines"
                 );
             },
         )

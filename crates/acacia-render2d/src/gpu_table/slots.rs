@@ -22,14 +22,17 @@ use crate::render_feature::{resolve_atlas_asset, resolve_sprite_asset};
 use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer};
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+use crate::sprite_mask::SpriteMaskInteraction;
 use crate::sprite_patches::{
     MAX_TILED_SPRITE_QUADS, SpritePatch, build_sprite_patches, effective_filter_mode, resolve_slot_filter_mode,
 };
 
+use super::groups::GroupedSlotAssignment;
+use super::masked::{MaskedSpriteRecord, build_masked_sprite_record};
 use super::polygon::{PolygonSpriteRecord, build_polygon_sprite_record};
 use super::{
     ALPHA_STRAIGHT_BIT, FILTER_LINEAR_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
-    build_gpu_sprite_patch_record, build_gpu_sprite_record, sort_mode_for,
+    build_gpu_sprite_patch_record, build_gpu_sprite_record_grouped, sort_mode_for,
 };
 
 pub(super) struct EntityUpdateContext<'a> {
@@ -145,6 +148,11 @@ impl SpriteGpuTable {
         self.pending_assets.remove(&entity);
         self.overridden_entities.remove(&entity);
         self.polygon_records.remove(&entity);
+        self.masked_records.remove(&entity);
+        if self.had_sorting_groups && self.group_assignments.remove(&entity).is_some() {
+            self.group_topology_removed
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
         self.warned_tiled_cap.remove(&entity);
         self.free_entity_extra_slots(entity);
         if let Some(slot) = self.entity_to_slot.remove(&entity) {
@@ -232,6 +240,7 @@ impl SpriteGpuTable {
     fn write_quad_slot(
         &mut self,
         slot: u32,
+        slot_cursor: u32,
         entity: Entity,
         sub_key: [i32; 3],
         copy_offset: Vec2,
@@ -240,6 +249,7 @@ impl SpriteGpuTable {
         transform: &WorldTransform2D,
         layer_mask: u32,
         sort_mode: u32,
+        group: Option<GroupedSlotAssignment>,
         sprite: &Sprite,
         atlas: &TextureAtlas,
         atlas_id: AssetId,
@@ -266,11 +276,13 @@ impl SpriteGpuTable {
         let new_record = match patch {
             Some(patch) => build_gpu_sprite_patch_record(
                 entity,
+                slot_cursor,
                 renderer,
                 transform,
                 copy_offset,
                 layer_mask,
                 sort_mode,
+                group,
                 sprite,
                 atlas,
                 atlas_idx,
@@ -279,13 +291,15 @@ impl SpriteGpuTable {
                 patch,
                 previous,
             ),
-            None => build_gpu_sprite_record(
+            None => build_gpu_sprite_record_grouped(
                 entity,
+                slot_cursor,
                 renderer,
                 transform,
                 copy_offset,
                 layer_mask,
                 sort_mode,
+                group,
                 sprite,
                 atlas,
                 atlas_idx,
@@ -394,6 +408,119 @@ impl SpriteGpuTable {
 
         let primary_slot = self.alloc_slot(entity);
         self.set_slot_interpolated(primary_slot, is_interpolated);
+        let group = if self.had_sorting_groups {
+            self.group_assignments.get(&entity).copied()
+        } else {
+            None
+        };
+
+        if renderer.mask_interaction() != SpriteMaskInteraction::None {
+            if !self.polygon_records.is_empty() {
+                self.polygon_records.remove(&entity);
+            }
+            self.free_entity_extra_slots(entity);
+            self.mask_off_slot(
+                primary_slot,
+                Some(atlas_id),
+                normal_asset,
+                Some(effective_sprite_id),
+                renderer.filter_mode(),
+                eff_filter,
+            );
+            let is_polygon_mesh =
+                renderer.draw_mode() == SpriteDrawMode::Simple && valid_sprite_mesh(&sprite).is_some();
+            let mut patches = std::mem::take(&mut self.patches_scratch);
+            let use_patches = !is_polygon_mesh && renderer.draw_mode() != SpriteDrawMode::Simple;
+            if use_patches {
+                let clamped = build_sprite_patches(
+                    &sprite,
+                    &atlas,
+                    renderer.draw_mode(),
+                    renderer.size(),
+                    renderer.flip_x(),
+                    renderer.flip_y(),
+                    &mut patches,
+                );
+                if clamped && self.warned_tiled_cap.insert(entity) {
+                    tracing::warn!(
+                        target: "acacia_render2d",
+                        ?entity,
+                        size = ?renderer.size(),
+                        max_quads = MAX_TILED_SPRITE_QUADS,
+                        "Tiled SpriteRenderer exceeds per-copy quad cap; truncating tiles"
+                    );
+                } else if !clamped && !self.warned_tiled_cap.is_empty() {
+                    self.warned_tiled_cap.remove(&entity);
+                }
+            } else {
+                if !self.warned_tiled_cap.is_empty() {
+                    self.warned_tiled_cap.remove(&entity);
+                }
+                patches.clear();
+            }
+
+            self.masked_records.remove(&entity);
+            let mut new_copies: Vec<MaskedSpriteRecord> = Vec::new();
+            let mut cursor = 0u32;
+            parallax_val.for_each_copy_with_coord(|_, _coord, copy_offset| {
+                if use_patches {
+                    for &patch in &patches {
+                        let rec = build_masked_sprite_record(
+                            entity,
+                            cursor,
+                            effective_handle.clone(),
+                            false,
+                            Some(patch),
+                            &renderer,
+                            &transform,
+                            copy_offset,
+                            layer_mask,
+                            sort_mode,
+                            group,
+                            &sprite,
+                            &atlas,
+                            atlas_id,
+                            atlas_idx,
+                            atlas_ready,
+                            normal_idx,
+                        );
+                        new_copies.push(rec);
+                        cursor = cursor.saturating_add(1);
+                    }
+                } else {
+                    let rec = build_masked_sprite_record(
+                        entity,
+                        cursor,
+                        effective_handle.clone(),
+                        is_polygon_mesh,
+                        None,
+                        &renderer,
+                        &transform,
+                        copy_offset,
+                        layer_mask,
+                        sort_mode,
+                        group,
+                        &sprite,
+                        &atlas,
+                        atlas_id,
+                        atlas_idx,
+                        atlas_ready,
+                        normal_idx,
+                    );
+                    new_copies.push(rec);
+                    cursor = cursor.saturating_add(1);
+                }
+            });
+            self.patches_scratch = patches;
+            if !new_copies.is_empty() {
+                self.masked_records.insert(entity, new_copies);
+            }
+            return;
+        }
+
+        if !self.masked_records.is_empty() {
+            self.masked_records.remove(&entity);
+        }
 
         if renderer.draw_mode() == SpriteDrawMode::Simple && valid_sprite_mesh(&sprite).is_some() {
             if !self.warned_tiled_cap.is_empty() {
@@ -411,6 +538,7 @@ impl SpriteGpuTable {
             let old_copies = self.polygon_records.remove(&entity).unwrap_or_default();
             let mut new_copies: Vec<PolygonSpriteRecord> = Vec::with_capacity(total_copies);
             let mut any_moved = false;
+            let mut copy_cursor = 0u32;
             parallax_val.for_each_copy_with_coord(|_, coord, copy_offset| {
                 let prev_copy = old_copies.iter().find(|r| r.copy_coord == coord);
                 let now_drawable = renderer.is_visible() && atlas_ready;
@@ -423,12 +551,14 @@ impl SpriteGpuTable {
                 let rec = build_polygon_sprite_record(
                     entity,
                     coord,
+                    copy_cursor,
                     effective_handle.clone(),
                     &renderer,
                     &transform,
                     copy_offset,
                     layer_mask,
                     sort_mode,
+                    group,
                     &sprite,
                     &atlas,
                     atlas_id,
@@ -448,6 +578,7 @@ impl SpriteGpuTable {
                     any_moved = true;
                 }
                 new_copies.push(rec);
+                copy_cursor = copy_cursor.saturating_add(1);
             });
             if any_moved {
                 self.polygon_moved.push(entity);
@@ -529,6 +660,7 @@ impl SpriteGpuTable {
                     };
                     self.write_quad_slot(
                         slot,
+                        slot_cursor as u32,
                         entity,
                         [coord[0], coord[1], patch_idx as i32],
                         copy_offset,
@@ -537,6 +669,7 @@ impl SpriteGpuTable {
                         &transform,
                         layer_mask,
                         sort_mode,
+                        group,
                         &sprite,
                         &atlas,
                         atlas_id,
@@ -557,6 +690,7 @@ impl SpriteGpuTable {
                 };
                 self.write_quad_slot(
                     slot,
+                    slot_cursor as u32,
                     entity,
                     [coord[0], coord[1], 0],
                     copy_offset,
@@ -565,6 +699,7 @@ impl SpriteGpuTable {
                     &transform,
                     layer_mask,
                     sort_mode,
+                    group,
                     &sprite,
                     &atlas,
                     atlas_id,
@@ -672,6 +807,25 @@ impl SpriteGpuTable {
                 if became_drawable {
                     rec.previous = rec.instance;
                 }
+            }
+        }
+
+        for copies in self.masked_records.values_mut() {
+            for rec in copies {
+                let Some(new_idx) = atlas_index.index_of(rec.atlas_id) else {
+                    continue;
+                };
+                let Some(entry) = entries.get(new_idx as usize) else {
+                    continue;
+                };
+                let ready = entry.texture != GpuTextureId::PLACEHOLDER;
+                rec.atlas_index = new_idx;
+                rec.atlas_ready = ready;
+                rec.alpha_mode = entry.alpha_mode;
+                rec.effective_filter = resolve_slot_filter_mode(rec.filter_override, entry.filter_mode);
+                let flip_x = (rec.instance.flags_atlas & 1) != 0;
+                let flip_y = (rec.instance.flags_atlas & 2) != 0;
+                rec.instance.flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
             }
         }
     }

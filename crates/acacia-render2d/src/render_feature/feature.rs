@@ -9,15 +9,20 @@ use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{Render2DView, current_camera2d_job, render_2d_view};
 use crate::camera2d::camera2d_clear_color;
-use crate::gpu_cull::{NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource};
+use crate::gpu_cull::{NonSpriteDraw, NonSpriteDrawKind, SpriteGpuCullerResource};
 use crate::gpu_table::SpriteGpuTable;
-use crate::pipeline::SpriteTargetSpace;
+use crate::pipeline::{SPRITE_STENCIL_FORMAT, SpriteTargetSpace};
+use crate::sprite_mask::has_visible_sprite_mask;
 
 use super::contributor::{RenderDrawRegistry2D, RenderPassTarget2D};
 use super::cull_pass::{
-    PassOutputSizing, add_sprite_cull_pass, build_cull_params, collect_non_sprite_draws, resolve_pass_viewport,
+    PassOutputSizing, ResolvedPassDraws, add_sprite_cull_pass, ensure_special_instance_buffers,
+    has_masked_contributor_draw, resolve_pass_draws, resolve_pass_viewport,
 };
-use super::sprite_batch::{submit_gpu_sprite_slice, submit_polygon_sprite_draw, submit_table_fallback};
+use super::sprite_batch::{
+    submit_gpu_sprite_slice, submit_mask_op_draw, submit_masked_sprite_draw, submit_polygon_sprite_draw,
+    submit_table_fallback,
+};
 #[cfg(feature = "lighting-2d")]
 use super::world_lighting;
 use super::{SPRITE_NORMAL_TARGET, motion};
@@ -408,8 +413,22 @@ impl AcaciaSpritesFeature {
             (matches!(view, Some(Render2DView::World3D { .. })) && !writes_output && graph.has_resource("depth"))
                 .then_some(settings.depth_format);
 
+        let culling_mask = crate::frame_prep::view_culling_mask(view.as_ref());
+        let has_masked_sprites = view.is_some()
+            && world
+                .get_resource::<SpriteGpuTable>()
+                .is_some_and(|table| table.has_masked_sprites_for_mask(culling_mask));
+        let use_sprite_stencil = matches!(view, Some(Render2DView::Camera2D(_)))
+            && (has_masked_sprites
+                || has_visible_sprite_mask(world, culling_mask)
+                || has_masked_contributor_draw(world));
+
         #[cfg(feature = "ui-integration")]
-        let world_ui = if matches!(view, Some(Render2DView::Camera2D(_))) && !lit && settings.sample_count == 1 {
+        let world_ui = if matches!(view, Some(Render2DView::Camera2D(_)))
+            && !lit
+            && settings.sample_count == 1
+            && !use_sprite_stencil
+        {
             graph.mark_world_ui_interleaved();
             acacia_ui_paint::prepare_world_ui_passes(graph, world, &pass_target, format)
         } else {
@@ -437,7 +456,11 @@ impl AcaciaSpritesFeature {
         #[cfg(not(feature = "ui-integration"))]
         let world_ui_keys: Vec<u128> = Vec::new();
 
-        let world_text = if matches!(view, Some(Render2DView::Camera2D(_))) && !lit && settings.sample_count == 1 {
+        let world_text = if matches!(view, Some(Render2DView::Camera2D(_)))
+            && !lit
+            && settings.sample_count == 1
+            && !use_sprite_stencil
+        {
             graph.mark_world_text_interleaved();
             acacia_render::collect_visible_world_text_entries(world)
         } else {
@@ -450,7 +473,6 @@ impl AcaciaSpritesFeature {
             })
             .collect();
 
-        let culling_mask = crate::frame_prep::view_culling_mask(view.as_ref());
         let has_gpu_sprites = view.is_some()
             && world
                 .get_resource::<SpriteGpuTable>()
@@ -477,6 +499,7 @@ impl AcaciaSpritesFeature {
                 cull_ready_name,
                 active_view,
                 lit || forward_lit,
+                use_sprite_stencil,
                 (world_ui_keys.clone(), world_text_keys.clone()),
             );
         }
@@ -503,6 +526,12 @@ impl AcaciaSpritesFeature {
             };
             if depth_format.is_some() {
                 builder.read_depth("depth");
+            } else if use_sprite_stencil {
+                builder.write_depth("sprite_stencil", SPRITE_STENCIL_FORMAT);
+                builder.set_stencil(acacia_render::StencilPassConfig {
+                    load: acacia_rhi::LoadOp::Clear(0),
+                    store: acacia_rhi::StoreOp::Discard,
+                });
             }
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::render_resources::SpriteRenderResources;
@@ -526,20 +555,27 @@ impl AcaciaSpritesFeature {
                 let shaders = world.get_resource::<ShaderVariantCache>();
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
                 let sprites = world.get_resource::<SpriteRenderResources>();
-                let sprite_pipelines = sprites.as_ref().and_then(|sprites| {
-                    sprites.pipelines(resources.gpu, shaders, format, sample_count, depth_format, space)
-                });
-                let pass_target = RenderPassTarget2D {
-                    color_format: format,
-                    sample_count,
-                    space,
-                    lit,
+                let stencil_pipelines = if use_sprite_stencil {
+                    sprites
+                        .as_ref()
+                        .and_then(|s| s.stencil_pipelines(resources.gpu, shaders, format, sample_count, space))
+                } else {
+                    None
                 };
+                let sprite_pipelines = if use_sprite_stencil {
+                    stencil_pipelines.as_ref().map(|sp| sp.unmasked.clone())
+                } else {
+                    sprites.as_ref().and_then(|sprites| {
+                        sprites.pipelines(resources.gpu, shaders, format, sample_count, depth_format, space)
+                    })
+                };
+                let stencil_format = use_sprite_stencil.then_some(SPRITE_STENCIL_FORMAT);
                 let registry = world.get_resource::<RenderDrawRegistry2D>();
                 let lit_any = lit || forward_lit;
 
                 // Resolve prepared GPU state when sprites are active in this view;
-                // otherwise only non-sprite draws (contributors, WorldUI) run.
+                // otherwise only non-sprite draws (contributors, masked sprites,
+                // masks, WorldUI) run.
                 let gpu_view = if has_gpu_sprites {
                     world
                         .get_resource::<SpriteGpuCullerResource>()
@@ -547,49 +583,23 @@ impl AcaciaSpritesFeature {
                 } else {
                     None
                 };
-                let (polygon_draws, non_sprite_draws) = match &gpu_view {
-                    Some(v) => (v.polygon_draws.clone(), v.non_sprite_draws.clone()),
-                    None => {
-                        let polys = if has_polygon_sprites && let Some(table) = world.get_resource::<SpriteGpuTable>() {
-                            let params = build_cull_params(world, view, 0, false);
-                            let draws = table.cull_and_sort_polygons(&params);
-                            if let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>() {
-                                culler_res.lock().set_prepared_view(PreparedGpuView {
-                                    params,
-                                    polygon_draws: draws.clone(),
-                                    ..Default::default()
-                                });
-                            }
-                            draws
-                        } else {
-                            Vec::new()
-                        };
-                        let non_sprites = collect_non_sprite_draws(
-                            world,
-                            matches!(view, Render2DView::Camera2D(_)),
-                            &world_ui_keys,
-                            &world_text_keys,
-                            &polys,
-                        );
-                        (polys, non_sprites)
-                    }
-                };
+                let draws = resolve_pass_draws(
+                    world,
+                    view,
+                    gpu_view.as_ref(),
+                    has_polygon_sprites,
+                    has_masked_sprites,
+                    use_sprite_stencil,
+                    &world_ui_keys,
+                    &world_text_keys,
+                );
 
-                if !has_gpu_sprites && non_sprite_draws.is_empty() && fill.is_none() {
+                if !has_gpu_sprites && draws.non_sprite_draws.is_empty() && fill.is_none() {
                     return;
                 }
 
-                let polygon_instances = if !polygon_draws.is_empty()
-                    && let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>()
-                {
-                    culler_res
-                        .lock()
-                        .ensure_polygon_instances_buffer(resources.gpu, &polygon_draws)
-                        .ok()
-                        .flatten()
-                } else {
-                    None
-                };
+                let (polygon_instances, masked_instances, mask_instances) =
+                    ensure_special_instance_buffers(world, resources.gpu, &draws);
 
                 #[cfg(feature = "lighting-2d")]
                 let lighting = if let Some(shadow_id) = shadow_id {
@@ -629,6 +639,9 @@ impl AcaciaSpritesFeature {
                 };
 
                 let pass = context.pass();
+                if use_sprite_stencil {
+                    pass.set_stencil_reference(0);
+                }
                 #[cfg(feature = "lighting-2d")]
                 if let Some(group) = &lighting {
                     pass.set_bind_group(3, group, &[]);
@@ -648,82 +661,34 @@ impl AcaciaSpritesFeature {
                     pass.draw(0..3, 0..1);
                 }
 
-                let submit_non_sprite = |pass: &mut acacia_gpu::api::RenderPass<'_>, draw: NonSpriteDraw| match draw
-                    .kind
-                {
-                    NonSpriteDrawKind::Contributor {
-                        contributor_index,
-                        item_index,
-                    } => {
-                        if let Some(contributor) = registry.as_ref().and_then(|reg| reg.iter().nth(contributor_index)) {
-                            contributor.submit(world, pass, resources.gpu, resources.textures, item_index, pass_target);
-                        }
-                    }
+                let non_sprite_ctx = NonSpriteDispatchContext {
+                    world,
+                    resources,
+                    registry: registry.as_deref(),
+                    format,
+                    sample_count,
+                    space,
+                    lit,
+                    lit_any,
+                    stencil_format,
+                    viewport,
                     #[cfg(feature = "ui-integration")]
-                    NonSpriteDrawKind::WorldUI(ui_index) => {
-                        if let Some(world_ui) = &world_ui
-                            && let Some(layer_handles) = &world_ui_handles
-                            && let Some(entry) = world_ui.entries.get(ui_index)
-                        {
-                            acacia_ui_paint::draw_world_ui_entry(
-                                pass,
-                                world,
-                                resources,
-                                &world_ui.plans,
-                                entry,
-                                layer_handles,
-                                format,
-                                viewport,
-                                false,
-                            );
-                            pass.set_viewport(
-                                viewport.x as f32,
-                                viewport.y as f32,
-                                viewport.width as f32,
-                                viewport.height as f32,
-                                0.0,
-                                1.0,
-                            );
-                            pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-                        }
-                    }
-                    NonSpriteDrawKind::WorldText(text_index) => {
-                        if let Some(entry) = world_text.get(text_index) {
-                            acacia_render::draw_world_text_entry(pass, world, entry, format, viewport, false);
-                            pass.set_viewport(
-                                viewport.x as f32,
-                                viewport.y as f32,
-                                viewport.width as f32,
-                                viewport.height as f32,
-                                0.0,
-                                1.0,
-                            );
-                            pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-                        }
-                    }
-                    NonSpriteDrawKind::PolygonSprite(poly_index) => {
-                        if let (Some(draw), Some(poly_buf), Some(pipelines), Some(sprite_res)) = (
-                            polygon_draws.get(poly_index),
-                            polygon_instances.as_ref(),
-                            sprite_pipelines.as_ref(),
-                            sprites.as_ref(),
-                        ) {
-                            submit_polygon_sprite_draw(
-                                world,
-                                pass,
-                                resources.gpu,
-                                resources.textures,
-                                sprite_res,
-                                pipelines,
-                                poly_buf,
-                                draw,
-                                poly_index,
-                                lit_any,
-                                #[cfg(feature = "lighting-2d")]
-                                lighting.as_ref(),
-                            );
-                        }
-                    }
+                    world_ui: world_ui.as_ref(),
+                    #[cfg(feature = "ui-integration")]
+                    world_ui_handles: world_ui_handles.as_ref(),
+                    world_text: &world_text,
+                    draws: &draws,
+                    polygon_instances: polygon_instances.as_ref(),
+                    masked_instances: masked_instances.as_ref(),
+                    mask_instances: mask_instances.as_ref(),
+                    sprite_pipelines: sprite_pipelines.as_ref(),
+                    stencil_pipelines: stencil_pipelines.as_ref(),
+                    sprites: sprites.as_deref(),
+                    #[cfg(feature = "lighting-2d")]
+                    lighting: lighting.as_ref(),
+                };
+                let submit_non_sprite = |pass: &mut acacia_gpu::api::RenderPass<'_>, draw: NonSpriteDraw| {
+                    submit_non_sprite_draw(&non_sprite_ctx, pass, draw);
                 };
 
                 if let (Some(v), Some(buffers), Some(pipelines), Some(sprite_res)) = (
@@ -746,7 +711,7 @@ impl AcaciaSpritesFeature {
                         0,
                     );
                     for (b, range) in v.schedule.non_sprite_groups.iter().enumerate() {
-                        for &draw in &non_sprite_draws[range.clone()] {
+                        for &draw in &draws.non_sprite_draws[range.clone()] {
                             submit_non_sprite(pass, draw);
                         }
                         #[cfg(feature = "lighting-2d")]
@@ -780,12 +745,12 @@ impl AcaciaSpritesFeature {
                         sprite_res,
                         pipelines,
                         v,
-                        &non_sprite_draws,
+                        &draws.non_sprite_draws,
                         lit_any,
                         submit_non_sprite,
                     );
                 } else {
-                    for draw in non_sprite_draws {
+                    for &draw in &draws.non_sprite_draws {
                         submit_non_sprite(pass, draw);
                     }
                 }
@@ -798,6 +763,164 @@ impl AcaciaSpritesFeature {
 
         if self.layer == Render2DLayer::World3D {
             motion::build(graph, world, depth_format, has_gpu_sprites);
+        }
+    }
+}
+
+struct NonSpriteDispatchContext<'a> {
+    world: &'a World,
+    resources: &'a acacia_render::context::RenderResources<'a>,
+    registry: Option<&'a RenderDrawRegistry2D>,
+    format: acacia_rhi::TextureFormat,
+    sample_count: u32,
+    space: SpriteTargetSpace,
+    lit: bool,
+    lit_any: bool,
+    stencil_format: Option<acacia_rhi::TextureFormat>,
+    viewport: acacia_render::CameraViewportPixels,
+    #[cfg(feature = "ui-integration")]
+    world_ui: Option<&'a acacia_ui_paint::PreparedWorldUI>,
+    #[cfg(feature = "ui-integration")]
+    world_ui_handles: Option<&'a acacia_ui_paint::UILayerHandles>,
+    world_text: &'a [acacia_render::WorldTextDrawEntry],
+    draws: &'a ResolvedPassDraws,
+    polygon_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
+    masked_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
+    mask_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
+    sprite_pipelines: Option<&'a crate::render_resources::SpritePipelines>,
+    stencil_pipelines: Option<&'a crate::render_resources::SpriteStencilPipelines>,
+    sprites: Option<&'a crate::render_resources::SpriteRenderResources>,
+    #[cfg(feature = "lighting-2d")]
+    lighting: Option<&'a acacia_gpu::api::BindGroup>,
+}
+
+fn submit_non_sprite_draw(
+    ctx: &NonSpriteDispatchContext<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    draw: NonSpriteDraw,
+) {
+    let vp = ctx.viewport;
+    match draw.kind {
+        NonSpriteDrawKind::Contributor {
+            contributor_index,
+            item_index,
+            mask_interaction,
+        } => {
+            if let Some(contributor) = ctx.registry.and_then(|reg| reg.iter().nth(contributor_index)) {
+                let target = RenderPassTarget2D {
+                    color_format: ctx.format,
+                    sample_count: ctx.sample_count,
+                    space: ctx.space,
+                    lit: ctx.lit,
+                    stencil_format: ctx.stencil_format,
+                    mask_interaction,
+                };
+                contributor.submit(
+                    ctx.world,
+                    pass,
+                    ctx.resources.gpu,
+                    ctx.resources.textures,
+                    item_index,
+                    target,
+                );
+            }
+        }
+        #[cfg(feature = "ui-integration")]
+        NonSpriteDrawKind::WorldUI(ui_index) => {
+            if let Some(world_ui) = ctx.world_ui
+                && let Some(layer_handles) = ctx.world_ui_handles
+                && let Some(entry) = world_ui.entries.get(ui_index)
+            {
+                acacia_ui_paint::draw_world_ui_entry(
+                    pass,
+                    ctx.world,
+                    ctx.resources,
+                    &world_ui.plans,
+                    entry,
+                    layer_handles,
+                    ctx.format,
+                    vp,
+                    false,
+                );
+                pass.set_viewport(vp.x as f32, vp.y as f32, vp.width as f32, vp.height as f32, 0.0, 1.0);
+                pass.set_scissor_rect(vp.x, vp.y, vp.width, vp.height);
+            }
+        }
+        NonSpriteDrawKind::WorldText(text_index) => {
+            if let Some(entry) = ctx.world_text.get(text_index) {
+                acacia_render::draw_world_text_entry(pass, ctx.world, entry, ctx.format, vp, false);
+                pass.set_viewport(vp.x as f32, vp.y as f32, vp.width as f32, vp.height as f32, 0.0, 1.0);
+                pass.set_scissor_rect(vp.x, vp.y, vp.width, vp.height);
+            }
+        }
+        NonSpriteDrawKind::PolygonSprite(poly_index) => {
+            if let (Some(draw), Some(poly_buf), Some(pipelines), Some(sprite_res)) = (
+                ctx.draws.polygon_draws.get(poly_index),
+                ctx.polygon_instances,
+                ctx.sprite_pipelines,
+                ctx.sprites,
+            ) {
+                submit_polygon_sprite_draw(
+                    ctx.world,
+                    pass,
+                    ctx.resources.gpu,
+                    ctx.resources.textures,
+                    sprite_res,
+                    pipelines,
+                    poly_buf,
+                    draw,
+                    poly_index,
+                    ctx.lit_any,
+                    #[cfg(feature = "lighting-2d")]
+                    ctx.lighting,
+                );
+            }
+        }
+        NonSpriteDrawKind::MaskedSprite(masked_index) => {
+            if let (Some(draw), Some(masked_buf), Some(pipelines), Some(sprite_res)) = (
+                ctx.draws.masked_draws.get(masked_index),
+                ctx.masked_instances,
+                ctx.sprite_pipelines,
+                ctx.sprites,
+            ) {
+                submit_masked_sprite_draw(
+                    ctx.world,
+                    pass,
+                    ctx.resources.gpu,
+                    ctx.resources.textures,
+                    sprite_res,
+                    pipelines,
+                    ctx.stencil_pipelines,
+                    masked_buf,
+                    draw,
+                    masked_index,
+                    ctx.lit_any,
+                    #[cfg(feature = "lighting-2d")]
+                    ctx.lighting,
+                );
+            }
+        }
+        NonSpriteDrawKind::MaskOp { mask_index, op } => {
+            if let (Some(draw), Some(mask_buf), Some(sp), Some(sprite_res)) = (
+                ctx.draws.mask_draws.get(mask_index),
+                ctx.mask_instances,
+                ctx.stencil_pipelines,
+                ctx.sprites,
+            ) {
+                submit_mask_op_draw(
+                    ctx.world,
+                    pass,
+                    ctx.resources.gpu,
+                    ctx.resources.textures,
+                    sprite_res,
+                    sp,
+                    mask_buf,
+                    draw,
+                    mask_index,
+                    op,
+                    ctx.lit_any,
+                );
+            }
         }
     }
 }
