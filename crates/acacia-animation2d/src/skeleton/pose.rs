@@ -133,6 +133,26 @@ pub struct SkeletonPose2D {
 }
 
 impl SkeletonPose2D {
+    /// Allocation-free empty pose placeholder before a [`Skeleton2D`] asset resolves.
+    pub fn empty() -> Self {
+        Self {
+            local_poses: Vec::new(),
+            inherit_modes: Vec::new(),
+            bone_active: Vec::new(),
+            ik_active: Vec::new(),
+            transform_active: Vec::new(),
+            path_active: Vec::new(),
+            physics_active: Vec::new(),
+            world_affines: Vec::new(),
+            slots: Vec::new(),
+            draw_order: Vec::new(),
+            flip_x: false,
+            flip_y: false,
+            #[cfg(test)]
+            eval_counts: Vec::new(),
+        }
+    }
+
     /// Initializes a pose instance at `skeleton`'s setup pose, evaluates all
     /// setup bone world transforms, and applies default-skin activity flags.
     pub fn new(skeleton: &Skeleton2D) -> Self {

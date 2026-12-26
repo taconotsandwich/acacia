@@ -19,7 +19,7 @@ pub mod sync;
 pub mod tags;
 pub mod update_mode;
 
-pub use bone::{BoneIndex, BoneMask};
+pub use bone::{BoneIndex, BoneMask, BoneMaskLoader};
 pub use checkpoints::{
     AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, CapturedCheckpoint, CheckpointCaptureFn,
     CheckpointDomains,

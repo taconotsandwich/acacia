@@ -50,6 +50,8 @@ dependencies = [
  "acacia-core",
  "acacia-curve",
  "acacia-ecs",
+ "acacia-events",
+ "acacia-loader",
  "acacia-node",
  "acacia-value",
  "glam 0.34.2",
@@ -62,6 +64,7 @@ name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
  "acacia-animation-core",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
  "acacia-core",

@@ -25,13 +25,13 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 
 | Module | Responsibility |
 |---|---|
-| `clip_cursor`, `loop_mode` | `PlaybackDirection`, `ClipTiming`, `ClipPlaybackCursor`, `PlaybackStep`, `FrameOffsetsError`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`; `LoopMode` |
+| `clip_cursor`, `loop_mode` | `PlaybackDirection`, `ClipTiming`, `ClipPlaybackCursor`, `PlaybackStep`, `FrameOffsetsError`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`; `LoopMode` (with `DescriptorField`) |
 | `update_mode`, `lod_mode`, `root_motion` | `AnimationUpdateMode` and `AnimationLodMode` (with `DescriptorField`); `RootMotionMode` |
-| `bone`, `montage`, `ragdoll` | `BoneIndex` and `BoneMask`; `SlotReplacement`, `MontageSection` and `MontageSectionError`; `RagdollPhase`, `RagdollState` and `RagdollTransitionError` |
+| `bone`, `montage`, `ragdoll` | `BoneIndex`, `BoneMask` and `BoneMaskLoader`; `SlotReplacement`, `MontageSection` and `MontageSectionError`; `RagdollPhase`, `RagdollState` and `RagdollTransitionError` |
 | `tags`, `sync`, `state_codec` | `TagPayload`, `AnimationTag`, `TagEventType`, `AnimationTagEvent`, `AnimationTagSample`, `ActiveTagTracker`; `SyncMarker`, `SyncGroupConfig`, `compute_sync_time`; canonical `ordered_map` serializer |
 | `graph` | `AnimationNodeId`, `AnimationParameterId`, `AnimationSlotId`, `AnimationSlot`, `AnimationSlotDescriptor`, `AnimationParameterKind`, `AnimationParameterDescriptor`, `ParameterLayout`, `AnimationParameters`, `OverriddenParameter`, typed parameter handles (`AnimationFloat`, `AnimationBool`, `AnimationInt`, `AnimationTrigger`), `AnimationState`, `AnimationFade`, `AnimationRestart`, `AnimationSeekEvents`, `AnimationSync`, `PlayStateOptions`, `FollowOnOptions`, `StateTarget`, `GraphInstanceError` |
 | `checkpoints` | `AnimationCheckpoint`, `AnimationCheckpointError`, `AnimationCheckpoints`, `CapturedCheckpoint`, `CheckpointCaptureFn` and `CheckpointDomains` |
-| `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, checkpoint install/capture hooks and state-play validators; explicit opt-in script surface |
+| `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, checkpoint install/capture hooks, `EngineEventQueue` tag payload encoder and state-play validators; explicit opt-in script surface |
 
 ## Key types
 
@@ -53,10 +53,10 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
    dimension into their graph (`dimension_contract`).
 2. `BoneMask` and `ParameterLayout` implement `acacia_core::Asset` under
    `"acacia.animation3d.bonemask"` and `"acacia.animation3d.parameterlayout"`,
-   preserving serialized catalog keys. Only `acacia-animation3d`'s
-   `AnimationRuntimePlugin` registers a loader for `BoneMask` (`BoneMaskLoader`)
-   and lists `acacia.animation3d.bonemask` in `asset_types`; in a build with
-   `acacia-animation2d` alone, `BoneMask` has no registered `AssetLoader`.
+   preserving serialized catalog keys. Both `acacia-animation2d`'s
+   `AnimationPlugin2D` and `acacia-animation3d`'s `AnimationRuntimePlugin`
+   register `BoneMaskLoader` and list `acacia.animation3d.bonemask` in
+   `asset_types`.
 3. `AnimationCheckpoints` is installed only by script hosts
    (`engine::checkpoints::install`), never by animation runtime plugins, so
    requesting a checkpoint without a script host returns
@@ -69,8 +69,9 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 ## Dependencies
 
 - `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-ecs`,
-  `acacia-app`, `acacia-node`, `acacia-api-desc` (all with default features off
-  and `std` enabled), `glam`, `serde`, `thiserror`.
+  `acacia-events`, `acacia-loader`, `acacia-app`, `acacia-node`,
+  `acacia-api-desc` (all with default features off and `std` enabled), `glam`,
+  `serde`, `thiserror`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation-ffi`,
   `acacia-animation2d`, `acacia-animation2d-ffi`, `acacia-animation2d-import`,
   `acacia-animation3d`, `acacia-animation3d-ffi`, `acacia-animation3d-import`,
@@ -93,5 +94,6 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 
 ## Entry points
 
-- `engine::checkpoints::{install, register_domain, request_domain, capture_pending, restore_pending}`.
+- `BoneMaskLoader`, `engine::push_animation_tag_engine_event`,
+  `engine::checkpoints::{install, register_domain, request_domain, capture_pending, restore_pending}`.
 - `script`: shared `acacia::animation` script items re-exported by `acacia`.

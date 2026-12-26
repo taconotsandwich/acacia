@@ -5,7 +5,7 @@ use std::fmt;
 
 use acacia_animation_core::{ActiveTagTracker, AnimationFade, BoneMask, LoopMode};
 use acacia_core::AssetId;
-use acacia_core::playback::PlaybackOwner;
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
 use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +50,7 @@ pub struct TrackPlayOptions2D {
     pub mix_draw_order_threshold: f32,
     pub bone_mask: Option<BoneMask>,
     pub owner: PlaybackOwner,
+    pub playback: PlaybackHandle,
 }
 
 impl Default for TrackPlayOptions2D {
@@ -68,6 +69,7 @@ impl Default for TrackPlayOptions2D {
             mix_draw_order_threshold: 0.0,
             bone_mask: None,
             owner: PlaybackOwner::default(),
+            playback: PlaybackHandle::INVALID,
         }
     }
 }
@@ -135,6 +137,11 @@ impl TrackPlayOptions2D {
 
     pub fn with_owner(mut self, owner: PlaybackOwner) -> Self {
         self.owner = owner;
+        self
+    }
+
+    pub fn with_playback(mut self, playback: PlaybackHandle) -> Self {
+        self.playback = playback;
         self
     }
 
@@ -230,6 +237,8 @@ pub struct TrackEntry2D {
     pub(crate) mix_draw_order_threshold: f32,
     pub(crate) bone_mask: Option<BoneMask>,
     pub(crate) owner: PlaybackOwner,
+    #[serde(default)]
+    pub(crate) playback: PlaybackHandle,
     pub(crate) previous_cursor: f32,
     pub(crate) cursor: f32,
     pub(crate) cursor_initialized: bool,
@@ -237,6 +246,8 @@ pub struct TrackEntry2D {
     pub(crate) mix_time: f32,
     pub(crate) mix_duration: f32,
     pub(crate) mix_curve: Ease,
+    #[serde(default)]
+    pub(crate) completed: bool,
     pub(crate) just_completed: bool,
     pub(crate) mixing_from: Vec<TrackEntry2D>,
 }
@@ -258,6 +269,7 @@ impl TrackEntry2D {
             mix_draw_order_threshold: options.mix_draw_order_threshold,
             bone_mask: options.bone_mask,
             owner: options.owner,
+            playback: options.playback,
             previous_cursor: 0.0,
             cursor: 0.0,
             cursor_initialized: initial_cursor_ready,
@@ -265,6 +277,7 @@ impl TrackEntry2D {
             mix_time: 0.0,
             mix_duration: fade.seconds,
             mix_curve: fade.curve,
+            completed: false,
             just_completed: false,
             mixing_from: Vec::new(),
         }
@@ -342,6 +355,10 @@ impl TrackEntry2D {
 
     pub fn owner(&self) -> PlaybackOwner {
         self.owner
+    }
+
+    pub fn playback(&self) -> PlaybackHandle {
+        self.playback
     }
 
     pub fn track_elapsed(&self) -> f32 {
@@ -450,6 +467,8 @@ pub struct QueuedTrackEntry2D {
     pub mix_draw_order_threshold: f32,
     pub bone_mask: Option<BoneMask>,
     pub owner: PlaybackOwner,
+    #[serde(default)]
+    pub playback: PlaybackHandle,
 }
 
 impl QueuedTrackEntry2D {
@@ -471,6 +490,7 @@ impl QueuedTrackEntry2D {
             mix_draw_order_threshold: options.mix_draw_order_threshold,
             bone_mask: options.bone_mask,
             owner: options.owner,
+            playback: options.playback,
         }
     }
 
@@ -492,6 +512,7 @@ impl QueuedTrackEntry2D {
             mix_draw_order_threshold: self.mix_draw_order_threshold,
             bone_mask: self.bone_mask,
             owner: self.owner,
+            playback: self.playback,
         }
     }
 }
@@ -504,9 +525,44 @@ pub struct TrackSlotSnapshot2D {
     pub tag_tracker: ActiveTagTracker,
 }
 
+/// Serializable representation of an [`AnimationFade`] inside [`TrackMixerSnapshot2D`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FadeSnapshot2D {
+    pub seconds: f32,
+    pub curve: Ease,
+}
+
+impl Default for FadeSnapshot2D {
+    fn default() -> Self {
+        Self::from(AnimationFade::default())
+    }
+}
+
+impl From<AnimationFade> for FadeSnapshot2D {
+    fn from(fade: AnimationFade) -> Self {
+        Self {
+            seconds: fade.seconds,
+            curve: fade.curve,
+        }
+    }
+}
+
+impl From<FadeSnapshot2D> for AnimationFade {
+    fn from(snap: FadeSnapshot2D) -> Self {
+        Self {
+            seconds: snap.seconds,
+            curve: snap.curve,
+        }
+    }
+}
+
 /// Deterministic serializable state of an entire [`super::TrackMixer2D`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrackMixerSnapshot2D {
     pub speed: f32,
+    #[serde(default)]
+    pub default_fade: FadeSnapshot2D,
+    #[serde(default)]
+    pub mix_table: Vec<((uuid::Uuid, uuid::Uuid), FadeSnapshot2D)>,
     pub tracks: Vec<TrackSlotSnapshot2D>,
 }

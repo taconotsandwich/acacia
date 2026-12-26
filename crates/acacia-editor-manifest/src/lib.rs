@@ -232,7 +232,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Transform3D" | "WorldTransform3D" => "acacia-rendering3d",
 
         "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
-        "SpriteAnimator" => "acacia-animation2d",
+        "SpriteAnimator" | "Animator2D" => "acacia-animation2d",
 
         "Camera3D"
         | "MeshFilter"
@@ -327,6 +327,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
 /// sprite assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
+    ("Animator2D", "Clip", "acacia.animation2d.animationclip2d"),
+    ("Animator2D", "Skeleton", "acacia.animation2d.skeleton2d"),
+    ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
     ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
     ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),

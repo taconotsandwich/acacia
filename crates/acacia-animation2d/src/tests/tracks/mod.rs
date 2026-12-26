@@ -14,12 +14,13 @@ use crate::skeleton::{
 use crate::tracks::encode_animation_clip_2d;
 use crate::tracks::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, AnimationClip2DValidationError, Curve2D, CurveSegment2D,
-    DeformKey2D, DeformTimeline2D, IkConstraintKey2D, IkConstraintTimeline2D, Keyframe2D, PhysicsChannel2D,
+    DeformKey2D, DeformTimeline2D, IKConstraintKey2D, IKConstraintTimeline2D, Keyframe2D, PhysicsChannel2D,
     PhysicsConstraintResetTimeline2D, ScalarCurveSegment2D, SequenceKeyValue2D, SequenceMode2D, SequenceTimeline2D,
     SteppedCurve2D, SteppedKey2D, StoredAnimationClip2D, Timeline2D, decode_animation_clip_2d, evaluate_sequence_frame,
 };
 
 mod mixer;
+mod queue_scale;
 
 pub(super) fn asset_id(n: u128) -> AssetId {
     AssetId::from_uuid(Uuid::from_u128(n))
@@ -547,9 +548,9 @@ fn clip_validation_refuses_malformed_versions_unsorted_keys_out_of_range_handles
 
     // IK bend_direction = 0 rejected.
     let mut bad_ik = base.clone();
-    bad_ik.timelines = vec![Timeline2D::IkConstraint(IkConstraintTimeline2D {
+    bad_ik.timelines = vec![Timeline2D::IKConstraint(IKConstraintTimeline2D {
         constraint: 0,
-        keys: vec![IkConstraintKey2D {
+        keys: vec![IKConstraintKey2D {
             time: 0.0,
             mix: 1.0,
             softness: 0.0,

@@ -1,0 +1,393 @@
+//! `Frame` (`Phase::LateUpdate`) and `Fixed` (`Phase::FixedUpdate`) evaluation
+//! system for [`Animator2D`].
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use acacia_animation_core::engine::{animation_tag_event_new, push_animation_tag_engine_event};
+use acacia_animation_core::{AnimationTagEvent, AnimationUpdateMode};
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
+use acacia_core::playback::PlaybackResult;
+use acacia_core::{Asset, AssetId, AssetState, Entity};
+use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
+use acacia_ecs::{Active, FixedTimestep};
+use acacia_loader::{AssetServer, Handle};
+
+use crate::skeleton::{CustomSkinData2D, CustomSkinTable2D, SkeletonConstraintState2D, SkeletonPose2D};
+use crate::tracks::{AnimationClip2D, TrackMixerApplyContext2D, TrackPlayOptions2D, TrackTagNotification2D};
+
+use super::component::Animator2D;
+
+/// Schedule set name for 2D skeletal evaluation in `Phase::LateUpdate` and
+/// `Phase::FixedUpdate`.
+pub const ANIM_EVALUATE_2D_SET: &str = "AnimEvaluate2D";
+
+/// Evaluates active [`Animator2D`] entities matching `FIXED` (`Fixed` vs `Frame`
+/// [`AnimationUpdateMode`]), advancing multi-track clips, solving constraints,
+/// updating [`acacia_core::playback::PlaybackTable`] outcomes, and emitting
+/// [`AnimationTagEvent`]s. Rendering never runs this system.
+pub fn animator_2d_evaluate_system<const FIXED: bool>(
+    mut animators: Query<'_, (Entity, &'static mut Animator2D), Active>,
+    time: Option<Res<'_, Time>>,
+    fixed: Option<Res<'_, FixedTimestep>>,
+    server: Option<Res<'_, AssetServer>>,
+    custom_skins: Option<Res<'_, CustomSkinTable2D>>,
+    mut tag_events: EventWriter<'_, AnimationTagEvent>,
+    mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
+) {
+    let mode = if FIXED {
+        AnimationUpdateMode::Fixed
+    } else {
+        AnimationUpdateMode::Frame
+    };
+    let fixed_step = FIXED.then(|| fixed.as_deref().map(|f| f.fixed_delta_secs)).flatten();
+    let server_ref = server.as_deref();
+    let custom_skins_ref = custom_skins.as_deref();
+
+    for (entity, mut animator) in animators.iter_mut() {
+        if animator.update_mode != mode {
+            continue;
+        }
+        let dt = if FIXED {
+            match (time.as_deref(), fixed_step) {
+                (Some(t), Some(step)) => TimeState::of(t).fixed_step_secs(animator.clock, step).unwrap_or(0.0) as f32,
+                _ => 0.0,
+            }
+        } else {
+            time.as_deref()
+                .and_then(|t| t.clock(animator.clock))
+                .map_or(0.0, |state| state.delta_secs)
+        };
+
+        evaluate_entity(
+            entity,
+            &mut animator,
+            dt,
+            server_ref,
+            custom_skins_ref,
+            &mut tag_events,
+            engine_events.as_deref_mut(),
+        );
+    }
+}
+
+fn resolve_upgraded_handle<T: Asset>(current: &Handle<T>, server: Option<&AssetServer>) -> Option<Handle<T>> {
+    let id = current.id();
+    if id == AssetId::NIL || current.get().is_some() {
+        return None;
+    }
+    let srv = server?;
+    if let Some(existing) = srv.get_handle::<T>(id) {
+        if current.state() == AssetState::NotLoaded && existing.state() != AssetState::NotLoaded {
+            return Some(existing);
+        }
+        return existing.get().is_some().then_some(existing);
+    }
+    if current.state() == AssetState::NotLoaded && srv.has_catalog_entry(id) {
+        return Some(srv.load::<T>(id));
+    }
+    None
+}
+
+fn handle_is_lost<T: Asset>(handle: &Handle<T>, server: Option<&AssetServer>) -> bool {
+    match handle.state() {
+        AssetState::Failed | AssetState::Missing => true,
+        AssetState::NotLoaded => match server {
+            Some(srv) => !srv.has_catalog_entry(handle.id()) && srv.get_handle::<T>(handle.id()).is_none(),
+            None => true,
+        },
+        _ => false,
+    }
+}
+
+fn has_runtime_state_to_clear(animator: &Animator2D) -> bool {
+    animator.bound_skeleton_ptr != 0
+        || animator.pose.bone_count() > 0
+        || animator.pose.slot_count() > 0
+        || animator.mixer.has_any_entries_or_tags()
+}
+
+fn clear_lost_skeleton_state(anim: &mut Animator2D) {
+    for track in 0..anim.mixer.track_count() {
+        let exited = anim.mixer.clear_track_with_result(track, PlaybackResult::TargetLost);
+        anim.pending_tags.extend(exited);
+    }
+    anim.mixer.drain_playback_outcomes(&mut anim.playbacks);
+    anim.clip_handles.clear();
+    anim.referenced_clips_scratch.clear();
+    anim.loaded_clips_scratch.clear();
+    anim.failed_clips_scratch.clear();
+    anim.pose = SkeletonPose2D::empty();
+    anim.constraint_state = SkeletonConstraintState2D::empty();
+    anim.deform_state.reset();
+    anim.bound_skeleton_ptr = 0;
+    anim.resolved_clip_refs = 0;
+    anim.pose_dirty = false;
+}
+
+pub(crate) fn is_clip_loaded_for_skeleton(
+    handles: &BTreeMap<uuid::Uuid, Handle<AnimationClip2D>>,
+    clip_id: AssetId,
+    skeleton_id: AssetId,
+) -> bool {
+    handles
+        .get(&clip_id.value())
+        .and_then(Handle::get)
+        .is_some_and(|c| c.skeleton_id() == AssetId::NIL || c.skeleton_id() == skeleton_id)
+}
+
+fn emit_notifications(
+    entity: Entity,
+    notifications: impl IntoIterator<Item = TrackTagNotification2D>,
+    tag_events: &mut EventWriter<'_, AnimationTagEvent>,
+    mut engine_events: Option<&mut acacia_events::EngineEventQueue>,
+) {
+    for note in notifications {
+        if let Some(queue) = engine_events.as_deref_mut() {
+            push_animation_tag_engine_event(queue, entity, &note.tag_name, note.event_type, &note.payload);
+        }
+        tag_events.send(animation_tag_event_new(
+            entity,
+            note.tag_name,
+            note.event_type,
+            note.payload,
+        ));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_entity(
+    entity: Entity,
+    animator: &mut acacia_ecs::MutRef<'_, Animator2D>,
+    dt: f32,
+    server: Option<&AssetServer>,
+    custom_skins: Option<&CustomSkinTable2D>,
+    tag_events: &mut EventWriter<'_, AnimationTagEvent>,
+    engine_events: Option<&mut acacia_events::EngineEventQueue>,
+) {
+    let skeleton_id = animator.skeleton.id();
+    if skeleton_id == AssetId::NIL {
+        if !has_runtime_state_to_clear(animator) && animator.pending_tags.is_empty() {
+            return;
+        }
+        let anim = &mut **animator;
+        clear_lost_skeleton_state(anim);
+        if !anim.pending_tags.is_empty() {
+            emit_notifications(entity, anim.pending_tags.drain(..), tag_events, engine_events);
+        }
+        return;
+    }
+
+    let upgraded_skeleton = resolve_upgraded_handle(&animator.skeleton, server);
+    let effective_skeleton_handle = upgraded_skeleton.as_ref().unwrap_or(&animator.skeleton);
+    let Some(skeleton_arc) = effective_skeleton_handle.get() else {
+        let lost = handle_is_lost(effective_skeleton_handle, server);
+        let needs_clear = lost && has_runtime_state_to_clear(animator);
+        if !needs_clear && upgraded_skeleton.is_none() && animator.pending_tags.is_empty() {
+            return;
+        }
+        let anim = &mut **animator;
+        if let Some(new_handle) = upgraded_skeleton {
+            anim.skeleton = new_handle;
+        }
+        if needs_clear {
+            clear_lost_skeleton_state(anim);
+        }
+        if !anim.pending_tags.is_empty() {
+            emit_notifications(entity, anim.pending_tags.drain(..), tag_events, engine_events);
+        }
+        return;
+    };
+
+    let skel_ptr = Arc::as_ptr(&skeleton_arc) as usize;
+
+    let upgraded_skin = resolve_upgraded_handle(&animator.skin, server);
+    let effective_skin_handle = upgraded_skin.as_ref().unwrap_or(&animator.skin);
+    let skin_arc = effective_skin_handle
+        .get()
+        .filter(|s| s.skeleton_id() == AssetId::NIL || s.skeleton_id() == skeleton_id);
+    let skin_ptr = skin_arc.as_ref().map_or(0, |s| Arc::as_ptr(s) as usize);
+
+    let custom_skin_ref = custom_skins
+        .and_then(|table| table.get(animator.custom_skin))
+        .filter(|cs| cs.skeleton_id() == AssetId::NIL || cs.skeleton_id() == skeleton_id);
+    let custom_skin_rev = custom_skin_ref.map_or(0, CustomSkinData2D::revision);
+
+    let upgraded_clip = resolve_upgraded_handle(&animator.clip, server);
+    let wants_auto_play = !animator.initial_clip_started
+        && animator.auto_play
+        && animator.clip.id() != AssetId::NIL
+        && animator.mixer.track(0).is_none();
+
+    let binding_changed = animator.bound_skeleton_ptr != skel_ptr
+        || animator.bound_skin_ptr != skin_ptr
+        || animator.bound_custom_skin != animator.custom_skin
+        || animator.bound_custom_skin_rev != custom_skin_rev;
+    let flip_changed = animator.pose.flip_x() != animator.flip_x || animator.pose.flip_y() != animator.flip_y;
+    let handle_upgraded = upgraded_skeleton.is_some() || upgraded_skin.is_some() || upgraded_clip.is_some();
+    let physics_stepping = !skeleton_arc.physics_constraints().is_empty() && dt > 0.0;
+
+    if !binding_changed
+        && !flip_changed
+        && !animator.pose_dirty
+        && !wants_auto_play
+        && !handle_upgraded
+        && animator.pending_tags.is_empty()
+        && !physics_stepping
+    {
+        let mut any_clip_upgrade = false;
+        let mut any_clip_failed = false;
+        let mut current_resolved_refs = 0usize;
+        animator
+            .mixer
+            .for_each_clip_ref(|clip_id| match animator.clip_handles.get(&clip_id.value()) {
+                Some(h) => {
+                    if let Some(loaded) = h.get() {
+                        if loaded.skeleton_id() != AssetId::NIL && loaded.skeleton_id() != skeleton_id {
+                            any_clip_failed = true;
+                        } else {
+                            current_resolved_refs += 1;
+                        }
+                    } else if resolve_upgraded_handle(h, server).is_some() {
+                        any_clip_upgrade = true;
+                    } else if handle_is_lost(h, server) {
+                        any_clip_failed = true;
+                    }
+                }
+                None => {
+                    if server.is_some() {
+                        any_clip_upgrade = true;
+                    } else {
+                        any_clip_failed = true;
+                    }
+                }
+            });
+        let active_stepping = dt > 0.0
+            && animator.speed > 0.0
+            && animator
+                .mixer
+                .has_resolvable_step_work(|id| is_clip_loaded_for_skeleton(&animator.clip_handles, id, skeleton_id));
+        if !any_clip_upgrade
+            && !any_clip_failed
+            && current_resolved_refs == animator.resolved_clip_refs
+            && !active_stepping
+        {
+            return;
+        }
+    }
+
+    let anim = &mut **animator;
+    if let Some(new_skel) = upgraded_skeleton {
+        anim.skeleton = new_skel;
+    }
+    if let Some(new_skin) = upgraded_skin {
+        anim.skin = new_skin;
+    }
+    if let Some(new_clip) = upgraded_clip {
+        anim.clip = new_clip;
+    }
+
+    if anim.bound_skeleton_ptr != skel_ptr {
+        anim.pose = SkeletonPose2D::new(&skeleton_arc);
+        anim.constraint_state = SkeletonConstraintState2D::new(&skeleton_arc);
+        anim.deform_state.reset();
+        anim.bound_skeleton_ptr = skel_ptr;
+    }
+    anim.bound_skin_ptr = skin_ptr;
+    anim.bound_custom_skin = anim.custom_skin;
+    anim.bound_custom_skin_rev = custom_skin_rev;
+    anim.pose.set_flip(anim.flip_x, anim.flip_y);
+    let _ = anim.mixer.set_speed(anim.speed);
+
+    if wants_auto_play {
+        let initial_handle = anim.clip.clone();
+        let initial_id = initial_handle.id();
+        let opts = TrackPlayOptions2D::default().with_loop_mode(anim.loop_mode);
+        if anim.mixer.set_animation(0, initial_id, opts).is_ok() {
+            anim.clip_handles.insert(initial_id.value(), initial_handle);
+        }
+        anim.initial_clip_started = true;
+    }
+
+    anim.mixer
+        .collect_referenced_clip_ids_into(&mut anim.referenced_clips_scratch);
+    anim.loaded_clips_scratch.clear();
+    anim.failed_clips_scratch.clear();
+    for i in 0..anim.referenced_clips_scratch.len() {
+        let clip_id = anim.referenced_clips_scratch[i];
+        let entry_handle = anim
+            .clip_handles
+            .entry(clip_id.value())
+            .or_insert_with(|| match server {
+                Some(srv) => srv.get_handle::<AnimationClip2D>(clip_id).unwrap_or_else(|| {
+                    if srv.has_catalog_entry(clip_id) {
+                        srv.load::<AnimationClip2D>(clip_id)
+                    } else {
+                        Handle::new(clip_id)
+                    }
+                }),
+                None => Handle::new(clip_id),
+            });
+        if let Some(upgraded) = resolve_upgraded_handle(entry_handle, server) {
+            *entry_handle = upgraded;
+        }
+        if let Some(clip_arc) = entry_handle.get() {
+            if clip_arc.skeleton_id() != AssetId::NIL && clip_arc.skeleton_id() != skeleton_id {
+                anim.failed_clips_scratch.push(clip_id);
+            } else {
+                anim.loaded_clips_scratch.push((clip_id, clip_arc));
+            }
+        } else if handle_is_lost(entry_handle, server) {
+            anim.failed_clips_scratch.push(clip_id);
+        }
+    }
+
+    if !anim.failed_clips_scratch.is_empty() {
+        for i in 0..anim.failed_clips_scratch.len() {
+            let failed_id = anim.failed_clips_scratch[i];
+            let exited = anim.mixer.fail_missing_clip(failed_id);
+            anim.pending_tags.extend(exited);
+        }
+        anim.failed_clips_scratch.clear();
+    }
+
+    let ctx = TrackMixerApplyContext2D {
+        skin: skin_arc.as_deref(),
+        custom_skin: custom_skin_ref,
+        delta_seconds: dt,
+    };
+    let loaded_slice = &anim.loaded_clips_scratch;
+    let step_tags = anim.mixer.step_and_apply(
+        &skeleton_arc,
+        &mut anim.pose,
+        &mut anim.deform_state,
+        &mut anim.constraint_state,
+        &ctx,
+        |id| {
+            loaded_slice
+                .binary_search_by_key(&id.value(), |(k, _)| k.value())
+                .ok()
+                .map(|idx| loaded_slice[idx].1.as_ref())
+        },
+    );
+    anim.loaded_clips_scratch.clear();
+    anim.pending_tags.extend(step_tags);
+
+    anim.mixer.drain_playback_outcomes(&mut anim.playbacks);
+    anim.mixer
+        .collect_referenced_clip_ids_into(&mut anim.referenced_clips_scratch);
+    anim.prune_clip_handles_against_referenced();
+    let mut resolved_refs = 0usize;
+    anim.mixer.for_each_clip_ref(|id| {
+        if is_clip_loaded_for_skeleton(&anim.clip_handles, id, skeleton_id) {
+            resolved_refs += 1;
+        }
+    });
+    anim.resolved_clip_refs = resolved_refs;
+    anim.pose_dirty = false;
+
+    if !anim.pending_tags.is_empty() {
+        emit_notifications(entity, anim.pending_tags.drain(..), tag_events, engine_events);
+    }
+}
