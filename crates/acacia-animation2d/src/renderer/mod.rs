@@ -24,7 +24,9 @@ pub use resources::{
     prepare_skeleton_render_resources_system, upload_skeleton_gpu_frame_system,
 };
 #[cfg(feature = "lighting-2d")]
-pub use shadow::{SYNC_SKELETON_SHADOW_CASTER_2D_SET, sync_skeleton_shadow_caster_system};
+pub use shadow::{
+    SKELETON_SHADOW_OCCLUDER_SOURCE, SYNC_SKELETON_SHADOW_CASTER_2D_SET, sync_skeleton_shadow_caster_system,
+};
 pub use shadow::{SkeletonShadowCaster, compute_convex_hull_2d, compute_skeleton_shadow_polygon_2d};
 
 #[cfg(test)]

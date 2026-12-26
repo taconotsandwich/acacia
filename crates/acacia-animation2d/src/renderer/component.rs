@@ -262,10 +262,21 @@ impl SkeletonRenderer {
         self
     }
 
+    /// Whether texel RGB values are premultiplied by alpha.
+    ///
+    /// For atlas-backed slots (`texture_override` unset), premultiplied
+    /// blending is active when both this flag and the sprite atlas's
+    /// premultiplied encoding are `true`. When `texture_override` is set,
+    /// imported `Texture` assets do not store premultiplied-alpha metadata, so
+    /// this flag alone selects premultiplied (`true`) or straight (`false`)
+    /// alpha sampling and blending for the override texture.
     pub const fn premultiplied_alpha(&self) -> bool {
         self.premultiplied_alpha
     }
 
+    /// Sets [`Self::premultiplied_alpha`]. When a [`Self::texture_override`] is
+    /// active, set this to `false` for straight-alpha textures (such as
+    /// standard unpremultiplied PNGs) and `true` for premultiplied textures.
     pub fn set_premultiplied_alpha(&mut self, premultiplied_alpha: bool) {
         self.premultiplied_alpha = premultiplied_alpha;
     }
@@ -280,6 +291,10 @@ impl SkeletonRenderer {
         self.texture_override
     }
 
+    /// Overrides the sampled color texture for every drawn slot while keeping
+    /// each attachment's normalized UV region within its sprite atlas (so a
+    /// recoloured atlas page maps 1:1). Premultiplied versus straight alpha for
+    /// the override texture is controlled solely by [`Self::premultiplied_alpha`].
     pub fn set_texture_override(&mut self, texture: TextureRef) {
         self.texture_override = texture;
     }

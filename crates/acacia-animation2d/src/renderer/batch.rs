@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use acacia_app::SortOrder;
-use acacia_core::{Asset, AssetId, Color, Entity, FilterMode, Resource, TextureRef};
+use acacia_core::{Asset, AssetId, Color, Entity, FilterMode, Rect, Resource, TextureRef};
 use acacia_ecs::{Active, RenderLayers, World, WorldTransform2D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::sort_key;
 use acacia_render2d::{
-    Render2DView, RenderCamera2D, Sprite, SpriteAtlasTextures, SpriteNormalMapBindings, TextureAtlas, render_2d_view,
-    sort_depth,
+    PixelsPerUnit, Render2DView, RenderCamera2D, Sprite, SpriteAtlasTextures, SpriteNormalMapBindings, TextureAtlas,
+    camera_2d_target_size, render_2d_view, sort_depth, viewport_rect_from_transform,
 };
 use glam::{Affine2, Vec2};
 
@@ -106,6 +106,8 @@ pub struct SkeletonPreparedFrame2D {
     pub vertices: Vec<SkeletonVertex2D>,
     pub indices: Vec<u16>,
     pub draws: Vec<SkeletonDrawCall2D>,
+    pub drawn_attachments: usize,
+    pub culled_attachments: usize,
 }
 
 impl Resource for SkeletonPreparedFrame2D {}
@@ -116,6 +118,8 @@ impl SkeletonPreparedFrame2D {
             vertices: Vec::new(),
             indices: Vec::new(),
             draws: Vec::new(),
+            drawn_attachments: 0,
+            culled_attachments: 0,
         }
     }
 
@@ -123,6 +127,8 @@ impl SkeletonPreparedFrame2D {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
+        self.drawn_attachments = 0;
+        self.culled_attachments = 0;
     }
 }
 
@@ -130,6 +136,7 @@ impl SkeletonPreparedFrame2D {
 #[derive(Debug, Default)]
 pub struct SkeletonBatchScratch2D {
     pub clipper: SkeletonClipper2D,
+    pub pending_clip_polygon: Vec<Vec2>,
     pub deformed_positions: Vec<Vec2>,
     pub world_positions: Vec<Vec2>,
     pub remapped_uvs: Vec<Vec2>,
@@ -190,19 +197,31 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
     let mut scratch = world.remove_resource::<SkeletonBatchScratch2D>().unwrap_or_default();
     prepared.clear();
 
-    let culling_mask = if let Some(cam) = camera {
-        Some(cam.camera.culling_mask().value())
-    } else {
-        render_2d_view(world).map(|view| match view {
-            Render2DView::Camera2D(cam) => cam.camera.culling_mask().value(),
-            Render2DView::World3D { culling_mask, .. } => culling_mask,
-        })
-    };
+    let resolved_view = camera
+        .copied()
+        .map(Render2DView::Camera2D)
+        .or_else(|| render_2d_view(world));
+    let culling_mask = resolved_view.map(|view| match view {
+        Render2DView::Camera2D(cam) => cam.camera.culling_mask().value(),
+        Render2DView::World3D { culling_mask, .. } => culling_mask,
+    });
     if culling_mask == Some(0) {
         world.insert_resource(scratch);
         world.insert_resource(prepared);
         return;
     }
+    let viewport = match resolved_view {
+        Some(Render2DView::Camera2D(cam)) => {
+            let size = camera_2d_target_size(world, &cam.camera);
+            if size.width() > 0 && size.height() > 0 {
+                let ppu = world.get_resource::<PixelsPerUnit>().map(|p| *p).unwrap_or_default();
+                Some(viewport_rect_from_transform(&cam.camera, &cam.transform, &size, &ppu))
+            } else {
+                None
+            }
+        }
+        Some(Render2DView::World3D { .. }) | None => None,
+    };
 
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let alpha = if any_previous {
@@ -284,6 +303,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             entity_rank as u32,
             visual_transform.affine(),
             depth,
+            viewport,
             &skeleton,
             pose,
             animator.deform_state(),
@@ -309,12 +329,62 @@ struct BatchResolveContext<'a> {
     override_cache: Option<&'a SkeletonTextureCache2D>,
 }
 
+fn attachment_intersects_viewport(points: &[Vec2], viewport: Option<Rect>) -> bool {
+    let Some(vp) = viewport else {
+        return true;
+    };
+    let mut min = Vec2::splat(f32::INFINITY);
+    let mut max = Vec2::splat(f32::NEG_INFINITY);
+    for &p in points {
+        min = min.min(p);
+        max = max.max(p);
+    }
+    min.x <= max.x && min.y <= max.y && Rect::from_min_max(min, max).intersects_open(vp)
+}
+
+#[derive(Default)]
+struct DeferredClipState {
+    has_pending_clip: bool,
+    pending_end_slot: Option<u16>,
+    culled_end_slot: Option<u16>,
+}
+
+impl DeferredClipState {
+    fn reset(&mut self, clipper: &mut SkeletonClipper2D) {
+        clipper.end_clip();
+        self.has_pending_clip = false;
+        self.pending_end_slot = None;
+        self.culled_end_slot = None;
+    }
+
+    fn activate_if_pending(&mut self, scratch: &mut SkeletonBatchScratch2D) {
+        if self.has_pending_clip {
+            let _ = scratch
+                .clipper
+                .begin_clip(&scratch.pending_clip_polygon, self.pending_end_slot);
+            self.has_pending_clip = false;
+        }
+    }
+
+    fn finish_slot(&mut self, slot_idx: u16, clipper: &mut SkeletonClipper2D) {
+        clipper.finish_slot(slot_idx);
+        if self.has_pending_clip && self.pending_end_slot == Some(slot_idx) {
+            self.has_pending_clip = false;
+            self.pending_end_slot = None;
+        }
+        if self.culled_end_slot == Some(slot_idx) {
+            self.culled_end_slot = None;
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn batch_single_entity(
     entity: Entity,
     entity_rank: u32,
     entity_affine: Affine2,
     depth: f32,
+    viewport: Option<Rect>,
     skeleton: &Skeleton2D,
     pose: &SkeletonPose2D,
     deform_state: &DeformState2D,
@@ -325,7 +395,8 @@ fn batch_single_entity(
     scratch: &mut SkeletonBatchScratch2D,
     prepared: &mut SkeletonPreparedFrame2D,
 ) {
-    scratch.clipper.end_clip();
+    let mut clip_state = DeferredClipState::default();
+    clip_state.reset(&mut scratch.clipper);
     let mut part_index: usize = 0;
     let mut sub_draw_in_part: u16 = 0;
     let mut active_part_draw_index: Option<usize> = None;
@@ -344,34 +415,42 @@ fn batch_single_entity(
             active_part_draw_index = None;
         }
         if !pose.is_bone_active(slot_data.bone) {
-            scratch.clipper.finish_slot(slot_idx);
+            clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         }
         let Some(slot_state) = pose.slot(slot_idx) else {
-            scratch.clipper.finish_slot(slot_idx);
+            clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
         let Some(attachment_name) = slot_state.attachment.as_deref() else {
-            scratch.clipper.finish_slot(slot_idx);
+            clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
         let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin) else {
-            scratch.clipper.finish_slot(slot_idx);
+            clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
 
         match attachment {
             ResolvedAttachment2D::Clipping(clip) => {
+                clip_state.reset(&mut scratch.clipper);
                 let offsets = deform_state.offsets(slot_idx, attachment_name);
-                if pose.deform_vertices(slot_data.bone, &clip.vertices, offsets, &mut scratch.deformed_positions) {
-                    scratch.world_positions.clear();
-                    scratch.world_positions.extend(
+                if pose.deform_vertices(slot_data.bone, &clip.vertices, offsets, &mut scratch.deformed_positions)
+                    && scratch.deformed_positions.len() >= 3
+                {
+                    scratch.pending_clip_polygon.clear();
+                    scratch.pending_clip_polygon.extend(
                         scratch
                             .deformed_positions
                             .iter()
                             .map(|&p| entity_affine.transform_point2(p)),
                     );
-                    let _ = scratch.clipper.begin_clip(&scratch.world_positions, clip.end_slot);
+                    if attachment_intersects_viewport(&scratch.pending_clip_polygon, viewport) {
+                        clip_state.has_pending_clip = true;
+                        clip_state.pending_end_slot = clip.end_slot;
+                    } else {
+                        clip_state.culled_end_slot = Some(clip.end_slot.unwrap_or(u16::MAX));
+                    }
                 }
             }
             ResolvedAttachment2D::Region {
@@ -383,38 +462,46 @@ fn batch_single_entity(
                 color: att_color,
                 sequence_frames,
             } => {
-                if let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size) {
-                    let chosen_sprite = select_sequence_sprite(sprite, sequence_frames, slot_state.sequence_index);
-                    if let Some((tex_binding, region_bounds, sprite_pma)) =
-                        resolve_slot_texture(renderer, chosen_sprite, ctx)
-                    {
-                        scratch.world_positions.clear();
-                        scratch
-                            .world_positions
-                            .extend(quad.into_iter().map(|p| entity_affine.transform_point2(p)));
-                        remap_uvs_into(&REGION_LOCAL_UVS, region_bounds, &mut scratch.remapped_uvs);
-                        emit_clipped_attachment(
-                            entity,
-                            entity_rank,
-                            depth,
-                            part_index,
-                            &mut sub_draw_in_part,
-                            &mut active_part_draw_index,
-                            slot_idx,
-                            slot_data.blend_mode,
-                            slot_state.color,
-                            slot_state.dark_color,
-                            *att_color,
-                            tex_binding,
-                            region_bounds,
-                            renderer.premultiplied_alpha && sprite_pma,
-                            &REGION_INDICES,
-                            default_tx,
-                            default_by,
-                            renderer,
-                            scratch,
-                            prepared,
-                        );
+                if clip_state.culled_end_slot.is_some() {
+                    prepared.culled_attachments += 1;
+                } else if let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size) {
+                    scratch.world_positions.clear();
+                    scratch
+                        .world_positions
+                        .extend(quad.into_iter().map(|p| entity_affine.transform_point2(p)));
+                    if !attachment_intersects_viewport(&scratch.world_positions, viewport) {
+                        prepared.culled_attachments += 1;
+                    } else {
+                        clip_state.activate_if_pending(scratch);
+                        let chosen_sprite = select_sequence_sprite(sprite, sequence_frames, slot_state.sequence_index);
+                        if let Some((tex_binding, region_bounds, effective_pma)) =
+                            resolve_slot_texture(renderer, chosen_sprite, ctx)
+                        {
+                            remap_uvs_into(&REGION_LOCAL_UVS, region_bounds, &mut scratch.remapped_uvs);
+                            emit_clipped_attachment(
+                                entity,
+                                entity_rank,
+                                depth,
+                                part_index,
+                                &mut sub_draw_in_part,
+                                &mut active_part_draw_index,
+                                slot_idx,
+                                slot_data.blend_mode,
+                                slot_state.color,
+                                slot_state.dark_color,
+                                *att_color,
+                                tex_binding,
+                                region_bounds,
+                                effective_pma,
+                                &REGION_INDICES,
+                                default_tx,
+                                default_by,
+                                renderer,
+                                scratch,
+                                prepared,
+                            );
+                            prepared.drawn_attachments += 1;
+                        }
                     }
                 }
             }
@@ -429,18 +516,17 @@ fn batch_single_entity(
                 sequence_frames,
                 ..
             } => {
-                let ffd = resolve_mesh_deform_offsets(
-                    deform_state,
-                    slot_idx,
-                    attachment_name,
-                    parent_mesh.as_ref(),
-                    *deform_inherit,
-                );
-                if pose.deform_vertices(slot_data.bone, vertices, ffd, &mut scratch.deformed_positions) {
-                    let chosen_sprite = select_sequence_sprite(sprite, sequence_frames, slot_state.sequence_index);
-                    if let Some((tex_binding, region_bounds, sprite_pma)) =
-                        resolve_slot_texture(renderer, chosen_sprite, ctx)
-                    {
+                if clip_state.culled_end_slot.is_some() {
+                    prepared.culled_attachments += 1;
+                } else {
+                    let ffd = resolve_mesh_deform_offsets(
+                        deform_state,
+                        slot_idx,
+                        attachment_name,
+                        parent_mesh.as_ref(),
+                        *deform_inherit,
+                    );
+                    if pose.deform_vertices(slot_data.bone, vertices, ffd, &mut scratch.deformed_positions) {
                         scratch.world_positions.clear();
                         scratch.world_positions.extend(
                             scratch
@@ -448,38 +534,50 @@ fn batch_single_entity(
                                 .iter()
                                 .map(|&p| entity_affine.transform_point2(p)),
                         );
-                        remap_uvs_into(uvs, region_bounds, &mut scratch.remapped_uvs);
-                        emit_clipped_attachment(
-                            entity,
-                            entity_rank,
-                            depth,
-                            part_index,
-                            &mut sub_draw_in_part,
-                            &mut active_part_draw_index,
-                            slot_idx,
-                            slot_data.blend_mode,
-                            slot_state.color,
-                            slot_state.dark_color,
-                            *att_color,
-                            tex_binding,
-                            region_bounds,
-                            renderer.premultiplied_alpha && sprite_pma,
-                            indices,
-                            default_tx,
-                            default_by,
-                            renderer,
-                            scratch,
-                            prepared,
-                        );
+                        if !attachment_intersects_viewport(&scratch.world_positions, viewport) {
+                            prepared.culled_attachments += 1;
+                        } else {
+                            clip_state.activate_if_pending(scratch);
+                            let chosen_sprite =
+                                select_sequence_sprite(sprite, sequence_frames, slot_state.sequence_index);
+                            if let Some((tex_binding, region_bounds, effective_pma)) =
+                                resolve_slot_texture(renderer, chosen_sprite, ctx)
+                            {
+                                remap_uvs_into(uvs, region_bounds, &mut scratch.remapped_uvs);
+                                emit_clipped_attachment(
+                                    entity,
+                                    entity_rank,
+                                    depth,
+                                    part_index,
+                                    &mut sub_draw_in_part,
+                                    &mut active_part_draw_index,
+                                    slot_idx,
+                                    slot_data.blend_mode,
+                                    slot_state.color,
+                                    slot_state.dark_color,
+                                    *att_color,
+                                    tex_binding,
+                                    region_bounds,
+                                    effective_pma,
+                                    indices,
+                                    default_tx,
+                                    default_by,
+                                    renderer,
+                                    scratch,
+                                    prepared,
+                                );
+                                prepared.drawn_attachments += 1;
+                            }
+                        }
                     }
                 }
             }
             ResolvedAttachment2D::BoundingBox(_) | ResolvedAttachment2D::Path(_) | ResolvedAttachment2D::Point(_) => {}
         }
 
-        scratch.clipper.finish_slot(slot_idx);
+        clip_state.finish_slot(slot_idx, &mut scratch.clipper);
     }
-    scratch.clipper.end_clip();
+    clip_state.reset(&mut scratch.clipper);
 }
 
 fn select_sequence_sprite<'a>(
@@ -500,22 +598,45 @@ fn resolve_slot_texture(
     sprite_handle: &Handle<Sprite>,
     ctx: &BatchResolveContext<'_>,
 ) -> Option<(SkeletonTextureBinding2D, [f32; 4], bool)> {
+    let sprite = resolve_asset_arc(sprite_handle, ctx.server);
+    let atlas: Option<Arc<TextureAtlas>> = sprite
+        .as_deref()
+        .and_then(|sp| resolve_asset_arc(sp.atlas(), ctx.server));
+    let region_bounds = match (sprite.as_deref(), atlas.as_deref()) {
+        (Some(sp), Some(atl)) => {
+            let atlas_w = (atl.width().max(1)) as f32;
+            let atlas_h = (atl.height().max(1)) as f32;
+            let rect = sp.rect();
+            [
+                rect.x / atlas_w,
+                rect.y / atlas_h,
+                (rect.x + rect.width) / atlas_w,
+                (rect.y + rect.height) / atlas_h,
+            ]
+        }
+        _ => [0.0, 0.0, 1.0, 1.0],
+    };
+
     if !renderer.texture_override.is_nil() {
         let gpu_texture = ctx.override_cache.and_then(|c| c.get(renderer.texture_override));
-        let filter_mode = resolve_asset_arc(sprite_handle, ctx.server).map_or(FilterMode::Linear, |sp| sp.filter());
+        let filter_mode = atlas
+            .as_deref()
+            .map(TextureAtlas::filter_mode)
+            .or_else(|| sprite.as_deref().map(Sprite::filter))
+            .unwrap_or(FilterMode::Linear);
         return Some((
             SkeletonTextureBinding2D::Override {
                 texture_ref: renderer.texture_override,
                 gpu_texture,
                 filter_mode,
             },
-            [0.0, 0.0, 1.0, 1.0],
-            true,
+            region_bounds,
+            renderer.premultiplied_alpha,
         ));
     }
 
-    let sprite = resolve_asset_arc(sprite_handle, ctx.server)?;
-    let atlas: Arc<TextureAtlas> = resolve_asset_arc(sprite.atlas(), ctx.server)?;
+    let sprite = sprite?;
+    let atlas = atlas?;
     let atlas_id = sprite.atlas().id();
     let gpu_texture =
         acacia_render2d::engine::atlas_gpu_texture(&atlas).or_else(|| ctx.atlas_cache.and_then(|c| c.get(atlas_id)));
@@ -529,14 +650,6 @@ fn resolve_slot_texture(
         _ => (None, None),
     };
 
-    let atlas_w = (atlas.width().max(1)) as f32;
-    let atlas_h = (atlas.height().max(1)) as f32;
-    let rect = sprite.rect();
-    let u_min = rect.x / atlas_w;
-    let v_min = rect.y / atlas_h;
-    let u_max = (rect.x + rect.width) / atlas_w;
-    let v_max = (rect.y + rect.height) / atlas_h;
-
     Some((
         SkeletonTextureBinding2D::Atlas {
             atlas_id,
@@ -545,8 +658,8 @@ fn resolve_slot_texture(
             normal_gpu_texture,
             filter_mode: atlas.filter_mode(),
         },
-        [u_min, v_min, u_max, v_max],
-        sprite.premultiplied(),
+        region_bounds,
+        renderer.premultiplied_alpha && sprite.premultiplied(),
     ))
 }
 

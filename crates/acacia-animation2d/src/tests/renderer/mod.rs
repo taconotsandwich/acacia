@@ -2,9 +2,8 @@ use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDimension, RoleScope};
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D, Rect, SkinInfluence, SkinInfluences};
-use acacia_ecs::change_detection::ChangeReader;
-use acacia_ecs::{Active, Changed, Transform2D, World, WorldTransform2D};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences};
+use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 use acacia_render::sort_key::{decode_layer, decode_order};
@@ -46,8 +45,8 @@ fn make_loaded_sprite(id_u128: u128, atlas_id_u128: u128, rect: Rect) -> (AssetI
     (AssetId::from_uuid(Uuid::from_u128(id_u128)), sprite)
 }
 
-fn hydrate_skeleton_sprites(skel: &Skeleton2D, sprites: &HashMap<AssetId, Sprite>) {
-    for entry in skel.default_skin().entries() {
+fn hydrate_skin_sprites(entries: &[crate::skeleton::ResolvedSkinEntry2D], sprites: &HashMap<AssetId, Sprite>) {
+    for entry in entries {
         match &entry.attachment {
             ResolvedAttachment2D::Region {
                 sprite,
@@ -77,6 +76,10 @@ fn hydrate_skeleton_sprites(skel: &Skeleton2D, sprites: &HashMap<AssetId, Sprite
             _ => {}
         }
     }
+}
+
+fn hydrate_skeleton_sprites(skel: &Skeleton2D, sprites: &HashMap<AssetId, Sprite>) {
+    hydrate_skin_sprites(skel.default_skin().entries(), sprites);
 }
 
 fn build_multi_slot_test_skeleton(
@@ -457,7 +460,7 @@ fn batch_builder_batches_clipping_sequences_two_color_tints_and_separators() {
 #[cfg(feature = "lighting-2d")]
 #[test]
 fn shadow_sync_builds_convex_hull_or_slot_bounding_box_and_skips_unchanged_writes() {
-    use acacia_light2d::ShadowCaster;
+    use acacia_light2d::GeneratedShadowOccluders2D;
 
     let mut hull = Vec::new();
     compute_convex_hull_2d(
@@ -482,7 +485,7 @@ fn shadow_sync_builds_convex_hull_or_slot_bounding_box_and_skips_unchanged_write
     world.register_component::<Animator2D>("Animator2D");
     world.register_component::<SkeletonRenderer>("SkeletonRenderer");
     world.register_component::<SkeletonShadowCaster>("SkeletonShadowCaster");
-    world.register_component::<ShadowCaster>("ShadowCaster");
+    world.insert_resource(GeneratedShadowOccluders2D::new());
 
     let mut animator = Animator2D::new(skel_handle);
     *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
@@ -494,23 +497,22 @@ fn shadow_sync_builds_convex_hull_or_slot_bounding_box_and_skips_unchanged_write
 
     crate::renderer::sync_skeleton_shadow_caster_system(&mut world);
     let first_shape = world
-        .get_component::<ShadowCaster>(entity)
-        .map(|c| c.shape().to_vec())
+        .resource::<GeneratedShadowOccluders2D>()
+        .source(crate::renderer::SKELETON_SHADOW_OCCLUDER_SOURCE)
+        .first()
+        .map(|(_, poly)| poly.clone())
         .unwrap_or_default();
     assert!(
         first_shape.len() >= 3,
-        "automatic convex-hull SkeletonShadowCaster must populate ShadowCaster"
+        "automatic convex-hull SkeletonShadowCaster must populate GeneratedShadowOccluders2D"
     );
 
-    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+    let cursor_before = world.change_cursor();
     crate::renderer::sync_skeleton_shadow_caster_system(&mut world);
-    let mut changed = Vec::new();
-    world.query_each_tracked::<Entity, Active, Changed<ShadowCaster>>(&mut reader, |e| {
-        changed.push(e);
-    });
-    assert!(
-        changed.is_empty(),
-        "idle frame must not mark ShadowCaster changed (N27): {changed:?}"
+    assert_eq!(
+        world.change_cursor(),
+        cursor_before,
+        "idle frame must not mark GeneratedShadowOccluders2D changed (N27)"
     );
 
     // Switch to named concave BoundingBox slot ("shadow_box", 6 L-shaped vertices).
@@ -519,18 +521,346 @@ fn shadow_sync_builds_convex_hull_or_slot_bounding_box_and_skips_unchanged_write
         .unwrap()
         .set_source_slot(Some("shadow_box"));
     crate::renderer::sync_skeleton_shadow_caster_system(&mut world);
-    let slot_shape = world.get_component::<ShadowCaster>(entity).unwrap().shape().to_vec();
+    let slot_shape = world
+        .resource::<GeneratedShadowOccluders2D>()
+        .source(crate::renderer::SKELETON_SHADOW_OCCLUDER_SOURCE)[0]
+        .1
+        .clone();
     assert_eq!(
         slot_shape.len(),
         6,
         "named BoundingBox slot must preserve all 6 concave vertices"
     );
 
-    // Hiding SkeletonRenderer clears ShadowCaster shape without removing the component.
+    // Hiding SkeletonRenderer clears generated occluders.
     world
         .get_component_mut::<SkeletonRenderer>(entity)
         .unwrap()
         .set_visible(false);
     crate::renderer::sync_skeleton_shadow_caster_system(&mut world);
-    assert!(world.get_component::<ShadowCaster>(entity).unwrap().shape().is_empty());
+    assert!(
+        world
+            .resource::<GeneratedShadowOccluders2D>()
+            .source(crate::renderer::SKELETON_SHADOW_OCCLUDER_SOURCE)
+            .is_empty()
+    );
+}
+
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn shadow_occluders_preserve_authored_caster_and_clear_on_disable_or_remove() {
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_light2d::{GeneratedShadowOccluders2D, PointLight2D, ShadowCaster, ShadowPreparedFrame};
+
+    let (id_a, sp_a) = make_loaded_sprite(0xE01, 0xF01, Rect::new(0.0, 0.0, 64.0, 32.0));
+    let (id_b, sp_b) = make_loaded_sprite(0xE02, 0xF01, Rect::new(0.0, 0.0, 64.0, 64.0));
+    let sprites = HashMap::from([(id_a, sp_a), (id_b, sp_b)]);
+    let skel_handle = build_multi_slot_test_skeleton(id_a, id_a, id_b, &sprites);
+    let skel_arc = skel_handle.get().unwrap();
+
+    let mut world = World::new();
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+    world.register_component::<SkeletonShadowCaster>("SkeletonShadowCaster");
+    world.register_component::<ShadowCaster>("ShadowCaster");
+    world.register_component::<PointLight2D>("PointLight2D");
+    world.insert_resource(GeneratedShadowOccluders2D::new());
+    world.insert_resource(ShadowPreparedFrame::default());
+
+    let mut animator = Animator2D::new(skel_handle.clone());
+    *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
+
+    let authored = vec![Vec2::ZERO, Vec2::new(9.0, 0.0), Vec2::new(9.0, 9.0)];
+    let entity = world.spawn();
+    world.add_component(entity, WorldTransform2D::default());
+    world.add_component(entity, animator);
+    world.add_component(entity, SkeletonRenderer::new());
+    world.add_component(entity, SkeletonShadowCaster::new());
+    world.add_component(entity, ShadowCaster::default().with_shape(authored.clone()));
+
+    let light = world.spawn();
+    world.add_component(light, WorldTransform2D::default());
+    world.add_component(light, PointLight2D::default().with_radius(100.0).unwrap());
+
+    let mut prep_shadow = acacia_light2d::shadow::prepare_shadow_frame.into_system();
+    prep_shadow.initialize(&mut world);
+    let mut step_shadows = |world: &mut World| -> usize {
+        crate::renderer::sync_skeleton_shadow_caster_system(world);
+        prep_shadow.run(world);
+        world.resource::<ShadowPreparedFrame>().edges.len()
+    };
+
+    // Both authored triangle (3 edges) and generated 5-point convex hull (5 edges) cast!
+    let both_edges = step_shadows(&mut world);
+    assert_eq!(
+        world.get_component::<ShadowCaster>(entity).unwrap().shape(),
+        authored.as_slice(),
+        "authored ShadowCaster shape must not be overwritten by SkeletonShadowCaster"
+    );
+    assert_eq!(
+        both_edges, 8,
+        "authored ShadowCaster (3 edges) and SkeletonShadowCaster (5 edges) must both cast"
+    );
+
+    // 1. Disabling SkeletonShadowCaster drops the 5-point shadow while keeping the 3 authored edges.
+    assert!(world.set_component_enabled::<SkeletonShadowCaster>(entity, false));
+    assert_eq!(step_shadows(&mut world), 3);
+    assert!(world.set_component_enabled::<SkeletonShadowCaster>(entity, true));
+    assert_eq!(step_shadows(&mut world), 8);
+
+    // 2. Removing SkeletonShadowCaster drops the 5-point shadow while keeping the 3 authored edges.
+    world.remove_component::<SkeletonShadowCaster>(entity);
+    assert_eq!(step_shadows(&mut world), 3);
+    world.add_component(entity, SkeletonShadowCaster::new());
+    assert_eq!(step_shadows(&mut world), 8);
+
+    // 3. Disabling Animator2D drops the 5-point shadow while keeping the 3 authored edges.
+    assert!(world.set_component_enabled::<Animator2D>(entity, false));
+    assert_eq!(step_shadows(&mut world), 3);
+    assert!(world.set_component_enabled::<Animator2D>(entity, true));
+    assert_eq!(step_shadows(&mut world), 8);
+
+    // 4. Removing Animator2D drops the 5-point shadow while keeping the 3 authored edges.
+    let saved_anim = world.get_component::<Animator2D>(entity).unwrap().clone();
+    assert!(world.remove_component::<Animator2D>(entity));
+    assert_eq!(step_shadows(&mut world), 3);
+    world.add_component(entity, saved_anim);
+    assert_eq!(step_shadows(&mut world), 8);
+
+    // 5. Deactivating the entity drops both generated and authored shadows; authored shape stays intact.
+    world.set_active(entity, false);
+    assert_eq!(step_shadows(&mut world), 0);
+    assert_eq!(
+        world.get_component::<ShadowCaster>(entity).unwrap().shape(),
+        authored.as_slice()
+    );
+}
+
+#[test]
+fn texture_override_preserves_sprite_region_uvs_and_uses_renderer_pma_flag() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_render2d::SpriteAlphaEncoding;
+
+    for (atlas_alpha, renderer_pma) in [
+        (SpriteAlphaEncoding::Straight, true),
+        (SpriteAlphaEncoding::Premultiplied, false),
+    ] {
+        let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
+            width: 256,
+            height: 128,
+            alpha_mode: atlas_alpha,
+            ..Default::default()
+        });
+        let atlas_handle = loaded_handle(AssetId::from_uuid(Uuid::from_u128(0xE10)), atlas);
+        let sub_sprite = Sprite::from_atlas(
+            atlas_handle,
+            Rect::new(128.0, 64.0, 128.0, 64.0),
+            Vec2::splat(0.5),
+            100.0,
+        );
+        let sp_id = AssetId::from_uuid(Uuid::from_u128(0xE11));
+        let sprites = HashMap::from([(sp_id, sub_sprite)]);
+        let skel_handle = build_multi_slot_test_skeleton(sp_id, sp_id, sp_id, &sprites);
+        let skel_arc = skel_handle.get().unwrap();
+
+        let mut world = World::new();
+        world.register_component::<Animator2D>("Animator2D");
+        world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+        world.register_component::<WorldTransform2D>("WorldTransform2D");
+
+        let mut animator = Animator2D::new(skel_handle);
+        *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
+
+        let override_ref = texture_ref_from_parts(TextureRefParts::Runtime(42));
+        let renderer = SkeletonRenderer::new()
+            .with_texture_override(override_ref)
+            .with_premultiplied_alpha(renderer_pma);
+
+        let entity = world.spawn();
+        world.add_component(entity, animator);
+        world.add_component(entity, renderer);
+        world.add_component(entity, WorldTransform2D::default());
+
+        prepare_skeleton_frame_2d(&mut world, None);
+        let prepared = world.resource::<SkeletonPreparedFrame2D>();
+        assert!(!prepared.draws.is_empty());
+        assert_eq!(
+            prepared.vertices[0].region_bounds,
+            [0.5, 0.5, 1.0, 1.0],
+            "texture_override must preserve the sprite's atlas region bounds instead of [0, 0, 1, 1]"
+        );
+        assert_eq!(
+            prepared.draws[0].premultiplied_alpha, renderer_pma,
+            "texture_override must take premultiplied_alpha from SkeletonRenderer alone"
+        );
+    }
+}
+
+#[test]
+fn offscreen_skeleton_attachments_are_culled_by_camera_viewport_and_counted() {
+    let (id_a, sp_a) = make_loaded_sprite(0xE21, 0xF21, Rect::new(0.0, 0.0, 64.0, 32.0));
+    let (id_b, sp_b) = make_loaded_sprite(0xE22, 0xF21, Rect::new(0.0, 0.0, 64.0, 64.0));
+    let sprites = HashMap::from([(id_a, sp_a), (id_b, sp_b)]);
+    let skel_handle = build_multi_slot_test_skeleton(id_a, id_a, id_b, &sprites);
+    let skel_arc = skel_handle.get().unwrap();
+
+    let mut world = World::new();
+    world.register_component::<acacia_render2d::Camera2D>("Camera2D");
+    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.insert_resource(acacia_render::ScreenSize::new(64, 64));
+    world.insert_resource(acacia_render2d::PixelsPerUnit(1.0));
+
+    let cam = world.spawn();
+    world.add_component(cam, acacia_render2d::Camera2D::default());
+    world.add_component(cam, WorldTransform2D::default());
+
+    let mut animator = Animator2D::new(skel_handle);
+    *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
+
+    let entity = world.spawn();
+    world.add_component(entity, animator);
+    world.add_component(entity, SkeletonRenderer::new());
+    world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(500.0, 0.0), 0.0, Vec2::ONE),
+    );
+
+    prepare_skeleton_frame_2d(&mut world, None);
+    {
+        let prepared = world.resource::<SkeletonPreparedFrame2D>();
+        assert_eq!(prepared.vertices.len(), 0);
+        assert_eq!(prepared.drawn_attachments, 0);
+        assert_eq!(prepared.culled_attachments, 2);
+    }
+
+    // Bring entity inside the [-32, 32] x [-32, 32] viewport.
+    *world.get_component_mut::<WorldTransform2D>(entity).unwrap() = WorldTransform2D::default();
+    prepare_skeleton_frame_2d(&mut world, None);
+    let prepared = world.resource::<SkeletonPreparedFrame2D>();
+    assert_eq!(prepared.drawn_attachments, 2);
+    assert_eq!(prepared.culled_attachments, 0);
+    assert!(!prepared.vertices.is_empty());
+}
+
+#[test]
+fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
+    use crate::renderer::SkeletonTextureCache2D;
+    use crate::renderer::resources::upload_skeleton_textures;
+    use crate::skeleton::{
+        Attachment2D, CustomSkinData2D, CustomSkinTable2D, RegionAttachment2D, SKELETON2D_FORMAT_VERSION,
+        SkeletonCounts2D, Skin2D, StoredSkin2D, StoredSkinEntry2D,
+    };
+
+    let (id_a, sp_a) = make_loaded_sprite(0xE31, 0xF31, Rect::new(0.0, 0.0, 64.0, 32.0));
+    let (id_b, sp_b) = make_loaded_sprite(0xE32, 0xF31, Rect::new(0.0, 0.0, 64.0, 64.0));
+    let sprites = HashMap::from([(id_a, sp_a.clone()), (id_b, sp_b)]);
+    let skel_handle = build_multi_slot_test_skeleton(id_a, id_a, id_b, &sprites);
+    let skel_arc = skel_handle.get().unwrap();
+    let default_entry_count = skel_arc.default_skin().entries().len();
+
+    let counts = SkeletonCounts2D {
+        bones: skel_arc.bones().len() as u16,
+        slots: skel_arc.slots().len() as u16,
+        ik_constraints: 0,
+        transform_constraints: 0,
+        path_constraints: 0,
+        physics_constraints: 0,
+    };
+    let stored_skin = StoredSkin2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "extra".into(),
+        skeleton: skel_handle.id(),
+        bones: Vec::new(),
+        ik_constraints: Vec::new(),
+        transform_constraints: Vec::new(),
+        path_constraints: Vec::new(),
+        physics_constraints: Vec::new(),
+        entries: vec![StoredSkinEntry2D {
+            slot: 0,
+            name: "back_quad".into(),
+            attachment: Attachment2D::Region(RegionAttachment2D {
+                sprite: id_a,
+                offset: Vec2::ZERO,
+                rotation: 0.0,
+                scale: Vec2::ONE,
+                size: Vec2::splat(2.0),
+                color: Color::WHITE,
+                sequence_frames: Vec::new(),
+            }),
+        }],
+    };
+    let skin = Skin2D::from_stored(&stored_skin, Some(counts)).unwrap();
+    hydrate_skin_sprites(skin.entries(), &HashMap::from([(id_a, sp_a)]));
+    let skin_handle = loaded_handle(AssetId::from_uuid(Uuid::from_u128(0xE33)), skin);
+
+    let mut world = World::new();
+    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+    world.insert_resource(CustomSkinTable2D::new());
+    world.insert_resource(SkeletonTextureCache2D::new());
+
+    let custom_handle = {
+        let mut custom = CustomSkinData2D::new(skel_handle.id());
+        custom.add_skin(&skin_handle.get().unwrap()).unwrap();
+        world.resource_mut::<CustomSkinTable2D>().insert(custom).unwrap()
+    };
+
+    // Spawn 12 entities sharing the same Skeleton2D, Skin2D, and CustomSkinData2D.
+    for _ in 0..12 {
+        let e = world.spawn();
+        let mut anim = Animator2D::new(skel_handle.clone());
+        anim.set_skin(skin_handle.clone());
+        anim.set_custom_skin(custom_handle);
+        world.add_component(e, anim);
+        world.add_component(e, SkeletonRenderer::new());
+    }
+
+    // Frame 1: scans default_skin (once) + skin (once) + custom_skin (once), NOT 12x!
+    upload_skeleton_textures(&mut world);
+    let expected_first = default_entry_count + 1 + 1;
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        expected_first
+    );
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().total_attachment_scans(),
+        expected_first as u64
+    );
+
+    // Frames 2 and 3: everything is resident -> 0 attachment scans!
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        0
+    );
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        0
+    );
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().total_attachment_scans(),
+        expected_first as u64
+    );
+
+    // Mutating CustomSkinData2D bumps its revision -> rescans ONLY the 1 custom-skin entry (0 after clear).
+    world
+        .resource_mut::<CustomSkinTable2D>()
+        .get_mut(custom_handle)
+        .unwrap()
+        .add_skin(&skin_handle.get().unwrap())
+        .unwrap();
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        1
+    );
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        0
+    );
 }

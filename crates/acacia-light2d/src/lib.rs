@@ -40,7 +40,7 @@ pub use node_descriptors::{
     register_shadow_caster_descriptor,
 };
 pub use render_feature::AcaciaLightRenderFeature2D;
-pub use shadow::ShadowPreparedFrame;
+pub use shadow::{GeneratedShadowOccluders2D, ShadowPreparedFrame};
 pub use shadow_pass::{AcaciaShadowRenderFeature2D, SHADOW_MAP_2D_NAME, ShadowMap2D};
 
 use acacia_app::{App, Plugin};
@@ -90,9 +90,12 @@ impl Plugin for LightPlugin2D {
             app.add_resource(LightViewport2D::default());
         }
 
-        // CPU-side shadow-prep result.
+        // CPU-side shadow-prep result and runtime generated occluder registry.
         if app.world.get_resource::<ShadowPreparedFrame>().is_none() {
             app.add_resource(ShadowPreparedFrame::default());
+        }
+        if app.world.get_resource::<GeneratedShadowOccluders2D>().is_none() {
+            app.add_resource(GeneratedShadowOccluders2D::new());
         }
 
         // Shadow geometry is shared by every output. Each 2D view then

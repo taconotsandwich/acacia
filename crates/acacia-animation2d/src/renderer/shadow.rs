@@ -1,5 +1,5 @@
 //! [`SkeletonShadowCaster`] component, 2D convex-hull builder, and optional
-//! `lighting-2d` synchronization into `acacia_light2d::ShadowCaster`.
+//! `lighting-2d` synchronization into `acacia_light2d::GeneratedShadowOccluders2D`.
 
 #[cfg(feature = "lighting-2d")]
 use acacia_core::{ComponentTypeId, Entity};
@@ -30,6 +30,11 @@ const QUAD_DUMMY_UVS: [Vec2; 4] = [Vec2::ZERO; 4];
 /// `Phase::PreRender`, ordered before `acacia-light2d`'s `"PrepareShadow2DFrame"`.
 #[cfg(feature = "lighting-2d")]
 pub const SYNC_SKELETON_SHADOW_CASTER_2D_SET: &str = "SyncSkeletonShadowCaster2D";
+
+/// Source key identifying 2D skeletal polygons inside
+/// [`acacia_light2d::GeneratedShadowOccluders2D`].
+#[cfg(feature = "lighting-2d")]
+pub const SKELETON_SHADOW_OCCLUDER_SOURCE: &str = "acacia::skeleton2d";
 
 /// Synchronizes a 2D skeletal pose into an entity-local shadow occluder polygon
 /// for `Light2D` point lights.
@@ -291,11 +296,7 @@ fn is_skeleton_hidden(world: &World, entity: Entity, active_renderer: Option<&Sk
 
 #[cfg(feature = "lighting-2d")]
 pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
-    if !world.component_is_enableable(ComponentTypeId::of::<acacia_light2d::ShadowCaster>()) {
-        return;
-    }
-
-    let mut updates: Vec<(Entity, Vec<Vec2>)> = Vec::new();
+    let mut occluders: Vec<(Entity, Vec<Vec2>)> = Vec::new();
     {
         let server = world.get_resource::<AssetServer>();
         let custom_skins = world.get_resource::<CustomSkinTable2D>();
@@ -303,11 +304,9 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
         world.query_each::<(Entity, &Animator2D, &SkeletonShadowCaster, Option<&SkeletonRenderer>), Active, ()>(
             |(entity, animator, caster, active_renderer)| {
                 if is_skeleton_hidden(world, entity, active_renderer) {
-                    updates.push((entity, Vec::new()));
                     return;
                 }
                 let Some(skeleton) = resolve_asset_arc(animator.skeleton(), server.as_deref()) else {
-                    updates.push((entity, Vec::new()));
                     return;
                 };
                 let skin = resolve_asset_arc(animator.skin(), server.as_deref());
@@ -339,27 +338,32 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                     custom_skin,
                     &mut polygon,
                 );
-                updates.push((entity, polygon));
+                if polygon.len() >= 3 {
+                    occluders.push((entity, polygon));
+                }
             },
         );
     }
 
-    for (entity, polygon) in updates {
-        let state = world
-            .get_component::<acacia_light2d::ShadowCaster>(entity)
-            .map(|existing| existing.shape() == polygon.as_slice());
-        match state {
-            Some(true) => {}
-            Some(false) => {
-                if let Some(mut existing) = world.get_component_mut::<acacia_light2d::ShadowCaster>(entity) {
-                    existing.set_shape(polygon);
-                }
-            }
-            None => {
-                if !polygon.is_empty() {
-                    world.add_component(entity, acacia_light2d::ShadowCaster::default().with_shape(polygon));
-                }
-            }
-        }
+    occluders.sort_by_key(|(entity, _)| *entity);
+
+    let unchanged = world
+        .get_resource::<acacia_light2d::GeneratedShadowOccluders2D>()
+        .is_some_and(|existing| existing.source(SKELETON_SHADOW_OCCLUDER_SOURCE) == occluders.as_slice());
+    if unchanged {
+        return;
+    }
+
+    if world
+        .get_resource::<acacia_light2d::GeneratedShadowOccluders2D>()
+        .is_some()
+    {
+        world
+            .resource_mut::<acacia_light2d::GeneratedShadowOccluders2D>()
+            .set_source(SKELETON_SHADOW_OCCLUDER_SOURCE, occluders);
+    } else if !occluders.is_empty() {
+        let mut generated = acacia_light2d::GeneratedShadowOccluders2D::new();
+        generated.set_source(SKELETON_SHADOW_OCCLUDER_SOURCE, occluders);
+        world.insert_resource(generated);
     }
 }

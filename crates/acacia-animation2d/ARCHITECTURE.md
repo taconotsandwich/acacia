@@ -18,7 +18,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 - Owns `Skeleton2D`, `Skin2D`, `AnimationClip2D`, `TrackMixer2D`, `Animator2D`,
   `SkeletonRenderer` (`RenderDrawContributor2D` in `acacia-render2d`'s painter
   pass, sharing `SpriteViewBuffer`), and `SkeletonShadowCaster` (`lighting-2d`
-  sync into `acacia_light2d::ShadowCaster`).
+  sync into `acacia_light2d::GeneratedShadowOccluders2D`).
 - Holds no importer (`acacia-animation2d-import`), no C ABI
   (`acacia-animation2d-ffi`) and no editor UI.
 
@@ -75,11 +75,14 @@ Package: `acacia-animation2d`. Zone: runtime.
    `SpriteViewBuffer` at `@group(0)`, so skeletal geometry projects onto the
    same camera pixels as `SpriteRenderer` without computing its own matrix.
 4. Local `[0, 1]` attachment UVs map onto each `Sprite`'s normalized atlas rect
-   (or `[0, 0, 1, 1]` under `TextureRef` overrides); asset `TextureRef`
-   overrides stay cached while referenced and release from `TextureStore` when
-   cleared.
-5. `sync_skeleton_shadow_caster_system` compares the evaluated polygon against
-   `ShadowCaster::shape` before borrowing mutably, avoiding idle change marks.
+   (kept under `TextureRef` overrides so recoloured atlas pages map 1:1, while
+   `premultiplied_alpha` alone selects premultiplied vs straight alpha for an
+   override). Attachments outside `Camera2D`'s viewport are culled before
+   clipping, tangent computation and GPU upload; GPU vertex/index buffers grow
+   via `grow_capacity_pow2`, and skin textures are scanned once while resident.
+5. `sync_skeleton_shadow_caster_system` refills its source slice in
+   `GeneratedShadowOccluders2D` without mutating authored `ShadowCaster`
+   components and compares before borrowing mutably to avoid idle change marks.
 6. Inspection only reads; `SpriteAnimationPreview` runs in an isolated world.
 
 ## Dependencies

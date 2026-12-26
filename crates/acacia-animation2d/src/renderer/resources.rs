@@ -10,20 +10,21 @@ use acacia_ecs::{Active, World};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::{
-    RenderPassTarget2D, SpriteAtlasTextures, SpriteNormalMapBindings, SpriteRenderResources, normal_bind_group_layout,
-};
+use acacia_render2d::{SpriteAtlasTextures, SpriteNormalMapBindings, SpriteRenderResources, normal_bind_group_layout};
 use acacia_rhi::{
-    BufferDataLayout, BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 use bytemuck::cast_slice;
 
-use crate::renderer::batch::{SkeletonPreparedFrame2D, SkeletonTextureBinding2D};
+use crate::renderer::batch::{SkeletonPreparedFrame2D, SkeletonVertex2D};
 use crate::renderer::component::SkeletonRenderer;
 use crate::renderer::pipeline::{SkeletonPipelineKey2D, compile_skeleton_shader, create_skeleton_pipeline};
 use crate::skeletal_animator::Animator2D;
-use crate::skeleton::{CustomSkinTable2D, ResolvedAttachment2D, SlotBlendMode};
+use crate::skeleton::{
+    CustomSkinHandle2D, CustomSkinTable2D, ResolvedAttachment2D, ResolvedSkinEntry2D, SlotBlendMode,
+};
 
 /// Cached GPU layouts, fallback normal texture, and [`TargetPipelines`] for 2D
 /// skeletal rendering.
@@ -156,18 +157,50 @@ fn create_neutral_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -
     Ok(handle)
 }
 
-/// Residency cache for `TextureRef` overrides on [`SkeletonRenderer`] entities.
+const MAX_CACHED_RESIDENT_SKINS: usize = 256;
+
+#[derive(Debug, Default, Clone)]
+struct ResidentSkinTextures {
+    atlas_ids: Vec<AssetId>,
+    normal_ids: Vec<AssetId>,
+}
+
+impl ResidentSkinTextures {
+    fn is_still_resident(
+        &self,
+        atlas_cache: Option<&SpriteAtlasTextures>,
+        normal_cache: Option<&SpriteNormalMapBindings>,
+    ) -> bool {
+        self.atlas_ids
+            .iter()
+            .all(|&id| atlas_cache.is_some_and(|c| c.contains(id)))
+            && self
+                .normal_ids
+                .iter()
+                .all(|&id| normal_cache.is_some_and(|c| c.get(id).is_some()))
+    }
+}
+
+/// Residency cache for skeleton/skin sprite atlases, normal maps, and
+/// `TextureRef` overrides on [`SkeletonRenderer`] entities.
 ///
-/// Imported asset `TextureRef`s allocate an owned [`GpuTextureId`] in
-/// [`TextureStore`] via `acacia_render::texture_resolve::resolve_sampled`; this
-/// resource keeps them resident while referenced and destroys them when no
-/// active [`SkeletonRenderer`] uses them anymore. Runtime and render-target
-/// `TextureRef`s remain owned by their respective registries and are never
-/// destroyed here.
+/// Each loaded `Skeleton2D` default skin, `Skin2D`, and `CustomSkinData2D`
+/// revision is scanned once for pending atlas/normal uploads and not walked
+/// again while its referenced textures remain resident. Imported asset
+/// `TextureRef` overrides stay resident while referenced and release from
+/// [`TextureStore`] when no active [`SkeletonRenderer`] uses them anymore.
 #[derive(Debug, Default)]
 pub struct SkeletonTextureCache2D {
     asset_overrides: HashMap<AssetId, (Option<Handle<Texture>>, GpuTextureId)>,
     frame_resolved: HashMap<TextureRef, GpuTextureId>,
+    resident_skeletons: HashMap<(AssetId, usize), ResidentSkinTextures>,
+    resident_skins: HashMap<(AssetId, usize), ResidentSkinTextures>,
+    resident_custom_skins: HashMap<(CustomSkinHandle2D, u64), ResidentSkinTextures>,
+    frame_checked_skeletons: HashSet<(AssetId, usize)>,
+    frame_checked_skins: HashSet<(AssetId, usize)>,
+    frame_checked_custom_skins: HashSet<(CustomSkinHandle2D, u64)>,
+    last_frame_attachment_scans: usize,
+    total_attachment_scans: u64,
 }
 
 impl Resource for SkeletonTextureCache2D {}
@@ -179,6 +212,22 @@ impl SkeletonTextureCache2D {
 
     pub fn get(&self, texture_ref: TextureRef) -> Option<GpuTextureId> {
         self.frame_resolved.get(&texture_ref).copied()
+    }
+
+    pub const fn last_frame_attachment_scans(&self) -> usize {
+        self.last_frame_attachment_scans
+    }
+
+    pub const fn total_attachment_scans(&self) -> u64 {
+        self.total_attachment_scans
+    }
+
+    pub fn resident_skeleton_count(&self) -> usize {
+        self.resident_skeletons.len()
+    }
+
+    pub fn resident_skin_count(&self) -> usize {
+        self.resident_skins.len()
     }
 }
 
@@ -194,12 +243,20 @@ pub struct SkeletonGpuDraw2D {
     pub base_vertex: i32,
 }
 
-/// Per-frame GPU buffers and resolved bind groups for 2D skeletal draws.
+/// Persistent GPU vertex/index buffers and per-frame resolved bind groups for
+/// 2D skeletal draws. Buffers grow via [`acacia_gpu::grow_capacity_pow2`] and
+/// are updated in place via `write_buffer`.
 #[derive(Default)]
 pub struct SkeletonGpuFrame2D {
     pub vertex_buffer: Option<acacia_gpu::api::Buffer>,
+    vertex_capacity: usize,
     pub index_buffer: Option<acacia_gpu::api::Buffer>,
+    index_capacity: usize,
     pub draws: Vec<SkeletonGpuDraw2D>,
+    vertex_buffer_reallocations: u64,
+    index_buffer_reallocations: u64,
+    vertex_uploads: u64,
+    index_uploads: u64,
 }
 
 impl Resource for SkeletonGpuFrame2D {}
@@ -208,15 +265,43 @@ impl SkeletonGpuFrame2D {
     pub const fn new() -> Self {
         Self {
             vertex_buffer: None,
+            vertex_capacity: 0,
             index_buffer: None,
+            index_capacity: 0,
             draws: Vec::new(),
+            vertex_buffer_reallocations: 0,
+            index_buffer_reallocations: 0,
+            vertex_uploads: 0,
+            index_uploads: 0,
         }
     }
 
     pub fn clear(&mut self) {
-        self.vertex_buffer = None;
-        self.index_buffer = None;
         self.draws.clear();
+    }
+
+    pub const fn vertex_capacity(&self) -> usize {
+        self.vertex_capacity
+    }
+
+    pub const fn index_capacity(&self) -> usize {
+        self.index_capacity
+    }
+
+    pub const fn vertex_buffer_reallocations(&self) -> u64 {
+        self.vertex_buffer_reallocations
+    }
+
+    pub const fn index_buffer_reallocations(&self) -> u64 {
+        self.index_buffer_reallocations
+    }
+
+    pub const fn vertex_uploads(&self) -> u64 {
+        self.vertex_uploads
+    }
+
+    pub const fn index_uploads(&self) -> u64 {
+        self.index_uploads
     }
 }
 
@@ -281,9 +366,111 @@ fn canonical_handle<T: acacia_core::Asset + 'static>(server: Option<&AssetServer
     }
 }
 
-fn upload_skeleton_textures(world: &mut World) {
+struct SkinUploadScanContext<'a> {
+    server: Option<&'a AssetServer>,
+    atlas_cache: Option<&'a SpriteAtlasTextures>,
+    normal_cache: Option<&'a SpriteNormalMapBindings>,
+    pending_atlases: &'a mut Vec<(AssetId, Arc<Texture>)>,
+    pending_normals: &'a mut Vec<(AssetId, Arc<Texture>)>,
+}
+
+impl SkinUploadScanContext<'_> {
+    fn queue_sprite(
+        &mut self,
+        sprite_handle: &Handle<acacia_render2d::Sprite>,
+        resident: &mut ResidentSkinTextures,
+    ) -> bool {
+        if sprite_handle.id() == AssetId::NIL {
+            return true;
+        }
+        let Some(sprite) = canonical_handle(self.server, sprite_handle).get() else {
+            return false;
+        };
+        let mut all_loaded = true;
+        let atlas_id = sprite.atlas().id();
+        if atlas_id != AssetId::NIL {
+            if let Some(atlas) = canonical_handle(self.server, sprite.atlas()).get() {
+                if acacia_render2d::engine::atlas_gpu_texture(&atlas).is_none()
+                    && let Some(tex_handle) = acacia_render2d::engine::atlas_texture(&atlas)
+                    && tex_handle.id() != AssetId::NIL
+                {
+                    if !resident.atlas_ids.contains(&atlas_id) {
+                        resident.atlas_ids.push(atlas_id);
+                    }
+                    if !self.atlas_cache.is_some_and(|c| c.contains(atlas_id)) {
+                        if let Some(image) = canonical_handle(self.server, tex_handle).get() {
+                            if !self.pending_atlases.iter().any(|(id, _)| *id == atlas_id) {
+                                self.pending_atlases.push((atlas_id, image));
+                            }
+                        } else {
+                            all_loaded = false;
+                        }
+                    }
+                }
+            } else {
+                all_loaded = false;
+            }
+        }
+        if let Some(norm_handle) = acacia_render2d::engine::sprite_normal_map(&sprite)
+            && norm_handle.id() != AssetId::NIL
+        {
+            let norm_id = norm_handle.id();
+            if !resident.normal_ids.contains(&norm_id) {
+                resident.normal_ids.push(norm_id);
+            }
+            if !self.normal_cache.is_some_and(|c| c.get(norm_id).is_some()) {
+                if let Some(image) = canonical_handle(self.server, norm_handle).get() {
+                    if !self.pending_normals.iter().any(|(id, _)| *id == norm_id) {
+                        self.pending_normals.push((norm_id, image));
+                    }
+                } else {
+                    all_loaded = false;
+                }
+            }
+        }
+        all_loaded
+    }
+
+    fn scan_entries(&mut self, entries: &[ResolvedSkinEntry2D]) -> Option<ResidentSkinTextures> {
+        let mut resident = ResidentSkinTextures::default();
+        let mut all_loaded = true;
+        for entry in entries {
+            match &entry.attachment {
+                ResolvedAttachment2D::Region {
+                    sprite,
+                    sequence_frames,
+                    ..
+                }
+                | ResolvedAttachment2D::Mesh {
+                    sprite,
+                    sequence_frames,
+                    ..
+                } => {
+                    all_loaded &= self.queue_sprite(sprite, &mut resident);
+                    for frame in sequence_frames {
+                        all_loaded &= self.queue_sprite(frame, &mut resident);
+                    }
+                }
+                _ => {}
+            }
+        }
+        all_loaded.then_some(resident)
+    }
+}
+
+pub(crate) fn upload_skeleton_textures(world: &mut World) {
+    let mut tex_cache = world.remove_resource::<SkeletonTextureCache2D>().unwrap_or_default();
+    tex_cache.frame_resolved.clear();
+    tex_cache.frame_checked_skeletons.clear();
+    tex_cache.frame_checked_skins.clear();
+    tex_cache.frame_checked_custom_skins.clear();
+    tex_cache.last_frame_attachment_scans = 0;
+
     let mut pending_atlases: Vec<(AssetId, Arc<Texture>)> = Vec::new();
     let mut pending_normals: Vec<(AssetId, Arc<Texture>)> = Vec::new();
+    let mut candidate_skeletons: Vec<((AssetId, usize), ResidentSkinTextures)> = Vec::new();
+    let mut candidate_skins: Vec<((AssetId, usize), ResidentSkinTextures)> = Vec::new();
+    let mut candidate_custom_skins: Vec<((CustomSkinHandle2D, u64), ResidentSkinTextures)> = Vec::new();
     let mut active_overrides: Vec<TextureRef> = Vec::new();
     let mut active_asset_override_ids: HashSet<AssetId> = HashSet::new();
 
@@ -292,6 +479,22 @@ fn upload_skeleton_textures(world: &mut World) {
         let custom_skins = world.get_resource::<CustomSkinTable2D>();
         let atlas_cache = world.get_resource::<SpriteAtlasTextures>();
         let normal_cache = world.get_resource::<SpriteNormalMapBindings>();
+
+        if let Some(table) = custom_skins.as_deref() {
+            tex_cache
+                .resident_custom_skins
+                .retain(|&(handle, rev), _| table.get(handle).is_some_and(|c| c.revision() == rev));
+        } else {
+            tex_cache.resident_custom_skins.clear();
+        }
+
+        let mut scan_ctx = SkinUploadScanContext {
+            server: server.as_deref(),
+            atlas_cache: atlas_cache.as_deref(),
+            normal_cache: normal_cache.as_deref(),
+            pending_atlases: &mut pending_atlases,
+            pending_normals: &mut pending_normals,
+        };
 
         world.query_each::<(&Animator2D, &SkeletonRenderer), Active, ()>(|(animator, renderer)| {
             if !renderer.is_visible() {
@@ -306,87 +509,68 @@ fn upload_skeleton_textures(world: &mut World) {
                 }
                 return;
             }
-            let skel_handle = canonical_handle(server.as_deref(), animator.skeleton());
-            let Some(skeleton) = skel_handle.get() else {
+
+            let skel_id = animator.skeleton().id();
+            if skel_id == AssetId::NIL {
+                return;
+            }
+            let Some(skeleton) = canonical_handle(scan_ctx.server, animator.skeleton()).get() else {
                 return;
             };
-            let skin_arc = if animator.skin().id() != AssetId::NIL {
-                canonical_handle(server.as_deref(), animator.skin()).get()
-            } else {
-                None
-            };
-            let custom_skin = custom_skins
-                .as_deref()
-                .and_then(|table| table.get(animator.custom_skin()));
-
-            let mut queue_sprite = |sprite_handle: &Handle<acacia_render2d::Sprite>| {
-                if sprite_handle.id() == AssetId::NIL {
-                    return;
-                }
-                let Some(sprite) = canonical_handle(server.as_deref(), sprite_handle).get() else {
-                    return;
-                };
-                let atlas_id = sprite.atlas().id();
-                if atlas_id != AssetId::NIL
-                    && !atlas_cache.as_deref().is_some_and(|c| c.contains(atlas_id))
-                    && !pending_atlases.iter().any(|(id, _)| *id == atlas_id)
-                    && let Some(atlas) = canonical_handle(server.as_deref(), sprite.atlas()).get()
-                    && acacia_render2d::engine::atlas_gpu_texture(&atlas).is_none()
-                    && let Some(tex_handle) = acacia_render2d::engine::atlas_texture(&atlas)
-                    && tex_handle.id() != AssetId::NIL
-                    && let Some(image) = canonical_handle(server.as_deref(), tex_handle).get()
-                {
-                    pending_atlases.push((atlas_id, image));
-                }
-                if let Some(norm_handle) = acacia_render2d::engine::sprite_normal_map(&sprite)
-                    && norm_handle.id() != AssetId::NIL
-                    && !normal_cache
-                        .as_deref()
-                        .is_some_and(|c| c.get(norm_handle.id()).is_some())
-                    && !pending_normals.iter().any(|(id, _)| *id == norm_handle.id())
-                    && let Some(image) = canonical_handle(server.as_deref(), norm_handle).get()
-                {
-                    pending_normals.push((norm_handle.id(), image));
-                }
-            };
-
-            let mut scan_attachment = |att: &ResolvedAttachment2D| match att {
-                ResolvedAttachment2D::Region {
-                    sprite,
-                    sequence_frames,
-                    ..
-                }
-                | ResolvedAttachment2D::Mesh {
-                    sprite,
-                    sequence_frames,
-                    ..
-                } => {
-                    queue_sprite(sprite);
-                    for frame in sequence_frames {
-                        queue_sprite(frame);
+            let skel_key = (skel_id, Arc::as_ptr(&skeleton) as usize);
+            if tex_cache.frame_checked_skeletons.insert(skel_key) {
+                let already_resident = tex_cache
+                    .resident_skeletons
+                    .get(&skel_key)
+                    .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
+                if !already_resident {
+                    let entries = skeleton.default_skin().entries();
+                    tex_cache.last_frame_attachment_scans += entries.len();
+                    tex_cache.total_attachment_scans += entries.len() as u64;
+                    if let Some(res) = scan_ctx.scan_entries(entries) {
+                        candidate_skeletons.push((skel_key, res));
                     }
                 }
-                _ => {}
-            };
-
-            for entry in skeleton.default_skin().entries() {
-                scan_attachment(&entry.attachment);
             }
-            if let Some(skin) = skin_arc.as_deref() {
-                for entry in skin.entries() {
-                    scan_attachment(&entry.attachment);
+
+            let skin_id = animator.skin().id();
+            if skin_id != AssetId::NIL
+                && let Some(skin) = canonical_handle(scan_ctx.server, animator.skin()).get()
+            {
+                let skin_key = (skin_id, Arc::as_ptr(&skin) as usize);
+                if tex_cache.frame_checked_skins.insert(skin_key) {
+                    let already_resident = tex_cache
+                        .resident_skins
+                        .get(&skin_key)
+                        .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
+                    if !already_resident {
+                        let entries = skin.entries();
+                        tex_cache.last_frame_attachment_scans += entries.len();
+                        tex_cache.total_attachment_scans += entries.len() as u64;
+                        if let Some(res) = scan_ctx.scan_entries(entries) {
+                            candidate_skins.push((skin_key, res));
+                        }
+                    }
                 }
             }
-            if let Some(custom) = custom_skin {
-                for slot_idx in 0..(skeleton.slots().len() as u16) {
-                    if let Some(att_name) = animator
-                        .pose()
-                        .slot(slot_idx)
-                        .and_then(|s| s.attachment.as_deref())
-                        .or_else(|| skeleton.slots()[usize::from(slot_idx)].attachment.as_deref())
-                        && let Some(att) = custom.attachment(slot_idx, att_name)
-                    {
-                        scan_attachment(att);
+
+            let custom_handle = animator.custom_skin();
+            if custom_handle.is_valid()
+                && let Some(custom) = custom_skins.as_deref().and_then(|table| table.get(custom_handle))
+            {
+                let custom_key = (custom_handle, custom.revision());
+                if tex_cache.frame_checked_custom_skins.insert(custom_key) {
+                    let already_resident = tex_cache
+                        .resident_custom_skins
+                        .get(&custom_key)
+                        .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
+                    if !already_resident {
+                        let entries = custom.entries();
+                        tex_cache.last_frame_attachment_scans += entries.len();
+                        tex_cache.total_attachment_scans += entries.len() as u64;
+                        if let Some(res) = scan_ctx.scan_entries(entries) {
+                            candidate_custom_skins.push((custom_key, res));
+                        }
                     }
                 }
             }
@@ -426,10 +610,46 @@ fn upload_skeleton_textures(world: &mut World) {
         world.insert_resource(normal_cache);
     }
 
-    let mut override_cache = world.remove_resource::<SkeletonTextureCache2D>().unwrap_or_default();
-    override_cache.frame_resolved.clear();
+    {
+        let atlas_cache = world.get_resource::<SpriteAtlasTextures>();
+        let normal_cache = world.get_resource::<SpriteNormalMapBindings>();
+        for (key, res) in candidate_skeletons {
+            if res.is_still_resident(atlas_cache.as_deref(), normal_cache.as_deref()) {
+                tex_cache.resident_skeletons.insert(key, res);
+            }
+        }
+        for (key, res) in candidate_skins {
+            if res.is_still_resident(atlas_cache.as_deref(), normal_cache.as_deref()) {
+                tex_cache.resident_skins.insert(key, res);
+            }
+        }
+        for (key, res) in candidate_custom_skins {
+            if res.is_still_resident(atlas_cache.as_deref(), normal_cache.as_deref()) {
+                tex_cache.resident_custom_skins.insert(key, res);
+            }
+        }
+    }
 
-    let stale_asset_ids: Vec<AssetId> = override_cache
+    if tex_cache.resident_skeletons.len() > MAX_CACHED_RESIDENT_SKINS {
+        let seen = &tex_cache.frame_checked_skeletons;
+        tex_cache.resident_skeletons.retain(|k, _| seen.contains(k));
+    }
+    if tex_cache.resident_skins.len() > MAX_CACHED_RESIDENT_SKINS {
+        let seen = &tex_cache.frame_checked_skins;
+        tex_cache.resident_skins.retain(|k, _| seen.contains(k));
+    }
+
+    resolve_texture_overrides(world, &mut tex_cache, active_overrides, &active_asset_override_ids);
+    world.insert_resource(tex_cache);
+}
+
+fn resolve_texture_overrides(
+    world: &mut World,
+    tex_cache: &mut SkeletonTextureCache2D,
+    active_overrides: Vec<TextureRef>,
+    active_asset_override_ids: &HashSet<AssetId>,
+) {
+    let stale_asset_ids: Vec<AssetId> = tex_cache
         .asset_overrides
         .keys()
         .copied()
@@ -439,7 +659,7 @@ fn upload_skeleton_textures(world: &mut World) {
         && let Some(mut textures) = world.get_resource_mut::<TextureStore>()
     {
         for id in stale_asset_ids {
-            if let Some((_, gpu_id)) = override_cache.asset_overrides.remove(&id) {
+            if let Some((_, gpu_id)) = tex_cache.asset_overrides.remove(&id) {
                 let _ = textures.destroy(gpu_id);
             }
         }
@@ -449,31 +669,93 @@ fn upload_skeleton_textures(world: &mut World) {
         match texture_ref_parts(tex_ref) {
             TextureRefParts::Nil => {}
             TextureRefParts::Asset(id) => {
-                if let Some(&(_, gpu_id)) = override_cache.asset_overrides.get(&id) {
-                    override_cache.frame_resolved.insert(tex_ref, gpu_id);
+                if let Some(&(_, gpu_id)) = tex_cache.asset_overrides.get(&id) {
+                    tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                     continue;
                 }
                 if let Ok(gpu_id) = acacia_render::resolve_sampled(world, tex_ref, TextureColorSpace::Srgb) {
                     let keep_handle = world
                         .get_resource::<AssetServer>()
                         .and_then(|srv| acacia_render::texture_asset_handle(&srv, id).ok());
-                    override_cache.asset_overrides.insert(id, (keep_handle, gpu_id));
-                    override_cache.frame_resolved.insert(tex_ref, gpu_id);
+                    tex_cache.asset_overrides.insert(id, (keep_handle, gpu_id));
+                    tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                 }
             }
             TextureRefParts::RenderAsset(_) | TextureRefParts::Runtime(_) | TextureRefParts::Render(_) => {
                 if let Ok(gpu_id) = acacia_render::resolve_sampled(world, tex_ref, TextureColorSpace::Srgb) {
-                    override_cache.frame_resolved.insert(tex_ref, gpu_id);
+                    tex_cache.frame_resolved.insert(tex_ref, gpu_id);
                 }
             }
         }
     }
-
-    world.insert_resource(override_cache);
 }
 
-/// Uploads [`SkeletonPreparedFrame2D`] geometry to GPU vertex/index buffers and
-/// resolves bind groups into [`SkeletonGpuFrame2D`].
+fn ensure_and_upload_skeleton_buffers(
+    gpu: &GpuDevice,
+    gpu_frame: &mut SkeletonGpuFrame2D,
+    vertices: &[SkeletonVertex2D],
+    indices: &[u16],
+) -> bool {
+    let required_verts = vertices.len();
+    if gpu_frame.vertex_buffer.is_none() || gpu_frame.vertex_capacity < required_verts {
+        let new_cap = acacia_gpu::grow_capacity_pow2(gpu_frame.vertex_capacity, required_verts, 64);
+        let byte_size = (new_cap * std::mem::size_of::<SkeletonVertex2D>()) as u64;
+        let Ok(vb) = gpu.create_buffer(&BufferDescriptor::labeled(
+            "acacia.animation2d.skeleton_vb",
+            byte_size,
+            BufferUsages::VERTEX | BufferUsages::COPY_DST,
+        )) else {
+            return false;
+        };
+        gpu_frame.vertex_buffer = Some(vb);
+        gpu_frame.vertex_capacity = new_cap;
+        gpu_frame.vertex_buffer_reallocations += 1;
+    }
+    let Some(vb) = gpu_frame.vertex_buffer.as_ref() else {
+        return false;
+    };
+    if gpu.write_buffer(vb, 0, cast_slice(vertices)).is_err() {
+        return false;
+    }
+    gpu_frame.vertex_uploads += 1;
+
+    // Keep index capacity and write sizes 4-byte aligned (`COPY_BUFFER_ALIGNMENT`).
+    let aligned_indices = (indices.len() + 1) & !1;
+    if gpu_frame.index_buffer.is_none() || gpu_frame.index_capacity < aligned_indices {
+        let raw_cap = acacia_gpu::grow_capacity_pow2(gpu_frame.index_capacity, aligned_indices, 128);
+        let new_cap = (raw_cap + 1) & !1;
+        let byte_size = (new_cap * std::mem::size_of::<u16>()) as u64;
+        let Ok(ib) = gpu.create_buffer(&BufferDescriptor::labeled(
+            "acacia.animation2d.skeleton_ib",
+            byte_size,
+            BufferUsages::INDEX | BufferUsages::COPY_DST,
+        )) else {
+            return false;
+        };
+        gpu_frame.index_buffer = Some(ib);
+        gpu_frame.index_capacity = new_cap;
+        gpu_frame.index_buffer_reallocations += 1;
+    }
+    let Some(ib) = gpu_frame.index_buffer.as_ref() else {
+        return false;
+    };
+    let even_len = indices.len() & !1;
+    if even_len > 0 && gpu.write_buffer(ib, 0, cast_slice(&indices[..even_len])).is_err() {
+        return false;
+    }
+    if even_len < indices.len() {
+        let tail = [indices[even_len], 0u16];
+        let offset = (even_len * std::mem::size_of::<u16>()) as u64;
+        if gpu.write_buffer(ib, offset, cast_slice(&tail)).is_err() {
+            return false;
+        }
+    }
+    gpu_frame.index_uploads += 1;
+    true
+}
+
+/// Uploads [`SkeletonPreparedFrame2D`] geometry into persistent GPU vertex/index
+/// buffers and resolves bind groups into [`SkeletonGpuFrame2D`].
 pub fn upload_skeleton_gpu_frame_system(world: &mut World) {
     let mut gpu_frame = world.remove_resource::<SkeletonGpuFrame2D>().unwrap_or_default();
     gpu_frame.clear();
@@ -495,37 +777,11 @@ pub fn upload_skeleton_gpu_frame_system(world: &mut World) {
         return;
     }
 
-    let Ok(vb) = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-        label: Some("acacia.animation2d.skeleton_vb"),
-        contents: cast_slice(&prepared.vertices),
-        usage: BufferUsages::VERTEX,
-    }) else {
+    if !ensure_and_upload_skeleton_buffers(&gpu, &mut gpu_frame, &prepared.vertices, &prepared.indices) {
         drop((gpu, textures, sprite_res, skel_res, prepared));
         world.insert_resource(gpu_frame);
         return;
-    };
-
-    // wgpu requires buffer sizes / writes to be multiples of 4 bytes (COPY_BUFFER_ALIGNMENT);
-    // pad an odd `u16` index slice by one trailing zero so `create_buffer_init` always aligns.
-    let index_bytes_padded;
-    let index_bytes: &[u8] = if prepared.indices.len().is_multiple_of(2) {
-        cast_slice(&prepared.indices)
-    } else {
-        let mut padded = Vec::with_capacity(prepared.indices.len() + 1);
-        padded.extend_from_slice(&prepared.indices);
-        padded.push(0);
-        index_bytes_padded = padded;
-        cast_slice(&index_bytes_padded)
-    };
-    let Ok(ib) = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-        label: Some("acacia.animation2d.skeleton_ib"),
-        contents: index_bytes,
-        usage: BufferUsages::INDEX,
-    }) else {
-        drop((gpu, textures, sprite_res, skel_res, prepared));
-        world.insert_resource(gpu_frame);
-        return;
-    };
+    }
 
     let Ok(default_normal_view) = textures.view(skel_res.default_normal_texture) else {
         drop((gpu, textures, sprite_res, skel_res, prepared));
@@ -533,27 +789,56 @@ pub fn upload_skeleton_gpu_frame_system(world: &mut World) {
         return;
     };
 
+    struct CachedDrawBindings {
+        color_tex: GpuTextureId,
+        norm_tex: GpuTextureId,
+        filter: FilterMode,
+        atlas_bg: acacia_gpu::api::BindGroup,
+        normal_bg: acacia_gpu::api::BindGroup,
+    }
+    let mut last_binding: Option<CachedDrawBindings> = None;
+
     for draw in &prepared.draws {
         let Some(color_tex) = draw.texture.color_gpu_texture() else {
             continue;
         };
-        let Ok(color_view) = textures.view(color_tex) else {
-            continue;
-        };
         let filter = draw.texture.filter_mode();
-        let Ok(atlas_bg) = sprite_res.atlas_bind_group(&gpu, color_tex, filter, color_view) else {
-            continue;
+        let requested_norm = draw.texture.normal_gpu_texture();
+        let norm_key = requested_norm.unwrap_or(skel_res.default_normal_texture);
+
+        let (atlas_bg, normal_bg) = if let Some(ref cached) = last_binding
+            && cached.color_tex == color_tex
+            && cached.norm_tex == norm_key
+            && cached.filter == filter
+        {
+            (cached.atlas_bg.clone(), cached.normal_bg.clone())
+        } else {
+            let Ok(color_view) = textures.view(color_tex) else {
+                continue;
+            };
+            let Ok(a_bg) = sprite_res.atlas_bind_group(&gpu, color_tex, filter, color_view) else {
+                continue;
+            };
+            let (actual_norm_tex, norm_view) = match requested_norm {
+                Some(nt) => match textures.view(nt) {
+                    Ok(view) => (nt, view),
+                    Err(_) => (skel_res.default_normal_texture, default_normal_view),
+                },
+                None => (skel_res.default_normal_texture, default_normal_view),
+            };
+            let Ok(n_bg) = skel_res.normal_bind_group(&gpu, actual_norm_tex, filter, norm_view) else {
+                continue;
+            };
+            last_binding = Some(CachedDrawBindings {
+                color_tex,
+                norm_tex: actual_norm_tex,
+                filter,
+                atlas_bg: a_bg.clone(),
+                normal_bg: n_bg.clone(),
+            });
+            (a_bg, n_bg)
         };
-        let (norm_tex, norm_view) = match draw.texture.normal_gpu_texture() {
-            Some(nt) => match textures.view(nt) {
-                Ok(view) => (nt, view),
-                Err(_) => (skel_res.default_normal_texture, default_normal_view),
-            },
-            None => (skel_res.default_normal_texture, default_normal_view),
-        };
-        let Ok(normal_bg) = skel_res.normal_bind_group(&gpu, norm_tex, filter, norm_view) else {
-            continue;
-        };
+
         gpu_frame.draws.push(SkeletonGpuDraw2D {
             sort_key: draw.sort_key,
             blend_mode: draw.blend_mode,
@@ -566,14 +851,6 @@ pub fn upload_skeleton_gpu_frame_system(world: &mut World) {
         });
     }
 
-    if !gpu_frame.draws.is_empty() {
-        gpu_frame.vertex_buffer = Some(vb);
-        gpu_frame.index_buffer = Some(ib);
-    }
-
     drop((gpu, textures, sprite_res, skel_res, prepared));
     world.insert_resource(gpu_frame);
 }
-
-#[allow(dead_code)]
-fn _assert_target_send_sync(_: RenderPassTarget2D, _: SkeletonTextureBinding2D) {}
