@@ -65,14 +65,14 @@ fn a_click_on_undo_takes_back_the_unsaved_edit() {
         editor.call("windowSnapshot", Value::Null)["open"][WINDOW]["document"],
         "package://acacia-audio/document/source.html"
     );
-    let click = acacia_editor_rs::ui::UIEventId::Click.at(acacia_editor_rs::ui::UIEventPhase::End);
+    let click = acacia_ui_api::UIEventId::Click.at(acacia_ui_api::UIEventPhase::End);
 
     // A press that ends is not a click: the pointer may have left the button.
     editor.act(
         WINDOW,
         &[
             (
-                acacia_editor_rs::ui::UIEventId::Press.at(acacia_editor_rs::ui::UIEventPhase::End),
+                acacia_ui_api::UIEventId::Press.at(acacia_ui_api::UIEventPhase::End),
                 UNDO,
             ),
             (click, PROBE),
@@ -114,8 +114,8 @@ mod deck_edges {
     use super::*;
     use crate::catalog::EVENT_DATA_TYPE;
     use crate::tests::{Action, Assets, Editor};
-    use acacia_editor_rs::ui::UIEvent;
     use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window, json};
+    use acacia_ui_api::UIEvent;
 
     const EDGE_WINDOW: &str = "tests.audio-session-editor.deck-edge";
     const HUB_BTN: &str = "tests-hub-btn";

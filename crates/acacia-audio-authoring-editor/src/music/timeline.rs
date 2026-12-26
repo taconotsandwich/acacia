@@ -5,7 +5,7 @@
 use acacia_audio::{AudioEvent, Instrument, TimeStretchQuality};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::CurveEdit;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use crate::curve::CurveOutcome;
 use crate::event::instrument_kind;

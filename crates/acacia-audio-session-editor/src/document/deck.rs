@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::{UICollectionField, UICollectionRecord, UIEvent, UIPropertyId, UIValue};
+use acacia_ui_api::{UICollectionField, UICollectionRecord, UIEvent, UIPropertyId, UIValue};
 
 use acacia_editor_rs::{
     Document, EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows, WindowHandle,

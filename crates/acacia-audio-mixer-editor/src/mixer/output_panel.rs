@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use acacia_audio::AudioDeviceInfo;
-use acacia_editor_rs::ui::UIEvent;
 use acacia_editor_rs::{EditorGui, EditorWindow};
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, PanelError, PanelHost, form_action};

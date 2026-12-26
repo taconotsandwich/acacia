@@ -44,7 +44,7 @@ pub struct ClipAuditionWindow {
     assets_changed: Rc<Cell<bool>>,
     subscription: Option<u64>,
     /// The document instance `shown` was written to.
-    instance: Option<acacia_editor_rs::ui::UIDocumentInstanceId>,
+    instance: Option<acacia_ui_api::UIDocumentInstanceId>,
     shown: Shown,
     seek_at: String,
     from: String,

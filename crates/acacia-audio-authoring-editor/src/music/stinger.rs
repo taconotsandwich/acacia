@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use acacia_audio::{AudioEvent, Instrument};
 use acacia_audio_event_model::{Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use crate::event::{instrument_kind, referenced_asset};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;

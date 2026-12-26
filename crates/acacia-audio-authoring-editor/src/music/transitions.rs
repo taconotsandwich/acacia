@@ -3,7 +3,7 @@
 //! runtime reads.
 
 use acacia_audio::AudioEvent;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;

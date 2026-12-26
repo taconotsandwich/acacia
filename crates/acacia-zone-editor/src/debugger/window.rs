@@ -4,10 +4,10 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use acacia_editor_protocol::routes::api::{EDITOR_SESSION_PLAY_INSPECT, EDITOR_SESSION_PLAY_SESSION};
-use acacia_editor_rs::ui::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
 };
+use acacia_ui_api::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_zone::ZoneLayerMask;
 use serde_json::json;
 

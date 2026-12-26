@@ -2,7 +2,7 @@
 //! or with the project's events.
 
 use acacia_audio::ConcurrencySettings;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::project_events;

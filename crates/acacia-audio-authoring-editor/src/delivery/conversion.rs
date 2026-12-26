@@ -4,7 +4,7 @@
 use acacia_audio::{
     AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget, CONVERSION_TARGETS,
 };
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};

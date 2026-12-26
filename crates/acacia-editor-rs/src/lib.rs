@@ -22,7 +22,6 @@ pub use acacia_core::Aabb3D;
 pub use acacia_script_rs_derive::{component_editor, custom_field_drawer, field_drawer};
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{overlay, settings_page};
-pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
     ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError, InspectorTarget,
@@ -41,7 +40,6 @@ pub use acacia_script_manifest::editor::EditorWindowOpens;
 pub use acacia_script_rs::script::serializable;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::editor_window;
-pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError,

@@ -163,8 +163,8 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use std::rc::Rc;
 
     use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-    use acacia_editor_rs::ui::UICommandError;
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
+    use acacia_ui_api::UICommandError;
 
     fn execute(
         operation: PresentationOperation,

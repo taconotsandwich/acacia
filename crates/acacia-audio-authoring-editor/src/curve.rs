@@ -4,11 +4,11 @@
 
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::{UIEvent, UIPointerButton};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
     Document,
 };
+use acacia_ui_api::{UIEvent, UIPointerButton};
 
 /// How far a built-in without an upper bound shows until a point lies further.
 const OPEN_RANGE: f64 = 100.0;

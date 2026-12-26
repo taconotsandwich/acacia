@@ -1,7 +1,7 @@
 //! The chain an event gives its voices, beside what the game has registered.
 
 use acacia_audio::AudioProcessorsInspection;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;

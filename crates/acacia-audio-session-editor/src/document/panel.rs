@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_editor_rs::ui::{UIEvent, UIPropertyId, UIValue};
 use acacia_editor_rs::{CurveEditorError, CurvePresentError, Document, EditorContextError, EditorDomError};
+use acacia_ui_api::{UIEvent, UIPropertyId, UIValue};
 
 use super::DocumentError;
 use super::check::Diagnostic;

@@ -5,7 +5,7 @@ use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::str::FromStr;
 
 use acacia_audio::{MidiInstrument, MidiRegion};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use super::{
     document::MIDI_SAMPLER_DATA_TYPE, document::channels_text, document::loop_text, document::new_instrument,

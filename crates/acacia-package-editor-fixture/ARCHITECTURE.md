@@ -74,9 +74,9 @@ Package: `acacia-editor`. Zone: dev.
 
 ## Dependencies
 
-- `acacia-editor-rs`, `acacia-script-rs` (`plugin`), `acacia-curve`
-  (the curve window samples curves the way the animation runtime does);
-  build: `acacia-editor-build`.
+- `acacia-editor-rs`, `acacia-script-rs` (`plugin`), `acacia-ui-api`,
+  `acacia-curve` (the curve window samples curves the way the animation
+  runtime does); build: `acacia-editor-build`.
 - Dev-dependency of `acacia-editor-host` and `acacia-editor-app`.
 
 ## Testing

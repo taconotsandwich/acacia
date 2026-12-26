@@ -3,8 +3,8 @@
 
 use acacia_audio::{AudioEvent, Automation, AutomationTarget, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::UIEvent;
 use acacia_editor_rs::{CurveEdit, CurveEditKind};
+use acacia_ui_api::UIEvent;
 
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;

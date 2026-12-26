@@ -101,11 +101,12 @@ Package: `acacia-audio`. Zone: tooling.
 - `acacia-audio-session-editor` for the document deck, panels, checks
   and host lookups; `acacia-audio` for the runtime documents and room
   graphs; `acacia-zone` and `acacia-zone-editor` for zone shapes and
-  their gizmos; `acacia-editor-rs`, `acacia-editor-protocol` and
-  `acacia-script-rs` for the window, tool and routes; `acacia-core`,
-  `glam`, `serde`, `serde_json`, `thiserror`. `acacia-editor-build` builds
-  the assets. With `world-view`, `acacia-editor-host`, `acacia-editor-theme`,
-  `acacia-app`, `acacia-ecs` and `acacia-node` for the guide and stage.
+  their gizmos; `acacia-editor-rs`, `acacia-editor-protocol`,
+  `acacia-script-rs`, `acacia-ui-api` and `acacia-value` for the window,
+  tool and routes; `acacia-core`, `glam`, `serde`, `serde_json`,
+  `thiserror`. `acacia-editor-build` builds the assets. With `world-view`,
+  `acacia-editor-host`, `acacia-editor-theme`, `acacia-app`, `acacia-ecs`
+  and `acacia-node` for the guide and stage.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or `acacia-audio-workspace-editor` (a cycle).

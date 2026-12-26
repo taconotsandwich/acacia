@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api::EDITOR_SESSION_PLAY_SESSION;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::ui::{UIBindingId, UICollectionId, UICommandError, UIValue};
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
+use acacia_ui_api::{UIBindingId, UICollectionId, UICommandError, UIValue};
 
 use super::UILiveDebuggerWindow;
 

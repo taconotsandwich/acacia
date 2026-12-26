@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use acacia_audio::{AudioLanguageVariant, AudioLanguageVariants};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 use serde::Deserialize;
 
 use super::DeliveryTemplateError;

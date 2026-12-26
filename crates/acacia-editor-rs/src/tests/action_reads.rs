@@ -1,13 +1,13 @@
 //! How windows, settings pages, and inspectors receive forwarded UI events.
 
 use crate::native::{HostRequest, PresentationOperation, PresentationUIEvent};
-use crate::ui::{
-    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIDispatchPhase, UIEvent,
-    UIEventId, UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
-};
 use crate::{
     ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
     editor_window, json,
+};
+use acacia_ui_api::{
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIDispatchPhase, UIEvent,
+    UIEventId, UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use std::{cell::RefCell, rc::Rc};
 

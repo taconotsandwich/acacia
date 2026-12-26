@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_rs::ui::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_ui_api::{UICollectionField, UICollectionKey, UICollectionRecord};
 
 use super::document::ZoneProfileDocument;
 use super::schema::ZoneSchemaCatalog;

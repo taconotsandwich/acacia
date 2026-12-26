@@ -5,12 +5,12 @@
 
 use crate::gui::{entity_to_wire, wire_to_entity};
 use crate::native::{EditorDomOp, HostRequest, PresentationOperation};
-use crate::ui::{
+use crate::{Document, EditorDomError, EditorGui, EditorPluginSession, EditorWindow, editor_window, json};
+use acacia_core::Entity;
+use acacia_ui_api::{
     UIBindingId, UIBindingWrite, UICollectionChange, UICollectionField, UICollectionId, UICollectionKey,
     UICollectionRecord, UICommandError, UIDocumentInstanceId, UIStateId, UIValue,
 };
-use crate::{Document, EditorDomError, EditorGui, EditorPluginSession, EditorWindow, editor_window, json};
-use acacia_core::Entity;
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {

@@ -1,6 +1,6 @@
 //! What the console page reads off the actions a fader sends.
 
-use acacia_editor_rs::ui::{
+use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIDispatchPhase, UIEvent, UIEventId, UIEventPhase, UIValue,
 };
 
@@ -9,7 +9,7 @@ use super::action_number;
 /// One change event carrying `payload`.
 fn change_event(payload: UIActionPayloadData) -> UIEvent {
     let entity = UIEvent::new("", false, false).target();
-    acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+    acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
         canvas: entity,
         frame: 1,
         sequence: 1,

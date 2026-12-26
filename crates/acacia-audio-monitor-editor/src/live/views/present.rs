@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::ui::UIDocumentInstanceId;
 use acacia_editor_rs::{EditorDomError, EditorGui};
+use acacia_ui_api::UIDocumentInstanceId;
 
 /// Failure when writing live view bindings to an editor window's document.
 #[derive(Debug, thiserror::Error)]

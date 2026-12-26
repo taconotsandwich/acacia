@@ -12,8 +12,8 @@ fn setting_a_clip_with_no_editor_says_why_it_did_nothing() {
 
 #[test]
 fn show_updates_status_elements_and_propagates_refusal() {
-    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
     use acacia_editor_rs::{Value, json};
+    use acacia_ui_api::{UIEventId, UIEventPhase};
 
     use crate::editor::Editor;
 

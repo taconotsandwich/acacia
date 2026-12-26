@@ -4,7 +4,7 @@
 use std::str::FromStr;
 
 use acacia_audio::AudioReflectSettings;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text, parse_valid};

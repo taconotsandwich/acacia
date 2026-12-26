@@ -3,9 +3,9 @@
 
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::{
-    EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
-    ui::{UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIEvent, UIPropertyId, UIValue},
+use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_ui_api::{
+    UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIEvent, UIPropertyId, UIValue,
 };
 
 use super::model::UILiveDebuggerModel;

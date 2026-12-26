@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_editor_rs::{PropertyValue, value::Value};
+use acacia_editor_rs::PropertyValue;
+use acacia_value::Value;
 use glam::{Vec2, Vec3};
 
 use super::handle::FieldValue;

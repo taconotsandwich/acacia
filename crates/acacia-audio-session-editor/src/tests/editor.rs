@@ -12,13 +12,13 @@ use std::rc::Rc;
 
 use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::ui::{
+use acacia_editor_rs::{
+    EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json, menu_item,
+};
+use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase, UIEvent, UIEventId,
     UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
     UIPropertyId, UIValue,
-};
-use acacia_editor_rs::{
-    EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json, menu_item,
 };
 
 /// The plugin the declarations of the including crate's tests belong to.
@@ -425,7 +425,7 @@ fn drain_events(actions: &[QueuedAction]) -> Vec<PresentationUIEvent> {
 
 fn wire_event(sequence: u64, key: UIEventKey, id: &str, payload: &UIActionPayloadData) -> PresentationUIEvent {
     let entity = UIEvent::new("", false, false).target();
-    let event = acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+    let event = acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
         canvas: entity,
         frame: 1,
         sequence,
@@ -441,7 +441,7 @@ fn wire_event(sequence: u64, key: UIEventKey, id: &str, payload: &UIActionPayloa
         payload,
     })
     .unwrap();
-    let wire = acacia_editor_rs::ui::event_codec::encode_ui_event(&event).unwrap();
+    let wire = acacia_ui_api::event_codec::encode_ui_event(&event).unwrap();
     PresentationUIEvent {
         frame: 1,
         sequence,

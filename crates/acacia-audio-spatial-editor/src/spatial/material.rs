@@ -1,7 +1,7 @@
 //! The surface material document's panel: its values, the node that takes it,
 //! and the materials the open world names that no asset answers.
 
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_session_editor::audio_panel;

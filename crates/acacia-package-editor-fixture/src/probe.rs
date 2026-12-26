@@ -2,9 +2,9 @@
 //! window its C# twin `probe_window.cs` declares, running the same writes
 //! on the project's `Probe.html` in answer to the same clicks.
 
-use acacia_editor_rs::{
-    Document, EditorDomError, EditorGui, EditorWindow, Element, editor_window,
-    ui::{UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UICommandError},
+use acacia_editor_rs::{Document, EditorDomError, EditorGui, EditorWindow, Element, editor_window};
+use acacia_ui_api::{
+    UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UICommandError,
 };
 
 const ROWS: &str = "rows";
