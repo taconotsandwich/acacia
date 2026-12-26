@@ -34,6 +34,7 @@ pub struct FfiUICanvas {
     pub world_size_y: f32,
     pub depth_test: u8,
     pub face_camera: u8,
+    pub integer_scale: u8,
 }
 
 /// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
@@ -262,6 +263,10 @@ pub(crate) fn validate_canvas_world_settings(ffi: &FfiUICanvas) -> Result<(), St
         || ffi.world_size_y <= 0.0
     {
         set_last_error("world_size must be finite and greater than zero");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if ffi.integer_scale > 1 {
+        set_last_error("integer_scale must be 0 or 1");
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())

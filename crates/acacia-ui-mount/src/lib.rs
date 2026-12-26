@@ -12,6 +12,7 @@ pub mod engine;
 pub mod extension;
 pub mod geometry_cache;
 pub mod inspection;
+mod integer_scale;
 mod media_preferences;
 pub mod motion;
 pub mod mounted;

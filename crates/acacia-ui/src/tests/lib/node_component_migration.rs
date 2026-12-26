@@ -59,6 +59,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
             ]),
         ),
         desc::field_descriptor!("MatchWidthOrHeight", "Match Width Or Height", FieldType::F32),
+        desc::field_descriptor!("IntegerScale", "Integer Scale", FieldType::Bool),
         desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", FieldType::F32),
         desc::field_descriptor!("WorldSize", "World Size", FieldType::Vec2),
         desc::field_descriptor!("DepthTest", "Depth Test", FieldType::Bool),
@@ -162,6 +163,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
         CanvasScreenMatchMode::MatchWidthOrHeight
     );
     assert_eq!(default_canvas.match_width_or_height(), 0.5);
+    assert!(!default_canvas.integer_scale());
     assert_eq!(default_canvas.pixels_per_unit(), 100.0);
     assert_eq!(default_canvas.world_size(), [1.0, 1.0]);
     assert!(default_canvas.depth_test());

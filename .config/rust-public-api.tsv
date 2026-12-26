@@ -8933,6 +8933,7 @@ acacia-ui	Acacia.Engine	method	UICanvas	depth_test	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	document_id	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	effective_clock	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	integer_scale	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	match_width_or_height	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	mode	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	pixels_per_unit	self	script
@@ -8943,6 +8944,7 @@ acacia-ui	Acacia.Engine	method	UICanvas	set_clock	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_depth_test	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_document_id	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_integer_scale	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_match_width_or_height	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_mode	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	set_pixels_per_unit	self	script
@@ -8963,6 +8965,7 @@ acacia-ui	Acacia.Engine	method	UICanvas	with_clock	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_depth_test	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_document_id	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_integer_scale	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_match_width_or_height	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_mode	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	with_pixels_per_unit	self	script
@@ -9737,6 +9740,7 @@ acacia-ui-mount	Acacia.Engine	method	UICanvas	depth_test	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	document_id	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	effective_clock	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	integer_scale	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	match_width_or_height	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	mode	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	pixels_per_unit	self	script
@@ -9747,6 +9751,7 @@ acacia-ui-mount	Acacia.Engine	method	UICanvas	set_clock	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_depth_test	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_document_id	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_integer_scale	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_match_width_or_height	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_mode	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	set_pixels_per_unit	self	script
@@ -9767,6 +9772,7 @@ acacia-ui-mount	Acacia.Engine	method	UICanvas	with_clock	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_depth_test	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_document_id	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_integer_scale	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_match_width_or_height	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_mode	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	with_pixels_per_unit	self	script

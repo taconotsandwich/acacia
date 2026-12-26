@@ -48,6 +48,7 @@ fields = [
     { name = "world_size_y", type = "f32" },
     { name = "depth_test", type = "u8" },
     { name = "face_camera", type = "u8" },
+    { name = "integer_scale", type = "u8" },
 ]
 
 [[types]]

@@ -153,6 +153,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
             reference_resolution: [800.0, 600.0],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
+            integer_scale: false,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
             depth_test: false,

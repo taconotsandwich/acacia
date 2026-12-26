@@ -61,15 +61,21 @@ fn resolve_ui_image_instances_in_place(
         let end = start.saturating_add(batch.instance_count as usize).min(instances.len());
 
         // Nine-slice batches carry exactly nine instances; map each to its
-        // source sub-rect. Anything else (a plain full-image quad) takes the
-        // resolved atlas rect directly.
-        if let (Some(source), Some(resolved)) = (draw_list.nine_slice.get(&idx), resolved)
+        // source sub-rect and snap the shared 3x3 grid lines onto whole device
+        // pixels when the batch lands on a uniform axis-aligned grid. Anything
+        // else (a plain full-image quad) takes the resolved atlas rect directly.
+        if let Some(nine_slice) = draw_list.nine_slice.get(&idx)
             && end - start == 9
         {
-            let uvs = nine_slice_instance_uvs(resolved, source);
-            for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter()) {
-                instance.uv_min = *uv_min;
-                instance.uv_max = *uv_max;
+            if let Some(resolved) = resolved {
+                let uvs = nine_slice_instance_uvs(resolved, nine_slice);
+                for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter()) {
+                    instance.uv_min = *uv_min;
+                    instance.uv_max = *uv_max;
+                }
+            }
+            if let Some(grid) = to_pixels.and_then(crate::pixel_grid::uniform_pixel_grid) {
+                snap_nine_slice_instances(&mut instances[start..end], grid);
             }
             continue;
         }
@@ -153,4 +159,37 @@ pub(super) fn nine_slice_instance_uvs(
         }
     }
     out
+}
+
+/// Snap a nine-slice batch's shared 3x3 column and row boundaries onto whole
+/// pixels of `grid` and keep each slice's `tile_size` equal to its snapped quad
+/// size so `ui_image.wgsl` stretches each sub-rect edge to edge with no seam.
+fn snap_nine_slice_instances(instances: &mut [UIImageGpuInstance], grid: UIPixelGrid) {
+    let xs = [
+        grid.snap_edge(0, instances[0].position[0]),
+        grid.snap_edge(0, instances[1].position[0]),
+        grid.snap_edge(0, instances[2].position[0]),
+        grid.snap_edge(0, instances[2].position[0] + instances[2].size[0]),
+    ];
+    let ys = [
+        grid.snap_edge(1, instances[0].position[1]),
+        grid.snap_edge(1, instances[3].position[1]),
+        grid.snap_edge(1, instances[6].position[1]),
+        grid.snap_edge(1, instances[6].position[1] + instances[6].size[1]),
+    ];
+    let omit_center = instances[4].size == [0.0, 0.0];
+    for row in 0..3 {
+        for col in 0..3 {
+            let instance = &mut instances[row * 3 + col];
+            instance.position = [xs[col], ys[row]];
+            let size = if row == 1 && col == 1 && omit_center {
+                [0.0, 0.0]
+            } else {
+                [(xs[col + 1] - xs[col]).max(0.0), (ys[row + 1] - ys[row]).max(0.0)]
+            };
+            instance.size = size;
+            instance.tile_origin = [0.0, 0.0];
+            instance.tile_size = size;
+        }
+    }
 }

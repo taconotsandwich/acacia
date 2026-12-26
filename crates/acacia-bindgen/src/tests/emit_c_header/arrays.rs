@@ -47,6 +47,7 @@ _Static_assert(offsetof(acacia_audio_play_options, placement) == 112, "audio pla
 _Static_assert(sizeof(((acacia_ffi_ui_canvas *)0)->document_id) == 16, "document UUID width");
 _Static_assert(offsetof(acacia_ffi_ui_canvas, render_mode) == 16, "field after UUID");
 _Static_assert(offsetof(acacia_ffi_ui_canvas, target_window) == 24, "alignment after UUID");
+_Static_assert(offsetof(acacia_ffi_ui_canvas, integer_scale) == 86, "integer scale offset");
 _Static_assert(sizeof(acacia_ffi_text_renderer) == 56, "world text ABI size");
 _Static_assert(sizeof(((acacia_ffi_text_renderer *)0)->font_id) == 16, "font UUID width");
 _Static_assert(offsetof(acacia_ffi_text_renderer, font_size) == 16, "font size offset");

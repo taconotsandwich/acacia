@@ -98,10 +98,10 @@ Package: `acacia-ui`. Zone: runtime.
 8. `acacia::ui_overlay` composites directly under a 3D renderer and
    targets the graph output under a 2D one; camera and world UI test
    scene depth only under a 3D renderer.
-9. Upload puts box edges on device pixels: rect, gradient and fitted
-   image edges go to the nearest pixel edge of their batch's grid
-   (`whole_pixel_span`), so fractional boxes that meet share one pixel
-   edge; glyphs stay fractional (pixelated text snaps x too) and a line's rects take its baseline offset.
+9. Upload puts box edges on device pixels: rect, gradient, nine-slice
+   and fitted image edges go to the nearest pixel edge of their batch's
+   grid (`whole_pixel_edge`), so fractional boxes that meet share one
+   pixel edge; glyphs stay fractional (pixelated text snaps x too) and a line's rects take its baseline offset.
 
 ## Dependencies
 

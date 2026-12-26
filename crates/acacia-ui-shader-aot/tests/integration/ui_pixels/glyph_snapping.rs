@@ -231,3 +231,155 @@ fn font_smoothing_none_draws_binary_nearest_pixels_and_preserves_default_smooth_
         "at an exact whole-pixel advance size, all inter-letter gaps must be equal: {gaps:?}"
     );
 }
+
+fn render_2x_canvas_text(
+    gpu: &acacia_gpu::GpuDevice,
+    scale_mode: acacia_ui_mount::CanvasScaleMode,
+    integer_scale: bool,
+    html: &str,
+) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let markup = format!(
+        "<!DOCTYPE html><html><head><style>\n\
+         html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}\n\
+         #smooth {{ position: absolute; left: 2px; top: 1px; font-size: 12px; line-height: 14px; color: white; }}\n\
+         #pixel {{ position: absolute; left: 2px; top: 17px; font-size: 10px; line-height: 12px; \
+         color: white; -webkit-font-smoothing: none; }}\n\
+         </style></head><body>{html}</body></html>"
+    );
+    let compiled = acacia_ui_compiler::compile_ui_document("hidpi-mixed-text.html", &markup, &manifest).unwrap();
+    let document = acacia_loader::Handle::<acacia_node::NodeAsset>::new(acacia_core::AssetId::new());
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(&document, compiled));
+
+    let mut world = acacia_ecs::World::new();
+    world.register_event::<acacia_loader::AssetEvent>();
+    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.insert_resource(acacia_window::WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor: 2.0,
+        ..Default::default()
+    });
+    world.insert_resource(acacia_ui_mount::systems::UIFrameContext::default());
+    world.insert_resource(acacia_ui_mount::UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(acacia_ui_paint::UIScreenCameraDrawList::new());
+    world.insert_resource(acacia_ui_paint::UIWorldSpaceDrawList::new());
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        acacia_ui_mount::UICanvas::default()
+            .with_document_id(document)
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(scale_mode)
+            .with_reference_resolution([32.0, 32.0])
+            .with_integer_scale(integer_scale)
+            .with_depth_test(false),
+    );
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut world);
+    ui_frame_context_system(&mut world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
+    let atlas = world.remove_resource::<acacia_text::GlyphAtlas>().unwrap();
+    render_configured(
+        gpu,
+        list,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
+        CanvasMode::Overlay,
+        |world| {
+            world.insert_resource(entries);
+            world.insert_resource(atlas);
+            world.insert_resource(acacia_window::WindowState {
+                width: SIZE,
+                height: SIZE,
+                scale_factor: 2.0,
+                ..Default::default()
+            });
+        },
+    )
+}
+
+#[test]
+fn integer_scaled_canvas_at_2x_hidpi_keeps_smooth_text_sharp_and_pixel_text_binary() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let baseline_smooth = render_2x_canvas_text(
+        &gpu,
+        acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
+        false,
+        "<span id=\"smooth\">O</span>",
+    );
+    let mixed_integer = render_2x_canvas_text(
+        &gpu,
+        acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
+        true,
+        "<span id=\"smooth\">O</span><span id=\"pixel\">O</span>",
+    );
+
+    let half_bytes = (SIZE as usize) * 32 * 4;
+    assert_eq!(
+        &baseline_smooth[..half_bytes],
+        &mixed_integer[..half_bytes],
+        "smooth text on a 2x HiDPI integer-scaled canvas must keep full 2x window_scale rasterization"
+    );
+    assert!(
+        mixed_integer[..half_bytes]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|px| px[0] > 0 && px[0] < 255),
+        "smooth text on the 2x HiDPI integer-scaled canvas must retain anti-aliased coverage"
+    );
+
+    let bottom = mixed_integer[half_bytes..].as_chunks::<4>().0;
+    assert!(
+        bottom.contains(&[255, 255, 255, 255]),
+        "pixel-font text on the 2x integer-scaled canvas must paint lit pixels"
+    );
+    assert!(
+        bottom
+            .iter()
+            .all(|px| *px == [0, 0, 0, 255] || *px == [255, 255, 255, 255]),
+        "pixel-font text on the 2x integer-scaled canvas must stay strictly binary"
+    );
+
+    let mut first_lit = None;
+    'find_origin: for y in 32..SIZE {
+        for x in 0..SIZE {
+            if super::pixel(&mixed_integer, [x, y]) == [255, 255, 255, 255] {
+                first_lit = Some((x % 2, y % 2));
+                break 'find_origin;
+            }
+        }
+    }
+    let (ox, oy) = first_lit.expect("expected at least one lit pixel in the bottom half");
+    let mut py = 32 + oy;
+    while py + 1 < SIZE {
+        let mut px = ox;
+        while px + 1 < SIZE {
+            let p00 = super::pixel(&mixed_integer, [px, py]);
+            let p10 = super::pixel(&mixed_integer, [px + 1, py]);
+            let p01 = super::pixel(&mixed_integer, [px, py + 1]);
+            let p11 = super::pixel(&mixed_integer, [px + 1, py + 1]);
+            assert!(
+                p00 == p10 && p00 == p01 && p00 == p11,
+                "1:1 virtual-pixel glyph magnified by k=2 must form uniform 2x2 physical blocks at [{px}, {py}]: \
+                 {p00:?} {p10:?} {p01:?} {p11:?}"
+            );
+            px += 2;
+        }
+        py += 2;
+    }
+}

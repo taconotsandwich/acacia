@@ -252,9 +252,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
             UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
                 let render_mode = state.render_mode;
                 let target_scale = frame_context.window_scale(state.target_window);
+                let pixel_scale = state.glyph_raster_scale_at(GlyphRasterMode::Pixel, target_scale);
                 let nodes = collect_pre_order(world, state.root());
-                if state.atlas_scale != target_scale {
+                if state.atlas_scale != target_scale || state.pixel_atlas_scale != pixel_scale {
                     state.atlas_scale = target_scale;
+                    state.pixel_atlas_scale = pixel_scale;
                     {
                         let mut text_states = world.component_view_mut::<UITextState>();
                         for &idx in &nodes {
@@ -265,6 +267,13 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     }
                     mark_text_nodes_dirty(world, state, DirtyFlags::PAINT_DIRTY);
                 }
+                let scale_for = |mode: GlyphRasterMode| {
+                    if mode == GlyphRasterMode::Pixel {
+                        pixel_scale
+                    } else {
+                        target_scale
+                    }
+                };
                 let candidates: Vec<(Entity, f32, GlyphRasterMode)> = {
                     let views = UIWorldViews::new(world);
                     let view = views.tree(state);
@@ -305,7 +314,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
                         };
                         shaped.stroke_width = stroke_width;
                         shaped.raster_mode = raster_mode;
-                        populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
+                        populate_glyph_uvs(shaped, &mut font_system, &mut atlas, scale_for(raster_mode));
                         text_state.atlas_key.clone_from(&text_state.measure_key);
                     }
                 }
@@ -328,7 +337,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     }
                     shaped.stroke_width = stroke_width;
                     shaped.raster_mode = raster_mode;
-                    populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
+                    populate_glyph_uvs(shaped, &mut font_system, &mut atlas, scale_for(raster_mode));
                     derived.atlas_key.clone_from(&derived.shape_key);
                 }
             });
@@ -350,6 +359,15 @@ pub fn refresh_document_glyph_uvs(world: &mut World, font_system: &mut FontSyste
         if state.atlas_placement_revision == revision {
             return;
         }
+        let smooth_scale = state.atlas_scale;
+        let pixel_scale = state.glyph_raster_scale(GlyphRasterMode::Pixel);
+        let scale_for = |mode: GlyphRasterMode| {
+            if mode == GlyphRasterMode::Pixel {
+                pixel_scale
+            } else {
+                smooth_scale
+            }
+        };
         let nodes = collect_pre_order(world, state.root());
         let mut dirty_nodes = Vec::new();
         {
@@ -358,7 +376,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, font_system: &mut FontSyste
                 if let Some(mut text_state) = text_states.get_mut(entity)
                     && let Some(shaped) = text_state.shaped.as_mut()
                 {
-                    populate_glyph_uvs(shaped, font_system, atlas, state.atlas_scale);
+                    populate_glyph_uvs(shaped, font_system, atlas, scale_for(shaped.raster_mode));
                     state.geometry_cache.remove(entity);
                     dirty_nodes.push(entity);
                 }
@@ -366,7 +384,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, font_system: &mut FontSyste
         }
         for (&(owner, _), derived) in state.generated.iter_mut() {
             if let Some(shaped) = &mut derived.shaped {
-                populate_glyph_uvs(shaped, font_system, atlas, state.atlas_scale);
+                populate_glyph_uvs(shaped, font_system, atlas, scale_for(shaped.raster_mode));
                 state.geometry_cache.remove(owner);
                 dirty_nodes.push(owner);
             }

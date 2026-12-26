@@ -255,6 +255,23 @@ pub fn canvas_viewport_size(state: &MountedUIInstance, frame_context: &UIFrameCo
     Some((width, height))
 }
 
+/// Physical target pixels per logical viewport unit on `state`'s presentation
+/// surface: the authoring target's scale factor while previewed, `1.0` when
+/// drawn into a camera render texture (whose texels are already physical), and
+/// the target window's display scale factor otherwise.
+pub(crate) fn canvas_target_pixel_scale(state: &MountedUIInstance, frame_context: &UIFrameContext) -> f32 {
+    if state.mount.is_some() {
+        return 1.0;
+    }
+    if let Some(target) = authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()) {
+        return target.target_scale_factor;
+    }
+    if screen_camera_texture_for_state(state, frame_context).is_some() {
+        return 1.0;
+    }
+    frame_context.window_scale(state.target_window)
+}
+
 /// Where a canvas is drawn on its window, in logical window pixels, together
 /// with the viewport size its layout is measured against.
 ///
@@ -345,6 +362,17 @@ fn scale_with_screen_size_canvas_size(
     viewport_width: f32,
     viewport_height: f32,
 ) -> (f32, f32) {
+    if state.integer_scale {
+        return crate::integer_scale::resolve_integer_canvas_scale(
+            viewport_width,
+            viewport_height,
+            state.target_pixel_scale,
+            state.reference_resolution,
+            state.screen_match_mode,
+            state.match_width_or_height,
+        )
+        .layout_size;
+    }
     let reference_width = state.reference_resolution[0].max(1.0);
     let reference_height = state.reference_resolution[1].max(1.0);
     let width_scale = (viewport_width / reference_width).max(0.0001);

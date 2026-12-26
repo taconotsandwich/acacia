@@ -1530,6 +1530,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUICanvas, world_size_y) == 80);
     assert!(std::mem::offset_of!(FfiFfiUICanvas, depth_test) == 84);
     assert!(std::mem::offset_of!(FfiFfiUICanvas, face_camera) == 85);
+    assert!(std::mem::offset_of!(FfiFfiUICanvas, integer_scale) == 86);
     assert!(std::mem::size_of::<FfiFfiUICanvasMount>() == 16);
     assert!(std::mem::offset_of!(FfiFfiUICanvasMount, host) == 0);
     assert!(std::mem::offset_of!(FfiFfiUICanvasMount, element) == 8);

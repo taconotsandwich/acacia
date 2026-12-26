@@ -31,10 +31,13 @@ pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UIPixelGrid> {
 /// wherever it starts, and two spans that meet at one value in layout meet
 /// at one pixel edge here: no gap opens between them and neither covers the
 /// other. `scale` is finite and not zero.
+pub(crate) fn whole_pixel_edge(local: f32, scale: f32, offset: f32) -> f32 {
+    ((local * scale + offset + 0.5).floor() - offset) / scale
+}
+
 pub(crate) fn whole_pixel_span(start: f32, length: f32, scale: f32, offset: f32) -> [f32; 2] {
-    let whole = |local: f32| ((local * scale + offset + 0.5).floor() - offset) / scale;
-    let near = whole(start);
-    [near, whole(start + length) - near]
+    let near = whole_pixel_edge(start, scale, offset);
+    [near, whole_pixel_edge(start + length, scale, offset) - near]
 }
 
 impl UIPixelGrid {
@@ -43,6 +46,12 @@ impl UIPixelGrid {
         scale: [1.0; 2],
         offset: [0.0; 2],
     };
+
+    /// Move one coordinate along `axis` (`0` = x, `1` = y) onto the nearest
+    /// pixel edge of this grid, halves rounding up.
+    pub(crate) fn snap_edge(self, axis: usize, local: f32) -> f32 {
+        whole_pixel_edge(local, self.scale[axis], self.offset[axis])
+    }
 
     /// Move a box's four edges onto the nearest pixel edges of this grid,
     /// each axis by [`whole_pixel_span`]. The grid is one
