@@ -24,7 +24,7 @@ Package: `acacia-terrain3d`. Zone: tooling.
 |---|---|
 | `src/lib.rs` | `register`, `terrain_image_importer` and `pub mod tile_import` |
 | `src/terrain_data_importer.rs` | `TerrainTileImporter`, `TerrainSourceImageImporter`, split output |
-| `src/tile_import.rs` | `import_tile`, per-map encoders, `split_master_image`, `resolve_r32_height_range`, `terrain_image_import_settings`, `ImportError` |
+| `src/tile_import.rs` | `import_tile`, per-map encoders, `split_master_image`, `resolve_r32_height_range`, `ImportError` |
 | `src/main.rs` | The `acacia-terrain3d-import` `clap` CLI: one tile, or `--split` |
 
 ## Key types

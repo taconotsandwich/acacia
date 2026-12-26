@@ -28,9 +28,6 @@
 use std::path::Path;
 
 use acacia_core::HeightmapFormat;
-use acacia_import_support::terrain_settings::{
-    TerrainImageSettings, TerrainImageSettingsError, validate_terrain_image_settings,
-};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
     HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError, is_power_of_two_plus_one_resolution,
@@ -38,37 +35,6 @@ use acacia_terrain::{
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
 use thiserror::Error;
-
-#[allow(clippy::too_many_arguments)]
-pub fn terrain_image_import_settings(
-    resolution: u32,
-    tile_world_size: f32,
-    height_range: [f32; 2],
-    format: HeightmapFormat,
-    r32_height_range: [f32; 2],
-    tile_coordinates: [u32; 2],
-    splatmaps: Vec<String>,
-    holes: String,
-    hole_threshold: u8,
-    detail_density: String,
-    split: u32,
-) -> Result<TerrainImageSettings, TerrainImageSettingsError> {
-    let settings = TerrainImageSettings {
-        resolution,
-        tile_world_size,
-        height_range,
-        format,
-        r32_height_range,
-        tile_coordinates,
-        splatmaps,
-        holes,
-        hole_threshold,
-        detail_density,
-        split,
-    };
-    validate_terrain_image_settings(&settings)?;
-    Ok(settings)
-}
 
 /// CLI / library error surface.
 #[derive(Debug, Error)]

@@ -14,7 +14,6 @@ pub mod plugin;
 mod project_catalog;
 mod project_service;
 mod registry;
-pub mod rename_detect;
 pub mod systems;
 #[cfg(test)]
 #[path = "tests/test_dir.rs"]
