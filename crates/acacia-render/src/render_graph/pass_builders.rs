@@ -566,6 +566,7 @@ impl<'g> RasterPassBuilder<'g> {
         let globals = self.globals.clone();
         let keywords = self.keywords.clone();
         let native_output_rect = self.graph.rhi.native_output_rect();
+        let output_upscale = self.graph.rhi.output_upscale();
         let graph_output = self.graph.rhi.output;
         let material_executor = self.graph.material_executor.clone();
         let label = pass_name.clone();
@@ -631,6 +632,7 @@ impl<'g> RasterPassBuilder<'g> {
                                     &keywords,
                                     graph_output == Some(*destination),
                                     native_output_rect,
+                                    output_upscale,
                                     &label,
                                 );
                             }

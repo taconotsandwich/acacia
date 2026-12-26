@@ -1738,6 +1738,7 @@
     <Compile Include="Rendering2D/PixelFramingMode.cs" />
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />
+    <Compile Include="Rendering2D/PixelUpscaleFilter.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />
     <Compile Include="Rendering2D/TextureAtlasAsset.cs" />
     <Compile Include="Rendering2D/AcaciaRenderer2DAsset.cs" />

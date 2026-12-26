@@ -394,6 +394,57 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
+    /// <summary>
+    /// How a <see cref="PixelScalingMode.PixelPerfectViewport"/> camera filters its virtual target on upscale.
+    /// </summary>
+    public PixelUpscaleFilter UpscaleFilter
+    {
+        get
+        {
+            unsafe
+            {
+                var filter = (PixelUpscaleFilter)ReadNativeCamera().UpscaleFilter;
+                EnumGuards.ThrowIfUndefined(filter, nameof(UpscaleFilter));
+                return filter;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.UpscaleFilter = (byte)value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether <see cref="PixelScalingMode.PixelPerfectViewport"/> overscans the virtual render
+    /// target by one texel per border on the virtual texel grid and pans smoothly at output
+    /// pixel resolution via sub-texel composite UV offset.
+    /// </summary>
+    public bool SmoothCamera
+    {
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().SmoothCamera != 0;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.SmoothCamera = value ? (byte)1 : (byte)0;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
     /// <summary>Project a world-space point to screen coordinates in pixels, origin top-left.</summary>
     public Vector2 WorldToScreenPoint(Vector2 worldPoint)
     {

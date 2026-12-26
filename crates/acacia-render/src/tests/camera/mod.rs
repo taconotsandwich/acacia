@@ -52,3 +52,32 @@ fn pixel_rect_scales_normalized_origin_and_size_on_both_axes() {
     );
     assert_eq!(crate::engine::viewport_aspect(viewport, 200, 100), 4.0);
 }
+
+#[test]
+fn cropped_to_output_is_identity_for_full_uv_and_matches_visible_window_for_overscan() {
+    use crate::engine::{OutputUpscale, OutputUpscaleFilter};
+    use glam::camera::rh::proj::directx::orthographic;
+    use glam::{Vec3, Vec4};
+
+    let render_vp = orthographic(-10.0625, 10.0625, -5.6875, 5.6875, -1000.0, 1000.0)
+        * Mat4::from_translation(Vec3::new(-0.0625, 0.0, 0.0));
+    let view = CurrentRenderView::new(None, RenderViewSpace::World2D, render_vp, Quat::IDENTITY, None);
+    assert_eq!(view.cropped_to_output(OutputUpscale::FULL_LINEAR), view);
+
+    let upscale = OutputUpscale {
+        filter: OutputUpscaleFilter::Nearest,
+        source_uv: [0.64 / 322.0, 1.0 / 182.0, 320.64 / 322.0, 181.0 / 182.0],
+    };
+    let visible_vp =
+        orthographic(-10.0, 10.0, -5.625, 5.625, -1000.0, 1000.0) * Mat4::from_translation(Vec3::new(-0.04, 0.0, 0.0));
+    let cropped = view.cropped_to_output(upscale);
+    for point in [
+        Vec4::new(9.5, 0.0, 0.0, 1.0),
+        Vec4::new(-9.96, 5.625, 0.0, 1.0),
+        Vec4::new(10.04, -5.625, 0.0, 1.0),
+    ] {
+        let got = cropped.view_projection * point;
+        let want = visible_vp * point;
+        assert!((got - want).abs().max_element() < 1e-5, "got {got:?}, want {want:?}");
+    }
+}

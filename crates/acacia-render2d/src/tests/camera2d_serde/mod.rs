@@ -62,6 +62,10 @@ field 19 FramingMode
   id 04fefd71-2559-5ed6-bae1-ba71f5e956c4
 field 20 PixelSnapMode
   id 394be2f0-cdd5-5f0b-abf3-bf339f4461a6
+field 21 UpscaleFilter
+  id 34b98c26-11b2-53ff-a959-e4b4dfa0354a
+field 22 SmoothCamera
+  id cf19aa92-75bd-5788-a6cc-faee027b64c9
 ";
 
 /// The authored table a freshly added `Camera2D` starts from.
@@ -80,7 +84,9 @@ table
   ReferenceResolutionWidth = int 320
   Renderer = string \"00000000-0000-0000-0000-000000000000\"
   ScalingMode = string \"Free\"
+  SmoothCamera = bool false
   TargetTexture = string \"\"
+  UpscaleFilter = string \"Nearest\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -150,6 +156,8 @@ fn descriptor_round_trips() {
             reference_resolution: [640, 360],
             framing_mode: framing_mode_to_raw(PixelFramingMode::Expand),
             pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::Vertex),
+            upscale_filter: upscale_filter_to_raw(PixelUpscaleFilter::SharpBilinear),
+            smooth_camera: true,
         },
     );
 
@@ -174,6 +182,8 @@ fn descriptor_round_trips() {
     assert_eq!(camera.reference_resolution(), glam::UVec2::new(640, 360));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Expand);
     assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::Vertex);
+    assert_eq!(camera.upscale_filter(), PixelUpscaleFilter::SharpBilinear);
+    assert!(camera.smooth_camera());
 }
 
 /// A camera that names no renderer, by omitting the key or by the empty string
@@ -243,6 +253,8 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     assert_eq!(camera.reference_resolution(), glam::UVec2::new(320, 180));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Letterbox);
     assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::None);
+    assert_eq!(camera.upscale_filter(), PixelUpscaleFilter::Nearest);
+    assert!(!camera.smooth_camera());
 }
 
 #[test]
@@ -257,6 +269,8 @@ fn camera_rejects_invalid_pixel_settings() {
         ("ScalingMode", Value::String("Unknown".into())),
         ("FramingMode", Value::String("Unknown".into())),
         ("PixelSnapMode", Value::String("Unknown".into())),
+        ("UpscaleFilter", Value::String("Unknown".into())),
+        ("SmoothCamera", Value::String("Unknown".into())),
         ("ReferenceResolutionWidth", Value::Integer(0)),
         ("ReferenceResolutionHeight", Value::Integer(0)),
     ] {

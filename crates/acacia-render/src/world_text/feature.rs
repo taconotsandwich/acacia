@@ -9,7 +9,7 @@ use crate::{
     RenderTargetSettings, camera_pass_rect, collect_camera_viewports,
 };
 
-use super::gpu::draw_world_text_entry;
+use super::gpu::draw_world_text_entry_in_view;
 use super::prepare::{WorldTextDrawEntry, WorldTextDrawList};
 
 /// Stable render feature identifier for standalone world-space text rendering.
@@ -118,6 +118,7 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
             }
             let target = self.target;
             let native = graph.native_output_rect();
+            let output_upscale = (target == FRAME_TARGET_GRAPH_OUTPUT).then(|| graph.output_upscale());
             let depth_attachment = self.depth_attachment;
             let format = world_text_target_format(world, target);
             let output_import = graph.imported_texture(FRAME_TARGET_GRAPH_OUTPUT);
@@ -130,6 +131,10 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                         return;
+                    };
+                    let view = match output_upscale {
+                        Some(upscale) => current_view.cropped_to_output(upscale),
+                        None => *current_view,
                     };
                     let Some(handle) = res.allocations.attachment_handle(target_id) else {
                         return;
@@ -144,7 +149,7 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
                         .and_then(|handle| res.textures.texture(handle).ok())
                         .map(|t| (t.width(), t.height()))
                         .unwrap_or((width, height));
-                    let camera = current_view
+                    let camera = view
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
                         .map(|viewport| crate::engine::viewport_pixel_rect(viewport, output_width, output_height))
@@ -159,7 +164,15 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
                         return;
                     };
                     for entry in &entries {
-                        draw_world_text_entry(ctx.pass(), world, entry, format, viewport, depth_attachment);
+                        draw_world_text_entry_in_view(
+                            ctx.pass(),
+                            world,
+                            &view,
+                            entry,
+                            format,
+                            viewport,
+                            depth_attachment,
+                        );
                     }
                 });
             });

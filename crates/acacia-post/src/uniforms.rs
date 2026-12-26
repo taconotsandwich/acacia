@@ -1,8 +1,24 @@
 // Upload bytes are always cleared before encoding: encase skips alignment gaps.
 use encase::ShaderSize;
-use glam::Vec2;
 #[cfg(feature = "post3d")]
 use glam::{Mat4, UVec2, Vec3};
+use glam::{Vec2, Vec4};
+
+#[derive(Clone, Copy, encase::ShaderType)]
+pub(crate) struct CompositeParamsGpu {
+    pub(crate) source_uv: Vec4,
+    pub(crate) upscale: Vec4,
+}
+
+impl CompositeParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
 
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct TonemapParamsGpu {

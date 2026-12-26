@@ -542,6 +542,23 @@ pub fn draw_world_text_entry(
     viewport: CameraViewportPixels,
     depth_attachment: bool,
 ) {
+    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+        return;
+    };
+    draw_world_text_entry_in_view(pass, world, &current_view, entry, format, viewport, depth_attachment);
+}
+
+/// Record one world-space [`super::TextRenderer`] entry onto an active render
+/// pass using `current_view`.
+pub fn draw_world_text_entry_in_view(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    current_view: &CurrentRenderView,
+    entry: &WorldTextDrawEntry,
+    format: TextureFormat,
+    viewport: CameraViewportPixels,
+    depth_attachment: bool,
+) {
     if entry.instance_count == 0 || viewport.width == 0 || viewport.height == 0 {
         return;
     }
@@ -551,13 +568,10 @@ pub fn draw_world_text_entry(
     let Some(pipeline) = state.pipeline(format, depth_attachment) else {
         return;
     };
-    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+    let Some(mut matrix) = world_text_matrix(entry, world, current_view) else {
         return;
     };
-    let Some(mut matrix) = world_text_matrix(entry, world, &current_view) else {
-        return;
-    };
-    if !projected_text_is_stable(entry, matrix, &current_view) {
+    if !projected_text_is_stable(entry, matrix, current_view) {
         return;
     }
     let is_pixel = entry.raster_mode == acacia_text::GlyphRasterMode::Pixel;

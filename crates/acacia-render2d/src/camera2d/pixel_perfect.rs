@@ -21,8 +21,8 @@ pub enum PixelScalingMode {
     Free,
     /// Renders into an explicit virtual render target derived from
     /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`], then composites into the
-    /// output viewport with a linear upscale filter (letterbox or pillarbox bars take the camera's
-    /// background colour).
+    /// output viewport with [`Camera2D::upscale_filter`] (letterbox or pillarbox bars take the
+    /// camera's background colour).
     PixelPerfectViewport,
     /// Renders at output resolution with an integer pixel zoom multiplier derived from
     /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`].
@@ -60,6 +60,21 @@ pub enum PixelSnapMode {
     /// multiples of the camera's texel step (affects sprites only; tilemaps, 2D terrain, lines,
     /// particles and text are not vertex-snapped).
     Vertex,
+}
+
+/// How a [`Camera2D`] filters its intermediate render target when upscaling into the output
+/// viewport.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum PixelUpscaleFilter {
+    /// Exact integer texel sampling (`floor(uv * dims)`), keeping pixel art crisp.
+    #[default]
+    Nearest,
+    /// Analytical box-overlap anti-shimmer filter: exact nearest at integer scales and inside
+    /// texel interiors, 1-screen-pixel linear transitions across texel boundaries at fractional
+    /// scales, and smooth bilinear below `1x`.
+    SharpBilinear,
+    /// Smooth hardware bilinear interpolation across texels.
+    Linear,
 }
 
 pub(crate) const fn scaling_mode_from_raw(raw: u8) -> PixelScalingMode {
@@ -115,6 +130,31 @@ pub(crate) const fn pixel_snap_mode_to_raw(mode: PixelSnapMode) -> u8 {
     }
 }
 
+pub(crate) const fn upscale_filter_from_raw(raw: u8) -> PixelUpscaleFilter {
+    match raw {
+        0 => PixelUpscaleFilter::Nearest,
+        1 => PixelUpscaleFilter::SharpBilinear,
+        2 => PixelUpscaleFilter::Linear,
+        _ => PixelUpscaleFilter::Nearest,
+    }
+}
+
+pub(crate) const fn upscale_filter_to_raw(filter: PixelUpscaleFilter) -> u8 {
+    match filter {
+        PixelUpscaleFilter::Nearest => 0,
+        PixelUpscaleFilter::SharpBilinear => 1,
+        PixelUpscaleFilter::Linear => 2,
+    }
+}
+
+pub(crate) const fn to_output_upscale_filter(filter: PixelUpscaleFilter) -> acacia_render::engine::OutputUpscaleFilter {
+    match filter {
+        PixelUpscaleFilter::Nearest => acacia_render::engine::OutputUpscaleFilter::Nearest,
+        PixelUpscaleFilter::SharpBilinear => acacia_render::engine::OutputUpscaleFilter::SharpBilinear,
+        PixelUpscaleFilter::Linear => acacia_render::engine::OutputUpscaleFilter::Linear,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Camera2DProjection {
     pub active_viewport: CameraViewport,
@@ -122,9 +162,12 @@ pub(crate) struct Camera2DProjection {
     pub base_pixels: CameraViewportPixels,
     pub render_extent: Option<(u32, u32)>,
     pub half_extents: (f32, f32),
+    pub visible_half_extents: (f32, f32),
     pub unit_half_extents: (f32, f32),
     pub center: Vec2,
+    pub visible_center: Vec2,
     pub vertex_pixel_snap: [f32; 4],
+    pub upscale_source_uv: [f32; 4],
 }
 
 fn letterbox_pixels(base: CameraViewportPixels, ref_w: u32, ref_h: u32) -> CameraViewportPixels {
@@ -146,11 +189,27 @@ fn letterbox_pixels(base: CameraViewportPixels, ref_w: u32, ref_h: u32) -> Camer
     }
 }
 
+pub(crate) fn output_is_capture(world: &acacia_ecs::World) -> bool {
+    world
+        .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+        .is_some_and(|output| output.capture)
+}
+
 pub(crate) fn resolve_camera_2d_projection(
     cam2d: &Camera2D,
     cam_position: Vec2,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
+) -> Camera2DProjection {
+    resolve_camera_2d_projection_for_output(cam2d, cam_position, screen, ppu, false)
+}
+
+pub(crate) fn resolve_camera_2d_projection_for_output(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+    capture: bool,
 ) -> Camera2DProjection {
     let target_w = screen.width().max(1);
     let target_h = screen.height().max(1);
@@ -239,6 +298,72 @@ pub(crate) fn resolve_camera_2d_projection(
     let half_h = unit_half_extents.1 / zoom;
     let step = 1.0 / (ppu_val * zoom);
     let snap_mode = cam2d.pixel_snap_mode();
+    if cam2d.scaling_mode() == PixelScalingMode::PixelPerfectViewport
+        && cam2d.smooth_camera()
+        && cam_position.is_finite()
+        && step > 0.0
+        && let Some((vw, vh)) = render_extent
+    {
+        let vis_min_x = cam_position.x - half_w;
+        let vis_min_y = cam_position.y - half_h;
+        let base_min_x = ((vis_min_x / step) + 0.5).floor() * step;
+        let base_min_y = ((vis_min_y / step) + 0.5).floor() * step;
+        if capture {
+            let snap_uniform = if snap_mode == PixelSnapMode::Vertex {
+                [base_min_x, base_min_y, step, step]
+            } else {
+                [0.0; 4]
+            };
+            return Camera2DProjection {
+                active_viewport,
+                active_pixels,
+                base_pixels,
+                render_extent: Some((vw, vh)),
+                half_extents: (half_w, half_h),
+                visible_half_extents: (half_w, half_h),
+                unit_half_extents,
+                center: cam_position,
+                visible_center: cam_position,
+                vertex_pixel_snap: snap_uniform,
+                upscale_source_uv: [0.0, 0.0, 1.0, 1.0],
+            };
+        }
+        let ow = vw.saturating_add(2);
+        let oh = vh.saturating_add(2);
+        let rem_x = ((vis_min_x - base_min_x) / step).clamp(-0.5, 0.5);
+        let rem_y = ((vis_min_y - base_min_y) / step).clamp(-0.5, 0.5);
+        let render_min_x = base_min_x - step;
+        let render_min_y = base_min_y - step;
+        let render_half_w = (ow as f32) / (2.0 * ppu_val * zoom);
+        let render_half_h = (oh as f32) / (2.0 * ppu_val * zoom);
+        let render_center = Vec2::new(render_min_x + render_half_w, render_min_y + render_half_h);
+        let (ow_f, oh_f) = (ow as f32, oh as f32);
+        let upscale_source_uv = [
+            (1.0 + rem_x) / ow_f,
+            (1.0 - rem_y) / oh_f,
+            (1.0 + vw as f32 + rem_x) / ow_f,
+            (1.0 + vh as f32 - rem_y) / oh_f,
+        ];
+        let snap_uniform = if snap_mode == PixelSnapMode::Vertex {
+            [render_min_x, render_min_y, step, step]
+        } else {
+            [0.0; 4]
+        };
+        return Camera2DProjection {
+            active_viewport,
+            active_pixels,
+            base_pixels,
+            render_extent: Some((ow, oh)),
+            half_extents: (render_half_w, render_half_h),
+            visible_half_extents: (half_w, half_h),
+            unit_half_extents,
+            center: render_center,
+            visible_center: cam_position,
+            vertex_pixel_snap: snap_uniform,
+            upscale_source_uv,
+        };
+    }
+
     let (center, vertex_pixel_snap) = if snap_mode != PixelSnapMode::None && cam_position.is_finite() && step > 0.0 {
         let snap_axis = |coord: f32| ((coord / step) + 0.5 + (1.0 / 64.0)).floor() * step;
         let min_x = snap_axis(cam_position.x - half_w);
@@ -260,8 +385,11 @@ pub(crate) fn resolve_camera_2d_projection(
         base_pixels,
         render_extent,
         half_extents: (half_w, half_h),
+        visible_half_extents: (half_w, half_h),
         unit_half_extents,
         center,
+        visible_center: center,
         vertex_pixel_snap,
+        upscale_source_uv: [0.0, 0.0, 1.0, 1.0],
     }
 }

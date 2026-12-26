@@ -129,9 +129,10 @@ pub struct PreparedAtlas {
     pub filter_mode: FilterMode,
 }
 
-/// The view the sprites in `SpritePreparedFrame` were last prepared for.
+/// The view and capture flag the sprites in `SpritePreparedFrame` were last
+/// prepared for.
 #[derive(Default)]
-pub(crate) struct PreparedRender2DView(pub(crate) Option<Render2DView>);
+pub(crate) struct PreparedRender2DView(pub(crate) Option<(Render2DView, bool)>);
 
 impl Resource for PreparedRender2DView {}
 
@@ -170,7 +171,8 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     if world.get_resource::<SpriteRenderResources>().is_none() {
         return;
     }
-    world.insert_resource(PreparedRender2DView(view.copied()));
+    let capture = crate::camera2d::pixel_perfect::output_is_capture(world);
+    world.insert_resource(PreparedRender2DView(view.copied().map(|v| (v, capture))));
 
     let mut atlas_index = world.remove_resource::<SpriteAtlasIndex>().unwrap_or_default();
     let mut normal_index = world.remove_resource::<SpriteNormalIndex>().unwrap_or_default();

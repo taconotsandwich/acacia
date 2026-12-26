@@ -71,12 +71,19 @@ pub(crate) fn camera2d_render_output(
     };
     let [r, g, b, a] = camera.camera.background_color;
     let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
+    let upscale_filter = if proj.render_extent.is_some() {
+        crate::camera2d::to_output_upscale_filter(camera.camera.upscale_filter())
+    } else {
+        acacia_render::engine::OutputUpscaleFilter::Linear
+    };
     RenderOutputDescriptor::new(Some(camera.entity), Some(view))
         .with_is_main_camera(is_main)
         .with_viewport(viewport)
         .with_viewport_pixels(letterboxed.then_some(proj.active_pixels))
         .with_clears_target(custom_framing && clears_color && first_on_target)
         .with_render_extent(proj.render_extent)
+        .with_upscale_filter(upscale_filter)
+        .with_upscale_source_uv(proj.upscale_source_uv)
         .with_clear_mode(clear_mode)
         .with_color_clear(clears_color.then_some(acacia_rhi::Color {
             r: r as f64,
@@ -175,9 +182,10 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
         Render2DView::Camera2D(camera) => crate::light2d_viewport::prepare_light2d_output(world, &camera),
         Render2DView::World3D { .. } => acacia_light2d::frame_prep::prepare_lights_2d(world, None),
     }
+    let capture = crate::camera2d::pixel_perfect::output_is_capture(world);
     let prepared = world
         .get_resource::<PreparedRender2DView>()
-        .is_some_and(|prepared| prepared.0 == Some(view));
+        .is_some_and(|prepared| prepared.0 == Some((view, capture)));
     if !prepared {
         match view {
             Render2DView::Camera2D(camera) => prepare_camera_2d_job(world, &camera),

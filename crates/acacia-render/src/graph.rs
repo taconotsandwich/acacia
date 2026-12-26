@@ -68,6 +68,7 @@ pub struct RhiRenderGraph {
     pub(crate) viewport_width: u32,
     pub(crate) viewport_height: u32,
     pub(crate) native_output_rect: (u32, u32, u32, u32),
+    pub(crate) output_upscale: crate::driver::OutputUpscale,
     pub(crate) sample_count: u32,
     pub(crate) color_start: ColorStart,
     pub(crate) clear_depth: bool,
@@ -108,6 +109,7 @@ impl RhiRenderGraph {
             viewport_width,
             viewport_height,
             native_output_rect: (0, 0, viewport_width, viewport_height),
+            output_upscale: crate::driver::OutputUpscale::FULL_LINEAR,
             sample_count: 1,
             color_start: ColorStart::Clear(Color::BLACK),
             clear_depth: true,
@@ -291,6 +293,7 @@ impl RhiRenderGraph {
         self.compute_world_callbacks.clear();
         self.kept.clear();
         self.kept_aliases.clear();
+        self.output_upscale = crate::driver::OutputUpscale::FULL_LINEAR;
         self.world_ui_interleaved = false;
         self.world_text_interleaved = false;
     }
@@ -387,6 +390,20 @@ impl RhiRenderGraph {
 
     pub fn set_native_output_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
         self.native_output_rect = (x, y, width.max(1), height.max(1));
+    }
+
+    pub fn set_output_upscale(&mut self, upscale: crate::driver::OutputUpscale) {
+        self.output_upscale = upscale;
+    }
+
+    pub fn output_upscale(&self) -> crate::driver::OutputUpscale {
+        self.output_upscale
+    }
+
+    /// Crops `view_projection` to [`Self::output_upscale`]'s visible source
+    /// rectangle for passes drawing directly into the graph output.
+    pub fn output_view_projection(&self, view_projection: glam::Mat4) -> glam::Mat4 {
+        self.output_upscale.crop_view_projection(view_projection)
     }
 
     /// Configure the render-pass sample count for graph-managed attachments.

@@ -237,5 +237,52 @@ fn zero_reference_resolution_clamps_to_at_least_one_and_round_trips_node_serde()
     assert_eq!(decoded.reference_resolution(), UVec2::ONE);
 }
 
+#[test]
+fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuous() {
+    let ppu = PixelsPerUnit(16.0);
+    let screen = ScreenSize::new(1280, 720);
+    let cam = Camera2D::default()
+        .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(UVec2::new(320, 180))
+        .with_upscale_filter(PixelUpscaleFilter::SharpBilinear)
+        .with_smooth_camera(true);
+    assert_eq!(cam.upscale_filter(), PixelUpscaleFilter::SharpBilinear);
+    assert!(cam.smooth_camera());
+
+    let step = 1.0 / ppu.0;
+    for sample in -16..=16 {
+        let cam_pos = Vec2::new(sample as f32 * 0.125 * step, sample as f32 * -0.075 * step);
+        let proj = resolve_camera_2d_projection(&cam, cam_pos, &screen, &ppu);
+        assert_eq!(proj.render_extent, Some((322, 182)));
+        assert_eq!(proj.visible_center, cam_pos);
+        assert_eq!(proj.visible_half_extents, (10.0, 5.625));
+
+        // Every texel edge of the overscanned render target lands on an exact integer multiple of `step`.
+        let render_min_x = proj.center.x - proj.half_extents.0;
+        let render_min_y = proj.center.y - proj.half_extents.1;
+        assert!(approx_eq(render_min_x, (render_min_x / step).round() * step));
+        assert!(approx_eq(render_min_y, (render_min_y / step).round() * step));
+
+        // `upscale_source_uv` maps [0, 1]^2 of the visible viewport onto the exact world rect
+        // `[cam_pos - visible_half_extents, cam_pos + visible_half_extents]`.
+        let render_w = 2.0 * proj.half_extents.0;
+        let render_h = 2.0 * proj.half_extents.1;
+        let render_max_y = proj.center.y + proj.half_extents.1;
+        let world_left = render_min_x + proj.upscale_source_uv[0] * render_w;
+        let world_right = render_min_x + proj.upscale_source_uv[2] * render_w;
+        let world_top = render_max_y - proj.upscale_source_uv[1] * render_h;
+        let world_bottom = render_max_y - proj.upscale_source_uv[3] * render_h;
+        assert!(approx_eq(world_left, cam_pos.x - 10.0));
+        assert!(approx_eq(world_right, cam_pos.x + 10.0));
+        assert!(approx_eq(world_top, cam_pos.y + 5.625));
+        assert!(approx_eq(world_bottom, cam_pos.y - 5.625));
+
+        // Public world/screen helpers and fit_zoom track the visible `(320, 180)` window, not the overscan.
+        let center_px = world_to_screen(&cam, cam_pos, cam_pos, &screen, &ppu);
+        assert!(vec2_approx_eq(center_px, Vec2::new(640.0, 360.0)));
+        assert_eq!(cam.fit_zoom(Vec2::new(20.0, 11.25), &screen, &ppu), Some(1.0));
+    }
+}
+
 #[path = "viewport.rs"]
 mod viewport;

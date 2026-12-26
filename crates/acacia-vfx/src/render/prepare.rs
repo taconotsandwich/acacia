@@ -64,11 +64,17 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
                         "acacia.particles.view_uniform",
                         acacia_rhi::BufferUsages::UNIFORM,
                     ),
+                    output_buffer: acacia_gpu::StreamedBuffer::new(
+                        "acacia.particles.output_view_uniform",
+                        acacia_rhi::BufferUsages::UNIFORM,
+                    ),
+                    uniform: VfxViewUniform::zeroed(),
                     bind_group: None,
                 });
             let uniform = (registered.descriptor.uniform)(world)
                 .or_else(|| entry.bind_group.is_none().then(VfxViewUniform::zeroed));
             if let Some(uniform) = uniform {
+                entry.uniform = uniform;
                 match upload_view(&gpu, &entry.buffer, &layout, &uniform) {
                     Ok(group) => entry.bind_group = Some(group),
                     Err(error) => tracing::warn!(%error, "failed to update VFX view buffer"),

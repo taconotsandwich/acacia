@@ -22,11 +22,12 @@ use crate::target_settings::{RenderTargetSettings, device_max_dimension};
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
 mod cameras;
-mod output;
+pub(crate) mod output;
 mod pipeline_frame;
 mod warmup;
 pub(crate) use cameras::FrameCamera;
 pub use cameras::{KindCameras, draws_scene};
+pub(crate) use output::OutputUpscale;
 pub use output::RenderOutputDescriptor;
 pub use pipeline_frame::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, RenderPipelineCallback, RenderPipelineDiagnostics,
@@ -407,6 +408,9 @@ impl RenderFrame<'_> {
             output.capture,
             device_max_dimension(world),
         );
+        if !output.capture {
+            self.graph.set_output_upscale(output.upscale);
+        }
         self.graph.set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
         // the target to other cameras keeps the target's pixels, while the

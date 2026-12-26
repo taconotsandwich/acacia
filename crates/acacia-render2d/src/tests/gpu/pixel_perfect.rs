@@ -912,3 +912,111 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         }
     }
 }
+
+#[test]
+fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
+    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, PixelUpscaleFilter, ScreenSize};
+    use crate::units::PixelsPerUnit;
+    use acacia_app::App;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{AcaciaRenderer, FrameTarget};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    let render_case = |filter: PixelUpscaleFilter, smooth_camera: bool, cam_x: f32| -> Vec<u8> {
+        let mut textures = TextureStore::new();
+        let target_handle = textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 64,
+                    height: 48,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("render2d.gpu_test.upscale_smooth_target"),
+        );
+        let dot = upload_solid_white_sprite(&gpu, &mut textures, 1, 1, Vec2::ZERO, 1.0);
+        let mut app = App::new();
+        app.world.insert_resource(gpu.clone());
+        app.world.insert_resource(textures);
+        app.world.insert_resource(BufferStore::new());
+        app.world.insert_resource(TexturePool::new());
+        app.world.insert_resource(BufferPool::new());
+        app.world.insert_resource(PipelineCache::new());
+        app.world.insert_resource(BindGroupStore::new());
+        app.world.insert_resource(SamplerCache::new());
+        app.world.insert_resource(RhiRenderGraph::new(64, 48));
+        app.world.insert_resource(AcaciaRenderer::new());
+        app.world.insert_resource(RenderTargetSettings::default());
+        app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        app.world.insert_resource(ScreenSize::new(64, 48));
+        app.world.insert_resource(PixelsPerUnit(1.0));
+        app.add_plugin(crate::SpritePlugin)
+            .add_plugin(crate::RenderPlugin2D)
+            .add_plugin(crate::Camera2DJobsPlugin);
+        app.world.register_component::<RenderLayers>("RenderLayers");
+        let _ = acacia_render::config::assemble_default_renderers(&mut app.world);
+        app.world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            target_handle,
+            64,
+            48,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+        let cam = app.world.spawn();
+        app.world.add_component(
+            cam,
+            Camera2D::default()
+                .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_framing_mode(PixelFramingMode::Letterbox)
+                .with_upscale_filter(filter)
+                .with_smooth_camera(smooth_camera)
+                .with_background_color([0.0, 0.0, 0.0, 1.0]),
+        );
+        app.world.add_component(
+            cam,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(cam_x, 0.0))
+                .to_world(),
+        );
+        let entity = app.world.spawn();
+        app.world.add_component(entity, SpriteRenderer::new(dot));
+        app.world.add_component(entity, WorldTransform2D::default());
+        app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+        app.run_frame(acacia_app::FrameExecution::RenderOnly);
+        acacia_render::render_pipeline_system(&mut app.world);
+        let textures = app.world.resource::<TextureStore>();
+        block_on_gpu(
+            &gpu,
+            acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 64, 48),
+        )
+    };
+    let red_at = |buf: &[u8], x: u32, y: u32| buf[((y * 64 + x) * 4) as usize];
+
+    for crisp in [PixelUpscaleFilter::Nearest, PixelUpscaleFilter::SharpBilinear] {
+        let img = render_case(crisp, false, 0.0);
+        let lit: Vec<u32> = (0..64).filter(|&x| red_at(&img, x, 22) > 0).collect();
+        assert_eq!(lit, vec![32, 33, 34, 35], "{crisp:?} at 4x must stay crisp");
+    }
+    let linear_img = render_case(PixelUpscaleFilter::Linear, false, 0.0);
+    assert!(red_at(&linear_img, 31, 22) > 0 && red_at(&linear_img, 36, 22) > 0);
+
+    let unsmoothed_quarter = render_case(PixelUpscaleFilter::Nearest, false, 0.25);
+    let unsmoothed_xs: Vec<u32> = (0..64).filter(|&x| red_at(&unsmoothed_quarter, x, 22) == 255).collect();
+    assert_eq!(unsmoothed_xs, vec![32, 33, 34, 35]);
+
+    for step in 0..=4_u32 {
+        let img = render_case(PixelUpscaleFilter::Nearest, true, step as f32 * 0.25);
+        let xs: Vec<u32> = (0..64).filter(|&x| red_at(&img, x, 22) == 255).collect();
+        let start = 32 - step;
+        assert_eq!(xs, vec![start, start + 1, start + 2, start + 3], "smooth step {step}");
+    }
+}

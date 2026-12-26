@@ -59,7 +59,8 @@ Package: `acacia-particles2d`. Zone: runtime.
    `RenderLayers`, and calls `simulate_particle_system`.
 3. `ParticleRenderPlugin2D` registers the view and `VfxRenderPlugin`.
    During a 2D camera job the view reads that job's camera
-   (`render_2d_view`) and sorts the draw order through
+   (`render_2d_view`, reusing `CurrentRenderView`'s output-resolved matrix
+   when active) and sorts the draw order through
    `prepare_particle_draw_order`.
 
 ## Invariants and decisions

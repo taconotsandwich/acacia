@@ -225,6 +225,7 @@ impl RenderGraphMaterialExecutor {
 /// frame output reuse the swapchain-aware composite pipeline (including sRGB
 /// encoding on linear surfaces and native output viewport/scissor rects).
 pub trait RenderGraphCompositeBlitBackend: Send + Sync + 'static {
+    #[allow(clippy::too_many_arguments)]
     fn try_blit(
         &self,
         ctx: &mut RenderPassContext<'_>,
@@ -233,6 +234,7 @@ pub trait RenderGraphCompositeBlitBackend: Send + Sync + 'static {
         source: VirtualResourceId,
         destination: VirtualResourceId,
         native_output_rect: (u32, u32, u32, u32),
+        output_upscale: crate::driver::OutputUpscale,
     ) -> bool;
 }
 
@@ -249,6 +251,7 @@ impl RenderGraphCompositeBlitHook {
         Self { backend }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn try_blit(
         &self,
         ctx: &mut RenderPassContext<'_>,
@@ -257,9 +260,17 @@ impl RenderGraphCompositeBlitHook {
         source: VirtualResourceId,
         destination: VirtualResourceId,
         native_output_rect: (u32, u32, u32, u32),
+        output_upscale: crate::driver::OutputUpscale,
     ) -> bool {
-        self.backend
-            .try_blit(ctx, world, resources, source, destination, native_output_rect)
+        self.backend.try_blit(
+            ctx,
+            world,
+            resources,
+            source,
+            destination,
+            native_output_rect,
+            output_upscale,
+        )
     }
 }
 

@@ -1468,7 +1468,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTransform2D, position) == 0);
     assert!(std::mem::offset_of!(FfiTransform2D, rotation) == 8);
     assert!(std::mem::offset_of!(FfiTransform2D, scale) == 12);
-    assert!(std::mem::size_of::<FfiCamera2D>() == 96);
+    assert!(std::mem::size_of::<FfiCamera2D>() == 104);
     assert!(std::mem::offset_of!(FfiCamera2D, zoom) == 0);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
@@ -1490,6 +1490,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera2D, pixel_snap_mode) == 87);
     assert!(std::mem::offset_of!(FfiCamera2D, reference_width) == 88);
     assert!(std::mem::offset_of!(FfiCamera2D, reference_height) == 92);
+    assert!(std::mem::offset_of!(FfiCamera2D, upscale_filter) == 96);
+    assert!(std::mem::offset_of!(FfiCamera2D, smooth_camera) == 97);
     assert!(std::mem::size_of::<FfiParallaxLayer>() == 24);
     assert!(std::mem::offset_of!(FfiParallaxLayer, scroll_factor_x) == 0);
     assert!(std::mem::offset_of!(FfiParallaxLayer, scroll_factor_y) == 4);

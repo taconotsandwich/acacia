@@ -7,13 +7,15 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
     Sampler, ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
 };
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType, ColorTargetState,
-    ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType, SamplerDescriptor,
-    ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType, BufferUsages,
+    ColorTargetState, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType,
+    SamplerDescriptor, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
+
+use crate::uniforms::CompositeParamsGpu;
 
 pub(crate) fn linear_sampler(gpu: &GpuDevice, label: &str) -> Result<Sampler, GpuError> {
     gpu.create_sampler(&SamplerDescriptor {
@@ -270,7 +272,9 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
         .is_none()
     {
         world.insert_resource(acacia_render::engine::RenderGraphCompositeBlitHook::new(
-            std::sync::Arc::new(FullscreenCompositeBlitBackend),
+            std::sync::Arc::new(FullscreenCompositeBlitBackend {
+                params: StreamedBuffer::new("composite_params", BufferUsages::UNIFORM),
+            }),
         ));
     }
     if world.get_resource::<FullscreenPipelineRes>().is_some() {
@@ -292,7 +296,9 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
     world.insert_resource(pipelines);
 }
 
-struct FullscreenCompositeBlitBackend;
+struct FullscreenCompositeBlitBackend {
+    params: StreamedBuffer,
+}
 
 impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompositeBlitBackend {
     fn try_blit(
@@ -303,6 +309,7 @@ impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompos
         source: acacia_render::engine::VirtualResourceId,
         destination: acacia_render::engine::VirtualResourceId,
         native_output_rect: (u32, u32, u32, u32),
+        output_upscale: acacia_render::engine::OutputUpscale,
     ) -> bool {
         let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
             return false;
@@ -323,24 +330,36 @@ impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompos
         let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
             return false;
         };
-        let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
-            label: Some("composite_bg"),
-            layout: &fs_res.composite_bg_layout,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: BindingResource::TextureView(source_view),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::Sampler(&fs_res.sampler),
-                },
-            ],
-        }) else {
+        let (viewport_x, viewport_y, viewport_width, viewport_height) = native_output_rect;
+        let source_size = res
+            .textures
+            .texture(source_handle)
+            .map(|tex| (tex.width().max(1), tex.height().max(1)))
+            .unwrap_or((viewport_width.max(1), viewport_height.max(1)));
+        let upscale = output_upscale.shader_params(source_size, (viewport_width, viewport_height));
+        let params = CompositeParamsGpu {
+            source_uv: glam::Vec4::from_array(output_upscale.source_uv),
+            upscale: glam::Vec4::from_array(upscale),
+        }
+        .encode();
+        let Ok(params_buffer) = self
+            .params
+            .write(res.gpu, &params, |buffer, bytes| ctx.write_buffer(buffer, 0, bytes))
+        else {
+            tracing::warn!("composite: parameter buffer creation failed");
+            return true;
+        };
+        let Ok(bind_group) = texture_params_bind_group(
+            res.gpu,
+            "composite_bg",
+            &fs_res.composite_bg_layout,
+            source_view,
+            &fs_res.sampler,
+            &params_buffer,
+        ) else {
             tracing::warn!("composite: bind group creation failed");
             return true;
         };
-        let (viewport_x, viewport_y, viewport_width, viewport_height) = native_output_rect;
         let pass = ctx.pass();
         pass.set_viewport(
             viewport_x as f32,
@@ -394,13 +413,7 @@ impl FullscreenPipelineRes {
         let tonemap_pipeline_rgba_unorm = make_tonemap(TextureFormat::Rgba8Unorm)?;
         let tonemap_pipeline_bgra_unorm = make_tonemap(TextureFormat::Bgra8Unorm)?;
 
-        let composite_bg_layout = gpu.create_bind_group_layout(
-            &BindGroupLayoutDescriptor::new(vec![
-                fragment_texture_entry(0, TextureSampleType::Float { filterable: true }),
-                fragment_sampler_entry(1),
-            ])
-            .with_label("composite"),
-        )?;
+        let composite_bg_layout = texture_params_layout(gpu, "composite")?;
 
         let composite_package = crate::shader_package::library_fixed(shaders, "post_composite")?;
         let composite_shader = gpu.create_shader_module(&ShaderModuleDescriptor {

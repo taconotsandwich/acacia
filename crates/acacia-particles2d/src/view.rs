@@ -49,14 +49,20 @@ pub(crate) fn camera_mask(world: &World) -> u32 {
         .unwrap_or(u32::MAX)
 }
 
-fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
+fn active_camera_with_entity(world: &World) -> Option<(acacia_core::Entity, Camera2D, Vec2)> {
     if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
         return match acacia_render2d::render_2d_view(world) {
-            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position())),
+            Some(acacia_render2d::Render2DView::Camera2D(camera)) => {
+                Some((camera.entity, camera.camera, camera.transform.position()))
+            }
             _ => None,
         };
     }
-    active_camera_2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position()))
+    active_camera_2d_with_transform(world).map(|(entity, camera, transform)| (entity, camera, transform.position()))
+}
+
+fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
+    active_camera_with_entity(world).map(|(_, camera, position)| (camera, position))
 }
 
 pub(crate) fn camera_position(world: &World) -> Option<Vec3> {
@@ -64,7 +70,18 @@ pub(crate) fn camera_position(world: &World) -> Option<Vec3> {
 }
 
 fn output_view_uniform(world: &World) -> Option<VfxViewUniform> {
-    let (camera, position) = active_camera(world)?;
+    let (entity, camera, position) = active_camera_with_entity(world)?;
+    if let Some(view) = world.get_resource::<acacia_render::CurrentRenderView>()
+        && view.space == acacia_render::RenderViewSpace::World2D
+        && view.entity == Some(entity)
+    {
+        return Some(VfxViewUniform {
+            view_projection: view.unjittered_view_projection.to_cols_array_2d(),
+            camera_right: [1.0, 0.0, 0.0, 0.0],
+            camera_up: [0.0, 1.0, 0.0, 0.0],
+            params: [0.0; 4],
+        });
+    }
     let screen = acacia_render2d::camera_2d_target_size(world, &camera);
     let ppu = world
         .get_resource::<PixelsPerUnit>()

@@ -87,7 +87,7 @@ public class LayoutTests
     [Fact]
     public void Camera2D_Layout_Matches_Rust()
     {
-        Assert.Equal(96, Marshal.SizeOf<FfiCamera2D>());
+        Assert.Equal(104, Marshal.SizeOf<FfiCamera2D>());
         Assert.Equal(48, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneAnchor)).ToInt32());
         Assert.Equal(60, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneLayers)).ToInt32());
         Assert.Equal(69, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.RendererId)).ToInt32());
@@ -96,6 +96,8 @@ public class LayoutTests
         Assert.Equal(87, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.PixelSnapMode)).ToInt32());
         Assert.Equal(88, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceWidth)).ToInt32());
         Assert.Equal(92, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceHeight)).ToInt32());
+        Assert.Equal(96, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.UpscaleFilter)).ToInt32());
+        Assert.Equal(97, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.SmoothCamera)).ToInt32());
     }
 
     [Fact]

@@ -49,7 +49,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
   `sprite_normal` and `shadow_map_2d` and writes its target, `ldr` when
   the pipeline has `acacia::composite` or `acacia::tonemap`, else the
-  frame output.
+  frame output (lighting into `light2d_virtual` and upscaling via
+  `acacia-render`'s filter pass when virtual extents or `source_uv` apply).
 - `AcaciaShadowRenderFeature2D` (`acacia::light2d::shadow`): writes
   `SHADOW_MAP_2D_NAME`, an `R32Float` texture of `SHADOW_ANGLE_SAMPLES`
   angles by `SHADOW_LIGHT_SLOTS` lights holding the nearest occluder

@@ -109,6 +109,58 @@ pub fn record_color_matrix_with_blend(
     )
 }
 
+/// Records an identity color-matrix upscale pass (`Linear`, `Nearest`, or
+/// `SharpBilinear`) over `dest_rect` with an optional target blend state.
+#[allow(clippy::too_many_arguments)]
+pub fn record_upscale_with_blend(
+    ctx: &mut RenderPassContext<'_>,
+    gpu: &GpuDevice,
+    filters: &FilterGpu,
+    uniform: &FilterUniformSlot,
+    target_format: TextureFormat,
+    sample_count: u32,
+    source: &TextureView,
+    source_size: (u32, u32),
+    dest_rect: [u32; 4],
+    upscale: crate::driver::OutputUpscale,
+    blend: Option<acacia_rhi::BlendState>,
+) -> Result<(), FilterGpuError> {
+    let region = FilterRegion {
+        source_uv: upscale.source_uv,
+        ..FilterRegion::full()
+    }
+    .with_viewport([
+        dest_rect[0] as f32,
+        dest_rect[1] as f32,
+        dest_rect[2] as f32,
+        dest_rect[3] as f32,
+    ])
+    .with_scissor(dest_rect);
+    let spec = ColorMatrixSpec {
+        rows: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
+        alpha_scale: 1.0,
+        saturation: 1.0,
+        alpha_mode: super::types::ColorMatrixAlphaMode::HdrStraight,
+        region,
+    };
+    let mut payload = spec.to_uniform([0.0, 0.0, 1.0, 1.0], FilterMaskMode::None);
+    payload.upscale = upscale.shader_params(source_size, (dest_rect[2], dest_rect[3]));
+    record_two_tex_filter(
+        ctx,
+        gpu,
+        filters,
+        uniform,
+        FilterKind::ColorMatrix,
+        target_format,
+        sample_count,
+        source,
+        filters.default_mask_view(),
+        &region,
+        bytemuck::bytes_of(&payload),
+        blend,
+    )
+}
+
 /// Records the output stage's color-matrix pass, over all of `source`, into
 /// an active render pass.
 #[allow(clippy::too_many_arguments)]
@@ -262,6 +314,62 @@ pub fn add_color_matrix_pass_with_blend(
             record_color_matrix_with_blend(ctx, gpu, filters, slot, format, 1, source, mask, &spec, blend)
         },
     );
+}
+
+/// Adds a [`RhiRenderGraph`] pass running [`record_upscale_with_blend`], reading
+/// the allocated dimensions of `source_name` at execution time.
+#[allow(clippy::too_many_arguments)]
+pub fn add_upscale_pass_with_blend(
+    graph: &mut RhiRenderGraph,
+    pass_name: &str,
+    source_name: &str,
+    target: FilterTarget,
+    dest_rect: [u32; 4],
+    upscale: crate::driver::OutputUpscale,
+    uniform: FilterUniformSlot,
+    blend: Option<acacia_rhi::BlendState>,
+) {
+    let cell = FilterGpuCell::new();
+    let label = pass_name.to_owned();
+    let source = source_name.to_owned();
+    let target_format = target.format();
+    graph.add_pass(pass_name, move |b| {
+        let source_id = b.read(&source);
+        declare_filter_target(b, &target);
+        b.set_execute_with_world(move |ctx, world, res| {
+            let Some(source_handle) = res.allocations.texture_handle(source_id) else {
+                tracing::warn!("{label}: source texture `{source}` unavailable");
+                return;
+            };
+            let Ok(source_view) = res.textures.view(source_handle) else {
+                tracing::warn!("{label}: source view `{source}` unavailable");
+                return;
+            };
+            let source_size = res
+                .textures
+                .texture(source_handle)
+                .map(|tex| (tex.width().max(1), tex.height().max(1)))
+                .unwrap_or((dest_rect[2].max(1), dest_rect[3].max(1)));
+            let Some(filters) = resolve_world_filters(world, &cell, res.gpu) else {
+                return;
+            };
+            if let Err(error) = record_upscale_with_blend(
+                ctx,
+                res.gpu,
+                &filters,
+                &uniform,
+                target_format,
+                1,
+                source_view,
+                source_size,
+                dest_rect,
+                upscale,
+                blend,
+            ) {
+                tracing::warn!("{label} failed: {error}");
+            }
+        });
+    });
 }
 
 #[allow(clippy::type_complexity)]

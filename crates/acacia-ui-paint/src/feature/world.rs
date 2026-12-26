@@ -92,6 +92,36 @@ pub fn draw_world_ui_entry(
     viewport: CameraViewportPixels,
     depth_attachment: bool,
 ) {
+    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+        return;
+    };
+    draw_world_ui_entry_in_view(
+        pass,
+        world,
+        &current_view,
+        res,
+        plans,
+        entry,
+        layer_handles,
+        format,
+        viewport,
+        depth_attachment,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_world_ui_entry_in_view(
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    world: &World,
+    current_view: &CurrentRenderView,
+    res: &acacia_render::context::RenderResources<'_>,
+    plans: &[UILayerPlan],
+    entry: &UICanvasDrawEntry,
+    layer_handles: &UILayerHandles,
+    format: acacia_rhi::TextureFormat,
+    viewport: CameraViewportPixels,
+    depth_attachment: bool,
+) {
     let Some(pipelines) = world.get_resource::<UIPipelines>() else {
         return;
     };
@@ -107,13 +137,10 @@ pub fn draw_world_ui_entry(
     if !entry_targets_render_window(entry, current_render_window(world)) {
         return;
     }
-    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+    let Some(matrix) = world_canvas_matrix(entry, world, current_view) else {
         return;
     };
-    let Some(matrix) = world_canvas_matrix(entry, world, &current_view) else {
-        return;
-    };
-    if !projected_canvas_is_stable(entry, matrix, &current_view) {
+    if !projected_canvas_is_stable(entry, matrix, current_view) {
         return;
     }
     let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
@@ -235,6 +262,7 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
         let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
             let target = self.target;
             let native = graph.native_output_rect();
+            let output_upscale = (target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then(|| graph.output_upscale());
             let depth_attachment = self.depth_attachment;
             let ldr_format = ui_target_format(world, target);
             let prepared_ui = if graph.is_world_ui_interleaved() {
@@ -294,6 +322,10 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                 let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                                     return;
                                 };
+                                let view = match output_upscale {
+                                    Some(upscale) => current_view.cropped_to_output(upscale),
+                                    None => *current_view,
+                                };
                                 let Some((width, height)) = render_target_size(res, target_id) else {
                                     return;
                                 };
@@ -303,7 +335,7 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                     .and_then(|handle| res.textures.texture(handle).ok())
                                     .map(|t| (t.width(), t.height()))
                                     .unwrap_or((width, height));
-                                let camera = current_view
+                                let camera = view
                                     .entity
                                     .and_then(|entity| viewports.get(&entity).copied())
                                     .map(|viewport| {
@@ -325,9 +357,10 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                 else {
                                     return;
                                 };
-                                draw_world_ui_entry(
+                                draw_world_ui_entry_in_view(
                                     ctx.pass(),
                                     world,
+                                    &view,
                                     res,
                                     &plans,
                                     &entry,
@@ -350,6 +383,10 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                 let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                                     return;
                                 };
+                                let view = match output_upscale {
+                                    Some(upscale) => current_view.cropped_to_output(upscale),
+                                    None => *current_view,
+                                };
                                 let Some((width, height)) = render_target_size(res, target_id) else {
                                     return;
                                 };
@@ -359,7 +396,7 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                     .and_then(|handle| res.textures.texture(handle).ok())
                                     .map(|t| (t.width(), t.height()))
                                     .unwrap_or((width, height));
-                                let camera = current_view
+                                let camera = view
                                     .entity
                                     .and_then(|entity| viewports.get(&entity).copied())
                                     .map(|viewport| {
@@ -381,9 +418,10 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                                 else {
                                     return;
                                 };
-                                acacia_render::draw_world_text_entry(
+                                acacia_render::draw_world_text_entry_in_view(
                                     ctx.pass(),
                                     world,
+                                    &view,
                                     &entry,
                                     ldr_format,
                                     viewport,

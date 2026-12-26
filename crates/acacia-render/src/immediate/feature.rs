@@ -238,7 +238,9 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
             let Some(view) = world.get_resource::<CurrentRenderView>() else {
                 return;
             };
-            let view_projection = view.unjittered_view_projection.to_cols_array_2d();
+            let view_projection = graph
+                .output_view_projection(view.unjittered_view_projection)
+                .to_cols_array_2d();
             let Some(batch) = overlay_batch_for_camera(world, view.space) else {
                 return;
             };

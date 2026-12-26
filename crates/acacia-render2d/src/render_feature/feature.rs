@@ -10,7 +10,8 @@ use glam::Vec2;
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{Render2DView, current_camera2d_job, render_2d_view};
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, camera2d_clear_color, viewport_rect};
+use crate::camera2d::pixel_perfect::output_is_capture;
+use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, camera2d_clear_color, render_viewport_rect_for_output};
 use crate::gpu_cull::{
     NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule, can_use_bindless,
     can_use_gpu_indirect,
@@ -214,7 +215,9 @@ pub(crate) fn build_cull_params(
     let (viewport_min, viewport_max, cull_bounds, culling_mask) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let rect = viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu);
+            let capture = output_is_capture(world);
+            let rect =
+                render_viewport_rect_for_output(&camera.camera, camera.transform.position(), &screen, &ppu, capture);
             (rect.min(), rect.max(), 1u32, camera.camera.culling_mask)
         }
         Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),
@@ -546,27 +549,25 @@ impl AcaciaSpritesFeature {
         native: (u32, u32, u32, u32),
         clears_output: bool,
     ) {
-        let region = acacia_render::FilterRegion::full()
-            .with_viewport([native.0 as f32, native.1 as f32, native.2 as f32, native.3 as f32])
-            .with_scissor([native.0, native.1, native.2, native.3]);
-        let spec = acacia_render::ColorMatrixSpec {
-            rows: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
-            alpha_scale: 1.0,
-            saturation: 1.0,
-            alpha_mode: acacia_render::ColorMatrixAlphaMode::HdrStraight,
-            region,
-        };
         let blend = (!clears_output).then_some(acacia_rhi::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
-        acacia_render::filters::add_color_matrix_pass_with_blend(
-            graph,
-            "sprites_upscale",
-            "sprites_virtual",
+        let filter_target = if graph.has_resource(&self.target) {
             acacia_render::FilterTarget::Existing {
                 name: self.target.to_string(),
                 format,
-            },
-            None,
-            spec,
+            }
+        } else {
+            acacia_render::FilterTarget::Color {
+                name: self.target.to_string(),
+                format,
+            }
+        };
+        acacia_render::filters::add_upscale_pass_with_blend(
+            graph,
+            "sprites_upscale",
+            "sprites_virtual",
+            filter_target,
+            [native.0, native.1, native.2, native.3],
+            graph.output_upscale(),
             self.upscale_uniform.clone(),
             blend,
         );
@@ -597,7 +598,8 @@ impl AcaciaSpritesFeature {
         let virtual_upscale = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
             && !lit
             && matches!(view, Some(Render2DView::Camera2D(_)))
-            && (graph.viewport_width(), graph.viewport_height()) != (native.2, native.3);
+            && ((graph.viewport_width(), graph.viewport_height()) != (native.2, native.3)
+                || graph.output_upscale().has_custom_source_uv());
         let pass_target: std::borrow::Cow<'static, str> = if virtual_upscale {
             "sprites_virtual".into()
         } else {

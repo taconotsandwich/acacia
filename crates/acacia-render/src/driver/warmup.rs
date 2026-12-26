@@ -9,7 +9,14 @@ pub(super) fn install_output_context(world: &mut World, output: &RenderOutputDes
         culling_mask: output.culling_mask.value(),
     });
     match output.view {
-        Some(view) => world.insert_resource(view),
+        Some(view) => {
+            let view = if output.capture {
+                view.cropped_to_output(output.upscale)
+            } else {
+                view
+            };
+            world.insert_resource(view);
+        }
         None => {
             if world
                 .get_resource::<CurrentRenderView>()

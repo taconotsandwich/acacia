@@ -528,3 +528,283 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug)]
+enum SmoothSceneItem {
+    InterleavedWorldTextProbe,
+    UnlitSprite,
+    GizmoLine,
+    SeparateWorldText,
+    LitSprite,
+}
+
+fn measure_pixel_glyph_bar(gpu: &GpuDevice) -> (f32, f32, f32, u32) {
+    let pixels = render_smooth_scene_image(
+        gpu,
+        SmoothSceneItem::InterleavedWorldTextProbe,
+        false,
+        false,
+        0.0,
+        (0.0, 1.0, 0.0, SIZE / 2),
+    );
+    let mut candidate_rows = Vec::new();
+    for ty in 0..16_u32 {
+        let row_y = ty * 4 + 2;
+        let cols: Vec<u32> = (0..SIZE)
+            .filter(|&x| pixels[((row_y * SIZE + x) * 4) as usize] >= 128)
+            .collect();
+        if !cols.is_empty() && cols.last().unwrap() + 1 - cols[0] == cols.len() as u32 {
+            candidate_rows.push((ty, row_y, cols));
+        }
+    }
+    assert!(
+        !candidate_rows.is_empty(),
+        "pixel-mode 'I' must light at least one contiguous stem row"
+    );
+    let &(ty, row_y, ref cols) = &candidate_rows[candidate_rows.len() / 2];
+    let c0 = cols[0];
+    let c1 = *cols.last().unwrap() + 1;
+    assert_eq!(c0 % 4, 0, "4x nearest glyph edge must align to 4 px: {cols:?}");
+    assert_eq!(c1 % 4, 0, "4x nearest glyph edge must align to 4 px: {cols:?}");
+    let world_x0 = -8.0 + (c0 / 4) as f32;
+    let world_x1 = -8.0 + (c1 / 4) as f32;
+    let world_y_bot = 8.0 - (ty + 1) as f32;
+    (world_x0, world_x1, world_y_bot, row_y)
+}
+
+fn render_smooth_scene_columns(
+    gpu: &GpuDevice,
+    item: SmoothSceneItem,
+    with_post: bool,
+    smooth_camera: bool,
+    cam_x: f32,
+    bar: (f32, f32, f32, u32),
+) -> Vec<u32> {
+    let pixels = render_smooth_scene_image(gpu, item, with_post, smooth_camera, cam_x, bar);
+    let row_y = bar.3;
+    (0..SIZE)
+        .filter(|&x| pixels[((row_y * SIZE + x) * 4) as usize] >= 128)
+        .collect()
+}
+
+fn render_smooth_scene_image(
+    gpu: &GpuDevice,
+    item: SmoothSceneItem,
+    with_post: bool,
+    smooth_camera: bool,
+    cam_x: f32,
+    bar: (f32, f32, f32, u32),
+) -> Vec<u8> {
+    use acacia_app::FrameExecution;
+    use acacia_ecs::Phase;
+    use acacia_render::{
+        AcaciaImmediateOverlayFeature, AcaciaWorldTextFeature, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind,
+        RenderCorePlugin, engine::RhiRenderGraph,
+    };
+    use acacia_render2d::{
+        Camera2DJobsPlugin, PixelFramingMode, PixelScalingMode, PixelUpscaleFilter, PixelsPerUnit, RenderPlugin2D,
+        SpritePlugin,
+    };
+    use acacia_shader::ShaderVariantCache;
+    use acacia_shader_aot::build_shader_library;
+    use acacia_shader_test_support::shader_backend;
+    use glam::UVec2;
+    use std::sync::Arc;
+
+    let (world_x0, world_x1, world_y_bot, _row_y) = bar;
+    let bar_w = (world_x1 - world_x0).round() as u32;
+    let pixel_mode = acacia_render::engine::text_renderer_raster_mode_from_raw(2).expect("pixel raster mode");
+    let uses_light2d = matches!(item, SmoothSceneItem::LitSprite | SmoothSceneItem::SeparateWorldText);
+
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+            ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+            ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+        ])
+        .collect();
+    let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap());
+
+    let mut app = App::new();
+    app.add_resource(ShaderVariantCache::new(shaders));
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_resource(BufferStore::new());
+    app.add_resource(BindGroupStore::new());
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(acacia_render::ScreenSize::new(SIZE, SIZE));
+    app.world.insert_resource(PixelsPerUnit(1.0));
+
+    let mut pipeline = AcaciaRenderer::new();
+    if with_post {
+        if !uses_light2d {
+            pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+        }
+        pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
+    }
+    if matches!(item, SmoothSceneItem::GizmoLine) {
+        pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
+    }
+    if matches!(item, SmoothSceneItem::SeparateWorldText) {
+        pipeline.add_feature(Box::new(AcaciaWorldTextFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false)));
+    }
+    app.add_resource(pipeline);
+
+    if uses_light2d {
+        app.add_plugin(LightPlugin2D);
+    }
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+    if with_post {
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+    }
+
+    let output = texture(
+        gpu,
+        &mut app.world.resource_mut::<acacia_gpu::TextureStore>(),
+        TextureFormat::Rgba8UnormSrgb,
+    );
+    app.world.insert_resource(RhiRenderGraph::new(SIZE, SIZE));
+    app.world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        output,
+        SIZE,
+        SIZE,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
+    app.add_plugin(Camera2DJobsPlugin);
+    app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+
+    spawn_camera(
+        &mut app,
+        camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::SolidColor,
+            [0.0, 0.0, 0.0, 1.0],
+        )
+        .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(UVec2::new(16, 16))
+        .with_framing_mode(PixelFramingMode::Letterbox)
+        .with_upscale_filter(PixelUpscaleFilter::Nearest)
+        .with_smooth_camera(smooth_camera),
+        Vec2::new(cam_x, 0.0),
+    );
+
+    match item {
+        SmoothSceneItem::UnlitSprite | SmoothSceneItem::LitSprite => {
+            let white = atlas(&mut app, gpu, [255, 255, 255, 255]);
+            let sprite = loaded(Sprite::from_atlas(
+                white,
+                Rect::from_min_max(Vec2::ZERO, Vec2::new(bar_w as f32, 2.0)),
+                Vec2::ZERO,
+                1.0,
+            ));
+            let entity = app.world.spawn();
+            app.world.add_component(entity, SpriteRenderer::new(sprite));
+            app.world.add_component(
+                entity,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(world_x0, world_y_bot))
+                    .to_world(),
+            );
+            if matches!(item, SmoothSceneItem::LitSprite) {
+                let light = app.world.spawn();
+                app.world
+                    .add_component(light, AmbientLight::default().with_intensity(1.0).unwrap());
+            }
+        }
+        SmoothSceneItem::GizmoLine => {
+            let center_x = 0.5 * (world_x0 + world_x1);
+            let mut gizmos = app.world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            let mut scoped = gizmos.with_line_width(4.0 * bar_w as f32);
+            scoped.line(
+                Vec2::new(center_x, world_y_bot - 2.0),
+                Vec2::new(center_x, world_y_bot + 4.0),
+                Color::WHITE,
+            );
+        }
+        SmoothSceneItem::InterleavedWorldTextProbe | SmoothSceneItem::SeparateWorldText => {
+            let entity = app.world.spawn();
+            app.world.add_component(entity, WorldTransform2D::default());
+            app.world.add_component(
+                entity,
+                acacia_render::TextRenderer::default()
+                    .with_text("I")
+                    .with_font_size(10.0)
+                    .with_pixels_per_unit(1.0)
+                    .with_color(Color::WHITE)
+                    .with_raster_mode(pixel_mode),
+            );
+        }
+    }
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+    app.world
+        .resource::<FrameTarget>()
+        .render_result()
+        .expect("smooth camera test frame must render without pipeline failure");
+    let textures = app.world.resource::<acacia_gpu::TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(output).unwrap(),
+        SIZE,
+        SIZE,
+    ))
+}
+
+#[test]
+fn smooth_camera_aligns_gizmo_line_world_text_and_lit_sprite_with_unlit_sprite() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let bar = measure_pixel_glyph_bar(&gpu);
+    let expected_width = ((bar.1 - bar.0).round() as usize) * 4;
+
+    let unsmoothed_zero = render_smooth_scene_columns(&gpu, SmoothSceneItem::UnlitSprite, false, false, 0.0, bar);
+    let unsmoothed_quarter = render_smooth_scene_columns(&gpu, SmoothSceneItem::UnlitSprite, false, false, 0.25, bar);
+    assert_eq!(
+        unsmoothed_zero, unsmoothed_quarter,
+        "smooth_camera = false must stay snapped across sub-texel offsets"
+    );
+
+    let mut mismatches = Vec::new();
+    for with_post in [false, true] {
+        let mut base_first = None;
+        for step in 0..=4_u32 {
+            let cam_x = step as f32 * 0.25;
+            let unlit = render_smooth_scene_columns(&gpu, SmoothSceneItem::UnlitSprite, with_post, true, cam_x, bar);
+            assert_eq!(
+                unlit.len(),
+                expected_width,
+                "with_post={with_post}, step={step}: unlit sprite width must stay {expected_width} px, got {unlit:?}"
+            );
+            let first = *base_first.get_or_insert(unlit[0]);
+            let expected_cols: Vec<u32> = (0..expected_width as u32).map(|i| first - step + i).collect();
+            assert_eq!(
+                unlit, expected_cols,
+                "with_post={with_post}, step={step}: unlit sprite must advance by 1 output pixel per quarter-texel"
+            );
+
+            for item in [
+                SmoothSceneItem::GizmoLine,
+                SmoothSceneItem::SeparateWorldText,
+                SmoothSceneItem::LitSprite,
+            ] {
+                let cols = render_smooth_scene_columns(&gpu, item, with_post, true, cam_x, bar);
+                if cols != unlit {
+                    mismatches.push(format!(
+                        "with_post={with_post}, step={step} (cam_x={cam_x}): {item:?} got {cols:?}, want {unlit:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "smooth camera elements diverged from unlit sprite:\n{}",
+        mismatches.join("\n")
+    );
+}

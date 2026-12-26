@@ -1,5 +1,5 @@
 use crate::uniforms::*;
-use glam::Vec2;
+use glam::{Vec2, Vec4};
 
 fn float_bytes(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
@@ -32,6 +32,14 @@ fn every_fullscreen_upload_byte_matches_shader_words() {
             sharpness: 0.375,
         };
         assert_eq!(aa.encode().as_slice(), float_bytes(&[value, 0.125, 3.0, 0.375]));
+        let composite = CompositeParamsGpu {
+            source_uv: Vec4::new(value, 0.125, 0.875, 1.0),
+            upscale: Vec4::new(4.0, 4.0, 2.0, 0.0),
+        };
+        assert_eq!(
+            composite.encode().as_slice(),
+            float_bytes(&[value, 0.125, 0.875, 1.0, 4.0, 4.0, 2.0, 0.0])
+        );
     }
 }
 
@@ -60,12 +68,22 @@ mod shader_tests {
                     .map(|(i, name)| (name, AntiAliasingParamsGpu::METADATA.offset(i)))
                     .collect(),
             },
+            layout::Layout {
+                name: "CompositeParams",
+                size: CompositeParamsGpu::SHADER_SIZE.get(),
+                fields: ["source_uv", "upscale"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| (name, CompositeParamsGpu::METADATA.offset(i)))
+                    .collect(),
+            },
         ]
     }
 
     fn shader() -> String {
         layout::registered_struct("fullscreen_tonemap", "TonemapParams")
             + &layout::registered_struct("anti_aliasing", "AntiAliasingParams")
+            + &layout::registered_struct("post_composite", "CompositeParams")
             + "\n@compute @workgroup_size(1) fn main() {}"
     }
 

@@ -22,8 +22,23 @@ fn viewports_into(
     world: &acacia_ecs::World,
     viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) {
+    let ppu = world
+        .get_resource::<crate::PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
     world.query_each::<(acacia_core::Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        viewports.insert(entity, camera.viewport().sanitized());
+        let viewport = if camera.scaling_mode() == crate::PixelScalingMode::Free {
+            camera.viewport().sanitized()
+        } else {
+            let target_size = crate::camera_2d_target_size(world, camera);
+            if target_size.width() == 0 || target_size.height() == 0 {
+                camera.viewport().sanitized()
+            } else {
+                crate::camera2d::resolve_camera_2d_projection(camera, glam::Vec2::ZERO, &target_size, &ppu)
+                    .active_viewport
+            }
+        };
+        viewports.insert(entity, viewport);
     });
 }
 

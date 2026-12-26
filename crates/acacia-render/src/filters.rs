@@ -10,7 +10,8 @@ pub use gpu::{
 pub(crate) use passes::record_color_matrix_output;
 pub use passes::{
     add_color_matrix_pass, add_color_matrix_pass_with_blend, add_separable_blur_pass, add_shadow_pass,
-    record_color_matrix, record_color_matrix_with_blend, record_separable_blur, record_shadow,
+    add_upscale_pass_with_blend, record_color_matrix, record_color_matrix_with_blend, record_separable_blur,
+    record_shadow, record_upscale_with_blend,
 };
 pub(crate) use types::ColorMatrixOutput;
 pub use types::{

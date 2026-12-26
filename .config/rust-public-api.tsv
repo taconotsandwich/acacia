@@ -7214,6 +7214,7 @@ acacia-render2d	Acacia.Engine	enum	ParallaxLayerError			script
 acacia-render2d	Acacia.Engine	enum	PixelFramingMode			script
 acacia-render2d	Acacia.Engine	enum	PixelScalingMode			script
 acacia-render2d	Acacia.Engine	enum	PixelSnapMode			script
+acacia-render2d	Acacia.Engine	enum	PixelUpscaleFilter			script
 acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	clear_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	culling_mask	self	script
@@ -7231,12 +7232,16 @@ acacia-render2d	Acacia.Engine	method	Camera2D	set_pixel_snap_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_scaling_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_smooth_camera	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_upscale_filter	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_anchor	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_layers	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_zoom	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	smooth_camera	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	upscale_filter	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_clear_mode	self	script
@@ -7246,7 +7251,9 @@ acacia-render2d	Acacia.Engine	method	Camera2D	with_pixel_snap_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_scaling_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_smooth_camera	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_upscale_filter	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_zone_anchor	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_zone_layers	self	script
@@ -7330,6 +7337,9 @@ acacia-render2d	Acacia.Engine	variant	PixelScalingMode	PixelPerfectViewport	unit
 acacia-render2d	Acacia.Engine	variant	PixelSnapMode	None	unit	script
 acacia-render2d	Acacia.Engine	variant	PixelSnapMode	Transform	unit	script
 acacia-render2d	Acacia.Engine	variant	PixelSnapMode	Vertex	unit	script
+acacia-render2d	Acacia.Engine	variant	PixelUpscaleFilter	Linear	unit	script
+acacia-render2d	Acacia.Engine	variant	PixelUpscaleFilter	Nearest	unit	script
+acacia-render2d	Acacia.Engine	variant	PixelUpscaleFilter	SharpBilinear	unit	script
 acacia-render3d	Acacia.Engine	const		ALBEDO_TEXTURE	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
 acacia-render3d	Acacia.Engine	const		ALPHA_CUTOFF	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
 acacia-render3d	Acacia.Engine	const		ANISOTROPY_ROTATION	mods=pbr_material_keys	script

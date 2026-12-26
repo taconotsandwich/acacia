@@ -68,7 +68,7 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Render: the output preparer of `acacia::vfx_billboard` stages each
    registered view's pools from `GpuDrawList`; `AcaciaVfxBillboardFeature`
    draws both CPU-simulated and GPU-simulated emitters in one ordered
-   indirect loop (`draw_gpu.wgsl`). Depth collision runs in the render
+   indirect loop (`draw_gpu.wgsl`), cropping view projections and `vfx_output_depth` UVs to `OutputUpscale` when writing the graph output. Depth collision runs in the render
    graph once scene depth exists.
 4. On native targets a worker thread reads GPU live counts back a few
    frames later; a finishing GPU emitter finishes from them.

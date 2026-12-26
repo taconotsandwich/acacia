@@ -26,7 +26,8 @@ use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
 use crate::camera_selection::{ExclusiveCamera2D, select_active_camera_2d};
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, resolve_camera_2d_projection, target_size};
+use crate::camera2d::pixel_perfect::{output_is_capture, resolve_camera_2d_projection_for_output};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
@@ -74,7 +75,7 @@ pub fn prepare_light_2d_viewport_system(
     };
 
     let screen = target_size(&cam, screen, targets.as_deref());
-    **viewport = light_viewport(&cam, &transform, &screen, &ppu);
+    **viewport = light_viewport(&cam, &transform, &screen, &ppu, false);
 }
 
 fn light_viewport(
@@ -82,8 +83,9 @@ fn light_viewport(
     transform: &WorldTransform2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
+    capture: bool,
 ) -> LightViewport2D {
-    let proj = resolve_camera_2d_projection(camera, transform.position(), screen, ppu);
+    let proj = resolve_camera_2d_projection_for_output(camera, transform.position(), screen, ppu, capture);
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;
@@ -112,7 +114,8 @@ pub(crate) fn prepare_light2d_output(world: &mut acacia_ecs::World, camera: &cra
         .as_deref()
         .copied()
         .unwrap_or_default();
-    let value = light_viewport(&camera.camera, &camera.transform, &size, &ppu);
+    let capture = output_is_capture(world);
+    let value = light_viewport(&camera.camera, &camera.transform, &size, &ppu, capture);
     if let Some(mut viewport) = world.get_resource_mut::<LightViewport2D>() {
         *viewport = value;
     }

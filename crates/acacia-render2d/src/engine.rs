@@ -208,6 +208,11 @@ pub const fn camera_2d_pixel_snap_mode_raw(camera: &Camera2D) -> u8 {
     camera.pixel_snap_mode
 }
 
+#[cfg(feature = "render")]
+pub const fn camera_2d_upscale_filter_raw(camera: &Camera2D) -> u8 {
+    camera.upscale_filter
+}
+
 /// Validation failure for a [`Camera2D`] write.
 #[cfg(feature = "render")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -234,6 +239,10 @@ pub enum Camera2DWriteError {
     InvalidFramingMode,
     #[error("Camera2D pixel_snap_mode must be 0, 1, or 2")]
     InvalidPixelSnapMode,
+    #[error("Camera2D upscale_filter must be 0, 1, or 2")]
+    InvalidUpscaleFilter,
+    #[error("Camera2D smooth_camera must be 0 or 1")]
+    InvalidSmoothCamera,
 }
 
 /// Validated [`Camera2D`] snapshot ready to apply.
@@ -266,6 +275,8 @@ pub fn check_camera_2d(
     reference_resolution: [u32; 2],
     framing_mode: u8,
     pixel_snap_mode: u8,
+    upscale_filter: u8,
+    smooth_camera: u8,
 ) -> Result<ValidatedCamera2D, Camera2DWriteError> {
     if !zoom.is_finite() || zoom <= 0.0 {
         return Err(Camera2DWriteError::InvalidZoom);
@@ -307,6 +318,14 @@ pub fn check_camera_2d(
     if pixel_snap_mode > 2 {
         return Err(Camera2DWriteError::InvalidPixelSnapMode);
     }
+    if upscale_filter > 2 {
+        return Err(Camera2DWriteError::InvalidUpscaleFilter);
+    }
+    let smooth_camera = match smooth_camera {
+        0 => false,
+        1 => true,
+        _ => return Err(Camera2DWriteError::InvalidSmoothCamera),
+    };
     Ok(ValidatedCamera2D(Camera2D {
         zoom,
         background_color,
@@ -322,6 +341,8 @@ pub fn check_camera_2d(
         reference_resolution,
         framing_mode,
         pixel_snap_mode,
+        upscale_filter,
+        smooth_camera,
     }))
 }
 

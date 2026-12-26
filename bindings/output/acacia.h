@@ -2812,6 +2812,8 @@ struct acacia_camera2_d {
     uint8_t pixel_snap_mode;
     uint32_t reference_width;
     uint32_t reference_height;
+    uint8_t upscale_filter;
+    uint8_t smooth_camera;
 };
 
 struct acacia_parallax_layer {

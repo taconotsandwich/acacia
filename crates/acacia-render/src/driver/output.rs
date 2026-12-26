@@ -2,6 +2,96 @@ use crate::{CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView
 use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity};
 
+/// How an output's intermediate render target is sampled when blitted into its
+/// native output rectangle.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum OutputUpscaleFilter {
+    /// Hardware bilinear interpolation across texels.
+    #[default]
+    Linear,
+    /// Exact integer texel load (`floor(uv * dims)`).
+    Nearest,
+    /// Analytical box-overlap anti-shimmer filter: exact nearest in texel
+    /// interiors and at integer scales, 1-screen-pixel linear transitions at
+    /// fractional texel boundaries, and smooth bilinear below `1x`.
+    SharpBilinear,
+}
+
+impl OutputUpscaleFilter {
+    /// Shader selector code (`0.0` = linear, `1.0` = nearest, `2.0` = sharp bilinear).
+    pub const fn shader_code(self) -> f32 {
+        match self {
+            Self::Linear => 0.0,
+            Self::Nearest => 1.0,
+            Self::SharpBilinear => 2.0,
+        }
+    }
+}
+
+/// Source UV sub-rectangle and filter used when upscaling an output's
+/// intermediate render target into its native output rectangle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OutputUpscale {
+    pub filter: OutputUpscaleFilter,
+    pub source_uv: [f32; 4],
+}
+
+impl Default for OutputUpscale {
+    fn default() -> Self {
+        Self::FULL_LINEAR
+    }
+}
+
+impl OutputUpscale {
+    pub const FULL_LINEAR: Self = Self {
+        filter: OutputUpscaleFilter::Linear,
+        source_uv: [0.0, 0.0, 1.0, 1.0],
+    };
+
+    pub fn has_custom_source_uv(self) -> bool {
+        self.source_uv != [0.0, 0.0, 1.0, 1.0]
+    }
+
+    /// Crops `view_projection` from the full render target `[0, 0, 1, 1]` to
+    /// [`Self::source_uv`], returning the view-projection for passes that draw
+    /// directly into the output rectangle. Returns `view_projection` unchanged
+    /// when [`Self::source_uv`] covers the full `[0, 0, 1, 1]` extent.
+    pub fn crop_view_projection(self, view_projection: glam::Mat4) -> glam::Mat4 {
+        if !self.has_custom_source_uv() {
+            return view_projection;
+        }
+        let [u0, v0, u1, v1] = self.source_uv;
+        let du = u1 - u0;
+        let dv = v1 - v0;
+        if du.abs() <= f32::EPSILON || dv.abs() <= f32::EPSILON {
+            return view_projection;
+        }
+        let sx = 1.0 / du;
+        let sy = 1.0 / dv;
+        let tx = (1.0 - u0 - u1) * sx;
+        let ty = (v0 + v1 - 1.0) * sy;
+        let crop = glam::Mat4::from_cols(
+            glam::Vec4::new(sx, 0.0, 0.0, 0.0),
+            glam::Vec4::new(0.0, sy, 0.0, 0.0),
+            glam::Vec4::Z,
+            glam::Vec4::new(tx, ty, 0.0, 1.0),
+        );
+        crop * view_projection
+    }
+
+    /// Packs `[scale_x, scale_y, filter_code, 0.0]` for upscaling the
+    /// `source_uv` sub-rectangle of `source_size` into `dest_size`.
+    pub fn shader_params(self, source_size: (u32, u32), dest_size: (u32, u32)) -> [f32; 4] {
+        let src_uv_w = (self.source_uv[2] - self.source_uv[0]).abs();
+        let src_uv_h = (self.source_uv[3] - self.source_uv[1]).abs();
+        let src_texels_w = (source_size.0.max(1) as f32 * src_uv_w).max(1e-4);
+        let src_texels_h = (source_size.1.max(1) as f32 * src_uv_h).max(1e-4);
+        let scale_x = dest_size.0.max(1) as f32 / src_texels_w;
+        let scale_y = dest_size.1.max(1) as f32 / src_texels_h;
+        [scale_x, scale_y, self.filter.shader_code(), 0.0]
+    }
+}
+
 /// One output a frame renders: a camera's view into the frame target or a
 /// render texture, or the frame's default output, which has no camera.
 ///
@@ -30,6 +120,7 @@ pub struct RenderOutputDescriptor {
     pub(crate) clears_target: bool,
     pub(crate) viewport_pixels: Option<crate::camera::CameraViewportPixels>,
     pub(crate) render_extent: Option<(u32, u32)>,
+    pub(crate) upscale: OutputUpscale,
 }
 
 impl RenderOutputDescriptor {
@@ -58,6 +149,7 @@ impl RenderOutputDescriptor {
             clears_target: false,
             viewport_pixels: None,
             render_extent: None,
+            upscale: OutputUpscale::FULL_LINEAR,
         }
     }
 
@@ -159,6 +251,21 @@ impl RenderOutputDescriptor {
     /// The explicit pixel extent for intermediate render targets, if set.
     pub fn render_extent(&self) -> Option<(u32, u32)> {
         self.render_extent
+    }
+
+    /// The upscale filter and source UV sub-rectangle for intermediate render targets.
+    pub fn upscale(&self) -> OutputUpscale {
+        self.upscale
+    }
+
+    /// The upscale filter used when blitting an intermediate render target to the output.
+    pub fn upscale_filter(&self) -> OutputUpscaleFilter {
+        self.upscale.filter
+    }
+
+    /// Normalized `[u0, v0, u1, v1]` sub-rectangle sampled when blitting an intermediate render target.
+    pub fn upscale_source_uv(&self) -> [f32; 4] {
+        self.upscale.source_uv
     }
 
     /// Whether the output is the main camera's.
@@ -274,6 +381,19 @@ impl RenderOutputDescriptor {
     /// `render_scale` for non-capture outputs.
     pub fn with_render_extent(mut self, render_extent: Option<(u32, u32)>) -> Self {
         self.render_extent = render_extent;
+        self
+    }
+
+    /// The filter used when upscaling an intermediate render target into the output.
+    pub fn with_upscale_filter(mut self, filter: OutputUpscaleFilter) -> Self {
+        self.upscale.filter = filter;
+        self
+    }
+
+    /// Normalized `[u0, v0, u1, v1]` sub-rectangle sampled when upscaling an
+    /// intermediate render target into the output.
+    pub fn with_upscale_source_uv(mut self, source_uv: [f32; 4]) -> Self {
+        self.upscale.source_uv = source_uv;
         self
     }
 }

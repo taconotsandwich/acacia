@@ -25,6 +25,8 @@ pub struct FfiCamera2D {
     pub pixel_snap_mode: u8,
     pub reference_width: u32,
     pub reference_height: u32,
+    pub upscale_filter: u8,
+    pub smooth_camera: u8,
 }
 
 /// FFI-safe `ParallaxLayer` scalar payload (`scroll_factor`, `repeat_size`, `autoscroll`).

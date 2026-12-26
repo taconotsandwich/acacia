@@ -34,6 +34,7 @@ pub struct AcaciaLightRenderFeature2D {
     /// The camera viewport the pass reconstructs world positions from, and
     /// the background a clearing camera lights its sprites over.
     view: StreamedBuffer,
+    upscale_uniform: acacia_render::FilterUniformSlot,
 }
 
 impl Default for AcaciaLightRenderFeature2D {
@@ -52,6 +53,7 @@ impl AcaciaLightRenderFeature2D {
             target: target.into(),
             resources: Default::default(),
             view: StreamedBuffer::new("light2d_view_uniform_buf", BufferUsages::UNIFORM),
+            upscale_uniform: acacia_render::FilterUniformSlot::new("light2d_virtual_upscale"),
         }
     }
 }
@@ -110,13 +112,25 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
             };
             let encode_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
             let target_clear = background.map(|color| target_clear(color, encode_output));
-            let target: &str = &self.target;
             let shader_package = crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
             // The pass lights the part of the output the graph renders: all of an
             // intermediate target, which holds just that part, or that part of
-            // the output itself.
+            // the output itself. When the output uses a virtual render extent or
+            // sub-texel overscan without a post composite, light into a virtual
+            // target and upscale it with the output's filter and source UVs.
             let native = graph.native_output_rect();
-            let output_rect = (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
+            let virtual_upscale = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+                && ((graph.viewport_width(), graph.viewport_height()) != (native.2, native.3)
+                    || graph.output_upscale().has_custom_source_uv());
+            if virtual_upscale && let Some(clear) = target_clear {
+                graph.set_clear_color(clear);
+            }
+            let pass_target: std::borrow::Cow<'static, str> = if virtual_upscale {
+                "light2d_virtual".into()
+            } else {
+                self.target.clone()
+            };
+            let output_rect = (pass_target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
             let camera = world
                 .get_resource::<LightViewport2D>()
                 .zip(output_extent(graph, world))
@@ -128,10 +142,16 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                 let sprite_color_id = b.read("sprite_color");
                 let sprite_normal_id = b.read("sprite_normal");
                 let shadow_map_id = b.read(SHADOW_MAP_2D_NAME);
-                if let Some(clear) = target_clear {
-                    b.write_color_with_clear(target, format, clear);
+                if virtual_upscale {
+                    b.write_color_with_clear(
+                        &pass_target,
+                        format,
+                        target_clear.unwrap_or(acacia_rhi::Color::TRANSPARENT),
+                    );
+                } else if let Some(clear) = target_clear {
+                    b.write_color_with_clear(&pass_target, format, clear);
                 } else {
-                    b.write_color(target, format);
+                    b.write_color(&pass_target, format);
                 }
 
                 b.set_execute_with_world(move |ctx, world, res| {
@@ -226,6 +246,32 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                     pass.draw(0..3, 0..1);
                 });
             });
+            if virtual_upscale {
+                let blend = background
+                    .is_none()
+                    .then_some(acacia_rhi::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+                let filter_target = if graph.has_resource(&self.target) {
+                    acacia_render::FilterTarget::Existing {
+                        name: self.target.to_string(),
+                        format,
+                    }
+                } else {
+                    acacia_render::FilterTarget::Color {
+                        name: self.target.to_string(),
+                        format,
+                    }
+                };
+                acacia_render::filters::add_upscale_pass_with_blend(
+                    graph,
+                    "light2d_upscale",
+                    "light2d_virtual",
+                    filter_target,
+                    [native.0, native.1, native.2, native.3],
+                    graph.output_upscale(),
+                    self.upscale_uniform.clone(),
+                    blend,
+                );
+            }
         });
     }
 }
