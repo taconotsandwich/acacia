@@ -382,8 +382,9 @@ async fn read_stream(
     // Once the length is validated, reserve the frame's bytes before
     // allocating or reading the body; waiting here propagates QUIC stream
     // flow control to the peer. The body is then held to
-    // `frame_body_deadline` as it arrives, so a peer cannot hold its
-    // reservation by stalling or by sending slowly.
+    // `frame_body_deadline` across the connection's active stream bodies,
+    // so a stalled stream can hold its reservation only while sibling
+    // stream progress within the connection's capped credit lasts.
     loop {
         let mut length_prefix = [0u8; 4];
         match recv.read_exact(&mut length_prefix).await {

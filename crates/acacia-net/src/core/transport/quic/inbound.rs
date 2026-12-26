@@ -91,6 +91,7 @@ impl ConnectionInboundBudget {
     pub(super) fn stream_byte_limit(&self) -> usize {
         self.streams_limit
     }
+
     /// Reserves a datagram's bytes, or nothing when they are not free now.
     pub(super) fn try_reserve(&self, len: usize) -> Option<InboundReservation> {
         self.try_reserve_own(len).or_else(|| {

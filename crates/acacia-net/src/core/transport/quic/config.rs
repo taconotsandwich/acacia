@@ -46,12 +46,16 @@ pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES + 1024 * 1
 const _: () = assert!(INBOUND_BYTE_BUDGET_PER_CONNECTION + MAX_FRAME_BYTES <= INBOUND_SHARED_BYTE_BUDGET);
 
 /// How far behind `FRAME_BODY_MIN_BYTES_PER_SECOND` a stream frame's body
-/// may fall, counted from the reservation of its bytes.
+/// may fall, counted from the reservation of its bytes across the
+/// connection's active stream bodies.
 pub(super) const FRAME_BODY_DEADLINE_BASE: Duration = Duration::from_secs(5);
 
-/// Slowest link a frame body is waited for: 512 kbit/s. A peer is held to
-/// it at every byte of the body, so a maximum-size frame may take 256
-/// seconds on top of `FRAME_BODY_DEADLINE_BASE` only while it keeps arriving.
+/// Slowest link a connection's stream bodies are waited for: 512 kbit/s.
+/// A peer is held to it at every byte across its active stream bodies,
+/// crediting at most `INBOUND_BYTE_BUDGET_PER_CONNECTION` (17 MiB, 272 s)
+/// of sibling stream progress to one frame, so a maximum-size frame (16 MiB,
+/// 256 s) may take up to 256 seconds for its own bytes plus up to 272
+/// seconds of sibling progress on top of `FRAME_BODY_DEADLINE_BASE`.
 pub(super) const FRAME_BODY_MIN_BYTES_PER_SECOND: usize = 64 * 1024;
 
 /// Application close code and reason for a peer whose frame body missed its
