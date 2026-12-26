@@ -2,7 +2,7 @@
 
 The audio package's top editor crate: the Audio window, the hub that
 creates audio documents and opens every other audio window, and the
-tests that run the whole audio editor inside a real editor.
+composition checks across the sibling audio editor crates.
 
 Package: `acacia-audio`. Zone: tooling.
 
@@ -19,10 +19,9 @@ Package: `acacia-audio`. Zone: tooling.
 - Checks the composition: every registered panel and save check of the
   package, across all the sibling crates, against the documents and
   fixtures they name.
-- Holds the end-to-end tests of the audio editor: the sibling crates test
-  their own parts without an editor, and run against one here.
 - Holds no document machinery: the deck, panels, checks and live link
-  come from `acacia-audio-session-editor`.
+  come from `acacia-audio-session-editor`. Composed editor-app integration
+  tests and the `audio-live` workload live in `acacia-editor-app`.
 
 ## Layout
 
@@ -33,8 +32,6 @@ Package: `acacia-audio`. Zone: tooling.
 | `editor-assets/audio.html` | The hub document, compiled by `build.rs` |
 | `src/tests/document.rs` | The panel and check registry rules |
 | `src/tests/document/check.rs` | The save checks against `testdata/audio-refused` |
-| `tests/integration/` | The audio editor in a running editor |
-| `examples/audio_live/` | The `audio-live` example: the hub's live line against a remote inspection server |
 
 ## Key types
 
@@ -80,20 +77,17 @@ Package: `acacia-audio`. Zone: tooling.
    checked data type has a refused document there;
    `crates/acacia-audio-import/src/tests/document/refusal_parity.rs` holds
    the importer and loader to the same documents.
-6. On Linux, `build.rs` exports the `acacia_*` symbols of test binaries,
-   so the managed windows of the integration tests resolve
-   `[DllImport("acacia_ffi")]` in process.
+6. Must never depend on `acacia-editor-app` or `acacia-editor-ui`, even in
+   `[dev-dependencies]`, keeping the `acacia-editor-app` composition leaf
+   acyclic.
 
 ## Dependencies
 
 - Always: `acacia-editor-protocol`. `shell` adds the six sibling audio
-  editor crates with their `shell`, `acacia-editor-rs` and
-  `acacia-script-rs`; `graph` adds `acacia-graph-editor` (`host`) and
-  `acacia-graph`; `timeline` adds `acacia-timeline-editor`.
-  `acacia-editor-build` builds the assets.
-- Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
-  in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`);
-  the tests and `audio-live` take it, with `acacia-paths`, as dev-dependencies.
+  editor crates with their `shell`, `acacia-editor-rs`,
+  `acacia-script-rs` and `acacia-script-host`; `graph` forwards
+  `acacia-audio-media-editor/graph`. `acacia-editor-build` builds the
+  assets; `acacia-engine-packages` and `toml` support unit tests.
 - No sibling audio editor crate may depend on this one, which would be a
   cycle.
 - Dependent: `acacia-editor-app`, with `editor-package-acacia-audio`.
@@ -101,45 +95,18 @@ Package: `acacia-audio`. Zone: tooling.
 ## Features
 
 - `shell` (default): the window and the sibling crates.
-- `runtime`: forwards `acacia-audio-session-editor/runtime`, which
-  registers the audio package's Play start; the integration row turns it
-  on.
-- `graph`: the Audio Graph buttons and window, and the graph tests. The
-  acacia-graph package turns it on in the editor app through its
+- `graph`: the Audio Graph buttons and window, forwarded by the
+  `acacia-graph` package in `acacia-editor-app` through
   `editor_app_feature_entries`.
-- `timeline`: the Audio track of the scene timeline in the tests, through
-  `acacia-audio-media-editor/timeline` and `acacia-timeline-editor`.
-- `benchmarks`: `shell`, for the `audio-live` example.
 
 ## Testing
 
-- `src/tests/`: the registry rules above, with every sibling crate's
-  `register` and no editor.
-- `tests/integration/` (`shell`) runs the editor app's window frontend
-  with every audio editor crate: `audio_documents` (created, edited,
-  saved, undone and refused through the host routes, with the paired flow
-  holding the Rust window and a CoreClr window,
-  `tests/integration/audio/audio_documents/documents_window.cs`, to the
-  same behavior), `audio_editor`, `audio_live`, `audio_preview`, and one
-  `audio_authoring` module per sibling part. `audio_qualification`
-  (`graph`) runs the whole workflow in one project and one session. The
-  mixer console tests derive expected fader values from the mounted track
-  and thumb geometry and check that Apply records one undo step.
-- Steps: `breadth.acacia-audio-workspace-editor`,
-  `breadth.acacia-audio-workspace-editor.doc`,
-  `breadth.acacia-audio-workspace-editor.integration` (all but
-  `audio_authoring`), `breadth.acacia-audio-workspace-editor.audio-content`,
-  `breadth.acacia-audio-workspace-editor.audio-mixer`,
-  `breadth.acacia-audio-workspace-editor.audio-spatial`,
-  `breadth.acacia-audio-workspace-editor.audio-tools`,
-  `editor.audio-qualification`, `formal.reachability.benchmark-workloads`.
-  The integration rows need the import worker and managed editor fixture
-  and a .NET toolchain. Spatial gizmo assertions use the palette from
-  `acacia-editor-theme`.
-- The `audio-live` example measures the hub's live line and frame and
-  Stop latency on a quiet host; it is the editor-audio-live entry of
-  `benchmarks.toml`. `audio_live` compiles the example as a module and
-  shares its fixture and inspection backend.
+- `src/tests/`: the panel, save-check and refused-document registry rules
+  above, with every sibling crate's `register` and no running editor.
+- End-to-end window tests (`tests/audio_editor/`) and the `audio-live`
+  example live in `acacia-editor-app`, which composes the editor frontend.
+- Steps: `breadth.acacia-audio-workspace-editor` and
+  `breadth.acacia-audio-workspace-editor.doc`.
 
 ## Entry points
 

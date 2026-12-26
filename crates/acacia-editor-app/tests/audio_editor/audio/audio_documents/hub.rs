@@ -53,7 +53,7 @@ fn the_hub_opens_every_audio_window() {
         show_window_over(&mut editor.app, &editor.thread, shown, AUDIO_WINDOW);
         assert!(!window_shows(&editor, window), "{window} is not open yet");
         editor.click(button);
-        if window == "acacia-audio.graph" && !cfg!(feature = "graph") {
+        if window == "acacia-audio.graph" && !cfg!(feature = "audio-editor-graph-tests") {
             editor.settle("the hub explains why Graph is unavailable", |editor| {
                 editor.shown("audio-hub-status") == GRAPH_UNAVAILABLE
             });
@@ -81,7 +81,7 @@ fn the_hub_starts_a_graph_on_a_blank_canvas() {
     let mut editor = Documents::open(Backend::Rust);
     editor.type_into("audio-new-name", "blank");
     editor.click("audio-new-empty-graph");
-    if cfg!(feature = "graph") {
+    if cfg!(feature = "audio-editor-graph-tests") {
         editor.settle("the hub creates the graph", |editor| {
             editor.file("assets/graphs/blank.acaciadata").exists()
         });

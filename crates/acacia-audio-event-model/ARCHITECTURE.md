@@ -83,9 +83,9 @@ Package: `acacia-audio`. Zone: runtime.
   `acacia-binary` and `acacia-loader` for assets and loading.
 - Dependents: `acacia-audio-event`, `acacia-audio-bank`,
   `acacia-audio-device`, `acacia-audio-import`, `acacia-audio-ffi`,
-  `acacia-audio` (re-exports), and the editors
-  `acacia-audio-authoring-editor`, `acacia-audio-media-editor` and
-  `acacia-audio-workspace-editor`.
+  `acacia-audio` (re-exports), the editors
+  `acacia-audio-authoring-editor` and `acacia-audio-media-editor`, and
+  `acacia-editor-app` (`audio-editor-tests`).
 
 ## Features
 

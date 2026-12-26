@@ -101,8 +101,8 @@ Package: `acacia-graph`. Zone: tooling.
   the shared editor driver the integration tests include.
 - Dependents: `acacia-editor-app` (`host`, `shell`), `acacia-editor-cli`
   (`host`, no default features), `acacia-animation3d-editor`,
-  `acacia-behavior-editor`, `acacia-audio-media-editor`,
-  `acacia-audio-workspace-editor` and `acacia-rendering-editor`.
+  `acacia-behavior-editor`, `acacia-audio-media-editor` and
+  `acacia-rendering-editor`.
 
 ## Features
 
@@ -128,5 +128,5 @@ Package: `acacia-graph`. Zone: tooling.
 
 - `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
   and `crates/acacia-editor-cli/src/package_editors.rs`.
-- `GraphEditing`, used by `acacia-animation3d-editor` and
-  `acacia-audio-workspace-editor`.
+- `GraphEditing`, used by `acacia-animation3d-editor` and the composed
+  editor tests (`acacia-editor-app`, `acacia-editor-integration`).

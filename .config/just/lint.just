@@ -494,7 +494,6 @@ _lint-editor *args:
         --features acacia-audio-session-editor/runtime \
         --features acacia-audio-session-editor/shell \
         --features acacia-audio-session-editor/tweening \
-        --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
         --features acacia-net-editor/host \
         --features acacia-net-editor/shell \
@@ -519,6 +518,9 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
+        --features acacia-editor-app/audio-editor-tests \
+        --features acacia-editor-app/audio-editor-graph-tests \
+        --features acacia-editor-app/editor-package-acacia-timeline \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-editor-integration/package-parity \
         --features acacia-editor-integration/project-tests \

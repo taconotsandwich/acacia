@@ -258,7 +258,6 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), BreadthPolicy
             matches!(
                 package,
                 "acacia-animation3d-editor"
-                    | "acacia-audio-workspace-editor"
                     | "acacia-editor-app"
                     | "acacia-editor-ui"
                     | "acacia-graph-editor"

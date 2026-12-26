@@ -12,7 +12,7 @@ pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     host_frame(app);
 }
 
-#[cfg(feature = "timeline")]
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) fn click_at(app: &mut App, position: [f32; 2]) {
     pointer_frame(app, position, true);
     pointer_frame(app, position, false);
@@ -54,7 +54,7 @@ pub(crate) fn type_field(
     run_until_idle(app);
 }
 
-#[cfg(feature = "timeline")]
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) mod asset_preview {
     use super::*;
     use acacia_editor_ui::dock::EditorDock;
@@ -68,7 +68,7 @@ pub(crate) mod asset_preview {
     }
 }
 
-#[cfg(feature = "timeline")]
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) mod fields {
     use super::*;
     use acacia_editor::presentation::{
@@ -111,7 +111,7 @@ pub(crate) mod fields {
     }
 }
 
-#[cfg(feature = "timeline")]
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) mod menus {
     use super::*;
     use acacia_ui_mount::UISelectionKey;

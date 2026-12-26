@@ -130,10 +130,10 @@ Package: `acacia-audio`. Zone: tooling.
   through the shared `acacia-audio-session-editor` `Editor` harness
   (`src/lib.rs`).
 - The window and tool against a running editor are tested in
-  `acacia-audio-workspace-editor` (`audio_authoring::audio_spatial::`).
+  `acacia-editor-app` (`audio_authoring::audio_spatial::`).
 - Steps: `breadth.acacia-audio-spatial-editor`,
   `breadth.acacia-audio-spatial-editor.doc`, and
-  `breadth.acacia-audio-workspace-editor.audio-spatial`.
+  `breadth.acacia-editor-app.audio-spatial`.
 
 ## Entry points
 

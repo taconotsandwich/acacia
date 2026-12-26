@@ -1,7 +1,7 @@
 //! The audio hub's real socket state and quiet-host frame/Stop latency.
 
 #[cfg(not(test))]
-#[path = "../../../acacia-editor-app/tests/editor_ui/transport/backend.rs"]
+#[path = "../../tests/editor_ui/transport/backend.rs"]
 mod backend;
 #[cfg(test)]
 use crate::transport as backend;
@@ -18,7 +18,7 @@ use crate::transport::inspect_backend;
 use crate::driver as support;
 #[cfg(not(test))]
 #[allow(dead_code)]
-#[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
+#[path = "../../src/tests/editor_driver.rs"]
 mod support;
 
 use std::{
@@ -312,9 +312,9 @@ fn initialize_editor_registry() {
         acacia_audio_monitor_editor::register(_registry);
         acacia_audio_session_editor::register(_registry);
         acacia_audio_spatial_editor::register(_registry);
-        #[cfg(feature = "graph")]
+        #[cfg(feature = "editor-package-acacia-graph")]
         acacia_graph_editor::register(_registry);
-        #[cfg(feature = "timeline")]
+        #[cfg(feature = "editor-package-acacia-timeline")]
         acacia_timeline_editor::register(_registry);
     });
 }

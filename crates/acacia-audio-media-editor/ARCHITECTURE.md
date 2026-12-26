@@ -113,9 +113,9 @@ Window documents sit under `editor-assets/media/` and
 - `graph`: the Audio Graph schema, window and live audition. Turned on
   by `acacia-audio-workspace-editor/graph` and by the `acacia-graph`
   package's editor entries in `crates/acacia-editor-app/Cargo.toml`.
-- `timeline`: the `Audio` track and scrub, turned on the same way by
-  `acacia-audio-workspace-editor/timeline` and the `acacia-timeline`
-  package.
+- `timeline`: the `Audio` track and scrub, turned on by the
+  `acacia-timeline` package's editor entries in
+  `crates/acacia-editor-app/Cargo.toml`.
 - `benchmarks`: the workloads and the `grain_timing` and `media_close`
   examples, measured through the audio-editor-grain and
   audio-editor-media-close entries of `benchmarks.toml`.
@@ -129,12 +129,12 @@ Window documents sit under `editor-assets/media/` and
   `initialize_editor_registry` in `src/tests/registry.rs` installs the
   session editor's and this crate's registrations: the MIDI sampler panel
   and the Clip Audition window run on a linked editor's presentation.
-- Windows run end to end in `acacia-audio-workspace-editor`'s
+- Windows run end to end in `acacia-editor-app`'s `audio_editor`
   integration tests.
 - Steps: `breadth.acacia-audio-media-editor`,
   `breadth.acacia-audio-media-editor.doc`,
-  `breadth.acacia-audio-workspace-editor.audio-tools`,
-  `breadth.acacia-audio-workspace-editor.integration`,
+  `breadth.acacia-editor-app.audio-tools`,
+  `editor.audio-qualification`,
   `formal.reachability.benchmark-workloads`.
 
 ## Entry points

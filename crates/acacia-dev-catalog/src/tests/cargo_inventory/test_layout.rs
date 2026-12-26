@@ -22,8 +22,9 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-cli", "backend_conformance"),
     ("acacia-cli", "net_impairment"),
     // Builds the editor registry, which a process builds once, with the
-    // editor shell script's panels where `integration` builds it with the
-    // 2D and 3D rendering editors.
+    // audio or editor shell script's panels where `integration` builds it
+    // with the 2D and 3D rendering editors.
+    ("acacia-editor-app", "audio_editor"),
     ("acacia-editor-app", "editor_ui"),
     // CoreCLR libtest hosts: each starts the runtime once per process.
     ("acacia-editor-runtime", "scripted_play"),

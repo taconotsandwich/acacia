@@ -109,7 +109,7 @@ Package: `acacia-audio`. Zone: tooling.
 - `shell` (default): all but `play` and `tween_preview`; siblings turn it on.
 - `runtime`: the Play start and capture host, as the package's
   `editor_runtime_crates` entry: `acacia-play-child` links it without
-  `shell`; `acacia-audio-workspace-editor` forwards it.
+  `shell`; `acacia-editor-app` turns it on with `audio-editor-tests`.
 - `tweening`: the tween preview binding; the editor app turns it on with
   the acacia-tweening package.
 - `benchmarks`: `shell` and `acacia-benchmark-support`, for `live_timing`.
