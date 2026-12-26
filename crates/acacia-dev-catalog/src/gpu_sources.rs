@@ -34,11 +34,14 @@ pub enum GpuSourcesError {
     },
 }
 
-#[path = "tests/gpu_inventory/data.rs"]
-mod data;
-pub(crate) use data::GPU_PROBE_TEST_SOURCE_INVENTORY;
+#[path = "tests/gpu_inventory/sources.rs"]
+mod sources;
+pub(crate) use sources::GPU_PROBE_TEST_SOURCE_INVENTORY;
 #[cfg(test)]
-pub(crate) use data::GPU_SOURCE_BINDINGS;
+#[path = "tests/gpu_inventory/bindings.rs"]
+mod bindings;
+#[cfg(test)]
+pub(crate) use bindings::GPU_SOURCE_BINDINGS;
 
 // Backend sources whose live tests require a particular platform.
 const SOURCE_HOSTS: &[(&str, &str)] = &[
