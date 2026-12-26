@@ -20,6 +20,7 @@ impl Uses {
 
 #[derive(Clone, Debug)]
 pub(in super::super) struct Inspection {
+    pub(in super::super) program: String,
     pub(in super::super) owner: Vec<String>,
     pub(in super::super) words: Vec<String>,
     pub(in super::super) path_owners: Vec<Vec<String>>,
@@ -400,9 +401,12 @@ pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) 
         let Some(mut owner) = path(&create.func) else {
             continue;
         };
+        let Some(program) = create.args.first().and_then(literal) else {
+            continue;
+        };
         if owner.pop().as_deref() != Some("new")
             || create.args.len() != 1
-            || literal(create.args.first().unwrap()).as_deref() != Some("just")
+            || !matches!(program.as_str(), "just" | "/bin/ps")
         {
             continue;
         }
@@ -410,7 +414,12 @@ pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) 
         let mut end = at + 1;
         while let Some(Stmt::Expr(expression, Some(_))) = body.stmts.get(end) {
             let (receiver, chain) = chain(expression);
-            if !named(receiver, &name) {
+            if !named(receiver, &name)
+                || chain.is_empty()
+                || !chain
+                    .iter()
+                    .all(|call| matches!(call.method.to_string().as_str(), "arg" | "args"))
+            {
                 break;
             }
             calls.extend(chain);
@@ -434,6 +443,7 @@ pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) 
         }
         let uses = audit(&name, body.stmts[..at].iter().chain(body.stmts[end..].iter()));
         found.inspections.push(Inspection {
+            program,
             owner,
             words,
             path_owners,
