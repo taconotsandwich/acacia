@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -128,10 +128,10 @@ use config::{
 };
 use driver::drive_connection;
 #[cfg(test)]
-use driver::{FrameBodyError, frame_body_deadline, read_frame_body};
+use driver::{ConnectionBodyProgress, FrameBodyError, frame_body_deadline, read_frame_body};
 use inbound::{
-    ConnectionInboundBudget, InboundBudget, LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received,
-    wait_for_shutdown,
+    ConnectionInboundBudget, InboundBudget, InboundBudgetLimits, LastWarn, QueuedInboundEvent, take_warning_slot,
+    try_send_received, wait_for_shutdown,
 };
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 use tls::make_client_config_insecure;

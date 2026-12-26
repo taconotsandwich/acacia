@@ -14,6 +14,25 @@ pub(super) struct InboundReservation {
     _connection: Option<ByteReservation>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct InboundBudgetLimits {
+    pub(super) guaranteed: usize,
+    pub(super) shared: usize,
+    pub(super) guaranteed_per_connection: usize,
+    pub(super) streams_per_connection: usize,
+}
+
+impl Default for InboundBudgetLimits {
+    fn default() -> Self {
+        Self {
+            guaranteed: INBOUND_GUARANTEED_BYTE_BUDGET,
+            shared: INBOUND_SHARED_BYTE_BUDGET,
+            guaranteed_per_connection: INBOUND_GUARANTEED_BYTES_PER_CONNECTION,
+            streams_per_connection: INBOUND_BYTE_BUDGET_PER_CONNECTION,
+        }
+    }
+}
+
 /// The payload bytes of one transport that wait for `poll`, at most
 /// `INBOUND_QUEUE_BYTE_BUDGET` in two pools.
 pub(super) struct InboundBudget {
@@ -22,21 +41,30 @@ pub(super) struct InboundBudget {
     /// them together with those of the connection that took its place.
     guaranteed: Arc<ByteBudget>,
     shared: Arc<ByteBudget>,
+    guaranteed_per_connection: usize,
+    streams_per_connection: usize,
 }
 
 impl InboundBudget {
     pub(super) fn new() -> Arc<Self> {
+        Self::with_limits(InboundBudgetLimits::default())
+    }
+
+    pub(super) fn with_limits(limits: InboundBudgetLimits) -> Arc<Self> {
         Arc::new(Self {
-            guaranteed: ByteBudget::new(INBOUND_GUARANTEED_BYTE_BUDGET),
-            shared: ByteBudget::new(INBOUND_SHARED_BYTE_BUDGET),
+            guaranteed: ByteBudget::new(limits.guaranteed),
+            shared: ByteBudget::new(limits.shared),
+            guaranteed_per_connection: limits.guaranteed_per_connection,
+            streams_per_connection: limits.streams_per_connection,
         })
     }
 
     /// The part of the budget a new connection takes its frames from.
     pub(super) fn connection(self: &Arc<Self>) -> ConnectionInboundBudget {
         ConnectionInboundBudget {
-            own: ByteBudget::new(INBOUND_GUARANTEED_BYTES_PER_CONNECTION),
-            streams: ByteBudget::new(INBOUND_BYTE_BUDGET_PER_CONNECTION),
+            own: ByteBudget::new(self.guaranteed_per_connection),
+            streams: ByteBudget::new(self.streams_per_connection),
+            streams_limit: self.streams_per_connection,
             transport: self.clone(),
         }
     }
@@ -55,10 +83,14 @@ pub(super) struct ConnectionInboundBudget {
     own: Arc<ByteBudget>,
     /// What the connection's stream frames may hold of the shared pool.
     streams: Arc<ByteBudget>,
+    streams_limit: usize,
     transport: Arc<InboundBudget>,
 }
 
 impl ConnectionInboundBudget {
+    pub(super) fn stream_byte_limit(&self) -> usize {
+        self.streams_limit
+    }
     /// Reserves a datagram's bytes, or nothing when they are not free now.
     pub(super) fn try_reserve(&self, len: usize) -> Option<InboundReservation> {
         self.try_reserve_own(len).or_else(|| {

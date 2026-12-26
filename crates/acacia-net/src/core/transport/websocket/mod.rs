@@ -69,6 +69,15 @@ impl WebSocketTransport {
         config: WebSocketServerConfig,
         authenticator: Arc<dyn AuthHandler>,
     ) -> Result<Self, TransportError> {
+        Self::listen_with_byte_budget(addr, config, authenticator, INBOUND_BYTE_BUDGET)
+    }
+
+    pub(super) fn listen_with_byte_budget(
+        addr: SocketAddr,
+        config: WebSocketServerConfig,
+        authenticator: Arc<dyn AuthHandler>,
+        inbound_byte_budget: usize,
+    ) -> Result<Self, TransportError> {
         if config.security.is_local_development() && !addr.ip().is_loopback() {
             return Err(TransportError::Backend(
                 "unencrypted development WebSocket listeners require a loopback address".into(),
@@ -101,7 +110,7 @@ impl WebSocketTransport {
             authenticator,
             verifier,
             sender,
-            ByteBudget::new(INBOUND_BYTE_BUDGET),
+            ByteBudget::new(inbound_byte_budget),
             stopped,
         ));
         Ok(Self {

@@ -375,6 +375,26 @@ async fn a_waiting_frame_takes_the_guaranteed_or_the_shared_bytes_that_free_up_f
 }
 
 #[tokio::test]
+async fn a_connection_budget_holds_a_maximum_frame_and_a_smaller_shared_one() {
+    let inbound = InboundBudget::new();
+    let budget = inbound.connection();
+    let large = budget
+        .reserve(MAX_FRAME_BYTES)
+        .await
+        .expect("a connection reserves a maximum-size frame");
+    let smaller = budget
+        .reserve(INBOUND_GUARANTEED_BYTES_PER_CONNECTION + 1)
+        .await
+        .expect("the connection still has shared room past its guaranteed bytes");
+    assert_eq!(
+        inbound.reserved_bytes(),
+        MAX_FRAME_BYTES + INBOUND_GUARANTEED_BYTES_PER_CONNECTION + 1
+    );
+    drop((large, smaller));
+    assert_eq!(inbound.reserved_bytes(), 0);
+}
+
+#[tokio::test]
 async fn a_frame_larger_than_a_connection_may_hold_is_refused_at_once() {
     let inbound = InboundBudget::new();
     let refused = inbound
@@ -425,7 +445,8 @@ async fn a_frame_body_that_never_starts_is_late_after_the_base_however_long_the_
     let mut payload = vec![0; MAX_FRAME_BYTES];
     let reserved_at = tokio::time::Instant::now();
 
-    let read = read_frame_body(&mut recv, &mut payload).await;
+    let progress = ConnectionBodyProgress::new(INBOUND_BYTE_BUDGET_PER_CONNECTION);
+    let read = read_frame_body(&mut recv, &mut payload, &progress).await;
 
     assert!(matches!(read, Err(FrameBodyError::Late)), "{read:?}");
     let waited = reserved_at.elapsed();
@@ -445,7 +466,8 @@ async fn a_frame_body_that_stalls_is_late_by_the_deadline_of_what_arrived() {
     let reserved_at = tokio::time::Instant::now();
     peer.write_all(&vec![7; arrived]).await.expect("the start of the body");
 
-    let read = read_frame_body(&mut recv, &mut payload).await;
+    let progress = ConnectionBodyProgress::new(INBOUND_BYTE_BUDGET_PER_CONNECTION);
+    let read = read_frame_body(&mut recv, &mut payload, &progress).await;
 
     assert!(matches!(read, Err(FrameBodyError::Late)), "{read:?}");
     let waited = reserved_at.elapsed();
@@ -470,7 +492,8 @@ async fn a_frame_body_that_keeps_to_the_slowest_link_arrives_whole() {
         peer
     });
 
-    let read = read_frame_body(&mut recv, &mut payload).await;
+    let progress = ConnectionBodyProgress::new(INBOUND_BYTE_BUDGET_PER_CONNECTION);
+    let read = read_frame_body(&mut recv, &mut payload, &progress).await;
 
     assert!(read.is_ok(), "{read:?}");
     assert!(payload.iter().all(|byte| *byte == 7));
@@ -486,12 +509,125 @@ async fn a_frame_body_whose_stream_ends_early_is_a_read_error() {
     peer.write_all(&[7; 10]).await.expect("the start of the body");
     drop(peer);
 
-    let read = read_frame_body(&mut recv, &mut payload).await;
+    let progress = ConnectionBodyProgress::new(INBOUND_BYTE_BUDGET_PER_CONNECTION);
+    let read = read_frame_body(&mut recv, &mut payload, &progress).await;
 
     assert!(
         matches!(&read, Err(FrameBodyError::Read(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof),
         "{read:?}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn concurrent_frame_bodies_sharing_the_slowest_link_arrive_whole() {
+    use tokio::io::AsyncWriteExt;
+
+    let progress = ConnectionBodyProgress::new(INBOUND_BYTE_BUDGET_PER_CONNECTION);
+
+    // Bytes read before a new frame reserves must never extend that frame's deadline.
+    let prior_bytes = FRAME_BODY_MIN_BYTES_PER_SECOND * 5;
+    let (mut prior_peer, mut prior_recv) = tokio::io::duplex(prior_bytes);
+    prior_peer
+        .write_all(&vec![3; prior_bytes])
+        .await
+        .expect("prior frame body");
+    let mut prior_payload = vec![0; prior_bytes];
+    assert!(
+        read_frame_body(&mut prior_recv, &mut prior_payload, &progress)
+            .await
+            .is_ok()
+    );
+
+    let (_stalled_peer, mut stalled_recv) = tokio::io::duplex(64);
+    let mut stalled_payload = vec![0; 64];
+    let stalled_start = tokio::time::Instant::now();
+    let stalled = read_frame_body(&mut stalled_recv, &mut stalled_payload, &progress).await;
+    assert!(matches!(stalled, Err(FrameBodyError::Late)));
+    assert!((FRAME_BODY_DEADLINE_BASE..=FRAME_BODY_DEADLINE_BASE + TIMER_SLACK).contains(&stalled_start.elapsed()));
+
+    // Two concurrent frames share one slowest-link pipe sequentially: the second
+    // waits longer than `FRAME_BODY_DEADLINE_BASE` while the first keeps arriving.
+    let seconds_each = 8;
+    let frame_len = FRAME_BODY_MIN_BYTES_PER_SECOND * seconds_each;
+    let (mut first_peer, mut first_recv) = tokio::io::duplex(FRAME_BODY_MIN_BYTES_PER_SECOND);
+    let (mut second_peer, mut second_recv) = tokio::io::duplex(FRAME_BODY_MIN_BYTES_PER_SECOND);
+    let first_progress = progress.clone();
+    let second_progress = progress.clone();
+
+    let first_reader = tokio::spawn(async move {
+        let mut payload = vec![0; frame_len];
+        read_frame_body(&mut first_recv, &mut payload, &first_progress)
+            .await
+            .map(|()| payload)
+    });
+    let second_reader = tokio::spawn(async move {
+        let mut payload = vec![0; frame_len];
+        read_frame_body(&mut second_recv, &mut payload, &second_progress)
+            .await
+            .map(|()| payload)
+    });
+    tokio::task::yield_now().await;
+
+    for _ in 0..seconds_each {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        first_peer
+            .write_all(&vec![5; FRAME_BODY_MIN_BYTES_PER_SECOND])
+            .await
+            .expect("first stream chunk");
+    }
+    for _ in 0..seconds_each {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        second_peer
+            .write_all(&vec![9; FRAME_BODY_MIN_BYTES_PER_SECOND])
+            .await
+            .expect("second stream chunk");
+    }
+
+    let first_payload = first_reader.await.expect("first reader").expect("first frame arrives");
+    let second_payload = second_reader
+        .await
+        .expect("second reader")
+        .expect("second frame arrives");
+    assert!(first_payload.iter().all(|byte| *byte == 5));
+    assert!(second_payload.iter().all(|byte| *byte == 9));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stalled_frame_body_is_late_once_other_streams_exhaust_shared_credit() {
+    use tokio::io::AsyncWriteExt;
+
+    let shared_seconds = 3;
+    let progress = ConnectionBodyProgress::new(FRAME_BODY_MIN_BYTES_PER_SECOND * shared_seconds);
+    let (_stalled_peer, mut stalled_recv) = tokio::io::duplex(64);
+    let (mut active_peer, mut active_recv) = tokio::io::duplex(FRAME_BODY_MIN_BYTES_PER_SECOND);
+
+    let active_seconds = 10;
+    let active_progress = progress.clone();
+    let active_reader = tokio::spawn(async move {
+        let mut payload = vec![0; FRAME_BODY_MIN_BYTES_PER_SECOND * active_seconds];
+        read_frame_body(&mut active_recv, &mut payload, &active_progress).await
+    });
+    let active_sender = tokio::spawn(async move {
+        for _ in 0..active_seconds {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            active_peer
+                .write_all(&vec![4; FRAME_BODY_MIN_BYTES_PER_SECOND])
+                .await
+                .expect("active stream chunk");
+        }
+        active_peer
+    });
+
+    let mut stalled_payload = vec![0; 64];
+    let reserved_at = tokio::time::Instant::now();
+    let stalled = read_frame_body(&mut stalled_recv, &mut stalled_payload, &progress).await;
+    let waited = reserved_at.elapsed();
+    let due = FRAME_BODY_DEADLINE_BASE + Duration::from_secs(shared_seconds as u64);
+    assert!(matches!(stalled, Err(FrameBodyError::Late)), "{stalled:?}");
+    assert!((due..=due + TIMER_SLACK).contains(&waited), "waited {waited:?}");
+
+    assert!(active_reader.await.expect("active reader").is_ok());
+    active_sender.await.expect("active sender");
 }
 
 #[tokio::test]

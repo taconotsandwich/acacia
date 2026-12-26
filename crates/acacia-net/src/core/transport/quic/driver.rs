@@ -146,6 +146,7 @@ pub(super) async fn drive_connection(
     let reader_conn = conn.clone();
     let reader_tx = inbound_tx.clone();
     let budget = inbound_byte_budget.connection();
+    let body_progress = ConnectionBodyProgress::new(budget.stream_byte_limit());
     let reader_budget = budget.clone();
     let reader_shutdown = shutdown.clone();
     let streams = StreamReaders {
@@ -153,6 +154,7 @@ pub(super) async fn drive_connection(
         connection: conn.clone(),
         out: inbound_tx.clone(),
         budget,
+        body_progress,
     };
     let reader_handle = tokio::spawn(async move {
         let mut stream_readers = JoinSet::new();
@@ -321,6 +323,41 @@ pub(super) async fn drive_connection(
         .await;
 }
 
+/// Authenticated frame-body bytes read across one connection, so concurrent
+/// stream frames that share its link do not each require the whole minimum
+/// link rate on their own, while a stalled stream still expires once a
+/// connection budget's worth of other stream bytes has arrived.
+#[derive(Clone)]
+pub(super) struct ConnectionBodyProgress {
+    received: Arc<AtomicU64>,
+    max_shared_credit: usize,
+}
+
+impl ConnectionBodyProgress {
+    pub(super) fn new(max_shared_credit: usize) -> Self {
+        Self {
+            received: Arc::new(AtomicU64::new(0)),
+            max_shared_credit,
+        }
+    }
+
+    fn snapshot(&self) -> u64 {
+        self.received.load(Ordering::Relaxed)
+    }
+
+    fn record(&self, bytes: usize) {
+        self.received.fetch_add(bytes as u64, Ordering::Relaxed);
+    }
+
+    fn credited_bytes(&self, start: u64, own_received: usize) -> usize {
+        let connection_since_start = self.snapshot().saturating_sub(start);
+        let other_received = connection_since_start
+            .saturating_sub(own_received as u64)
+            .min(self.max_shared_credit as u64) as usize;
+        own_received.saturating_add(other_received)
+    }
+}
+
 /// What the stream readers of one connection share.
 #[derive(Clone)]
 struct StreamReaders {
@@ -328,6 +365,7 @@ struct StreamReaders {
     connection: quinn::Connection,
     out: FlumeSender<QueuedInboundEvent>,
     budget: ConnectionInboundBudget,
+    body_progress: ConnectionBodyProgress,
 }
 
 async fn read_stream(
@@ -377,7 +415,7 @@ async fn read_stream(
             }
         };
         let mut payload = vec![0u8; len];
-        match read_frame_body(&mut recv, &mut payload).await {
+        match read_frame_body(&mut recv, &mut payload, &streams.body_progress).await {
             Ok(()) => {}
             Err(FrameBodyError::Read(error)) => {
                 tracing::trace!("frame body read error: {error}");
@@ -424,24 +462,36 @@ pub(super) enum FrameBodyError {
 }
 
 /// Reads a stream frame's body into `payload`. The peer is held to
-/// `frame_body_deadline` at every byte, not only at the last: its next bytes
-/// are due by the deadline of those that have arrived, so a peer that stalls
-/// gives its reservation up without the wait a whole frame is allowed. Each
-/// read is polled before its deadline, so bytes that were already there when
-/// a busy runtime gave the reader its turn late are never counted as late.
+/// `frame_body_deadline` at every byte across the connection's active stream
+/// bodies, capped to one connection stream budget of bytes on sibling streams,
+/// so concurrent streams sharing one slow link do not starve each other while
+/// a stream that stalls gives its reservation up without indefinite deferral.
+/// Each read is polled before its deadline, so bytes that were already there
+/// when a busy runtime gave the reader its turn late are never counted as
+/// late.
 pub(super) async fn read_frame_body(
     recv: &mut (impl AsyncRead + Unpin),
     payload: &mut [u8],
+    progress: &ConnectionBodyProgress,
 ) -> Result<(), FrameBodyError> {
     let reserved_at = tokio::time::Instant::now();
+    let start = progress.snapshot();
     let mut received = 0;
     while received < payload.len() {
-        let due = reserved_at + frame_body_deadline(received);
+        let due = reserved_at + frame_body_deadline(progress.credited_bytes(start, received));
         match tokio::time::timeout_at(due, recv.read(&mut payload[received..])).await {
             Ok(Ok(0)) => return Err(FrameBodyError::Read(std::io::ErrorKind::UnexpectedEof.into())),
-            Ok(Ok(read)) => received += read,
+            Ok(Ok(read)) => {
+                received += read;
+                progress.record(read);
+            }
             Ok(Err(error)) => return Err(FrameBodyError::Read(error)),
-            Err(_) => return Err(FrameBodyError::Late),
+            Err(_) => {
+                let updated_due = reserved_at + frame_body_deadline(progress.credited_bytes(start, received));
+                if updated_due <= due {
+                    return Err(FrameBodyError::Late);
+                }
+            }
         }
     }
     Ok(())
