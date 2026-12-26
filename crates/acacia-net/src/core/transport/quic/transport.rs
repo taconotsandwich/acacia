@@ -9,6 +9,7 @@ pub(super) struct ServerAdmissionLimits {
     pub(super) pending_handshakes: usize,
     pub(super) active_connections: usize,
     pub(super) sender_queue: usize,
+    pub(super) inbound_budget: InboundBudgetLimits,
 }
 
 impl Default for ServerAdmissionLimits {
@@ -17,6 +18,7 @@ impl Default for ServerAdmissionLimits {
             pending_handshakes: MAX_PENDING_HANDSHAKES,
             active_connections: MAX_ACCEPTED_CONNECTIONS,
             sender_queue: ACCEPTED_SENDER_QUEUE_CAPACITY,
+            inbound_budget: InboundBudgetLimits::default(),
         }
     }
 }
@@ -107,7 +109,7 @@ impl QuicTransport {
             Endpoint::server(server_cfg, addr).map_err(|e| TransportError::Backend(format!("endpoint: {e}")))?
         };
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
-        let inbound_byte_budget = InboundBudget::new();
+        let inbound_byte_budget = InboundBudget::with_limits(admission_limits.inbound_budget);
         let mut this = Self {
             runtime: Some(runtime),
             endpoint,

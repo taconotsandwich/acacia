@@ -23,13 +23,33 @@ impl AuthHandler for Verifier {
     }
 }
 
-fn listener() -> (WebSocketTransport, Arc<Verifier>, Runtime) {
-    let config = WebSocketServerConfig::new("/game", WebSocketServerSecurity::local_development())
+fn listener_config() -> WebSocketServerConfig {
+    WebSocketServerConfig::new("/game", WebSocketServerSecurity::local_development())
         .unwrap()
         .with_allowed_origins(vec!["https://game.example".into()])
-        .unwrap();
+        .unwrap()
+}
+
+fn listener() -> (WebSocketTransport, Arc<Verifier>, Runtime) {
     let verifier = Arc::new(Verifier(AtomicUsize::new(0)));
-    let server = WebSocketTransport::listen("127.0.0.1:0".parse().unwrap(), config, verifier.clone()).unwrap();
+    let server =
+        WebSocketTransport::listen("127.0.0.1:0".parse().unwrap(), listener_config(), verifier.clone()).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    (server, verifier, runtime)
+}
+
+fn listener_with_byte_budget(inbound_byte_budget: usize) -> (WebSocketTransport, Arc<Verifier>, Runtime) {
+    let verifier = Arc::new(Verifier(AtomicUsize::new(0)));
+    let server = WebSocketTransport::listen_with_byte_budget(
+        "127.0.0.1:0".parse().unwrap(),
+        listener_config(),
+        verifier.clone(),
+        inbound_byte_budget,
+    )
+    .unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -255,8 +275,7 @@ fn receive(server: &mut WebSocketTransport, count: usize) -> Vec<(u64, Bytes)> {
 }
 
 /// One peer takes all the room with `messages`, and another then sends one.
-fn assert_all_arrive(messages: &[Bytes]) {
-    let (mut server, _, runtime) = listener();
+fn assert_all_arrive_on(mut server: WebSocketTransport, runtime: Runtime, messages: &[Bytes]) {
     let (mut other, other_conn) = authenticated(&mut server, &runtime);
     let (mut socket, conn) = flood(&mut server, &runtime, messages);
 
@@ -278,16 +297,22 @@ fn assert_all_arrive(messages: &[Bytes]) {
 
 #[test]
 fn a_peer_that_fills_the_queue_closes_no_connection() {
-    assert_all_arrive(&vec![frame(0, 1, b""); INBOUND_QUEUE_CAPACITY + 1]);
+    let (server, _, runtime) = listener();
+    assert_all_arrive_on(server, runtime, &vec![frame(0, 1, b""); INBOUND_QUEUE_CAPACITY + 1]);
 }
 
 #[test]
 fn a_peer_that_fills_the_byte_budget_closes_no_connection() {
-    let payload = vec![0; MAX_TRANSPORT_FRAME_BYTES - frame(0, 1, b"").len()];
-    assert_all_arrive(&vec![
-        frame(0, 1, &payload);
-        INBOUND_BYTE_BUDGET / MAX_TRANSPORT_FRAME_BYTES
-    ]);
+    const TEST_FRAME_BYTES: usize = 8 * 1024;
+    const TEST_BYTE_BUDGET: usize = 4 * TEST_FRAME_BYTES;
+
+    let (server, _, runtime) = listener_with_byte_budget(TEST_BYTE_BUDGET);
+    let payload = vec![0; TEST_FRAME_BYTES - frame(0, 1, b"").len()];
+    assert_all_arrive_on(
+        server,
+        runtime,
+        &vec![frame(0, 1, &payload); TEST_BYTE_BUDGET / TEST_FRAME_BYTES],
+    );
 }
 
 #[test]

@@ -2,8 +2,34 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(20);
 
-/// The smallest frame that never fits in a connection's guaranteed bytes.
-const PAST_GUARANTEED: usize = INBOUND_GUARANTEED_BYTES_PER_CONNECTION + 1;
+/// Scaled two-pool inbound budget for wire backpressure tests so real-socket
+/// runs exercise the exact pool boundaries without flooding loopback with tens
+/// of megabytes.
+const TEST_GUARANTEED_PER_CONN: usize = 8 * 1024;
+const TEST_PAST_GUARANTEED: usize = TEST_GUARANTEED_PER_CONN + 1;
+const TEST_LARGE_FRAME_BYTES: usize = 64 * 1024;
+const TEST_STREAMS_PER_CONN: usize = TEST_LARGE_FRAME_BYTES + 32 * 1024;
+const TEST_SHARED_BUDGET: usize = 2 * TEST_LARGE_FRAME_BYTES;
+const TEST_QUEUE_BUDGET: usize = 4 * TEST_LARGE_FRAME_BYTES;
+
+fn local_server_with_inbound_budget(identity: &NetworkServerIdentity, budget: InboundBudgetLimits) -> QuicTransport {
+    local_server_with_limits(
+        identity,
+        ServerAdmissionLimits {
+            inbound_budget: budget,
+            ..ServerAdmissionLimits::default()
+        },
+    )
+}
+
+fn test_inbound_budget() -> InboundBudgetLimits {
+    InboundBudgetLimits {
+        guaranteed: 4 * TEST_GUARANTEED_PER_CONN,
+        shared: TEST_SHARED_BUDGET,
+        guaranteed_per_connection: TEST_GUARANTEED_PER_CONN,
+        streams_per_connection: TEST_STREAMS_PER_CONN,
+    }
+}
 
 fn authenticated_raw_connection(
     address: SocketAddr,
@@ -47,23 +73,23 @@ fn wait_for_reserved_bytes(server: &QuicTransport, expected: usize, what: &str) 
 #[test]
 fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let server = local_server(&development.server_identity());
+    let server = local_server_with_inbound_budget(&development.server_identity(), test_inbound_budget());
     let address = server.local_addr().expect("server address");
 
-    // Enough maximum-size frames to fill the whole shared budget, none of
-    // which the engine takes, since the server is never polled. The peer's
-    // own budget has room for one of them.
+    // Enough large frames to fill the whole shared budget, none of which the
+    // engine takes, since the server is never polled. The peer's own stream
+    // budget has room for one of them.
     let (flood_runtime, _flood_endpoint, flood) = authenticated_raw_connection(address, &development.client_trust());
-    for _ in 0..INBOUND_QUEUE_BYTE_BUDGET / MAX_FRAME_BYTES {
-        send_frame(&flood_runtime, &flood, vec![0; MAX_FRAME_BYTES]);
+    for _ in 0..TEST_QUEUE_BUDGET / TEST_LARGE_FRAME_BYTES {
+        send_frame(&flood_runtime, &flood, vec![0; TEST_LARGE_FRAME_BYTES]);
     }
-    wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the flooding peer holds one frame");
+    wait_for_reserved_bytes(&server, TEST_LARGE_FRAME_BYTES, "the flooding peer holds one frame");
 
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
-    send_frame(&runtime, &connection, vec![7; PAST_GUARANTEED]);
+    send_frame(&runtime, &connection, vec![7; TEST_PAST_GUARANTEED]);
     wait_for_reserved_bytes(
         &server,
-        MAX_FRAME_BYTES + PAST_GUARANTEED,
+        TEST_LARGE_FRAME_BYTES + TEST_PAST_GUARANTEED,
         "another peer's frame is reserved beside the flooding peer's",
     );
 }
@@ -71,29 +97,25 @@ fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
 #[test]
 fn peers_that_fill_the_shared_budget_leave_another_its_guaranteed_bytes() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let server = local_server(&development.server_identity());
+    let server = local_server_with_inbound_budget(&development.server_identity(), test_inbound_budget());
     let address = server.local_addr().expect("server address");
 
     // The engine takes nothing, since the server is never polled, so what
     // these peers fill stays full.
-    let floods: Vec<_> = (0..INBOUND_QUEUE_BYTE_BUDGET / MAX_FRAME_BYTES)
+    let floods: Vec<_> = (0..TEST_QUEUE_BUDGET / TEST_LARGE_FRAME_BYTES)
         .map(|_| {
             let peer = authenticated_raw_connection(address, &development.client_trust());
-            send_frame(&peer.0, &peer.2, vec![0; MAX_FRAME_BYTES]);
+            send_frame(&peer.0, &peer.2, vec![0; TEST_LARGE_FRAME_BYTES]);
             peer
         })
         .collect();
-    wait_for_reserved_bytes(
-        &server,
-        INBOUND_SHARED_BYTE_BUDGET,
-        "the flooding peers fill the budget",
-    );
+    wait_for_reserved_bytes(&server, TEST_SHARED_BUDGET, "the flooding peers fill the budget");
 
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
     send_frame(&runtime, &connection, vec![7]);
     wait_for_reserved_bytes(
         &server,
-        INBOUND_SHARED_BYTE_BUDGET + 1,
+        TEST_SHARED_BUDGET + 1,
         "another peer's small frame is reserved all the same",
     );
     drop(floods);
@@ -102,17 +124,17 @@ fn peers_that_fill_the_shared_budget_leave_another_its_guaranteed_bytes() {
 #[test]
 fn a_peer_that_holds_a_maximum_frame_still_has_shared_room_for_a_smaller_one() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let server = local_server(&development.server_identity());
+    let server = local_server_with_inbound_budget(&development.server_identity(), test_inbound_budget());
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
 
-    send_frame(&runtime, &connection, vec![0; MAX_FRAME_BYTES]);
-    wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the maximum-size frame is held");
-    send_frame(&runtime, &connection, vec![7; PAST_GUARANTEED]);
+    send_frame(&runtime, &connection, vec![0; TEST_LARGE_FRAME_BYTES]);
+    wait_for_reserved_bytes(&server, TEST_LARGE_FRAME_BYTES, "the large frame is held");
+    send_frame(&runtime, &connection, vec![7; TEST_PAST_GUARANTEED]);
     wait_for_reserved_bytes(
         &server,
-        MAX_FRAME_BYTES + PAST_GUARANTEED,
-        "the peer's smaller frame is reserved beside its maximum-size one",
+        TEST_LARGE_FRAME_BYTES + TEST_PAST_GUARANTEED,
+        "the peer's smaller frame is reserved beside its large one",
     );
 }
 
@@ -162,6 +184,81 @@ fn a_frame_body_that_stalls_closes_the_connection_however_long_the_frame() {
     }
 }
 
+#[test]
+fn concurrent_frames_sharing_the_slowest_link_do_not_miss_the_body_deadline() {
+    const WAITING_BYTES: usize = 64;
+    const ACTIVE_CHUNKS: usize = 3;
+    const ACTIVE_BYTES: usize = ACTIVE_CHUNKS * FRAME_BODY_MIN_BYTES_PER_SECOND;
+
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let mut server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+
+    let mut waiting = runtime.block_on(async {
+        let mut send = connection.open_uni().await.expect("waiting stream");
+        send.write_all(&(WAITING_BYTES as u32).to_be_bytes())
+            .await
+            .expect("waiting frame length");
+        send
+    });
+    wait_for_reserved_bytes(&server, WAITING_BYTES, "the waiting stream reserved its frame");
+
+    let mut active = runtime.block_on(async {
+        let mut send = connection.open_uni().await.expect("active stream");
+        send.write_all(&(ACTIVE_BYTES as u32).to_be_bytes())
+            .await
+            .expect("active frame length");
+        send
+    });
+    wait_for_reserved_bytes(
+        &server,
+        WAITING_BYTES + ACTIVE_BYTES,
+        "both concurrent frames hold their reservations",
+    );
+
+    runtime.block_on(async {
+        for index in 0..ACTIVE_CHUNKS {
+            active
+                .write_all(&vec![5; FRAME_BODY_MIN_BYTES_PER_SECOND])
+                .await
+                .expect("active chunk");
+            if index + 1 < ACTIVE_CHUNKS {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+        }
+        active.finish().expect("finish active stream");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        waiting
+            .write_all(&[9; WAITING_BYTES])
+            .await
+            .expect("waiting body after base deadline");
+        waiting.finish().expect("finish waiting stream");
+    });
+
+    let mut received_lengths = Vec::new();
+    let deadline = Instant::now() + WAIT;
+    while received_lengths.len() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "only {} of 2 concurrent frames arrived",
+            received_lengths.len()
+        );
+        for event in poll_events(&mut server) {
+            match event {
+                TransportEvent::Received { bytes, .. } => received_lengths.push(bytes.len()),
+                TransportEvent::Disconnected { reason, .. } => {
+                    panic!("concurrent stream connection closed unexpectedly: {reason:?}");
+                }
+                TransportEvent::Connected { .. } => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    received_lengths.sort_unstable();
+    assert_eq!(received_lengths, vec![WAITING_BYTES, ACTIVE_BYTES]);
+}
+
 /// Sends one frame as `send_frame` does, adding to `accepted` the bytes of
 /// its body the server's flow control has let the stream take so far.
 fn send_counted_frame(runtime: &Runtime, connection: &quinn::Connection, body: Vec<u8>, accepted: Arc<AtomicUsize>) {
@@ -183,16 +280,27 @@ fn send_counted_frame(runtime: &Runtime, connection: &quinn::Connection, body: V
 
 #[test]
 fn a_peer_parks_no_more_than_a_stream_window_behind_each_frame_that_waits() {
-    const FRAME_BYTES: usize = 2 * 1024 * 1024;
+    const FRAME_BYTES: usize = 2 * STREAM_RECEIVE_WINDOW as usize;
+    const TAKEN: usize = 2;
+    const STREAMS_BUDGET: usize = TAKEN * FRAME_BYTES + TEST_PAST_GUARANTEED;
+
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let server = local_server(&development.server_identity());
+    let server = local_server_with_inbound_budget(
+        &development.server_identity(),
+        InboundBudgetLimits {
+            guaranteed: 4 * TEST_GUARANTEED_PER_CONN,
+            shared: 2 * STREAMS_BUDGET,
+            guaranteed_per_connection: TEST_GUARANTEED_PER_CONN,
+            streams_per_connection: STREAMS_BUDGET,
+        },
+    );
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
 
     // Twice the frames the peer's inbound budget takes, each on a stream of
     // its own. The server is never polled, so the budget stays taken and the
     // frames past it wait for their reservation, unread.
-    let taken = INBOUND_BYTE_BUDGET_PER_CONNECTION / FRAME_BYTES;
+    let taken = STREAMS_BUDGET / FRAME_BYTES;
     let accepted = Arc::new(AtomicUsize::new(0));
     for _ in 0..2 * taken {
         send_counted_frame(&runtime, &connection, vec![0; FRAME_BYTES], accepted.clone());

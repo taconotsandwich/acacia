@@ -186,6 +186,7 @@ fn pending_handshake_saturation_refuses_without_spawning_a_connection() {
             pending_handshakes: 0,
             active_connections: 1,
             sender_queue: 1,
+            ..ServerAdmissionLimits::default()
         },
     );
     let client = local_client(&development.client_trust());
@@ -202,6 +203,7 @@ fn active_connection_saturation_closes_excess_connection() {
             pending_handshakes: 2,
             active_connections: 1,
             sender_queue: 1,
+            ..ServerAdmissionLimits::default()
         },
     );
     let addr = server.local_addr().expect("server local address");
@@ -255,6 +257,7 @@ fn sender_publication_saturation_closes_without_waiting_for_engine_poll() {
             pending_handshakes: 2,
             active_connections: 2,
             sender_queue: 1,
+            ..ServerAdmissionLimits::default()
         },
     );
     let addr = server.local_addr().expect("server local address");
