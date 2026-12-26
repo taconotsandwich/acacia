@@ -17,7 +17,7 @@ use crate::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, register_nav_mesh_agent_2d_descriptor,
     register_nav_mesh_obstacle_2d_descriptor, register_nav_mesh_surface_2d_descriptor,
 };
-use crate::{NavMeshSource, NavigationSettings2D};
+use crate::{NavMeshSource2D, NavigationSettings2D};
 
 struct Navigation2DSystemsRegistered;
 
@@ -28,7 +28,7 @@ pub fn register_navigation_2d_components(app: &mut App) {
     app.world.register_component::<NavMeshSurface2D>("NavMeshSurface2D");
     app.world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     app.world.register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
-    app.world.register_component::<NavMeshSource>("NavMeshSource");
+    app.world.register_component::<NavMeshSource2D>("NavMeshSource2D");
 }
 
 pub fn register_navigation_2d_node_descriptors(registry: &mut NodeComponentRegistry) {

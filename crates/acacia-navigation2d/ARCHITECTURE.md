@@ -12,10 +12,10 @@ Package: `acacia-navigation2d`. Zone: runtime.
 - Owns `NavMesh2D` and `NavMeshQuery2D` (paths, sampling, raycasts,
   reachability), one per agent type, held by `NavigationWorld2D`.
 - Owns the bake: `NavMeshBuilder2D` turns outlines, obstacle shapes and
-  `NavMeshSource` components into convex polygons through the geometry of
+  `NavMeshSource2D` components into convex polygons through the geometry of
   `acacia-navigation`.
 - Owns the components `NavMeshSurface2D`, `NavMeshAgent2D`,
-  `NavMeshObstacle2D` and `NavMeshSource`, their node descriptors, the
+  `NavMeshObstacle2D` and `NavMeshSource2D`, their node descriptors, the
   `navigation2d` settings and the 2D systems.
 - Uses the shared A*, funnel, avoidance and debug buffer of
   `acacia-navigation`. Holds no C ABI.

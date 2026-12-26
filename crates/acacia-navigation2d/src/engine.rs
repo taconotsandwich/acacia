@@ -9,7 +9,7 @@ use glam::{Affine2, Vec2};
 use crate::bake::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D};
 use crate::nav_mesh::{NavMesh2D, NavMeshStats2D};
 use crate::query::NavMeshQuery2D;
-use crate::source::NavMeshSource;
+use crate::source::NavMeshSource2D;
 use crate::world::NavigationWorld2D;
 
 pub fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError2D> {
@@ -44,7 +44,7 @@ pub fn nav_mesh_stats(world: &NavigationWorld2D, agent_type_id: NavAgentTypeId) 
     world.nav_mesh_stats(agent_type_id)
 }
 
-pub fn builder_add_source(builder: &mut NavMeshBuilder2D, source: &NavMeshSource, transform: Affine2) {
+pub fn builder_add_source(builder: &mut NavMeshBuilder2D, source: &NavMeshSource2D, transform: Affine2) {
     builder.add_source(source, transform);
 }
 

@@ -2,7 +2,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_navigation2d::NavMeshSource;
+use acacia_navigation2d::NavMeshSource2D;
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
 
@@ -55,8 +55,8 @@ fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell2D>, defs: Vec<T
     entity
 }
 
-fn source(world: &World, entity: Entity) -> NavMeshSource {
-    world.get_component::<NavMeshSource>(entity).unwrap().clone()
+fn source(world: &World, entity: Entity) -> NavMeshSource2D {
+    world.get_component::<NavMeshSource2D>(entity).unwrap().clone()
 }
 
 #[test]
@@ -254,7 +254,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
         .unwrap()
         .set_tileset(Handle::new(AssetId::new()));
     tilemap_navigation_sources_system(&mut world);
-    assert!(world.get_component::<NavMeshSource>(entity).is_none());
+    assert!(world.get_component::<NavMeshSource2D>(entity).is_none());
 }
 
 #[test]
@@ -270,17 +270,17 @@ fn inactive_removed_and_disabled_tilemaps_leave_no_owned_source() {
     tilemap_navigation_sources_system(&mut world);
     world.set_component_enabled::<Tilemap2D>(entity, false);
     tilemap_navigation_sources_system(&mut world);
-    assert!(world.get_component::<NavMeshSource>(entity).is_none());
+    assert!(world.get_component::<NavMeshSource2D>(entity).is_none());
     world.set_component_enabled::<Tilemap2D>(entity, true);
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines.len(), 1);
     world.set_active(entity, false);
     tilemap_navigation_sources_system(&mut world);
-    assert!(world.get_component::<NavMeshSource>(entity).is_none());
+    assert!(world.get_component::<NavMeshSource2D>(entity).is_none());
     world.set_active(entity, true);
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines.len(), 1);
     world.remove_component::<Tilemap2D>(entity);
     tilemap_navigation_sources_system(&mut world);
-    assert!(world.get_component::<NavMeshSource>(entity).is_none());
+    assert!(world.get_component::<NavMeshSource2D>(entity).is_none());
 }

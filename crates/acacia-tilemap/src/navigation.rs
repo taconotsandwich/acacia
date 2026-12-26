@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Component, IncludeInactive, With, World};
-use acacia_navigation2d::{NavMeshSource, SourceOutline};
+use acacia_navigation2d::{NavMeshSource2D, SourceOutline};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use glam::{IVec2, UVec2};
 
@@ -22,7 +22,7 @@ struct NavigationSourceState {
 }
 
 pub(crate) fn register_components(world: &mut World) {
-    world.register_component::<NavMeshSource>("NavMeshSource");
+    world.register_component::<NavMeshSource2D>("NavMeshSource2D");
     world.register_component::<NavigationSourceState>("TilemapNavigationSourceState");
 }
 
@@ -60,7 +60,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
                 && Arc::ptr_eq(&state.tileset, &tileset)
                 && state.ppu_bits == ppu.to_bits()
         })
-        && world.get_component::<NavMeshSource>(entity).is_some()
+        && world.get_component::<NavMeshSource2D>(entity).is_some()
     {
         return;
     }
@@ -77,13 +77,13 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
 
 fn clear_source(world: &mut World, entity: Entity) {
     if world.get_component::<NavigationSourceState>(entity).is_some() {
-        world.remove_component::<NavMeshSource>(entity);
+        world.remove_component::<NavMeshSource2D>(entity);
         world.remove_component::<NavigationSourceState>(entity);
     }
 }
 
-fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSource {
-    let mut source = NavMeshSource::default();
+fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSource2D {
+    let mut source = NavMeshSource2D::default();
     if map.is_empty() {
         return source;
     }
