@@ -46,7 +46,8 @@ hold the detail; the index at the end says when to read each one.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
 - Hand-set jobs, CPUs, memory or disk only when the user asks, or for a
-  CI run's resources as the acacia-ci skill allows. Never change a
+  CI run's resources as the acacia-ci skill allows. `local/check.env` is
+  optional (defaulting to the 1:2 ratio when absent); never change a
   machine's `local/check.env` or saved CI settings.
 - Git rules, the commit trailer among them, are in `CONTRIBUTING.md`.
 

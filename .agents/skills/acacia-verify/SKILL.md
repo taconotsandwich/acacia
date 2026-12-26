@@ -14,8 +14,11 @@ While iterating on one crate, compile and lint just that crate with the
 single-crate clippy. Every build of something a profile scopes goes
 through `core` or the comma list of the engine packages the change is in
 (`.agents/skills/acacia-packages/SKILL.md`): a composition root
-(`acacia-runtime`, `acacia-editor-app`, `acacia-editor-cli`, `acacia-cli`,
-`acacia-import`, `acacia-play-child`), a staged bundle or the managed
+(`acacia-runtime`, `acacia-import`, `acacia-editor-manifest`,
+`acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`,
+`acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`,
+`acacia-editor-shaders`, `acacia-editor-app`, `acacia`, plus
+`acacia-dev-bundle`'s `headed` feature), a staged bundle or the managed
 `Acacia.Engine`/`Acacia.Editor` assembly. Their defaults build every
 package.
 

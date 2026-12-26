@@ -38,11 +38,13 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
 - **`--tier`** with no `--command`: one tier gives one run; several tiers
   give one run each, sharing one snapshot. No `--tier` selects the default
   Linux tiers: `any any-dev-only-host host dev-only-host linux web no-std`.
-- **`--only`** keeps the steps whose id contains the text. A run whose
-  filters select no step fails at planning, so pick filters that exist in
-  the tier.
+- **`--only`** matches by substring: it keeps every step whose id
+  contains the text, so it cannot isolate a crate whose name prefixes
+  others. A run whose filters select no step fails at planning, so pick
+  filters that exist in the tier.
 - **`--command`** runs your own step list in one worker, for example
-  `--command just check <tiers> --only <filter> --keep-going --log-dir /output/steps-0`.
+  `--command just check <tiers> --step <id> --keep-going --log-dir /output/steps-0`
+  or `--command just check <tiers> --covering <path> --keep-going --log-dir /output/steps-0`.
   A run's outcome is the command's exit status. When you chain commands in
   `sh -c`, exit non-zero if any of them failed, or a failed command shows
   as a passed run.
@@ -65,8 +67,10 @@ only your share of it:
 - **Not for light runs:** single-crate builds, lints, format, tests and
   the repo checks run bare metal (the acacia-check skill), never on the
   CI.
-- **Scope:** submit runs scoped to your change with `--only`, except an
-  Android run (**Android** above).
+- **Scope:** submit runs scoped to your change, except an Android run
+  (**Android** above). `--only` matches by substring and cannot isolate
+  a crate whose name prefixes others; pass `--step <id>` or
+  `--covering <path>` to `just check` via `--command` for exact scoping.
 - **No polling:** wait once with `just ci wait <id>` and read the result
   when it ends. Don't loop over `status` or `logs`, and don't stream
   `--follow` into your context.

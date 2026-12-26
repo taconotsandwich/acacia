@@ -37,10 +37,14 @@ description: Rules for making any code change in the Acacia repository - worktre
 - One crate belongs to one package. A shared or core crate never names a
   package: a package plugs into it through a registration hook or registry
   that the core crate defines.
-- Only the composition roots (acacia-runtime, acacia-build,
-  acacia-script-cs, acacia-import, the editor app) name every package.
-  Their generated feature tables and their scoped builds are in
-  `.agents/skills/acacia-packages/SKILL.md`.
+- Only the composition roots (`acacia-runtime`, `acacia-import`,
+  `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`,
+  `acacia-import-cli`, `acacia-build`, `acacia-run`,
+  `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`,
+  `acacia-editor-app`, `acacia`, plus `acacia-dev-bundle`'s `headed`
+  feature and the managed `Acacia.Engine`/`Acacia.Editor` assemblies)
+  name every package. Their generated feature tables and their scoped
+  builds are in `.agents/skills/acacia-packages/SKILL.md`.
 
 ## Refactors and crate splits
 
