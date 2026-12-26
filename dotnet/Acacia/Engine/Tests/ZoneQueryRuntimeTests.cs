@@ -237,6 +237,12 @@ public sealed class ZoneQueryRuntimeTests
             Assert.Equal(anchor2d, cam2d.ZoneAnchor);
             cam2d.ZoneAnchor = null;
             Assert.Null(cam2d.ZoneAnchor);
+            Assert.Equal(PixelUpscaleFilter.Nearest, cam2d.UpscaleFilter);
+            Assert.False(cam2d.SmoothCamera);
+            cam2d.UpscaleFilter = PixelUpscaleFilter.SharpBilinear;
+            cam2d.SmoothCamera = true;
+            Assert.Equal(PixelUpscaleFilter.SharpBilinear, cam2d.UpscaleFilter);
+            Assert.True(cam2d.SmoothCamera);
 
             Assert.Null(cam3d.ZoneAnchor);
             cam3d.ZoneAnchor = anchor3d;

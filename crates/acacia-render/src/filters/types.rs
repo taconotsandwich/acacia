@@ -348,6 +348,7 @@ impl ColorMatrixSpec {
                     0.0
                 },
             ],
+            upscale: [1.0, 1.0, 0.0, 0.0],
         }
     }
 }
@@ -384,6 +385,7 @@ impl ColorMatrixOutput {
                 FilterMaskMode::None.shader_code(),
                 COLOR_MATRIX_OUTPUT_MODE,
             ],
+            upscale: [1.0, 1.0, 0.0, 0.0],
         }
     }
 }
@@ -452,6 +454,7 @@ pub struct ColorMatrixUniform {
     pub color_g: [f32; 4],
     pub color_b: [f32; 4],
     pub controls: [f32; 4],
+    pub upscale: [f32; 4],
 }
 
 /// GPU uniform struct matching `ShadowParams` in `shadow.wgsl`.

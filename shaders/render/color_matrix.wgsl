@@ -4,6 +4,7 @@
 // finished frame.
 #import "filter_common.wgsl"
 #import "../common/color.wgsl"
+#import "../common/upscale.wgsl"
 
 struct ColorMatrixParams {
     source_uv: vec4<f32>,
@@ -19,6 +20,9 @@ struct ColorMatrixParams {
     // w: alpha/range mode (0=premultiplied clamp [0, 1], 1=HDR straight >= 0,
     // 2=output: the frame's color as the display shows it, alpha kept)
     controls: vec4<f32>,
+    // xy: destination pixels per source texel along X and Y,
+    // z: upscale filter (0=linear, 1=nearest, 2=sharp bilinear), w: unused
+    upscale: vec4<f32>,
 };
 
 @group(0) @binding(0) var source_tex: texture_2d<f32>;
@@ -73,7 +77,7 @@ fn fs_main(in: FilterOutput) -> @location(0) vec4<f32> {
     if (!hdr_mode && !filter_in_bounds(in.uv, params.source_uv)) {
         return vec4<f32>(0.0);
     }
-    let texel = textureSampleLevel(source_tex, linear_sampler, in.uv, 0.0);
+    let texel = sample_upscaled(source_tex, linear_sampler, in.uv, params.upscale);
     let mask = filter_mask_coverage(
         mask_tex,
         linear_sampler,

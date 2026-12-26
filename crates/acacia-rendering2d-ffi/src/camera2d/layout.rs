@@ -5,7 +5,8 @@ use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_render2d::engine::{
     ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_framing_mode_raw, camera_2d_pixel_snap_mode_raw,
-    camera_2d_renderer, camera_2d_scaling_mode_raw, camera_2d_viewport_raw, check_camera_2d,
+    camera_2d_renderer, camera_2d_scaling_mode_raw, camera_2d_upscale_filter_raw, camera_2d_viewport_raw,
+    check_camera_2d,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -37,6 +38,8 @@ pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera
         [camera.reference_width, camera.reference_height],
         camera.framing_mode,
         camera.pixel_snap_mode,
+        camera.upscale_filter,
+        camera.smooth_camera,
     )
     .map_err(|error| {
         set_last_error(&error.to_string());
@@ -73,6 +76,8 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         pixel_snap_mode: f.pixel_snap_mode,
         reference_width: f.reference_width,
         reference_height: f.reference_height,
+        upscale_filter: f.upscale_filter,
+        smooth_camera: f.smooth_camera,
     }
 }
 
@@ -99,6 +104,8 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         pixel_snap_mode: p.pixel_snap_mode,
         reference_width: p.reference_width,
         reference_height: p.reference_height,
+        upscale_filter: p.upscale_filter,
+        smooth_camera: p.smooth_camera,
     }
 }
 
@@ -128,5 +135,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         pixel_snap_mode: camera_2d_pixel_snap_mode_raw(camera),
         reference_width: reference.x,
         reference_height: reference.y,
+        upscale_filter: camera_2d_upscale_filter_raw(camera),
+        smooth_camera: u8::from(camera.smooth_camera()),
     }
 }

@@ -12,8 +12,9 @@ use acacia_render::camera::CameraClearMode;
 
 use crate::camera2d::{
     Camera2D, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, PixelFramingMode, PixelScalingMode, PixelSnapMode,
-    clear_mode_from_raw, clear_mode_to_raw, framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw,
-    pixel_snap_mode_to_raw, scaling_mode_from_raw, scaling_mode_to_raw,
+    PixelUpscaleFilter, clear_mode_from_raw, clear_mode_to_raw, framing_mode_from_raw, framing_mode_to_raw,
+    pixel_snap_mode_from_raw, pixel_snap_mode_to_raw, scaling_mode_from_raw, scaling_mode_to_raw,
+    upscale_filter_from_raw, upscale_filter_to_raw,
 };
 
 /// The 2D camera's viewport authors as four scalars suffixed `X`, `Y`, `Width`
@@ -204,6 +205,43 @@ impl DescriptorField for PixelSnapMode {
     }
 }
 
+impl DescriptorField for PixelUpscaleFilter {
+    fn descriptor_field_type() -> desc::FieldType {
+        desc::enum_field_type!(vec![
+            "Nearest".to_string(),
+            "SharpBilinear".to_string(),
+            "Linear".to_string(),
+        ])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Nearest
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Nearest => "Nearest",
+                Self::SharpBilinear => "SharpBilinear",
+                Self::Linear => "Linear",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "Nearest" => Ok(Self::Nearest),
+            "SharpBilinear" => Ok(Self::SharpBilinear),
+            "Linear" => Ok(Self::Linear),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
+        }
+    }
+}
+
 /// Authored key adapter for [`Camera2D::scaling_mode`].
 pub struct ScalingModeKey;
 
@@ -322,6 +360,33 @@ impl DescriptorFieldGroup for PixelSnapModeKey {
             None => PixelSnapMode::None,
         };
         Ok(pixel_snap_mode_to_raw(mode))
+    }
+}
+
+/// Authored key adapter for [`Camera2D::upscale_filter`].
+pub struct UpscaleFilterKey;
+
+impl DescriptorFieldGroup for UpscaleFilterKey {
+    type Value = u8;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            PixelUpscaleFilter::descriptor_field_type(),
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), upscale_filter_from_raw(*value).encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let filter = match table.get(field) {
+            Some(value) => PixelUpscaleFilter::decode_field(component, field, value)?,
+            None => PixelUpscaleFilter::Nearest,
+        };
+        Ok(upscale_filter_to_raw(filter))
     }
 }
 

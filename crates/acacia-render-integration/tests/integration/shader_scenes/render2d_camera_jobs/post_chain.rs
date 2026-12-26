@@ -217,3 +217,237 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         );
     }
 }
+
+fn read_rgba16(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture) -> Vec<[u16; 4]> {
+    use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
+    use acacia_rhi::{
+        BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d,
+        TextureAspect,
+    };
+    let row_bytes = SIZE * 8;
+    let padded = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
+    let buffer = gpu
+        .create_buffer(&BufferDescriptor::labeled(
+            "smooth_capture_readback",
+            u64::from(padded) * u64::from(SIZE),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
+        .unwrap();
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("smooth_capture_readback"),
+    });
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: Some(SIZE),
+            },
+        },
+        Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
+    );
+    let sub = gpu.submit(encoder.finish()).unwrap();
+    let mut out = Vec::new();
+    pollster::block_on(gpu.map_buffer(&buffer, 0..buffer.size(), Some(sub), |bytes: &[u8]| {
+        for row in bytes.chunks_exact(padded as usize) {
+            for px in row[..row_bytes as usize].as_chunks::<8>().0 {
+                out.push(std::array::from_fn(|c| u16::from_le_bytes([px[c * 2], px[c * 2 + 1]])));
+            }
+        }
+    }))
+    .unwrap();
+    out
+}
+
+#[test]
+fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
+    use acacia_app::FrameExecution;
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
+    use acacia_render::{
+        CameraSourceKind, CurrentRenderView, FrameTarget, FrameTargetKind, RenderCorePlugin, RenderViewSpace,
+        engine::RhiRenderGraph,
+    };
+    use acacia_render2d::{
+        PixelFramingMode, PixelScalingMode, PixelUpscaleFilter, PixelsPerUnit, RenderPlugin2D, ScreenSize,
+        SpritePlugin, build_view_projection,
+    };
+    use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureUsages};
+    use acacia_shader::ShaderVariantCache;
+    use acacia_shader_aot::build_shader_library;
+    use acacia_shader_test_support::{shader_backend, texture};
+    use glam::{Quat, UVec2};
+    use std::sync::Arc;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+            ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+        ])
+        .collect();
+    let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());
+
+    let capture_pixels = |smooth_camera: bool| -> Vec<[u16; 4]> {
+        let mut app = App::new();
+        app.add_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+        app.add_plugin(RenderCorePlugin);
+        app.world.insert_resource(ScreenSize::new(SIZE, SIZE));
+        app.world.insert_resource(PixelsPerUnit(1.0));
+
+        let mut pipeline = AcaciaRenderer::new();
+        pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+        pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
+        app.add_resource(pipeline);
+        app.add_plugin(SpritePlugin);
+        app.add_plugin(RenderPlugin2D);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+
+        let window = texture(
+            &gpu,
+            &mut app.world.resource_mut::<TextureStore>(),
+            TextureFormat::Rgba8UnormSrgb,
+        );
+        app.world.insert_resource(RhiRenderGraph::new(SIZE, SIZE));
+        app.world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::GameView,
+            window,
+            SIZE,
+            SIZE,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+
+        let capture_handle = app
+            .world
+            .resource_mut::<RenderTextureRegistry>()
+            .create(SIZE, SIZE, GpuTextureFormat::Rgba16Float)
+            .unwrap();
+        let capture_tex = app.world.resource_mut::<TextureStore>().create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba16Float,
+                TextureUsages::RENDER_ATTACHMENT
+                    | TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::COPY_DST
+                    | TextureUsages::COPY_SRC,
+            )
+            .with_label("smooth_camera_capture_target"),
+        );
+        {
+            let mut registry = app.world.resource_mut::<RenderTextureRegistry>();
+            let entry = registry.get_mut(capture_handle).unwrap();
+            acacia_gpu::engine::RenderTextureState::of_mut(entry).color_texture = Some(capture_tex);
+        }
+
+        let cam_comp = camera(
+            0,
+            [0.0, 0.0, 1.0, 1.0],
+            CameraClearMode::SolidColor,
+            [0.0, 0.0, 0.0, 1.0],
+        )
+        .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(UVec2::new(16, 16))
+        .with_framing_mode(PixelFramingMode::Letterbox)
+        .with_upscale_filter(PixelUpscaleFilter::Nearest)
+        .with_smooth_camera(smooth_camera);
+        let cam_entity = app.world.spawn();
+        app.world.add_component(cam_entity, cam_comp);
+        app.world.add_component(cam_entity, WorldTransform2D::default());
+
+        let fill_atlas = atlas(&mut app, &gpu, [200, 200, 200, 255]);
+        let fill_sprite = loaded(Sprite::from_atlas(
+            fill_atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        let fill_entity = app.world.spawn();
+        app.world.add_component(fill_entity, SpriteRenderer::new(fill_sprite));
+        app.world.add_component(fill_entity, WorldTransform2D::default());
+
+        let bar_atlas = atlas(&mut app, &gpu, [255, 0, 0, 255]);
+        let bar_sprite = loaded(Sprite::from_atlas(
+            bar_atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 16.0)),
+            Vec2::new(0.0, 0.5),
+            1.0,
+        ));
+        let bar_entity = app.world.spawn();
+        app.world.add_component(
+            bar_entity,
+            SpriteRenderer::new(bar_sprite).with_sort_order(acacia_app::SortOrder::new(1)),
+        );
+        app.world.add_component(bar_entity, WorldTransform2D::default());
+
+        let target_bits = capture_handle.value();
+        let vp = build_view_projection(&cam_comp, Vec2::ZERO, &ScreenSize::new(SIZE, SIZE), &PixelsPerUnit(1.0));
+        let upscale_uv = if smooth_camera {
+            [1.0 / 18.0, 1.0 / 18.0, 17.0 / 18.0, 17.0 / 18.0]
+        } else {
+            [0.0, 0.0, 1.0, 1.0]
+        };
+        let render_ext = Some(if smooth_camera { (18, 18) } else { (16, 16) });
+        app.add_exclusive_system(Phase::Render, move |world: &mut World| {
+            let view = CurrentRenderView::new(
+                Some(cam_entity),
+                RenderViewSpace::World2D,
+                vp,
+                Quat::IDENTITY,
+                Some(target_bits),
+            );
+            let desc = RenderOutputDescriptor::new(Some(cam_entity), Some(view))
+                .with_kind(Some(CameraSourceKind::Camera2D))
+                .with_target_texture(Some(target_bits))
+                .with_render_extent(render_ext)
+                .with_upscale_source_uv(upscale_uv)
+                .with_capture(true);
+            drive_render_pipeline(
+                world,
+                |_| Ok(()),
+                |world, frame, ()| {
+                    frame.render_output(world, desc);
+                },
+            );
+        });
+
+        app.run_frame(FrameExecution::UpdateAndRender);
+
+        let textures = app.world.resource::<TextureStore>();
+        read_rgba16(&gpu, textures.texture(capture_tex).unwrap())
+    };
+
+    let visible_window = capture_pixels(false);
+    let smooth_capture = capture_pixels(true);
+    let border_black_smooth = smooth_capture[0][3] == 0 || smooth_capture[0][0] == 0;
+    let border_filled_visible = visible_window[0][0] > 0;
+    assert!(
+        smooth_capture == visible_window,
+        "capture of a smooth camera at (0, 0) must match visible window \
+         (smooth[0]={:?} border_black={border_black_smooth}, \
+         visible[0]={:?} border_filled={border_filled_visible})",
+        smooth_capture[0],
+        visible_window[0]
+    );
+}

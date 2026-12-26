@@ -127,6 +127,7 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
                 })
             });
             let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+            let output_upscale = clips_output.then(|| graph.output_upscale());
             let depth_target = self.depth_target();
             if clips_output && let Some(extent) = output_extent {
                 add_vfx_output_depth(graph, depth_format, extent);
@@ -193,7 +194,6 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
                     let Some(state) = gpu_state.as_deref() else {
                         return;
                     };
-                    let _ = res; // RenderResources unused: all GPU state is cached.
                     let pass = ctx.pass();
                     for &key in &resources.draw_order {
                         if clips_output {
@@ -204,11 +204,12 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
                             pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
                             pass.set_scissor_rect(x, y, width, height);
                         }
-                        let Some(view_bind_group) = view.bind_group(key.view.0) else {
+                        let Some(view_bind_group) = view.bind_group_for_pass(res.gpu, key.view.0, output_upscale)
+                        else {
                             continue;
                         };
                         if let Some(entry) = resources.gpu_draws.get(&key) {
-                            draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
+                            draw_gpu_pool(pass, &resources, &view_bind_group, state, key, entry);
                         }
                     }
                 });

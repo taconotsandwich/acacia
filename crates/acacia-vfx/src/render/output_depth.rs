@@ -12,6 +12,7 @@ pub(super) const VFX_OUTPUT_DEPTH_TARGET: &str = "vfx_output_depth";
 
 struct VfxOutputDepthGpu {
     bind_group_layout: acacia_gpu::api::BindGroupLayout,
+    source_uv: acacia_gpu::StreamedBuffer,
     copy_shader: OutputDepthShader,
     clear_shader: OutputDepthShader,
     pipelines: std::sync::Mutex<HashMap<(acacia_rhi::TextureFormat, bool), acacia_gpu::api::RenderPipeline>>,
@@ -51,26 +52,39 @@ impl VfxOutputDepthGpu {
         clear: &acacia_gpu::ShaderArtifactPackage,
     ) -> Result<Self, GpuError> {
         use acacia_rhi::{
-            BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ShaderStages, TextureSampleType,
-            TextureViewDimension,
+            BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages,
+            ShaderStages, TextureSampleType, TextureViewDimension,
         };
         let bind_group_layout = gpu.create_bind_group_layout(
-            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Depth,
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
+            &BindGroupLayoutDescriptor::new(vec![
+                BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Depth,
+                        view_dimension: TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }])
+                BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ])
             .with_label("acacia.particles.output_depth"),
         )?;
         let copy_shader = OutputDepthShader::new(gpu, copy, &[Some(&bind_group_layout)])?;
         let clear_shader = OutputDepthShader::new(gpu, clear, &[])?;
         Ok(Self {
             bind_group_layout,
+            source_uv: acacia_gpu::StreamedBuffer::new("acacia.particles.output_depth_uv", BufferUsages::UNIFORM),
             copy_shader,
             clear_shader,
             pipelines: Default::default(),
@@ -134,6 +148,7 @@ pub(super) fn add_vfx_output_depth(
 ) {
     let copy_scene = graph.has_resource(VFX_DEPTH_TARGET);
     let native = graph.native_output_rect();
+    let source_uv = graph.output_upscale().source_uv;
     graph.add_pass("vfx_output_depth", |builder| {
         // Sampling reads the graph's single-sample depth companion. The graph
         // resolves a multisampled scene depth before this pass when necessary.
@@ -148,31 +163,45 @@ pub(super) fn add_vfx_output_depth(
             let Ok(pipeline) = gpu_resources.pipeline(resources.gpu, format, copy_scene) else {
                 return;
             };
-            let group = if let Some(id) = depth_id {
-                let Some(handle) = resources.allocations.texture_handle(id) else {
-                    return;
+            let group =
+                if let Some(id) = depth_id {
+                    let Some(handle) = resources.allocations.texture_handle(id) else {
+                        return;
+                    };
+                    let Ok(texture) = resources.textures.texture(handle) else {
+                        return;
+                    };
+                    let source = texture.create_view(&TextureViewDescriptor {
+                        aspect: TextureAspect::DepthOnly,
+                        ..Default::default()
+                    });
+                    let Ok(uv_buffer) = gpu_resources.source_uv.write(
+                        resources.gpu,
+                        bytemuck::bytes_of(&source_uv),
+                        |buffer, bytes| context.write_buffer(buffer, 0, bytes),
+                    ) else {
+                        return;
+                    };
+                    let Ok(group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
+                        label: Some("acacia.particles.output_depth"),
+                        layout: &gpu_resources.bind_group_layout,
+                        entries: &[
+                            BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(&source),
+                            },
+                            BindGroupEntry {
+                                binding: 1,
+                                resource: uv_buffer.as_entire_binding(),
+                            },
+                        ],
+                    }) else {
+                        return;
+                    };
+                    Some(group)
+                } else {
+                    None
                 };
-                let Ok(texture) = resources.textures.texture(handle) else {
-                    return;
-                };
-                let source = texture.create_view(&TextureViewDescriptor {
-                    aspect: TextureAspect::DepthOnly,
-                    ..Default::default()
-                });
-                let Ok(group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
-                    label: Some("acacia.particles.output_depth"),
-                    layout: &gpu_resources.bind_group_layout,
-                    entries: &[BindGroupEntry {
-                        binding: 0,
-                        resource: BindingResource::TextureView(&source),
-                    }],
-                }) else {
-                    return;
-                };
-                Some(group)
-            } else {
-                None
-            };
             let pass = context.pass();
             pass.set_pipeline(&pipeline);
             if let Some(group) = &group {

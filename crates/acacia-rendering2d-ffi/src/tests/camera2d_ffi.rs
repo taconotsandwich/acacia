@@ -61,6 +61,8 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         pixel_snap_mode: 0,
         reference_width: 320,
         reference_height: 180,
+        upscale_filter: 0,
+        smooth_camera: 0,
     }
 }
 
@@ -87,6 +89,8 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         pixel_snap_mode: 0,
         reference_width: 0,
         reference_height: 0,
+        upscale_filter: 0,
+        smooth_camera: 0,
     };
     let status = acacia_camera2d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
@@ -141,6 +145,14 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
 
         cam = camera(1.0, 0);
         cam.reference_height = 0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.upscale_filter = 3;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.smooth_camera = 2;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -347,6 +359,8 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         pixel_snap_mode: 2,
         reference_width: 640,
         reference_height: 360,
+        upscale_filter: 1,
+        smooth_camera: 1,
     };
     enter_world(&mut world, |_| {
         assert_eq!(set_cam(entity, written), StatusCode::Ok);
@@ -371,7 +385,9 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         .with_scaling_mode(acacia_render2d::PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(glam::UVec2::new(640, 360))
         .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
-        .with_pixel_snap_mode(acacia_render2d::PixelSnapMode::Vertex);
+        .with_pixel_snap_mode(acacia_render2d::PixelSnapMode::Vertex)
+        .with_upscale_filter(acacia_render2d::PixelUpscaleFilter::SharpBilinear)
+        .with_smooth_camera(true);
     acacia_render2d::engine::set_camera_2d_renderer(&mut expected, AcaciaRenderer2DId(asset(SCRIPT_RENDERER)));
     assert_eq!(live_camera(&world, entity), expected);
 }

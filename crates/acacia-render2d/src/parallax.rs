@@ -23,7 +23,8 @@ use acacia_loader::AssetServer;
 use glam::Vec2;
 
 use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, viewport_rect};
+use crate::camera2d::pixel_perfect::output_is_capture;
+use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, render_viewport_rect_for_output};
 use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
 use crate::render_feature::{
     compose_affine, effective_pivot, quad_bounds, resolve_atlas_asset, resolve_sprite_asset, sprite_size_world,
@@ -401,7 +402,8 @@ fn prepare_parallax_for_camera_2d_inner(world: &mut World, camera: &RenderCamera
         .map(|ppu| *ppu)
         .unwrap_or_default();
     let cam_center = camera.transform.position();
-    let viewport = viewport_rect(&camera.camera, cam_center, &screen, &ppu);
+    let capture = output_is_capture(world);
+    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center, &screen, &ppu, capture);
     prepare_parallax_at_viewport(world, cam_center, viewport);
 }
 

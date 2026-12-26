@@ -461,7 +461,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
         kind: Some(CameraSourceKind::Camera2D),
         culling_mask: u32::MAX,
     });
-    world.insert_resource(PreparedRender2DView(Some(Render2DView::Camera2D(job))));
+    world.insert_resource(PreparedRender2DView(Some((Render2DView::Camera2D(job), false))));
     world.insert_resource(table);
     world.insert_resource(SpritePreparedFrame {
         sprites: Vec::new(),

@@ -35,6 +35,7 @@ pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources}
 pub use crate::culling::{
     KindCuller, culling_results_contains_index, culling_results_from_raw, culling_results_from_visible,
 };
+pub use crate::driver::output::{OutputUpscale, OutputUpscaleFilter};
 pub use crate::feature::NativeRenderFeature;
 pub use crate::graph::RhiRenderGraph;
 pub use crate::graphics::{

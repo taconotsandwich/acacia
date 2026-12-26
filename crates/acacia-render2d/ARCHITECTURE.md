@@ -32,7 +32,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in that loads an atlas's texture without pixels in a world without presentation |
-| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (virtual resolution, framing and pixel snapping), screen and world conversions, `ExclusiveCamera2D`, `Render2DView` |
+| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (virtual resolution, framing, upscale filter, smooth subpixel camera with capture-cropped visible projections, and pixel snapping), screen and world conversions, `ExclusiveCamera2D`, `Render2DView`, framed `CameraViewportProviders` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, `ParallaxLayer` repeat/autoscroll and `ParallaxOffset`, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
 | `render_feature` | `collect_sprites` (on-demand CPU inspection), `cull_2d_entities` (`Camera2D` script culler); `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `sprite_batch` (indirect slice and fallback submission), `contributor` (`RenderDrawRegistry2D`), `motion` and `world_lighting` |
@@ -146,4 +146,4 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
   `InterleavedCamera2DPlugin`, added by `acacia-runtime` for the
   `acacia-rendering2d` package (`RenderPlugin2D` and `InterleavedCamera2DPlugin` register a `CameraRenderers` baseline hook so sprite targets and `world_sprites` reconcile at assembly regardless of plugin order); `register_authored_feature_constructors` (sprite descriptors and `isometric_angle` schema; `acacia-build` calls it too). Sprite prep and 2D camera jobs register `apply_sort_settings` and `cull_2d_entities` on `CameraRenderers`.
-- `script`: opt-in script surface re-exporting `Camera2D`, `PixelScalingMode`, `PixelFramingMode`, `PixelSnapMode`, `ParallaxLayer`, `ParallaxLayerError`, `PivotMode`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.
+- `script`: opt-in script surface re-exporting `Camera2D`, `PixelScalingMode`, `PixelFramingMode`, `PixelSnapMode`, `PixelUpscaleFilter`, `ParallaxLayer`, `ParallaxLayerError`, `PivotMode`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.

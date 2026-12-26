@@ -53,3 +53,34 @@ fn build_adds_light2d_pass_to_graph() {
 
     assert_eq!(graph.pass_count(), 3);
 }
+
+#[test]
+fn build_adds_virtual_upscale_pass_only_for_virtual_frame_output() {
+    use acacia_ecs::world::World;
+
+    let world = World::new();
+    let mut graph = RhiRenderGraph::new(322, 182);
+    graph.set_native_output_rect(0, 0, 1280, 720);
+    graph.add_pass("sprite_forward", |b| {
+        b.write_color("sprite_color", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("sprite_normal", acacia_rhi::TextureFormat::Rgba16Float);
+    });
+    graph.add_compute_pass("shadow2d", |b| {
+        b.write_color_fixed(SHADOW_MAP_2D_NAME, acacia_rhi::TextureFormat::R32Float, 256, 16);
+    });
+
+    acacia_render::engine::run_feature_passes(&AcaciaLightRenderFeature2D::default(), &mut graph, &world);
+    assert_eq!(graph.pass_count(), 4);
+
+    let mut ldr_graph = RhiRenderGraph::new(322, 182);
+    ldr_graph.set_native_output_rect(0, 0, 1280, 720);
+    ldr_graph.add_pass("sprite_forward", |b| {
+        b.write_color("sprite_color", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("sprite_normal", acacia_rhi::TextureFormat::Rgba16Float);
+    });
+    ldr_graph.add_compute_pass("shadow2d", |b| {
+        b.write_color_fixed(SHADOW_MAP_2D_NAME, acacia_rhi::TextureFormat::R32Float, 256, 16);
+    });
+    acacia_render::engine::run_feature_passes(&AcaciaLightRenderFeature2D::with_target("ldr"), &mut ldr_graph, &world);
+    assert_eq!(ldr_graph.pass_count(), 3);
+}

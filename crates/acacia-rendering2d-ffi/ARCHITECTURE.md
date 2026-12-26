@@ -41,8 +41,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `FfiCamera2D` and `FfiParallaxLayer`: POD records crossing the C ABI
   for `Camera2D` (zoom, background colour, viewport, target texture,
   zone anchor/layers, culling mask, priority, clear mode, renderer id,
-  scaling/framing/pixel-snap modes and reference resolution) and
-  `ParallaxLayer` (`scroll_factor`, `repeat_size`, `autoscroll`).
+  scaling/framing/pixel-snap modes, reference resolution, upscale filter
+  and smooth camera) and `ParallaxLayer` (`scroll_factor`, `repeat_size`,
+  `autoscroll`).
 - `PendingCamera2D`, `PendingSpriteRenderer`, and `PendingParallaxLayer`:
   what a deferred callback has written and the flush has still to apply.
 
@@ -50,11 +51,11 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
    a viewport inside the normalized target, known clear, scaling,
-   framing and pixel snap modes, positive reference resolution, a
-   non-nil sprite id, flags of 0 or 1, finite parallax scroll/autoscroll
-   vectors, finite non-negative parallax repeat size, and valid clock
-   names; the sort layer and order cross as their own `u8` and `i16`.
-   A rejected write enqueues nothing.
+   framing, pixel snap and upscale filter modes, positive reference
+   resolution, a non-nil sprite id, flags of 0 or 1, finite parallax
+   scroll/autoscroll vectors, finite non-negative parallax repeat size,
+   and valid clock names; the sort layer and order cross as their own
+   `u8` and `i16`. A rejected write enqueues nothing.
 2. In a deferred callback every write records an overlay and buffers a
    command, so the script reads its own writes, conversions included,
    before the flush applies them.

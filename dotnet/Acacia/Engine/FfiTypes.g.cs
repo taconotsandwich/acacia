@@ -2754,6 +2754,8 @@ internal unsafe struct FfiCamera2D
     public byte PixelSnapMode;
     public uint ReferenceWidth;
     public uint ReferenceHeight;
+    public byte UpscaleFilter;
+    public byte SmoothCamera;
 }
 
 #endif

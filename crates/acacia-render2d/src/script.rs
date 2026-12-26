@@ -16,6 +16,8 @@ pub use crate::PixelFramingMode;
 pub use crate::PixelScalingMode;
 #[cfg(feature = "render")]
 pub use crate::PixelSnapMode;
+#[cfg(feature = "render")]
+pub use crate::PixelUpscaleFilter;
 pub use crate::PixelsPerUnit;
 pub use crate::Sprite;
 #[cfg(feature = "render")]

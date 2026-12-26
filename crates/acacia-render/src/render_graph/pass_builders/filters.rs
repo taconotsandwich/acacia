@@ -7,7 +7,7 @@ use crate::context::{RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
 use crate::filters::{
     BlurAxis, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterRegion, FilterUniformSlot,
-    SeparableBlurSpec, record_color_matrix, record_separable_blur,
+    SeparableBlurSpec, record_color_matrix, record_separable_blur, record_upscale_with_blend,
 };
 use crate::resource::VirtualResourceId;
 
@@ -35,6 +35,7 @@ pub(super) fn execute_blit(
     keywords: &PassKeywords,
     is_graph_output: bool,
     native_output_rect: (u32, u32, u32, u32),
+    output_upscale: crate::driver::OutputUpscale,
     label: &str,
 ) {
     if let Some(material_id) = material {
@@ -60,7 +61,7 @@ pub(super) fn execute_blit(
         && globals.is_empty()
         && keywords.is_empty()
         && let Some(composite) = world.get_resource::<RenderGraphCompositeBlitHook>()
-        && composite.try_blit(ctx, world, res, source, destination, native_output_rect)
+        && composite.try_blit(ctx, world, res, source, destination, native_output_rect, output_upscale)
     {
         return;
     }
@@ -84,8 +85,37 @@ pub(super) fn execute_blit(
     let Some(filters) = resolve_world_filters(world, filter_cell, res.gpu) else {
         return;
     };
+    if is_graph_output && tint == Color::WHITE {
+        let source_size = res
+            .textures
+            .texture(source_handle)
+            .map(|tex| (tex.width().max(1), tex.height().max(1)))
+            .unwrap_or((native_output_rect.2.max(1), native_output_rect.3.max(1)));
+        if let Err(error) = record_upscale_with_blend(
+            ctx,
+            res.gpu,
+            &filters,
+            blit_slot,
+            dest_texture.format(),
+            dest_texture.sample_count(),
+            source_view,
+            source_size,
+            [
+                native_output_rect.0,
+                native_output_rect.1,
+                native_output_rect.2,
+                native_output_rect.3,
+            ],
+            output_upscale,
+            None,
+        ) {
+            tracing::warn!("{label}: blit failed: {error}");
+        }
+        return;
+    }
     let mut region = FilterRegion::full();
     if is_graph_output {
+        region.source_uv = output_upscale.source_uv;
         region = region
             .with_viewport([
                 native_output_rect.0 as f32,

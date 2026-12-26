@@ -148,8 +148,8 @@ pub use view_history::{
 };
 pub use world_text::{
     AcaciaWorldTextFeature, FontAssets, TextRenderer, WORLD_TEXT_FEATURE_ID, WorldTextDrawEntry, WorldTextDrawList,
-    WorldTextGpu, collect_visible_world_text_entries, draw_world_text_entry, font_asset_sync_system,
-    register_text_renderer_descriptor, world_text_gpu_upload_system, world_text_prepare_system,
+    WorldTextGpu, collect_visible_world_text_entries, draw_world_text_entry, draw_world_text_entry_in_view,
+    font_asset_sync_system, register_text_renderer_descriptor, world_text_gpu_upload_system, world_text_prepare_system,
 };
 
 pub mod script;

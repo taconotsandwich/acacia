@@ -3,7 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
-mod pixel_perfect;
+pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
 use acacia_core::{Entity, Rect};
@@ -18,9 +18,10 @@ use glam::{UVec2, Vec2};
 pub(crate) use pixel_perfect::{
     Camera2DProjection, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, default_reference_resolution,
     framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw, pixel_snap_mode_to_raw,
-    resolve_camera_2d_projection, scaling_mode_from_raw, scaling_mode_to_raw,
+    resolve_camera_2d_projection, scaling_mode_from_raw, scaling_mode_to_raw, to_output_upscale_filter,
+    upscale_filter_from_raw, upscale_filter_to_raw,
 };
-pub use pixel_perfect::{PixelFramingMode, PixelScalingMode, PixelSnapMode};
+pub use pixel_perfect::{PixelFramingMode, PixelScalingMode, PixelSnapMode, PixelUpscaleFilter};
 
 use crate::camera_selection::active_camera_2d;
 use crate::pipeline::SpriteTargetSpace;
@@ -84,6 +85,12 @@ pub struct Camera2D {
     #[serde(default)]
     #[node_component(rename = "PixelSnapMode", group = crate::camera2d_serde::PixelSnapModeKey)]
     pub(crate) pixel_snap_mode: u8,
+    #[serde(default)]
+    #[node_component(rename = "UpscaleFilter", group = crate::camera2d_serde::UpscaleFilterKey)]
+    pub(crate) upscale_filter: u8,
+    #[serde(default)]
+    #[node_component(rename = "SmoothCamera", default = false)]
+    pub(crate) smooth_camera: bool,
 }
 
 impl Default for Camera2D {
@@ -103,6 +110,8 @@ impl Default for Camera2D {
             reference_resolution: default_reference_resolution(),
             framing_mode: framing_mode_to_raw(PixelFramingMode::Letterbox),
             pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::None),
+            upscale_filter: upscale_filter_to_raw(PixelUpscaleFilter::Nearest),
+            smooth_camera: false,
         }
     }
 }
@@ -314,6 +323,34 @@ impl Camera2D {
         self.pixel_snap_mode = pixel_snap_mode_to_raw(mode);
         self
     }
+
+    pub const fn upscale_filter(&self) -> PixelUpscaleFilter {
+        upscale_filter_from_raw(self.upscale_filter)
+    }
+
+    pub fn set_upscale_filter(&mut self, filter: PixelUpscaleFilter) {
+        self.upscale_filter = upscale_filter_to_raw(filter);
+    }
+
+    #[must_use]
+    pub const fn with_upscale_filter(mut self, filter: PixelUpscaleFilter) -> Self {
+        self.upscale_filter = upscale_filter_to_raw(filter);
+        self
+    }
+
+    pub const fn smooth_camera(&self) -> bool {
+        self.smooth_camera
+    }
+
+    pub fn set_smooth_camera(&mut self, smooth_camera: bool) {
+        self.smooth_camera = smooth_camera;
+    }
+
+    #[must_use]
+    pub const fn with_smooth_camera(mut self, smooth_camera: bool) -> Self {
+        self.smooth_camera = smooth_camera;
+        self
+    }
 }
 
 impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
@@ -385,6 +422,27 @@ pub(crate) fn target_size(
 /// the effective zoom, and `w/h` are the active dimensions in world units.
 pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect {
     let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let (half_w, half_h) = proj.visible_half_extents;
+    Rect::from_center_size(proj.visible_center, Vec2::new(2.0 * half_w, 2.0 * half_h))
+}
+
+/// World-space rectangle covered by the camera's render target, including the
+/// 1-texel overscan margin when `smooth_camera` is enabled in `PixelPerfectViewport`
+/// on non-capture outputs.
+pub(crate) fn render_viewport_rect_for_output(
+    cam2d: &Camera2D,
+    cam_position: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+    capture: bool,
+) -> Rect {
+    let proj = crate::camera2d::pixel_perfect::resolve_camera_2d_projection_for_output(
+        cam2d,
+        cam_position,
+        screen,
+        ppu,
+        capture,
+    );
     let (half_w, half_h) = proj.half_extents;
     Rect::from_center_size(proj.center, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
@@ -399,14 +457,14 @@ pub fn screen_to_world(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
-    let (half_w, half_h) = proj.half_extents;
+    let (half_w, half_h) = proj.visible_half_extents;
     let viewport = proj.active_pixels;
     let w = viewport.width as f32;
     let h = viewport.height as f32;
     // Map [0, w] x [0, h] to [-half_w, half_w] x [half_h, -half_h] (+Y up).
     let nx = (screen_point.x - viewport.x as f32) / w * 2.0 - 1.0;
     let ny = 1.0 - (screen_point.y - viewport.y as f32) / h * 2.0;
-    Vec2::new(proj.center.x + nx * half_w, proj.center.y + ny * half_h)
+    Vec2::new(proj.visible_center.x + nx * half_w, proj.visible_center.y + ny * half_h)
 }
 
 /// Convert a world-space point into screen-space pixels (origin top-left, +Y
@@ -419,11 +477,11 @@ pub fn world_to_screen(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
-    let (half_w, half_h) = proj.half_extents;
+    let (half_w, half_h) = proj.visible_half_extents;
     let viewport = proj.active_pixels;
     let w = viewport.width as f32;
     let h = viewport.height as f32;
-    let rel = world_point - proj.center;
+    let rel = world_point - proj.visible_center;
     let nx = rel.x / half_w;
     let ny = rel.y / half_h;
     Vec2::new(

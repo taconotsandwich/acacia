@@ -77,6 +77,10 @@ const COLOR_MATRIX_INCLUDES: &[(&str, &str)] = &[
         "shaders/common/color.wgsl",
         include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl")),
     ),
+    (
+        "shaders/common/upscale.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/upscale.wgsl")),
+    ),
 ];
 
 pub const SEPARABLE_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {

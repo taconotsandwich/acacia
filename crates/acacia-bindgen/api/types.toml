@@ -122,6 +122,8 @@ fields = [
     { name = "pixel_snap_mode", type = "u8" },
     { name = "reference_width", type = "u32" },
     { name = "reference_height", type = "u32" },
+    { name = "upscale_filter", type = "u8" },
+    { name = "smooth_camera", type = "u8" },
 ]
 
 [[types]]

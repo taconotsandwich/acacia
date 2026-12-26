@@ -473,6 +473,21 @@ impl CurrentRenderView {
         crate::jitter::jitter_projection(projection, self.jitter)
     }
 
+    /// This view with its projections cropped to `upscale`'s visible output
+    /// sub-rectangle. Returns `self` unchanged when `upscale` covers the full
+    /// `[0, 0, 1, 1]` source rectangle.
+    pub fn cropped_to_output(self, upscale: crate::driver::OutputUpscale) -> Self {
+        if !upscale.has_custom_source_uv() {
+            return self;
+        }
+        Self {
+            view_projection: upscale.crop_view_projection(self.view_projection),
+            unjittered_view_projection: upscale.crop_view_projection(self.unjittered_view_projection),
+            previous_view_projection: upscale.crop_view_projection(self.previous_view_projection),
+            ..self
+        }
+    }
+
     /// This view in a frame that follows one drawn through
     /// `previous_view_projection`, if any, jittered by `jitter` after
     /// `previous_jitter`.

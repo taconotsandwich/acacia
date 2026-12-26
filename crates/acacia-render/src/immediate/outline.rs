@@ -477,7 +477,9 @@ impl AcaciaRenderFeature for AcaciaSelectionOutlineFeature {
             let Some(view) = world.get_resource::<CurrentRenderView>() else {
                 return;
             };
-            let view_projection = view.unjittered_view_projection.to_cols_array_2d();
+            let view_projection = graph
+                .output_view_projection(view.unjittered_view_projection)
+                .to_cols_array_2d();
             let depth_format = (view.space == RenderViewSpace::World3D && graph.has_resource(DEPTH)).then(|| {
                 world
                     .get_resource::<RenderTargetSettings>()

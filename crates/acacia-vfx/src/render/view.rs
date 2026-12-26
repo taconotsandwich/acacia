@@ -88,6 +88,8 @@ pub struct VfxViewBuffer {
 
 pub(super) struct VfxViewEntry {
     pub(super) buffer: acacia_gpu::StreamedBuffer,
+    pub(super) output_buffer: acacia_gpu::StreamedBuffer,
+    pub(super) uniform: VfxViewUniform,
     pub(super) bind_group: Option<acacia_gpu::api::BindGroup>,
 }
 
@@ -101,8 +103,22 @@ impl VfxViewBuffer {
         }
     }
 
-    pub(super) fn bind_group(&self, dimension: ParticleDimension) -> Option<&acacia_gpu::api::BindGroup> {
-        self.entries.get(&dimension)?.bind_group.as_ref()
+    pub(super) fn bind_group_for_pass(
+        &self,
+        gpu: &GpuDevice,
+        dimension: ParticleDimension,
+        output_upscale: Option<acacia_render::engine::OutputUpscale>,
+    ) -> Option<acacia_gpu::api::BindGroup> {
+        let entry = self.entries.get(&dimension)?;
+        if let Some(upscale) = output_upscale
+            && upscale.has_custom_source_uv()
+        {
+            let mut cropped = entry.uniform;
+            let vp = glam::Mat4::from_cols_array_2d(&cropped.view_projection);
+            cropped.view_projection = upscale.crop_view_projection(vp).to_cols_array_2d();
+            return upload_view(gpu, &entry.output_buffer, &self.layout, &cropped).ok();
+        }
+        entry.bind_group.clone()
     }
 }
 

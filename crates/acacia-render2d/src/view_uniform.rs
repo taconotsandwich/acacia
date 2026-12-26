@@ -14,6 +14,7 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
+use crate::camera2d::pixel_perfect::{output_is_capture, resolve_camera_2d_projection_for_output};
 use crate::camera2d::{
     Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera_2d_target_size, resolve_camera_2d_projection,
 };
@@ -101,7 +102,17 @@ pub(crate) fn sprite_view_data(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> (CurrentRenderView, ViewUniform) {
-    let proj_data = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), screen, ppu);
+    sprite_view_data_for_output(camera, screen, ppu, false)
+}
+
+pub(crate) fn sprite_view_data_for_output(
+    camera: &RenderCamera2D,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+    capture: bool,
+) -> (CurrentRenderView, ViewUniform) {
+    let proj_data =
+        resolve_camera_2d_projection_for_output(&camera.camera, camera.transform.position(), screen, ppu, capture);
     let view_projection = view_projection_from_resolved(&proj_data);
     (
         CurrentRenderView::new(
@@ -151,10 +162,11 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
         .map(|ppu| *ppu)
         .unwrap_or_default();
 
+    let capture = output_is_capture(world);
     // Phase 2: build the camera's shared view data.
     let Some((current_view, uniform)) = camera.map(|camera| {
         let size = camera_2d_target_size(world, &camera.camera);
-        sprite_view_data(camera, &size, &ppu)
+        sprite_view_data_for_output(camera, &size, &ppu, capture)
     }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames

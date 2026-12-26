@@ -69,6 +69,7 @@ const COMMON_CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/c
 const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
 const COMMON_SCREEN_UV: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
 const COMMON_COLOR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl"));
+const COMMON_UPSCALE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/upscale.wgsl"));
 const COMMON_FULLSCREEN: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl"));
 const COMMON_HIZ: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/hiz.wgsl"));
 const COMMON_MATH: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/math.wgsl"));
@@ -140,6 +141,7 @@ const POST_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/fullscreen.wgsl", FULLSCREEN),
         ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
         ("shaders/common/color.wgsl", COMMON_COLOR),
+        ("shaders/common/upscale.wgsl", COMMON_UPSCALE),
     ],
     define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
 };
