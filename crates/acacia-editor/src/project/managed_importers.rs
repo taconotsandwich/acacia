@@ -177,5 +177,5 @@ pub(super) fn refresh_managed_importers(
 use super::tests::managed_engine_test_fixture;
 
 #[cfg(test)]
-#[path = "../../../acacia-editor-host/src/tests/managed_editor/paths/mod.rs"]
+#[path = "../tests/project/managed_importer_paths.rs"]
 mod tests;
