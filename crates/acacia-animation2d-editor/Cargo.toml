@@ -22,6 +22,7 @@ acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = 
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
+acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-play = { path = "../acacia-editor-play" }

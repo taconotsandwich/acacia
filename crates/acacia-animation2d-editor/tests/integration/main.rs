@@ -1,10 +1,8 @@
+use acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN;
 use acacia_animation2d::{AnimationPlugin2D, SpriteAnimationClip, engine};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
-use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow,
-    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-};
+use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow};
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{RuntimePlayBackend, test_support::TestProjectDir};

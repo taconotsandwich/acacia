@@ -4,11 +4,12 @@
 
 use std::collections::BTreeMap;
 
+use acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN;
 use acacia_app::{App, Time};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{
     PLAYBACK_ROWS_PAYLOAD, PlaybackContribution, PlaybackHandle, PlaybackHistory, PlaybackOwner, PlaybackPhase,
-    PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PlaybackResult, PlaybackRow,
 };
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};

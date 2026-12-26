@@ -4,12 +4,13 @@
 use acacia_graph_editor::session::GraphEditing;
 use std::sync::{Arc, Mutex};
 
+use acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN;
 use acacia_animation3d::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph,
 };
 use acacia_core::playback::{
     PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry,
-    PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PlaybackResult, PlaybackRow,
 };
 use acacia_graph::NodeId;
 use acacia_node::NodeFile;

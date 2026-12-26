@@ -121,6 +121,7 @@ pub fn interleaved_vertex_data(mesh: &Mesh) -> Vec<u8> {
 }
 
 /// Return the canonical GPU vertex buffer layout used for every mesh format.
+#[cfg(feature = "render")]
 pub fn vertex_buffer_layout(_mesh: &Mesh) -> acacia_rhi::VertexBufferLayout {
     SurfaceVertex::layout()
 }

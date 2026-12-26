@@ -373,8 +373,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     // Same owned-crate resolution as the weak-forward case above, but
     // exercised through a bare `dep:` entry rather than a `crate?/feature`
     // forward, proving attribution is not limited to weak forwards.
-    // acacia-mesh is owned by both acacia-rendering and acacia-rendering3d —
-    // again never equal to a single package id.
+    // acacia-mesh is owned by acacia-rendering3d — never equal to a package id.
     let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
     assert!(!package_ids.contains("acacia-mesh"));
 
@@ -415,7 +414,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     navigation2d_allowed.insert("acacia-navigation2d");
     assert!(
         !engine_dependency_reachable("acacia-mesh", &navigation2d_allowed, &owners),
-        "acacia-navigation2d's closure reaches neither owner of acacia-mesh"
+        "acacia-navigation2d's closure does not reach acacia-mesh's owner"
     );
 }
 

@@ -331,6 +331,7 @@ fn interleaved_data_position_normal_uv_defaults_missing_color_to_white() {
     assert_eq!(&floats[8..12], &[1.0, 1.0, 1.0, 1.0]);
 }
 
+#[cfg(feature = "render")]
 #[test]
 fn vertex_buffer_layout_is_canonical_for_every_authored_format() {
     let mut mesh = sample_mesh();

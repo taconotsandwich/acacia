@@ -13,9 +13,6 @@ use super::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult,
 use crate::asset_id::AssetId;
 use crate::{OverflowPolicy, RingBuffer};
 
-/// The name sprite animators answer inspection under, with rows and history in
-/// the form below. Named here because a reader needs no more of their crate.
-pub const SPRITE_PLAYBACK_INSPECTION_DOMAIN: &str = "acacia.animation2d";
 /// How many events one history keeps before dropping the oldest.
 pub const PLAYBACK_HISTORY_CAPACITY: usize = 256;
 /// The type name of an encoded `Vec<PlaybackRow>`.

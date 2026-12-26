@@ -4,7 +4,7 @@ The input vocabulary that providers, windows and the input pipeline share:
 control paths and ids, raw device state, the provider trait, device
 layouts, cursor and pointer requests, and the per-window input feed.
 
-Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
+Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 

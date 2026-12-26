@@ -4,6 +4,7 @@
 //! which. One that outlived its source is refused, and so is going from a node of
 //! a graph revision to a document that has since moved on.
 
+use acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN;
 #[cfg(feature = "graph")]
 use acacia_animation3d::graph::authoring::{AuthoredAnimationGraph, compile_authored_animation_graph};
 use acacia_animation3d::inspection::{
@@ -12,10 +13,7 @@ use acacia_animation3d::inspection::{
 };
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
-use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow,
-    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-};
+use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow};
 #[cfg(feature = "graph")]
 use acacia_graph::{GraphDocument, GraphId};
 #[cfg(feature = "graph")]

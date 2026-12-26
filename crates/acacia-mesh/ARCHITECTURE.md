@@ -3,7 +3,7 @@
 The CPU mesh asset: the `Mesh` type and its binary payload, the canonical
 GPU vertex layout, primitive builders and LOD generation.
 
-Package: `acacia-rendering3d`, `acacia-tilemap3d`. Zone: runtime.
+Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
@@ -71,13 +71,20 @@ Package: `acacia-rendering3d`, `acacia-tilemap3d`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core`, `acacia-loader`, `acacia-app`, `acacia-binary` (with
-  `typed-payload-encoding`), `acacia-rhi` for the vertex layout;
+  `typed-payload-encoding`); `acacia-rhi` (`render`) for the vertex layout;
   `meshoptimizer-rs` off `wasm32`.
 - Dependents: `acacia-render3d`, `acacia-material`,
   `acacia-model-import` (and the format importers in their tests),
   `acacia-animation3d`, `acacia-cloth`, `acacia-particles3d`,
   `acacia-tilemap`, `acacia-world-hydrate`, `acacia-lightbake`,
   `acacia-rendering3d-ffi`, the editors, `acacia-runtime`, `acacia`.
+
+## Features
+
+- `render` (default): enables `asset-data` and `acacia-rhi` vertex-buffer
+  layout descriptors (`SurfaceVertex::layout`, `position_only_layout`).
+- `asset-data`: CPU mesh asset data, `MeshLoader`, primitive builders and LOD
+  decimation without `acacia-rhi`, linked by dedicated servers.
 
 ## Testing
 

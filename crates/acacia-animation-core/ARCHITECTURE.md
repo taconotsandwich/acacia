@@ -31,7 +31,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 | `tags`, `sync`, `state_codec` | `TagPayload`, `AnimationTag`, `TagEventType`, `AnimationTagEvent`, `AnimationTagSample`, `ActiveTagTracker`; `SyncMarker`, `SyncGroupConfig`, `compute_sync_time`; canonical `ordered_map` serializer |
 | `graph` | `AnimationNodeId`, `AnimationParameterId`, `AnimationSlotId`, `AnimationSlot`, `AnimationSlotDescriptor`, `AnimationParameterKind`, `AnimationParameterDescriptor`, `ParameterLayout`, `AnimationParameters`, `OverriddenParameter`, typed parameter handles (`AnimationFloat`, `AnimationBool`, `AnimationInt`, `AnimationTrigger`), `AnimationState`, `AnimationFade`, `AnimationRestart`, `AnimationSeekEvents`, `AnimationSync`, `PlayStateOptions`, `FollowOnOptions`, `StateTarget`, `GraphInstanceError` |
 | `checkpoints` | `AnimationCheckpoint`, `AnimationCheckpointError`, `AnimationCheckpoints`, `CapturedCheckpoint`, `CheckpointCaptureFn` and `CheckpointDomains` |
-| `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, checkpoint install/capture hooks, `EngineEventQueue` tag payload encoder and state-play validators; explicit opt-in script surface |
+| `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, `SPRITE_PLAYBACK_INSPECTION_DOMAIN`, checkpoint install/capture hooks, `EngineEventQueue` tag payload encoder and state-play validators; explicit opt-in script surface |
 
 ## Key types
 

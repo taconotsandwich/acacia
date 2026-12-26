@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "render")]
 #[test]
 fn surface_vertex_layout_is_canonical() {
     let layout = SurfaceVertex::layout();

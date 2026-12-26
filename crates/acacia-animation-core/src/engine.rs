@@ -20,6 +20,10 @@ use crate::graph::{
 use crate::montage::SlotReplacement;
 use crate::tags::{ActiveTagTracker, AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
 
+/// Runtime inspection domain under which 2D sprite animators answer playback
+/// row and history queries.
+pub const SPRITE_PLAYBACK_INSPECTION_DOMAIN: &str = "acacia.animation2d";
+
 pub mod checkpoints {
     use acacia_app::App;
     use acacia_core::Entity;
