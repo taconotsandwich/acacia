@@ -58,10 +58,10 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 # one session authoring, playing and shipping audio in the real editor
 [private, group("editor")]
 [metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
-[metadata("packages=acacia-graph")]
+[metadata("packages=every")]
 [metadata("fixtures=import-worker")]
 editor-audio-qualification: import-fixture-worker
-    cargo test -p acacia-audio-workspace-editor --features graph --test integration audio_authoring::audio_qualification --locked
+    cargo test -p acacia-editor-app --no-default-features --features audio-editor-tests,audio-editor-graph-tests --test audio_editor audio_authoring::audio_qualification --locked
 
 # the editor's live audio client joined to the real Play child
 [private, group("editor")]

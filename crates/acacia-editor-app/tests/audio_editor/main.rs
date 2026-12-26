@@ -5,7 +5,7 @@ extern crate acacia_audio_workspace_editor;
 extern crate acacia_editor_app;
 extern crate acacia_editor_ui;
 // The Audio Graph window drives the graph package's routes.
-#[cfg(feature = "graph")]
+#[cfg(feature = "audio-editor-graph-tests")]
 extern crate acacia_graph_editor;
 
 mod driver;
@@ -25,9 +25,9 @@ fn initialize_editor_registry() {
         acacia_audio_monitor_editor::register(_registry);
         acacia_audio_session_editor::register(_registry);
         acacia_audio_spatial_editor::register(_registry);
-        #[cfg(feature = "graph")]
+        #[cfg(feature = "audio-editor-graph-tests")]
         acacia_graph_editor::register(_registry);
-        #[cfg(feature = "timeline")]
+        #[cfg(feature = "editor-package-acacia-timeline")]
         acacia_timeline_editor::register(_registry);
     });
 }

@@ -134,10 +134,10 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
   session editor's and this crate's registrations: pages that need a
   `PanelHost` or an `EditorGui` run on a linked editor's presentation.
 - The window and pages run end to end in
-  `crates/acacia-audio-workspace-editor/tests/integration/audio/audio_mixer/`.
+  `crates/acacia-editor-app/tests/audio_editor/audio/audio_mixer/`.
 - Steps: `breadth.acacia-audio-mixer-editor`,
   `breadth.acacia-audio-mixer-editor.doc`,
-  `breadth.acacia-audio-workspace-editor.audio-mixer`.
+  `breadth.acacia-editor-app.audio-mixer`.
 
 ## Entry points
 

@@ -73,7 +73,7 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-audio-workspace-editor build script compiles the audio hub HTML when shell is enabled and exports acacia_* native symbols from Linux integration tests; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+        rationale: "acacia-audio-workspace-editor build script compiles the audio hub HTML into embedded OUT_DIR assets when shell is enabled; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-audio-media-editor",

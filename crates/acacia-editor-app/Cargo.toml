@@ -23,6 +23,12 @@ required-features = [
 name = "editor_ui"
 required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
 
+# The audio package's windows and workflows driven in the composed editor.
+[[test]]
+name = "audio_editor"
+path = "tests/audio_editor/main.rs"
+required-features = ["audio-editor-tests"]
+
 # The harness's tests draw on a GPU adapter, so gpu.editor-perf runs them with
 # the adapter required, and a plain `cargo test` leaves them out.
 [[test]]
@@ -89,6 +95,11 @@ acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", optional = 
 acacia-audio-monitor-editor = { path = "../acacia-audio-monitor-editor", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", optional = true }
 acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", optional = true }
+acacia-audio = { path = "../acacia-audio", features = ["test-support"], optional = true }
+acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
@@ -145,27 +156,49 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 # an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 # Canvases in tests point at a document handle nothing loads.
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-inspection = { path = "../acacia-inspection", features = ["remote"] }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-render = { path = "../acacia-render" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-script-rs = { path = "../acacia-script-rs", features = ["ui"] }
 acacia-shader = { path = "../acacia-shader" }
 acacia-test = { path = "../acacia-test" }
 acacia-test-host = { path = "../acacia-test-host", features = ["application", "ui"] }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-zone = { path = "../acacia-zone", features = ["authoring", "dimension-2d", "dimension-3d"] }
+crossbeam-channel = { workspace = true }
+glam = { workspace = true }
 pollster = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+toml = { workspace = true, features = ["parse"] }
 toml_edit = { workspace = true }
 
 [features]
+audio-editor-tests = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-audio",
+    "import-worker-fixtures",
+    "acacia-audio-session-editor/runtime",
+    "dep:acacia-audio",
+    "dep:acacia-audio-event-model",
+    "dep:acacia-audio-mixer",
+    "dep:acacia-audio-source-graph",
+]
+audio-editor-graph-tests = [
+    "audio-editor-tests",
+    "editor-package-acacia-graph",
+    "dep:acacia-graph",
+]
 benchmarks = [
     "editor-package-acacia-editor",
     "acacia-editor-host/test-support",
@@ -605,6 +638,15 @@ required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
 name = "ui-spikes"
 path = "examples/ui_spikes/main.rs"
 required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
+
+[[example]]
+name = "audio-live"
+path = "examples/audio_live/main.rs"
+required-features = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-audio",
+    "import-worker-fixtures",
+]
 
 [[bench]]
 name = "tearoff"

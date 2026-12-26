@@ -16,7 +16,7 @@ enum Backend {
 #[path = "../../../examples/audio_live/fixture.rs"]
 pub(super) mod live_fixture;
 
-#[cfg(feature = "graph")]
+#[cfg(feature = "audio-editor-graph-tests")]
 #[path = "audio_documents/graph.rs"]
 mod graph;
 #[path = "audio_documents/hub.rs"]
@@ -29,7 +29,7 @@ mod paired;
 mod panels;
 #[path = "audio_documents/picker.rs"]
 mod picker;
-#[cfg(feature = "graph")]
+#[cfg(feature = "audio-editor-graph-tests")]
 #[path = "audio_documents/workflow.rs"]
 mod workflow;
 
@@ -102,7 +102,7 @@ pub(super) fn write_documents(root: &std::path::Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, bytes).unwrap();
     };
-    let packages = if cfg!(feature = "graph") {
+    let packages = if cfg!(feature = "audio-editor-graph-tests") {
         "[\"acacia-ui\", \"acacia-audio\", \"acacia-graph\"]"
     } else {
         "[\"acacia-ui\", \"acacia-audio\"]"

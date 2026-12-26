@@ -1,4 +1,4 @@
-#[path = "../../../../acacia-editor-app/tests/editor_ui/transport/backend.rs"]
+#[path = "../../editor_ui/transport/backend.rs"]
 mod backend;
 
 #[path = "../../../examples/audio_live/inspect_backend.rs"]

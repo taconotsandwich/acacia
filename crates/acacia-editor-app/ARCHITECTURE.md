@@ -104,7 +104,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-app`, `acacia-window`, `acacia-ui`, `acacia-ui-ffi`,
   `acacia-ui-mount`, `acacia-import`, `rfd`, `opener`, `linkme`,
   `thiserror`; each package editor crate is optional.
-- Dependents: `acacia-editor-integration`, and `acacia-audio-workspace-editor` in tests.
+- Dependents: `acacia-editor-integration` (in tests).
 
 ## Features
 
@@ -118,8 +118,8 @@ Package: `acacia-editor`. Zone: tooling.
   editor itself and `acacia-editor-ui`; the crate compiles to nothing
   without it.
 - `benchmarks`: the `tearoff` bench and `tearoff_latency` example.
-- `import-worker-fixtures`, which the `editor_ui`, `editor_perf` and `macos_menu_bar` tests and the
-  `editor-perf` and `ui-spikes` examples require with `editor-package-acacia-editor`.
+- `import-worker-fixtures`, `audio-editor-tests` and `audio-editor-graph-tests`, which the `editor_ui`,
+  `audio_editor`, `editor_perf` and `macos_menu_bar` tests and the `editor-perf`, `ui-spikes` and `audio-live` examples require.
 
 ## Testing
 
@@ -128,16 +128,15 @@ Package: `acacia-editor`. Zone: tooling.
   tests include the editor driver by path; it routes menu shortcuts with Control as the primary
   modifier on every host, so their results do not depend on the host.
 - `tests/integration/`: play overlay, photometric exposure and texture sources.
-- `tests/editor_ui/`: the `acacia-editor-ui` shell driven panel by panel in this editor, with
-  `examples/ui_spikes/`; a binary apart from `integration`, as each builds the once-a-process editor registry from its
-  own registrars. Its extension tests hold each C# plugin to its linked twin in `acacia-package-editor-fixture`, run
-  on its `linked_service_fixture_with`. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does and
-  checks the palette's open state; only `ui-mac.editor-menu-bar` runs it. `examples/editor_perf/` is the editor-perf
-  harness (frame, phase and per-system timings and UI counters); its checks in `examples/editor_perf/tests.rs` run as
-  the `editor_perf` test, where Orbit starts and releases a viewport drag while the settled UI counters stay at zero.
-  `build.rs` exports `acacia_*` from Linux test executables, for the editor code they load.
-- Steps: `breadth.acacia-editor-app`, `breadth.acacia-editor-app.lib`, `breadth.acacia-editor-app.viewport`,
-  `breadth.acacia-editor-app.editor-ui`, `fast.editor-app-tests`, `fast.editor-app-ui-tests`,
+- `tests/editor_ui/` (and `examples/ui_spikes/`) drives the `acacia-editor-ui` shell panel by panel, and
+  `tests/audio_editor/` (with `examples/audio_live/`) drives the composed audio editor windows and workflows; each is
+  a binary apart from `integration`, as each builds the once-a-process editor registry from its own registrars. The
+  `editor_ui` extension tests hold each C# plugin to its linked twin in `acacia-package-editor-fixture`
+  (`linked_service_fixture_with`). `tests/macos_menu_bar.rs` routes Cmd+K (`ui-mac.editor-menu-bar`).
+  `examples/editor_perf/` is the editor-perf harness (`examples/editor_perf/tests.rs` runs as `editor_perf`, keeping
+  settled Orbit UI counters at zero). `build.rs` exports `acacia_*` from Linux test executables.
+- Steps: `breadth.acacia-editor-app` (`.lib`, `.viewport`, `.editor-ui`, `.audio-*`), `editor.audio-qualification`,
+  `fast.editor-app-tests`, `fast.editor-app-ui-tests`,
   `gpu.editor-perf`, `gpu.shell-viewport-model`, `isolation.editor-shell-default-check`,
   `isolation.editor-shell-render-check`, `release.editor-shell-build`, `ui-mac.editor-menu-bar`,
   `viewport.reload-model`, `viewport.command-surface`, `viewport.render-readback`,
@@ -147,4 +146,4 @@ Package: `acacia-editor`. Zone: tooling.
 
 - The bundle's `acacia-editor-app` executable, which takes one project path and `--serve` or `--serve=<path>`.
 - `register`, which tests and examples call to build the editor's registry entries.
-- The `editor-perf`, `ui-spikes` and `tearoff_latency` examples.
+- The `audio-live`, `editor-perf`, `ui-spikes` and `tearoff_latency` examples.

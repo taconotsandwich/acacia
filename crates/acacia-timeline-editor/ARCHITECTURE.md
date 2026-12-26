@@ -82,9 +82,8 @@ Package: `acacia-timeline`. Zone: tooling.
   `acacia-tweening-editor/host`.
 - Dev: `acacia-paths`, for the shared editor driver the integration tests
   include, which finds the editor UI under the engine source root.
-- Dependents: `acacia-editor-app` (with `shell`), `acacia-editor-cli`,
-  `acacia-audio-media-editor` (registers its audio track) and
-  `acacia-audio-workspace-editor`.
+- Dependents: `acacia-editor-app` (with `shell`), `acacia-editor-cli`
+  and `acacia-audio-media-editor` (registers its audio track).
 
 ## Features
 

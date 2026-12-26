@@ -161,22 +161,10 @@ fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         "editor UI source must be compiled before benchmark execution"
     );
     let markup = [
-        (
-            "theme.css",
-            include_str!("../../../acacia-editor-app/assets/ui/theme.css"),
-        ),
-        (
-            "editor.css",
-            include_str!("../../../acacia-editor-app/assets/ui/editor.css"),
-        ),
-        (
-            "animation.css",
-            include_str!("../../../acacia-editor-app/assets/ui/animation.css"),
-        ),
-        (
-            "icons.css",
-            include_str!("../../../acacia-editor-app/assets/ui/icons.css"),
-        ),
+        ("theme.css", include_str!("../../assets/ui/theme.css")),
+        ("editor.css", include_str!("../../assets/ui/editor.css")),
+        ("animation.css", include_str!("../../assets/ui/animation.css")),
+        ("icons.css", include_str!("../../assets/ui/icons.css")),
     ]
     .into_iter()
     .fold(markup.to_owned(), |markup, (name, css)| {
@@ -207,7 +195,7 @@ fn load_document(markup: &str) -> NodeAsset {
 }
 
 pub(crate) fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
-    let bytes = compiled_document_bytes(include_str!("../../../acacia-editor-app/assets/ui/editor.html"));
+    let bytes = compiled_document_bytes(include_str!("../../assets/ui/editor.html"));
     std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
 }
 
@@ -269,7 +257,7 @@ fn fixture_with(thread: SessionThread, install_ui: impl FnOnce(&mut App)) -> (Ap
             .expect("the benchmark build must compile the editor UI fixture");
         load_compiled_document(&bytes)
     } else {
-        load_document(include_str!("../../../acacia-editor-app/assets/ui/editor.html"))
+        load_document(include_str!("../../assets/ui/editor.html"))
     };
     fixture_with_document(thread, install_ui, loaded)
 }

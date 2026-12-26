@@ -115,9 +115,9 @@ Package: `acacia-audio`. Zone: tooling.
 - Steps: `breadth.acacia-audio-monitor-editor`,
   `breadth.acacia-audio-monitor-editor.doc`,
   `formal.reachability.benchmark-workloads`; the windows in a running
-  editor run in `breadth.acacia-audio-workspace-editor.audio-spatial`
+  editor run in `breadth.acacia-editor-app.audio-spatial`
   (`audio_authoring::audio_monitor::`) and
-  `breadth.acacia-audio-workspace-editor.audio-tools`
+  `breadth.acacia-editor-app.audio-tools`
   (`audio_authoring::audio_remote::`).
 
 ## Entry points

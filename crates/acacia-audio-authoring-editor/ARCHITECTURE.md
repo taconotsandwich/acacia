@@ -136,8 +136,8 @@ Package: `acacia-audio`. Zone: tooling.
 - Steps: `breadth.acacia-audio-authoring-editor`,
   `breadth.acacia-audio-authoring-editor.doc`; the running editor's panels
   and windows run in `editor.audio-qualification`,
-  `breadth.acacia-audio-workspace-editor.audio-content` and
-  `breadth.acacia-audio-workspace-editor.audio-spatial`.
+  `breadth.acacia-editor-app.audio-content` and
+  `breadth.acacia-editor-app.audio-spatial`.
 
 ## Entry points
 
