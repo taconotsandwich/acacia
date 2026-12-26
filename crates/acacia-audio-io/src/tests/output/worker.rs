@@ -72,25 +72,48 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
     let (stream, resources) =
         super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     resources.clock.set_paused(true);
+    let wake = stream.access.producer.lock().unwrap().wake.clone();
     let worker = RenderWorker::start(stream.access.clone()).unwrap();
     wait_for("initial worker turn did not settle", || worker.turns() >= 1);
 
-    // Leaving manual mode wakes the worker once; while paused it must then rest
-    // indefinitely without a 1 ms poll timer.
-    let before_leave = worker.turns();
+    // Leaving manual mode wakes the worker; while paused it must then rest
+    // indefinitely without a 1 ms poll timer. Comparing new turns against new
+    // wake notifications avoids racing an in-flight turn from leave_manual's
+    // two wake notifications.
+    let base_wakes = wake.snapshot();
+    let base_turns = worker.turns();
     stream.access.leave_manual();
     wait_for("leaving manual mode did not wake the render worker", || {
-        worker.turns() > before_leave && resources.clock.output_latency_frames() == 8
+        resources.clock.output_latency_frames() == 8
     });
-    let parked_turns = worker.turns();
     std::thread::sleep(Duration::from_millis(60));
-    assert_eq!(
-        worker.turns(),
-        parked_turns,
-        "idle render worker must not poll on a timer"
+    let new_wakes = wake.snapshot().wrapping_sub(base_wakes) as u64;
+    let new_turns = worker.turns() - base_turns;
+    assert!(
+        new_turns <= new_wakes + 1,
+        "idle render worker must not poll on a timer: {new_turns} turns for {new_wakes} wakes"
     );
 
-    // Sending a command on the initial queue wakes the parked worker while paused.
+    // Unpausing the clock wakes the worker to prepare blocks ahead of playback,
+    // and once its blocks are full it parks again without polling turns. Running
+    // this before any test-side producer lock prevents a WouldBlock backoff turn
+    // from spanning the measurement baseline.
+    let base_wakes = wake.snapshot();
+    let base_turns = worker.turns();
+    resources.clock.set_paused(false);
+    wait_for("resuming clock did not wake the render worker to render blocks", || {
+        worker.turns() > base_turns && resources.clock.output_latency_frames() == 24
+    });
+    std::thread::sleep(Duration::from_millis(60));
+    let new_wakes = wake.snapshot().wrapping_sub(base_wakes) as u64;
+    let new_turns = worker.turns() - base_turns;
+    assert!(
+        new_turns <= new_wakes + 1,
+        "render worker with full prepared blocks must park without polling: {new_turns} turns for {new_wakes} wakes"
+    );
+
+    // Sending a command on the initial queue wakes the parked worker even when
+    // prepared blocks are already full.
     let before_command = worker.turns();
     resources
         .commands
@@ -103,22 +126,6 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
         worker.turns() > before_command
             && (stream.access.producer.lock().unwrap().master_volume() - 0.25).abs() < f32::EPSILON
     });
-    assert_eq!(resources.clock.output_latency_frames(), 8);
-
-    // Unpausing the clock wakes the worker to prepare blocks ahead of playback,
-    // and once its blocks are full it parks again with zero polling turns.
-    let before_resume = worker.turns();
-    resources.clock.set_paused(false);
-    wait_for("resuming clock did not wake the render worker to render blocks", || {
-        worker.turns() > before_resume && resources.clock.output_latency_frames() == 24
-    });
-    let filled_turns = worker.turns();
-    std::thread::sleep(Duration::from_millis(60));
-    assert_eq!(
-        worker.turns(),
-        filled_turns,
-        "render worker with full prepared blocks must park without polling"
-    );
 
     // Replacing the runtime queue through RuntimeMailbox wakes the worker, and
     // attaching control.render_waker() lets the new sender wake it too.
@@ -129,6 +136,7 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
     let (next_tx, next_rx) = crate::output::runtime_channel(8);
     next_tx.set_waker(control.render_waker().expect("published render waker"));
     let next_generation = control.begin_generation();
+    let before_update = worker.turns();
     control.updates.publish(next_generation, next_rx, graph);
     next_tx
         .try_send(RuntimeAudioCommand {
@@ -138,13 +146,18 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
         .unwrap();
     wait_for(
         "runtime update and replacement sender did not wake the render worker",
-        || (stream.access.producer.lock().unwrap().master_volume() - 0.5).abs() < f32::EPSILON,
+        || {
+            worker.turns() > before_update
+                && (stream.access.producer.lock().unwrap().master_volume() - 0.5).abs() < f32::EPSILON
+        },
     );
 
     // Retiring the generation wakes the worker so active state resets at once.
+    let before_retire = worker.turns();
     control.retire(next_generation);
     wait_for("retiring generation did not wake the render worker", || {
-        (stream.access.producer.lock().unwrap().master_volume() - 1.0).abs() < f32::EPSILON
+        worker.turns() > before_retire
+            && (stream.access.producer.lock().unwrap().master_volume() - 1.0).abs() < f32::EPSILON
     });
 
     // Platform session suspension and resumption also wake the worker to run a turn.

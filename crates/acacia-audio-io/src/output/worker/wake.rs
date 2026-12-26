@@ -140,18 +140,33 @@ impl RenderWake {
     ))]
     fn wait_until_notified(&self, observed: i32, timeout: Option<std::time::Duration>) {
         #[cfg(not(target_arch = "wasm32"))]
-        if self.snapshot() == observed {
-            match timeout {
-                Some(timeout) => std::thread::park_timeout(timeout),
-                None => std::thread::park(),
+        match timeout {
+            Some(timeout) => {
+                if self.snapshot() == observed {
+                    std::thread::park_timeout(timeout);
+                }
+            }
+            None => {
+                while self.snapshot() == observed {
+                    std::thread::park();
+                }
             }
         }
         #[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
         // SAFETY: only the producer worker waits. The Arc keeps the aligned
         // atomic alive, and the expected value prevents losing an earlier wake.
         unsafe {
-            let timeout_ns = timeout.map_or(-1, |duration| duration.as_nanos().min(i64::MAX as u128) as i64);
-            core::arch::wasm32::memory_atomic_wait32(self.0.sequence.as_ptr(), observed, timeout_ns);
+            match timeout {
+                Some(duration) => {
+                    let timeout_ns = duration.as_nanos().min(i64::MAX as u128) as i64;
+                    core::arch::wasm32::memory_atomic_wait32(self.0.sequence.as_ptr(), observed, timeout_ns);
+                }
+                None => {
+                    while self.snapshot() == observed {
+                        core::arch::wasm32::memory_atomic_wait32(self.0.sequence.as_ptr(), observed, -1);
+                    }
+                }
+            }
         }
     }
 }
