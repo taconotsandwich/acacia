@@ -188,7 +188,6 @@ acacia-tilemap	integration	end_to_end	+render
 acacia-tilemap	integration	headless_asset_server	all(+physics-2d,-render)
 acacia-tilemap	integration	navigation	+navigation-2d
 acacia-tilemap	integration	shader_parse	+shader-authoring
-acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
 acacia-tween	integration	camera_targets	any(+camera-2d,+camera-3d)
