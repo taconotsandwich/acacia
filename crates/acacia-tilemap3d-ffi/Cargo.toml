@@ -16,7 +16,8 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"] }
+acacia-tilemap-core = { path = "../acacia-tilemap-core" }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false }
 glam.workspace = true
 
 [dev-dependencies]

@@ -19,9 +19,10 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
-use crate::grid::{GridKind, GridLayout, Stagger, TilemapStaggerAxis, TilemapStaggerIndex};
 use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
+use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 #[cfg(feature = "physics-2d")]
 mod collision_dirty;

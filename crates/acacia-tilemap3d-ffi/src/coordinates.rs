@@ -32,8 +32,7 @@ pub extern "C" fn acacia_tilemap3d_world_to_tile(
                 Ok(transform) => transform,
                 Err(status) => return status,
             };
-            let Some(cell) =
-                acacia_tilemap::engine::tilemap3d::tilemap_3d_world_to_tile(tilemap, world_position, &transform)
+            let Some(cell) = acacia_tilemap3d::engine::tilemap_3d_world_to_tile(tilemap, world_position, &transform)
             else {
                 set_last_error("the tilemap's world transform has no inverse");
                 return StatusCode::InvalidArgument;
@@ -65,8 +64,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_world(
                 Ok(transform) => transform,
                 Err(status) => return status,
             };
-            let centre =
-                acacia_tilemap::engine::tilemap3d::tilemap_3d_tile_to_world(tilemap, IVec3::new(x, y, z), &transform);
+            let centre = acacia_tilemap3d::engine::tilemap_3d_tile_to_world(tilemap, IVec3::new(x, y, z), &transform);
             out_world_position.write(ffi_vec3(centre));
             StatusCode::Ok
         })
@@ -161,7 +159,7 @@ pub extern "C" fn acacia_tilemap3d_raycast(
                 Ok(transform) => transform,
                 Err(status) => return status,
             };
-            outputs.write(acacia_tilemap::engine::tilemap3d::tilemap_3d_raycast(
+            outputs.write(acacia_tilemap3d::engine::tilemap_3d_raycast(
                 tilemap,
                 origin,
                 direction,

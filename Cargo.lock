@@ -69,6 +69,8 @@ dependencies = [
  "acacia-test",
  "acacia-text",
  "acacia-tilemap",
+ "acacia-tilemap-core",
+ "acacia-tilemap3d",
  "acacia-tree",
  "acacia-tween",
  "acacia-ui",
@@ -1554,6 +1556,7 @@ dependencies = [
  "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
  "acacia-tilemap2d-shader-aot",
+ "acacia-tilemap3d",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -2545,6 +2548,7 @@ dependencies = [
  "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tilemap3d",
  "acacia-ui",
  "acacia-water",
  "serde",
@@ -3238,6 +3242,7 @@ dependencies = [
  "acacia-terrain3d-import",
  "acacia-tilemap",
  "acacia-tilemap2d-import",
+ "acacia-tilemap3d",
  "acacia-tilemap3d-import",
  "acacia-ui",
  "acacia-ui-core",
@@ -4330,6 +4335,7 @@ dependencies = [
  "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tilemap3d",
  "acacia-water",
  "glam 0.34.2",
 ]
@@ -4766,6 +4772,7 @@ dependencies = [
  "acacia-terrain3d-shader-aot",
  "acacia-text",
  "acacia-tilemap",
+ "acacia-tilemap-core",
  "acacia-tilemap2d-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
@@ -4911,6 +4918,8 @@ dependencies = [
  "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tilemap-core",
+ "acacia-tilemap3d",
  "acacia-tracing-test-support",
  "acacia-ui-mount",
  "acacia-ui-paint",
@@ -5427,6 +5436,7 @@ dependencies = [
  "acacia-terrain3d-ffi",
  "acacia-tilemap",
  "acacia-tilemap2d-ffi",
+ "acacia-tilemap3d",
  "acacia-tilemap3d-ffi",
  "acacia-tracing-test-support",
  "acacia-tree",
@@ -6140,19 +6150,16 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-loader",
- "acacia-mesh",
  "acacia-navigation",
  "acacia-navigation2d",
- "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
- "acacia-physics3d",
  "acacia-render",
  "acacia-render2d",
- "acacia-render3d",
  "acacia-rhi",
  "acacia-shader",
  "acacia-shader-aot",
+ "acacia-tilemap-core",
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
@@ -6164,6 +6171,20 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-tilemap-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "glam 0.34.2",
+ "proptest",
 ]
 
 [[package]]
@@ -6180,6 +6201,7 @@ dependencies = [
  "acacia-loader",
  "acacia-render2d",
  "acacia-tilemap",
+ "acacia-tilemap-core",
  "glam 0.34.2",
 ]
 
@@ -6197,6 +6219,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap",
+ "acacia-tilemap-core",
  "glam 0.34.2",
 ]
 
@@ -6216,6 +6239,7 @@ dependencies = [
  "acacia-node",
  "acacia-render2d",
  "acacia-tilemap",
+ "acacia-tilemap-core",
  "base64 0.23.1",
  "flate2",
  "glam 0.34.2",
@@ -6255,8 +6279,35 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-shader-test-support",
  "acacia-tilemap",
+ "acacia-tilemap3d",
  "glam 0.34.2",
  "pollster 1.0.1",
+]
+
+[[package]]
+name = "acacia-tilemap3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-navigation",
+ "acacia-navigation3d",
+ "acacia-node",
+ "acacia-physics3d",
+ "acacia-render3d",
+ "acacia-tilemap-core",
+ "bytemuck",
+ "glam 0.34.2",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
@@ -6279,7 +6330,7 @@ dependencies = [
  "acacia-node",
  "acacia-render3d",
  "acacia-script-rs",
- "acacia-tilemap",
+ "acacia-tilemap3d",
  "base64 0.23.1",
  "glam 0.34.2",
  "serde",
@@ -6300,7 +6351,8 @@ dependencies = [
  "acacia-loader",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "acacia-tilemap",
+ "acacia-tilemap-core",
+ "acacia-tilemap3d",
  "glam 0.34.2",
 ]
 
@@ -6312,7 +6364,7 @@ dependencies = [
  "acacia-core",
  "acacia-import-core",
  "acacia-import-test-support",
- "acacia-tilemap",
+ "acacia-tilemap3d",
  "glam 0.34.2",
  "tempfile",
 ]
@@ -7366,6 +7418,7 @@ dependencies = [
  "acacia-terrain2d-editor",
  "acacia-tilemap",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d",
  "acacia-tilemap3d-editor",
  "acacia-ui-editor",
  "acacia-ui-mount",

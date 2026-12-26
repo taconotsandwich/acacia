@@ -119,7 +119,7 @@ Package: `acacia-physics3d`. Zone: runtime.
   `native-scripts`.
 - Dependents: `acacia-physics3d-rapier`, `acacia-physics3d-ffi`,
   `acacia-animation3d`, `acacia-animation3d-ffi`, `acacia-particles3d`,
-  `acacia-tilemap`, `acacia-terrain`, `acacia-water`,
+  `acacia-tilemap3d`, `acacia-terrain`, `acacia-water`,
   `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
   `acacia-editor-manifest`.
 

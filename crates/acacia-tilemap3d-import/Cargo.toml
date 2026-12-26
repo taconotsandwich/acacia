@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d-authoring"] }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, features = ["authoring"] }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }

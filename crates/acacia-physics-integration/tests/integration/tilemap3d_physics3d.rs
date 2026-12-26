@@ -10,7 +10,7 @@ use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_tilemap::tilemap3d::{
+use acacia_tilemap3d::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, Tileset3D,
 };
@@ -45,7 +45,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(
         &tileset,
-        acacia_tilemap::engine::tilemap3d::new_tileset_3d(vec![TileDef3D {
+        acacia_tilemap3d::engine::new_tileset_3d(vec![TileDef3D {
             id: 0,
             name: String::new(),
             preview: AssetId::NIL,

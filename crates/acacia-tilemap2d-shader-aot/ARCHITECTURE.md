@@ -42,7 +42,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 ## Features
 
-- `acacia-tilemap3d`: the 3D render crates, for the integration test only.
+- `acacia-tilemap3d`: `acacia-tilemap3d` (`render-3d`) and the 3D render crates, for the integration test only.
 
 ## Testing
 

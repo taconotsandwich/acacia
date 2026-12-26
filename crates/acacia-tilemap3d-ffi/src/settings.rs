@@ -1,6 +1,6 @@
 //! The tilemap-wide settings: the cell size, the tile anchor, shadow
 //! casting, and the cell layout with its stagger and hex side length. A set
-//! validates through `acacia_tilemap::engine::tilemap3d` and routes through
+//! validates through `acacia_tilemap3d::engine` and routes through
 //! `checked_write` so deferred script callbacks read back their own pending
 //! values.
 
@@ -9,15 +9,15 @@ use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use acacia_tilemap::engine::tilemap3d::{
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap3d::engine::{
     apply_tilemap_3d_casts_shadows, apply_tilemap_3d_cell_layout, apply_tilemap_3d_cell_size,
     apply_tilemap_3d_hex_side_length, apply_tilemap_3d_stagger_axis, apply_tilemap_3d_stagger_index,
     apply_tilemap_3d_tile_anchor, check_tilemap_3d_casts_shadows, check_tilemap_3d_cell_layout,
     check_tilemap_3d_cell_size, check_tilemap_3d_hex_side_length, check_tilemap_3d_stagger_axis,
     check_tilemap_3d_stagger_index, check_tilemap_3d_tile_anchor,
 };
-use acacia_tilemap::tilemap3d::{Tilemap3D, TilemapCellLayout};
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap3d::{Tilemap3D, TilemapCellLayout};
 use glam::Vec3;
 
 use crate::common::ffi_vec3;

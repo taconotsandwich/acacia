@@ -95,8 +95,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
 
     #[cfg(feature = "acacia-tilemap3d")]
     {
-        app.world
-            .register_component::<acacia_tilemap::tilemap3d::Tilemap3D>("Tilemap3D");
+        app.world.register_component::<acacia_tilemap3d::Tilemap3D>("Tilemap3D");
     }
 
     #[cfg(feature = "acacia-ui")]

@@ -78,7 +78,7 @@ fn ffi_tile_data_round_trips_through_the_asset_bytes() {
 
     let bytes = encode(data);
     // The bytes are the asset payload the importer and loader read.
-    let parsed = acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes(&bytes).expect("canonical bytes");
+    let parsed = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&bytes).expect("canonical bytes");
     assert_eq!(
         parsed.get_tile(IVec3::new(2, -1, 5)),
         TileCell3D::new(7, orientation(11))

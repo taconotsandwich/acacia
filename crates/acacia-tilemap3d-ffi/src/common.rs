@@ -13,7 +13,7 @@ pub(super) use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use acacia_tilemap::tilemap3d::{
+use acacia_tilemap3d::{
     CellHit, CellOrientation, TileCell3D, TileDef3D, Tilemap3D, TilemapBoundsError3D, Tileset3D,
     loaded_tileset as loaded,
 };
@@ -67,7 +67,7 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap3D) -> Result<Arc<T
 pub(super) fn checked_tile(tileset: &Tileset3D, tile_id: i32) -> Result<&TileDef3D, StatusCode> {
     u32::try_from(tile_id)
         .ok()
-        .and_then(|id| acacia_tilemap::engine::tilemap3d::tileset_3d_tile(tileset, id))
+        .and_then(|id| acacia_tilemap3d::engine::tileset_3d_tile(tileset, id))
         .ok_or_else(|| {
             set_last_error(&format!("tile id {tile_id} is not in the tileset"));
             StatusCode::InvalidArgument

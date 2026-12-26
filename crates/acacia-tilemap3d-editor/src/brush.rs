@@ -1,6 +1,6 @@
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
-use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation};
+use acacia_tilemap3d::{CellAxis, CellOrientation};
 use serde::Deserialize;
 
 /// Failure reading, updating, or subscribing to the 3D tilemap session brush.

@@ -259,12 +259,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// Crate names permitted to be listed in more than one engine package's
 /// `crates` ownership list. Kept to genuinely shared-domain crates owned by
 /// peer packages that do not require one another.
-pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
-    "acacia-animation-core",
-    "acacia-animation-ffi",
-    "acacia-tilemap",
-    "acacia-terrain",
-];
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &["acacia-animation-core", "acacia-animation-ffi", "acacia-terrain"];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();

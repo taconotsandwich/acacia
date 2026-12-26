@@ -399,9 +399,9 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
     let m = tilemap(rect(0, 0, 1, 1)).with_projection(TilemapProjection::Isometric);
     let tws = Vec2::new(1.0, 0.5);
     // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
-    let near_edge = crate::iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
+    let near_edge = acacia_tilemap_core::iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
     assert_eq!(m.local_to_tile(near_edge, &tileset, 2.0), IVec2::new(1, 0));
-    let near_origin = crate::iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
+    let near_origin = acacia_tilemap_core::iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
     assert_eq!(m.local_to_tile(near_origin, &tileset, 2.0), IVec2::new(0, 0));
 }
 

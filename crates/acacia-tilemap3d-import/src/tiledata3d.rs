@@ -27,9 +27,9 @@ impl TypedDataImporter for TileData3DImporter {
         request: &ImportExecuteRequest,
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let data = acacia_tilemap::tilemap3d::TileData3D::from_source(source.text())
+        let data = acacia_tilemap3d::TileData3D::from_source(source.text())
             .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", request.source_path())))?;
-        let bytes = acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&data)
+        let bytes = acacia_tilemap3d::engine::tile_data_3d_to_bytes(&data)
             .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", request.source_path())))?;
         write_single_output(request, TILE_DATA_3D_TYPE_NAME, &bytes, Vec::new())
     }

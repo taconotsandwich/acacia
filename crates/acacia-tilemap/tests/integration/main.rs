@@ -10,5 +10,3 @@ mod headless_asset_server;
 mod navigation;
 #[cfg(feature = "shader-authoring")]
 mod shader_parse;
-#[cfg(all(feature = "tilemap3d", feature = "authoring"))]
-mod tilemap3d;

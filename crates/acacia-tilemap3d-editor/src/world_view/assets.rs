@@ -8,7 +8,7 @@ use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, push_world_view_asset_id,
 };
-use acacia_tilemap::tilemap3d::{TileData3D, Tilemap3D, Tileset3D};
+use acacia_tilemap3d::{TileData3D, Tilemap3D, Tileset3D};
 
 /// Counts the tilesets and cell data the world's `Tilemap3D`s reference: a
 /// capture waits for them like for any tile asset. All of them are missing

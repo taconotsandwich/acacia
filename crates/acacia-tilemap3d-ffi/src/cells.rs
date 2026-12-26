@@ -3,7 +3,7 @@ use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::tilemap3d::Tilemap3D;
+use acacia_tilemap3d::Tilemap3D;
 use glam::IVec3;
 
 use crate::common::{

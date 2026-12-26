@@ -1,7 +1,7 @@
 # acacia-tilemap3d-ffi
 
 The C ABI that C# scripts use for 3D tilemaps: `extern "C"` exports over
-`Tilemap3D` in `acacia-tilemap`, and a script-owned `TileData3D` codec.
+`Tilemap3D` in `acacia-tilemap3d`, and a script-owned `TileData3D` codec.
 
 Package: `acacia-tilemap3d`. Zone: runtime.
 
@@ -46,7 +46,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
    queued with `push_world_command` during script dispatch. `pending`
    records what queued writes, fills, clears and resizes leave in each
    settings go through `acacia_scripting_core::checked_write` with
-   `acacia_tilemap::engine::tilemap3d` check/apply hooks so deferred reads
+   `acacia_tilemap3d::engine` check/apply hooks so deferred reads
    observe queued writes. A queued edit whose entity or component is gone at
    the flush is dropped.
 4. Coordinates and raycasts read the committed component and its world
@@ -59,7 +59,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-tilemap` (`tilemap3d` only, default features off),
+- `acacia-tilemap3d` (default features off), `acacia-tilemap-core`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`.
 - Dependent: `acacia-runtime` (its `acacia-tilemap3d` feature).

@@ -5,7 +5,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
 
 use crate::tiledata3d::{TILE_DATA_3D_TYPE_NAME, TileData3DImporter};
 
@@ -48,10 +48,7 @@ fn tile_data3d_source_bakes_runtime_payload_without_changing_cells() {
     assert_eq!(result.outputs[0].type_name, TILE_DATA_3D_TYPE_NAME);
     let baked = fs::read(&result.outputs[0].output_path).unwrap();
     assert_ne!(baked, text.as_bytes());
-    assert_eq!(
-        acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes(&baked).unwrap(),
-        data
-    );
+    assert_eq!(acacia_tilemap3d::engine::tile_data_3d_from_bytes(&baked).unwrap(), data);
     assert_eq!(fs::read_to_string(source).unwrap(), text);
 }
 
@@ -75,7 +72,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(
         &source,
-        acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&TileData3D::new()).unwrap(),
+        acacia_tilemap3d::engine::tile_data_3d_to_bytes(&TileData3D::new()).unwrap(),
     )
     .unwrap();
     assert!(execute(Some(TileData3DImporter), &context).is_err());

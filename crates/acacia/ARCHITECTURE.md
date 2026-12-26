@@ -46,8 +46,8 @@ Package: none. Zone: runtime.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
-  `tilemap2d` and `tilemap3d`, `terrain2d` and `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
-  and `acacia-terrain` script modules, each on with its own package.
+  `tilemap` (`acacia-tilemap-core`), `tilemap2d` (`acacia-tilemap`) and `tilemap3d` (`acacia-tilemap3d`) each turn
+  on with their package (`tilemap` on either); `terrain2d` and `terrain3d` are submodules of `acacia-terrain`'s script module.
 - Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*` and `acacia-animation-core`'s shared graph, tag, checkpoint, bone, root-motion and ragdoll items; either animation package),
   `compute` (`acacia-compute`'s `ComputeShader`/`ComputeBuffer`/`AsyncGpuReadback`, `Shader`, `ComputeBufferType`, `GpuReadbackRequest`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`

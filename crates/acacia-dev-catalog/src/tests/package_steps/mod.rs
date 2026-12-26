@@ -50,7 +50,7 @@ acacia-ui = { path = "../acacia-ui" }
     ("acacia-render2d", ""),
     ("acacia-physics2d", ""),
     (
-        "acacia-tilemap",
+        "acacia-terrain",
         r#"
 [features]
 physics = ["dep:acacia-physics2d"]
@@ -183,10 +183,10 @@ fn a_step_names_the_one_adapter_it_turns_on() {
 
 #[test]
 fn a_shared_crate_and_one_named_package_pass() {
-    let command = "cargo build -p acacia-tilemap --no-default-features --features physics --locked";
+    let command = "cargo build -p acacia-terrain --no-default-features --features physics --locked";
     let packages = passes(command, &["acacia-physics2d"]);
-    assert!(packages.own.contains("acacia-tilemap"));
-    assert!(packages.own.contains("acacia-tilemap3d"));
+    assert!(packages.own.contains("acacia-terrain2d"));
+    assert!(packages.own.contains("acacia-terrain3d"));
 
     let unnamed = fails(command, &[], "it turns on acacia-physics2d");
     assert!(unnamed.problems[0].contains("name them in `packages=`"));
@@ -204,8 +204,10 @@ fn tilemap3d_feature_forwarding_keeps_the_2d_package_off() {
         .features
         .extend(["acacia-tilemap3d", "acacia-physics3d"].map(str::to_owned));
     let compiled = workspace.compiled_crates(&["acacia"], &selection, true).unwrap();
-    assert!(compiled["acacia-tilemap"].contains("tilemap3d"));
-    assert!(compiled["acacia-tilemap"].contains("physics-3d"));
+    assert!(compiled["acacia-tilemap3d"].contains("render-3d"));
+    assert!(compiled["acacia-tilemap3d"].contains("physics-3d"));
+    assert!(compiled.contains_key("acacia-tilemap-core"));
+    assert!(!compiled.contains_key("acacia-tilemap"));
     assert!(!compiled["acacia"].contains("acacia-tilemap"));
     assert!(!compiled.contains_key("acacia-animation2d"));
     assert!(!compiled.contains_key("acacia-render2d"));
@@ -215,7 +217,7 @@ fn tilemap3d_feature_forwarding_keeps_the_2d_package_off() {
 #[test]
 fn a_shared_crate_and_two_named_packages_still_fail() {
     let packages = fails(
-        "cargo build -p acacia-tilemap --no-default-features --features physics,audio --locked",
+        "cargo build -p acacia-terrain --no-default-features --features physics,audio --locked",
         &["acacia-physics2d", "acacia-audio"],
         "a step tests one package or the meeting of two",
     );

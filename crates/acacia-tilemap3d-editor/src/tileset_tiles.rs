@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_tilemap::tilemap3d::Tileset3DLoader;
+use acacia_tilemap3d::Tileset3DLoader;
 use serde_json::json;
 
 pub(crate) fn answer(
@@ -44,7 +44,7 @@ fn read(project_path: &str, id: &str, report_failed_load: impl FnOnce(FailedLoad
             }
             message
         })?;
-    let tiles = acacia_tilemap::engine::tilemap3d::tileset_3d_tiles(&tileset)
+    let tiles = acacia_tilemap3d::engine::tileset_3d_tiles(&tileset)
         .iter()
         .map(|tile| {
             json!({

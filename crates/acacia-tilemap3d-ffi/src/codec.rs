@@ -10,7 +10,7 @@ use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
-use acacia_tilemap::tilemap3d::TileData3D;
+use acacia_tilemap3d::TileData3D;
 use glam::IVec3;
 
 use crate::common::{
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8,
                 "every tile data handle is in use",
                 bytes_ptr,
                 bytes_len,
-                acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes,
+                acacia_tilemap3d::engine::tile_data_3d_from_bytes,
             )
         }
     })
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
         // zero length.
         unsafe {
             encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
-                acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(d)
+                acacia_tilemap3d::engine::tile_data_3d_to_bytes(d)
             })
         }
     })

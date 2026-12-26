@@ -5,9 +5,9 @@ use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
-use crate::grid::GridKind;
 use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
+use acacia_tilemap_core::engine::GridKind;
 
 #[derive(Debug, Clone)]
 struct ColliderDependencies {

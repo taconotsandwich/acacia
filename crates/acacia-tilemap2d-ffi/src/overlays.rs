@@ -4,7 +4,8 @@ use acacia_core::{Color, Entity};
 use acacia_scripting_core::script_commands::{
     overlay_get_value, overlay_read_value, overlay_record_value, overlay_update_value,
 };
-use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapProjection};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 type TilemapTileWrites = HashMap<(i32, i32), TileCell2D>;
 

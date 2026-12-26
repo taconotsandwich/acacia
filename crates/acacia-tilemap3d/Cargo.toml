@@ -1,0 +1,58 @@
+[package]
+name = "acacia-tilemap3d"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+default = ["render-3d"]
+# Authoring serializers for 3D tileset, cell-data, and node files.
+authoring = [
+    "dep:toml",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
+# Tilemap3D chunks drawn as render3d static instance batches.
+render-3d = ["dep:acacia-render3d", "dep:bytemuck"]
+# Tilemap3D chunk colliders, one physics3d trimesh per chunk.
+physics-3d = ["dep:acacia-physics3d"]
+# Tilemap3D chunks as `NavMeshSource3D` triangle surfaces.
+navigation-3d = ["dep:acacia-navigation", "dep:acacia-navigation3d"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false, features = ["std"] }
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-mesh = { path = "../acacia-mesh", default-features = false, features = ["asset-data"] }
+acacia-navigation = { path = "../acacia-navigation", default-features = false, optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-tilemap-core = { path = "../acacia-tilemap-core" }
+bytemuck = { workspace = true, optional = true }
+glam.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d", "authoring"] }
+proptest.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["authoring"]
+
+[lints]
+workspace = true

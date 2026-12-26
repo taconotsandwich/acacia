@@ -10,7 +10,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_mesh::{Mesh, cube_mesh, encode_mesh};
 use acacia_node::{NODE_FILE_FORMAT, NodeAsset, NodeComponentRegistry};
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D, Tileset3D};
+use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D, Tileset3D};
 use glam::{IVec3, Vec3};
 
 use super::*;
@@ -83,7 +83,7 @@ fn floor_cells() -> Vec<u8> {
                 .unwrap();
         }
     }
-    acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&cells).unwrap()
+    acacia_tilemap3d::engine::tile_data_3d_to_bytes(&cells).unwrap()
 }
 
 /// A level whose one node holds the tilemap and `components`.
@@ -140,7 +140,7 @@ fn server_with_a_floor(package: &str, components: &str) -> App {
 mod physics3d {
     use acacia_ecs::{Active, With};
     use acacia_physics3d::{Collider3D, ColliderShape3D};
-    use acacia_tilemap::tilemap3d::ChunkColliderChild;
+    use acacia_tilemap3d::ChunkColliderChild;
 
     use super::*;
 

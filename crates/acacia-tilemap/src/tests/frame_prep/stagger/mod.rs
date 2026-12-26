@@ -4,8 +4,8 @@
 use glam::IVec2;
 
 use super::*;
-use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
 use crate::tilemap::TilemapProjection;
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 // 32x16 px tiles at 16 pixels per unit: 2x1 world units per cell.
 const PPU: f32 = 16.0;

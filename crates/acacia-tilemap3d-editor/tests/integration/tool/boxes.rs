@@ -330,7 +330,7 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
     let mut data = TileData3D::new();
     data.set_tile(
         IVec3::new(cell, 0, 0),
-        acacia_tilemap::tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
+        acacia_tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
     )
     .unwrap();
     let ray_origin = [origin, 0.25, 0.25];

@@ -21,7 +21,7 @@ use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{Camera3D, CameraLens, MaterialId, ProjectionType, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
-use acacia_tilemap::tilemap3d::{
+use acacia_tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, TilemapRenderPlugin3D,
 };
@@ -177,7 +177,7 @@ impl Scene {
         acacia_loader::engine::handle_set_loading(&tileset);
         acacia_loader::engine::handle_set_loaded(
             &tileset,
-            acacia_tilemap::engine::tilemap3d::new_tileset_3d(vec![
+            acacia_tilemap3d::engine::new_tileset_3d(vec![
                 tile(0, cube, red, half),
                 tile(1, cube, green, Affine3A::IDENTITY),
             ])

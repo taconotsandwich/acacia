@@ -61,7 +61,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(any(feature = "acacia-tilemap3d", feature = "internal-server-tilemap3d"))]
     if config.has_package("acacia-tilemap3d") {
-        app.add_plugin(acacia_tilemap::tilemap3d::TilemapPlugin3D);
+        app.add_plugin(acacia_tilemap3d::TilemapPlugin3D);
     }
     #[cfg(all(feature = "acacia-animation3d", not(feature = "acacia-rendering3d")))]
     if config.has_package("acacia-animation3d") {

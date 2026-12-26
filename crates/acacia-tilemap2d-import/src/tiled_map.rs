@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Color32;
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_tileset::TiledTileset;

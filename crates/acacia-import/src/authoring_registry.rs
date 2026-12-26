@@ -169,7 +169,7 @@ pub fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-tilemap3d")]
     register_owned(&mut registry, &mut owners, &["acacia-tilemap3d"], |registry| {
-        acacia_tilemap::tilemap3d::register_tilemap_3d_descriptor(registry);
+        acacia_tilemap3d::register_tilemap_3d_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-ui")]

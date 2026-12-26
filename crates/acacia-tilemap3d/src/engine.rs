@@ -1,0 +1,154 @@
+//! Engine-internal helpers and validated check/apply hooks for `acacia-tilemap3d`.
+
+use acacia_ecs::transform3d::WorldTransform3D;
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use glam::{IVec3, Vec3};
+
+use crate::{
+    CellHit, Chunk3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
+    TilemapCellLayout, Tileset3D,
+};
+
+pub fn tilemap_3d_revision(tilemap: &Tilemap3D) -> u64 {
+    tilemap.content_revision()
+}
+
+pub fn tilemap_3d_apply_tile_data(tilemap: &mut Tilemap3D, data: &TileData3D) {
+    tilemap.replace_tile_data(data);
+}
+
+pub fn tilemap_3d_raycast(
+    tilemap: &Tilemap3D,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+    transform: &WorldTransform3D,
+) -> Option<CellHit> {
+    tilemap.raycast_world(origin, direction, max_distance, transform)
+}
+
+pub fn tilemap_3d_tile_to_world(tilemap: &Tilemap3D, cell: IVec3, transform: &WorldTransform3D) -> Vec3 {
+    tilemap.cell_to_world(cell, transform)
+}
+
+pub fn tilemap_3d_world_to_tile(tilemap: &Tilemap3D, world: Vec3, transform: &WorldTransform3D) -> Option<IVec3> {
+    tilemap.world_to_cell(world, transform)
+}
+
+pub fn tile_data_3d_revision(data: &TileData3D) -> u64 {
+    data.content_revision()
+}
+
+pub fn tile_data_3d_chunk(data: &TileData3D, key: IVec3) -> Option<&Chunk3D> {
+    data.chunk_by_key(key)
+}
+
+pub fn tile_data_3d_get_used_cells_by_tile(data: &TileData3D, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+    data.used_cells_by_tile(tile_id)
+}
+
+pub fn tile_data_3d_clear_all_cells(data: &mut TileData3D) -> bool {
+    data.clear_cells()
+}
+
+pub fn tile_data_3d_to_bytes(data: &TileData3D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
+    data.encode_bytes()
+}
+
+pub fn tile_data_3d_from_bytes(bytes: &[u8]) -> Result<TileData3D, TileData3DDecodeError> {
+    TileData3D::decode_bytes(bytes)
+}
+
+/// A tileset of `tiles`, sorted by id, or the first id two tiles share.
+/// Tilesets are authored data: games load them, never build them.
+pub fn new_tileset_3d(tiles: Vec<TileDef3D>) -> Result<Tileset3D, u32> {
+    Tileset3D::new(tiles)
+}
+
+pub fn tileset_3d_tiles(tileset: &Tileset3D) -> &[TileDef3D] {
+    tileset.all_tiles()
+}
+
+pub fn tileset_3d_tile(tileset: &Tileset3D, id: u32) -> Option<&TileDef3D> {
+    tileset.tile_by_id(id)
+}
+
+pub fn check_tilemap_3d_cell_size(_tilemap: &Tilemap3D, cell_size: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
+    Tilemap3DSettingError::check_cell_size(cell_size)?;
+    Ok(cell_size)
+}
+
+pub fn apply_tilemap_3d_cell_size(tilemap: &mut Tilemap3D, cell_size: Vec3) {
+    tilemap
+        .set_cell_size(cell_size)
+        .expect("validated cell_size must apply");
+}
+
+pub fn check_tilemap_3d_tile_anchor(_tilemap: &Tilemap3D, tile_anchor: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
+    Tilemap3DSettingError::check_tile_anchor(tile_anchor)?;
+    Ok(tile_anchor)
+}
+
+pub fn apply_tilemap_3d_tile_anchor(tilemap: &mut Tilemap3D, tile_anchor: Vec3) {
+    tilemap
+        .set_tile_anchor(tile_anchor)
+        .expect("validated tile_anchor must apply");
+}
+
+pub fn check_tilemap_3d_casts_shadows(
+    _tilemap: &Tilemap3D,
+    casts_shadows: bool,
+) -> Result<bool, Tilemap3DSettingError> {
+    Ok(casts_shadows)
+}
+
+pub fn apply_tilemap_3d_casts_shadows(tilemap: &mut Tilemap3D, casts_shadows: bool) {
+    tilemap.set_casts_shadows(casts_shadows);
+}
+
+pub fn check_tilemap_3d_cell_layout(
+    _tilemap: &Tilemap3D,
+    cell_layout: TilemapCellLayout,
+) -> Result<TilemapCellLayout, Tilemap3DSettingError> {
+    Ok(cell_layout)
+}
+
+pub fn apply_tilemap_3d_cell_layout(tilemap: &mut Tilemap3D, cell_layout: TilemapCellLayout) {
+    tilemap.set_cell_layout(cell_layout);
+}
+
+pub fn check_tilemap_3d_stagger_axis(
+    _tilemap: &Tilemap3D,
+    stagger_axis: TilemapStaggerAxis,
+) -> Result<TilemapStaggerAxis, Tilemap3DSettingError> {
+    Ok(stagger_axis)
+}
+
+pub fn apply_tilemap_3d_stagger_axis(tilemap: &mut Tilemap3D, stagger_axis: TilemapStaggerAxis) {
+    tilemap.set_stagger_axis(stagger_axis);
+}
+
+pub fn check_tilemap_3d_stagger_index(
+    _tilemap: &Tilemap3D,
+    stagger_index: TilemapStaggerIndex,
+) -> Result<TilemapStaggerIndex, Tilemap3DSettingError> {
+    Ok(stagger_index)
+}
+
+pub fn apply_tilemap_3d_stagger_index(tilemap: &mut Tilemap3D, stagger_index: TilemapStaggerIndex) {
+    tilemap.set_stagger_index(stagger_index);
+}
+
+pub fn check_tilemap_3d_hex_side_length(
+    _tilemap: &Tilemap3D,
+    hex_side_length: f32,
+) -> Result<f32, Tilemap3DSettingError> {
+    Tilemap3DSettingError::check_hex_side_length(hex_side_length)?;
+    Ok(hex_side_length)
+}
+
+pub fn apply_tilemap_3d_hex_side_length(tilemap: &mut Tilemap3D, hex_side_length: f32) {
+    tilemap
+        .set_hex_side_length(hex_side_length)
+        .expect("validated hex_side_length must apply");
+}

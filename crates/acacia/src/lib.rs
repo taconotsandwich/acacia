@@ -268,9 +268,11 @@ pub use acacia_terrain_runtime::script::terrain2d;
 #[cfg(feature = "acacia-terrain3d")]
 pub use acacia_terrain_runtime::script::terrain3d;
 #[cfg(feature = "acacia-tilemap")]
-pub use acacia_tilemap::script::tilemap2d;
+pub use acacia_tilemap::script as tilemap2d;
+#[cfg(any(feature = "acacia-tilemap", feature = "acacia-tilemap3d"))]
+pub use acacia_tilemap_core::script as tilemap;
 #[cfg(feature = "acacia-tilemap3d")]
-pub use acacia_tilemap::script::tilemap3d;
+pub use acacia_tilemap3d::script as tilemap3d;
 #[cfg(feature = "acacia-tweening")]
 pub use acacia_tween::script as tweening;
 #[cfg(feature = "acacia-ui")]

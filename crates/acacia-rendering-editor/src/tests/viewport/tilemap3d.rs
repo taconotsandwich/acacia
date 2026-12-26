@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::Asset;
 use acacia_render3d::StaticInstanceBatches;
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, Tilemap3D, Tileset3D};
+use acacia_tilemap3d::{CellOrientation, TileCell3D, Tilemap3D, Tileset3D};
 use glam::IVec3;
 
 /// A one-tile tileset whose only part draws `mesh` with `material`, as the

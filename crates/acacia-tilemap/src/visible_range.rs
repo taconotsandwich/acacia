@@ -138,7 +138,7 @@ pub fn visible_tile_range_iso(
     let mut min_gy = f32::INFINITY;
     let mut max_gy = f32::NEG_INFINITY;
     for c in corners {
-        let g = crate::grid::iso_local_to_grid(c, tile_world_size);
+        let g = acacia_tilemap_core::iso_local_to_grid(c, tile_world_size);
         min_gx = min_gx.min(g.x);
         max_gx = max_gx.max(g.x);
         min_gy = min_gy.min(g.y);

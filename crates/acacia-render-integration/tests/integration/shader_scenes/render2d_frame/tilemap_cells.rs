@@ -25,9 +25,9 @@ use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
-    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection,
-    TilemapStaggerAxis, TilemapStaggerIndex, Tileset2D,
+    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection, Tileset2D,
 };
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec2, UVec2, Vec2};
 
 use super::{RENDER2D_REGISTRIES, render2d_app};

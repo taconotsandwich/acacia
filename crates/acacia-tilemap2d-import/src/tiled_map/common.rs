@@ -4,7 +4,7 @@ use acacia_core::Color32;
 use base64::Engine as _;
 use serde_json::Value;
 
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 use super::{Orientation, RenderOrder, TiledParseError};
 

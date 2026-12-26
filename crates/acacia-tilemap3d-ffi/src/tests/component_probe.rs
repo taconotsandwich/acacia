@@ -22,7 +22,7 @@ fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> Status
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn tilemap3d_is_a_listed_enableable_managed_kind() {
-    use acacia_tilemap::tilemap3d::Tilemap3D;
+    use acacia_tilemap3d::Tilemap3D;
     const TILEMAP_3D_KIND: u32 = 82;
     crate::register();
     let mut world = World::new();
