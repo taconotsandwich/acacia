@@ -17,16 +17,22 @@ use glam::Vec2;
 
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 
+#[cfg(feature = "authoring")]
 fn two_axis_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
     ["X", "Y"]
         .into_iter()
         .map(|axis| {
-            desc::field_descriptor!(
-                format!("{field}{axis}"),
-                format!("{display} {axis}"),
-                desc::FieldType::F32,
-            )
+            desc::FieldDescriptor::new(format!("{field}{axis}"), desc::FieldType::F32)
+                .with_display_name(format!("{display} {axis}"))
         })
+        .collect()
+}
+
+#[cfg(not(feature = "authoring"))]
+fn two_axis_fields(field: &str, _: &str) -> Vec<desc::FieldDescriptor> {
+    ["X", "Y"]
+        .into_iter()
+        .map(|axis| desc::FieldDescriptor::new(format!("{field}{axis}"), desc::FieldType::F32))
         .collect()
 }
 
