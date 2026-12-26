@@ -20,7 +20,7 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
     ])
     .unwrap();
 
-    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server);
 
     assert!(features.iter().any(|i| i == "server"));
     assert!(features.iter().any(|i| i == "acacia-core"));
@@ -48,16 +48,14 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
 #[test]
 fn http_package_keeps_native_server_code_out_of_client_builds() {
     let client_packages = acacia_engine_packages::resolve_engine_packages(["acacia-http"]).unwrap();
-    let client = runtime_cargo_features_for_build(&client_packages, RuntimeRole::Client, TargetPlatform::Linux);
-    let client_on_server =
-        runtime_cargo_features_for_build(&client_packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let client = runtime_cargo_features_for_build(&client_packages, RuntimeRole::Client);
+    let client_on_server = runtime_cargo_features_for_build(&client_packages, RuntimeRole::Server);
     assert!(!client.iter().any(|i| i == "acacia-http" || i == "acacia-http-server"));
     assert!(!client_on_server.iter().any(|i| i == "acacia-http" || i == "acacia-http-server"));
 
     let server_packages = acacia_engine_packages::resolve_engine_packages(["acacia-http-server"]).unwrap();
-    let server_on_client =
-        runtime_cargo_features_for_build(&server_packages, RuntimeRole::Client, TargetPlatform::Linux);
-    let server = runtime_cargo_features_for_build(&server_packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let server_on_client = runtime_cargo_features_for_build(&server_packages, RuntimeRole::Client);
+    let server = runtime_cargo_features_for_build(&server_packages, RuntimeRole::Server);
     assert!(!server_on_client.iter().any(|i| i == "acacia-http-server"));
     assert!(server.iter().any(|i| i == "acacia-http-server"));
 
@@ -85,7 +83,7 @@ fn dedicated_server_keeps_selected_scripting_hosts() {
             selected.push("acacia-script-cs");
         }
         let packages = acacia_engine_packages::resolve_engine_packages(selected).unwrap();
-        let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server, TargetPlatform::Linux);
+        let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server);
         assert!(features.iter().any(|i| i == "server"));
         assert_eq!(features.iter().any(|i| i == "scripting-rs"), rust);
         assert_eq!(features.iter().any(|i| i == "scripting"), managed);
@@ -104,7 +102,7 @@ fn server_runtime_features_keep_terrain_and_cloth_simulation() {
     ])
     .unwrap();
 
-    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server);
 
     assert!(features.iter().any(|i| i == "internal-server-terrain3d"));
     assert!(features.iter().any(|i| i == "internal-server-terrain2d"));
@@ -128,7 +126,7 @@ fn desktop_runtime_features_keep_client_packages() {
     ])
     .unwrap();
 
-    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Client, TargetPlatform::Linux);
+    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Client);
 
     assert!(!features.iter().any(|i| i == "server"));
     assert!(features.iter().any(|i| i == "acacia-rendering"));
@@ -150,7 +148,7 @@ fn assert_managed_defines_match_native_runtime_packages(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
     role: RuntimeRole,
 ) {
-    let runtime_features = runtime_cargo_features_for_build(packages, role, TargetPlatform::Linux);
+    let runtime_features = runtime_cargo_features_for_build(packages, role);
     let managed_defines = player_defines(packages, role);
     let managed_defines = managed_defines
         .split(';')
@@ -373,7 +371,7 @@ fn headless_runtime_features_drop_client_only_packages() {
     ])
     .unwrap();
 
-    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let features = runtime_cargo_features_for_build(&packages, RuntimeRole::Server);
 
     assert!(features.iter().any(|i| i == "server"));
     assert!(features.iter().any(|i| i == "acacia-core"));

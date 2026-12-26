@@ -132,7 +132,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `authoring`: dimensioned descriptor names (build, bake, runtime, editor-manifest).
 - `shader-authoring`: compiles `shader_registry` (`-shader-aot`).
-  `server`: forwards `server` to `acacia-render` and `acacia-light3d`.
+  `server`: forwards `server` to `acacia-render`.
   `native-scripts`: the `MaterialOverrides` script calls (`acacia/script`).
 
 ## Testing

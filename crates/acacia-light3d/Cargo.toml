@@ -14,9 +14,6 @@ authoring = [
     "dep:toml",
 ]
 shader-authoring = ["acacia-shader/authoring"]
-# Mirrors acacia-render3d so a server build that keeps the lighting domain
-# forwards the cfg to GPU.
-server = ["acacia-gpu/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

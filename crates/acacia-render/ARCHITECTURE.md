@@ -131,7 +131,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `profiler` (`acacia-runtime`'s turns it on): at `Detailed` detail, the thread that runs the render system records
   a CPU span per stage (`render.camera`, `render.output.warm`, `render.graph.record`, ...), the `render.graphs` count
   of submitted graphs and the `gpu.pso_*` gauges; pass-recording workers add none. `profiler-gpu`: per-pass GPU timing.
-- `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-ecs` and `acacia-zone`.
+- `server` to `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-ecs` and `acacia-zone`.
 
 ## Testing
 

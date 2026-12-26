@@ -247,8 +247,7 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
     assert!(client.engine_packages.contains("acacia-timeline"));
     assert_eq!(server.engine_packages, client.engine_packages);
 
-    let features =
-        runtime_cargo_features_for_build(&server.engine_packages, RuntimeRole::Server, TargetPlatform::Linux);
+    let features = runtime_cargo_features_for_build(&server.engine_packages, RuntimeRole::Server);
     assert!(features.iter().any(|i| i == "internal-server-tilemap"));
     assert!(features.iter().any(|i| i == "acacia-physics2d"));
     assert!(features.iter().any(|i| i == "acacia-animation3d"));

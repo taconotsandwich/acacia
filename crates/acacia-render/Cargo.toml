@@ -27,10 +27,9 @@ profiler = ["dep:acacia-profiler", "acacia-app/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
 shader-authoring = ["acacia-shader/authoring"]
 # acacia-render is normally omitted from headless builds by acacia-build's
-# runtime feature planner. When another crate deliberately keeps acacia-render
-# in a server build, forward the cfg to GPU so downstream client-only setup can
-# still be gated consistently.
-server = ["acacia-gpu/server", "acacia-gizmos?/server"]
+# runtime feature planner. When another crate keeps acacia-render in a server
+# build, skip GizmosPlugin and forward the cfg to acacia-gizmos.
+server = ["acacia-gizmos?/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

@@ -133,11 +133,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     Ok(snapshot)
 }
 
-pub(super) fn runtime_cargo_features_for_build(
-    packages: &ResolvedEnginePackages,
-    role: RuntimeRole,
-    target: TargetPlatform,
-) -> Vec<String> {
+pub(super) fn runtime_cargo_features_for_build(packages: &ResolvedEnginePackages, role: RuntimeRole) -> Vec<String> {
     let mut features = Vec::new();
     let mut seen_features = HashSet::new();
     for package in packages.enabled() {
@@ -154,9 +150,6 @@ pub(super) fn runtime_cargo_features_for_build(
     }
     if role.is_server() {
         features.push("server".to_string());
-    }
-    if target == TargetPlatform::Web {
-        features.push("web".to_string());
     }
     features
 }
