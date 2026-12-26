@@ -21,5 +21,11 @@ pub use crate::PixelUpscaleFilter;
 pub use crate::PixelsPerUnit;
 pub use crate::Sprite;
 #[cfg(feature = "render")]
+pub use crate::SpriteDrawMode;
+#[cfg(feature = "render")]
+pub use crate::SpriteFilterMode;
+#[cfg(feature = "render")]
 pub use crate::SpriteRenderer;
+#[cfg(feature = "render")]
+pub use crate::SpriteRendererError;
 pub use crate::TextureAtlas;

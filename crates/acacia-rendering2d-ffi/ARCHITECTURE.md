@@ -10,8 +10,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 - Exports `Camera2D` reads and writes through one `FfiCamera2D` record,
   and screen-to-world, world-to-screen and fit-zoom conversions.
-- Exports `SpriteRenderer` add and remove, and getters and setters for
-  its sprite, colour, fill, flips, visibility, sort layer and sort order.
+- Exports `SpriteRenderer` add and remove, getters and setters for its
+  sprite, colour, fill, flips, visibility, sort layer, sort order, draw
+  mode, target size and filter mode override, and thread-local
+  `SpriteRendererError` ordinal reporting.
 - Exports `ParallaxLayer` add, remove, scalar `FfiParallaxLayer` reads and
   writes, clock domain reads and writes, and thread-local
   `ParallaxLayerError` ordinal reporting.
@@ -52,7 +54,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
    a viewport inside the normalized target, known clear, scaling,
    framing, pixel snap and upscale filter modes, positive reference
-   resolution, a non-nil sprite id, flags of 0 or 1, finite parallax
+   resolution, a non-nil sprite id, flags of 0 or 1, known sprite draw
+   and filter modes, finite non-negative sprite size, finite parallax
    scroll/autoscroll vectors, finite non-negative parallax repeat size,
    and valid clock names; the sort layer and order cross as their own
    `u8` and `i16`. A rejected write enqueues nothing.

@@ -29,12 +29,13 @@ fn can_use_bindless_checks_atlas_and_normal_bounds() {
 
 #[test]
 fn can_use_gpu_indirect_gates_bindless_and_first_instance() {
-    assert!(can_use_gpu_indirect(true, 16, 4, true, true, 5));
-    assert!(!can_use_gpu_indirect(true, 16, 4, true, false, 2));
-    assert!(can_use_gpu_indirect(true, 16, 4, true, false, 1));
-    assert!(can_use_gpu_indirect(false, 1, 1, true, true, 3));
-    assert!(!can_use_gpu_indirect(false, 2, 1, false, true, 1));
-    assert!(!can_use_gpu_indirect(false, 1, 2, true, true, 1));
+    assert!(can_use_gpu_indirect(true, 16, 4, true, true, 5, false));
+    assert!(!can_use_gpu_indirect(true, 16, 4, true, false, 2, true));
+    assert!(can_use_gpu_indirect(true, 16, 4, true, false, 1, true));
+    assert!(can_use_gpu_indirect(false, 1, 1, true, true, 3, true));
+    assert!(!can_use_gpu_indirect(false, 1, 1, false, true, 1, false));
+    assert!(!can_use_gpu_indirect(false, 2, 1, false, true, 1, true));
+    assert!(!can_use_gpu_indirect(false, 1, 2, true, true, 1, true));
 }
 
 #[test]

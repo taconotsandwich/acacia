@@ -464,5 +464,529 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
     assert_eq!(guard.frame, Some(expected_frame));
 }
 
+#[test]
+fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
+    use crate::renderer::SpriteDrawMode;
+    use glam::Vec4;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    // 3x3 atlas where every texel has a unique RGB color (row 0 = top, row 2 = bottom):
+    // Top row:    [Red, Yellow, Magenta]
+    // Middle row: [Cyan, Green, Blue]
+    // Bottom row: [Orange, White, Purple]
+    const RED: [u8; 4] = [255, 0, 0, 255];
+    const YELLOW: [u8; 4] = [255, 255, 0, 255];
+    const MAGENTA: [u8; 4] = [255, 0, 255, 255];
+    const CYAN: [u8; 4] = [0, 255, 255, 255];
+    const GREEN: [u8; 4] = [0, 255, 0, 255];
+    const BLUE: [u8; 4] = [0, 0, 255, 255];
+    const ORANGE: [u8; 4] = [255, 128, 0, 255];
+    const WHITE: [u8; 4] = [255, 255, 255, 255];
+    const PURPLE: [u8; 4] = [128, 0, 255, 255];
+    let mut texels = Vec::with_capacity(3 * 3 * 4);
+    for c in [RED, YELLOW, MAGENTA, CYAN, GREEN, BLUE, ORANGE, WHITE, PURPLE] {
+        texels.extend_from_slice(&c);
+    }
+
+    let mut textures = TextureStore::new();
+    let atlas = filter_mode::upload_rgba8_atlas(&gpu, &mut textures, 3, 3, &texels, acacia_core::FilterMode::Nearest);
+    let mut inner = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(3.0)),
+        Vec2::splat(0.5),
+        1.0,
+    );
+    inner.border = Some(Vec4::new(1.0, 1.0, 1.0, 1.0));
+    let sprite = loaded(AssetId::new(), inner);
+
+    let mut world = sprite_world();
+    world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+    let e = world.spawn();
+    // 12x8 world size centered on 16x16 target -> spans x in [2..14), y in [4..12) (top=4, bottom=11).
+    world.add_component(
+        e,
+        SpriteRenderer::new(sprite)
+            .with_draw_mode(SpriteDrawMode::Sliced)
+            .with_size(Vec2::new(12.0, 8.0))
+            .unwrap(),
+    );
+    world.add_component(e, WorldTransform2D::default());
+
+    let pixels = filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
+    let px = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 16 + x) * 4) as usize;
+        [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+    };
+
+    // Corners stay 1 px wide/tall (not stretched to 4x2.67 px).
+    assert_eq!(px(&pixels, 2, 4), RED, "top-left corner (2, 4) must be RED");
+    assert_eq!(
+        px(&pixels, 3, 4),
+        YELLOW,
+        "top edge (3, 4) next to corner must be YELLOW"
+    );
+    assert_eq!(px(&pixels, 13, 4), MAGENTA, "top-right corner (13, 4) must be MAGENTA");
+    assert_eq!(px(&pixels, 2, 5), CYAN, "left edge (2, 5) below corner must be CYAN");
+    assert_eq!(px(&pixels, 8, 8), GREEN, "center (8, 8) must be GREEN");
+    assert_eq!(px(&pixels, 13, 8), BLUE, "right edge (13, 8) must be BLUE");
+    assert_eq!(px(&pixels, 2, 11), ORANGE, "bottom-left corner (2, 11) must be ORANGE");
+    assert_eq!(px(&pixels, 8, 11), WHITE, "bottom edge (8, 11) must be WHITE");
+    assert_eq!(
+        px(&pixels, 13, 11),
+        PURPLE,
+        "bottom-right corner (13, 11) must be PURPLE"
+    );
+
+    // Flip X and Y: corners mirror to opposite sides while staying in the same [2..14) x [4..12) box.
+    {
+        let mut r = world.get_component_mut::<SpriteRenderer>(e).unwrap();
+        r.set_flip_x(true);
+        r.set_flip_y(true);
+    }
+    let flipped = filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
+    assert_eq!(px(&flipped, 2, 4), PURPLE, "flipped top-left corner must be PURPLE");
+    assert_eq!(px(&flipped, 13, 4), ORANGE, "flipped top-right corner must be ORANGE");
+    assert_eq!(
+        px(&flipped, 2, 11),
+        MAGENTA,
+        "flipped bottom-left corner must be MAGENTA"
+    );
+    assert_eq!(px(&flipped, 13, 11), RED, "flipped bottom-right corner must be RED");
+    assert_eq!(px(&flipped, 8, 8), GREEN, "flipped center stays GREEN");
+
+    // Zero size emits zero pixels.
+    world
+        .get_component_mut::<SpriteRenderer>(e)
+        .unwrap()
+        .set_size(Vec2::new(0.0, 8.0))
+        .unwrap();
+    let empty = filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
+    let bg = px(&empty, 0, 0);
+    assert_eq!(bg, [0, 0, 0, 255], "camera background clears to opaque black");
+    assert_eq!(
+        px(&empty, 2, 4),
+        bg,
+        "zero-width sliced sprite corner must draw nothing"
+    );
+    assert_eq!(
+        px(&empty, 8, 8),
+        bg,
+        "zero-width sliced sprite center must draw nothing"
+    );
+}
+
+#[test]
+fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_buffers() {
+    use crate::polygon_mesh::SpritePolygonMeshCache;
+    use crate::sprite_asset::SpriteMesh;
+    use acacia_app::SortOrder;
+    use acacia_loader::AssetEvent;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    for allow_bindless in [true, false] {
+        let mut textures = TextureStore::new();
+        let green_texels = [0u8, 255, 0, 255].repeat(8 * 8);
+        let white_texels = vec![255u8; 4 * 4 * 4];
+        let poly_atlas = filter_mode::upload_rgba8_atlas(
+            &gpu,
+            &mut textures,
+            8,
+            8,
+            &green_texels,
+            acacia_core::FilterMode::Nearest,
+        );
+        let quad_atlas = filter_mode::upload_rgba8_atlas(
+            &gpu,
+            &mut textures,
+            4,
+            4,
+            &white_texels,
+            acacia_core::FilterMode::Nearest,
+        );
+
+        // Top-left right triangle in pixel coordinates (0,0)-(8,0)-(0,8):
+        // covers upper-left half of the 8x8 sprite, leaving bottom-right half empty.
+        let mut poly_inner = Sprite::from_atlas(
+            poly_atlas.clone(),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+            Vec2::splat(0.5),
+            1.0,
+        );
+        poly_inner.mesh = Some(SpriteMesh {
+            vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(8.0, 0.0), Vec2::new(0.0, 8.0)],
+            uvs: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
+            indices: vec![0, 1, 2],
+        });
+        let poly_sprite = loaded(AssetId::new(), poly_inner);
+        let quad_sprite = loaded(
+            AssetId::new(),
+            Sprite::from_atlas(
+                quad_atlas,
+                Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+                Vec2::splat(0.5),
+                1.0,
+            ),
+        );
+
+        let mut world = sprite_world();
+        world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+        world.register_event::<AssetEvent>();
+
+        // Back quad (Blue, sort_order = -1) covers full 16x16 viewport.
+        let back = world.spawn();
+        world.add_component(
+            back,
+            SpriteRenderer::new(quad_sprite.clone())
+                .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
+                .with_sort_order(SortOrder::new(-1)),
+        );
+        world.add_component(
+            back,
+            acacia_ecs::Transform2D::identity()
+                .with_local_scale(Vec2::splat(4.0))
+                .to_world(),
+        );
+
+        // Middle polygon sprite (Green, sort_order = 0) centered on 16x16 -> x in [4..12), y in [4..12).
+        let poly = world.spawn();
+        world.add_component(
+            poly,
+            SpriteRenderer::new(poly_sprite.clone()).with_sort_order(SortOrder::new(0)),
+        );
+        world.add_component(poly, WorldTransform2D::default());
+
+        // Front small quad (Red, sort_order = +1) overlapping top-left corner
+        // at world (-3, 3) -> screen x in [3..7), y in [3..7).
+        let front = world.spawn();
+        world.add_component(
+            front,
+            SpriteRenderer::new(quad_sprite)
+                .with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0))
+                .with_sort_order(SortOrder::new(1)),
+        );
+        world.add_component(
+            front,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(-3.0, 3.0))
+                .with_local_scale(Vec2::splat(0.5))
+                .to_world(),
+        );
+
+        let px = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+            let i = ((y * 16 + x) * 4) as usize;
+            [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+        };
+
+        let frame1 =
+            filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, allow_bindless);
+        assert_eq!(
+            px(&frame1, 5, 5),
+            [255, 0, 0, 255],
+            "bindless={allow_bindless}: front Red quad (order 1) must draw over polygon sprite (order 0)"
+        );
+        assert_eq!(
+            px(&frame1, 7, 5),
+            [0, 255, 0, 255],
+            "bindless={allow_bindless}: upper-left polygon interior must draw Green over back Blue quad"
+        );
+        assert_eq!(
+            px(&frame1, 10, 10),
+            [0, 0, 255, 255],
+            "bindless={allow_bindless}: bottom-right outside triangle must expose back Blue quad"
+        );
+        assert_eq!(
+            world.resource::<SpritePolygonMeshCache>().upload_count(),
+            1,
+            "first frame uploads polygon mesh buffers once"
+        );
+        assert_eq!(
+            world.resource::<SpritePolygonMeshCache>().len(),
+            1,
+            "cache retains exactly one polygon mesh entry"
+        );
+
+        // Steady-state second frame must reuse cached GPU mesh buffers with zero re-uploads.
+        let _frame2 =
+            filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, allow_bindless);
+        assert_eq!(
+            world.resource::<SpritePolygonMeshCache>().upload_count(),
+            1,
+            "steady-state frame must not re-upload polygon mesh buffers"
+        );
+
+        // Flip X on polygon sprite: triangle silhouette mirrors to top-right half; bottom-left exposes Blue.
+        world
+            .get_component_mut::<SpriteRenderer>(poly)
+            .unwrap()
+            .set_flip_x(true);
+        let flipped =
+            filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, allow_bindless);
+        assert_eq!(
+            px(&flipped, 10, 5),
+            [0, 255, 0, 255],
+            "bindless={allow_bindless}: flip_x polygon must fill top-right triangle Green"
+        );
+        assert_eq!(
+            px(&flipped, 5, 10),
+            [0, 0, 255, 255],
+            "bindless={allow_bindless}: flip_x polygon bottom-left must expose back Blue quad"
+        );
+
+        // AssetEvent::Reloaded invalidates the cached mesh and triggers one re-upload.
+        let mut reloaded = (*poly_sprite.get().unwrap()).clone();
+        reloaded.mesh = Some(SpriteMesh {
+            vertices: vec![Vec2::new(0.0, 8.0), Vec2::new(8.0, 8.0), Vec2::new(8.0, 0.0)],
+            uvs: vec![Vec2::new(0.0, 1.0), Vec2::new(1.0, 1.0), Vec2::new(1.0, 0.0)],
+            indices: vec![0, 1, 2],
+        });
+        acacia_loader::engine::handle_reload_with(&poly_sprite, reloaded);
+        world.send_event(AssetEvent::Reloaded { id: poly_sprite.id() });
+        world.swap_events();
+        let _after_reload =
+            filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, allow_bindless);
+        assert_eq!(
+            world.resource::<SpritePolygonMeshCache>().upload_count(),
+            2,
+            "AssetEvent::Reloaded must invalidate and re-upload polygon mesh buffer once"
+        );
+    }
+}
+
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
+    use crate::frame_prep::SpriteNormalMapBindings;
+    use crate::pipeline::SPRITE_NORMAL_FORMAT;
+    use crate::renderer::SpriteFilterMode;
+    use crate::sprite_asset::SpriteMesh;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+    let mut textures = TextureStore::new();
+    let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8Unorm, &mut textures)
+        .expect("build lit sprite render resources");
+    let pipelines = resources
+        .pipelines(
+            &gpu,
+            Some(&shaders),
+            TextureFormat::Rgba8Unorm,
+            1,
+            None,
+            SpriteTargetSpace::Linear,
+        )
+        .expect("lit sprite pipelines");
+
+    let mk_tex = |textures: &mut TextureStore, w, h, fmt, usage, label| {
+        textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                fmt,
+                usage,
+            )
+            .with_label(label),
+        )
+    };
+    let normal_tex = mk_tex(
+        &mut textures,
+        4,
+        4,
+        TextureFormat::Rgba8Unorm,
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        "render2d.gpu_test.lit_poly_normal",
+    );
+    textures
+        .write(
+            &gpu,
+            normal_tex,
+            &[255u8, 128, 128, 255].repeat(16),
+            acacia_rhi::BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(16),
+                rows_per_image: Some(4),
+            },
+            Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("write lit poly normal map");
+    let normal_id = AssetId::new();
+    let atlas = filter_mode::upload_rgba8_atlas(
+        &gpu,
+        &mut textures,
+        8,
+        8,
+        &[255u8; 8 * 8 * 4],
+        acacia_core::FilterMode::Linear,
+    );
+    let mut inner = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Vec2::splat(0.5),
+        1.0,
+    );
+    inner.normal_map = Some(Handle::new(normal_id));
+    inner.mesh = Some(SpriteMesh {
+        vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(8.0, 0.0), Vec2::new(0.0, 8.0)],
+        uvs: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
+        indices: vec![0, 1, 2],
+    });
+    let sprite = loaded(AssetId::new(), inner);
+
+    let mut world = sprite_world();
+    world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+    let mut bindings = SpriteNormalMapBindings::new();
+    bindings.insert(normal_id, normal_tex);
+    world.insert_resource(bindings);
+    let e = world.spawn();
+    world.add_component(
+        e,
+        SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+    );
+    world.add_component(e, WorldTransform2D::default());
+    let cam = world.spawn();
+    world.add_component(cam, crate::camera2d::Camera2D::default());
+    world.add_component(cam, WorldTransform2D::default());
+    world.insert_resource(gpu.clone());
+    world.insert_resource(crate::camera2d::ScreenSize::new(16, 16));
+    world.insert_resource(crate::units::PixelsPerUnit(1.0));
+    world.insert_resource(resources);
+    crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
+    crate::frame_prep::prepare_sprite_frame_system(&mut world);
+
+    let color_target = mk_tex(
+        &mut textures,
+        16,
+        16,
+        TextureFormat::Rgba8Unorm,
+        TextureUsages::RENDER_ATTACHMENT,
+        "render2d.gpu_test.lit_poly_color",
+    );
+    let normal_target = mk_tex(
+        &mut textures,
+        16,
+        16,
+        SPRITE_NORMAL_FORMAT,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        "render2d.gpu_test.lit_poly_normal_target",
+    );
+    let params = SpriteCullParams {
+        cull_bounds: 0,
+        culling_mask: u32::MAX,
+        ..Default::default()
+    };
+    let poly_draws = world.resource::<SpriteGpuTable>().cull_and_sort_polygons(&params);
+    assert_eq!(poly_draws.len(), 1);
+    let poly_buf = world
+        .resource::<SpriteGpuCullerResource>()
+        .lock()
+        .ensure_polygon_instances_buffer(&gpu, &poly_draws)
+        .expect("upload lit poly instances")
+        .expect("poly instances buffer present");
+
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("render2d.gpu_test.lit_poly"),
+    });
+    {
+        let res = world.resource::<SpriteRenderResources>();
+        let clear = AttachmentOps {
+            load: LoadOp::Clear(Color::TRANSPARENT),
+            store: StoreOp::Store,
+        };
+        let mut rpass = encoder.begin_render_pass(&RenderPassDescriptor {
+            label: Some("render2d.gpu_test.lit_poly_pass"),
+            color_attachments: &[
+                Some(RenderPassColorAttachment {
+                    view: textures.view(color_target).unwrap(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: clear,
+                }),
+                Some(RenderPassColorAttachment {
+                    view: textures.view(normal_target).unwrap(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: clear,
+                }),
+            ],
+            ..Default::default()
+        });
+        sprite_batch::submit_polygon_sprite_draw(
+            &world,
+            &mut rpass,
+            &gpu,
+            &textures,
+            &res,
+            &pipelines,
+            &poly_buf,
+            &poly_draws[0],
+            0,
+            true,
+            None,
+        );
+    }
+    let staging = gpu
+        .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "render2d.gpu_test.lit_poly_normal_readback",
+            256 * 16,
+            acacia_rhi::BufferUsages::MAP_READ | acacia_rhi::BufferUsages::COPY_DST,
+        ))
+        .expect("create lit poly staging");
+    encoder.copy_texture_to_buffer(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: textures.texture(normal_target).unwrap(),
+            mip_level: 0,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
+        },
+        acacia_gpu::api::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: acacia_rhi::BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(256),
+                rows_per_image: Some(16),
+            },
+        },
+        Extent3d {
+            width: 16,
+            height: 16,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish()).expect("submit lit poly pass");
+    let raw = filter_mode::block_on_gpu(&gpu, gpu.read_buffer(&staging, 0..(256 * 16), None)).expect("read lit poly");
+    let normal_x = |x: u32, y: u32| -> f32 {
+        let i = ((y * 256) + x * 8) as usize;
+        half::f16::from_le_bytes([raw[i], raw[i + 1]]).to_f32()
+    };
+    assert!(
+        normal_x(5, 5) > 0.95,
+        "inside triangle must write +X normal, got {}",
+        normal_x(5, 5)
+    );
+    assert!(
+        normal_x(10, 10).abs() < 0.01,
+        "outside triangle must stay 0, got {}",
+        normal_x(10, 10)
+    );
+}
+
 mod filter_mode;
 mod pixel_perfect;

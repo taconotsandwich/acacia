@@ -21,6 +21,7 @@ use crate::pipeline::{
     SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_bindless_shader, compile_sprite_shader,
     create_sprite_pipeline,
 };
+use crate::polygon_mesh::SpritePolygonMeshCache;
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
 use crate::view_uniform::SpriteViewBuffer;
@@ -105,6 +106,7 @@ where
 pub(crate) struct SpriteMotionState {
     pub(crate) frame: Option<u64>,
     gpu: MotionPipelineCache<MotionTargetKey<BindGroupLayout>, MotionGpu>,
+    polygon_gpu: MotionPipelineCache<MotionTargetKey<BindGroupLayout>, MotionGpu>,
 }
 
 pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
@@ -210,7 +212,11 @@ fn draw(
     };
     let state = history.state().get_or_default::<Mutex<SpriteMotionState>>();
     let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-    let SpriteMotionState { frame, gpu } = &mut *state;
+    let SpriteMotionState {
+        frame,
+        gpu,
+        polygon_gpu,
+    } = &mut *state;
     let Some(motion_gpu) = resolve_motion_gpu(gpu, frame, key, || {
         MotionGpu::new(resources.gpu, shaders.library(), &sprites, target)
     })?
@@ -237,6 +243,33 @@ fn draw(
             return Err(error.into());
         }
     };
+    let polygon_motion = if !prepared_view.polygon_draws.is_empty() {
+        if !use_bindless {
+            Some((pipeline.clone(), motion_view_bg.clone()))
+        } else {
+            let poly_target = Target {
+                depth,
+                samples: texture.sample_count(),
+                bindless: false,
+            };
+            let poly_key = MotionTargetKey {
+                device: resources.gpu.id(),
+                target: poly_target,
+                view_layout: sprites.view_bgl.clone(),
+                atlas_layout: sprites.atlas_bgl.clone(),
+            };
+            let mut poly_frame = *frame;
+            if let Some(poly_gpu) = resolve_motion_gpu(polygon_gpu, &mut poly_frame, poly_key, || {
+                MotionGpu::new(resources.gpu, shaders.library(), &sprites, poly_target)
+            })? {
+                Some(poly_gpu.upload_view(resources.gpu, &matrices)?)
+            } else {
+                None
+            }
+        }
+    } else {
+        None
+    };
     drop(state);
 
     pass.set_viewport(0.0, 0.0, texture.width() as f32, texture.height() as f32, 0.0, 1.0);
@@ -249,7 +282,7 @@ fn draw(
         ) else {
             return Ok(());
         };
-        let Some(buffers) = culler_res.lock().draw_buffers(
+        if let Some(buffers) = culler_res.lock().draw_buffers(
             resources.gpu,
             &sprites,
             resources.textures,
@@ -257,95 +290,169 @@ fn draw(
             &normal_idx,
             use_bindless,
             false,
-        )?
-        else {
-            return Ok(());
-        };
-        pass.set_pipeline(&pipeline);
-        pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
-        pass.set_vertex_buffer(1, buffers.sorted_instances.slice(0..buffers.current_bytes));
-        pass.set_vertex_buffer(
-            2,
-            buffers
-                .sorted_instances
-                .slice(buffers.current_bytes..buffers.current_bytes * 2),
-        );
-        pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
-        pass.set_bind_group(0, &sprite_view.bind_group, &[]);
-        if use_bindless {
-            let Some(atlas_bg) = buffers.bindless_atlas_bg.as_ref() else {
-                return Ok(());
-            };
-            pass.set_bind_group(1, atlas_bg, &[]);
-        } else {
-            let Some(entry) = atlas_idx.entries().first() else {
-                return Ok(());
-            };
-            let Ok(atlas_view) = resources.textures.view(entry.texture) else {
-                return Ok(());
-            };
-            let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, entry.filter_mode, atlas_view)
-            else {
-                return Ok(());
-            };
-            pass.set_bind_group(1, &atlas_bg, &[]);
+        )? {
+            pass.set_pipeline(&pipeline);
+            pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
+            pass.set_vertex_buffer(1, buffers.sorted_instances.slice(0..buffers.current_bytes));
+            pass.set_vertex_buffer(
+                2,
+                buffers
+                    .sorted_instances
+                    .slice(buffers.current_bytes..buffers.current_bytes * 2),
+            );
+            pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+            pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+            if use_bindless {
+                if let Some(atlas_bg) = buffers.bindless_atlas_bg.as_ref() {
+                    pass.set_bind_group(1, atlas_bg, &[]);
+                    pass.set_bind_group(2, &motion_view_bg, &[]);
+                    pass.draw_indexed_indirect(&buffers.indirect_args, 0);
+                }
+            } else if let Some(entry) = atlas_idx.entries().first()
+                && let Ok(atlas_view) = resources.textures.view(entry.texture)
+                && let Ok(atlas_bg) = sprites.atlas_bind_group(
+                    resources.gpu,
+                    entry.texture,
+                    prepared_view.uniform_filter_mode.unwrap_or(entry.filter_mode),
+                    atlas_view,
+                )
+            {
+                pass.set_bind_group(1, &atlas_bg, &[]);
+                pass.set_bind_group(2, &motion_view_bg, &[]);
+                pass.draw_indexed_indirect(&buffers.indirect_args, 0);
+            }
         }
-        pass.set_bind_group(2, &motion_view_bg, &[]);
-        pass.draw_indexed_indirect(&buffers.indirect_args, 0);
+        if let Some((poly_pipeline, poly_view_bg)) = polygon_motion {
+            draw_polygon_motion(
+                pass,
+                world,
+                resources,
+                &sprites,
+                &sprite_view,
+                &culler_res,
+                &prepared_view.polygon_draws,
+                &poly_pipeline,
+                &poly_view_bg,
+            )?;
+        }
         return Ok(());
     }
 
     // Capability fallback for non-bindless multi-atlas motion vectors.
-    let (Some(table), Some(atlas_idx)) = (
+    if let (Some(table), Some(atlas_idx)) = (
         world.get_resource::<SpriteGpuTable>(),
         world.get_resource::<SpriteAtlasIndex>(),
+    ) {
+        let entries = super::sprite_batch::cull_and_sort_table_records(table.records(), &prepared_view.params);
+        if !entries.is_empty() {
+            let current_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.instance).collect();
+            let prev_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.previous).collect();
+            let current_buf = resources
+                .gpu
+                .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                    label: Some("acacia.render2d.motion_fallback_current"),
+                    contents: bytemuck::cast_slice(&current_vec),
+                    usage: BufferUsages::VERTEX,
+                })?;
+            let prev_buf = resources
+                .gpu
+                .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                    label: Some("acacia.render2d.motion_fallback_prev"),
+                    contents: bytemuck::cast_slice(&prev_vec),
+                    usage: BufferUsages::VERTEX,
+                })?;
+
+            pass.set_pipeline(&pipeline);
+            pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
+            pass.set_vertex_buffer(1, current_buf.slice(..));
+            pass.set_vertex_buffer(2, prev_buf.slice(..));
+            pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+            pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+            pass.set_bind_group(2, &motion_view_bg, &[]);
+
+            let mut i = 0usize;
+            while i < entries.len() {
+                let atlas_slot = entries[i].atlas_index;
+                let filter_mode = entries[i].filter_mode;
+                let mut j = i + 1;
+                while j < entries.len() && entries[j].atlas_index == atlas_slot && entries[j].filter_mode == filter_mode
+                {
+                    j += 1;
+                }
+                if let Some(entry) = atlas_idx.entries().get(atlas_slot as usize)
+                    && let Ok(atlas_view) = resources.textures.view(entry.texture)
+                    && let Ok(atlas_bg) =
+                        sprites.atlas_bind_group(resources.gpu, entry.texture, filter_mode, atlas_view)
+                {
+                    pass.set_bind_group(1, &atlas_bg, &[]);
+                    pass.draw_indexed(0..6, 0, (i as u32)..(j as u32));
+                }
+                i = j;
+            }
+        }
+    }
+    if let Some((poly_pipeline, poly_view_bg)) = polygon_motion {
+        draw_polygon_motion(
+            pass,
+            world,
+            resources,
+            &sprites,
+            &sprite_view,
+            &culler_res,
+            &prepared_view.polygon_draws,
+            &poly_pipeline,
+            &poly_view_bg,
+        )?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_polygon_motion(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    resources: &RenderResources<'_>,
+    sprites: &SpriteRenderResources,
+    sprite_view: &SpriteViewBuffer,
+    culler_res: &SpriteGpuCullerResource,
+    draws: &[crate::gpu_table::PreparedPolygonDraw],
+    pipeline: &RenderPipeline,
+    motion_view_bg: &BindGroup,
+) -> Result<(), GpuError> {
+    let (Some(atlas_idx), Some(mesh_cache)) = (
+        world.get_resource::<SpriteAtlasIndex>(),
+        world.get_resource::<SpritePolygonMeshCache>(),
     ) else {
         return Ok(());
     };
-    let entries = super::sprite_batch::cull_and_sort_table_records(table.records(), &prepared_view.params);
-    if entries.is_empty() {
+    let Some((poly_buf, half_bytes)) = culler_res
+        .lock()
+        .ensure_polygon_instances_buffer(resources.gpu, draws)?
+    else {
         return Ok(());
-    }
-    let current_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.instance).collect();
-    let prev_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.previous).collect();
-    let current_buf = resources
-        .gpu
-        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("acacia.render2d.motion_fallback_current"),
-            contents: bytemuck::cast_slice(&current_vec),
-            usage: BufferUsages::VERTEX,
-        })?;
-    let prev_buf = resources
-        .gpu
-        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("acacia.render2d.motion_fallback_prev"),
-            contents: bytemuck::cast_slice(&prev_vec),
-            usage: BufferUsages::VERTEX,
-        })?;
-
-    pass.set_pipeline(&pipeline);
-    pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
-    pass.set_vertex_buffer(1, current_buf.slice(..));
-    pass.set_vertex_buffer(2, prev_buf.slice(..));
-    pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+    };
+    pass.set_pipeline(pipeline);
+    pass.set_vertex_buffer(1, poly_buf.slice(0..half_bytes));
+    pass.set_vertex_buffer(2, poly_buf.slice(half_bytes..half_bytes * 2));
     pass.set_bind_group(0, &sprite_view.bind_group, &[]);
-    pass.set_bind_group(2, &motion_view_bg, &[]);
-
-    let mut i = 0usize;
-    while i < entries.len() {
-        let atlas_slot = entries[i].atlas_index;
-        let mut j = i + 1;
-        while j < entries.len() && entries[j].atlas_index == atlas_slot {
-            j += 1;
-        }
-        if let Some(entry) = atlas_idx.entries().get(atlas_slot as usize)
-            && let Ok(atlas_view) = resources.textures.view(entry.texture)
-            && let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, entry.filter_mode, atlas_view)
-        {
-            pass.set_bind_group(1, &atlas_bg, &[]);
-            pass.draw_indexed(0..6, 0, (i as u32)..(j as u32));
-        }
-        i = j;
+    pass.set_bind_group(2, motion_view_bg, &[]);
+    for (idx, draw) in draws.iter().enumerate() {
+        let Some(mesh) = mesh_cache.get(draw.sprite_id) else {
+            continue;
+        };
+        let Some(entry) = atlas_idx.entries().get(draw.atlas_index as usize) else {
+            continue;
+        };
+        let Ok(atlas_view) = resources.textures.view(entry.texture) else {
+            continue;
+        };
+        let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, draw.filter_mode, atlas_view) else {
+            continue;
+        };
+        pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+        pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        pass.set_bind_group(1, &atlas_bg, &[]);
+        pass.draw_indexed(0..mesh.index_count, 0, (idx as u32)..(idx as u32 + 1));
     }
     Ok(())
 }

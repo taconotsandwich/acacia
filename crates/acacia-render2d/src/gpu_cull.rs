@@ -18,7 +18,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 use bytemuck::{bytes_of, cast_slice};
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
-use crate::gpu_table::{DrawIndexedIndirectArgs, SpriteCullParams, encode_slice_boundary_key};
+use crate::gpu_table::{DrawIndexedIndirectArgs, PreparedPolygonDraw, SpriteCullParams, encode_slice_boundary_key};
 use crate::instance::SpriteInstance;
 use crate::pipeline::compile_sprite_cull_shader;
 use crate::render_resources::SpriteRenderResources;
@@ -66,8 +66,8 @@ pub(crate) fn can_use_bindless(
 
 /// Whether the GPU indirect draw path can draw every slice for this view:
 /// either bindless covers all atlases/normals or at most one atlas (and one
-/// normal when lit) is bound, and either `INDIRECT_FIRST_INSTANCE` is present
-/// or there is only one slice (`first_instance == 0`).
+/// normal when lit) is bound with one uniform effective filter mode, and either
+/// `INDIRECT_FIRST_INSTANCE` is present or there is only one slice (`first_instance == 0`).
 pub(crate) fn can_use_gpu_indirect(
     use_bindless: bool,
     atlas_count: usize,
@@ -75,8 +75,10 @@ pub(crate) fn can_use_gpu_indirect(
     lit: bool,
     supports_first_instance: bool,
     slice_count: u32,
+    uniform_non_bindless_filter: bool,
 ) -> bool {
-    let texture_binding_ok = use_bindless || (atlas_count <= 1 && (!lit || normal_count <= 1));
+    let texture_binding_ok =
+        use_bindless || (atlas_count <= 1 && uniform_non_bindless_filter && (!lit || normal_count <= 1));
     let slice_offset_ok = supports_first_instance || slice_count <= 1;
     texture_binding_ok && slice_offset_ok
 }
@@ -163,6 +165,7 @@ pub(crate) enum NonSpriteDrawKind {
     #[cfg(feature = "ui-integration")]
     WorldUI(usize),
     WorldText(usize),
+    PolygonSprite(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,9 +180,11 @@ pub(crate) struct NonSpriteDraw {
 pub(crate) struct PreparedGpuView {
     pub gpu_indirect_ok: bool,
     pub use_bindless: bool,
+    pub uniform_filter_mode: Option<acacia_core::FilterMode>,
     pub params: SpriteCullParams,
     pub schedule: SliceSchedule,
     pub non_sprite_draws: Vec<NonSpriteDraw>,
+    pub polygon_draws: Vec<PreparedPolygonDraw>,
 }
 
 /// Compute pipelines and bind-group layouts for GPU sprite culling, sorting,
@@ -340,6 +345,11 @@ pub(crate) struct SpriteGpuCuller {
     #[cfg(feature = "lighting-2d")]
     bindless_normal_rev: u64,
 
+    polygon_instances_buffer: Option<Buffer>,
+    polygon_instances_capacity: usize,
+    polygon_instances_snapshot: acacia_gpu::UploadSnapshot,
+    polygon_scratch: Vec<SpriteInstance>,
+
     last_view: PreparedGpuView,
 }
 
@@ -367,6 +377,51 @@ impl SpriteGpuCuller {
 
     pub(crate) fn prepared_view(&self) -> &PreparedGpuView {
         &self.last_view
+    }
+
+    /// Ensure the reusable polygon sprite instance vertex buffer holds current
+    /// instances in `[0..half_bytes)` and previous-frame instances in
+    /// `[half_bytes..2 * half_bytes)`. Static frames perform zero allocations
+    /// and zero GPU uploads.
+    pub(crate) fn ensure_polygon_instances_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+        draws: &[PreparedPolygonDraw],
+    ) -> Result<Option<(Buffer, u64)>, GpuError> {
+        if draws.is_empty() {
+            return Ok(None);
+        }
+        if self.device != Some(gpu.id()) {
+            *self = Self::default();
+            self.device = Some(gpu.id());
+        }
+        let needed = draws.len();
+        if needed > self.polygon_instances_capacity || self.polygon_instances_buffer.is_none() {
+            let cap = needed.next_power_of_two().max(16);
+            let byte_len = (cap * std::mem::size_of::<SpriteInstance>() * 2) as u64;
+            let buffer = gpu.create_buffer(&BufferDescriptor::labeled(
+                "acacia.render2d.polygon_instances",
+                byte_len,
+                BufferUsages::VERTEX | BufferUsages::COPY_DST,
+            ))?;
+            self.polygon_instances_buffer = Some(buffer);
+            self.polygon_instances_capacity = cap;
+            self.polygon_instances_snapshot.invalidate();
+        }
+        let cap = self.polygon_instances_capacity;
+        self.polygon_scratch.clear();
+        self.polygon_scratch.reserve(cap * 2);
+        self.polygon_scratch.extend(draws.iter().map(|d| d.instance));
+        self.polygon_scratch.resize(cap, bytemuck::Zeroable::zeroed());
+        self.polygon_scratch.extend(draws.iter().map(|d| d.previous));
+        let buffer = self
+            .polygon_instances_buffer
+            .as_ref()
+            .expect("polygon instances buffer allocated");
+        self.polygon_instances_snapshot
+            .write_if_changed(gpu, buffer, 0, cast_slice(&self.polygon_scratch))?;
+        let half_bytes = (cap * std::mem::size_of::<SpriteInstance>()) as u64;
+        Ok(Some((buffer.clone(), half_bytes)))
     }
 
     /// Ensure buffers exist for `sprite_count` and `slice_count`, upload view

@@ -51,6 +51,8 @@ pub mod pipeline;
 #[cfg(feature = "render")]
 pub mod plugin;
 #[cfg(feature = "render")]
+pub(crate) mod polygon_mesh;
+#[cfg(feature = "render")]
 pub mod render_feature;
 #[cfg(feature = "render")]
 pub mod render_plugin;
@@ -64,6 +66,8 @@ pub mod sort;
 #[cfg(feature = "render")]
 pub mod sort_serde;
 pub mod sprite_asset;
+#[cfg(feature = "render")]
+pub(crate) mod sprite_patches;
 #[cfg(feature = "render")]
 pub mod sprite_renderer_serde;
 #[cfg(feature = "ui-integration")]
@@ -134,7 +138,8 @@ pub use render_plugin::{
 pub use render_resources::{SpritePipelines, SpriteRenderResources};
 #[cfg(feature = "render")]
 pub use renderer::{
-    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, PivotMode, SpriteRenderer, SpriteRendererFlags,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, PivotMode, SpriteDrawMode, SpriteFilterMode,
+    SpriteRenderer, SpriteRendererError, SpriteRendererFlags,
 };
 #[cfg(feature = "render")]
 pub use sort::{
@@ -145,6 +150,8 @@ pub use sprite_asset::{
     AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
     StoredTextureAtlas, TextureAtlas,
 };
+#[cfg(feature = "render")]
+pub use sprite_patches::MAX_TILED_SPRITE_QUADS;
 #[cfg(feature = "ui-integration")]
 pub use ui_integration::{register_ui_integration, resolve_sprite_ui_image};
 pub use units::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};

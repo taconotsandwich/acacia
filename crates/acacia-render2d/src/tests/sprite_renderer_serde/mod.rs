@@ -16,7 +16,11 @@ fn descriptor_round_trips() {
         .with_flip(true, false)
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(-3))
-        .with_pivot(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)));
+        .with_pivot(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)))
+        .with_draw_mode(SpriteDrawMode::Tiled)
+        .with_size(Vec2::new(3.5, 2.25))
+        .expect("valid size")
+        .with_filter_mode(SpriteFilterMode::Linear);
     world.add_component(e, r);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -35,6 +39,71 @@ fn descriptor_round_trips() {
     assert!(!r2.flags.get(FLAG_USE_ASSET_PIVOT));
     assert!((r2.pivot.x - 0.1).abs() < 1e-5);
     assert!((r2.pivot.y - 0.9).abs() < 1e-5);
+    assert_eq!(r2.draw_mode(), SpriteDrawMode::Tiled);
+    assert_eq!(r2.size(), Vec2::new(3.5, 2.25));
+    assert_eq!(r2.filter_mode(), SpriteFilterMode::Linear);
+}
+
+#[test]
+fn missing_new_keys_default_and_invalid_values_error() {
+    let mut world = World::new();
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    let mut registry = NodeComponentRegistry::new();
+    register_sprite_renderer_descriptor(&mut registry);
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    // Missing keys default cleanly.
+    let e = world.spawn();
+    let empty = acacia_binary::Value::Table(acacia_binary::Table::new());
+    (d.deserialize_fn)(&mut world, e, &empty).expect("empty table deserializes with defaults");
+    let r = world.get_component::<SpriteRenderer>(e).unwrap();
+    assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
+    assert_eq!(r.size(), Vec2::ONE);
+    assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+    drop(r);
+
+    // Invalid DrawMode string.
+    let mut bad_mode = acacia_binary::Table::new();
+    bad_mode.insert("DrawMode".into(), acacia_binary::Value::String("Unknown".into()));
+    let e_bad = world.spawn();
+    assert!(matches!(
+        (d.deserialize_fn)(&mut world, e_bad, &acacia_binary::Value::Table(bad_mode)),
+        Err(NodeError::ComponentDeserialize { .. })
+    ));
+
+    // Invalid FilterMode string.
+    let mut bad_filter = acacia_binary::Table::new();
+    bad_filter.insert("FilterMode".into(), acacia_binary::Value::String("Trilinear".into()));
+    assert!(matches!(
+        (d.deserialize_fn)(&mut world, e_bad, &acacia_binary::Value::Table(bad_filter)),
+        Err(NodeError::ComponentDeserialize { .. })
+    ));
+
+    // Negative and non-finite sizes fail deserialization.
+    for (key, value) in [
+        ("SizeX", -1.0_f64),
+        ("SizeY", -0.5_f64),
+        ("SizeX", f64::NAN),
+        ("SizeY", f64::INFINITY),
+    ] {
+        let mut bad_size = acacia_binary::Table::new();
+        bad_size.insert(key.into(), acacia_binary::Value::Float(value));
+        assert!(
+            matches!(
+                (d.deserialize_fn)(&mut world, e_bad, &acacia_binary::Value::Table(bad_size)),
+                Err(NodeError::ComponentDeserialize { .. })
+            ),
+            "expected deserialize error for {key}={value}"
+        );
+    }
+
+    // default_fn carries the expected defaults.
+    let defaults = (d.default_fn.as_ref().unwrap())().unwrap();
+    let table = defaults.as_table().unwrap();
+    assert_eq!(table.get("DrawMode").and_then(|v| v.as_str()), Some("Simple"));
+    assert_eq!(table.get("SizeX").and_then(|v| v.as_float()), Some(1.0));
+    assert_eq!(table.get("SizeY").and_then(|v| v.as_float()), Some(1.0));
+    assert_eq!(table.get("FilterMode").and_then(|v| v.as_str()), Some("Atlas"));
 }
 
 /// The editor's reference picker clears the sprite to the empty string, which

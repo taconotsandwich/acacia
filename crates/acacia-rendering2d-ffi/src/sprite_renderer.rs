@@ -79,9 +79,11 @@ pub use color::{
     acacia_sprite_renderer_set_fill,
 };
 pub use properties::{
-    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sort_layer,
-    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x,
-    acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order,
-    acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_draw_mode, acacia_sprite_renderer_get_filter_mode, acacia_sprite_renderer_get_flip_x,
+    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_size, acacia_sprite_renderer_get_sort_layer,
+    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_visible, acacia_sprite_renderer_last_error,
+    acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_filter_mode, acacia_sprite_renderer_set_flip_x,
+    acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer,
+    acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_visible,
 };
 pub use sprite::{acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_sprite};

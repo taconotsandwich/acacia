@@ -137,3 +137,63 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_value", type = "*mut i16" },
 ]
+
+[[functions]]
+name = "acacia_sprite_renderer_set_draw_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Set the sprite draw mode (0 = Simple, 1 = Sliced, 2 = Tiled)."
+
+[[functions]]
+name = "acacia_sprite_renderer_get_draw_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_mode", type = "*mut u8" },
+]
+doc = "Read the sprite draw mode (0 = Simple, 1 = Sliced, 2 = Tiled)."
+
+[[functions]]
+name = "acacia_sprite_renderer_set_size"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "size", type = "*const Vec2" },
+]
+doc = "Validate and set the target world-unit size used in Sliced and Tiled draw modes."
+
+[[functions]]
+name = "acacia_sprite_renderer_get_size"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_size", type = "*mut Vec2" },
+]
+doc = "Read the target world-unit size stored on the SpriteRenderer."
+
+[[functions]]
+name = "acacia_sprite_renderer_set_filter_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Set the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear)."
+
+[[functions]]
+name = "acacia_sprite_renderer_get_filter_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_mode", type = "*mut u8" },
+]
+doc = "Read the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear)."
+
+[[functions]]
+name = "acacia_sprite_renderer_last_error"
+returns = "u8"
+params = []
+doc = "Return the SpriteRendererError ordinal from the most recent failed SpriteRenderer write on this thread, or 255 when none."

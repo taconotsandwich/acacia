@@ -8,6 +8,7 @@
 //! reference comparisons.
 
 mod contributor;
+pub(crate) mod cull_pass;
 pub mod feature;
 pub(crate) mod motion;
 pub(crate) mod sprite_batch;
@@ -34,9 +35,12 @@ use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
-use crate::renderer::SpriteRenderer;
+use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::sprite_sort_key;
 use crate::sprite_asset::{Sprite, TextureAtlas};
+use crate::sprite_patches::{
+    SpritePatch, build_sprite_patches, compose_patch_affine, effective_filter_mode, effective_sprite_size_world,
+};
 
 pub use contributor::{
     CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
@@ -154,7 +158,10 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         } else {
             *transform
         };
-        let size_world = sprite_size_world(&sprite);
+        let size_world = effective_sprite_size_world(renderer, &sprite);
+        if size_world.x <= 0.0 || size_world.y <= 0.0 {
+            return;
+        }
         let pivot = effective_pivot(renderer, &sprite);
         let parallax_val = parallax.copied().unwrap_or_default();
         let mut any_copy_visible = false;
@@ -239,7 +246,10 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         } else {
             *transform
         };
-        let size_world = sprite_size_world(&sprite);
+        let size_world = effective_sprite_size_world(renderer, &sprite);
+        if size_world.x <= 0.0 || size_world.y <= 0.0 {
+            return;
+        }
         let pivot = effective_pivot(renderer, &sprite);
         let parallax_val = parallax.copied().unwrap_or_default();
         let mut pushed_any = false;
@@ -278,7 +288,9 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
     }
 
-    let mut sprites_with_entity: Vec<(Entity, usize, CollectedSprite)> = Vec::with_capacity(visible_copies.len());
+    let mut sprites_with_entity: Vec<(Entity, usize, usize, CollectedSprite)> =
+        Vec::with_capacity(visible_copies.len());
+    let mut patches = Vec::new();
     for (entity, copy_idx, copy_offset, effective_sprite) in visible_copies {
         let Some(row) = world.query_one::<(&SpriteRenderer, &WorldTransform2D), Active, ()>(entity) else {
             continue;
@@ -298,40 +310,119 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         let effective_position = visual.position() + copy_offset;
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
         let sort_key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
-        let instance = build_instance(
-            renderer,
-            effective_position,
-            visual.rotation(),
-            visual.scale(),
-            &sprite,
-            &atlas,
-            atlas_index,
-        );
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(sprite.atlas.id())));
-        sprites_with_entity.push((
-            entity,
-            copy_idx,
-            CollectedSprite {
+        let filter_mode = effective_filter_mode(renderer, &atlas);
+
+        if renderer.draw_mode() == SpriteDrawMode::Simple {
+            let instance = build_instance(
+                renderer,
+                effective_position,
+                visual.rotation(),
+                visual.scale(),
+                &sprite,
+                &atlas,
+                atlas_index,
+            );
+            sprites_with_entity.push((
                 entity,
-                sort_key,
-                instance,
-                atlas_asset: sprite.atlas.id(),
-                atlas_texture,
-                atlas_alpha_mode: atlas.alpha_mode,
-                atlas_filter_mode: atlas.filter_mode,
-                normal_map: sprite.normal_map.clone(),
-                normal_texture: None,
-            },
-        ));
+                copy_idx,
+                0,
+                CollectedSprite {
+                    entity,
+                    sort_key,
+                    instance,
+                    atlas_asset: sprite.atlas.id(),
+                    atlas_texture,
+                    atlas_alpha_mode: atlas.alpha_mode,
+                    atlas_filter_mode: filter_mode,
+                    normal_map: sprite.normal_map.clone(),
+                    normal_texture: None,
+                },
+            ));
+        } else {
+            build_sprite_patches(
+                &sprite,
+                &atlas,
+                renderer.draw_mode(),
+                renderer.size(),
+                renderer.flip_x(),
+                renderer.flip_y(),
+                &mut patches,
+            );
+            for (patch_idx, &patch) in patches.iter().enumerate() {
+                let instance = build_patch_instance(
+                    renderer,
+                    effective_position,
+                    visual.rotation(),
+                    visual.scale(),
+                    &sprite,
+                    patch,
+                    atlas_index,
+                );
+                if let Some(viewport) = viewport
+                    && !quad_bounds((instance.affine2_row0, instance.affine2_row1), Vec2::ZERO)
+                        .intersects_open(viewport)
+                {
+                    continue;
+                }
+                sprites_with_entity.push((
+                    entity,
+                    copy_idx,
+                    patch_idx,
+                    CollectedSprite {
+                        entity,
+                        sort_key,
+                        instance,
+                        atlas_asset: sprite.atlas.id(),
+                        atlas_texture,
+                        atlas_alpha_mode: atlas.alpha_mode,
+                        atlas_filter_mode: filter_mode,
+                        normal_map: sprite.normal_map.clone(),
+                        normal_texture: None,
+                    },
+                ));
+            }
+        }
     }
 
-    sprites_with_entity.sort_unstable_by_key(|(e, copy_idx, s)| (s.sort_key, *e, *copy_idx));
+    sprites_with_entity.sort_unstable_by_key(|(e, copy_idx, patch_idx, s)| (s.sort_key, *e, *copy_idx, *patch_idx));
     output
         .sprites
-        .extend(sprites_with_entity.into_iter().map(|(_, _, s)| s));
+        .extend(sprites_with_entity.into_iter().map(|(_, _, _, s)| s));
     output
+}
+
+/// Build a `SpriteInstance` for one sub-quad patch of a `Sliced` or `Tiled` sprite.
+fn build_patch_instance(
+    renderer: &SpriteRenderer,
+    position: Vec2,
+    rotation: f32,
+    scale: Vec2,
+    sprite: &Sprite,
+    patch: SpritePatch,
+    atlas_index: u32,
+) -> SpriteInstance {
+    let pivot = effective_pivot(renderer, sprite);
+    let (affine_row0, affine_row1) = compose_patch_affine(
+        position,
+        rotation,
+        scale,
+        renderer.size(),
+        pivot,
+        patch.local_min,
+        patch.local_max,
+    );
+    SpriteInstance {
+        affine2_row0: affine_row0,
+        affine2_row1: affine_row1,
+        region_uv: pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y),
+        pivot: [0, 0],
+        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+    }
 }
 
 /// Build a `SpriteInstance` from a renderer, transform, sprite and atlas.

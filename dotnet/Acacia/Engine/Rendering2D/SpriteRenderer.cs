@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
@@ -7,6 +8,8 @@ namespace Acacia.Engine.Rendering2D;
 /// <summary>Renders a 2D sprite in the world.</summary>
 public sealed class SpriteRenderer : Renderer2D
 {
+    private const byte NoError = byte.MaxValue;
+
     internal SpriteRenderer(Entity entity)
         : base(entity) { }
 
@@ -126,6 +129,61 @@ public sealed class SpriteRenderer : Renderer2D
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sort_order(Entity, value.Value));
     }
 
+    /// <summary>How this sprite maps its texture across world space.</summary>
+    public unsafe SpriteDrawMode DrawMode
+    {
+        get
+        {
+            byte raw;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_draw_mode(Entity, (nint)(&raw)));
+            var mode = (SpriteDrawMode)raw;
+            EnumGuards.ThrowIfUndefined(mode, nameof(DrawMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_draw_mode(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>
+    /// Target world-unit dimensions used in <see cref="SpriteDrawMode.Sliced"/> and
+    /// <see cref="SpriteDrawMode.Tiled"/> modes.
+    /// </summary>
+    public unsafe Vector2 Size
+    {
+        get
+        {
+            Vector2 size;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_size(Entity, (nint)(&size)));
+            return size;
+        }
+        set
+        {
+            Vector2 size = value;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_size(Entity, (nint)(&size)));
+        }
+    }
+
+    /// <summary>Per-renderer sampler filter override.</summary>
+    public unsafe SpriteFilterMode FilterMode
+    {
+        get
+        {
+            byte raw;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_filter_mode(Entity, (nint)(&raw)));
+            var mode = (SpriteFilterMode)raw;
+            EnumGuards.ThrowIfUndefined(mode, nameof(FilterMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_filter_mode(Entity, (byte)value));
+        }
+    }
+
     /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>
     /// <remarks>
     /// Setting this writes through to the underlying ECS component via FFI.
@@ -157,8 +215,19 @@ public sealed class SpriteRenderer : Renderer2D
 
     private static void ThrowIfFailed(StatusCode status)
     {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native SpriteRenderer call failed", status));
+        if (status == StatusCode.Ok)
+            return;
+
+        byte errorOrdinal = NativeMethods.acacia_sprite_renderer_last_error();
+        if (errorOrdinal != NoError && Enum.IsDefined((SpriteRendererError)errorOrdinal))
+        {
+            throw new SpriteRendererException(
+                (SpriteRendererError)errorOrdinal,
+                NativeErrors.Describe("Native SpriteRenderer call failed", status)
+            );
+        }
+
+        throw new InvalidOperationException(NativeErrors.Describe("Native SpriteRenderer call failed", status));
     }
 
     private static bool ReadBool(byte value, string propertyName) =>

@@ -26,11 +26,10 @@ use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
 use crate::camera2d::pixel_perfect::output_is_capture;
 use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, render_viewport_rect_for_output};
 use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
-use crate::render_feature::{
-    compose_affine, effective_pivot, quad_bounds, resolve_atlas_asset, resolve_sprite_asset, sprite_size_world,
-};
+use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, resolve_atlas_asset, resolve_sprite_asset};
 use crate::renderer::SpriteRenderer;
 use crate::sort::ParallaxLayer;
+use crate::sprite_patches::effective_sprite_size_world;
 
 /// Maximum total repeated sprite copies emitted for a single [`ParallaxLayer`]
 /// entity in one `Camera2D` view.
@@ -518,7 +517,7 @@ fn compute_repeating_parallax_offset(
                     Vec2::ZERO,
                     transform.rotation(),
                     transform.scale(),
-                    sprite_size_world(&sprite),
+                    effective_sprite_size_world(renderer, &sprite),
                 ),
                 effective_pivot(renderer, &sprite),
             );

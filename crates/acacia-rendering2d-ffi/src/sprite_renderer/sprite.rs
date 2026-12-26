@@ -5,6 +5,7 @@ use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use super::state::clear_last_sprite_renderer_error;
 use super::{read_sprite_renderer, sprite_id, write_sprite_renderer_sprite};
 
 /// Replace the sprite handle, resolving it through the world's AssetServer.
@@ -14,6 +15,7 @@ use super::{read_sprite_renderer, sprite_id, write_sprite_renderer_sprite};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_sprite(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
         let id = match sprite_id(asset_id_ptr) {
             Ok(id) => id,
             Err(status) => return status,

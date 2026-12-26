@@ -5098,6 +5098,13 @@ acacia_status_code acacia_sprite_renderer_set_sort_layer(acacia_entity entity, u
 acacia_status_code acacia_sprite_renderer_get_sort_layer(acacia_entity entity, uint8_t* out_value);
 acacia_status_code acacia_sprite_renderer_set_sort_order(acacia_entity entity, int16_t value);
 acacia_status_code acacia_sprite_renderer_get_sort_order(acacia_entity entity, int16_t* out_value);
+acacia_status_code acacia_sprite_renderer_set_draw_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_sprite_renderer_get_draw_mode(acacia_entity entity, uint8_t* out_mode);
+acacia_status_code acacia_sprite_renderer_set_size(acacia_entity entity, const acacia_vec2* size);
+acacia_status_code acacia_sprite_renderer_get_size(acacia_entity entity, acacia_vec2* out_size);
+acacia_status_code acacia_sprite_renderer_set_filter_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_sprite_renderer_get_filter_mode(acacia_entity entity, uint8_t* out_mode);
+uint8_t acacia_sprite_renderer_last_error(void);
 acacia_status_code acacia_terrain3d_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain3d_is_hole(acacia_entity entity, float world_x, float world_z);
 acacia_status_code acacia_terrain3d_sample_normal(acacia_entity entity, float world_x, float world_z, float* out_nx, float* out_ny, float* out_nz);
