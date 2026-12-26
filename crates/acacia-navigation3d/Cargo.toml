@@ -37,6 +37,7 @@ acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-3d"] 
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring", "dimension-3d"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 criterion.workspace = true
 proptest.workspace = true
 tempfile.workspace = true

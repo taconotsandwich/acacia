@@ -12,7 +12,9 @@ use acacia_loader::AssetServer;
 use acacia_navigation3d::{NavMeshSource3D, SourceSurface3D};
 use glam::{IVec3, Vec3};
 
+use super::cells::TileData3D;
 use super::collision::merge::{ChunkMesh, build_chunk};
+use super::hydration::Tilemap3DHydrationState;
 use super::tilemap::Tilemap3D;
 use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource3D, Tileset3D, loaded_tileset};
 use crate::grid::GridLayout;
@@ -20,6 +22,8 @@ use crate::grid::GridLayout;
 /// The `PreRender` set that updates [`NavMeshSource3D`] on active 3D tilemaps,
 /// after hydration.
 pub const GENERATE_TILEMAP3D_NAVIGATION_SET: &str = "GenerateTilemap3DNavigation";
+
+const TILEMAP3D_PENDING_PROVIDER: &str = "tilemap3d";
 
 /// What a tile with `navigation = "mesh"` bakes: its render meshes, the way
 /// collision takes them for `TileCollision3D::Mesh(None)`.
@@ -72,9 +76,15 @@ pub fn tilemap_3d_navigation_sources_system(world: &mut World) {
     });
     entities.sort_unstable();
     entities.dedup();
+    let mut pending_surfaces = BTreeSet::new();
     for entity in entities {
-        update_source(world, entity);
+        if update_source(world, entity)
+            && let Some(surface) = acacia_navigation3d::engine::owning_nav_surface_3d(world, entity)
+        {
+            pending_surfaces.insert(surface);
+        }
     }
+    acacia_navigation3d::engine::set_pending_nav_surfaces_3d(world, TILEMAP3D_PENDING_PROVIDER, pending_surfaces);
 }
 
 struct Plan {
@@ -85,7 +95,35 @@ struct Plan {
     removed: Vec<ChunkKeyTuple>,
 }
 
-fn update_source(world: &mut World, entity: Entity) {
+enum PlanOutcome {
+    Wait,
+    NoChange,
+    Apply(Plan),
+}
+
+fn tile_data_is_pending(world: &World, entity: Entity, tilemap: &Tilemap3D, server: Option<&AssetServer>) -> bool {
+    let handle = tilemap.tile_data();
+    let id = handle.id();
+    if id == acacia_core::AssetId::NIL || matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
+        return false;
+    }
+    if world
+        .get_component::<Tilemap3DHydrationState>(entity)
+        .is_some_and(|state| state.tile_data == id)
+    {
+        return false;
+    }
+    if handle.get().is_some() {
+        return false;
+    }
+    if let Some(server_handle) = server.and_then(|s| s.get_handle::<TileData3D>(id)) {
+        return server_handle.get().is_none()
+            && !matches!(server_handle.state(), AssetState::Failed | AssetState::Missing);
+    }
+    true
+}
+
+fn update_source(world: &mut World, entity: Entity) -> bool {
     enum Outcome {
         Clear,
         Wait,
@@ -93,31 +131,44 @@ fn update_source(world: &mut World, entity: Entity) {
         Apply(Plan),
     }
 
-    let outcome = {
+    let (outcome, data_pending) = {
         let Some(query) = world.query_one::<&Tilemap3D, Active, ()>(entity) else {
             clear_source(world, entity);
-            return;
+            return false;
         };
         let tilemap = query.get();
+        let server = world.get_resource::<AssetServer>();
+        let data_pending = tile_data_is_pending(world, entity, tilemap, server.as_deref());
         let handle = tilemap.tileset();
-        if handle.id() == acacia_core::AssetId::NIL
+        let outcome = if handle.id() == acacia_core::AssetId::NIL
             || matches!(handle.state(), AssetState::Failed | AssetState::Missing)
         {
             Outcome::Clear
         } else {
-            let server = world.get_resource::<AssetServer>();
             match loaded_tileset(server.as_deref(), handle) {
                 None => Outcome::Wait,
-                Some(tileset) => plan_update(world, entity, tilemap, tileset, server.as_deref())
-                    .map_or(Outcome::NoChange, Outcome::Apply),
+                Some(tileset) => match plan_update(world, entity, tilemap, tileset, server.as_deref()) {
+                    PlanOutcome::Wait => Outcome::Wait,
+                    PlanOutcome::NoChange => Outcome::NoChange,
+                    PlanOutcome::Apply(plan) => Outcome::Apply(plan),
+                },
             }
-        }
+        };
+        (outcome, data_pending)
     };
 
     match outcome {
-        Outcome::Clear => clear_source(world, entity),
-        Outcome::Wait | Outcome::NoChange => {}
-        Outcome::Apply(plan) => apply_plan(world, entity, plan),
+        Outcome::Clear => {
+            clear_source(world, entity);
+            data_pending
+        }
+        Outcome::Wait => true,
+        Outcome::NoChange => data_pending,
+        Outcome::Apply(plan) => {
+            let pending = data_pending || !plan.all_built;
+            apply_plan(world, entity, plan);
+            pending
+        }
     }
 }
 
@@ -127,7 +178,7 @@ fn plan_update(
     tilemap: &Tilemap3D,
     tileset: Arc<Tileset3D>,
     server: Option<&AssetServer>,
-) -> Option<Plan> {
+) -> PlanOutcome {
     let placement = NavigationPlacement3D {
         tileset,
         cell_size: tilemap.cell_size(),
@@ -195,7 +246,7 @@ fn plan_update(
             Err(_) => {
                 // Wait quietly for pending tile meshes without logging every tick.
                 if rebuild_all {
-                    return None;
+                    return PlanOutcome::Wait;
                 }
                 all_built = false;
             }
@@ -204,14 +255,14 @@ fn plan_update(
 
     if rebuilt.is_empty() && removed.is_empty() {
         if !all_built {
-            return None;
+            return PlanOutcome::Wait;
         }
         if has_source && !rebuild_all {
-            return None;
+            return PlanOutcome::NoChange;
         }
     }
 
-    Some(Plan {
+    PlanOutcome::Apply(Plan {
         placement,
         rebuild_all,
         all_built,

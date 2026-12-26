@@ -23,6 +23,9 @@ server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
 # override set through the script context. The `script` feature of `acacia`
 # turns it on.
 native-scripts = ["dep:acacia-script-host"]
+# Node mesh geometry as `NavMeshSource3D` triangle surfaces for active
+# `MeshFilter` entities under an active `NavMeshSurface3D`.
+navigation-3d = ["dep:acacia-navigation", "dep:acacia-navigation3d"]
 
 [dependencies]
 acacia-derive = { path = "../acacia-derive" }
@@ -36,6 +39,8 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-light3d = { path = "../acacia-light3d" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-render = { path = "../acacia-render", features = ["dimension-3d"] }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
@@ -63,6 +68,7 @@ acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-render3d = { path = ".", features = ["native-scripts"] }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 criterion.workspace = true
 pollster.workspace = true
 proptest.workspace = true

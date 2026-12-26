@@ -8,7 +8,10 @@ use acacia_navigation::settings::NavigationSettings;
 use glam::{Quat, Vec3};
 
 use super::{AutoBakeState3D, auto_bake_is_pending};
-use crate::{NavMeshAgent3D, NavMeshSource3D, NavigationPlugin3D, NavigationWorld3D, SourceSurface3D, engine};
+use crate::{
+    AreaModifierShape, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSource3D, NavigationPlugin3D,
+    NavigationWorld3D, ObstacleShape3D, SourceSurface3D, engine,
+};
 
 const DT: f32 = 1.0 / 60.0;
 
@@ -84,6 +87,12 @@ fn scene_builds(world: &World) -> u64 {
         .map_or(0, |state| state.scene_builds)
 }
 
+fn evaluated_entities(world: &World) -> u64 {
+    world
+        .get_resource::<AutoBakeState3D>()
+        .map_or(0, |state| state.evaluated_entities)
+}
+
 fn contains(app: &App, point: Vec3) -> bool {
     engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(0))
         .is_some_and(|query| query.find_nearest_poly(point, Vec3::new(0.25, 1.0, 0.25)).is_some())
@@ -126,10 +135,24 @@ fn auto_bake_runs_async_and_still_scenes_do_zero_scene_rebuilds_even_with_moving
             .path()
             .is_empty()
     );
+
+    // Once the agent has reached its destination and the scene is completely still,
+    // auto_bake_system_3d must evaluate 0 entities per tick.
+    app.world.despawn(agent);
+    settle_auto_bake(&mut app);
+    let before_still = evaluated_entities(&app.world);
+    for _ in 0..10 {
+        tick_once(&mut app);
+    }
+    assert_eq!(
+        evaluated_entities(&app.world),
+        before_still,
+        "still scene must evaluate 0 entities in auto_bake_system_3d"
+    );
 }
 
 #[test]
-fn moving_source_gets_a_mesh_while_moving_keeps_one_batch_in_flight_and_ends_at_last_input() {
+fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_other_changes_at_once() {
     fn assert_at_most_one_open_bake(app: &App) {
         let builds = scene_builds(&app.world);
         let loaded_gen = u64::from(generation(app));
@@ -139,50 +162,205 @@ fn moving_source_gets_a_mesh_while_moving_keeps_one_batch_in_flight_and_ends_at_
         );
     }
 
-    fn move_source_and_tick(app: &mut App, source: Entity, x: f32) {
-        {
-            let mut wt = app.world.get_component_mut::<WorldTransform3D>(source).unwrap();
-            *wt = Transform3D::identity()
-                .with_local_position(Vec3::new(x, 0.0, 0.0))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE)
-                .to_world();
-        }
-        tick_once(app);
-        assert_at_most_one_open_bake(app);
+    fn set_world_x(app: &mut App, entity: Entity, x: f32) {
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+        *wt = Transform3D::identity()
+            .with_local_position(Vec3::new(x, 0.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world();
     }
 
     let mut app = app();
-    let source = spawn_floor(&mut app, None);
+    let mover = spawn_floor(&mut app, None);
     tick_once(&mut app);
     assert!(auto_bake_is_pending(&app.world));
     assert_at_most_one_open_bake(&app);
-
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut step = 0u32;
-    let mut last_x;
-    loop {
-        step += 1;
-        last_x = step as f32 * 2.0;
-        move_source_and_tick(&mut app, source, last_x);
-        if generation(&app) >= 1 {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "a source moving every tick must receive a loaded navmesh while it still moves"
-        );
-        std::thread::sleep(Duration::from_millis(2));
-    }
-
-    for _ in 0..6 {
-        step += 1;
-        last_x = step as f32 * 2.0;
-        move_source_and_tick(&mut app, source, last_x);
-    }
-
     settle_auto_bake(&mut app);
-    assert_at_most_one_open_bake(&app);
+    assert_eq!(generation(&app), 1);
+    assert_eq!(scene_builds(&app.world), 1);
+
+    // 1. Move continuously for 300 fixed ticks: zero new bakes while moving.
+    let mut last_x = 0.0;
+    for step in 1..=300 {
+        last_x = step as f32 * 0.5;
+        set_world_x(&mut app, mover, last_x);
+        tick_once(&mut app);
+        assert_at_most_one_open_bake(&app);
+        assert_eq!(
+            scene_builds(&app.world),
+            1,
+            "moving source must not start a bake during 300 ticks of continuous movement (tick {step})"
+        );
+    }
+
+    // 2. Stop moving: 29 still ticks still do not start a bake; tick 30 starts exactly one.
+    for quiet in 1..30 {
+        tick_once(&mut app);
+        assert_eq!(
+            scene_builds(&app.world),
+            1,
+            "stopped source must wait 30 fixed ticks before baking (quiet tick {quiet})"
+        );
+    }
+    tick_once(&mut app);
+    assert_eq!(
+        scene_builds(&app.world),
+        2,
+        "stopped source must start exactly one bake on the 30th quiet fixed tick"
+    );
+    settle_auto_bake(&mut app);
+    assert_eq!(generation(&app), 2);
+    assert_eq!(scene_builds(&app.world), 2);
     assert!(!contains(&app, Vec3::new(5.0, 0.0, 5.0)));
     assert!(contains(&app, Vec3::new(last_x + 5.0, 0.0, 5.0)));
+
+    // 3. Move continuously across another 300 ticks, and add a second floor on tick 150:
+    //    the second floor bakes AT ONCE without waiting for the moving source to rest.
+    for step in 1..=300 {
+        last_x = 200.0 + step as f32 * 0.5;
+        set_world_x(&mut app, mover, last_x);
+        if step == 150 {
+            let second = app.world.spawn();
+            app.world.add_component(second, floor_source(None));
+            app.world.add_component(
+                second,
+                Transform3D::identity()
+                    .with_local_position(Vec3::new(0.0, 0.0, 40.0))
+                    .to_world(),
+            );
+        }
+        if step > 150 && generation(&app) < 3 {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        tick_once(&mut app);
+        assert_at_most_one_open_bake(&app);
+        if step < 150 {
+            assert_eq!(scene_builds(&app.world), 2);
+        } else if step == 150 {
+            assert_eq!(
+                scene_builds(&app.world),
+                3,
+                "adding another source while one moves must start a bake at once"
+            );
+        } else {
+            assert_eq!(
+                scene_builds(&app.world),
+                3,
+                "continuing movement after immediate bake must cause no extra bakes (step {step})"
+            );
+        }
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while generation(&app) < 3 {
+        assert!(Instant::now() < deadline, "immediate bake of second source timed out");
+        last_x += 0.5;
+        set_world_x(&mut app, mover, last_x);
+        std::thread::sleep(Duration::from_millis(2));
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), 3);
+    }
+    assert!(contains(&app, Vec3::new(5.0, 0.0, 45.0)));
+    for _ in 1..30 {
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), 3);
+    }
+    tick_once(&mut app);
+    assert_eq!(scene_builds(&app.world), 4);
+    settle_auto_bake(&mut app);
+    assert!(contains(&app, Vec3::new(5.0, 0.0, 45.0)));
+    assert!(contains(&app, Vec3::new(last_x + 5.0, 0.0, 5.0)));
+
+    // 4. Static obstacle (carve = false) and area modifier follow the same 30-tick rest rule.
+    let obstacle = app.world.spawn();
+    app.world.add_component(
+        obstacle,
+        NavMeshObstacle3D::default()
+            .with_shape(ObstacleShape3D::Box {
+                half_extents: Vec3::splat(1.0),
+            })
+            .with_carve(false),
+    );
+    app.world.add_component(obstacle, WorldTransform3D::default());
+    let modifier = app.world.spawn();
+    app.world.add_component(
+        modifier,
+        NavMeshAreaModifier {
+            area: 4,
+            shape: AreaModifierShape::Box {
+                half_extents: Vec3::splat(2.0),
+            },
+        },
+    );
+    app.world.add_component(modifier, WorldTransform3D::default());
+    settle_auto_bake(&mut app);
+    let base_builds = scene_builds(&app.world);
+
+    for step in 1..=60 {
+        set_world_x(&mut app, obstacle, step as f32);
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), base_builds);
+    }
+    for _ in 1..30 {
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), base_builds);
+    }
+    tick_once(&mut app);
+    assert_eq!(scene_builds(&app.world), base_builds + 1);
+    settle_auto_bake(&mut app);
+
+    for step in 1..=60 {
+        set_world_x(&mut app, modifier, step as f32);
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), base_builds + 1);
+    }
+    for _ in 1..30 {
+        tick_once(&mut app);
+        assert_eq!(scene_builds(&app.world), base_builds + 1);
+    }
+    tick_once(&mut app);
+    assert_eq!(scene_builds(&app.world), base_builds + 2);
+    settle_auto_bake(&mut app);
+}
+
+#[test]
+fn unrelated_moving_entities_evaluate_zero_navigation_entities() {
+    let mut app = app();
+    spawn_floor(&mut app, None);
+    settle_auto_bake(&mut app);
+
+    let others: Vec<Entity> = (0..64)
+        .map(|i| {
+            let entity = app.world.spawn();
+            app.world.add_component(
+                entity,
+                Transform3D::identity()
+                    .with_local_position(Vec3::new(i as f32, 20.0, 0.0))
+                    .to_world(),
+            );
+            entity
+        })
+        .collect();
+
+    let eval_count = |world: &World| {
+        world
+            .get_resource::<AutoBakeState3D>()
+            .map_or(0, |state| state.evaluated_entities)
+    };
+    assert_eq!(eval_count(&app.world), 0);
+
+    for step in 1..=20 {
+        for (i, &entity) in others.iter().enumerate() {
+            let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+            *wt = Transform3D::identity()
+                .with_local_position(Vec3::new(i as f32, 20.0, step as f32))
+                .to_world();
+        }
+        tick_once(&mut app);
+        assert_eq!(
+            eval_count(&app.world),
+            0,
+            "moving entities without any navigation component must evaluate 0 entities (step {step})"
+        );
+    }
 }

@@ -15,6 +15,17 @@ use crate::obstacle::ObstacleShape3D;
 
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
+///
+/// Node mesh geometry is collected from `MeshFilter` when the 3D render domain
+/// (`acacia-rendering3d`) is present, alongside `Tilemap3D` navigation sources.
+/// A dedicated server build without the 3D render domain has no `MeshFilter`
+/// and therefore collects no geometry from node meshes.
+///
+/// Transform motion on a navigation source does not dirty automatic baking
+/// while the object moves; it triggers a rebake once its transform has not been
+/// written for 30 fixed ticks. Objects that never rest stay in the navmesh
+/// where the last bake saw them and belong outside the surface or on a
+/// [`NavMeshObstacle3D`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[serde(default)]
 #[component(enableable)]

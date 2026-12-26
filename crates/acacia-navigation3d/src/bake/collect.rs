@@ -162,12 +162,3 @@ pub(crate) fn owning_surface(world: &World, mut entity: Entity) -> Option<(Entit
         entity = world.get_component::<Parent>(entity)?.0;
     }
 }
-
-pub(crate) fn owning_surface_entity(world: &World, mut entity: Entity) -> Option<Entity> {
-    loop {
-        if world.query_one::<&NavMeshSurface3D, Active, ()>(entity).is_some() {
-            return Some(entity);
-        }
-        entity = world.get_component::<Parent>(entity)?.0;
-    }
-}
