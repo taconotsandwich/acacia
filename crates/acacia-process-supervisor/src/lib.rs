@@ -480,3 +480,20 @@ fn resume_prepared(child: &Child) -> std::io::Result<()> {
         Ok(())
     }
 }
+
+impl ProcessContainment {
+    pub(crate) fn describe_remaining(&self) -> String {
+        #[cfg(unix)]
+        {
+            self.process_group.describe_remaining()
+        }
+        #[cfg(windows)]
+        {
+            self.job.describe_remaining()
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            "unsupported".to_owned()
+        }
+    }
+}

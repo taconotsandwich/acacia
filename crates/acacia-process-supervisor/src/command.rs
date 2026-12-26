@@ -175,12 +175,14 @@ pub fn run_captured(
                     }
                 };
                 if let Some(result) = descendants {
+                    let remaining = containment.describe_remaining();
                     let terminate = containment.terminate();
                     let empty = bounded_containment_empty(&containment);
                     let finished = capture.finish(description);
                     let detail = format!(
                         "{description}: root exited while descendant processes remained; \
-                        inspect={result:?}; forced containment termination={terminate:?}; containment-empty={empty}"
+                        inspect={result:?}; remaining=[{remaining}]; \
+                        forced containment termination={terminate:?}; containment-empty={empty}"
                     );
                     return Err(failure(
                         ProcessRunErrorKind::Descendants,

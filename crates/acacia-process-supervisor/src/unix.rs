@@ -134,10 +134,14 @@ impl ProcessGroup {
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
         match test_kill_process_group(self.id) {
-            Ok(()) | Err(Errno::PERM) => Ok(false),
+            Ok(()) | Err(Errno::PERM) => Ok(group_holds_only_non_leader_zombies(self.id)),
             Err(Errno::SRCH) => Ok(true),
             Err(error) => Err(error.into()),
         }
+    }
+
+    pub(super) fn describe_remaining(&self) -> String {
+        describe_process_group(self.id)
     }
 }
 
@@ -151,6 +155,277 @@ fn signal_group(process_group: Pid, signal: Signal) -> std::io::Result<()> {
         Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
         Err(error) => Err(error.into()),
     }
+}
+
+#[cfg(target_os = "linux")]
+fn group_holds_only_non_leader_zombies(group: Pid) -> bool {
+    let target_pgrp = group.as_raw_nonzero().get();
+    two_pass_procfs_group_is_empty(
+        procfs_non_leader_zombies(Path::new("/proc"), target_pgrp),
+        || procfs_non_leader_zombies(Path::new("/proc"), target_pgrp),
+        || matches!(test_kill_process_group(group), Err(Errno::SRCH)),
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
+fn group_holds_only_non_leader_zombies(group: Pid) -> bool {
+    let output = match Command::new("/bin/ps")
+        .args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="])
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        _ => return false,
+    };
+    match ps_group_non_leader_zombies(&String::from_utf8_lossy(&output.stdout), group.as_raw_nonzero().get()) {
+        Some(true) => true,
+        Some(false) => matches!(test_kill_process_group(group), Err(Errno::SRCH)),
+        None => false,
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn two_pass_procfs_group_is_empty(
+    first: Option<std::collections::BTreeSet<RawPid>>,
+    second: impl FnOnce() -> Option<std::collections::BTreeSet<RawPid>>,
+    group_gone: impl FnOnce() -> bool,
+) -> bool {
+    let Some(first) = first else {
+        return false;
+    };
+    if first.is_empty() {
+        return group_gone();
+    }
+    let Some(second) = second() else {
+        return false;
+    };
+    if second.is_empty() {
+        group_gone()
+    } else {
+        second.is_subset(&first)
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn procfs_non_leader_zombies(proc_root: &Path, target_pgrp: RawPid) -> Option<std::collections::BTreeSet<RawPid>> {
+    let entries = fs::read_dir(proc_root).ok()?;
+    let mut zombies = std::collections::BTreeSet::new();
+    for entry in entries {
+        let entry = entry.ok()?;
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<RawPid>().ok()) else {
+            continue;
+        };
+        let raw_stat = match fs::read_to_string(entry.path().join("stat")) {
+            Ok(raw_stat) => raw_stat,
+            Err(error)
+                if error.kind() == io::ErrorKind::NotFound
+                    || error.raw_os_error() == Some(Errno::SRCH.raw_os_error()) =>
+            {
+                continue;
+            }
+            Err(_) => return None,
+        };
+        let stat = parse_proc_stat(&raw_stat)?;
+        if stat.pgrp != target_pgrp {
+            continue;
+        }
+        if pid == target_pgrp || !matches!(stat.state, "Z" | "X" | "x") || stat.num_threads > 1 {
+            return None;
+        }
+        zombies.insert(pid);
+    }
+    Some(zombies)
+}
+
+#[cfg(any(test, not(target_os = "linux")))]
+fn ps_group_non_leader_zombies(ps_output: &str, target_pgrp: RawPid) -> Option<bool> {
+    let mut saw_zombie = false;
+    for line in ps_output.lines() {
+        let Some((pid_str, rest)) = split_token(line) else {
+            continue;
+        };
+        let Some((_, rest)) = split_token(rest) else {
+            continue;
+        };
+        let Some((pgid_str, rest)) = split_token(rest) else {
+            continue;
+        };
+        let Some((state, _)) = split_token(rest) else {
+            continue;
+        };
+        let (Ok(pid), Ok(pgid)) = (pid_str.parse::<RawPid>(), pgid_str.parse::<RawPid>()) else {
+            continue;
+        };
+        if pgid != target_pgrp {
+            continue;
+        }
+        if pid == target_pgrp || !state.starts_with('Z') {
+            return None;
+        }
+        saw_zombie = true;
+    }
+    Some(saw_zombie)
+}
+
+#[cfg(target_os = "linux")]
+fn describe_process_group(group: Pid) -> String {
+    describe_procfs_group(Path::new("/proc"), group.as_raw_nonzero().get())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn describe_process_group(group: Pid) -> String {
+    let output = match Command::new("/bin/ps")
+        .args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="])
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => return format!("run /bin/ps: {error}"),
+    };
+    if !output.status.success() {
+        return format!(
+            "/bin/ps exited with {}: {}",
+            output.status,
+            display_output(&output.stderr)
+        );
+    }
+    parse_ps_group(&String::from_utf8_lossy(&output.stdout), group.as_raw_nonzero().get())
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn describe_procfs_group(proc_root: &Path, target_pgrp: RawPid) -> String {
+    let entries = match fs::read_dir(proc_root) {
+        Ok(entries) => entries,
+        Err(error) => return format!("read {}: {error}", proc_root.display()),
+    };
+    let mut members = std::collections::BTreeMap::new();
+    for entry in entries.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<RawPid>().ok()) else {
+            continue;
+        };
+        let proc_dir = entry.path();
+        let Ok(raw_stat) = fs::read_to_string(proc_dir.join("stat")) else {
+            continue;
+        };
+        let Some(stat) = parse_proc_stat(&raw_stat) else {
+            continue;
+        };
+        if stat.pgrp != target_pgrp {
+            continue;
+        }
+        let cmdline = fs::read(proc_dir.join("cmdline")).unwrap_or_default();
+        let rendered_cmd = format_cmdline(&cmdline);
+        members.insert(
+            pid,
+            format!(
+                "pid={pid} ppid={} state={} comm={} cmd={rendered_cmd}",
+                stat.ppid, stat.state, stat.comm
+            ),
+        );
+    }
+    if members.is_empty() {
+        "none".to_owned()
+    } else {
+        members.into_values().collect::<Vec<_>>().join(", ")
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+#[derive(Debug, Eq, PartialEq)]
+struct ProcStat<'a> {
+    comm: &'a str,
+    state: &'a str,
+    ppid: RawPid,
+    pgrp: RawPid,
+    num_threads: u64,
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn parse_proc_stat(stat: &str) -> Option<ProcStat<'_>> {
+    let (_, after_open) = stat.split_once('(')?;
+    let (comm, rest) = after_open.rsplit_once(')')?;
+    let mut fields = rest.split_ascii_whitespace();
+    let state = fields.next()?;
+    let ppid = fields.next()?.parse().ok()?;
+    let pgrp = fields.next()?.parse().ok()?;
+    let num_threads = fields.nth(14)?.parse().ok()?;
+    Some(ProcStat {
+        comm,
+        state,
+        ppid,
+        pgrp,
+        num_threads,
+    })
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn format_cmdline(cmdline: &[u8]) -> String {
+    let trimmed = cmdline.strip_suffix(&[0]).unwrap_or(cmdline);
+    if trimmed.is_empty() {
+        return "<empty>".to_owned();
+    }
+    trimmed
+        .split(|byte| *byte == 0)
+        .map(|arg| format_arg(&String::from_utf8_lossy(arg)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn format_arg(arg: &str) -> String {
+    if arg.is_empty() || arg.chars().any(|ch| ch.is_whitespace() || ch == '"' || ch == '\\') {
+        format!("{arg:?}")
+    } else {
+        arg.to_owned()
+    }
+}
+
+#[cfg(any(test, not(target_os = "linux")))]
+fn parse_ps_group(ps_output: &str, target_pgrp: RawPid) -> String {
+    let mut members = std::collections::BTreeMap::new();
+    for line in ps_output.lines() {
+        let Some((pid_str, rest)) = split_token(line) else {
+            continue;
+        };
+        let Some((ppid_str, rest)) = split_token(rest) else {
+            continue;
+        };
+        let Some((pgid_str, rest)) = split_token(rest) else {
+            continue;
+        };
+        let Some((state, command)) = split_token(rest) else {
+            continue;
+        };
+        let (Ok(pid), Ok(ppid), Ok(pgid)) = (
+            pid_str.parse::<RawPid>(),
+            ppid_str.parse::<RawPid>(),
+            pgid_str.parse::<RawPid>(),
+        ) else {
+            continue;
+        };
+        if pgid != target_pgrp {
+            continue;
+        }
+        let cmd = command.trim();
+        let rendered = if cmd.is_empty() { "<empty>" } else { cmd };
+        members.insert(pid, format!("pid={pid} ppid={ppid} state={state} cmd={rendered}"));
+    }
+    if members.is_empty() {
+        "none".to_owned()
+    } else {
+        members.into_values().collect::<Vec<_>>().join(", ")
+    }
+}
+
+#[cfg(any(test, not(target_os = "linux")))]
+fn split_token(input: &str) -> Option<(&str, &str)> {
+    let trimmed = input.trim_start();
+    let mut parts = trimmed.splitn(2, char::is_whitespace);
+    let token = parts.next()?;
+    if token.is_empty() {
+        return None;
+    }
+    Some((token, parts.next().unwrap_or("")))
 }
 
 #[cfg(test)]

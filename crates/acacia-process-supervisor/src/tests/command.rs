@@ -54,6 +54,47 @@ fn bounded_subprocess_contains_a_descendant_that_retains_output_handles() {
 }
 
 #[test]
+fn leftover_descendant_error_names_remaining_command_line() {
+    let directory = tempfile::tempdir().unwrap();
+    let child_name = if cfg!(windows) {
+        "acacia-leftover-child.exe"
+    } else {
+        "acacia-leftover-child"
+    };
+    let named_exe = directory.path().join(child_name);
+    let current_exe = env::current_exe().expect("current test executable");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&current_exe, &named_exe).expect("link named child executable");
+    #[cfg(not(unix))]
+    std::fs::hard_link(&current_exe, &named_exe)
+        .or_else(|_| std::fs::copy(&current_exe, &named_exe).map(|_| ()))
+        .expect("stage named child executable");
+
+    let ready = directory.path().join("named-descendant-ready");
+    let mut command = child_command("spawn-named-descendant");
+    command
+        .env("ACACIA_NAMED_DESCENDANT_EXE", &named_exe)
+        .env("ACACIA_CONTAINED_CHILD_READY", &ready);
+
+    let started = Instant::now();
+    let failure = run_captured(
+        &mut command,
+        "short-lived root",
+        Some(started + Duration::from_secs(5)),
+        &|| false,
+    )
+    .expect_err("a surviving named descendant must fail bounded completion");
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(failure.kind, ProcessRunErrorKind::Descendants);
+    assert!(failure.cleanup_complete, "{failure}");
+    let rendered = failure.to_string();
+    assert!(
+        rendered.contains(child_name) && rendered.contains("--test-threads=1"),
+        "expected leftover descendant command line in error, got: {rendered}"
+    );
+}
+
+#[test]
 fn cancellation_interrupts_a_hung_command_and_its_descendant() {
     let directory = tempfile::tempdir().unwrap();
     let ready = directory.path().join("descendant-ready");
@@ -218,6 +259,30 @@ fn contained_subprocess_child() {
         )
         .unwrap();
         thread::sleep(Duration::from_secs(30));
+    }
+    if mode == "spawn-named-descendant" {
+        let named_exe = env::var_os("ACACIA_NAMED_DESCENDANT_EXE").expect("named descendant executable");
+        let ready = std::path::PathBuf::from(env::var_os("ACACIA_CONTAINED_CHILD_READY").expect("ready path"));
+        Command::new(named_exe)
+            .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
+            .env(CHILD_MODE, "named-descendant-leaf")
+            .env("ACACIA_CONTAINED_CHILD_READY", &ready)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn named descendant");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !ready.exists() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(ready.exists(), "named descendant did not start before deadline");
+        return;
+    }
+    if mode == "named-descendant-leaf" {
+        std::fs::write(env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(), b"ready").unwrap();
+        thread::sleep(Duration::from_secs(30));
+        return;
     }
     if mode == "spawn-descendant" || mode == "spawn-hung-descendant" {
         Command::new(env::current_exe().expect("current test executable"))
