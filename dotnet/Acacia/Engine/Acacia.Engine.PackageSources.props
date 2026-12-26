@@ -1739,9 +1739,16 @@
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />
     <Compile Include="Rendering2D/PixelUpscaleFilter.cs" />
+    <Compile Include="Rendering2D/SortingGroup.cs" />
+    <Compile Include="Enablement/SortingGroup.g.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />
     <Compile Include="Rendering2D/SpriteDrawMode.cs" />
     <Compile Include="Rendering2D/SpriteFilterMode.cs" />
+    <Compile Include="Rendering2D/SpriteMask.cs" />
+    <Compile Include="Rendering2D/SpriteMaskError.cs" />
+    <Compile Include="Rendering2D/SpriteMaskException.cs" />
+    <Compile Include="Rendering2D/SpriteMaskInteraction.cs" />
+    <Compile Include="Enablement/SpriteMask.g.cs" />
     <Compile Include="Rendering2D/TextureAtlasAsset.cs" />
     <Compile Include="Rendering2D/AcaciaRenderer2DAsset.cs" />
     <Compile Include="Rendering2D/AcaciaSpritesFeatureAsset.cs" />

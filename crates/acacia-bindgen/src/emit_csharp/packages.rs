@@ -92,7 +92,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "Decal"
         | "SkinnedMeshRenderer"
         | "BillboardRenderer" => Some("acacia-rendering3d"),
-        "SpriteRenderer" | "Camera2D" | "ParallaxLayer" => Some("acacia-rendering2d"),
+        "SpriteRenderer" | "Camera2D" | "ParallaxLayer" | "SortingGroup" | "SpriteMask" => Some("acacia-rendering2d"),
         "SpriteAnimator" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "Tilemap3D" => Some("acacia-tilemap3d"),

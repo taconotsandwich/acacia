@@ -1,0 +1,35 @@
+[[functions]]
+name = "acacia_sorting_group_get_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Read the SortingGroup sort layer index."
+
+[[functions]]
+name = "acacia_sorting_group_set_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Set the SortingGroup sort layer index."
+
+[[functions]]
+name = "acacia_sorting_group_get_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i16" },
+]
+doc = "Read the SortingGroup sort order within its sort layer."
+
+[[functions]]
+name = "acacia_sorting_group_set_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i16" },
+]
+doc = "Set the SortingGroup sort order within its sort layer."

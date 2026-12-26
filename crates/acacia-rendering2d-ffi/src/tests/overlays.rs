@@ -87,3 +87,45 @@ fn sprite_field_writes_merge_and_lifecycle_replaces_pending_fields() {
     end_script_overlay();
     assert!(overlay_get_sprite_renderer(entity).is_none());
 }
+
+#[test]
+fn sorting_group_and_sprite_mask_overlays_round_trip() {
+    use acacia_app::{SortLayer, SortOrder};
+    use acacia_render2d::{SortingGroup, SpriteMaskInteraction};
+
+    let entity = Entity::new(99, 1);
+    let sprite = acacia_core::AssetId::new();
+    begin_script_overlay();
+
+    overlay_record_sprite_renderer_mask_interaction(entity, SpriteMaskInteraction::VisibleInsideMask);
+    assert_eq!(
+        overlay_get_sprite_renderer(entity).unwrap().mask_interaction,
+        Some(SpriteMaskInteraction::VisibleInsideMask)
+    );
+
+    let group = SortingGroup::new()
+        .with_sort_layer(SortLayer::new(3))
+        .with_sort_order(SortOrder::new(-9));
+    overlay_record_sorting_group(entity, group);
+    assert_eq!(overlay_get_sorting_group(entity).unwrap().group, group);
+
+    overlay_record_sprite_mask_sprite(entity, sprite);
+    overlay_record_sprite_mask_alpha_cutoff(entity, 0.25);
+    overlay_record_sprite_mask_is_custom_range_active(entity, true);
+    overlay_record_sprite_mask_front_sort_layer(entity, SortLayer::new(4));
+    overlay_record_sprite_mask_front_sort_order(entity, SortOrder::new(10));
+    overlay_record_sprite_mask_back_sort_layer(entity, SortLayer::new(1));
+    overlay_record_sprite_mask_back_sort_order(entity, SortOrder::new(-5));
+    let pending = overlay_get_sprite_mask(entity).unwrap();
+    assert_eq!(pending.sprite, Some(sprite));
+    assert_eq!(pending.alpha_cutoff, Some(0.25));
+    assert_eq!(pending.is_custom_range_active, Some(true));
+    assert_eq!(pending.front_sort_layer, Some(SortLayer::new(4)));
+    assert_eq!(pending.front_sort_order, Some(SortOrder::new(10)));
+    assert_eq!(pending.back_sort_layer, Some(SortLayer::new(1)));
+    assert_eq!(pending.back_sort_order, Some(SortOrder::new(-5)));
+
+    end_script_overlay();
+    assert!(overlay_get_sorting_group(entity).is_none());
+    assert!(overlay_get_sprite_mask(entity).is_none());
+}

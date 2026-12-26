@@ -406,3 +406,15 @@ id = 87
 name = "ParallaxLayer"
 enableable = true
 csharp_type = "global::Acacia.Engine.Rendering2D.ParallaxLayer"
+
+[[managed_components]]
+id = 88
+name = "SortingGroup"
+enableable = true
+csharp_type = "global::Acacia.Engine.Rendering2D.SortingGroup"
+
+[[managed_components]]
+id = 89
+name = "SpriteMask"
+enableable = true
+csharp_type = "global::Acacia.Engine.Rendering2D.SpriteMask"

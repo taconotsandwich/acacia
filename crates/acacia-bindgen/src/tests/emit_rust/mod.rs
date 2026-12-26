@@ -682,6 +682,14 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
         Some("acacia-rendering2d")
     );
     assert_eq!(
+        inferred_ffi_package("acacia_sorting_group_get_sort_layer"),
+        Some("acacia-rendering2d")
+    );
+    assert_eq!(
+        inferred_ffi_package("acacia_sprite_mask_get_sprite"),
+        Some("acacia-rendering2d")
+    );
+    assert_eq!(
         inferred_ffi_package("acacia_texture_atlas_create"),
         Some("acacia-rendering2d")
     );

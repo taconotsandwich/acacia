@@ -1,6 +1,7 @@
 use crate::overlays::{
     overlay_record_sprite_renderer_draw_mode, overlay_record_sprite_renderer_filter_mode,
-    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y, overlay_record_sprite_renderer_size,
+    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
+    overlay_record_sprite_renderer_mask_interaction, overlay_record_sprite_renderer_size,
     overlay_record_sprite_renderer_sort_layer, overlay_record_sprite_renderer_sort_order,
     overlay_record_sprite_renderer_visible,
 };
@@ -252,4 +253,35 @@ pub extern "C" fn acacia_sprite_renderer_set_filter_mode(entity: FfiEntity, mode
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_get_filter_mode(entity: FfiEntity, out_mode: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| write_property(entity, out_mode, "out_mode", |renderer| renderer.filter_mode() as u8))
+}
+
+/// Set the sprite mask interaction (`0 = None`, `1 = VisibleInsideMask`, `2 = VisibleOutsideMask`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_mask_interaction(entity: FfiEntity, interaction: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let Some(interaction) = engine::sprite_mask_interaction_from_u8(interaction) else {
+            set_last_error("mask_interaction must be 0 (None), 1 (VisibleInsideMask), or 2 (VisibleOutsideMask)");
+            return StatusCode::InvalidArgument;
+        };
+        update_sprite_renderer(
+            entity,
+            |e| overlay_record_sprite_renderer_mask_interaction(e, interaction),
+            move |renderer| renderer.set_mask_interaction(interaction),
+        )
+    })
+}
+
+/// Read the sprite mask interaction, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_mask_interaction(
+    entity: FfiEntity,
+    out_interaction: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_property(entity, out_interaction, "out_interaction", |renderer| {
+            engine::sprite_mask_interaction_to_u8(renderer.mask_interaction())
+        })
+    })
 }

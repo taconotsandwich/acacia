@@ -26,7 +26,7 @@ use acacia_scripting_core::{FfiBool, StatusCode};
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 
 /// The sprite id a script passed as `asset_id_ptr`: present and not nil.
-pub(super) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
+pub(crate) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
     let bytes = required(asset_id_ptr).map_err(|err| report("asset_id_ptr", err))?;
     let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
     if id.value().is_nil() {
@@ -36,7 +36,7 @@ pub(super) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
     Ok(id)
 }
 
-pub(super) fn bool_from_ffi(value: FfiBool, name: &str) -> Result<bool, StatusCode> {
+pub(crate) fn bool_from_ffi(value: FfiBool, name: &str) -> Result<bool, StatusCode> {
     match value.0 {
         0 => Ok(false),
         1 => Ok(true),
@@ -47,7 +47,7 @@ pub(super) fn bool_from_ffi(value: FfiBool, name: &str) -> Result<bool, StatusCo
     }
 }
 
-fn sprite_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<Sprite> {
+pub(crate) fn sprite_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<Sprite> {
     match world.get_resource::<AssetServer>() {
         Some(server) => server.load::<Sprite>(id),
         None => acacia_loader::Handle::<Sprite>::new(id),
@@ -80,10 +80,11 @@ pub use color::{
 };
 pub use properties::{
     acacia_sprite_renderer_get_draw_mode, acacia_sprite_renderer_get_filter_mode, acacia_sprite_renderer_get_flip_x,
-    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_size, acacia_sprite_renderer_get_sort_layer,
-    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_visible, acacia_sprite_renderer_last_error,
-    acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_filter_mode, acacia_sprite_renderer_set_flip_x,
-    acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer,
-    acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_mask_interaction, acacia_sprite_renderer_get_size,
+    acacia_sprite_renderer_get_sort_layer, acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_visible,
+    acacia_sprite_renderer_last_error, acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_filter_mode,
+    acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_mask_interaction,
+    acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order,
+    acacia_sprite_renderer_set_visible,
 };
 pub use sprite::{acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_sprite};

@@ -1,8 +1,9 @@
 # acacia-rendering2d-ffi
 
 The C ABI that C# scripts use for the 2D renderer: `extern "C"` exports
-for `Camera2D`, `SpriteRenderer`, `ParallaxLayer`, and loaded `Sprite` and
-`TextureAtlas` assets from `acacia-render2d`.
+for `Camera2D`, `SpriteRenderer`, `ParallaxLayer`, `SortingGroup`,
+`SpriteMask`, and loaded `Sprite` and `TextureAtlas` assets from
+`acacia-render2d`.
 
 Package: `acacia-rendering2d`. Zone: runtime.
 
@@ -12,19 +13,23 @@ Package: `acacia-rendering2d`. Zone: runtime.
   and screen-to-world, world-to-screen and fit-zoom conversions.
 - Exports `SpriteRenderer` add and remove, getters and setters for its
   sprite, colour, fill, flips, visibility, sort layer, sort order, draw
-  mode, target size and filter mode override, and thread-local
-  `SpriteRendererError` ordinal reporting.
+  mode, target size, filter mode override, and mask interaction, plus
+  thread-local `SpriteRendererError` ordinal reporting.
 - Exports `ParallaxLayer` add, remove, scalar `FfiParallaxLayer` reads and
   writes, clock domain reads and writes, and thread-local
   `ParallaxLayerError` ordinal reporting.
+- Exports `SortingGroup` sort layer/order reads and writes, and
+  `SpriteMask` sprite handle, alpha cutoff, custom range flag, front/back
+  sort bounds, and thread-local `SpriteMaskError` ordinal reporting.
 - Exports atlas queries (sprite count, names, ids, image) and a loaded
   sprite's atlas id and pixels per unit.
-- Registers the deferred camera write and the component probe. A
-  replaced 2D renderer's sort settings apply through the Camera2D
-  settings hook `acacia-render2d` registers, not here.
+- Registers the deferred camera write and the component probe (kinds
+  32, 34, 87, 88, 89). A replaced 2D renderer's sort settings apply
+  through the Camera2D settings hook `acacia-render2d` registers.
 - Owns the descriptors `api/camera2d.toml`, `api/sprite_renderer.toml`,
-  and `api/parallax_layer.toml`; the atlas and sprite exports are
-  described in the core catalog, `crates/acacia-bindgen/api`.
+  `api/parallax_layer.toml`, `api/sorting_group.toml`, and
+  `api/sprite_mask.toml`; the atlas and sprite exports are described in
+  `crates/acacia-bindgen/api`.
 
 ## Layout
 
@@ -32,40 +37,42 @@ Package: `acacia-rendering2d`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table |
 | `camera2d` | Camera exports and the deferred write; record conversion and validation (`src/camera2d/layout.rs`); conversions (`src/camera2d/projection.rs`) |
-| `sprite_renderer` | Renderer exports: lifecycle, sprite, colour, properties and shared state reads |
+| `sprite_renderer` | Renderer exports: lifecycle, sprite, colour, properties (including mask interaction) and shared state reads |
 | `parallax_layer` | Parallax layer lifecycle, checked scalar/clock reads and writes, and thread-local error ordinal |
+| `sorting_group` | SortingGroup sort layer and sort order reads and writes |
+| `sprite_mask` | SpriteMask sprite handle, checked alpha cutoff, custom range bounds, and thread-local error ordinal |
 | `sprite`, `types` | Atlas and sprite asset exports; `FfiCamera2D`, `FfiParallaxLayer` |
-| `overlays` | Pending camera, renderer, and parallax values for read-your-writes |
-| `component_probe`, `registration` | Probe; `register` |
+| `overlays` | Pending camera, renderer, parallax, sorting group, and sprite mask values for read-your-writes |
+| `component_probe`, `registration` | Probe (kinds 32, 34, 87, 88, 89); `register` |
 
 ## Key types
 
 - `FfiCamera2D` and `FfiParallaxLayer`: POD records crossing the C ABI
-  for `Camera2D` (zoom, background colour, viewport, target texture,
-  zone anchor/layers, culling mask, priority, clear mode, renderer id,
-  scaling/framing/pixel-snap modes, reference resolution, upscale filter
-  and smooth camera) and `ParallaxLayer` (`scroll_factor`, `repeat_size`,
-  `autoscroll`).
-- `PendingCamera2D`, `PendingSpriteRenderer`, and `PendingParallaxLayer`:
-  what a deferred callback has written and the flush has still to apply.
+  for `Camera2D` and `ParallaxLayer`.
+- `PendingCamera2D`, `PendingSpriteRenderer`, `PendingParallaxLayer`,
+  `PendingSortingGroup`, and `PendingSpriteMask`: what a deferred
+  callback has written and the flush has still to apply.
 
 ## Invariants and decisions
 
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
    a viewport inside the normalized target, known clear, scaling,
    framing, pixel snap and upscale filter modes, positive reference
-   resolution, a non-nil sprite id, flags of 0 or 1, known sprite draw
-   and filter modes, finite non-negative sprite size, finite parallax
-   scroll/autoscroll vectors, finite non-negative parallax repeat size,
-   and valid clock names; the sort layer and order cross as their own
-   `u8` and `i16`. A rejected write enqueues nothing.
+   resolution, a non-nil sprite id, flags of 0 or 1, known sprite draw,
+   filter and mask interaction modes, finite non-negative sprite size,
+   finite mask alpha cutoff in `0..=1`, finite parallax scroll/autoscroll,
+   finite non-negative parallax repeat size, and valid clock names; sort
+   layers and orders cross as `u8` and `i16`. A rejected write enqueues
+   nothing.
 2. In a deferred callback every write records an overlay and buffers a
    command, so the script reads its own writes, conversions included,
    before the flush applies them.
-3. Setting a camera requires an existing `Camera2D`; adding a renderer
-   or parallax layer to an entity that has one returns `AlreadyExists`.
-4. A sprite setter loads through the world's `AssetServer`, so the
-   asset server tracks the handle.
+3. Setting a camera, sorting group, or sprite mask requires an existing
+   component; adding a renderer or parallax layer to an entity that has
+   one returns `AlreadyExists`.
+4. Sprite setters on `SpriteRenderer` and `SpriteMask` load non-nil ids
+   through the world's `AssetServer`, so the asset server tracks the
+   handle; a nil id on `SpriteMask` clears its handle.
 
 ## Dependencies
 
@@ -77,6 +84,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: camera records and exports, parallax layer exports,
+  sorting group exports, sprite mask and mask interaction exports,
   overlays, the probe. `tests/integration/`: renderer setters and
   getters, colour, lifecycle, deferred reads, and that the export table
   names every export.

@@ -371,7 +371,10 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-physics3d");
     }
 
-    if name.starts_with("acacia_camera2d") || name.starts_with("acacia_parallax_layer") {
+    if name.starts_with("acacia_camera2d")
+        || name.starts_with("acacia_parallax_layer")
+        || name.starts_with("acacia_sorting_group")
+    {
         return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_camera3d")

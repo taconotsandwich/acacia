@@ -41182,6 +41182,102 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SortingGroup sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sorting_group_get_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sorting_group_get_sort_layer_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sorting_group_get_sort_layer(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sorting_group_get_sort_layer_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sorting_group_get_sort_layer_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sorting_group_get_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SortingGroup sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sorting_group_set_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sorting_group_set_sort_layer_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_sorting_group_set_sort_layer(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sorting_group_set_sort_layer_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sorting_group_set_sort_layer_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sorting_group_set_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SortingGroup sort order within its sort layer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sorting_group_get_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sorting_group_get_sort_order_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sorting_group_get_sort_order(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sorting_group_get_sort_order_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sorting_group_get_sort_order_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sorting_group_get_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SortingGroup sort order within its sort layer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sorting_group_set_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sorting_group_set_sort_order_native(Entity entity, short value);
+
+    internal static StatusCode acacia_sorting_group_set_sort_order(Entity entity, short value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sorting_group_set_sort_order_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sorting_group_set_sort_order_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sorting_group_set_sort_order", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Check that 2D spline points are finite, carry known tangent modes and are few enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -41855,6 +41951,366 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the current Sprite asset id from an entity's SpriteMask component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_sprite")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_mask_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_sprite_native(entity, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_sprite_native(entity, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_sprite", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Replace the Sprite handle on an entity's SpriteMask component; 16 zero bytes clears to empty.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_sprite")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_mask_set_sprite(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_sprite_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_sprite_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_sprite", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SpriteMask alpha cutoff threshold in 0.0..=1.0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_alpha_cutoff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_alpha_cutoff_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_alpha_cutoff(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_alpha_cutoff_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_alpha_cutoff_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_alpha_cutoff", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Validate and set the SpriteMask alpha cutoff threshold in 0.0..=1.0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_alpha_cutoff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_alpha_cutoff_native(Entity entity, float value);
+
+    internal static StatusCode acacia_sprite_mask_set_alpha_cutoff(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_alpha_cutoff_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_alpha_cutoff_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_alpha_cutoff", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read whether custom front/back sort range scoping is enabled on the SpriteMask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_is_custom_range_active")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_is_custom_range_active_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_is_custom_range_active(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_is_custom_range_active_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_is_custom_range_active_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_is_custom_range_active", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Enable or disable custom front/back sort range scoping on the SpriteMask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_is_custom_range_active")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_is_custom_range_active_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_sprite_mask_set_is_custom_range_active(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_is_custom_range_active_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_is_custom_range_active_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_is_custom_range_active", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SpriteMask custom-range front sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_front_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_front_sort_layer_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_front_sort_layer(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_front_sort_layer_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_front_sort_layer_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_front_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SpriteMask custom-range front sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_front_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_front_sort_layer_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_sprite_mask_set_front_sort_layer(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_front_sort_layer_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_front_sort_layer_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_front_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SpriteMask custom-range front sort order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_front_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_front_sort_order_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_front_sort_order(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_front_sort_order_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_front_sort_order_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_front_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SpriteMask custom-range front sort order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_front_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_front_sort_order_native(Entity entity, short value);
+
+    internal static StatusCode acacia_sprite_mask_set_front_sort_order(Entity entity, short value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_front_sort_order_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_front_sort_order_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_front_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SpriteMask custom-range back sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_back_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_back_sort_layer_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_back_sort_layer(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_back_sort_layer_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_back_sort_layer_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_back_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SpriteMask custom-range back sort layer index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_back_sort_layer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_back_sort_layer_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_sprite_mask_set_back_sort_layer(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_back_sort_layer_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_back_sort_layer_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_back_sort_layer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the SpriteMask custom-range back sort order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_get_back_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_get_back_sort_order_native(Entity entity, IntPtr out_value);
+
+    internal static StatusCode acacia_sprite_mask_get_back_sort_order(Entity entity, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_get_back_sort_order_native(entity, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_get_back_sort_order_native(entity, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_get_back_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the SpriteMask custom-range back sort order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_set_back_sort_order")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_mask_set_back_sort_order_native(Entity entity, short value);
+
+    internal static StatusCode acacia_sprite_mask_set_back_sort_order(Entity entity, short value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_set_back_sort_order_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_set_back_sort_order_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_set_back_sort_order", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Return the SpriteMaskError ordinal from the most recent failed SpriteMask write on this thread, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_mask_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_sprite_mask_last_error_native();
+
+    internal static byte acacia_sprite_mask_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_mask_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_mask_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_mask_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -42416,6 +42872,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_filter_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite mask interaction (0 = None, 1 = VisibleInsideMask, 2 = VisibleOutsideMask).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_mask_interaction")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_mask_interaction_native(Entity entity, byte interaction);
+
+    internal static StatusCode acacia_sprite_renderer_set_mask_interaction(Entity entity, byte interaction)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_mask_interaction_native(entity, interaction);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_mask_interaction_native(entity, interaction);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_mask_interaction", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite mask interaction (0 = None, 1 = VisibleInsideMask, 2 = VisibleOutsideMask).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_mask_interaction")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_mask_interaction_native(Entity entity, IntPtr out_interaction);
+
+    internal static StatusCode acacia_sprite_renderer_get_mask_interaction(Entity entity, IntPtr out_interaction)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_mask_interaction_native(entity, out_interaction);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_mask_interaction_native(entity, out_interaction);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_mask_interaction", __ffiStart);
         }
     }
 

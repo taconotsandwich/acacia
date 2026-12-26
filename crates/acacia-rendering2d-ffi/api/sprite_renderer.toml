@@ -193,6 +193,24 @@ params = [
 doc = "Read the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear)."
 
 [[functions]]
+name = "acacia_sprite_renderer_set_mask_interaction"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "interaction", type = "u8" },
+]
+doc = "Set the sprite mask interaction (0 = None, 1 = VisibleInsideMask, 2 = VisibleOutsideMask)."
+
+[[functions]]
+name = "acacia_sprite_renderer_get_mask_interaction"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_interaction", type = "*mut u8" },
+]
+doc = "Read the sprite mask interaction (0 = None, 1 = VisibleInsideMask, 2 = VisibleOutsideMask)."
+
+[[functions]]
 name = "acacia_sprite_renderer_last_error"
 returns = "u8"
 params = []

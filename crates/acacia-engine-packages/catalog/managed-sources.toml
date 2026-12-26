@@ -1861,9 +1861,16 @@ files = [
   "Rendering2D/PixelScalingMode.cs",
   "Rendering2D/PixelSnapMode.cs",
   "Rendering2D/PixelUpscaleFilter.cs",
+  "Rendering2D/SortingGroup.cs",
+  "Enablement/SortingGroup.g.cs",
   "Rendering2D/SpriteAsset.cs",
   "Rendering2D/SpriteDrawMode.cs",
   "Rendering2D/SpriteFilterMode.cs",
+  "Rendering2D/SpriteMask.cs",
+  "Rendering2D/SpriteMaskError.cs",
+  "Rendering2D/SpriteMaskException.cs",
+  "Rendering2D/SpriteMaskInteraction.cs",
+  "Enablement/SpriteMask.g.cs",
   "Rendering2D/TextureAtlasAsset.cs",
   "Rendering2D/AcaciaRenderer2DAsset.cs",
   "Rendering2D/AcaciaSpritesFeatureAsset.cs",
@@ -3793,6 +3800,7 @@ files = [
 requirements = [["acacia-rendering2d"]]
 files = [
   "ParallaxLayerTests.cs",
+  "SpriteMaskTests.cs",
   "SpriteRendererTests.cs",
 ]
 
