@@ -538,10 +538,10 @@ pub struct SocketAttachment3D {
 }
 
 // ---------------------------------------------------------------------------
-// RagdollMapping
+// RagdollMapping3D
 // ---------------------------------------------------------------------------
 
-pub use crate::ragdoll::RagdollMapping;
+pub use crate::ragdoll::RagdollMapping3D;
 
 // ---------------------------------------------------------------------------
 // Tests

@@ -13,7 +13,7 @@ use crate::components::{AnimationStateError, Animator3D};
 use crate::graph::node::{AnimationGraph3D, GraphNode, MirrorMapping};
 use crate::montage::Montage3D;
 use crate::motion_matching::database::MotionDatabase;
-use crate::ragdoll::RagdollMapping;
+use crate::ragdoll::RagdollMapping3D;
 use crate::retarget::RetargetMap;
 use crate::skeleton::Skeleton3D;
 
@@ -78,7 +78,7 @@ impl SnapshotAssets {
         graph: &AnimationGraph3D,
     ) -> Result<Self, AnimationStateError> {
         let server = world.get_resource::<AssetServer>();
-        let segments = world.get_component::<RagdollMapping>(entity).is_some()
+        let segments = world.get_component::<RagdollMapping3D>(entity).is_some()
             || graph
                 .nodes
                 .iter()

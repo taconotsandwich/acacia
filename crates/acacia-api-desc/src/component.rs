@@ -409,7 +409,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
         "TransformAnimationTarget3D",
         "acacia.animation.TransformAnimationTarget3D",
     ),
-    ("RagdollMapping", "acacia.animation.RagdollMapping"),
+    ("RagdollMapping3D", "acacia.animation.RagdollMapping3D"),
     ("Camera2D", "acacia.render2d.Camera2D"),
     ("SpriteRenderer", "acacia.render2d.SpriteRenderer"),
     ("SpriteAnimator", "acacia.animation.SpriteAnimator"),

@@ -4,7 +4,7 @@
 use acacia_animation_core::{AnimationUpdateMode, ParameterLayout};
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::GraphNode;
-use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping};
+use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping3D};
 use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, Skeleton3D, SkinningData};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
@@ -127,8 +127,8 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
 }
 
 /// A ragdoll that maps bone 1, its recovery root, to `body`.
-fn mapping(body: Entity, weight: f32) -> RagdollMapping {
-    RagdollMapping::default()
+fn mapping(body: Entity, weight: f32) -> RagdollMapping3D {
+    RagdollMapping3D::default()
         .with_recovery_root_bone(1)
         .with_bones(vec![RagdollBoneBinding {
             bone_index: 1,
@@ -154,7 +154,7 @@ fn lower(app: &mut App, controller: Entity) {
 fn request(app: &mut App, controller: Entity, simulate: bool, seconds: f32) {
     let seconds = acacia_animation3d::engine::ragdoll::check_transition(
         app.world.get::<Animator3D>(controller).as_deref(),
-        app.world.get::<RagdollMapping>(controller).as_deref(),
+        app.world.get::<RagdollMapping3D>(controller).as_deref(),
         seconds,
     )
     .unwrap();
@@ -421,7 +421,7 @@ fn a_dynamic_body_that_moved_while_another_row_had_no_transform_follows_its_bone
         .insert(late, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
     app.world.insert(
         controller,
-        RagdollMapping::default().with_recovery_root_bone(1).with_bones(vec![
+        RagdollMapping3D::default().with_recovery_root_bone(1).with_bones(vec![
             RagdollBoneBinding {
                 bone_index: 1,
                 body,

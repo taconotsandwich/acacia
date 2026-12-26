@@ -29,12 +29,12 @@ fn binding(bone: u16, weight: f32) -> RagdollBoneBinding {
 
 /// A mapping of `bones` that recovers on its first weighted row, each body
 /// placed and worked out as sitting on its bone's frame.
-fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
+fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping3D {
     let root = bones
         .iter()
         .find(|binding| binding.physics_weight > 0.0)
         .map_or(0, |binding| binding.bone_index);
-    let mut mapping = RagdollMapping::default()
+    let mut mapping = RagdollMapping3D::default()
         .with_recovery_root_bone(root)
         .with_bones(bones);
     mapping.restore_body_placements(vec![Some(Mat4::IDENTITY); mapping.bones().len()]);
@@ -42,13 +42,13 @@ fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
     mapping
 }
 
-fn authored(root: u16, bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
-    RagdollMapping::default()
+fn authored(root: u16, bones: Vec<RagdollBoneBinding>) -> RagdollMapping3D {
+    RagdollMapping3D::default()
         .with_recovery_root_bone(root)
         .with_bones(bones)
 }
 
-fn targets(mapping: &RagdollMapping, skeleton: &Skeleton3D, global: Mat4) -> Vec<RagdollBodyTarget> {
+fn targets(mapping: &RagdollMapping3D, skeleton: &Skeleton3D, global: Mat4) -> Vec<RagdollBodyTarget> {
     let mut targets = Vec::new();
     mapping
         .body_targets_into(skeleton, &skeleton.rest_pose, global, &mut Vec::new(), &mut targets)
@@ -307,7 +307,7 @@ fn the_recovery_root_is_a_mapped_bone_with_nonzero_weight() {
         ));
     }
     assert!(matches!(
-        RagdollMapping::default().validate(&skeleton),
+        RagdollMapping3D::default().validate(&skeleton),
         Err(RagdollError::Root(0))
     ));
 }

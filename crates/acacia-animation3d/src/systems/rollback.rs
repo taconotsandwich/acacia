@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, PoseOutput, SkeletonRef};
 use crate::morph::MorphWeights;
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
-use crate::ragdoll::{RagdollControl, RagdollMapping};
+use crate::ragdoll::{RagdollControl, RagdollMapping3D};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
@@ -28,7 +28,7 @@ const ANIMATION_SNAPSHOT_VERSION: u16 = 0;
 /// of the world (including parents and the physics backend) to the same tick
 /// before applying this snapshot. Entity identities and bound assets must match.
 /// All reachable clips must already be loaded, and so must their streamed pose
-/// segments when the pose feeds simulation (a `RagdollMapping` or a
+/// segments when the pose feeds simulation (a `RagdollMapping3D` or a
 /// motion-matching node). Keep this snapshot alive during replay to retain
 /// their residency pins.
 ///
@@ -118,11 +118,11 @@ impl AnimationSnapshot {
             presentation,
             ragdoll: world.get_component::<RagdollControl>(entity).map(|value| value.clone()),
             mapping_identity: world
-                .get_component::<RagdollMapping>(entity)
+                .get_component::<RagdollMapping3D>(entity)
                 .map(|value| crate::state_codec::identity(&*value))
                 .transpose()?,
             body_placements: world
-                .get_component::<RagdollMapping>(entity)
+                .get_component::<RagdollMapping3D>(entity)
                 .map(|value| value.body_placements().to_vec())
                 .unwrap_or_default(),
             physics_pose,
@@ -179,13 +179,13 @@ impl AnimationSnapshot {
             return invalid("animation snapshot dependency revisions changed");
         }
         if world
-            .get_component::<RagdollMapping>(entity)
+            .get_component::<RagdollMapping3D>(entity)
             .map(|value| crate::state_codec::identity(&*value))
             .transpose()?
             != self.mapping_identity
             || (!self.body_placements.is_empty()
                 && world
-                    .get_component::<RagdollMapping>(entity)
+                    .get_component::<RagdollMapping3D>(entity)
                     .is_none_or(|value| value.bones().len() != self.body_placements.len()))
             || world.get_component::<RagdollControl>(entity).is_some() != self.ragdoll.is_some()
             || world.get_component::<Transform3D>(entity).is_some() != self.local.is_some()
@@ -225,7 +225,7 @@ impl AnimationSnapshot {
         if let Some(value) = &self.ragdoll {
             world.insert(entity, value.clone());
         }
-        if let Some(mut mapping) = world.get_component_mut::<RagdollMapping>(entity) {
+        if let Some(mut mapping) = world.get_component_mut::<RagdollMapping3D>(entity) {
             mapping.restore_body_placements(self.body_placements.clone());
         }
         if let Some(mut cache) = world.get_resource_mut::<AnimationEvaluationCache>() {

@@ -9,7 +9,7 @@ use acacia_reflect::RemovalPolicy;
 use crate::clip::AnimationClip3DLoader;
 use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
-    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment3D, TransformAnimationTarget3D,
+    Animator3D, PoseOutput, RagdollMapping3D, SkeletonRef, SkinRef, SocketAttachment3D, TransformAnimationTarget3D,
 };
 use crate::debug::AnimatorDebug3D;
 use crate::graph::descriptor::AnimationGraph3DLoader;
@@ -81,7 +81,7 @@ impl Plugin for AnimationRuntimePlugin {
         app.world
             .register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
         app.world.register_component::<MorphTargetRef>("MorphTargetRef");
-        let ragdoll_type = app.world.register_component::<RagdollMapping>("RagdollMapping");
+        let ragdoll_type = app.world.register_component::<RagdollMapping3D>("RagdollMapping3D");
         app.world
             .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
         assert!(app.world.component_registry_mut().add_required::<crate::ragdoll::RagdollControl>(

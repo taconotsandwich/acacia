@@ -1,6 +1,6 @@
 use super::motion_replay::motion_scene;
 use super::*;
-use crate::ragdoll::RagdollMapping;
+use crate::ragdoll::RagdollMapping3D;
 use crate::skinning::compute_skinning_matrices;
 use acacia_animation_core::TagEventType;
 
@@ -346,7 +346,7 @@ fn fixed_root_motion_and_ragdoll_animators_evaluate_every_tick() {
                 Coupling::FixedClock | Coupling::Ragdoll => RootMotionMode::None,
             };
             if matches!(coupling, Coupling::Ragdoll) {
-                app.world.insert(entity, RagdollMapping::default());
+                app.world.insert(entity, RagdollMapping3D::default());
             }
             for frame in 1..=7 {
                 tick(&mut app, 0.125, FrameExecution::UpdateOnly);

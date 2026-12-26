@@ -140,7 +140,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
         app.world
             .register_component::<acacia_animation3d::TransformAnimationTarget3D>("TransformAnimationTarget3D");
         app.world
-            .register_component::<acacia_animation3d::ragdoll::RagdollMapping>("RagdollMapping");
+            .register_component::<acacia_animation3d::ragdoll::RagdollMapping3D>("RagdollMapping3D");
     }
 
     #[cfg(feature = "acacia-navigation2d")]

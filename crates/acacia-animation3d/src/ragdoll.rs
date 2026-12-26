@@ -41,12 +41,12 @@ impl acacia_ecs::component::MapEntities for RagdollBoneBinding {
 /// skeleton's rest pose gives the frame.
 #[derive(Debug, Clone, Default, Component, acacia_node::NodeComponent, serde::Serialize)]
 #[node_component(
-    key = "acacia.animation.RagdollMapping",
+    key = "acacia.animation.RagdollMapping3D",
     icon = acacia_node::EditorIcons::LINK,
     category = Animation,
     dimension = Requires3D
 )]
-pub struct RagdollMapping {
+pub struct RagdollMapping3D {
     #[node_component(rename = "RecoveryRootBone")]
     recovery_root_bone: u16,
     #[node_component(rename = "Bones", group = crate::node_descriptors::RagdollBonesTable)]
@@ -99,7 +99,7 @@ pub(crate) struct RagdollBodyTarget {
     pub world_from_body: BoneTransform,
 }
 
-impl RagdollMapping {
+impl RagdollMapping3D {
     /// The mapped bone whose position a recovery keeps, often the pelvis
     /// rather than skeleton bone zero.
     pub fn recovery_root_bone(&self) -> u16 {

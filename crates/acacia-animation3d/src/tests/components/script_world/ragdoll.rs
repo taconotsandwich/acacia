@@ -4,7 +4,7 @@ use acacia_script_host::test_harness::ScriptHarness;
 use super::animator;
 use crate::components::Animator3D;
 use crate::ragdoll::RagdollControl;
-use crate::ragdoll::RagdollMapping;
+use crate::ragdoll::RagdollMapping3D;
 use acacia_animation_core::AnimationUpdateMode;
 use acacia_animation_core::{RagdollPhase, RagdollState, RagdollTransitionError};
 
@@ -18,7 +18,7 @@ fn fixed_animator() -> Animator3D {
 fn ragdoll(harness: &mut ScriptHarness) -> Entity {
     let node = harness.spawn();
     harness.add_component(node, fixed_animator());
-    harness.add_component(node, RagdollMapping::default());
+    harness.add_component(node, RagdollMapping3D::default());
     harness.add_component(node, RagdollControl::default());
     node
 }
@@ -75,7 +75,7 @@ fn a_transition_names_what_stops_it_and_changes_nothing() {
     let mapped = ragdoll(&mut harness);
     let variable = harness.spawn();
     harness.add_component(variable, animator());
-    harness.add_component(variable, RagdollMapping::default());
+    harness.add_component(variable, RagdollMapping3D::default());
     harness.add_component(variable, RagdollControl::default());
     let unmapped = harness.spawn();
     harness.add_component(unmapped, fixed_animator());
@@ -83,7 +83,7 @@ fn a_transition_names_what_stops_it_and_changes_nothing() {
     harness.add_component(left, fixed_animator());
     harness.add_component(left, RagdollControl::default());
     let bare = harness.spawn();
-    harness.add_component(bare, RagdollMapping::default());
+    harness.add_component(bare, RagdollMapping3D::default());
     harness.add_component(bare, RagdollControl::default());
 
     let (refused, states) = harness.ctx(mapped, |ctx| {

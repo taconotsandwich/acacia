@@ -3,7 +3,7 @@ use crate::commands::AnimationCommand;
 use acacia_animation_core::{RagdollPhase, RagdollTransitionError};
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
-use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping};
+use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping3D};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -44,7 +44,7 @@ pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seco
     }
     let checked = engine::ragdoll::check_transition(
         world.get_component::<Animator3D>(entity).as_deref(),
-        world.get_component::<RagdollMapping>(entity).as_deref(),
+        world.get_component::<RagdollMapping3D>(entity).as_deref(),
         seconds,
     );
     match checked {
@@ -120,10 +120,10 @@ pub extern "C" fn acacia_animator3d_ragdoll_state(
                 return Err(error(StatusCode::EntityDead, "entity is not alive"));
             }
             engine::ragdoll::state(
-                world.get_component::<RagdollMapping>(entity).as_deref(),
+                world.get_component::<RagdollMapping3D>(entity).as_deref(),
                 world.get_component::<RagdollControl>(entity).as_deref(),
             )
-            .ok_or_else(|| error(StatusCode::ComponentNotFound, "entity has no RagdollMapping"))
+            .ok_or_else(|| error(StatusCode::ComponentNotFound, "entity has no RagdollMapping3D"))
         });
         let state = match read {
             Some(Ok(state)) => state,

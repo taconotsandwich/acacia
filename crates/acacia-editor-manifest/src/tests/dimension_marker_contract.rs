@@ -4,7 +4,7 @@ use super::build_builtin_manifest;
 
 /// A listed component's other-dimension twin is not built yet; the marker
 /// stays and the twin is owed.
-const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &["TransformAnimationTarget3D"];
+const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &["RagdollMapping3D", "TransformAnimationTarget3D"];
 
 /// A listed bare name shares a stem with a marked component of a different
 /// concept; they are not twins.
