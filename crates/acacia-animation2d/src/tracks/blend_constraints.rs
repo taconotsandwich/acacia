@@ -1,7 +1,7 @@
 //! Constraint timeline blending (`IK`, `Transform`, `Path`, `Physics`, and
 //! `PhysicsReset` timestamp crossings) for [`super::TrackMixer2D`].
 
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use acacia_animation_core::LoopMode;
 
@@ -12,7 +12,7 @@ use crate::skeleton::{
 
 use super::blend::{TimelineApplyParams, blend_absolute_scalar, resolve_blend};
 use super::clip::{
-    IkConstraintTimeline2D, PhysicsChannel2D, PropertyId2D, Timeline2D, any_timestamp_in_closed_open_or_start,
+    IKConstraintTimeline2D, PhysicsChannel2D, PropertyId2D, Timeline2D, any_timestamp_in_closed_open_or_start,
     prop_kind,
 };
 use super::entry::TrackMixBlend;
@@ -22,12 +22,12 @@ pub(super) fn apply_constraint_timeline(
     clip_duration: f32,
     timeline: &Timeline2D,
     state: &mut SkeletonConstraintState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     use prop_kind::*;
     match timeline {
-        Timeline2D::IkConstraint(ik) => apply_ik_timeline(skeleton, ik, state, touched, params),
+        Timeline2D::IKConstraint(ik) => apply_ik_timeline(skeleton, ik, state, touched, params),
         Timeline2D::TransformConstraint { constraint, curve } => {
             let idx = usize::from(*constraint);
             let (Some(data), Some(slot)) = (
@@ -214,9 +214,9 @@ pub(super) fn apply_constraint_timeline(
 
 fn apply_ik_timeline(
     skeleton: &Skeleton2D,
-    ik: &IkConstraintTimeline2D,
+    ik: &IKConstraintTimeline2D,
     state: &mut SkeletonConstraintState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     let idx = usize::from(ik.constraint);

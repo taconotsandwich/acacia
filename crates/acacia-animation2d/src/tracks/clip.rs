@@ -295,11 +295,11 @@ impl DeformTimeline2D {
     }
 }
 
-/// One keyframe of an [`IkConstraintTimeline2D`]: continuous `(mix, softness)`
+/// One keyframe of an [`IKConstraintTimeline2D`]: continuous `(mix, softness)`
 /// plus discrete `(bend_direction, compress, stretch)`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IkConstraintKey2D {
+pub struct IKConstraintKey2D {
     pub time: f32,
     pub mix: f32,
     pub softness: f32,
@@ -309,9 +309,9 @@ pub struct IkConstraintKey2D {
     pub curve: CurveSegment2D<2>,
 }
 
-/// Sampled value of an [`IkConstraintTimeline2D`] at a timestamp.
+/// Sampled value of an [`IKConstraintTimeline2D`] at a timestamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SampledIk2D {
+pub struct SampledIK2D {
     pub mix: f32,
     pub softness: f32,
     pub bend_direction: i8,
@@ -321,12 +321,12 @@ pub struct SampledIk2D {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IkConstraintTimeline2D {
+pub struct IKConstraintTimeline2D {
     pub constraint: u16,
-    pub keys: Vec<IkConstraintKey2D>,
+    pub keys: Vec<IKConstraintKey2D>,
 }
 
-impl IkConstraintTimeline2D {
+impl IKConstraintTimeline2D {
     pub fn first_time(&self) -> f32 {
         self.keys[0].time
     }
@@ -365,14 +365,14 @@ impl IkConstraintTimeline2D {
         Ok(self.keys[self.keys.len() - 1].time)
     }
 
-    pub fn sample_if_active(&self, time: f32) -> Option<SampledIk2D> {
+    pub fn sample_if_active(&self, time: f32) -> Option<SampledIK2D> {
         if self.keys.is_empty() || !time.is_finite() || time < self.first_time() {
             return None;
         }
         let len = self.keys.len();
         if len == 1 || time <= self.keys[0].time {
             let k = &self.keys[0];
-            return Some(SampledIk2D {
+            return Some(SampledIK2D {
                 mix: k.mix,
                 softness: k.softness,
                 bend_direction: k.bend_direction,
@@ -382,7 +382,7 @@ impl IkConstraintTimeline2D {
         }
         let last = &self.keys[len - 1];
         if time >= last.time {
-            return Some(SampledIk2D {
+            return Some(SampledIK2D {
                 mix: last.mix,
                 softness: last.softness,
                 bend_direction: last.bend_direction,
@@ -409,7 +409,7 @@ impl IkConstraintTimeline2D {
                 evaluate_bezier_2d(k0.time, k0.softness, handles[1], k1.time, k1.softness, time),
             ),
         };
-        Some(SampledIk2D {
+        Some(SampledIK2D {
             mix,
             softness,
             bend_direction: k0.bend_direction,
@@ -524,7 +524,7 @@ pub enum Timeline2D {
     DrawOrder {
         curve: SteppedCurve2D<Option<Vec<u16>>>,
     },
-    IkConstraint(IkConstraintTimeline2D),
+    IKConstraint(IKConstraintTimeline2D),
     TransformConstraint {
         constraint: u16,
         curve: Curve2D<6>,
@@ -593,7 +593,7 @@ impl Timeline2D {
             Self::Deform(d) => emit(PropertyId2D::new(SLOT_DEFORM, d.slot, 0)),
             Self::Sequence(s) => emit(PropertyId2D::new(SLOT_SEQUENCE, s.slot, 0)),
             Self::DrawOrder { .. } => emit(PropertyId2D::new(DRAW_ORDER, 0, 0)),
-            Self::IkConstraint(ik) => emit(PropertyId2D::new(IK_CONSTRAINT, ik.constraint, 0)),
+            Self::IKConstraint(ik) => emit(PropertyId2D::new(IK_CONSTRAINT, ik.constraint, 0)),
             Self::TransformConstraint { constraint, .. } => {
                 emit(PropertyId2D::new(TRANSFORM_CONSTRAINT, *constraint, 0));
             }
@@ -728,7 +728,7 @@ impl Timeline2D {
                 }
                 Ok(last)
             }
-            Self::IkConstraint(ik) => ik.validate(),
+            Self::IKConstraint(ik) => ik.validate(),
             Self::TransformConstraint { constraint, curve } => {
                 check_constraint(*constraint)?;
                 curve.validate()

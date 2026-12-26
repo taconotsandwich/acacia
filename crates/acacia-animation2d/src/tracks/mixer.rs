@@ -3,7 +3,7 @@
 //! `BoneMask` partial-body layering, `ActiveTagTracker` events, and world-pose
 //! constraint evaluation with live `DeformState2D` FFD lookup.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use acacia_animation_core::{ActiveTagTracker, AnimationFade, AnimationTagSample, TagEventType, TagPayload};
 use acacia_core::AssetId;
@@ -64,7 +64,8 @@ pub struct TrackMixer2D {
     default_fade: AnimationFade,
     mix_table: BTreeMap<(uuid::Uuid, uuid::Uuid), AnimationFade>,
     tracks: Vec<TrackSlot2D>,
-    touched_scratch: BTreeSet<PropertyId2D>,
+    touched_scratch: HashSet<PropertyId2D>,
+    incoming_props_scratch: HashSet<PropertyId2D>,
 }
 
 impl Default for TrackMixer2D {
@@ -80,7 +81,8 @@ impl TrackMixer2D {
             default_fade: AnimationFade::default(),
             mix_table: BTreeMap::new(),
             tracks: Vec::new(),
-            touched_scratch: BTreeSet::new(),
+            touched_scratch: HashSet::new(),
+            incoming_props_scratch: HashSet::new(),
         }
     }
 
@@ -350,7 +352,6 @@ impl TrackMixer2D {
         self.tracks = snapshot
             .tracks
             .into_iter()
-            .map(|s| TrackSlotSnapshot2D { ..s })
             .map(|s| TrackSlot2D {
                 current: s.current,
                 queue: s.queue.into_iter().collect(),
@@ -407,7 +408,7 @@ impl TrackMixer2D {
             self.advance_track_slot(track_idx, dt, &resolve_clip);
             notifications.extend(self.collect_track_tags(track_idx, &resolve_clip));
 
-            let Some(current) = self.tracks[track_idx].current.clone() else {
+            let Some(current) = self.tracks[track_idx].current.take() else {
                 continue;
             };
             apply_entry_tree(
@@ -421,17 +422,16 @@ impl TrackMixer2D {
                 deform_state,
                 constraint_state,
                 &mut self.touched_scratch,
+                &mut self.incoming_props_scratch,
                 ctx,
                 &resolve_clip,
             );
 
             // Prune completed `<empty>` entry once its crossfade has finished.
-            if let Some(cur) = &self.tracks[track_idx].current
-                && cur.is_empty_animation()
-                && cur.is_complete(0.0)
-                && self.tracks[track_idx].queue.is_empty()
-            {
-                self.tracks[track_idx].current = None;
+            let prune_empty =
+                current.is_empty_animation() && current.is_complete(0.0) && self.tracks[track_idx].queue.is_empty();
+            if !prune_empty {
+                self.tracks[track_idx].current = Some(current);
             }
         }
 
@@ -510,6 +510,8 @@ impl TrackMixer2D {
                 break;
             };
             let cur_clip_id = cur.clip_id;
+            let cur_time_scale = cur.time_scale;
+            let elapsed_now = cur.track_elapsed;
             let cur_duration = cur_clip_id
                 .and_then(resolve_clip)
                 .map_or(0.0, AnimationClip2D::duration);
@@ -523,24 +525,33 @@ impl TrackMixer2D {
                     })
                     .unwrap_or_else(|| self.mix_for(cur_clip_id, front.clip_id));
                 let trigger_time = front.delay.unwrap_or_else(|| (cur_duration - fade.seconds).max(0.0));
-                let elapsed_now = self.tracks[track]
-                    .current
-                    .as_ref()
-                    .map_or(0.0, TrackEntry2D::track_elapsed);
+                let rest_clip = (trigger_time - elapsed_now).max(0.0);
 
-                if elapsed_now + remaining_dt >= trigger_time {
-                    let step_before_switch = (trigger_time - elapsed_now).max(0.0);
-                    if step_before_switch > 0.0
+                let real_step_to_switch = if rest_clip <= 0.0 {
+                    Some(0.0)
+                } else if cur_time_scale > 0.0 {
+                    let real_needed = rest_clip / cur_time_scale;
+                    (remaining_dt >= real_needed).then_some(real_needed)
+                } else {
+                    None
+                };
+
+                if let Some(real_before_switch) = real_step_to_switch {
+                    if real_before_switch > 0.0
                         && let Some(active) = self.tracks[track].current.as_mut()
                     {
-                        advance_entry_tree(active, step_before_switch, resolve_clip);
+                        advance_entry_tree(active, real_before_switch, resolve_clip);
                     }
-                    remaining_dt = (remaining_dt - step_before_switch).max(0.0);
+                    remaining_dt = (remaining_dt - real_before_switch).max(0.0);
                     let queued = self.tracks[track].queue.pop_front().expect("checked front");
                     let next_clip = queued.clip_id;
                     let next_opts = queued.into_options().with_fade(fade);
                     let installed = self.install_entry_on_slot(track, next_clip, next_opts);
-                    reset_entry_step_markers(installed, resolve_clip);
+                    if let Some(id) = installed.clip_id
+                        && let Some(clip) = resolve_clip(id)
+                    {
+                        installed.ensure_cursor_initialized(clip.duration());
+                    }
                     continue;
                 }
             }
@@ -691,7 +702,8 @@ fn apply_entry_tree<'a>(
     pose: &mut SkeletonPose2D,
     deform_state: &mut DeformState2D,
     constraint_state: &mut SkeletonConstraintState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
+    incoming_props: &mut HashSet<PropertyId2D>,
     ctx: &TrackMixerApplyContext2D<'a>,
     resolve_clip: &impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
 ) {
@@ -704,7 +716,7 @@ fn apply_entry_tree<'a>(
     let mix = entry.mix_factor();
 
     if !entry.mixing_from.is_empty() {
-        let mut incoming_props = BTreeSet::new();
+        incoming_props.clear();
         if !entry.hold_previous
             && let Some(clip) = incoming_clip
         {
@@ -743,7 +755,7 @@ fn apply_entry_tree<'a>(
                 requested_blend: entry.mix_blend,
                 full_alpha,
                 unkeyed_alpha: full_alpha * unkeyed_scale,
-                incoming_properties: (!entry.hold_previous).then_some(&incoming_props),
+                incoming_properties: (!entry.hold_previous).then_some(&*incoming_props),
                 shortest_rotation: prev.shortest_rotation,
                 bone_mask: prev.bone_mask.as_ref().or(entry.bone_mask.as_ref()),
                 allow_attachment: prev_allow_att,

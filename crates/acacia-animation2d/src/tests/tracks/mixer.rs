@@ -12,7 +12,7 @@ use super::{assert_close, assert_vec2_close, asset_id, rig_for_tracks};
 use crate::skeleton::{BoneInheritMode, BonePose2D, ResolvedAttachment2D, SkeletonConstraintState2D, SkeletonPose2D};
 use crate::tracks::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, Curve2D, CurveSegment2D, DeformKey2D, DeformState2D,
-    DeformTimeline2D, IkConstraintKey2D, IkConstraintTimeline2D, Keyframe2D, PhysicsChannel2D,
+    DeformTimeline2D, IKConstraintKey2D, IKConstraintTimeline2D, Keyframe2D, PhysicsChannel2D,
     PhysicsConstraintResetTimeline2D, ScalarCurveSegment2D, SequenceKeyValue2D, SequenceMode2D, SequenceTimeline2D,
     SteppedCurve2D, SteppedKey2D, StoredAnimationClip2D, Timeline2D, TrackMixBlend, TrackMixer2D,
     TrackMixerApplyContext2D, TrackPlayOptions2D,
@@ -442,9 +442,9 @@ fn constraint_timelines_animate_ik_transform_path_single_and_global_physics_and_
         "constraints",
         1.0,
         vec![
-            Timeline2D::IkConstraint(IkConstraintTimeline2D {
+            Timeline2D::IKConstraint(IKConstraintTimeline2D {
                 constraint: 0,
-                keys: vec![IkConstraintKey2D {
+                keys: vec![IKConstraintKey2D {
                     time: 0.0,
                     mix: 1.0,
                     softness: 0.0,

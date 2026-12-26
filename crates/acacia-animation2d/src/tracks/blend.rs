@@ -1,7 +1,7 @@
 //! Per-timeline blending math (`Setup`, `First`, `Replace`, `Add`), `BoneMask`
 //! weighting, FFD deform accumulation, and physics-reset crossing evaluation.
 
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use acacia_animation_core::{BoneMask, LoopMode};
 use acacia_core::Color;
@@ -30,7 +30,7 @@ pub(crate) struct TimelineApplyParams<'a> {
     pub requested_blend: TrackMixBlend,
     pub full_alpha: f32,
     pub unkeyed_alpha: f32,
-    pub incoming_properties: Option<&'a BTreeSet<PropertyId2D>>,
+    pub incoming_properties: Option<&'a HashSet<PropertyId2D>>,
     pub shortest_rotation: bool,
     pub bone_mask: Option<&'a BoneMask>,
     pub allow_attachment: bool,
@@ -64,7 +64,7 @@ impl TimelineApplyParams<'_> {
 
 pub(super) fn resolve_blend(
     requested: TrackMixBlend,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     prop: PropertyId2D,
 ) -> TrackMixBlend {
     let was_touched = !touched.insert(prop);
@@ -137,7 +137,7 @@ pub(crate) fn apply_clip_timelines(
     pose: &mut SkeletonPose2D,
     deform_state: &mut DeformState2D,
     constraint_state: &mut SkeletonConstraintState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     for timeline in clip.timelines() {
@@ -162,7 +162,7 @@ fn apply_single_timeline(
     pose: &mut SkeletonPose2D,
     deform_state: &mut DeformState2D,
     constraint_state: &mut SkeletonConstraintState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     match timeline {
@@ -212,7 +212,7 @@ fn apply_single_timeline(
                 }
             }
         }
-        Timeline2D::IkConstraint(_)
+        Timeline2D::IKConstraint(_)
         | Timeline2D::TransformConstraint { .. }
         | Timeline2D::PathConstraintPosition { .. }
         | Timeline2D::PathConstraintSpacing { .. }
@@ -228,7 +228,7 @@ fn apply_bone_timeline(
     skeleton: &Skeleton2D,
     timeline: &Timeline2D,
     pose: &mut SkeletonPose2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     use prop_kind::*;
@@ -507,7 +507,7 @@ fn apply_bone_timeline(
 fn apply_single_bone_axis(
     skeleton: &Skeleton2D,
     pose: &mut SkeletonPose2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
     bone: u16,
     kind: u8,
@@ -549,7 +549,7 @@ fn apply_slot_timeline(
     skeleton: &Skeleton2D,
     timeline: &Timeline2D,
     pose: &mut SkeletonPose2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     use prop_kind::*;
@@ -781,7 +781,7 @@ fn apply_deform_timeline(
     skeleton: &Skeleton2D,
     deform: &DeformTimeline2D,
     deform_state: &mut DeformState2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     if usize::from(deform.slot) >= skeleton.slots().len() {
@@ -833,7 +833,7 @@ fn apply_sequence_timeline(
     skeleton: &Skeleton2D,
     seq: &SequenceTimeline2D,
     pose: &mut SkeletonPose2D,
-    touched: &mut BTreeSet<PropertyId2D>,
+    touched: &mut HashSet<PropertyId2D>,
     params: &TimelineApplyParams<'_>,
 ) {
     let prop = PropertyId2D::new(prop_kind::SLOT_SEQUENCE, seq.slot, 0);
