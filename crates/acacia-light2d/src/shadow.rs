@@ -13,7 +13,7 @@
 //! `SHADOW_LIGHT_SOFT_CAP` slice.
 
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Resource};
 use glam::Vec2;
@@ -137,23 +137,97 @@ impl ShadowPreparedFrame {
     }
 }
 
-/// Build world-space polygon edges from a `ShadowCaster` shape under a
+type GeneratedOccluderSource = (&'static str, Vec<(Entity, Vec<Vec2>)>);
+
+/// Ephemeral per-frame shadow occluder polygons produced by runtime systems
+/// (such as `acacia-animation2d`'s `SkeletonShadowCaster`) without mutating an
+/// entity's authored [`ShadowCaster`] component.
+///
+/// Each producer replaces its own named source slice every frame before
+/// [`prepare_shadow_frame`] runs; disabling or removing the producer component
+/// drops its generated occluders on the next tick while leaving any authored
+/// [`ShadowCaster`] intact so both cast shadows independently.
+#[derive(Debug, Default)]
+pub struct GeneratedShadowOccluders2D {
+    sources: Vec<GeneratedOccluderSource>,
+}
+
+impl Resource for GeneratedShadowOccluders2D {}
+
+impl GeneratedShadowOccluders2D {
+    pub const fn new() -> Self {
+        Self { sources: Vec::new() }
+    }
+
+    /// Replaces all generated `(Entity, local_polygon)` entries for `source`.
+    /// Entries with fewer than 2 vertices are discarded, and the stored list is
+    /// sorted by [`Entity`] for deterministic lookup.
+    pub fn set_source(&mut self, source: &'static str, mut occluders: Vec<(Entity, Vec<Vec2>)>) {
+        occluders.retain(|(_, shape)| shape.len() >= 2);
+        occluders.sort_by_key(|(entity, _)| *entity);
+        if let Some((_, existing)) = self.sources.iter_mut().find(|(name, _)| *name == source) {
+            *existing = occluders;
+        } else if !occluders.is_empty() {
+            self.sources.push((source, occluders));
+        }
+    }
+
+    /// Returns the sorted `(Entity, local_polygon)` slice currently stored for
+    /// `source`, or `&[]` when absent.
+    pub fn source(&self, source: &str) -> &[(Entity, Vec<Vec2>)] {
+        self.sources
+            .iter()
+            .find(|(name, _)| *name == source)
+            .map_or(&[], |(_, list)| list.as_slice())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.sources.iter().all(|(_, list)| list.is_empty())
+    }
+
+    pub fn len(&self) -> usize {
+        self.sources.iter().map(|(_, list)| list.len()).sum()
+    }
+
+    pub fn clear(&mut self) {
+        for (_, list) in &mut self.sources {
+            list.clear();
+        }
+    }
+
+    /// Invokes `f` for each generated local polygon registered for `entity`.
+    pub fn for_each_entity_polygon(&self, entity: Entity, mut f: impl FnMut(&[Vec2])) {
+        for (_, list) in &self.sources {
+            let mut idx = list.partition_point(|(e, _)| *e < entity);
+            while idx < list.len() && list[idx].0 == entity {
+                f(&list[idx].1);
+                idx += 1;
+            }
+        }
+    }
+}
+
+/// Build world-space polygon edges from a local polygon under a
 /// `WorldTransform2D`. Skips empty / degenerate (< 2 vertices) shapes.
 ///
 /// Vertices form a closed polygon: edges are `[v0-v1, v1-v2, ..., v_{n-1}-v0]`.
-fn collect_world_edges(transform: &WorldTransform2D, caster: &ShadowCaster, out: &mut Vec<ShadowCasterEdge>) {
-    let n = caster.shape.len();
+fn collect_world_edges_from_shape(transform: &WorldTransform2D, shape: &[Vec2], out: &mut Vec<ShadowCasterEdge>) {
+    let n = shape.len();
     if n < 2 {
         return;
     }
     let affine = transform.affine();
     for i in 0..n {
-        let local_a = caster.shape[i];
-        let local_b = caster.shape[(i + 1) % n];
+        let local_a = shape[i];
+        let local_b = shape[(i + 1) % n];
         let world_a = affine.transform_point2(local_a);
         let world_b = affine.transform_point2(local_b);
         out.push(ShadowCasterEdge::new(world_a, world_b));
     }
+}
+
+fn collect_world_edges(transform: &WorldTransform2D, caster: &ShadowCaster, out: &mut Vec<ShadowCasterEdge>) {
+    collect_world_edges_from_shape(transform, &caster.shape, out);
 }
 
 /// Returns `true` when an edge could potentially shadow a circle.
@@ -186,6 +260,8 @@ fn edge_intersects_light_aabb(edge: &ShadowCasterEdge, light_pos: Vec2, radius: 
 /// inserted it). The resource is cleared on every invocation.
 pub fn prepare_shadow_frame(
     casters: Query<'_, (&'static WorldTransform2D, &'static ShadowCaster), Active>,
+    transforms: Query<'_, (Entity, &'static WorldTransform2D), Active>,
+    generated: Option<Res<'_, GeneratedShadowOccluders2D>>,
     point_lights: Query<'_, (Entity, &'static WorldTransform2D, &'static PointLight2D), Active>,
     prepared: Option<ResMut<'_, ShadowPreparedFrame>>,
 ) {
@@ -194,10 +270,20 @@ pub fn prepare_shadow_frame(
     };
     prepared.clear();
 
-    // Step 1: world-space edges for every shadow caster in the scene.
+    // Step 1: world-space edges for every authored ShadowCaster and every
+    // active entity carrying runtime-generated occluders.
     let mut all_edges: Vec<ShadowCasterEdge> = Vec::new();
     for (transform, caster) in casters.iter() {
         collect_world_edges(transform, caster, &mut all_edges);
+    }
+    if let Some(generated) = generated.as_deref()
+        && !generated.is_empty()
+    {
+        for (entity, transform) in transforms.iter() {
+            generated.for_each_entity_polygon(entity, |shape| {
+                collect_world_edges_from_shape(transform, shape, &mut all_edges);
+            });
+        }
     }
 
     if all_edges.is_empty() {

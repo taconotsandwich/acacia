@@ -378,6 +378,10 @@ impl CustomSkinData2D {
             .map(|idx| &self.entries[idx].attachment)
     }
 
+    pub fn entries(&self) -> &[ResolvedSkinEntry2D] {
+        &self.entries
+    }
+
     pub fn bones(&self) -> &[u16] {
         &self.bones
     }

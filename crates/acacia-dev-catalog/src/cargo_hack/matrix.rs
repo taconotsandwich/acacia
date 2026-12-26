@@ -129,6 +129,7 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
 /// leaves code unused or unreachable fails its row instead of passing.
 const DENY_WARNINGS: &[&str] = &[
     "acacia-animation2d-editor",
+    "acacia-animation2d-shader-aot",
     "acacia-animation3d-editor",
     "acacia-behavior-editor",
     "acacia-rendering3d-shader-aot",

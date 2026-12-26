@@ -414,6 +414,8 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("SpriteRenderer", "acacia.render2d.SpriteRenderer"),
     ("SpriteAnimator", "acacia.animation.SpriteAnimator"),
     ("Animator2D", "acacia.animation.Animator2D"),
+    ("SkeletonRenderer", "acacia.animation.SkeletonRenderer"),
+    ("SkeletonShadowCaster", "acacia.animation.SkeletonShadowCaster"),
     ("YSort", "acacia.render2d.YSort"),
     ("IsometricSort", "acacia.render2d.IsometricSort"),
     ("ParallaxLayer", "acacia.render2d.ParallaxLayer"),

@@ -20,16 +20,31 @@ authoring = [
 render = [
     "asset-data",
     "acacia-binary/typed-payload-encoding",
+    "acacia-render/dimension-2d",
     "acacia-render2d/render",
     "acacia-node/dimension-2d",
     "dep:acacia-ecs",
     "dep:acacia-events",
     "dep:acacia-app",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
     "dep:acacia-inspection",
+    "dep:acacia-render",
+    "dep:acacia-rhi",
+    "dep:acacia-shader",
+    "dep:bytemuck",
+    "dep:thiserror",
+    "dep:tracing",
+]
+lighting-2d = [
+    "render",
+    "acacia-render2d/lighting-2d",
+    "dep:acacia-light2d",
 ]
 # `SpriteAnimator::of` for Rust scripts, which finds a node's animator through the
 # script context. The `script` feature of `acacia` turns it on.
 native-scripts = ["render", "dep:acacia-script-host"]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-animation-core = { path = "../acacia-animation-core" }
@@ -40,16 +55,28 @@ acacia-curve = { path = "../acacia-curve", default-features = false, features = 
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"] }
+bytemuck = { workspace = true, optional = true }
 earcutr = { version = "=0.5.0" }
 glam.workspace = true
 serde.workspace = true
+thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 uuid.workspace = true
+
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 # The lookup tests run a script context in a `ScriptHarness`; the self edge

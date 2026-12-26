@@ -8,6 +8,8 @@ pub(super) fn register(registry: &mut ShaderRegistry) {
     }
     #[cfg(feature = "acacia-rendering2d")]
     acacia_rendering2d_shader_aot::register(registry);
+    #[cfg(feature = "acacia-animation2d")]
+    acacia_animation2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-lighting2d")]
     acacia_light2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-tilemap")]

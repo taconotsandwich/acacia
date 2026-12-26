@@ -8,6 +8,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         "acacia-api-manifest"
         | "acacia-animation-inspection"
         | "acacia-animation2d-import"
+        | "acacia-animation2d-shader-aot"
         | "acacia-animation3d-import"
         | "acacia-rendering-import"
         | "acacia-rendering2d-import"

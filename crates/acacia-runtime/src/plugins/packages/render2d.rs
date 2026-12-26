@@ -12,6 +12,10 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
             app.add_plugin(acacia_light2d::LightPlugin2D);
         }
         app.add_plugin(acacia_render2d::RenderPlugin2D);
+        #[cfg(feature = "acacia-animation2d")]
+        if config.has_package("acacia-animation2d") {
+            app.add_plugin(acacia_animation2d::SkeletonRenderPlugin2D);
+        }
         #[cfg(feature = "acacia-terrain2d")]
         if config.has_package("acacia-terrain2d") {
             app.add_plugin(acacia_terrain_runtime::terrain2d::TerrainRenderPlugin2D);

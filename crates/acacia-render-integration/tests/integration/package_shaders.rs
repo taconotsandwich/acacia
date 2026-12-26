@@ -13,6 +13,10 @@ pub(crate) fn registry() -> ShaderRegistry {
     {
         acacia_rendering2d_shader_aot::register(&mut registry);
     }
+    #[cfg(feature = "acacia-animation2d")]
+    {
+        acacia_animation2d_shader_aot::register(&mut registry);
+    }
     #[cfg(feature = "acacia-tilemap")]
     {
         acacia_tilemap2d_shader_aot::register(&mut registry);

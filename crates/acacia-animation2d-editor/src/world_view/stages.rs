@@ -5,6 +5,7 @@ use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
 fn add_animation(app: &mut App) {
     app.add_plugin(acacia_animation2d::AnimationPlugin2D);
+    app.add_plugin(acacia_animation2d::SkeletonRenderPlugin2D);
 }
 
 const ANIMATION2D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

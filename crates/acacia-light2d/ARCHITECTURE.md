@@ -13,7 +13,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
   `DirectionalLight2D`, `AmbientLight` and `ShadowCaster` (a closed
   polygon in local space), with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
-  `ShadowPreparedFrame`, `LightBuffer2D` and `ShadowMap2D`.
+  `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
+  `ShadowMap2D`.
 - Collects shadow-caster edges once per frame and gives each shadowed
   point light a slot and an edge range (`prepare_shadow_frame`).
 - Uploads the lights an output sees (`prepare_lights_2d`).
@@ -29,7 +30,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field, and the caster shape write for `acacia-light2d-ffi`; `Light2DError`, one variant per rule |
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
-| `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
+| `shadow`, `shadow_pass` | `prepare_shadow_frame`, `GeneratedShadowOccluders2D` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
 | `render_feature` | `AcaciaLightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
 | `shader_package`, `shader_registry` | Baked shader lookup; `VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs` | Explicit opt-in script API re-exports |

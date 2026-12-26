@@ -314,3 +314,64 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     assert_eq!(frame.light_entities.len(), 1, "only the near light kept");
     assert_eq!(frame.light_entities[0], near);
 }
+
+#[test]
+fn prepare_combines_generated_occluders_with_authored_casters_and_skips_inactive() {
+    let mut world = world_with_components();
+
+    let entity = world.spawn();
+    world.add_component(entity, WorldTransform2D::identity());
+    // Authored square: 4 edges.
+    world.add_component(entity, caster_square(1.0));
+
+    let inactive_entity = world.spawn();
+    world.add_component(inactive_entity, WorldTransform2D::identity());
+    world.set_active(inactive_entity, false);
+
+    let mut generated = GeneratedShadowOccluders2D::new();
+    generated.set_source(
+        "test::skeleton",
+        vec![
+            (
+                entity,
+                vec![Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)],
+            ),
+            (
+                inactive_entity,
+                vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)],
+            ),
+        ],
+    );
+    world.insert_resource(generated);
+
+    let light = world.spawn();
+    world.add_component(
+        light,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+    );
+    world.add_component(
+        light,
+        PointLight2D {
+            radius: 20.0,
+            ..Default::default()
+        },
+    );
+
+    run_prepare(&mut world);
+    assert_eq!(
+        world.resource::<ShadowPreparedFrame>().edges.len(),
+        7,
+        "4 authored square edges + 3 active generated triangle edges must both cast while inactive entity is skipped"
+    );
+
+    // Replacing the generated source with empty drops the 3 generated edges while keeping the 4 authored edges.
+    world
+        .resource_mut::<GeneratedShadowOccluders2D>()
+        .set_source("test::skeleton", Vec::new());
+    run_prepare(&mut world);
+    assert_eq!(
+        world.resource::<ShadowPreparedFrame>().edges.len(),
+        4,
+        "clearing generated occluders leaves authored ShadowCaster untouched"
+    );
+}

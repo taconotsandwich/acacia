@@ -85,6 +85,7 @@ _lint-runtime *args:
         -p acacia-animation2d \
         -p acacia-animation2d-ffi \
         -p acacia-animation2d-import \
+        -p acacia-animation2d-shader-aot \
         -p acacia-animation3d \
         -p acacia-animation3d-ffi \
         -p acacia-animation3d-import \
@@ -378,9 +379,11 @@ _lint-runtime *args:
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \
+        --features acacia-render-integration/acacia-animation2d \
         --features acacia-render-integration/acacia-animation3d \
         --features acacia-render-integration/acacia-cloth \
         --features acacia-render-integration/acacia-compute \
+        --features acacia-render-integration/acacia-lighting2d \
         --features acacia-render-integration/acacia-particles2d \
         --features acacia-render-integration/acacia-particles3d \
         --features acacia-render-integration/acacia-post \
