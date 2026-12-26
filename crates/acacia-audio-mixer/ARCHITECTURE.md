@@ -59,7 +59,7 @@ Package: `acacia-audio`. Zone: runtime.
   `RuntimeSender` ring.
 - `BusGraph`: buses in processing order with their routes, sends and
   VCAs; a `RuntimeUpdate` swaps a graph and command receiver in through
-  a `Mailbox`.
+  a waking `Mailbox`.
 - `AudioProcessorRegistry<H>`: named effect and spatializer factories.
   `load_plugin` publishes a library's factories together;
   `unload_plugin` refuses while an instance, prepared command or lease

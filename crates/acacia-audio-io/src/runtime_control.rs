@@ -17,6 +17,7 @@ pub struct RuntimeControlInner {
     pub generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<acacia_audio_mixer::mixer::control::RenderResources>>>,
     output: Arc<std::sync::Mutex<std::sync::Weak<crate::output::OutputAccess>>>,
+    render_waker: Arc<std::sync::Mutex<Option<std::task::Waker>>>,
     #[cfg(not(target_arch = "wasm32"))]
     streams: Arc<std::sync::Mutex<Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>>>,
 }
@@ -41,6 +42,7 @@ impl AudioRuntimeControl {
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
             output: Arc::default(),
+            render_waker: Arc::default(),
             #[cfg(not(target_arch = "wasm32"))]
             streams: Arc::new(std::sync::Mutex::new(None)),
         }))
@@ -83,6 +85,21 @@ impl AudioRuntimeControl {
         *self.output.lock().expect("audio output access") = Arc::downgrade(output);
     }
 
+    pub fn render_waker(&self) -> Option<std::task::Waker> {
+        self.render_waker.lock().expect("audio render waker").clone()
+    }
+
+    pub(crate) fn set_render_waker(&self, waker: std::task::Waker) {
+        *self.render_waker.lock().expect("audio render waker") = Some(waker);
+    }
+
+    fn wake_render(&self) {
+        let waker = self.render_waker();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn shutdown_streams(&self) {
         if let Some(driver) = self.streams.lock().expect("audio stream driver shutdown").take() {
@@ -101,7 +118,10 @@ impl AudioRuntimeControl {
                 .generation
                 .compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
             {
-                Ok(_) => return next,
+                Ok(_) => {
+                    self.wake_render();
+                    return next;
+                }
                 Err(observed) => current = observed,
             }
         }
@@ -109,9 +129,13 @@ impl AudioRuntimeControl {
 
     pub fn retire(&self, generation: u64) {
         let next = generation.wrapping_add(1).max(1);
-        let _ = self
+        if self
             .generation
-            .compare_exchange(generation, next, Ordering::AcqRel, Ordering::Acquire);
+            .compare_exchange(generation, next, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            self.wake_render();
+        }
     }
     pub fn current_generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)

@@ -49,8 +49,11 @@ Package: `acacia-audio`. Zone: runtime.
   (`ScheduleHost`) through source graphs and capture documents.
   `MixerHost` in `acacia-audio-source-graph` and `DeviceHost` in
   `acacia-audio-device` implement it.
-- `RuntimeSender`: the game-side producer of a single-consumer ring; a
-  contended or full ring returns the command as backpressure.
+- `RuntimeSender`: the game-side producer of a single-consumer ring
+  (`RuntimeReceiver`); a contended or full ring returns the command as
+  backpressure, `set_waker` wakes once per unread batch with an `AcqRel`
+  pre-pop reset so weak-memory targets never miss a queued push, and
+  `Mailbox` and `DspClockInternal` wake on unread values or clock flips.
 
 ## Flow
 

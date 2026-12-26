@@ -82,7 +82,8 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 2. An event retains its whole bank dependency closure before
    concurrency admits it, and never nests under itself.
 3. A parent event ends only after its last retiring child is gone.
-4. A rebuild with the same memory owner reuses the process runtime and
+4. A rebuild with the same memory owner reuses the process runtime,
+   attaches its render waker to the replacement command queue and
    resets its graph; another owner's runtime is retired first.
 5. A device switch keeps live voices, taps, effects, mixer settings and
    the clock; when the device cannot open, the previous output keeps

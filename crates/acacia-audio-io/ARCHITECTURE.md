@@ -26,7 +26,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `output` | `open_output`, `OutputLifetime` (native: owner thread with switch, mode and recover requests; web: browser context), `AudioOutputStream`, `AudioOutputFormat`, `OutputError`, `OutputProbeError`, the default-device probe |
-| `output::prepared`, `output::worker`, `output::mode` | `RenderProducer` renders blocks into an `rtrb` ring that `PreparedConsumer` reads; `RenderWorker` pumps it; `OutputAccess` shares one mixer between worker, owner and manual rendering |
+| `output::prepared`, `output::worker`, `output::mode` | `RenderProducer` renders blocks into an `rtrb` ring that `PreparedConsumer` reads; `RenderWorker`, `RenderWake` and `WorkerControl` park, pump and count worker turns; `OutputAccess` shares one mixer between worker, owner and manual rendering |
 | `output::device`, `output::convert`, `output::selection` | `DeviceConsumer`, the callback side, and CPAL stream building; rate and format conversion at the device boundary; device selection |
 | `output::phase`, `output::web`, `output::web_stream`, `output::lifetime` | Apple PHASE output; browser output on the main thread or in an AudioWorklet (`src/output/web_stream/worklet.js`, `src/output/worker/shared.js`); `ThreadOwner` (`ThreadOwnerError`) keeps a thread-bound stream on its own thread |
 | `input` | `AudioInput` (permission with `PermissionError`, open, managed sessions, `watch`), per-platform backends `native`, `android` (`AndroidInputError`, `InputRecoveryError`), `ios`, `web`, plus `convert`, `monitor`, `permission`, `processing` (voice processing) and `session` |
@@ -59,8 +59,10 @@ Package: `acacia-audio`. Zone: runtime.
 2. The device callback takes ready blocks from `PreparedConsumer`,
    converts them in `OutputCursor`, returns spent blocks, wakes the
    worker and advances the public `DspClock`.
-3. The worker drains runtime commands and updates, synchronizes the
-   runtime generation, renders, and reports output latency to the clock.
+3. The worker parks without a timer (or arms one single-shot main-thread
+   timeout on non-worklet web) and wakes on spent blocks, larger
+   callbacks, queued commands or mailbox updates, generation, clock or
+   session flips, and leaving manual mode, then renders and reports latency.
 4. A device error or session change bumps the device epoch; the owner
    rebuilds the stream (`RecoveredOutput`) or switches it, retiring the
    failed callback before its replacement advances the clock.

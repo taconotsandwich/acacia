@@ -4,12 +4,20 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::AudioOutputMode;
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PumpWait {
+    Indefinite,
+    Immediate,
+    Backoff,
+}
+
 /// The output owner, producer worker and manual caller share one mixer.
 /// The callback only accesses the consumer; it never acquires this mutex.
 pub struct OutputAccess {
     pub(super) producer: Mutex<prepared::RenderProducer>,
     pub(super) consumer: Arc<device::DeviceConsumer>,
     pub(super) clock: Arc<DspClock>,
+    wake: worker::RenderWake,
     manual_requested: AtomicBool,
     _reservation: acacia_audio_core::memory::MemoryReservation,
 }
@@ -36,10 +44,12 @@ impl OutputAccess {
             acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,
         )?;
         consumer.begin_suspend();
+        let wake = producer.wake.clone();
         let output = Arc::new(Self {
             producer: Mutex::new(producer),
             consumer,
             clock,
+            wake,
             manual_requested: AtomicBool::new(true),
             _reservation: reservation,
         });
@@ -67,19 +77,19 @@ impl OutputAccess {
         }
     }
 
-    pub(super) fn pump(&self) {
+    pub(super) fn pump(&self) -> PumpWait {
         if self.manual_requested.load(Ordering::Acquire) {
-            return;
+            return PumpWait::Indefinite;
         }
         #[cfg(not(target_arch = "wasm32"))]
         if self.consumer.has_error() {
-            return;
+            return PumpWait::Indefinite;
         }
         let Ok(Some(mut producer)) = self.try_producer() else {
-            return;
+            return PumpWait::Backoff;
         };
         if self.manual_requested.load(Ordering::Acquire) {
-            return;
+            return PumpWait::Indefinite;
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(frames) = producer.larger_callback()
@@ -87,9 +97,9 @@ impl OutputAccess {
         {
             eprintln!("audio output buffer preparation failed: {error}");
             self.consumer.fail_active_device();
-            return;
+            return PumpWait::Indefinite;
         }
-        producer.pump();
+        producer.pump()
     }
 
     /// Stop new production before waiting for any in-flight render or callback.
@@ -108,10 +118,16 @@ impl OutputAccess {
         Ok(true)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn notify_wake(&self) {
+        self.wake.notify();
+    }
+
     pub(super) fn leave_manual(&self) {
         self.clock.set_manual_output(false);
         self.consumer.resume_manual_suspend();
         self.manual_requested.store(false, Ordering::Release);
+        self.wake.notify();
     }
 
     /// An unfinished handoff has not paused or dropped the physical stream.

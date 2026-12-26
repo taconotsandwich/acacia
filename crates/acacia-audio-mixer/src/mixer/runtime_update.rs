@@ -35,4 +35,8 @@ impl RuntimeMailbox {
     pub fn take(&self) -> Option<Box<RuntimeUpdate>> {
         self.0.take()
     }
+
+    pub fn set_waker(&self, waker: std::task::Waker) {
+        self.0.set_waker(waker);
+    }
 }

@@ -391,6 +391,7 @@ impl AudioOutputStream {
             return Err(error);
         }
         self._stream = Some(stream);
+        self.access.notify_wake();
         Ok(AudioOutputFormat {
             buffering,
             sample_rate: selected.sample_rate(),

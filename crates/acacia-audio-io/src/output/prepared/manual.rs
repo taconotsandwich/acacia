@@ -24,7 +24,7 @@ impl RenderProducer {
     pub(in crate::output) fn drain_manual_commands(&mut self) {
         // Manual rendering has no callback deadline. Apply the entire queued
         // batch before producing its first sample, reclaiming between batches.
-        while self.drain() != 0 {}
+        while self.drain().0 != 0 {}
         drain_reclaims(&self.reclaims);
     }
 

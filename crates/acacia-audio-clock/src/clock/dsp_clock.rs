@@ -20,6 +20,8 @@ pub struct DspClock {
     session_epoch: Arc<AtomicU64>,
     /// Frames between a render and the speaker, as the output stream sees it.
     output_latency: AtomicU64,
+    /// Woken off-callback when pause, manual output or session state changes.
+    waker: Arc<Mutex<Option<std::task::Waker>>>,
     /// Control-thread weak link to the active `BeatClock` sharing this clock.
     musical_schedule: Mutex<Option<Weak<Mutex<SharedMusicalSchedule>>>>,
 }
@@ -45,6 +47,7 @@ impl DspClock {
             session: Arc::default(),
             session_epoch: Arc::default(),
             output_latency: AtomicU64::new(0),
+            waker: Arc::default(),
             musical_schedule: Mutex::new(None),
         }
     }
@@ -84,7 +87,9 @@ impl DspClock {
     }
 
     pub fn set_paused(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Release);
+        if self.paused.swap(paused, Ordering::AcqRel) != paused {
+            self.wake();
+        }
     }
 
     pub fn session_suspended(&self) -> bool {
@@ -147,6 +152,10 @@ pub trait DspClockInternal: Sized {
 
     fn set_output_latency_frames(&self, frames: u64);
 
+    fn set_waker(&self, waker: Option<std::task::Waker>);
+
+    fn wake(&self);
+
     fn schedule_quantized(
         &self,
         clock: Arc<DspClock>,
@@ -185,6 +194,7 @@ impl DspClockInternal for DspClock {
             session: Arc::clone(&self.session),
             session_epoch: Arc::clone(&self.session_epoch),
             output_latency: AtomicU64::new(0),
+            waker: Arc::clone(&self.waker),
             musical_schedule: Mutex::new(None),
         }
     }
@@ -196,11 +206,27 @@ impl DspClockInternal for DspClock {
             } else {
                 self.session_epoch.fetch_add(1, Ordering::Release);
             }
+            self.wake();
         }
     }
 
     fn set_output_latency_frames(&self, frames: u64) {
         self.output_latency.store(frames, Ordering::Relaxed);
+    }
+
+    fn set_waker(&self, waker: Option<std::task::Waker>) {
+        *self.waker.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = waker;
+    }
+
+    fn wake(&self) {
+        let waker = self
+            .waker
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
     }
 
     fn schedule_quantized(
