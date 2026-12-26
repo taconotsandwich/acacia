@@ -36,3 +36,5 @@ mod render3d_bindings;
     feature = "acacia-tilemap"
 ))]
 mod render_pass_scenes;
+#[cfg(feature = "acacia-animation2d")]
+mod skeleton2d;

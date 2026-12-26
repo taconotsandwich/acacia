@@ -44,8 +44,8 @@ and shader scene integration suites.
 - `tests/integration/shader_library.rs`: validates the engine Metal shader
   library corpus on macOS (`metal-toolchain`).
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
-  UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
-  render-pass scene validation suites, among them which components an idle
+  UI interleaving, 2D camera jobs/frame, 2D skeletal draws (`skeleton2d`), 3D
+  sky/subsurface bindings, and render-pass scene validation suites, among them which components an idle
   frame of a still scene marks changed, and the frames `acacia-render`'s
   output stage shows at a brightness and through the color vision filter
   (`render2d_camera_jobs/output_stage.rs`, whose expectations the lit 2D,

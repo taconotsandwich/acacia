@@ -208,6 +208,7 @@ acacia-lighting2d = [
     "acacia-render2d/lighting-2d",
     "acacia-light2d/authoring",
     "acacia-light2d/shader-authoring",
+    "acacia-animation2d?/lighting-2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
@@ -247,7 +248,10 @@ acacia-particles3d = [
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
+    "dep:acacia-animation2d",
     "dep:acacia-animation2d-shader-aot",
+    "acacia-animation2d/render",
+    "acacia-animation2d/shader-authoring",
 ]
 acacia-animation3d = [
     "dep:acacia-animation3d",
@@ -271,6 +275,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-zone = { path = "../acacia-zone" }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, optional = true }
 acacia-animation2d-shader-aot = { path = "../acacia-animation2d-shader-aot", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-cloth = { path = "../acacia-cloth", default-features = false, optional = true }

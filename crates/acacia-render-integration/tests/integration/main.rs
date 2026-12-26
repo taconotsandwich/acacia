@@ -18,6 +18,7 @@ mod package_shaders;
 #[cfg(feature = "acacia-rendering")]
 mod shader_library;
 #[cfg(any(
+    feature = "acacia-animation2d",
     feature = "acacia-compute",
     feature = "acacia-rendering3d",
     feature = "acacia-tilemap"

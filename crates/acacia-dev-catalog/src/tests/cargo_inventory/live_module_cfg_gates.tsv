@@ -142,7 +142,7 @@ acacia-render-integration	integration	particle_dimensions	all(+acacia-particles2
 acacia-render-integration	integration	post2d_chain	all(+acacia-post,+acacia-rendering2d)
 acacia-render-integration	integration	post3d_chain	all(+acacia-rendering3d,+acacia-ui)
 acacia-render-integration	integration	shader_library	+acacia-rendering
-acacia-render-integration	integration	shader_scenes	any(+acacia-compute,+acacia-rendering3d,+acacia-tilemap)
+acacia-render-integration	integration	shader_scenes	any(+acacia-animation2d,+acacia-compute,+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	shader_selection	+acacia-rendering
 acacia-render-integration	integration	uniform_sky	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render2d	integration	light2d_mrt	+lighting-2d
