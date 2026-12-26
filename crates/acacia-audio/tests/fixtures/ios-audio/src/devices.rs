@@ -87,7 +87,7 @@ fn check(timed: bool) -> Result<Duration, String> {
         }
     }
     let mut devices = acacia_audio::AudioDevices::new();
-    devices.watch(Duration::from_secs(120)).map_err(|e| e.to_string())?;
+    devices.watch().map_err(|e| e.to_string())?;
     crate::wait::wait_until("iOS device enumeration did not finish", None, || {
         (!devices.list().is_empty()).then_some(())
     });

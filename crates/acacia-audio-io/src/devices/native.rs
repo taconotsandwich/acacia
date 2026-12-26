@@ -282,6 +282,8 @@ pub(super) fn run_watcher_loop(
     }
 }
 
+const FALLBACK_POLL_INTERVAL: Duration = Duration::from_secs(5);
+
 /// A thread that responds to native notifications and polls as a fallback.
 pub(super) struct Watcher {
     stop: Arc<AtomicBool>,
@@ -289,13 +291,7 @@ pub(super) struct Watcher {
 }
 
 impl Watcher {
-    pub(super) fn start(cache: Arc<DeviceCache>, interval: Duration) -> Result<Self, AudioError> {
-        if interval.is_zero() {
-            return Err(AudioError::InvalidParameter {
-                name: "interval",
-                reason: "must be longer than zero",
-            });
-        }
+    pub(super) fn start(cache: Arc<DeviceCache>) -> Result<Self, AudioError> {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
@@ -337,7 +333,7 @@ impl Watcher {
                 };
                 #[cfg(not(target_os = "linux"))]
                 let is_covered = || notifications.is_some();
-                run_watcher_loop(&stopping, interval, is_covered, || {
+                run_watcher_loop(&stopping, FALLBACK_POLL_INTERVAL, is_covered, || {
                     // A host that fails to answer keeps the last good list.
                     let _ = refresh(&cache);
                 });

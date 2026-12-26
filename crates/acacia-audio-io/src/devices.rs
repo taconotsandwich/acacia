@@ -9,7 +9,6 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use acacia_audio_core::AudioError;
 
@@ -248,14 +247,13 @@ impl AudioDevices {
         platform::refresh(&self.cache)
     }
 
-    /// Keep the list current. Apple/Windows/Android changes wake enumeration immediately;
-    /// native hosts also poll every `interval` as a fallback, starting now,
-    /// on a thread of their own. The browser listens for
-    /// `devicechange` and ignores the interval. Calling it again restarts
-    /// the watcher.
-    pub fn watch(&mut self, interval: Duration) -> Result<(), AudioError> {
+    /// Keep the list current. Platform notifications wake enumeration on a
+    /// thread of their own, falling back to periodic polling only when OS
+    /// notification setup fails; the browser listens for `devicechange`.
+    /// Calling it again restarts the watcher.
+    pub fn watch(&mut self) -> Result<(), AudioError> {
         self.watcher = None;
-        self.watcher = Some(platform::Watcher::start(Arc::clone(&self.cache), interval)?);
+        self.watcher = Some(platform::Watcher::start(Arc::clone(&self.cache))?);
         Ok(())
     }
 

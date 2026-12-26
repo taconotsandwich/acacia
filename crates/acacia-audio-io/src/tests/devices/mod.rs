@@ -208,16 +208,6 @@ fn queries_filter_by_kind_and_id() {
 }
 
 #[test]
-fn watching_needs_an_interval() {
-    let mut devices = AudioDevices::new();
-    assert!(matches!(
-        devices.watch(Duration::ZERO),
-        Err(acacia_audio_core::AudioError::InvalidParameter { name: "interval", .. })
-    ));
-    assert!(!devices.is_watching());
-}
-
-#[test]
 fn watcher_loop_parks_without_polling_when_notifications_are_active() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -312,7 +302,7 @@ fn watcher_loop_polls_on_fallback_interval_without_notifications() {
 #[ignore = "talks to the host audio devices"]
 fn watching_the_host_fills_the_list_and_stops_on_unwatch() {
     let mut devices = AudioDevices::new();
-    devices.watch(Duration::from_millis(50)).unwrap();
+    devices.watch().unwrap();
     assert!(devices.is_watching());
 
     crate::workloads::wait::wait_until("device watcher did not finish listing", None, || {

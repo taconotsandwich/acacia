@@ -4,8 +4,6 @@
 //! `EarlyUpdate` or on a refresh the script asks for, so a count and the
 //! reads that follow it agree within a frame.
 
-use std::time::Duration;
-
 use crate::ffi_types::FfiAudioDeviceInfo;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
@@ -136,8 +134,8 @@ pub extern "C" fn acacia_audio_devices_refresh() -> StatusCode {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_devices_watch(interval_ms: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| change(|devices| devices.watch(Duration::from_millis(u64::from(interval_ms)))))
+pub extern "C" fn acacia_audio_devices_watch() -> StatusCode {
+    acacia_ffi_abi::guard(|| change(AudioDevices::watch))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

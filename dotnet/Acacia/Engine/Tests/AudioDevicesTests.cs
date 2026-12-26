@@ -27,10 +27,6 @@ public class AudioDevicesTests
     [Fact]
     public void InvalidArguments_ThrowBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioDevices.Watch(TimeSpan.Zero));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioDevices.Watch(TimeSpan.FromMilliseconds(0.25)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioDevices.Watch(TimeSpan.FromSeconds(-1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioDevices.Watch(TimeSpan.FromDays(60)));
         Assert.Throws<ArgumentException>(() => AudioDevices.Find(AudioDeviceKind.Input, ""));
         Assert.Throws<ArgumentException>(() => AudioDevices.Find(AudioDeviceKind.Input, "   "));
         Assert.Throws<ArgumentNullException>(() => AudioDevices.Find(AudioDeviceKind.Input, null!));
@@ -49,7 +45,7 @@ public class AudioDevicesTests
         Assert.Throws<InvalidOperationException>(() => AudioDevices.Find(AudioDeviceKind.Output, "core:speakers"));
         Assert.Throws<InvalidOperationException>(() => AudioDevices.Generation);
         Assert.Throws<InvalidOperationException>(() => AudioDevices.Refresh());
-        Assert.Throws<InvalidOperationException>(() => AudioDevices.Watch(TimeSpan.FromSeconds(1)));
+        Assert.Throws<InvalidOperationException>(() => AudioDevices.Watch());
         Assert.Throws<InvalidOperationException>(() => AudioDevices.Unwatch());
         Assert.Throws<InvalidOperationException>(() => AudioDevices.IsWatching);
     }

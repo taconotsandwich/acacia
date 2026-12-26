@@ -177,9 +177,7 @@ pub fn watch_devices(enabled: bool) -> Result<(), JsValue> {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
         let mut devices = session.app.world.resource_mut::<AudioDevices>();
         if enabled {
-            devices
-                .watch(std::time::Duration::from_millis(100))
-                .map_err(|error| JsValue::from_str(&error.to_string()))
+            devices.watch().map_err(|error| JsValue::from_str(&error.to_string()))
         } else {
             devices.unwatch();
             Ok(())
@@ -396,9 +394,7 @@ pub fn start_output_tone() -> Result<(), JsValue> {
             })
             .collect();
         let clip = acacia_audio::AudioClip::buffered(samples.into(), rate, 2, u64::from(rate), 1.0);
-        acacia_audio::engine::AudioState::of_mut(&mut session
-            .app
-            .world.resource_mut::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of_mut(&mut session.app.world.resource_mut::<acacia_audio::Audio>())
             .play(
                 &clip,
                 &acacia_audio::AudioPlayOptions {
