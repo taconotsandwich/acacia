@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Rect;
+use acacia_core::{FilterMode, Rect};
 use acacia_ecs::world::World;
 #[cfg(feature = "lighting-2d")]
 use acacia_gpu::GpuTextureId;
@@ -9,8 +9,9 @@ use crate::atlas_index::SpriteAtlasIndex;
 #[cfg(feature = "lighting-2d")]
 use crate::atlas_index::SpriteNormalIndex;
 use crate::gpu_cull::{GpuPreparedDrawBuffers, NonSpriteDraw, PreparedGpuView};
-use crate::gpu_table::{SpriteCullParams, SpriteGpuTable};
+use crate::gpu_table::{PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable};
 use crate::instance::SpriteInstance;
+use crate::polygon_mesh::SpritePolygonMeshCache;
 
 use super::quad_bounds;
 
@@ -24,6 +25,7 @@ pub(crate) fn submit_gpu_sprite_slice(
     pipelines: &crate::render_resources::SpritePipelines,
     buffers: &GpuPreparedDrawBuffers,
     use_bindless: bool,
+    uniform_filter_mode: Option<FilterMode>,
     lit: bool,
     slice_index: usize,
 ) {
@@ -65,7 +67,8 @@ pub(crate) fn submit_gpu_sprite_slice(
         let Ok(atlas_view) = textures.view(entry.texture) else {
             return;
         };
-        let Ok(atlas_bg) = resources.atlas_bind_group(gpu, entry.texture, entry.filter_mode, atlas_view) else {
+        let filter_mode = uniform_filter_mode.unwrap_or(entry.filter_mode);
+        let Ok(atlas_bg) = resources.atlas_bind_group(gpu, entry.texture, filter_mode, atlas_view) else {
             return;
         };
         pass.set_pipeline(pipelines.sprite(entry.alpha_mode, lit));
@@ -84,7 +87,7 @@ pub(crate) fn submit_gpu_sprite_slice(
             let Ok(normal_view) = textures.view(normal_handle) else {
                 return;
             };
-            let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, entry.filter_mode, normal_view) else {
+            let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, filter_mode, normal_view) else {
                 return;
             };
             pass.set_bind_group(2, &normal_bg, &[]);
@@ -95,11 +98,74 @@ pub(crate) fn submit_gpu_sprite_slice(
     pass.draw_indexed_indirect(&buffers.indirect_args, offset);
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn submit_polygon_sprite_draw(
+    world: &World,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    resources: &crate::render_resources::SpriteRenderResources,
+    pipelines: &crate::render_resources::SpritePipelines,
+    polygon_instances: &(acacia_gpu::api::Buffer, u64),
+    draw: &PreparedPolygonDraw,
+    poly_index: usize,
+    lit: bool,
+    #[cfg(feature = "lighting-2d")] lighting: Option<&acacia_gpu::api::BindGroup>,
+) {
+    use crate::view_uniform::SpriteViewBuffer;
+
+    let (Some(view), Some(atlas_index), Some(mesh_cache)) = (
+        world.get_resource::<SpriteViewBuffer>(),
+        world.get_resource::<SpriteAtlasIndex>(),
+        world.get_resource::<SpritePolygonMeshCache>(),
+    ) else {
+        return;
+    };
+    let Some(mesh) = mesh_cache.get(draw.sprite_id) else {
+        return;
+    };
+    let Some(atlas_entry) = atlas_index.entries().get(draw.atlas_index as usize) else {
+        return;
+    };
+    let Ok(atlas_view) = textures.view(atlas_entry.texture) else {
+        return;
+    };
+    let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, draw.filter_mode, atlas_view) else {
+        return;
+    };
+    pass.set_pipeline(pipelines.sprite(draw.alpha_mode, lit));
+    pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+    pass.set_vertex_buffer(1, polygon_instances.0.slice(0..polygon_instances.1));
+    pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+    pass.set_bind_group(0, &view.bind_group, &[]);
+    pass.set_bind_group(1, &atlas_bg, &[]);
+    #[cfg(feature = "lighting-2d")]
+    if lit {
+        let normal_handle = world
+            .get_resource::<SpriteNormalIndex>()
+            .and_then(|idx| idx.textures().get(draw.normal_index as usize).copied())
+            .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
+            .unwrap_or(resources.default_normal_texture);
+        let Ok(normal_view) = textures.view(normal_handle) else {
+            return;
+        };
+        let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, draw.filter_mode, normal_view) else {
+            return;
+        };
+        pass.set_bind_group(2, &normal_bg, &[]);
+        if let Some(group) = lighting {
+            pass.set_bind_group(3, group, &[]);
+        }
+    }
+    pass.draw_indexed(0..mesh.index_count, 0, (poly_index as u32)..(poly_index as u32 + 1));
+}
+
 pub(crate) struct FallbackSpriteEntry {
     pub sort_key: u128,
     pub entity_tie: (u32, u32),
     pub atlas_index: u32,
     pub normal_index: u32,
+    pub filter_mode: FilterMode,
     pub instance: SpriteInstance,
     pub previous: SpriteInstance,
 }
@@ -111,7 +177,9 @@ pub(crate) fn cull_and_sort_table_records(
     records: &[crate::gpu_table::GpuSpriteRecord],
     params: &SpriteCullParams,
 ) -> Vec<FallbackSpriteEntry> {
-    use crate::gpu_table::{FLAG_ATLAS_READY, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT, SORT_MODE_YSORT};
+    use crate::gpu_table::{
+        FILTER_LINEAR_BIT, FLAG_ATLAS_READY, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT, SORT_MODE_YSORT,
+    };
     let viewport = Rect::from_min_max(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
         Vec2::new(params.viewport_max_x, params.viewport_max_y),
@@ -163,11 +231,17 @@ pub(crate) fn cull_and_sort_table_records(
             flags_atlas: 0,
             fill: [0; 4],
         };
+        let filter_mode = if (rec.sort_meta & (1 << FILTER_LINEAR_BIT)) != 0 {
+            FilterMode::Linear
+        } else {
+            FilterMode::Nearest
+        };
         entries.push(FallbackSpriteEntry {
             sort_key,
             entity_tie: (rec.entity_gen.min(0x7FFF), rec.entity_index),
             atlas_index,
             normal_index: rec.normal_index,
+            filter_mode,
             instance,
             previous,
         });
@@ -180,9 +254,10 @@ pub(crate) fn fallback_entry_matches_batch(
     entry: &FallbackSpriteEntry,
     atlas_index: u32,
     normal_index: u32,
+    filter_mode: FilterMode,
     lit: bool,
 ) -> bool {
-    entry.atlas_index == atlas_index && (!lit || entry.normal_index == normal_index)
+    entry.atlas_index == atlas_index && entry.filter_mode == filter_mode && (!lit || entry.normal_index == normal_index)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -233,14 +308,14 @@ pub(crate) fn submit_table_fallback(
         while i < end {
             let atlas_slot = entries[i].atlas_index;
             let normal_slot = entries[i].normal_index;
+            let filter_mode = entries[i].filter_mode;
             let mut j = i + 1;
-            while j < end && fallback_entry_matches_batch(&entries[j], atlas_slot, normal_slot, lit) {
+            while j < end && fallback_entry_matches_batch(&entries[j], atlas_slot, normal_slot, filter_mode, lit) {
                 j += 1;
             }
             if let Some(atlas_entry) = atlas_index.entries().get(atlas_slot as usize)
                 && let Ok(atlas_view) = textures.view(atlas_entry.texture)
-                && let Ok(atlas_bg) =
-                    resources.atlas_bind_group(gpu, atlas_entry.texture, atlas_entry.filter_mode, atlas_view)
+                && let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, filter_mode, atlas_view)
             {
                 pass.set_pipeline(pipelines.sprite(atlas_entry.alpha_mode, lit));
                 pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
@@ -256,8 +331,7 @@ pub(crate) fn submit_table_fallback(
                         .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
                         .unwrap_or(resources.default_normal_texture);
                     if let Ok(normal_view) = textures.view(normal_handle)
-                        && let Ok(normal_bg) =
-                            resources.normal_bind_group(gpu, normal_handle, atlas_entry.filter_mode, normal_view)
+                        && let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, filter_mode, normal_view)
                     {
                         pass.set_bind_group(2, &normal_bg, &[]);
                         true

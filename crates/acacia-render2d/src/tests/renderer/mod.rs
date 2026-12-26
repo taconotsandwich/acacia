@@ -16,6 +16,60 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
     assert_eq!(r.color, Color::WHITE);
     assert_eq!(r.sort_layer, SortLayer::new(0));
     assert_eq!(r.sort_order, SortOrder::new(0));
+    assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
+    assert_eq!(r.size(), Vec2::ONE);
+    assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+}
+
+#[test]
+fn draw_mode_size_and_filter_mode_builders_and_validation() {
+    let mut r = SpriteRenderer::new(dummy_sprite())
+        .with_draw_mode(SpriteDrawMode::Sliced)
+        .with_size(Vec2::new(4.5, 2.25))
+        .expect("valid positive size")
+        .with_filter_mode(SpriteFilterMode::Nearest);
+    assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
+    assert_eq!(r.size(), Vec2::new(4.5, 2.25));
+    assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
+
+    r.set_draw_mode(SpriteDrawMode::Tiled);
+    r.set_filter_mode(SpriteFilterMode::Linear);
+    r.set_size(Vec2::ZERO).expect("zero size is valid");
+    assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
+    assert_eq!(r.size(), Vec2::ZERO);
+    assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
+
+    for invalid in [
+        Vec2::new(-0.1, 1.0),
+        Vec2::new(1.0, -0.1),
+        Vec2::new(f32::NAN, 1.0),
+        Vec2::new(1.0, f32::NAN),
+        Vec2::new(f32::INFINITY, 1.0),
+        Vec2::new(1.0, f32::NEG_INFINITY),
+    ] {
+        assert_eq!(r.set_size(invalid), Err(SpriteRendererError::InvalidSize));
+        assert_eq!(
+            SpriteRenderer::new(dummy_sprite()).with_size(invalid).unwrap_err(),
+            SpriteRendererError::InvalidSize
+        );
+    }
+    assert_eq!(r.size(), Vec2::ZERO);
+
+    assert_eq!(SpriteDrawMode::Simple.as_str(), "Simple");
+    assert_eq!(SpriteDrawMode::Sliced.as_str(), "Sliced");
+    assert_eq!(SpriteDrawMode::Tiled.as_str(), "Tiled");
+    assert_eq!(SpriteDrawMode::from_name("Simple"), Some(SpriteDrawMode::Simple));
+    assert_eq!(SpriteDrawMode::from_name("Sliced"), Some(SpriteDrawMode::Sliced));
+    assert_eq!(SpriteDrawMode::from_name("Tiled"), Some(SpriteDrawMode::Tiled));
+    assert_eq!(SpriteDrawMode::from_name("Other"), None);
+
+    assert_eq!(SpriteFilterMode::Atlas.as_str(), "Atlas");
+    assert_eq!(SpriteFilterMode::Nearest.as_str(), "Nearest");
+    assert_eq!(SpriteFilterMode::Linear.as_str(), "Linear");
+    assert_eq!(SpriteFilterMode::from_name("Atlas"), Some(SpriteFilterMode::Atlas));
+    assert_eq!(SpriteFilterMode::from_name("Nearest"), Some(SpriteFilterMode::Nearest));
+    assert_eq!(SpriteFilterMode::from_name("Linear"), Some(SpriteFilterMode::Linear));
+    assert_eq!(SpriteFilterMode::from_name("Other"), None);
 }
 
 #[test]

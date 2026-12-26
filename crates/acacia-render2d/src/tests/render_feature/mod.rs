@@ -150,18 +150,21 @@ fn lit_batching_splits_same_atlas_by_normal_index() {
         entity_tie: (1, 0),
         atlas_index: 2,
         normal_index: 5,
+        filter_mode: FilterMode::Nearest,
         instance,
         previous: instance,
     };
 
-    for (atlas_index, normal_index, lit, expected) in [
-        (2, 0, false, true),
-        (2, 0, true, false),
-        (2, 5, true, true),
-        (3, 5, true, false),
+    for (atlas_index, normal_index, filter_mode, lit, expected) in [
+        (2, 0, FilterMode::Nearest, false, true),
+        (2, 0, FilterMode::Linear, false, false),
+        (2, 0, FilterMode::Nearest, true, false),
+        (2, 5, FilterMode::Nearest, true, true),
+        (2, 5, FilterMode::Linear, true, false),
+        (3, 5, FilterMode::Nearest, true, false),
     ] {
         assert_eq!(
-            fallback_entry_matches_batch(&entry, atlas_index, normal_index, lit),
+            fallback_entry_matches_batch(&entry, atlas_index, normal_index, filter_mode, lit),
             expected
         );
     }
@@ -530,6 +533,66 @@ fn collect_breaks_sort_key_ties_by_entity() {
         frame.sprites[1].instance.affine2_row0[2], 1.0,
         "second sprite should be the second-spawned entity (b, at x=+1.0)"
     );
+}
+
+#[test]
+fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
+    use crate::renderer::{SpriteDrawMode, SpriteFilterMode};
+    use glam::Vec4;
+
+    let mut world = world_with_camera((400, 400));
+    let atlas = loaded_atlas(); // Linear atlas
+    let mut inner = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Vec2::splat(0.5),
+        100.0,
+    );
+    inner.border = Some(Vec4::new(16.0, 16.0, 16.0, 16.0));
+    let sprite = loaded(AssetId::new(), inner);
+
+    let sliced = world.spawn();
+    world.add_component(
+        sliced,
+        SpriteRenderer::new(sprite.clone())
+            .with_draw_mode(SpriteDrawMode::Sliced)
+            .with_size(Vec2::new(2.0, 1.5))
+            .unwrap()
+            .with_filter_mode(SpriteFilterMode::Nearest),
+    );
+    world.add_component(sliced, make_global(Vec2::ZERO));
+
+    let zero_sized = world.spawn();
+    world.add_component(
+        zero_sized,
+        SpriteRenderer::new(sprite)
+            .with_draw_mode(SpriteDrawMode::Tiled)
+            .with_size(Vec2::ZERO)
+            .unwrap(),
+    );
+    world.add_component(zero_sized, make_global(Vec2::ZERO));
+
+    let frame = collect_sprites(&world);
+    assert_eq!(frame.sprites.len(), 9);
+    assert!(frame.sprites.iter().all(|s| s.entity == sliced));
+    assert!(frame.sprites.iter().all(|s| s.atlas_filter_mode == FilterMode::Nearest));
+
+    let vp = crate::view_uniform::build_view_projection(
+        &Camera2D::default(),
+        Vec2::ZERO,
+        &ScreenSize::new(400, 400),
+        &PixelsPerUnit::default(),
+    );
+    let params = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp);
+    let visible = cull_2d_entities(&world, &params);
+    assert_eq!(visible, vec![sliced]);
+}
+
+fn loaded<T: acacia_core::Asset>(id: AssetId, value: T) -> Handle<T> {
+    let h = Handle::new(id);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, value);
+    h
 }
 
 mod motion;

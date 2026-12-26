@@ -1,26 +1,23 @@
 use acacia_ecs::world::World;
 use acacia_render::RenderPassEvent;
-use acacia_render::camera_pass_rect;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use acacia_render::target_settings::RenderTargetSettings;
-use glam::Vec2;
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{Render2DView, current_camera2d_job, render_2d_view};
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, camera2d_clear_color, viewport_rect};
-use crate::gpu_cull::{
-    NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule, can_use_bindless,
-    can_use_gpu_indirect,
-};
-use crate::gpu_table::{SpriteCullParams, SpriteGpuTable};
+use crate::camera2d::camera2d_clear_color;
+use crate::gpu_cull::{NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource};
+use crate::gpu_table::SpriteGpuTable;
 use crate::pipeline::SpriteTargetSpace;
-use crate::sort::IsometricProjection;
 
 use super::contributor::{RenderDrawRegistry2D, RenderPassTarget2D};
-use super::sprite_batch::{submit_gpu_sprite_slice, submit_table_fallback};
+use super::cull_pass::{
+    PassOutputSizing, add_sprite_cull_pass, build_cull_params, collect_non_sprite_draws, resolve_pass_viewport,
+};
+use super::sprite_batch::{submit_gpu_sprite_slice, submit_polygon_sprite_draw, submit_table_fallback};
 #[cfg(feature = "lighting-2d")]
 use super::world_lighting;
 use super::{SPRITE_NORMAL_TARGET, motion};
@@ -197,85 +194,6 @@ fn render2d_target_space(target: &str) -> SpriteTargetSpace {
     }
 }
 
-pub(crate) fn build_cull_params(
-    world: &World,
-    view: Render2DView,
-    sprite_count: u32,
-    supports_first_instance: bool,
-) -> SpriteCullParams {
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
-    let iso_axis = world
-        .get_resource::<IsometricProjection>()
-        .map(|proj| proj.axis)
-        .unwrap_or(Vec2::ONE);
-    let (viewport_min, viewport_max, cull_bounds, culling_mask) = match view {
-        Render2DView::Camera2D(camera) => {
-            let screen = camera_2d_target_size(world, &camera.camera);
-            let rect = viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu);
-            (rect.min(), rect.max(), 1u32, camera.camera.culling_mask)
-        }
-        Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),
-    };
-    SpriteCullParams {
-        viewport_min_x: viewport_min.x,
-        viewport_min_y: viewport_min.y,
-        viewport_max_x: viewport_max.x,
-        viewport_max_y: viewport_max.y,
-        iso_axis_x: iso_axis.x,
-        iso_axis_y: iso_axis.y,
-        cull_bounds,
-        culling_mask,
-        sprite_count,
-        sort_capacity: 0,
-        slice_count: 1,
-        use_first_instance: u32::from(supports_first_instance),
-    }
-}
-
-fn collect_non_sprite_draws(
-    world: &World,
-    contributes: bool,
-    world_ui_keys: &[u128],
-    world_text_keys: &[u128],
-) -> Vec<NonSpriteDraw> {
-    let mut ordered = Vec::new();
-    let mut contributed = Vec::new();
-    if contributes && let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
-        for (contributor_index, contributor) in registry.iter().enumerate() {
-            contributed.clear();
-            contributor.collect(world, &mut contributed);
-            ordered.extend(contributed.iter().map(|draw| NonSpriteDraw {
-                sort_key: draw.sort_key,
-                kind: NonSpriteDrawKind::Contributor {
-                    contributor_index,
-                    item_index: draw.item_index,
-                },
-            }));
-        }
-    }
-    #[cfg(feature = "ui-integration")]
-    for (ui_index, &sort_key) in world_ui_keys.iter().enumerate() {
-        ordered.push(NonSpriteDraw {
-            sort_key,
-            kind: NonSpriteDrawKind::WorldUI(ui_index),
-        });
-    }
-    #[cfg(not(feature = "ui-integration"))]
-    let _ = world_ui_keys;
-    for (text_index, &sort_key) in world_text_keys.iter().enumerate() {
-        ordered.push(NonSpriteDraw {
-            sort_key,
-            kind: NonSpriteDrawKind::WorldText(text_index),
-        });
-    }
-    // Stable sort preserves contributor registration order.
-    ordered.sort_by_key(|draw| draw.sort_key);
-    ordered
-}
-
 impl AcaciaRenderFeature for AcaciaSpritesFeature {
     fn id(&self) -> &'static str {
         SPRITES_FEATURE_ID
@@ -334,143 +252,6 @@ struct LayerTarget {
 struct LayerClear {
     fill: Option<acacia_rhi::Color>,
     clears_output: bool,
-}
-
-#[derive(Clone, Copy)]
-struct PassOutputSizing {
-    job_native: Option<(u32, u32, u32, u32)>,
-    native: (u32, u32, u32, u32),
-    writes_output: bool,
-    output_import: Option<acacia_gpu::GpuTextureId>,
-}
-
-fn resolve_pass_viewport(
-    view: Render2DView,
-    sizing: PassOutputSizing,
-    target_extent: (u32, u32),
-    resources: &acacia_render::context::RenderResources<'_>,
-) -> Option<acacia_render::CameraViewportPixels> {
-    let (width, height) = target_extent;
-    match (view, sizing.job_native) {
-        (Render2DView::Camera2D(camera), Some(native)) => {
-            let output = if sizing.writes_output {
-                Some((width, height))
-            } else {
-                sizing
-                    .output_import
-                    .and_then(|handle| resources.textures.texture(handle).ok())
-                    .map(|output| (output.width(), output.height()))
-            };
-            let (output_width, output_height) = output?;
-            camera_pass_rect(
-                acacia_render::engine::viewport_pixel_rect(camera.camera.viewport(), output_width, output_height),
-                native,
-                (!sizing.writes_output).then_some((width, height)),
-            )
-        }
-        (Render2DView::Camera2D(camera), None) => Some(acacia_render::engine::viewport_pixel_rect(
-            camera.camera.viewport(),
-            width,
-            height,
-        )),
-        (Render2DView::World3D { .. }, _) if sizing.writes_output => {
-            let (x, y, width, height) = sizing.native;
-            Some(acacia_render::CameraViewportPixels { x, y, width, height })
-        }
-        (Render2DView::World3D { .. }, _) => Some(acacia_render::CameraViewportPixels {
-            x: 0,
-            y: 0,
-            width,
-            height,
-        }),
-    }
-}
-
-fn add_sprite_cull_pass(
-    graph: &mut RhiRenderGraph,
-    cull_pass_name: &'static str,
-    cull_ready_name: &'static str,
-    active_view: Render2DView,
-    lit_any: bool,
-    interleaved_keys: (Vec<u128>, Vec<u128>),
-) {
-    let (ui_keys_for_cull, text_keys_for_cull) = interleaved_keys;
-    graph.add_compute_pass(cull_pass_name, move |builder| {
-        builder.write_buffer(cull_ready_name, acacia_rhi::BufferUsages::STORAGE, 4);
-        builder.set_compute_execute_with_world(move |context, world, resources| {
-            use crate::render_resources::SpriteRenderResources;
-
-            let (Some(table), Some(sprite_resources), Some(culler_res)) = (
-                world.get_resource::<SpriteGpuTable>(),
-                world.get_resource::<SpriteRenderResources>(),
-                world.get_resource::<SpriteGpuCullerResource>(),
-            ) else {
-                return;
-            };
-            let Some(table_buffer) = table.gpu_buffer() else {
-                return;
-            };
-            let contributes = matches!(active_view, Render2DView::Camera2D(_));
-            let non_sprite_draws = collect_non_sprite_draws(world, contributes, &ui_keys_for_cull, &text_keys_for_cull);
-            let keys: Vec<u128> = non_sprite_draws.iter().map(|d| d.sort_key).collect();
-            let schedule = build_slice_schedule(&keys);
-
-            let atlas_count = world
-                .get_resource::<SpriteAtlasIndex>()
-                .map_or(0, |idx| idx.entries().len());
-            let normal_count = world
-                .get_resource::<SpriteNormalIndex>()
-                .map_or(1, |idx| idx.textures().len());
-            let use_bindless = can_use_bindless(
-                atlas_count,
-                normal_count,
-                lit_any,
-                sprite_resources.bindless_atlas_capacity,
-                sprite_resources.bindless_normal_capacity,
-            );
-            let gpu_indirect_ok = can_use_gpu_indirect(
-                use_bindless,
-                atlas_count,
-                normal_count,
-                lit_any,
-                sprite_resources.supports_first_instance,
-                schedule.slice_count(),
-            );
-            let params = build_cull_params(
-                world,
-                active_view,
-                table.high_water() as u32,
-                sprite_resources.supports_first_instance,
-            );
-            let mut culler = culler_res.lock();
-            let encoded_ok = if gpu_indirect_ok {
-                match culler.prepare_and_encode(
-                    resources.gpu,
-                    &sprite_resources,
-                    table_buffer,
-                    table.gpu_buffer_generation(),
-                    context.pass(),
-                    params,
-                    &schedule.boundary_keys,
-                ) {
-                    Ok(()) => true,
-                    Err(error) => {
-                        tracing::warn!(%error, "GPU sprite cull pass failed");
-                        false
-                    }
-                }
-            } else {
-                false
-            };
-            culler.set_prepared_view(PreparedGpuView {
-                gpu_indirect_ok: encoded_ok,
-                use_bindless: encoded_ok && use_bindless,
-                params,
-                schedule,
-                non_sprite_draws,
-            });
-        });
-    });
 }
 
 impl AcaciaSpritesFeature {
@@ -674,7 +455,11 @@ impl AcaciaSpritesFeature {
         let has_gpu_sprites = view.is_some()
             && world
                 .get_resource::<SpriteGpuTable>()
-                .is_some_and(|table| table.gpu_buffer().is_some() && table.live_count_for_mask(culling_mask) > 0);
+                .is_some_and(|table| table.gpu_buffer().is_some() && table.quad_live_count_for_mask(culling_mask) > 0);
+        let has_polygon_sprites = view.is_some()
+            && world
+                .get_resource::<SpriteGpuTable>()
+                .is_some_and(|table| table.polygon_live_count_for_mask(culling_mask) > 0);
         let sizing = PassOutputSizing {
             job_native: job.map(|_| native),
             native,
@@ -763,19 +548,49 @@ impl AcaciaSpritesFeature {
                 } else {
                     None
                 };
-                let non_sprite_draws = match &gpu_view {
-                    Some(v) => v.non_sprite_draws.clone(),
-                    None => collect_non_sprite_draws(
-                        world,
-                        matches!(view, Render2DView::Camera2D(_)),
-                        &world_ui_keys,
-                        &world_text_keys,
-                    ),
+                let (polygon_draws, non_sprite_draws) = match &gpu_view {
+                    Some(v) => (v.polygon_draws.clone(), v.non_sprite_draws.clone()),
+                    None => {
+                        let polys = if has_polygon_sprites && let Some(table) = world.get_resource::<SpriteGpuTable>() {
+                            let params = build_cull_params(world, view, 0, false);
+                            let draws = table.cull_and_sort_polygons(&params);
+                            if let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>() {
+                                culler_res.lock().set_prepared_view(PreparedGpuView {
+                                    params,
+                                    polygon_draws: draws.clone(),
+                                    ..Default::default()
+                                });
+                            }
+                            draws
+                        } else {
+                            Vec::new()
+                        };
+                        let non_sprites = collect_non_sprite_draws(
+                            world,
+                            matches!(view, Render2DView::Camera2D(_)),
+                            &world_ui_keys,
+                            &world_text_keys,
+                            &polys,
+                        );
+                        (polys, non_sprites)
+                    }
                 };
 
                 if !has_gpu_sprites && non_sprite_draws.is_empty() && fill.is_none() {
                     return;
                 }
+
+                let polygon_instances = if !polygon_draws.is_empty()
+                    && let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>()
+                {
+                    culler_res
+                        .lock()
+                        .ensure_polygon_instances_buffer(resources.gpu, &polygon_draws)
+                        .ok()
+                        .flatten()
+                } else {
+                    None
+                };
 
                 #[cfg(feature = "lighting-2d")]
                 let lighting = if let Some(shadow_id) = shadow_id {
@@ -887,6 +702,29 @@ impl AcaciaSpritesFeature {
                             pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                         }
                     }
+                    NonSpriteDrawKind::PolygonSprite(poly_index) => {
+                        if let (Some(draw), Some(poly_buf), Some(pipelines), Some(sprite_res)) = (
+                            polygon_draws.get(poly_index),
+                            polygon_instances.as_ref(),
+                            sprite_pipelines.as_ref(),
+                            sprites.as_ref(),
+                        ) {
+                            submit_polygon_sprite_draw(
+                                world,
+                                pass,
+                                resources.gpu,
+                                resources.textures,
+                                sprite_res,
+                                pipelines,
+                                poly_buf,
+                                draw,
+                                poly_index,
+                                lit_any,
+                                #[cfg(feature = "lighting-2d")]
+                                lighting.as_ref(),
+                            );
+                        }
+                    }
                 };
 
                 if let (Some(v), Some(buffers), Some(pipelines), Some(sprite_res)) = (
@@ -895,8 +733,6 @@ impl AcaciaSpritesFeature {
                     sprite_pipelines.as_ref(),
                     sprites.as_ref(),
                 ) {
-                    // GPU-driven indirect path: draw slice 0, then interleave
-                    // each non-sprite boundary group with the next sprite slice.
                     submit_gpu_sprite_slice(
                         world,
                         pass,
@@ -906,12 +742,17 @@ impl AcaciaSpritesFeature {
                         pipelines,
                         buffers,
                         v.use_bindless,
+                        v.uniform_filter_mode,
                         lit_any,
                         0,
                     );
                     for (b, range) in v.schedule.non_sprite_groups.iter().enumerate() {
                         for &draw in &non_sprite_draws[range.clone()] {
                             submit_non_sprite(pass, draw);
+                        }
+                        #[cfg(feature = "lighting-2d")]
+                        if let Some(group) = &lighting {
+                            pass.set_bind_group(3, group, &[]);
                         }
                         submit_gpu_sprite_slice(
                             world,
@@ -922,6 +763,7 @@ impl AcaciaSpritesFeature {
                             pipelines,
                             buffers,
                             v.use_bindless,
+                            v.uniform_filter_mode,
                             lit_any,
                             b + 1,
                         );

@@ -1,6 +1,10 @@
 use super::super::sprite_batch::{cull_and_sort_table_records, fallback_entry_matches_batch};
 use super::*;
+use crate::gpu_cull::build_slice_schedule;
+use crate::gpu_table::SpriteCullParams;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::FilterMode;
+use glam::Vec2;
 
 #[test]
 fn slice_schedule_splits_sprite_draws_at_contributor_sort_boundaries() {
@@ -268,10 +272,36 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
     assert_eq!(sorted[3].entity_tie, (0x7FFF, 9));
     assert_eq!(sorted[0].previous.affine2_row0[2], -1.0);
 
-    // Batch matching ignores normal_index when unlit and enforces it when lit.
-    assert!(fallback_entry_matches_batch(&sorted[1], 1, 2, false));
-    assert!(!fallback_entry_matches_batch(&sorted[1], 1, 2, true));
-    assert!(fallback_entry_matches_batch(&sorted[1], 1, 3, true));
+    // Batch matching ignores normal_index when unlit and enforces it when lit,
+    // while always splitting on effective filter_mode.
+    assert!(fallback_entry_matches_batch(
+        &sorted[1],
+        1,
+        2,
+        FilterMode::Nearest,
+        false
+    ));
+    assert!(!fallback_entry_matches_batch(
+        &sorted[1],
+        1,
+        2,
+        FilterMode::Linear,
+        false
+    ));
+    assert!(!fallback_entry_matches_batch(
+        &sorted[1],
+        1,
+        2,
+        FilterMode::Nearest,
+        true
+    ));
+    assert!(fallback_entry_matches_batch(
+        &sorted[1],
+        1,
+        3,
+        FilterMode::Nearest,
+        true
+    ));
 }
 
 #[test]

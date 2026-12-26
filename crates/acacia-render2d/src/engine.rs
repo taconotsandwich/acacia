@@ -19,7 +19,7 @@ use glam::{Vec2, Vec4};
 #[cfg(feature = "render")]
 use crate::camera2d::Camera2D;
 #[cfg(feature = "render")]
-use crate::renderer::{SpriteRenderer, SpriteRendererFlags};
+use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer, SpriteRendererError, SpriteRendererFlags};
 #[cfg(feature = "render")]
 use crate::sort::{ParallaxLayer, ParallaxLayerError};
 use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, TextureAtlas};
@@ -361,6 +361,66 @@ pub fn check_sprite_color(color: Color, name: &'static str) -> Result<Color, Spr
     } else {
         Err(SpriteColorOutOfRange(name))
     }
+}
+
+#[cfg(feature = "render")]
+pub const fn sprite_draw_mode_from_u8(raw: u8) -> Option<SpriteDrawMode> {
+    match raw {
+        0 => Some(SpriteDrawMode::Simple),
+        1 => Some(SpriteDrawMode::Sliced),
+        2 => Some(SpriteDrawMode::Tiled),
+        _ => None,
+    }
+}
+
+#[cfg(feature = "render")]
+pub const fn sprite_filter_mode_from_u8(raw: u8) -> Option<SpriteFilterMode> {
+    match raw {
+        0 => Some(SpriteFilterMode::Atlas),
+        1 => Some(SpriteFilterMode::Nearest),
+        2 => Some(SpriteFilterMode::Linear),
+        _ => None,
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_draw_mode(
+    _current: &SpriteRenderer,
+    mode: SpriteDrawMode,
+) -> Result<SpriteDrawMode, SpriteRendererError> {
+    Ok(mode)
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_draw_mode(target: &mut SpriteRenderer, mode: SpriteDrawMode) {
+    target.draw_mode = mode;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_size(_current: &SpriteRenderer, size: Vec2) -> Result<Vec2, SpriteRendererError> {
+    if size.is_finite() && size.x >= 0.0 && size.y >= 0.0 {
+        Ok(size)
+    } else {
+        Err(SpriteRendererError::InvalidSize)
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_size(target: &mut SpriteRenderer, size: Vec2) {
+    target.size = size;
+}
+
+#[cfg(feature = "render")]
+pub fn check_set_filter_mode(
+    _current: &SpriteRenderer,
+    mode: SpriteFilterMode,
+) -> Result<SpriteFilterMode, SpriteRendererError> {
+    Ok(mode)
+}
+
+#[cfg(feature = "render")]
+pub fn apply_set_filter_mode(target: &mut SpriteRenderer, mode: SpriteFilterMode) {
+    target.filter_mode = mode;
 }
 
 #[cfg(feature = "render")]

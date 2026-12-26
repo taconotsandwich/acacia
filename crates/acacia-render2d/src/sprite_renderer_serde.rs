@@ -14,9 +14,10 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::renderer::{
-    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteRenderer, SpriteRendererFlags,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteDrawMode, SpriteFilterMode, SpriteRenderer,
+    SpriteRendererFlags,
 };
-use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_field};
+use crate::serde_helpers::{bool_field, field_error, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
 
 const SCHEMA_NAME: &str = "SpriteRenderer";
@@ -61,6 +62,16 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "UseAssetPivot".into(),
             acacia_binary::Value::Boolean(r.flags.get(FLAG_USE_ASSET_PIVOT)),
         );
+        t.insert(
+            "DrawMode".into(),
+            acacia_binary::Value::String(r.draw_mode.as_str().to_string()),
+        );
+        t.insert("SizeX".into(), acacia_binary::Value::Float(r.size.x as f64));
+        t.insert("SizeY".into(), acacia_binary::Value::Float(r.size.y as f64));
+        t.insert(
+            "FilterMode".into(),
+            acacia_binary::Value::String(r.filter_mode.as_str().to_string()),
+        );
         Ok(Some(acacia_binary::Value::Table(t)))
     });
 
@@ -95,6 +106,36 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         let flip_x = bool_field(SCHEMA_NAME, t, "FlipX", false)?;
         let flip_y = bool_field(SCHEMA_NAME, t, "FlipY", false)?;
         let use_asset_pivot = bool_field(SCHEMA_NAME, t, "UseAssetPivot", true)?;
+        let draw_mode = match t.get("DrawMode") {
+            None => SpriteDrawMode::Simple,
+            Some(value) => {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "DrawMode", "must be a string"))?;
+                SpriteDrawMode::from_name(text)
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "DrawMode", format!("has invalid value '{text}'")))?
+            }
+        };
+        let size = Vec2::new(
+            float_field(SCHEMA_NAME, t, "SizeX", 1.0)?,
+            float_field(SCHEMA_NAME, t, "SizeY", 1.0)?,
+        );
+        if !size.is_finite() || size.x < 0.0 || size.y < 0.0 {
+            return Err(NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: "fields 'SizeX' and 'SizeY' must be finite and non-negative".to_string(),
+            });
+        }
+        let filter_mode = match t.get("FilterMode") {
+            None => SpriteFilterMode::Atlas,
+            Some(value) => {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "FilterMode", "must be a string"))?;
+                SpriteFilterMode::from_name(text)
+                    .ok_or_else(|| field_error(SCHEMA_NAME, "FilterMode", format!("has invalid value '{text}'")))?
+            }
+        };
 
         let mut flags = SpriteRendererFlags(0);
         flags.set(FLAG_VISIBLE, visible);
@@ -124,6 +165,9 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             sort_layer,
             sort_order,
             flags,
+            draw_mode,
+            size,
+            filter_mode,
         };
         world.add_component(entity, renderer);
         Ok(())
@@ -149,6 +193,16 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("FlipX".into(), acacia_binary::Value::Boolean(false));
         t.insert("FlipY".into(), acacia_binary::Value::Boolean(false));
         t.insert("UseAssetPivot".into(), acacia_binary::Value::Boolean(true));
+        t.insert(
+            "DrawMode".into(),
+            acacia_binary::Value::String(SpriteDrawMode::Simple.as_str().to_string()),
+        );
+        t.insert("SizeX".into(), acacia_binary::Value::Float(1.0));
+        t.insert("SizeY".into(), acacia_binary::Value::Float(1.0));
+        t.insert(
+            "FilterMode".into(),
+            acacia_binary::Value::String(SpriteFilterMode::Atlas.as_str().to_string()),
+        );
         Ok(acacia_binary::Value::Table(t))
     }));
 
@@ -201,6 +255,20 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "UseAssetPivot",
             "Use Asset Pivot",
             desc::FieldType::Bool,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "DrawMode",
+            "Draw Mode",
+            desc::enum_field_type!(vec!["Simple".to_string(), "Sliced".to_string(), "Tiled".to_string(),]),
+        ));
+        cd.fields
+            .push(desc::field_descriptor!("SizeX", "Size X", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("SizeY", "Size Y", desc::FieldType::F32,));
+        cd.fields.push(desc::field_descriptor!(
+            "FilterMode",
+            "Filter Mode",
+            desc::enum_field_type!(vec!["Atlas".to_string(), "Nearest".to_string(), "Linear".to_string(),]),
         ));
         cd
     };

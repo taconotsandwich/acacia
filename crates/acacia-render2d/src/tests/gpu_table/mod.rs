@@ -762,3 +762,143 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
     assert_eq!(table.dirty_slot_count(), 1);
     assert_eq!(table.records()[slot_b], untouched_before);
 }
+
+#[test]
+fn per_renderer_filter_override_survives_atlas_metadata_refresh() {
+    let mut world = base_world();
+    let [atlas_id] = sorted_asset_ids::<1>();
+    let tex = GpuTextureId::from_parts(9, 1).unwrap();
+    let atlas = loaded(
+        atlas_id,
+        TextureAtlas {
+            gpu_texture: Some(tex),
+            width: 16,
+            height: 16,
+            filter_mode: FilterMode::Linear,
+            alpha_mode: SpriteAlphaEncoding::Straight,
+            ..Default::default()
+        },
+    );
+    let sprite = loaded(
+        AssetId::new(),
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
+    );
+
+    let inherit_e = world.spawn();
+    world.add_component(
+        inherit_e,
+        SpriteRenderer::new(sprite.clone()).with_filter_mode(SpriteFilterMode::Atlas),
+    );
+    world.add_component(inherit_e, WorldTransform2D::default());
+
+    let override_e = world.spawn();
+    world.add_component(
+        override_e,
+        SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+    );
+    world.add_component(override_e, WorldTransform2D::default());
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+
+    let slot_inherit = *table.entity_to_slot.get(&inherit_e).unwrap() as usize;
+    let slot_override = *table.entity_to_slot.get(&override_e).unwrap() as usize;
+    assert_ne!(table.records()[slot_inherit].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    assert_eq!(table.records()[slot_override].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    // Mixed Nearest + Linear in mask 1 requires non-bindless fallback (`None`).
+    assert_eq!(table.uniform_filter_mode_for_mask(1), None);
+
+    // Refresh atlas metadata to Nearest: both slots become Nearest.
+    atlases.register(atlas_id, Some(tex), SpriteAlphaEncoding::Straight, FilterMode::Nearest);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.records()[slot_inherit].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    assert_eq!(table.records()[slot_override].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    assert_eq!(table.uniform_filter_mode_for_mask(1), Some(FilterMode::Nearest));
+
+    // Refresh atlas metadata back to Linear: Atlas-mode slot flips to Linear, Nearest override stays Nearest!
+    atlases.register(atlas_id, Some(tex), SpriteAlphaEncoding::Straight, FilterMode::Linear);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_ne!(table.records()[slot_inherit].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    assert_eq!(table.records()[slot_override].sort_meta & (1 << FILTER_LINEAR_BIT), 0);
+    assert_eq!(table.uniform_filter_mode_for_mask(1), None);
+}
+
+#[test]
+fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
+    use crate::renderer::SpriteDrawMode;
+    use crate::sprite_asset::SpriteMesh;
+    use glam::Vec4;
+
+    let mut world = base_world();
+    let [atlas_id] = sorted_asset_ids::<1>();
+    let tex = GpuTextureId::from_parts(11, 1).unwrap();
+    let atlas = loaded(
+        atlas_id,
+        TextureAtlas {
+            gpu_texture: Some(tex),
+            width: 16,
+            height: 16,
+            alpha_mode: SpriteAlphaEncoding::Straight,
+            ..Default::default()
+        },
+    );
+    let mut inner = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Vec2::splat(0.5),
+        1.0,
+    );
+    inner.border = Some(Vec4::new(2.0, 2.0, 2.0, 2.0));
+    inner.mesh = Some(SpriteMesh {
+        vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(8.0, 0.0), Vec2::new(0.0, 8.0)],
+        uvs: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
+        indices: vec![0, 1, 2],
+    });
+    let sprite = loaded(AssetId::new(), inner);
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        SpriteRenderer::new(sprite)
+            .with_draw_mode(SpriteDrawMode::Sliced)
+            .with_size(Vec2::new(12.0, 10.0))
+            .unwrap(),
+    );
+    world.add_component(e, WorldTransform2D::default());
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.quad_live_count_for_mask(1), 9);
+    assert_eq!(table.polygon_live_count_for_mask(1), 0);
+    assert_eq!(table.extra_slot_count(e), 8);
+
+    // Zero size emits 0 visible quads and reclaims extra slots.
+    world
+        .get_component_mut::<SpriteRenderer>(e)
+        .unwrap()
+        .set_size(Vec2::new(0.0, 10.0))
+        .unwrap();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.quad_live_count_for_mask(1), 0);
+    assert_eq!(table.extra_slot_count(e), 0);
+    assert_eq!(table.free_slot_count(), 8);
+
+    // Switching to Simple activates the polygon mesh record with 0 live quad slots.
+    world
+        .get_component_mut::<SpriteRenderer>(e)
+        .unwrap()
+        .set_draw_mode(SpriteDrawMode::Simple);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.quad_live_count_for_mask(1), 0);
+    assert_eq!(table.polygon_live_count_for_mask(1), 1);
+    assert_eq!(table.live_count_for_mask(1), 1);
+}

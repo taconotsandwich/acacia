@@ -5,6 +5,8 @@
 //! unchanged sprites performs zero ECS entity walks and zero GPU uploads;
 //! moving a subset of sprites updates and uploads only the affected slots.
 
+pub(crate) mod polygon;
+mod slots;
 mod sync;
 
 use std::collections::{HashMap, HashSet};
@@ -15,6 +17,7 @@ use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Resource};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDeviceId;
+use acacia_loader::Handle;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
@@ -23,8 +26,11 @@ use crate::effective_sprite::EffectiveSpriteContributor;
 use crate::frame_prep::PreparedAtlas;
 use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::render_feature::{compose_affine, effective_pivot, sprite_size_world};
-use crate::renderer::SpriteRenderer;
+use crate::renderer::{SpriteFilterMode, SpriteRenderer};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+use crate::sprite_patches::{SpritePatch, compose_patch_affine, effective_filter_mode};
+
+pub(crate) use polygon::{PolygonSpriteRecord, PreparedPolygonDraw, cull_and_sort_polygon_records};
 
 pub(crate) const SORT_MODE_NONE: u32 = 0;
 pub(crate) const SORT_MODE_YSORT: u32 = 1;
@@ -260,7 +266,7 @@ pub(crate) fn build_gpu_sprite_record(
         renderer.is_visible(),
         atlas_ready,
     );
-    if atlas.filter_mode == FilterMode::Linear {
+    if effective_filter_mode(renderer, atlas) == FilterMode::Linear {
         sort_meta |= 1 << FILTER_LINEAR_BIT;
     }
     let (prev_r0, prev_r1, prev_pivot_packed) = previous.unwrap_or((r0, r1, pivot_packed));
@@ -289,6 +295,89 @@ pub(crate) fn build_gpu_sprite_record(
     }
 }
 
+/// Build a [`GpuSpriteRecord`] for one sub-quad patch of a `Sliced` or `Tiled` sprite.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_gpu_sprite_patch_record(
+    entity: Entity,
+    renderer: &SpriteRenderer,
+    transform: &WorldTransform2D,
+    parallax: Vec2,
+    layer_mask: u32,
+    sort_mode: u32,
+    sprite: &Sprite,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+    atlas_ready: bool,
+    normal_index: u32,
+    patch: SpritePatch,
+    previous: Option<([f32; 3], [f32; 3], u32)>,
+) -> GpuSpriteRecord {
+    let effective_position = transform.position() + parallax;
+    let pivot = effective_pivot(renderer, sprite);
+    let (r0, r1) = compose_patch_affine(
+        effective_position,
+        transform.rotation(),
+        transform.scale(),
+        renderer.size(),
+        pivot,
+        patch.local_min,
+        patch.local_max,
+    );
+    let region_uv = pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y);
+    let pivot_packed = 0u32;
+    let color_packed = pack_u8x4(quantize_color([
+        renderer.color.r,
+        renderer.color.g,
+        renderer.color.b,
+        renderer.color.a,
+    ]));
+    let fill_packed = pack_u8x4(quantize_color([
+        renderer.fill.r,
+        renderer.fill.g,
+        renderer.fill.b,
+        renderer.fill.a,
+    ]));
+    let flags_atlas = pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index);
+    let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+    let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
+    let mut sort_meta = encode_sort_meta(
+        renderer.sort_layer,
+        renderer.sort_order,
+        translucent,
+        sort_mode,
+        alpha_straight,
+        renderer.is_visible(),
+        atlas_ready,
+    );
+    if effective_filter_mode(renderer, atlas) == FilterMode::Linear {
+        sort_meta |= 1 << FILTER_LINEAR_BIT;
+    }
+    let (prev_r0, prev_r1, prev_pivot_packed) = previous.unwrap_or((r0, r1, pivot_packed));
+
+    GpuSpriteRecord {
+        r0,
+        layer_mask,
+        r1,
+        flags_atlas,
+        region_uv_lo: pack_u16x2(region_uv[0], region_uv[1]),
+        region_uv_hi: pack_u16x2(region_uv[2], region_uv[3]),
+        pivot_packed,
+        color_packed,
+        fill_packed,
+        sort_meta,
+        pivot_x: 0.0,
+        pivot_y: 0.0,
+        sort_pos_x: transform.position().x,
+        sort_pos_y: transform.position().y,
+        entity_gen: entity.generation(),
+        entity_index: entity.index(),
+        prev_r0,
+        normal_index,
+        prev_r1,
+        prev_pivot_packed,
+    }
+}
+
 /// Persistent GPU-backed table of active 2D sprites maintained incrementally
 /// from ECS change detection and removal hooks.
 pub(crate) struct SpriteGpuTable {
@@ -299,12 +388,14 @@ pub(crate) struct SpriteGpuTable {
     slot_atlas_id: Vec<Option<AssetId>>,
     slot_normal_asset: Vec<Option<AssetId>>,
     slot_effective_sprite: Vec<Option<AssetId>>,
+    slot_filter_mode: Vec<SpriteFilterMode>,
+    slot_effective_filter: Vec<FilterMode>,
     slot_was_visible: Vec<bool>,
     slot_was_drawable: Vec<bool>,
     slot_interpolated_pos: Vec<u32>,
     slot_seen_interpolated: Vec<bool>,
     slot_layer_mask: Vec<u32>,
-    slot_copy_coord: Vec<[i32; 2]>,
+    slot_sub_key: Vec<[i32; 3]>,
     free_slots: Vec<u32>,
     interpolated_slots: Vec<u32>,
     interpolated_now_scratch: Vec<u32>,
@@ -312,6 +403,12 @@ pub(crate) struct SpriteGpuTable {
     last_visual_alpha: f32,
     layer_mask_counts: HashMap<u32, usize>,
     atlas_layer_counts: HashMap<(AssetId, u32), usize>,
+    filter_layer_counts: HashMap<(FilterMode, u32), usize>,
+
+    polygon_records: HashMap<Entity, Vec<PolygonSpriteRecord>>,
+    polygon_moved: Vec<Entity>,
+    warned_tiled_cap: HashSet<Entity>,
+    patches_scratch: Vec<SpritePatch>,
 
     prev_moved_slots: Vec<u32>,
     pending_assets: HashSet<Entity>,
@@ -373,12 +470,14 @@ impl SpriteGpuTable {
             slot_atlas_id: Vec::new(),
             slot_normal_asset: Vec::new(),
             slot_effective_sprite: Vec::new(),
+            slot_filter_mode: Vec::new(),
+            slot_effective_filter: Vec::new(),
             slot_was_visible: Vec::new(),
             slot_was_drawable: Vec::new(),
             slot_interpolated_pos: Vec::new(),
             slot_seen_interpolated: Vec::new(),
             slot_layer_mask: Vec::new(),
-            slot_copy_coord: Vec::new(),
+            slot_sub_key: Vec::new(),
             free_slots: Vec::new(),
             interpolated_slots: Vec::new(),
             interpolated_now_scratch: Vec::new(),
@@ -386,6 +485,11 @@ impl SpriteGpuTable {
             last_visual_alpha: 1.0,
             layer_mask_counts: HashMap::new(),
             atlas_layer_counts: HashMap::new(),
+            filter_layer_counts: HashMap::new(),
+            polygon_records: HashMap::new(),
+            polygon_moved: Vec::new(),
+            warned_tiled_cap: HashSet::new(),
+            patches_scratch: Vec::new(),
             prev_moved_slots: Vec::new(),
             pending_assets: HashSet::new(),
             overridden_entities: HashSet::new(),
@@ -429,11 +533,23 @@ impl SpriteGpuTable {
     }
 
     pub(crate) fn live_count(&self) -> usize {
-        self.live_count
+        self.live_count + self.polygon_live_count()
     }
 
-    /// Count of live visible sprites whose render layers intersect `culling_mask`.
-    pub(crate) fn live_count_for_mask(&self, culling_mask: u32) -> usize {
+    pub(crate) fn has_polygon_records(&self) -> bool {
+        !self.polygon_records.is_empty()
+    }
+
+    pub(crate) fn polygon_live_count(&self) -> usize {
+        self.polygon_records
+            .values()
+            .flat_map(|copies| copies.iter())
+            .filter(|rec| rec.visible && rec.layer_mask != 0)
+            .count()
+    }
+
+    /// Count of live visible unit-quad sprite slots intersecting `culling_mask`.
+    pub(crate) fn quad_live_count_for_mask(&self, culling_mask: u32) -> usize {
         if culling_mask == 0 {
             return 0;
         }
@@ -442,6 +558,67 @@ impl SpriteGpuTable {
             .filter(|&(&mask, _)| (mask & culling_mask) != 0)
             .map(|(_, &count)| count)
             .sum()
+    }
+
+    /// Count of live visible polygon sprite copies intersecting `culling_mask`.
+    pub(crate) fn polygon_live_count_for_mask(&self, culling_mask: u32) -> usize {
+        if culling_mask == 0 {
+            return 0;
+        }
+        self.polygon_records
+            .values()
+            .flat_map(|copies| copies.iter())
+            .filter(|rec| rec.visible && (rec.layer_mask & culling_mask) != 0)
+            .count()
+    }
+
+    /// Count of live visible sprites (quads + polygons) intersecting `culling_mask`.
+    pub(crate) fn live_count_for_mask(&self, culling_mask: u32) -> usize {
+        self.quad_live_count_for_mask(culling_mask) + self.polygon_live_count_for_mask(culling_mask)
+    }
+
+    /// Effective sampler filter mode when all live quad slots in `culling_mask`
+    /// agree on one [`FilterMode`], or `None` when both `Nearest` and `Linear`
+    /// are present (requiring per-batch fallback when non-bindless).
+    pub(crate) fn uniform_filter_mode_for_mask(&self, culling_mask: u32) -> Option<FilterMode> {
+        if culling_mask == 0 {
+            return Some(FilterMode::Nearest);
+        }
+        let mut has_nearest = false;
+        let mut has_linear = false;
+        for (&(mode, mask), &count) in &self.filter_layer_counts {
+            if count > 0 && (mask & culling_mask) != 0 {
+                match mode {
+                    FilterMode::Nearest => has_nearest = true,
+                    FilterMode::Linear => has_linear = true,
+                }
+            }
+        }
+        match (has_nearest, has_linear) {
+            (true, true) => None,
+            (false, true) => Some(FilterMode::Linear),
+            _ => Some(FilterMode::Nearest),
+        }
+    }
+
+    /// Collect one representative [`Handle<Sprite>`] for every sprite asset
+    /// referenced by live polygon records so [`SpritePolygonMeshCache`] can
+    /// populate and sweep cached GPU buffers.
+    pub(crate) fn collect_polygon_sprite_handles(&self) -> HashMap<AssetId, Handle<Sprite>> {
+        let mut handles = HashMap::new();
+        for copies in self.polygon_records.values() {
+            for rec in copies {
+                handles
+                    .entry(rec.sprite_id)
+                    .or_insert_with(|| rec.sprite_handle.clone());
+            }
+        }
+        handles
+    }
+
+    /// Cull and sort persistent polygon sprite records for `params`.
+    pub(crate) fn cull_and_sort_polygons(&self, params: &SpriteCullParams) -> Vec<PreparedPolygonDraw> {
+        cull_and_sort_polygon_records(self.polygon_records.values(), params)
     }
 
     /// Populate `out` with [`PreparedAtlas`] entries for atlases referenced by
@@ -457,10 +634,16 @@ impl SpriteGpuTable {
             return;
         }
         for entry in atlas_index.entries() {
-            let referenced = self.atlas_layer_counts.iter().any(|(&(atlas_id, mask), &count)| {
+            let referenced_quad = self.atlas_layer_counts.iter().any(|(&(atlas_id, mask), &count)| {
                 atlas_id == entry.asset_id && count > 0 && (mask & culling_mask) != 0
             });
-            if referenced {
+            let referenced_poly = !referenced_quad
+                && self
+                    .polygon_records
+                    .values()
+                    .flat_map(|copies| copies.iter())
+                    .any(|rec| rec.visible && rec.atlas_id == entry.asset_id && (rec.layer_mask & culling_mask) != 0);
+            if referenced_quad || referenced_poly {
                 out.push(PreparedAtlas {
                     asset_id: entry.asset_id,
                     texture: entry.texture,

@@ -1,6 +1,6 @@
 use super::*;
 
-fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
+pub(super) fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
     let waker = std::task::Waker::noop();
     let mut cx = std::task::Context::from_waker(waker);
     let mut future = std::pin::pin!(future);
@@ -15,7 +15,7 @@ fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output
     }
 }
 
-fn upload_rgba8_atlas(
+pub(super) fn upload_rgba8_atlas(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     width: u32,
@@ -68,7 +68,7 @@ fn upload_rgba8_atlas(
     )
 }
 
-fn render_sprites_rgba8(
+pub(super) fn render_sprites_rgba8(
     world: &mut World,
     gpu: &GpuDevice,
     shaders: &Arc<ShaderLibrary>,
@@ -671,7 +671,7 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
                 ..Default::default()
             });
             sprite_batch::submit_gpu_sprite_slice(
-                &world, &mut rpass, &gpu, &textures, &res, &pipelines, &buffers, true, true, 0,
+                &world, &mut rpass, &gpu, &textures, &res, &pipelines, &buffers, true, None, true, 0,
             );
         } else {
             let res = world.resource::<SpriteRenderResources>();
@@ -776,5 +776,209 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
             "bindless={allow_bindless}: nearest normal map right half at x=25 must stay sharp +Z (nx=0), got {}",
             normal_x(25, 8)
         );
+    }
+}
+
+#[test]
+fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
+    use crate::renderer::SpriteFilterMode;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    for allow_bindless in [true, false] {
+        // Case 1: ONE Linear atlas; left inherits Atlas (Linear), right forces Nearest.
+        {
+            let mut textures = TextureStore::new();
+            let mut world = sprite_world();
+            world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+            let two_texels = [0u8, 0, 0, 255, 255, 255, 255, 255];
+            let linear_atlas =
+                upload_rgba8_atlas(&gpu, &mut textures, 2, 1, &two_texels, acacia_core::FilterMode::Linear);
+            let sprite = loaded(
+                AssetId::new(),
+                Sprite::from_atlas(
+                    linear_atlas,
+                    Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                    Vec2::splat(0.5),
+                    1.0,
+                ),
+            );
+            let left = world.spawn();
+            world.add_component(
+                left,
+                SpriteRenderer::new(sprite.clone()).with_filter_mode(SpriteFilterMode::Atlas),
+            );
+            world.add_component(
+                left,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(-8.0, 0.0))
+                    .with_local_scale(Vec2::new(8.0, 16.0))
+                    .to_world(),
+            );
+            let right = world.spawn();
+            world.add_component(
+                right,
+                SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+            );
+            world.add_component(
+                right,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(8.0, 0.0))
+                    .with_local_scale(Vec2::new(8.0, 16.0))
+                    .to_world(),
+            );
+
+            let pixels = render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 32, 16, allow_bindless);
+            let px = |x: u32, y: u32| -> [u8; 4] {
+                let i = ((y * 32 + x) * 4) as usize;
+                [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+            };
+            assert!(
+                px(6, 8)[0] > 20 && px(6, 8)[0] < 235,
+                "bindless={allow_bindless}: Atlas-inherited Linear sprite at x=6 must interpolate, got {:?}",
+                px(6, 8)
+            );
+            assert_eq!(
+                px(22, 8),
+                [0, 0, 0, 255],
+                "bindless={allow_bindless}: Nearest override left half at x=22 must stay sharp black"
+            );
+            assert_eq!(
+                px(25, 8),
+                [255, 255, 255, 255],
+                "bindless={allow_bindless}: Nearest override right half at x=25 must stay sharp white"
+            );
+        }
+
+        // Case 2: ONE Nearest atlas; single sprite forces Linear (exercises non-bindless uniform override too!).
+        {
+            let mut textures = TextureStore::new();
+            let mut world = sprite_world();
+            world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+            let two_texels = [0u8, 0, 0, 255, 255, 255, 255, 255];
+            let nearest_atlas =
+                upload_rgba8_atlas(&gpu, &mut textures, 2, 1, &two_texels, acacia_core::FilterMode::Nearest);
+            let sprite = loaded(
+                AssetId::new(),
+                Sprite::from_atlas(
+                    nearest_atlas,
+                    Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                    Vec2::splat(0.5),
+                    1.0,
+                ),
+            );
+            let e = world.spawn();
+            world.add_component(
+                e,
+                SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Linear),
+            );
+            world.add_component(
+                e,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_scale(Vec2::new(8.0, 16.0))
+                    .to_world(),
+            );
+            let pixels = render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, allow_bindless);
+            let px = |x: u32, y: u32| -> [u8; 4] {
+                let i = ((y * 16 + x) * 4) as usize;
+                [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+            };
+            assert!(
+                px(6, 8)[0] > 20 && px(6, 8)[0] < 235,
+                "bindless={allow_bindless}: Linear override on Nearest atlas at x=6 must interpolate, got {:?}",
+                px(6, 8)
+            );
+        }
+    }
+}
+
+#[test]
+fn tiled_sprite_repeats_and_crops_partial_edges_without_atlas_bleed() {
+    use crate::renderer::SpriteDrawMode;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    // 4x2 atlas: left 2x2 sprite = [[RED, BLUE], [GREEN, YELLOW]], right 2x2 neighbour = MAGENTA.
+    const RED: [u8; 4] = [255, 0, 0, 255];
+    const BLUE: [u8; 4] = [0, 0, 255, 255];
+    const GREEN: [u8; 4] = [0, 255, 0, 255];
+    const YELLOW: [u8; 4] = [255, 255, 0, 255];
+    const MAGENTA: [u8; 4] = [255, 0, 255, 255];
+    let mut texels = Vec::with_capacity(4 * 2 * 4);
+    for c in [RED, BLUE, MAGENTA, MAGENTA, GREEN, YELLOW, MAGENTA, MAGENTA] {
+        texels.extend_from_slice(&c);
+    }
+
+    let mut textures = TextureStore::new();
+    let atlas = upload_rgba8_atlas(&gpu, &mut textures, 4, 2, &texels, acacia_core::FilterMode::Nearest);
+    let sprite = loaded(
+        AssetId::new(),
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 2.0)),
+            Vec2::ZERO,
+            1.0,
+        ),
+    );
+
+    let mut world = sprite_world();
+    world.register_component::<crate::camera2d::Camera2D>("Camera2D");
+    let e = world.spawn();
+    // Bottom-left anchored at world (-4, -2), target size = (5, 3) -> screen x in [4..9), y in [7..10):
+    // screen y=9 is bottom row of tile 0, y=8 is top row of tile 0, y=7 is bottom row of partial tile 1.
+    world.add_component(
+        e,
+        SpriteRenderer::new(sprite)
+            .with_draw_mode(SpriteDrawMode::Tiled)
+            .with_size(Vec2::new(5.0, 3.0))
+            .unwrap(),
+    );
+    world.add_component(
+        e,
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(-4.0, -2.0))
+            .to_world(),
+    );
+
+    let pixels = render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
+    let px = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 16 + x) * 4) as usize;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    };
+
+    // Full bottom row (screen y=9): repeats [GREEN, YELLOW, GREEN, YELLOW, GREEN] across x=4..9.
+    assert_eq!(px(4, 9), GREEN, "tile (0,0) bottom-left must be GREEN");
+    assert_eq!(px(5, 9), YELLOW, "tile (0,0) bottom-right must be YELLOW");
+    assert_eq!(px(6, 9), GREEN, "tile (1,0) bottom-left must be GREEN");
+    assert_eq!(px(7, 9), YELLOW, "tile (1,0) bottom-right must be YELLOW");
+    assert_eq!(
+        px(8, 9),
+        GREEN,
+        "partial right tile (2,0) bottom-left must be GREEN (cropped, no bleed)"
+    );
+
+    // Full top row of tile 0 (screen y=8): repeats [RED, BLUE, RED, BLUE, RED] across x=4..9.
+    assert_eq!(px(4, 8), RED);
+    assert_eq!(px(5, 8), BLUE);
+    assert_eq!(px(6, 8), RED);
+    assert_eq!(px(7, 8), BLUE);
+    assert_eq!(px(8, 8), RED);
+
+    // Partial top tile row (screen y=7): starts from bottom row of sprite [GREEN, YELLOW, GREEN, YELLOW, GREEN].
+    assert_eq!(px(4, 7), GREEN, "partial top tile (0,1) must show bottom row GREEN");
+    assert_eq!(px(5, 7), YELLOW, "partial top tile (0,1) must show bottom row YELLOW");
+    assert_eq!(px(8, 7), GREEN, "partial top-right corner tile (2,1) must show GREEN");
+
+    // Neighbouring magenta texel must never bleed into any rendered pixel.
+    for y in 0..16 {
+        for x in 0..16 {
+            assert_ne!(px(x, y), MAGENTA, "magenta neighbour bled at ({x}, {y})");
+        }
     }
 }

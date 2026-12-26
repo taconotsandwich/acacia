@@ -12,6 +12,7 @@ use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_selection::{Render2DView, active_render_camera_2d};
 use crate::gpu_cull::SpriteGpuCullerResource;
 use crate::gpu_table::SpriteGpuTable;
+use crate::polygon_mesh::SpritePolygonMeshCache;
 use crate::render_feature::CollectedSprite;
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
@@ -175,10 +176,14 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     let mut atlas_index = world.remove_resource::<SpriteAtlasIndex>().unwrap_or_default();
     let mut normal_index = world.remove_resource::<SpriteNormalIndex>().unwrap_or_default();
     let mut table = world.remove_resource::<SpriteGpuTable>().unwrap_or_default();
+    let mut polygon_cache = world.remove_resource::<SpritePolygonMeshCache>().unwrap_or_default();
 
     table.sync_cpu(world, &mut atlas_index, &mut normal_index, advance_motion_history);
     if let Err(error) = table.upload(&gpu) {
         tracing::warn!(%error, "failed to upload persistent sprite GPU table");
+    }
+    if let Err(error) = polygon_cache.sync_gpu(&gpu, world, &table) {
+        tracing::warn!(%error, "failed to synchronize polygon sprite GPU mesh cache");
     }
 
     let culling_mask = view_culling_mask(view);
@@ -222,6 +227,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
         table.write_prepared_atlases_for_mask(&atlas_index, culling_mask, &mut frame.atlases);
     }
 
+    world.insert_resource(polygon_cache);
     world.insert_resource(table);
     world.insert_resource(normal_index);
     world.insert_resource(atlas_index);
@@ -237,6 +243,9 @@ pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
     }
     if app.world.get_resource::<SpriteGpuTable>().is_none() {
         app.add_resource(SpriteGpuTable::new());
+    }
+    if app.world.get_resource::<SpritePolygonMeshCache>().is_none() {
+        app.add_resource(SpritePolygonMeshCache::new());
     }
     if app.world.get_resource::<SpriteGpuCullerResource>().is_none() {
         app.add_resource(SpriteGpuCullerResource::new());

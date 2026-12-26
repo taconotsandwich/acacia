@@ -49,6 +49,88 @@ impl SpriteRendererFlags {
     }
 }
 
+/// How a [`SpriteRenderer`] maps its sprite texture across world space.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[repr(u8)]
+pub enum SpriteDrawMode {
+    /// Draw the sprite at its natural size (`rect.size() / pixels_per_unit`),
+    /// using the sprite's polygon mesh when one is present.
+    #[default]
+    Simple = 0,
+    /// 9-slice the sprite across [`SpriteRenderer::size`] keeping border insets
+    /// at fixed world thickness and stretching the interior.
+    Sliced = 1,
+    /// Tile the sprite across [`SpriteRenderer::size`], keeping non-zero 9-slice
+    /// borders fixed and repeating edges and interior tiles with cropped UVs.
+    Tiled = 2,
+}
+
+impl SpriteDrawMode {
+    /// Stable serialized name of this draw mode.
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Simple => "Simple",
+            Self::Sliced => "Sliced",
+            Self::Tiled => "Tiled",
+        }
+    }
+
+    /// Parse a draw mode from its canonical name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "Simple" => Some(Self::Simple),
+            "Sliced" => Some(Self::Sliced),
+            "Tiled" => Some(Self::Tiled),
+            _ => None,
+        }
+    }
+}
+
+/// Per-renderer sampler filter override for a [`SpriteRenderer`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[repr(u8)]
+pub enum SpriteFilterMode {
+    /// Inherit the sampler filter mode baked into the sprite's [`TextureAtlas`].
+    #[default]
+    Atlas = 0,
+    /// Force point (nearest-neighbour) sampling regardless of atlas setting.
+    Nearest = 1,
+    /// Force bilinear sampling regardless of atlas setting.
+    Linear = 2,
+}
+
+impl SpriteFilterMode {
+    /// Stable serialized name of this filter mode.
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Atlas => "Atlas",
+            Self::Nearest => "Nearest",
+            Self::Linear => "Linear",
+        }
+    }
+
+    /// Parse a filter mode from its canonical name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "Atlas" => Some(Self::Atlas),
+            "Nearest" => Some(Self::Nearest),
+            "Linear" => Some(Self::Linear),
+            _ => None,
+        }
+    }
+}
+
+/// Validation failure when configuring a [`SpriteRenderer`].
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
+pub enum SpriteRendererError {
+    /// `size` contains a non-finite or negative component.
+    #[error("sprite size components must be finite and non-negative")]
+    InvalidSize,
+}
+
 /// How the renderer picks the sprite pivot for rendering.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum PivotMode {
@@ -99,11 +181,17 @@ pub struct SpriteRenderer {
     pub(crate) sort_layer: SortLayer,
     pub(crate) sort_order: SortOrder,
     pub(crate) flags: SpriteRendererFlags,
+    pub(crate) draw_mode: SpriteDrawMode,
+    /// Target world-unit dimensions used by [`SpriteDrawMode::Sliced`] and
+    /// [`SpriteDrawMode::Tiled`]. Stored and round-tripped in `Simple` mode.
+    pub(crate) size: Vec2,
+    pub(crate) filter_mode: SpriteFilterMode,
 }
 
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
-    /// no fill, asset-baked pivot, sort layer 0 / sort order 0.
+    /// no fill, asset-baked pivot, sort layer 0 / sort order 0, `Simple` draw
+    /// mode, unit target size `(1, 1)`, and `Atlas` filter mode.
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
@@ -113,6 +201,9 @@ impl SpriteRenderer {
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             flags: SpriteRendererFlags::DEFAULT,
+            draw_mode: SpriteDrawMode::Simple,
+            size: Vec2::ONE,
+            filter_mode: SpriteFilterMode::Atlas,
         }
     }
 
@@ -238,6 +329,50 @@ impl SpriteRenderer {
 
     pub fn flip_y(&self) -> bool {
         self.flags.get(FLAG_FLIP_Y)
+    }
+
+    #[inline]
+    pub const fn draw_mode(&self) -> SpriteDrawMode {
+        self.draw_mode
+    }
+
+    pub fn set_draw_mode(&mut self, mode: SpriteDrawMode) {
+        crate::engine::apply_set_draw_mode(self, mode);
+    }
+
+    pub fn with_draw_mode(mut self, mode: SpriteDrawMode) -> Self {
+        self.set_draw_mode(mode);
+        self
+    }
+
+    #[inline]
+    pub const fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec2) -> Result<(), SpriteRendererError> {
+        let valid = crate::engine::check_set_size(self, size)?;
+        crate::engine::apply_set_size(self, valid);
+        Ok(())
+    }
+
+    pub fn with_size(mut self, size: Vec2) -> Result<Self, SpriteRendererError> {
+        self.set_size(size)?;
+        Ok(self)
+    }
+
+    #[inline]
+    pub const fn filter_mode(&self) -> SpriteFilterMode {
+        self.filter_mode
+    }
+
+    pub fn set_filter_mode(&mut self, mode: SpriteFilterMode) {
+        crate::engine::apply_set_filter_mode(self, mode);
+    }
+
+    pub fn with_filter_mode(mut self, mode: SpriteFilterMode) -> Self {
+        self.set_filter_mode(mode);
+        self
     }
 }
 
