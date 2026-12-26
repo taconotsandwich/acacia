@@ -10,3 +10,7 @@ acacia_vfx::define_particle_events! {
     finished = ParticleSystemFinishedEvent3D,
     events = ParticleEvents3D
 }
+
+#[cfg(test)]
+#[path = "tests/events/mod.rs"]
+mod tests;

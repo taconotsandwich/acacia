@@ -105,8 +105,8 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: plugin registration, node descriptors and their round
-  trip; `simulate` covers LOD bands, culling per camera and exclusive
+- `src/tests/`: plugin registration, events, node descriptors and their
+  round trip; `simulate` covers LOD bands, culling per camera and exclusive
   camera, clocks, finished emitters (`finished`) and effects that stop
   resolving (`invalidation`).
   `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
