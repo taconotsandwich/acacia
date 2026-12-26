@@ -388,6 +388,8 @@ fn unsupported_default_transport_and_history_record_behave_as_specified() {
 
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 mod remote;
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+mod remote_websocket;
 
 #[test]
 fn factory_registration_populates_the_registry_and_counts_domains() {

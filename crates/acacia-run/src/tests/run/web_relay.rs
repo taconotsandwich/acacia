@@ -1,4 +1,4 @@
-use acacia_inspection::remote::read_frame;
+use acacia_inspection::remote::{decode_frame, read_frame};
 
 use super::*;
 
@@ -548,4 +548,96 @@ fn frames_wait_for_the_next_player_up_to_a_limit_of_bytes() {
     lock(&hub).forward(Side::Player, vec![0; MAX_PENDING_BYTES]);
     let player = Attachment::new(&hub, Side::Player);
     assert_eq!(lengths(&player), [MAX_PENDING_BYTES]);
+}
+
+#[test]
+fn a_websocket_client_dripping_its_hello_times_out_and_frees_its_slot() {
+    let token = InspectToken::generate();
+    let relay = relay_with(&token);
+    let player = Attachment::new(&relay.hub, Side::Player);
+
+    let connect_started = Instant::now();
+    let tcp = TcpStream::connect(relay.local_addr()).unwrap();
+    tcp.set_nodelay(true).unwrap();
+    tcp.set_read_timeout(Some(WAIT)).unwrap();
+    tcp.set_write_timeout(Some(WAIT)).unwrap();
+    let url = format!("ws://{}/", relay.local_addr());
+    let (ws, _) = tungstenite::client(url, tcp).expect("websocket upgrade succeeds");
+    let raw = ws.into_inner();
+    raw.set_nodelay(true).unwrap();
+    let reply_budget = HANDSHAKE_TIMEOUT + Duration::from_millis(900);
+    raw.set_read_timeout(Some(reply_budget)).unwrap();
+
+    // Masked binary WebSocket frame carrying a 1024-byte payload (within
+    // MAX_HANDSHAKE_FRAME_BYTES) dripped 1 byte every 5 ms (~5.1 s total >
+    // 3 s HANDSHAKE_TIMEOUT, faster than 15 ms POLL_TICK).
+    let payload_len: usize = 1024;
+    let mask = [0x12u8, 0x34, 0x56, 0x78];
+    let mut frame = Vec::with_capacity(8 + payload_len);
+    frame.push(0x82);
+    frame.push(0x80 | 126);
+    frame.extend_from_slice(&(payload_len as u16).to_be_bytes());
+    frame.extend_from_slice(&mask);
+    let mut payload = vec![0u8; payload_len];
+    payload[..4].copy_from_slice(&(payload_len as u32 - 4).to_be_bytes());
+    for (idx, byte) in payload.into_iter().enumerate() {
+        frame.push(byte ^ mask[idx & 3]);
+    }
+
+    let stop_drip = Arc::new(AtomicBool::new(false));
+    let mut writer = raw.try_clone().unwrap();
+    let stop_flag = Arc::clone(&stop_drip);
+    let upgrade_started = Instant::now();
+    let dripper = std::thread::spawn(move || {
+        for byte in frame {
+            if stop_flag.load(Ordering::Relaxed) || writer.write_all(&[byte]).is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+
+    let mut ws = WebSocket::from_raw_socket(raw, tungstenite::protocol::Role::Client, None);
+    let reply = ws.read();
+    let total_elapsed = connect_started.elapsed();
+    let waited = upgrade_started.elapsed();
+    stop_drip.store(true, Ordering::Relaxed);
+    let _ = dripper.join();
+
+    let message = match reply {
+        Ok(Message::Binary(bytes)) => decode_frame(&bytes, MAX_FRAME_BYTES).expect("decodes rejection"),
+        other => panic!(
+            "dripping websocket peer was not refused within {reply_budget:?} \
+             (waited {waited:?}, handshakes: {}, read: {other:?})",
+            lock(&relay.hub).handshakes
+        ),
+    };
+    assert_eq!(
+        message,
+        WireMessage::AuthRejected {
+            reason: HELLO_TIMED_OUT.to_owned(),
+        }
+    );
+    assert!(
+        total_elapsed >= HANDSHAKE_TIMEOUT,
+        "refused too early after {total_elapsed:?}"
+    );
+    assert!(
+        waited < reply_budget,
+        "dripping websocket peer held handshake past timeout: {waited:?}"
+    );
+
+    let deadline = Instant::now() + WAIT;
+    while lock(&relay.hub).handshakes != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(lock(&relay.hub).handshakes, 0);
+
+    let mut admitted = TestClient::connect(&relay, Route::PortWebSocket);
+    admitted.send(&hello(&token));
+    assert_eq!(
+        player.frames.recv_timeout(WAIT),
+        Ok(encode_frame(&hello(&token)).unwrap())
+    );
+    relay.shutdown();
 }

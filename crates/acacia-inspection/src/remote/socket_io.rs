@@ -4,12 +4,115 @@ use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
-use tungstenite::Message;
-use tungstenite::WebSocket;
+use tungstenite::error::ProtocolError;
+use tungstenite::{Message, WebSocket};
 
-use super::wire::{FrameReader, RemoteWireError, WireMessage, encode_frame};
+use super::wire::{FrameReader, RemoteWireError, WireMessage, decode_frame, encode_frame};
 
 const READ_BUF_SIZE: usize = 8192;
+
+/// Stream adapter that caps [`Read::read`] to at most one underlying call per
+/// poll so `tungstenite`'s frame reader yields between reads instead of
+/// blocking past caller deadlines on a slow-dripping peer.
+#[derive(Debug)]
+pub struct SingleReadStream<S> {
+    inner: S,
+    read_budget: Option<usize>,
+}
+
+impl<S> SingleReadStream<S> {
+    /// Wrap `inner` with unrestricted reads for initial protocol upgrades.
+    pub fn new(inner: S) -> Self {
+        Self {
+            inner,
+            read_budget: None,
+        }
+    }
+
+    /// Borrow the underlying stream.
+    pub fn get_ref(&self) -> &S {
+        &self.inner
+    }
+
+    /// Allow at most one underlying [`Read::read`] during the upcoming poll;
+    /// subsequent reads return [`io::ErrorKind::WouldBlock`] until armed again.
+    pub(crate) fn arm_single_read(&mut self) {
+        self.read_budget = Some(1);
+    }
+
+    /// Disallow underlying reads until the next [`Self::arm_single_read`].
+    pub(crate) fn disarm(&mut self) {
+        self.read_budget = Some(0);
+    }
+}
+
+impl<S: Read> Read for SingleReadStream<S> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if let Some(remaining) = &mut self.read_budget {
+            if *remaining == 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "single read budget exhausted",
+                ));
+            }
+            *remaining -= 1;
+        }
+        self.inner.read(buf)
+    }
+}
+
+impl<S: Write> Write for SingleReadStream<S> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// Poll one remote inspection message from a WebSocket wrapped in
+/// [`SingleReadStream`], performing at most one underlying read so callers
+/// regain control to check timeouts and stop flags even when a peer drips bytes.
+pub fn poll_websocket_message<S: Read + Write>(
+    socket: &mut WebSocket<SingleReadStream<S>>,
+    max_len: usize,
+) -> Result<Option<WireMessage>, RemoteWireError> {
+    socket.get_mut().arm_single_read();
+    let result = socket.read();
+    socket.get_mut().disarm();
+    match result {
+        Ok(Message::Binary(bytes)) => decode_frame(&bytes, max_len).map(Some),
+        Ok(Message::Ping(payload)) => socket
+            .send(Message::Pong(payload))
+            .map(|()| None)
+            .map_err(|err| RemoteWireError::Codec(err.to_string())),
+        Ok(Message::Pong(_) | Message::Frame(_)) => Ok(None),
+        Ok(Message::Close(_)) => Err(RemoteWireError::IO(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "websocket peer closed connection",
+        ))),
+        Ok(Message::Text(_)) => Err(RemoteWireError::Codec("unexpected text websocket frame".to_owned())),
+        Err(tungstenite::Error::Io(err))
+            if matches!(
+                err.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(tungstenite::Error::Io(err)) => Err(RemoteWireError::IO(err)),
+        Err(
+            tungstenite::Error::ConnectionClosed
+            | tungstenite::Error::AlreadyClosed
+            | tungstenite::Error::Protocol(ProtocolError::ResetWithoutClosingHandshake),
+        ) => Err(RemoteWireError::IO(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "websocket peer closed connection",
+        ))),
+        Err(err) => Err(RemoteWireError::Codec(err.to_string())),
+    }
+}
 
 /// Bidirectional stream carrying length-prefixed remote inspection messages.
 pub(crate) enum WireStream {
@@ -19,7 +122,7 @@ pub(crate) enum WireStream {
         scratch: Vec<u8>,
     },
     WebSocket {
-        socket: Box<WebSocket<TcpStream>>,
+        socket: Box<WebSocket<SingleReadStream<TcpStream>>>,
     },
 }
 
@@ -32,7 +135,7 @@ impl WireStream {
         }
     }
 
-    pub(crate) fn from_websocket(socket: WebSocket<TcpStream>) -> Self {
+    pub(crate) fn from_websocket(socket: WebSocket<SingleReadStream<TcpStream>>) -> Self {
         Self::WebSocket {
             socket: Box::new(socket),
         }
@@ -49,7 +152,7 @@ impl WireStream {
     fn tcp_stream(&self) -> &TcpStream {
         match self {
             Self::Tcp { stream, .. } => stream,
-            Self::WebSocket { socket } => socket.get_ref(),
+            Self::WebSocket { socket } => socket.get_ref().get_ref(),
         }
     }
 
@@ -98,34 +201,7 @@ impl WireStream {
                     Err(err) => Err(RemoteWireError::IO(err)),
                 }
             }
-            Self::WebSocket { socket } => match socket.read() {
-                Ok(Message::Binary(bytes)) => super::wire::decode_frame(&bytes, max_len).map(Some),
-                Ok(Message::Ping(payload)) => socket
-                    .send(Message::Pong(payload))
-                    .map(|()| None)
-                    .map_err(|err| RemoteWireError::Codec(err.to_string())),
-                Ok(Message::Pong(_) | Message::Frame(_)) => Ok(None),
-                Ok(Message::Close(_)) => Err(RemoteWireError::IO(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "websocket peer closed connection",
-                ))),
-                Ok(Message::Text(_)) => Err(RemoteWireError::Codec("unexpected text websocket frame".to_owned())),
-                Err(tungstenite::Error::Io(err))
-                    if matches!(
-                        err.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    Ok(None)
-                }
-                Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-                    Err(RemoteWireError::IO(io::Error::new(
-                        io::ErrorKind::UnexpectedEof,
-                        "websocket peer closed connection",
-                    )))
-                }
-                Err(err) => Err(RemoteWireError::Codec(err.to_string())),
-            },
+            Self::WebSocket { socket } => poll_websocket_message(socket.as_mut(), max_len),
         }
     }
 }

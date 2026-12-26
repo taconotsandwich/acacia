@@ -11,10 +11,9 @@ use std::time::{Duration, Instant};
 
 use acacia_inspection::{
     ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteWireError,
-    remote::{FrameReader, WireMessage, decode_frame, encode_frame},
+    remote::{FrameReader, SingleReadStream, WireMessage, encode_frame, poll_websocket_message},
 };
 use acacia_web_bundle_server::{ReplayStream, WebBundleRoutes};
-use tungstenite::error::ProtocolError;
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 
@@ -305,7 +304,9 @@ impl WebInspectRelay {
     }
 
     fn handle_player_ws(self: &Arc<Self>, stream: ReplayStream) {
-        let Ok(socket) = tungstenite::accept_with_config(stream, Some(websocket_config(MAX_FRAME_BYTES))) else {
+        let Ok(socket) =
+            tungstenite::accept_with_config(SingleReadStream::new(stream), Some(websocket_config(MAX_FRAME_BYTES)))
+        else {
             return;
         };
         let relay = Arc::clone(self);
@@ -320,7 +321,7 @@ impl WebInspectRelay {
     fn handle_client_ws(self: &Arc<Self>, stream: ReplayStream) {
         self.serve_client("acacia-web-inspect-client-ws", move |_| {
             let config = websocket_config(MAX_HANDSHAKE_FRAME_BYTES);
-            let socket = tungstenite::accept_with_config(stream, Some(config)).ok()?;
+            let socket = tungstenite::accept_with_config(SingleReadStream::new(stream), Some(config)).ok()?;
             Some(ClientPeer::WebSocket(Box::new(socket)))
         });
     }
@@ -416,14 +417,14 @@ pub(super) enum ClientPeer {
         reader: FrameReader,
         scratch: Vec<u8>,
     },
-    WebSocket(Box<WebSocket<ReplayStream>>),
+    WebSocket(Box<WebSocket<SingleReadStream<ReplayStream>>>),
 }
 
 impl ClientPeer {
     fn tcp_stream(&self) -> &TcpStream {
         match self {
             Self::Tcp { stream, .. } => stream,
-            Self::WebSocket(socket) => socket.get_ref().get_ref(),
+            Self::WebSocket(socket) => socket.get_ref().get_ref().get_ref(),
         }
     }
 }
@@ -489,7 +490,8 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
     match detect_client_prefix(stop, deadline, |buf| stream.peek(buf))? {
         DetectedPrefix::WebSocket => {
             let config = websocket_config(MAX_HANDSHAKE_FRAME_BYTES);
-            let socket = tungstenite::accept_with_config(ReplayStream::new(Vec::new(), stream), Some(config)).ok()?;
+            let stream = SingleReadStream::new(ReplayStream::new(Vec::new(), stream));
+            let socket = tungstenite::accept_with_config(stream, Some(config)).ok()?;
             Some(ClientPeer::WebSocket(Box::new(socket)))
         }
         DetectedPrefix::Tcp => Some(ClientPeer::Tcp {
@@ -624,7 +626,7 @@ fn poll_client_message(peer: &mut ClientPeer, max_len: usize) -> Result<Option<W
                 Err(err) => Err(RemoteWireError::IO(err)),
             }
         }
-        ClientPeer::WebSocket(socket) => poll_ws_message(socket.as_mut(), max_len),
+        ClientPeer::WebSocket(socket) => poll_websocket_message(socket.as_mut(), max_len),
     }
 }
 
@@ -633,10 +635,14 @@ fn reencode(polled: Result<Option<WireMessage>, RemoteWireError>) -> Result<Opti
     polled?.as_ref().map(encode_frame).transpose()
 }
 
-fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRelay>) {
-    let _ = socket.get_ref().get_ref().set_nonblocking(false);
-    let _ = socket.get_ref().get_ref().set_read_timeout(Some(POLL_TICK));
-    let _ = socket.get_ref().get_ref().set_write_timeout(Some(WRITE_TIMEOUT));
+fn pump_player_ws(mut socket: WebSocket<SingleReadStream<ReplayStream>>, relay: Arc<WebInspectRelay>) {
+    let _ = socket.get_ref().get_ref().get_ref().set_nonblocking(false);
+    let _ = socket.get_ref().get_ref().get_ref().set_read_timeout(Some(POLL_TICK));
+    let _ = socket
+        .get_ref()
+        .get_ref()
+        .get_ref()
+        .set_write_timeout(Some(WRITE_TIMEOUT));
 
     let attachment = Attachment::new(&relay.hub, Side::Player);
     while !relay.stop.load(Ordering::Relaxed) {
@@ -651,7 +657,7 @@ fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRela
                 Err(TryRecvError::Disconnected) => return,
             }
         }
-        match reencode(poll_ws_message(&mut socket, MAX_FRAME_BYTES)) {
+        match reencode(poll_websocket_message(&mut socket, MAX_FRAME_BYTES)) {
             Ok(Some(frame)) => attachment.forward(frame),
             Ok(None) => {}
             Err(_) => return,
@@ -667,48 +673,6 @@ fn websocket_config(max_len: usize) -> WebSocketConfig {
     WebSocketConfig::default()
         .max_message_size(Some(max_message))
         .max_frame_size(Some(max_message))
-}
-
-/// Reads one message from `socket`: a frame of at most `max_len` bytes, or
-/// `None` for a control message or for nothing in time. A connection that
-/// breaks or ends is an `IO` error.
-fn poll_ws_message<S: Read + Write>(
-    socket: &mut WebSocket<S>,
-    max_len: usize,
-) -> Result<Option<WireMessage>, RemoteWireError> {
-    match socket.read() {
-        Ok(Message::Binary(bytes)) => decode_frame(&bytes, max_len).map(Some),
-        Ok(Message::Ping(payload)) => socket
-            .send(Message::Pong(payload))
-            .map(|()| None)
-            .map_err(|err| RemoteWireError::Codec(err.to_string())),
-        Ok(Message::Pong(_) | Message::Frame(_)) => Ok(None),
-        Ok(Message::Close(_)) => Err(RemoteWireError::IO(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "websocket peer closed",
-        ))),
-        Ok(Message::Text(_)) => Err(RemoteWireError::Codec(
-            "unexpected text frame on inspection relay".to_owned(),
-        )),
-        Err(tungstenite::Error::Io(err))
-            if matches!(
-                err.kind(),
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-            ) =>
-        {
-            Ok(None)
-        }
-        Err(tungstenite::Error::Io(err)) => Err(RemoteWireError::IO(err)),
-        Err(
-            tungstenite::Error::ConnectionClosed
-            | tungstenite::Error::AlreadyClosed
-            | tungstenite::Error::Protocol(ProtocolError::ResetWithoutClosingHandshake),
-        ) => Err(RemoteWireError::IO(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "websocket closed",
-        ))),
-        Err(err) => Err(RemoteWireError::Codec(err.to_string())),
-    }
 }
 
 #[cfg(test)]
