@@ -92,7 +92,7 @@ generates what they say about packages from the two catalogs:
 
 | Generated | Where |
 |---|---|
-| Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia` |
+| Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia`, and `acacia-dev-bundle` (`headed`) |
 | Registration of each package's editor crates | `src/package_editors.rs` in `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child` |
 | Registration of each package's `-ffi` crate | `crates/acacia-runtime/src/package_ffi.rs` |
 | Linked packages and their shaders | `crates/acacia-render-integration/tests/integration/package_shaders.rs` |

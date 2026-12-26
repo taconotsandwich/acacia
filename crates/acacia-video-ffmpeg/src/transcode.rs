@@ -169,8 +169,8 @@ fn run(
     // of skew, which would put the soundtrack in one run ahead of the picture;
     // zero disables that. The cost is holding the encoded soundtrack in memory
     // for the clip's length -- roughly 12 KB per second at this Opus profile --
-    // and `acacia-import/src/video_limits.rs` bounds imports with its duration
-    // ceiling.
+    // and `crates/acacia-video-import/src/video_limits.rs` bounds imports with
+    // its duration ceiling.
     settings.set("max_interleave_delta", "0");
     muxer
         .write_header_with(settings)

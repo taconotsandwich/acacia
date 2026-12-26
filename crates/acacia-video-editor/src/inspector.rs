@@ -1,7 +1,9 @@
-//! The inspector rows of a video source or an imported `VideoClip`.
+//! Read-only preview rows for a video source or an imported `VideoClip`.
 //!
-//! The editor deliberately does not expose import knobs here: the current
-//! video importer has no user-editable settings, so the rows are metadata only.
+//! `acacia-editor` renders editable `VideoImportSettings` from the video
+//! importer's `ImporterSettingsSchema`; this `AssetKindProvider` probes the
+//! source file through `acacia-video-ffmpeg` to append `Video Preview` metadata
+//! rows (codec, container, dimensions, timing and audio).
 
 use std::path::Path;
 

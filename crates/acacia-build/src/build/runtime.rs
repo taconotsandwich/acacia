@@ -262,14 +262,13 @@ pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'stati
 
 pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'static str>, BuildError> {
     Ok(match target {
-        // iOS links the runtime statically into the app binary (the Xcode
-        // project force-loads `libacacia_runtime.a`), so only the staticlib is
-        // needed. `acacia-runtime-cdylib` also declares a `cdylib`, but its
-        // `-dynamiclib` link fails on iOS: `NativeAotRuntime::from_static` binds
-        // the managed NativeAOT entry points as `extern "C"` symbols that are
-        // resolved only at the final app link (against `GameAssembly.a`), never
-        // during this Rust build. `cargo rustc --crate-type staticlib` overrides
-        // the manifest crate-type list and skips that unused, failing cdylib.
+        // iOS links the generated `acacia-runtime-host` library statically into
+        // the app binary (the Xcode project force-loads `libacacia_runtime.a`).
+        // A `-dynamiclib` link would fail on iOS because
+        // `NativeAotRuntime::from_static` binds the managed NativeAOT entry
+        // points as `extern "C"` symbols resolved only at the final app link
+        // against `GameAssembly.a`. `cargo rustc --lib --crate-type staticlib`
+        // pins the compile to that single archive.
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
             vec!["--lib", "--crate-type", "staticlib"]
         }

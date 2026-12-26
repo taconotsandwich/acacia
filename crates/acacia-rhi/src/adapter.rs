@@ -4,10 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::resource::TextureFormatCapabilities;
 
-/// Stable numeric identity for a compiled backend.
+/// Stable numeric identity of a graphics backend.
 ///
-/// The build-selected platform backend publishes this identity; game
-/// configuration does not select or switch backends.
+/// Each [`RhiBackendFactory`](crate::RhiBackendFactory) publishes its
+/// `BackendId`, and adapters and compiled shader artifacts carry it.
+/// `GraphicsConfig::backend` selects among the backends linked into the build
+/// (the desktop native backend, wgpu elsewhere, or either when
+/// `wgpu-alternative` links both).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]
 pub struct BackendId(u64);
