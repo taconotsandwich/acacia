@@ -1,21 +1,19 @@
 # acacia-navigation-core-editor
 
-The editor parts the 2D and 3D navigation packages share: the
-`Session.Navigation.Bake` route, its host handlers, the play-child
-baker behind it, and the navigation debug overlay in the World View.
+The editor parts of the shared navigation package: the
+`Session.Navigation.Bake` route, its host handlers, and the navigation
+debug overlay in the World View.
 
-Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
+Package: `acacia-navigation`. Zone: tooling.
 
 ## Responsibilities
 
 - Describes the `Acacia.Editor.Session.Navigation.Bake` job route and
   answers it in a bare session and in a running editor.
-- Bakes the request's triangles into a navmesh in the play child, through
-  `NavMeshBuilder3D` from `acacia-navigation3d`.
 - Draws `NavDebugDrawBuffer`, which the 2D and 3D navigation debug systems
   fill, as gizmos in the World View.
-- Holds no navigation logic and no game code; every part is behind a
-  feature, so each host links only what it serves.
+- Holds no dimension-specific navigation logic, no baker and no game code;
+  every part is behind a feature, so each host links only what it serves.
 
 ## Layout
 
@@ -23,7 +21,6 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
 |---|---|
 | `routes` | `NavigationRoute` and `ROUTES` (`route_group!`), added as a package route group of order 15 |
 | `host` | The `PackageRouteHandler` and `PackageLiveRouteHandler` for package `acacia-navigation-core` |
-| `bake` | The `NavMeshBaker` the play child runs: validates the geometry, maps `NavBakeParams` onto `AgentType` and `NavMeshBakeSettings3D`, returns a `NavBakeReport` |
 | `world_view` | `NavigationEditorOverlayPlugin` and the `WorldViewAppStage` that adds it |
 
 ## Key types
@@ -40,15 +37,14 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
    job it is, so a large bake holds up nothing else. The host has a `run`
    end with the bake's report and gives any other caller the run job's id.
 3. Either way the play child's runtime backend calls the first
-   `NavMeshBaker` in the editor registry, the one this crate registers
-   under `runtime`; a build without one refuses the bake.
+   `NavMeshBaker` in the editor registry (registered by
+   `acacia-navigation3d-editor` under `runtime`); a build without one
+   refuses the bake.
 
 ## Invariants and decisions
 
 1. The handlers refuse a request without `vertices` or `indices` before
-   starting a job. The baker refuses malformed geometry (empty input,
-   lengths not multiples of 3, an index past the last vertex) with its
-   reason before building anything.
+   starting a job.
 2. The route requires a runtime backend and either navigation package
    (`RouteRequirement::AnyEnginePackage`).
 3. The overlay runs in `PreRender` after `NavDebugDraw` and before
@@ -63,33 +59,31 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-protocol`; `acacia-editor` (`host`);
-  `acacia-editor-play`, `acacia-editor-runtime`, `acacia-navigation3d`
-  (`runtime`); `acacia-editor-host`, `acacia-editor-theme`,
-  `acacia-gizmos` with `authoring`, `acacia-app`, `acacia-ecs`,
-  `acacia-core` (`world-view`);
-  `acacia-navigation` with `authoring` (`runtime`, `world-view`).
+- `acacia-editor-protocol`; `acacia-editor` (`host`); `acacia-editor-host`,
+  `acacia-editor-theme`, `acacia-gizmos` with `authoring`, `acacia-app`,
+  `acacia-ecs`, `acacia-core`, `acacia-navigation` with `authoring`, and
+  `glam` (`world-view`).
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`.
+  `acacia-editor-integration`, `acacia-world-view-integration`.
 
 ## Features
 
 - `routes`: the route spec, for the registry.
-- `host`: `routes` plus the handlers; turned on by the navigation package
-  features of `acacia-editor-cli` and `acacia-editor-app`.
-- `runtime`: the play-child baker; turned on by
-  `editor-package-acacia-navigation3d` in `acacia-play-child`.
-- `world-view`: the debug overlay; turned on by `acacia-editor-app`.
+- `host`: `routes` plus the handlers; turned on by
+  `editor-package-acacia-navigation` in `acacia-editor-cli` and
+  `acacia-editor-app`.
+- `world-view`: the debug overlay; turned on by
+  `editor-package-acacia-navigation` in `acacia-editor-app`.
 
 ## Testing
 
-- `src/tests/`: `routes`, `host` (a fake `LiveRouteServices`), `bake`
-  and `world_view` (primitives into `Gizmos3D`).
-- Steps: `breadth.acacia-navigation-core-editor` with `runtime`, `host`
-  and `world-view`. `gpu.world-view` runs `acacia-world-view-integration`'s
+- `src/tests/`: `routes`, `host` (a fake `LiveRouteServices`), and
+  `world_view` (primitives into `Gizmos3D`).
+- Steps: `breadth.acacia-navigation-core-editor` with `host` and
+  `world-view`. `gpu.world-view` runs `acacia-world-view-integration`'s
   navigation overlay tests.
 
 ## Entry points
 
 - `register`, called from the package editor lists of
-  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`.
+  `acacia-editor-app` and `acacia-editor-cli`.

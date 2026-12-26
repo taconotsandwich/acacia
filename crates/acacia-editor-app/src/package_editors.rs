@@ -122,10 +122,7 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
             plugin: "acacia_navigation3d_editor",
         });
     }
-    #[cfg(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    ))]
+    #[cfg(feature = "editor-package-acacia-navigation")]
     {
         acacia_navigation_core_editor::register(_registry);
         _registry.add(acacia_editor_protocol::LinkedPackageEditor {

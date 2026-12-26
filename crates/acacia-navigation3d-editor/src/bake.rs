@@ -1,14 +1,14 @@
-//! Bakes the triangle geometry an `Session.Navigation.Bake` request carries
-//! into a navmesh in Play, for the play child of a project with either
-//! navigation package.
+//! Bakes the triangle geometry a `Session.Navigation.Bake` request carries
+//! into a 3D navmesh in Play, for the play child of a project with 3D
+//! navigation.
 
 use acacia_editor_play::{NavBakeParams, NavBakeReport, PlayError};
 use acacia_editor_runtime::nav_mesh::NavMeshBaker;
 
-const NAVIGATION_CORE: NavMeshBaker = bake;
+const NAVIGATION_3D: NavMeshBaker = bake;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(NAVIGATION_CORE);
+    registry.add(NAVIGATION_3D);
 }
 
 fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<NavBakeReport, PlayError> {

@@ -26,10 +26,7 @@ pub fn initialize_editor_registry() {
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-terrain2d",
     feature = "editor-package-acacia-tilemap3d",
-    any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    )
+    feature = "editor-package-acacia-navigation"
 ))]
 #[path = "tests/route_registry/mod.rs"]
 mod route_registry;
