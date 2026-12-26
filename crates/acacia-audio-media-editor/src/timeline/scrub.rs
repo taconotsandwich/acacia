@@ -132,7 +132,8 @@ pub(super) fn install(project: PathBuf, sounds: HashMap<String, String>, subscri
         worker: None,
         heard: HashMap::new(),
     };
-    SESSION.with(|session| *session.scrub.borrow_mut() = Some(scrub));
+    let previous = SESSION.with(|session| session.scrub.borrow_mut().replace(scrub));
+    drop(previous);
 }
 
 fn project_sounds() -> HashMap<String, String> {
@@ -283,8 +284,11 @@ fn run(grains: Receiver<Grain>, status: Arc<Mutex<ScrubStatus>>) {
 }
 
 fn start(open: &mut Vec<OpenSound>, grain: &Grain) -> Result<(), String> {
-    if let Some(sound) = open.iter_mut().find(|sound| sound.file == grain.file) {
-        return sound.play(grain.at);
+    if let Some(index) = open.iter().position(|sound| sound.file == grain.file) {
+        if open[index].output == grain.output {
+            return open[index].play(grain.at);
+        }
+        open.remove(index);
     }
     let mut sound = OpenSound::open(&grain.file, grain.output)?;
     sound.play(grain.at)?;
@@ -335,12 +339,14 @@ impl Rendered {
 /// One sound in an engine of its own, playing at most one voice.
 pub(super) struct OpenSound {
     file: PathBuf,
+    output: PreviewOutput,
     app: App,
     pub(super) clip: Arc<AudioClip>,
     voice: Option<AudioVoiceId>,
-    manual: bool,
     rendered_at: Instant,
-    /// When the voice's current stage is over.
+    /// Frames rendered in the current stage when output is manual.
+    stage_frames: u64,
+    /// When the voice's current stage is over when output is realtime.
     until: Instant,
     sounded: bool,
     released: bool,
@@ -365,11 +371,12 @@ impl OpenSound {
         let now = Instant::now();
         Ok(Self {
             file: file.to_owned(),
+            output,
             app,
             clip,
             voice: None,
-            manual: output == PreviewOutput::Manual,
             rendered_at: now,
+            stage_frames: 0,
             until: now,
             sounded: false,
             released: false,
@@ -388,8 +395,11 @@ impl OpenSound {
             ..AudioPlayOptions::default()
         };
         let voice = state.play(&self.clip, &options).map_err(|error| error.to_string())?;
+        let now = Instant::now();
         self.voice = Some(voice);
-        self.until = Instant::now() + STREAM_PATIENCE;
+        self.rendered_at = now;
+        self.stage_frames = 0;
+        self.until = now + STREAM_PATIENCE;
         self.sounded = false;
         self.released = false;
         Ok(())
@@ -398,7 +408,7 @@ impl OpenSound {
     /// Run the engine at the pace of a device, and whether the grain has more to
     /// do. Without a device the output is rendered here.
     fn pump(&mut self, rendered: &mut Rendered) -> bool {
-        if self.manual {
+        if self.is_manual() {
             let audio = self.app.world.resource::<Audio>();
             let state = AudioState::of(&audio);
             let rate = f64::from(state.clock_handle().sample_rate());
@@ -406,9 +416,14 @@ impl OpenSound {
             // Manual output discards PCM. Keep catch-up work to one buffer so
             // a slow worker still honours the grain's duration and stops.
             let frames = ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);
-            self.rendered_at = Instant::now();
+            if frames > 0 {
+                self.rendered_at = Instant::now();
+            }
             match state.render(frames) {
-                Ok(output) => rendered.add(&output, frames),
+                Ok(output) => {
+                    rendered.add(&output, frames);
+                    self.stage_frames = self.stage_frames.saturating_add(frames as u64);
+                }
                 Err(_) => return false,
             }
         }
@@ -422,20 +437,28 @@ impl OpenSound {
             return false;
         };
         let now = Instant::now();
-        let mut audio = self.app.world.resource_mut::<Audio>();
-        let state = AudioState::of_mut(&mut audio);
-        if state.voice_state(voice) == AudioPlaybackState::Inactive {
+        let (active, rate, played) = {
+            let audio = self.app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
+            let active = state.voice_state(voice) != AudioPlaybackState::Inactive;
+            let rate = state.clock_handle().sample_rate();
+            let played = state
+                .voice_monitor(voice)
+                .map(|monitor| monitor.played_seconds())
+                .filter(|played| *played > 0.0);
+            (active, rate, played)
+        };
+        if !active {
             return false;
         }
         if !self.sounded
-            && state
-                .voice_monitor(voice)
-                .is_some_and(|monitor| monitor.played_seconds() > 0.0)
+            && let Some(played) = played
         {
             self.sounded = true;
             self.until = now + GRAIN;
+            self.stage_frames = (played * f64::from(rate)).round() as u64;
         }
-        if now < self.until {
+        if !self.stage_expired(now, rate) {
             return true;
         }
         if self.released {
@@ -443,7 +466,27 @@ impl OpenSound {
         }
         self.released = true;
         self.until = now + LINGER;
-        state.stop(voice, CUT).is_ok()
+        self.stage_frames = 0;
+        let mut audio = self.app.world.resource_mut::<Audio>();
+        AudioState::of_mut(&mut audio).stop(voice, CUT).is_ok()
+    }
+
+    fn is_manual(&self) -> bool {
+        self.output == PreviewOutput::Manual
+    }
+
+    fn stage_expired(&self, now: Instant, rate: u32) -> bool {
+        if !self.is_manual() {
+            return now >= self.until;
+        }
+        let limit = if self.released {
+            LINGER
+        } else if self.sounded {
+            GRAIN
+        } else {
+            STREAM_PATIENCE
+        };
+        self.stage_frames >= duration_frames(limit, rate)
     }
 
     /// Render by hand and run the frame the render asks for, for a test that reads
@@ -475,6 +518,10 @@ impl OpenSound {
         status.loaded_clips += inspection.bank_assets.len();
         status.resident_bytes += inspection.sample_memory.resident_bytes();
     }
+}
+
+fn duration_frames(duration: Duration, rate: u32) -> u64 {
+    (duration.as_secs_f64() * f64::from(rate)).ceil() as u64
 }
 
 fn lock(status: &Mutex<ScrubStatus>) -> std::sync::MutexGuard<'_, ScrubStatus> {
