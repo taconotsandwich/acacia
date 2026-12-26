@@ -211,6 +211,11 @@ fn process_tree() -> (tempfile::TempDir, ChildGuard, ProcessContainment, Process
     assert_in_job(root.0.as_raw_handle(), &containment.job);
     assert_in_job(leaf.0.as_raw_handle(), &containment.job);
     assert!(!containment.is_empty().unwrap());
+    let remaining = containment.describe_remaining();
+    assert!(
+        remaining.contains(&format!("pid={leaf_id}")) && remaining.contains(HELPER_TEST),
+        "{remaining}"
+    );
     (directory, root, containment, leaf)
 }
 

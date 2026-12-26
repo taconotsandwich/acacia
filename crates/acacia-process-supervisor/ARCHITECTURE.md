@@ -57,9 +57,10 @@ Package: none. Zone: runtime.
 `run_captured` checks cancellation and deadline before spawning,
 starts the command through `ProcessContainment::spawn`, attaches pipe
 capture and polls until the root exits. It then waits a short grace for
-descendants; if any remain it terminates the containment and fails with
-`Descendants`. Cancellation, deadline, capture overflow or a wait error
-abort the whole tree, reap the root and finish the readers.
+descendants; if any remain it inspects the contained processes and their
+command lines, terminates the containment and fails with `Descendants`.
+Cancellation, deadline, capture overflow or a wait error abort the whole
+tree, reap the root and finish the readers.
 
 ## Invariants and decisions
 
@@ -69,9 +70,14 @@ abort the whole tree, reap the root and finish the readers.
    is killed and reaped, and the error says whether that finished.
 2. Exit probes never reap: `child_has_exited` leaves the child for one
    later `wait`, so its status is never lost.
-3. A containment counts as empty only after the root is reaped. Abort
-   terminates repeatedly until the group is empty, since a child forked
-   during the kill can miss the signal on macOS.
+3. A containment counts as empty only after the root is reaped. Once the
+   group leader is reaped, non-leader members already in zombie state
+   awaiting `init` reaping do not keep the group non-empty, provided on
+   Linux that `/proc/<pid>/stat` reports `num_threads <= 1` (`state=Z`
+   with `num_threads > 1` means only the main thread exited while other
+   threads still execute). Abort terminates repeatedly until the group is
+   empty, since a child forked during the kill can miss the signal on
+   macOS.
 4. Cleanup is bounded even with no deadline; a command without a
    deadline may run for as long as it takes.
 5. Output and frames are capped; an overflowing stream fails the run or

@@ -3,24 +3,29 @@ use std::{
     process::{Child, Command},
 };
 
-use windows_sys::Win32::{
-    Foundation::{
-        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE,
-        WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
-    },
-    System::{
-        Diagnostics::ToolHelp::{
-            CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
+use windows_sys::{
+    Wdk::System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation},
+    Win32::{
+        Foundation::{
+            CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE,
+            INVALID_HANDLE_VALUE, UNICODE_STRING, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
         },
-        JobObjects::{
-            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-            JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_LIMIT_INFORMATION,
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
-            JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
-        },
-        Threading::{
-            CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_SYNCHRONIZE, ResumeThread, THREAD_SUSPEND_RESUME,
-            WaitForSingleObject,
+        System::{
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+                TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
+            },
+            JobObjects::{
+                AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_LIMIT_INFORMATION,
+                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
+                JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+                TerminateJobObject,
+            },
+            Threading::{
+                CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+                ResumeThread, THREAD_SUSPEND_RESUME, WaitForSingleObject,
+            },
         },
     },
 };
@@ -182,6 +187,24 @@ impl OwnedHandle {
         }
     }
 
+    fn process_snapshot() -> std::io::Result<Self> {
+        // SAFETY: CreateToolhelp32Snapshot takes no pointers; TH32CS_SNAPPROCESS with process id 0
+        // snapshots every process in the system.
+        let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+        if raw == INVALID_HANDLE_VALUE || raw.is_null() {
+            Err(contextual_error("snapshot processes", std::io::Error::last_os_error()))
+        } else {
+            Ok(Self { raw })
+        }
+    }
+
+    fn open_process_query(process_id: u32) -> Option<Self> {
+        // SAFETY: OpenProcess takes an access mask, an inherit flag, and a PID; null indicates
+        // failure and is checked before taking ownership.
+        let raw = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id) };
+        (!raw.is_null()).then_some(Self { raw })
+    }
+
     fn open_thread(thread_id: u32) -> std::io::Result<Self> {
         // SAFETY: OpenThread takes no pointers, only an access mask, an inherit flag, and a thread
         // id; an unknown id makes it return null, which is checked below.
@@ -300,6 +323,121 @@ impl Job {
             Ok(accounting.ActiveProcesses == 0)
         }
     }
+
+    pub(super) fn describe_remaining(&self) -> String {
+        let snapshot = match OwnedHandle::process_snapshot() {
+            Ok(snapshot) => snapshot,
+            Err(error) => return format!("snapshot processes: {error}"),
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `snapshot` is an open toolhelp process snapshot handle owned for this function,
+        // and `entry` is a live, writable PROCESSENTRY32W with dwSize initialized to its size.
+        let mut has_entry = unsafe { Process32FirstW(snapshot.raw(), &mut entry) } != 0;
+        if !has_entry {
+            return format!("enumerate processes: {}", std::io::Error::last_os_error());
+        }
+        let mut members = std::collections::BTreeMap::new();
+        while has_entry {
+            let pid = entry.th32ProcessID;
+            if pid != 0
+                && let Some(process) = OwnedHandle::open_process_query(pid)
+                && self.contains_process(process.raw())
+            {
+                let exe = wide_c_string(&entry.szExeFile);
+                let cmd = query_process_command_line(process.raw()).unwrap_or_else(|| "<unavailable>".to_owned());
+                members.insert(
+                    pid,
+                    format!("pid={pid} ppid={} exe={exe} cmd={cmd}", entry.th32ParentProcessID),
+                );
+            }
+            entry = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            // SAFETY: `snapshot` remains open for this function, and `entry` is a live, writable
+            // PROCESSENTRY32W with dwSize reset to its size.
+            has_entry = unsafe { Process32NextW(snapshot.raw(), &mut entry) } != 0;
+        }
+        if members.is_empty() {
+            "none".to_owned()
+        } else {
+            members.into_values().collect::<Vec<_>>().join(", ")
+        }
+    }
+
+    fn contains_process(&self, process: HANDLE) -> bool {
+        let mut contained = 0;
+        // SAFETY: `process` is a live process handle opened with PROCESS_QUERY_LIMITED_INFORMATION,
+        // `self.handle` is this Job's open job handle, and `contained` is a writable BOOL on stack.
+        let ok = unsafe { IsProcessInJob(process, self.handle as HANDLE, &mut contained) };
+        ok != 0 && contained != 0
+    }
+}
+
+fn wide_c_string(units: &[u16]) -> String {
+    let len = units.iter().position(|unit| *unit == 0).unwrap_or(units.len());
+    String::from_utf16_lossy(&units[..len])
+}
+
+fn query_process_command_line(process: HANDLE) -> Option<String> {
+    const MAX_COMMAND_LINE_BYTES: usize = 1_048_576;
+
+    let mut needed: u32 = 0;
+    // SAFETY: `process` is a live handle with PROCESS_QUERY_LIMITED_INFORMATION; a null output
+    // buffer with zero length queries the required byte size into `needed`.
+    let _ = unsafe {
+        NtQueryInformationProcess(
+            process,
+            ProcessCommandLineInformation,
+            std::ptr::null_mut(),
+            0,
+            &mut needed,
+        )
+    };
+    let byte_len = usize::try_from(needed).ok()?;
+    if !(std::mem::size_of::<UNICODE_STRING>()..=MAX_COMMAND_LINE_BYTES).contains(&byte_len) {
+        return None;
+    }
+    let mut storage = vec![0_u64; byte_len.div_ceil(std::mem::size_of::<u64>())];
+    let cap_bytes = u32::try_from(storage.len() * std::mem::size_of::<u64>()).ok()?;
+    // SAFETY: `process` is live, and `storage` is a writable, 8-byte-aligned allocation of
+    // `cap_bytes` bytes that lives across the call and subsequent slice read.
+    let status = unsafe {
+        NtQueryInformationProcess(
+            process,
+            ProcessCommandLineInformation,
+            storage.as_mut_ptr().cast(),
+            cap_bytes,
+            &mut needed,
+        )
+    };
+    if status < 0 {
+        return None;
+    }
+    // SAFETY: `storage` is non-empty (`byte_len >= size_of::<UNICODE_STRING>()`) and `u64`
+    // alignment (8) satisfies `UNICODE_STRING`'s alignment on 32-bit and 64-bit Windows.
+    let header = unsafe { &*storage.as_ptr().cast::<UNICODE_STRING>() };
+    let byte_count = usize::from(header.Length);
+    let unit_size = std::mem::size_of::<u16>();
+    let buffer: *const u16 = header.Buffer;
+    if byte_count == 0 || !byte_count.is_multiple_of(unit_size) || buffer.is_null() || !buffer.is_aligned() {
+        return None;
+    }
+    let alloc_start = storage.as_ptr() as usize;
+    let alloc_end = alloc_start.checked_add(storage.len() * std::mem::size_of::<u64>())?;
+    let buf_start = buffer as usize;
+    let buf_end = buf_start.checked_add(byte_count)?;
+    if buf_start < alloc_start || buf_end > alloc_end {
+        return None;
+    }
+    // SAFETY: `buffer` was verified non-null, `u16`-aligned, and wholly within `storage` for
+    // `byte_count / 2` UTF-16 code units initialized by `NtQueryInformationProcess`.
+    let wide = unsafe { std::slice::from_raw_parts(buffer, byte_count / unit_size) };
+    let rendered = String::from_utf16_lossy(wide).trim().to_owned();
+    (!rendered.is_empty()).then_some(rendered)
 }
 
 impl Drop for Job {
