@@ -29,6 +29,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_sprite_animator_effective_sprite` under `SPRITE_ANIMATOR_OVERRIDE_ID`; `register_sprite_animator_descriptor` |
 | `skeleton` | `Skeleton2D`, `Skin2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`, `.acaciadata` codecs/loaders |
+| `tracks` | `AnimationClip2D`, multi-channel Bezier/linear/stepped timelines, `.acaciadata` codec/loader, `DeformState2D`, multi-track `TrackMixer2D` and snapshots |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
 | `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers; `clip_handle`, the one lookup of the handle an animator plays a clip id through |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -43,6 +44,9 @@ Package: `acacia-animation2d`. Zone: runtime.
   `SkeletonClipper2D`: static 2D bone/slot/constraint rig, skin tables,
   `SlotTable` custom skins, rest/world bone evaluation, IK/transform/`Spline2D`
   path/caller-stepped physics solvers, weighted deformation and polygon clipping.
+- `AnimationClip2D`, `DeformState2D` and `TrackMixer2D`: 2D skeletal keyframe
+  timelines, FFD vertex offset buffers, multi-track `TrackMixBlend` pose mixing,
+  crossfade chains, follow-on queues, `BoneMask` layering and tag notifications.
 
 ## Flow
 
@@ -93,9 +97,9 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-animation-core`, `acacia-core`, `acacia-binary`, `acacia-loader`,
-  `acacia-node`, `acacia-render2d`, `acacia-spline`, `earcutr`; `render` adds
-  `acacia-ecs`, `acacia-events`, `acacia-app`, `acacia-inspection`;
+- `acacia-animation-core`, `acacia-core`, `acacia-curve`, `acacia-binary`,
+  `acacia-loader`, `acacia-node`, `acacia-render2d`, `acacia-spline`, `earcutr`;
+  `render` adds `acacia-ecs`, `acacia-events`, `acacia-app`, `acacia-inspection`;
   `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation2d-ffi`,
   `acacia-animation2d-import`, `acacia-animation2d-editor`,

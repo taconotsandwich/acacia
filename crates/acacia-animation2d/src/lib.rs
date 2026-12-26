@@ -28,6 +28,7 @@ pub mod node_descriptors;
 #[cfg(feature = "render")]
 pub mod plugin;
 pub mod skeleton;
+pub mod tracks;
 
 #[cfg(feature = "render")]
 pub use animator::{
