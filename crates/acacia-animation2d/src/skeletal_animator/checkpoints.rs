@@ -144,8 +144,8 @@ impl CapturedCheckpoint for Captured2D {
             return Err("checkpoint PlaybackTable is malformed".into());
         }
 
-        let mut test_mixer = crate::tracks::TrackMixer2D::new();
-        test_mixer
+        let mut restored_mixer = crate::tracks::TrackMixer2D::new();
+        restored_mixer
             .restore_snapshot(self.snapshot.mixer.clone())
             .map_err(|err| err.to_string())?;
 
@@ -170,7 +170,7 @@ impl CapturedCheckpoint for Captured2D {
             return Err("checkpoint physics state restore failed".into());
         }
 
-        anim.mixer = test_mixer;
+        anim.mixer = restored_mixer;
         anim.skin = if self.snapshot.skin_id == AssetId::NIL {
             Handle::new(AssetId::NIL)
         } else {

@@ -2,22 +2,23 @@
 
 The 2D animation domain: `SpriteAnimationClip` and `SpriteAnimator` flipbook
 playback, `Skeleton2D`, `Skin2D`, `AnimationClip2D`, `TrackMixer2D` and
-`Animator2D` skeletal evaluation, `.acaciadata` loaders, `AnimationPlugin2D`,
-and sprite playback inspection.
+`Animator2D` skeletal evaluation, `SkeletonRenderer` and `SkeletonRenderPlugin2D`
+painter draws, `SkeletonShadowCaster` 2D shadow hull sync, `.acaciadata` loaders,
+`AnimationPlugin2D`, and sprite playback inspection.
 
 Package: `acacia-animation2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `SpriteAnimationClip` and its stored form `StoredSpriteAnimationClip`,
-  delegating frame-offset traversal and timing to `acacia-animation-core`.
-- Owns `SpriteAnimator` playback: direct and owned plays, results in the
-  shared `acacia_core::playback` table, finish events. With
-  `native-scripts`, the Rust script calls `of`, `play`, `play_owned`,
-  `current_frame` and `progress` reach a node's animator through `ScriptCtx`.
-- Draws nothing: the frame reaches `acacia-render2d`'s collect step
-  through its effective-sprite registry, so this crate sits above
-  `acacia-render2d` and the dependency stays one-way.
+- Owns `SpriteAnimationClip` and `StoredSpriteAnimationClip`, delegating
+  frame-offset traversal and timing to `acacia-animation-core`.
+- Owns `SpriteAnimator` playback: direct and owned plays, results in
+  `acacia_core::playback`, finish events, and (`native-scripts`) Rust script
+  calls reaching a node's animator through `ScriptCtx`.
+- Owns `Skeleton2D`, `Skin2D`, `AnimationClip2D`, `TrackMixer2D`, `Animator2D`,
+  `SkeletonRenderer` (`RenderDrawContributor2D` in `acacia-render2d`'s painter
+  pass, sharing `SpriteViewBuffer`), and `SkeletonShadowCaster` (`lighting-2d`
+  sync into `acacia_light2d::ShadowCaster`).
 - Holds no importer (`acacia-animation2d-import`), no C ABI
   (`acacia-animation2d-ffi`) and no editor UI.
 
@@ -25,89 +26,71 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `clip` | `SpriteAnimationClip` and `StoredSpriteAnimationClip`; built without `render` |
-| `animator` | `SpriteAnimator` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
-| `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
-| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animation_2d_loaders`, `register_sprite_animator_effective_sprite` under `SPRITE_ANIMATOR_OVERRIDE_ID`; `register_sprite_animator_descriptor`, `register_animator_2d_descriptor` |
-| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D`, Bezier/linear/stepped timelines, `DeformState2D`, multi-track `TrackMixer2D`, `.acaciadata` codecs/loaders |
+| `clip`, `loader` | `SpriteAnimationClip`, `StoredSpriteAnimationClip` (built without `render`), `SpriteAnimationClipLoader` |
+| `animator` | `SpriteAnimator`, `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
+| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animation_2d_loaders`, effective-sprite contributor (`SPRITE_ANIMATOR_OVERRIDE_ID`), `.node` descriptor registrations |
+| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D`, timelines, `DeformState2D`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
 | `skeletal_animator` | `Animator2D`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), `PlaybackTable` track lifecycle, `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore |
-| `shaders` | `SKELETON2D_SHADER_NAME`, `SKELETON2D_LIT_SHADER_NAME`, and `shader-authoring` WGSL variant registries (`skeleton2d.wgsl` minified in `build.rs`) |
-| `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
-| `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers; `clip_handle`, the one lookup of the handle an animator plays a clip id through |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `renderer`, `shaders` | `SkeletonRenderer`, `SkeletonRenderPlugin2D` (`SKELETON2D_DRAW_CONTRIBUTOR`), 4-mode `SlotBlendMode` + `LIT` MRT pipelines, `SkeletonShadowCaster`; `skeleton2d.wgsl` variant sets |
+| `inspection`, `engine`, `script` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview`; engine-internal `clip_handle` and checked writes; opt-in `script` re-exports |
 
 ## Key types
 
-- `SpriteAnimationClip`: sprite handles, cumulative `frame_offsets` (one
-  per frame plus the traversal end), repeat count and direction.
-- `SpriteAnimator`: the clip handle, playhead, speed, clock domain and the
-  `PlaybackTable` of owned plays. `current_sprite` is what gets drawn.
-- `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D` and
-  `SkeletonClipper2D`: static 2D bone/slot/constraint rig, skin tables,
-  `SlotTable` custom skins, rest/world bone evaluation, IK/transform/`Spline2D`
-  path/caller-stepped physics solvers, weighted deformation and polygon clipping.
-- `AnimationClip2D`, `DeformState2D`, `TrackMixer2D` and `Animator2D`: 2D
-  skeletal timelines, FFD vertex offsets, multi-track `TrackMixBlend` pose
-  mixing, `BoneMask` layering, `PlaybackTable` outcomes, `AnimationTagEvent`s
-  and `CHECKPOINT_DOMAIN_2D` rollback snapshots.
+- `SpriteAnimationClip` and `SpriteAnimator`: flipbook frame handles,
+  `frame_offsets`, repeat/direction, playhead, speed, clock and `PlaybackTable`.
+- `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`,
+  `SkeletonClipper2D`, `AnimationClip2D`, `DeformState2D`, `TrackMixer2D` and
+  `Animator2D`: 2D skeletal rig, skin/custom-skin tables, constraints, FFD
+  deformation, multi-track `TrackMixBlend` mixing, `BoneMask`, `PlaybackTable`
+  and `CHECKPOINT_DOMAIN_2D` snapshots.
+- `SkeletonRenderer`, `SkeletonRenderPlugin2D` and `SkeletonShadowCaster`:
+  two-color `(light_rgba, dark_rgb)` tinting, `Fill`, `TextureRef` and per-slot
+  tint overrides, `separator_slots` `SortOrder` splitting (`sort_order + 2 * k`
+  per part), `SkeletonClipper2D` batching, and entity-local 2D shadow hull /
+  `BoundingBox` synchronization.
 
 ## Flow
 
-1. `AnimationPlugin2D` registers `SpriteAnimator`, `Animator2D`, their node
-   descriptors, `.acaciadata` loaders (`SpriteAnimationClipLoader`,
-   `Skeleton2DLoader`, `Skin2DLoader`, `AnimationClip2DLoader`, `BoneMaskLoader`),
-   `CustomSkinTable2D`, `AnimationTagEvent`, `CHECKPOINT_DOMAIN_2D`,
-   `SpriteAnimatorTick` in `Phase::Update`, `AnimEvaluate2D` in
-   `Phase::LateUpdate` and `Phase::FixedUpdate`, and the effective-sprite
+1. `AnimationPlugin2D` (headless-safe, no GPU device required) registers
+   `SpriteAnimator`, `Animator2D`, `SkeletonRenderer`, `SkeletonShadowCaster`,
+   their descriptors, `.acaciadata` loaders, `CustomSkinTable2D`,
+   `AnimationTagEvent`, `CHECKPOINT_DOMAIN_2D`, `SpriteAnimatorTick`,
+   `AnimEvaluate2D` (`LateUpdate`/`FixedUpdate`), and the effective-sprite
    contributor.
-2. `sprite_animator_tick_system` advances active sprite animators by their
-   clock's delta; `animator_2d_evaluate_system` advances `Frame` and `Fixed`
-   skeletal animators on their matching schedule and emits `AnimationTagEvent`s.
-3. The 2D collect step asks the effective-sprite registry, which calls
-   `sprite_animator_effective_sprite` for flipbook entities.
+2. `SkeletonRenderPlugin2D` registers `SKELETON2D_DRAW_CONTRIBUTOR` in
+   `RenderDrawRegistry2D`, prepares and uploads deformed/clipped vertex batches
+   in `Phase::PreRender`, and (with `lighting-2d`) runs
+   `sync_skeleton_shadow_caster_system` before `"PrepareShadow2DFrame"`.
 
 ## Invariants and decisions
 
-1. The renderer's authored sprite is never written, so editors and
-   scripts always read the authored frame.
-2. `SpriteAnimator` and `SpriteAnimationClipLoader` use
-   `acacia-animation-core`'s frame-offset traversal helpers, so a clip
-   samples identically wherever it is read. Ping-pong repeats alternate
-   direction and do not replay the turning frame.
-3. Indefinite playback wraps to its shortest cycle so float precision
-   stays bounded; finite playback stops after exactly `repeat_count`
-   traversals and pulses `just_finished` for one tick.
-4. A sprite has nothing to fade: a playback keeps contributing its frame,
-   whatever its result, until another request replaces it or its clip is
-   lost. A loading clip holds; a failed or missing one loses an owned
-   playback.
-5. An owned play names a `SpriteReplacement`: `Interrupt` ends what runs
-   as `Interrupted`, `Reject` refuses the request. Handles are issued at
-   once (`issue_playback`) for deferred script commands, and
-   `play_owned_as` ignores a handle it did not issue.
-6. A Rust script call never reads or makes a loader handle's payload in the
-   calling image: `play` resolves the clip with `load_asset_by_id` and binds
-   it with `acacia_script_host::engine::store_loader_handle`, and
-   `current_frame` and `progress` borrow the clip through `AssetHandle::asset`.
-   Host-side readers use `engine::animator_current_frame` and `animator_progress`.
-   `SpriteAnimator` implements `CallAccess`: its reads read the animator and its
-   writes write it, which `call_read` or `call_write` grants a script.
-7. The loader refuses mismatched frame and duration counts and any
-   duration that is not finite and positive.
-8. The plugin is data-only, with no GPU dependency, so headless and
-   server builds install it.
-9. Inspection only reads. The provider installs the recorder only in an
-   inspected session; `SpriteAnimationPreview` runs one animator in a
-   world of its own that moves only when stepped and needs no asset
-   server.
+1. Flipbook playback never mutates `SpriteRenderer`'s authored sprite;
+   `SpriteAnimator` and `SpriteAnimationClipLoader` share
+   `acacia-animation-core`'s frame-offset helpers, bounded cycle wrapping,
+   one-tick `just_finished`, `SpriteReplacement`, and `CallAccess` script safety.
+2. `AnimationPlugin2D` stays data-only so headless, manifest-harvest and server
+   builds install it without a `GpuDevice`; GPU preparation lives in
+   `SkeletonRenderPlugin2D` and silently no-ops when `GpuDevice` is absent.
+3. `SkeletonRenderer` binds `SpriteRenderResources.view_bgl` and
+   `SpriteViewBuffer` at `@group(0)`, so skeletal geometry projects onto the
+   same camera pixels as `SpriteRenderer` without computing its own matrix.
+4. Local `[0, 1]` attachment UVs map onto each `Sprite`'s normalized atlas rect
+   (or `[0, 0, 1, 1]` under `TextureRef` overrides); asset `TextureRef`
+   overrides stay cached while referenced and release from `TextureStore` when
+   cleared.
+5. `sync_skeleton_shadow_caster_system` compares the evaluated polygon against
+   `ShadowCaster::shape` before borrowing mutably, avoiding idle change marks.
+6. Inspection only reads; `SpriteAnimationPreview` runs in an isolated world.
 
 ## Dependencies
 
 - `acacia-animation-core`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,
   `acacia-binary`, `acacia-loader`, `acacia-node`, `acacia-render2d`,
   `acacia-spline`, `earcutr`; `render` adds `acacia-ecs`, `acacia-events`,
-  `acacia-app`, `acacia-inspection`; `native-scripts` adds `acacia-script-host`;
-  `shader-authoring` adds `acacia-shader`; build uses `acacia-wgsl-minify`.
+  `acacia-app`, `acacia-gpu`, `acacia-image`, `acacia-inspection`,
+  `acacia-render`, `acacia-rhi`, `acacia-shader`; `lighting-2d` adds
+  `acacia-light2d`; `native-scripts` adds `acacia-script-host`; build uses
+  `acacia-wgsl-minify`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation2d-ffi`,
   `acacia-animation2d-import`, `acacia-animation2d-shader-aot`,
   `acacia-animation2d-editor`, `acacia-animation3d-editor`,
@@ -116,35 +99,18 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 ## Features
 
-- `render` (default): everything beyond `clip` and static skeleton/shader names.
-- `asset-data`: clip data only, with `acacia-render2d/asset-data`; used by
-  `acacia-animation2d-import`.
-- `authoring`: authoring support in `acacia-api-desc`, `acacia-binary`,
-  `acacia-node` and `acacia-render2d`; turned on by `acacia-build`.
-- `native-scripts`: `render` and the `SpriteAnimator` script calls; the `script`
-  feature of `acacia` turns it on.
-- `shader-authoring`: exposes `SKELETON2D_SHADER_VARIANTS` for AOT baking.
+- `render` (default), `asset-data`, `authoring`, `lighting-2d`,
+  `native-scripts`, and `shader-authoring`.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
-  holds the playback contract, `src/tests/engine.rs` the clip handle lookup, and
-  `src/tests/animator/lookup.rs` runs the script calls in a `ScriptHarness` over a served clip, from
-  declared scripts too (`#[script]` of the `acacia-script-rs` dev-dependency), with
-  `native-scripts` on in every test build through the self dev-dependency. `tests/integration/main.rs`
-  drives `collect_sprites` through the effective-sprite override.
-- Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
-  and the `animation.assets.*` steps in `.config/just/verify/animation.just`
-  and the sprite `animation.inspection.*` steps in
-  `.config/just/verify/animation-inspection.just` run its tests by exact
-  name.
+- `src/tests/` mirrors the modules (`animator`, `engine`, `skeleton`, `tracks`,
+  `skeletal_animator`, `renderer`); `tests/integration/main.rs` drives
+  `collect_sprites` through the effective-sprite override.
+- Steps: `breadth.acacia-animation2d`, `animation.playback.*`,
+  `animation.assets.*`, and `animation.inspection.*`.
 
 ## Entry points
 
-- `AnimationPlugin2D` (`register_animation_2d_loaders`, `CHECKPOINT_DOMAIN_2D`),
-  added by `acacia-runtime`, `acacia-editor-manifest` and the World View stage
-  of `acacia-animation2d-editor`.
-- `SpriteInspectionProvider`, registered by `AnimationPlugin2D`;
-  `install_sprite_animation_inspection`; `SpriteAnimationPreview`, used by
-  `acacia-animation3d-editor`.
-- `script`: opt-in script surface re-exporting 2D sprite animation clip, animator and event types.
+- `AnimationPlugin2D`, `SkeletonRenderPlugin2D`, `SpriteInspectionProvider`,
+  `SpriteAnimationPreview`, and `script`.

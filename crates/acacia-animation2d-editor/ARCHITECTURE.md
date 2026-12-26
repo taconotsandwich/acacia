@@ -7,8 +7,9 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 ## Responsibilities
 
-- Adds `AnimationPlugin2D` to the World View's app, so 2D animators play
-  in the editor viewport as they do at runtime.
+- Adds `AnimationPlugin2D` and `SkeletonRenderPlugin2D` to the World View's
+  app, so 2D sprite and skeletal animators play and render in the editor
+  viewport as they do at runtime.
 - Preloads the clips the World View's animators play and counts them
   until they load, so a viewport capture waits for them.
 - Holds no authoring UI: sprite clip previews and the Animation panel

@@ -25,11 +25,15 @@ pub(crate) struct NonNegativeFiniteF32Key;
 impl acacia_node::DescriptorFieldGroup for NonNegativeFiniteF32Key {
     type Value = f32;
 
+    #[cfg(feature = "authoring")]
     fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
-        let _ = display;
-        vec![acacia_api_desc::field_descriptor!(
-            field.to_string(),
-            display.to_string(),
+        vec![acacia_api_desc::FieldDescriptor::new(field, acacia_api_desc::FieldType::F32).with_display_name(display)]
+    }
+
+    #[cfg(not(feature = "authoring"))]
+    fn group_fields(field: &str, _: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        vec![acacia_api_desc::FieldDescriptor::new(
+            field,
             acacia_api_desc::FieldType::F32,
         )]
     }

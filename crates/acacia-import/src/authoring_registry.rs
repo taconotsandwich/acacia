@@ -157,6 +157,8 @@ pub fn authoring_components() -> AuthoringComponents {
     register_owned(&mut registry, &mut owners, &["acacia-animation2d"], |registry| {
         acacia_animation2d::node_descriptors::register_sprite_animator_descriptor(registry);
         acacia_animation2d::node_descriptors::register_animator_2d_descriptor(registry);
+        acacia_animation2d::node_descriptors::register_skeleton_renderer_descriptor(registry);
+        acacia_animation2d::node_descriptors::register_skeleton_shadow_caster_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-tilemap")]

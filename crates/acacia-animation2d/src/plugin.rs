@@ -20,7 +20,11 @@ use acacia_render2d::sprite_asset::Sprite;
 
 use crate::animator::{SpriteAnimator, SpriteAnimatorFinishedEvent, sprite_animator_tick_system};
 use crate::loader::SpriteAnimationClipLoader;
-use crate::node_descriptors::{register_animator_2d_descriptor, register_sprite_animator_descriptor};
+use crate::node_descriptors::{
+    register_animator_2d_descriptor, register_skeleton_renderer_descriptor, register_skeleton_shadow_caster_descriptor,
+    register_sprite_animator_descriptor,
+};
+use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
 use crate::skeletal_animator::{
     ANIM_EVALUATE_2D_SET, Animator2D, CHECKPOINT_DOMAIN_2D, animator_2d_evaluate_system, capture_2d,
 };
@@ -79,6 +83,9 @@ pub(crate) fn add_animator_tick(app: &mut App) {
 
 fn install_skeletal_animator(app: &mut App) {
     app.world.register_component::<Animator2D>("Animator2D");
+    app.world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+    app.world
+        .register_component::<SkeletonShadowCaster>("SkeletonShadowCaster");
     if app.world.get_resource::<CustomSkinTable2D>().is_none() {
         app.add_resource(CustomSkinTable2D::new());
     }
@@ -116,6 +123,8 @@ impl Plugin for AnimationPlugin2D {
         if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_sprite_animator_descriptor(&mut registry);
             register_animator_2d_descriptor(&mut registry);
+            register_skeleton_renderer_descriptor(&mut registry);
+            register_skeleton_shadow_caster_descriptor(&mut registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
