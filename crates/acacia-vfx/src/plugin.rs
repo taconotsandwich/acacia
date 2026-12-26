@@ -9,11 +9,9 @@
 //! The simulate systems (one per particle system type) run in `Update` under
 //! the `"ParticleSimulate"` set, after the script `Update()` pass, so script-driven emission
 //! (`emitter.Emit(n)`) takes effect the same frame.
-//! There is no shared, named script-update set in the engine schedule today
-//! (the scripting plugin runs its update as an exclusive system), so this
-//! plugin adds the systems to a named set in `Update` without an explicit
-//! `configure_set_order`; if a `"ScriptUpdate"` set is introduced later, order
-//! it before `"ParticleSimulate"` here.
+//! The scripting plugin runs its update as an exclusive system rather than a
+//! shared named set, so this plugin adds the simulate systems to
+//! `"ParticleSimulate"` in `Update` without an explicit `configure_set_order`.
 //!
 //! ## On `Assets<ParticleEffect>`
 //!

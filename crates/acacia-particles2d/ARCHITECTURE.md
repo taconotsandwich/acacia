@@ -105,14 +105,12 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: plugin registration, node descriptors and their round
-  trip; `simulate` covers LOD bands, culling per camera and exclusive
+- `src/tests/`: plugin registration, events, node descriptors and their
+  round trip; `simulate` covers LOD bands, culling per camera and exclusive
   camera, clocks, finished emitters (`finished`) and effects that stop
   resolving (`invalidation`).
   `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
   the crate's dev-dependency on itself turns on `native-scripts`.
-- `tests/integration/api_surface.rs` pins every root item and the
-  emitter control signatures at compile time.
 - Steps: `breadth.acacia-particles2d`. GPU parity runs in
   `acacia-vfx-shader-aot` (`gpu.particle-parity-2d`), and the
   storage-buffer contract runs in `acacia-render-integration`

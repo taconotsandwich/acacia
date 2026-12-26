@@ -56,18 +56,11 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }
-insta = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
 # same major as the workspace `wgpu = "=30.0.1"`, which re-exports this exact naga.
 naga = { version = "=30.0.1", features = ["wgsl-in"] }
-# The public-API snapshot walks the crate's source the way rustc resolves it.
-acacia-module-files = { path = "../acacia-module-files" }
-prettyplease = "=0.3.0"
-proc-macro2 = "=1.0.107"
-quote = "=1.0.47"
-syn = { version = "=3.0.9", features = ["full"] }
 
 [lints]
 workspace = true

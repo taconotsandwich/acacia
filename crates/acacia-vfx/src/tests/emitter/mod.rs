@@ -16,6 +16,7 @@ use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
 use super::control::ParticleStopBehavior;
 use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use super::*;
+use crate::{ParticleFinishedAction, ParticleSeedMode};
 
 use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
 use glam::Quat;
@@ -82,6 +83,13 @@ fn emitter_state_default_is_playing() {
 #[test]
 fn backend_default_is_cpu() {
     assert_eq!(ParticleBackend::default(), ParticleBackend::Cpu);
+}
+
+#[test]
+fn the_lifecycle_enums_keep_their_defaults() {
+    assert_eq!(ParticleStopBehavior::default(), ParticleStopBehavior::StopEmitting);
+    assert_eq!(ParticleSeedMode::default(), ParticleSeedMode::Fixed);
+    assert_eq!(ParticleFinishedAction::default(), ParticleFinishedAction::None);
 }
 
 #[test]

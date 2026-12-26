@@ -724,7 +724,6 @@ crates/acacia-vfx/src/tests/authored_ledger/mod.rs	-	41
 crates/acacia-vfx/src/tests/effect/mod.rs	-	1
 crates/acacia-vfx/src/tests/validate/mod.rs	-	1
 crates/acacia-vfx/src/validate.rs	-	1
-crates/acacia-vfx/tests/integration/api_snapshot/mod.rs	-	1
 crates/acacia-video-fixtures/src/author_media_spec.rs	-	1
 crates/acacia-video-fixtures/src/generate.rs	-	1
 crates/acacia-video-fixtures/src/tests/author_media.rs	-	1

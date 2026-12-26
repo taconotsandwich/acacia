@@ -10,9 +10,9 @@
 //! Each diagnostic names the offending field by its document path, such as
 //! `emission.bursts[0].probability`.
 //!
-//! [`validate_effect_for`] also checks the effect against the backend and
+//! [`validate_effect_for`](crate::validate_effect_for) also checks the effect against the backend and
 //! dimension an emitter runs it on: a feature that backend does not run (see
-//! [`CAPABILITIES`]) is an error there.
+//! [`CAPABILITIES`](crate::CAPABILITIES)) is an error there.
 
 use std::fmt;
 
@@ -53,7 +53,7 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-/// Everything [`validate_effect`] or [`validate_effect_for`] found.
+/// Everything [`validate_effect`] or [`validate_effect_for`](crate::validate_effect_for) found.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct EffectReport {
     diagnostics: Vec<Diagnostic>,

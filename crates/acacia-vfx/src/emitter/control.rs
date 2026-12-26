@@ -7,14 +7,14 @@ use crate::buffer::ParticleVec;
 // Playback controls: stop behavior, seeding, finished actions, emit overrides
 // ---------------------------------------------------------------------------
 
-/// What [`stop_with`](crate::CpuParticleSystem3D::stop_with) does with the particles
+/// What `CpuParticleSystem3D::stop_with` does with the particles
 /// that are alive when the emitter stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleStopBehavior {
     /// Stop emitting and let the live particles finish their lifetimes. The
-    /// emitter is [`Finishing`](ParticleSystemState::Finishing) until the last one
-    /// dies, then [`Stopped`](ParticleSystemState::Stopped).
+    /// emitter is [`Finishing`](crate::ParticleSystemState::Finishing) until the last one
+    /// dies, then [`Stopped`](crate::ParticleSystemState::Stopped).
     #[default]
     StopEmitting,
     /// Stop emitting and remove every live particle at once.
@@ -29,14 +29,14 @@ pub enum ParticleSeedMode {
     #[default]
     Fixed,
     /// Draw a fresh seed, derived from the authored one, each time playback
-    /// starts from [`Stopped`](ParticleSystemState::Stopped) and on a restart that
+    /// starts from [`Stopped`](crate::ParticleSystemState::Stopped) and on a restart that
     /// does not keep its seed, so repeated plays and copies of the same
     /// emitter differ.
     Random,
 }
 
 /// What happens to an emitter's node once the emitter finishes: it reached
-/// [`Stopped`](ParticleSystemState::Stopped) on its own because its emission ended
+/// [`Stopped`](crate::ParticleSystemState::Stopped) on its own because its emission ended
 /// (or it was stopped with [`ParticleStopBehavior::StopEmitting`]) and its last
 /// particle died.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -52,7 +52,7 @@ pub enum ParticleFinishedAction {
     Destroy,
 }
 
-/// Per-call overrides for [`emit_with`](crate::CpuParticleSystem3D::emit_with).
+/// Per-call overrides for `CpuParticleSystem3D::emit_with`.
 ///
 /// Each field left `None` takes the value the effect would give the particle
 /// (its shape, start speed, lifetime, size, rotation and color, and no custom
@@ -173,7 +173,7 @@ impl<V, R, S> ParticleEmitParams<V, R, S> {
     }
 }
 
-/// A queued [`emit_with`](crate::CpuParticleSystem3D::emit_with) call.
+/// A queued `CpuParticleSystem3D::emit_with` call.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct EmitRequest<V: ParticleVec> {
     pub count: u32,

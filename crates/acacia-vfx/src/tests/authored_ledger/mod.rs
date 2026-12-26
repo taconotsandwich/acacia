@@ -44,8 +44,8 @@ enum Claim {
     /// Read by shipping code; the locus names where.
     Consumed(&'static str),
     /// Read on some paths only; the locus names where, and what is left out.
-    /// The frozen surface has no partial field; the variant stays so a new
-    /// field can be claimed as one honestly.
+    /// No authored field is partial; the variant stays so a partial field
+    /// can be claimed as one honestly.
     #[allow(dead_code)]
     Partial(&'static str),
     /// Authored and read nowhere; the locus says what is missing. No field
@@ -318,9 +318,9 @@ const CULLING_CLAIMS: &[Entry] = &[(
 )];
 
 /// The authored surface that is not fully consumed, as
-/// `(subject, field, category)`. The surface is frozen with none: every
-/// authored field does what it says on every backend that runs it, and
-/// letting a partial field in has to be written down here.
+/// `(subject, field, category)`. Empty: every authored field does what
+/// it says on every backend that runs it, and letting a partial field in
+/// has to be written down here.
 const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[];
 
 /// An effect with every optional section filled in, so serializing it

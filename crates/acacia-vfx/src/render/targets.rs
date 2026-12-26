@@ -107,7 +107,7 @@ pub struct VfxViewUniform {
     /// Camera3D world-space up vector (`.xyz`; `.w` padding).
     pub camera_up: [f32; 4],
     /// Reserved, written as zero. Per-emitter draw settings live in
-    /// [`VfxDrawUniform`]; the field stays so the GPU billboard, which binds
+    /// `VfxDrawUniform`; the field stays so the GPU billboard, which binds
     /// this same uniform, keeps its layout.
     pub params: [f32; 4],
 }

@@ -104,13 +104,11 @@ Package: `acacia-particles3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` per module: plugin registration (including render and shape
-  mesh dependencies when loading effects through `AssetServer`), node
-  descriptors and their round trip, mesh geometry and surface sampling, and
-  `simulate` (`culling`, `finished`, `mesh`, `sync`).
+  mesh dependencies when loading effects through `AssetServer`), events,
+  node descriptors and their round trip, mesh geometry and surface sampling,
+  and `simulate` (`culling`, `finished`, `mesh`, `sync`).
   `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
   the crate's dev-dependency on itself turns on `native-scripts`.
-- `tests/integration/api_surface.rs` pins every root item and the emitter
-  control signatures at compile time.
 - `benches/particle_draw_prep.rs` (`benches/support/particle_scene.rs`)
   measures render-only particle draw preparation on a 3D-only scene
   (`particle-draw-prep` in `benchmarks.toml`).
