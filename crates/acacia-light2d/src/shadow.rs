@@ -137,6 +137,8 @@ impl ShadowPreparedFrame {
     }
 }
 
+type GeneratedOccluderSource = (&'static str, Vec<(Entity, Vec<Vec2>)>);
+
 /// Ephemeral per-frame shadow occluder polygons produced by runtime systems
 /// (such as `acacia-animation2d`'s `SkeletonShadowCaster`) without mutating an
 /// entity's authored [`ShadowCaster`] component.
@@ -145,8 +147,6 @@ impl ShadowPreparedFrame {
 /// [`prepare_shadow_frame`] runs; disabling or removing the producer component
 /// drops its generated occluders on the next tick while leaving any authored
 /// [`ShadowCaster`] intact so both cast shadows independently.
-type GeneratedOccluderSource = (&'static str, Vec<(Entity, Vec<Vec2>)>);
-
 #[derive(Debug, Default)]
 pub struct GeneratedShadowOccluders2D {
     sources: Vec<GeneratedOccluderSource>,

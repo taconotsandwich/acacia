@@ -864,3 +864,105 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
         0
     );
 }
+
+#[test]
+fn sprite_reload_event_invalidates_residency_and_records_new_atlas_id() {
+    use acacia_loader::AssetEvent;
+
+    use crate::renderer::SkeletonTextureCache2D;
+    use crate::renderer::resources::upload_skeleton_textures;
+
+    let (id_a, sp_a) = make_loaded_sprite(0xE71, 0xF71, Rect::new(0.0, 0.0, 64.0, 32.0));
+    let (id_b, sp_b) = make_loaded_sprite(0xE72, 0xF71, Rect::new(0.0, 0.0, 64.0, 64.0));
+    let sprites = HashMap::from([(id_a, sp_a), (id_b, sp_b)]);
+    let skel_handle = build_multi_slot_test_skeleton(id_a, id_a, id_b, &sprites);
+    let default_entry_count = skel_handle.get().unwrap().default_skin().entries().len();
+
+    let mut world = World::new();
+    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<SkeletonRenderer>("SkeletonRenderer");
+    world.register_event::<AssetEvent>();
+    world.insert_resource(SkeletonTextureCache2D::new());
+
+    let entity = world.spawn();
+    world.add_component(entity, Animator2D::new(skel_handle.clone()));
+    world.add_component(entity, SkeletonRenderer::new());
+
+    // Initial scan populates residency; quiet frame without AssetEvent performs 0 scans.
+    let old_atlas_id = AssetId::from_uuid(Uuid::from_u128(0xF71));
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        default_entry_count
+    );
+    assert_eq!(
+        world
+            .resource::<SkeletonTextureCache2D>()
+            .skeleton_atlas_ids(skel_handle.id()),
+        Some([old_atlas_id].as_slice())
+    );
+    world.swap_events();
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        0
+    );
+
+    // Reload sprite `id_b` onto a different atlas `0xF99` and publish its `AssetEvent::Reloaded`.
+    let new_atlas_id = AssetId::from_uuid(Uuid::from_u128(0xF99));
+    let (_, moved_sprite) = make_loaded_sprite(0xE72, 0xF99, Rect::new(0.0, 0.0, 64.0, 64.0));
+    let skeleton = skel_handle.get().unwrap();
+    for entry in skeleton.default_skin().entries() {
+        if let ResolvedAttachment2D::Region { sprite, .. } | ResolvedAttachment2D::Mesh { sprite, .. } =
+            &entry.attachment
+            && sprite.id() == id_b
+        {
+            assert!(acacia_loader::engine::handle_reload_with(sprite, moved_sprite.clone()));
+            assert_eq!(sprite.get().unwrap().atlas().id(), new_atlas_id);
+        }
+    }
+    world.send_event(AssetEvent::Reloaded { id: id_b });
+    world.swap_events();
+
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        default_entry_count,
+        "reloading a sprite with AssetEvent::Reloaded must rescan resident skins"
+    );
+    assert_eq!(
+        world
+            .resource::<SkeletonTextureCache2D>()
+            .skeleton_atlas_ids(skel_handle.id()),
+        Some([old_atlas_id, new_atlas_id].as_slice()),
+        "reloaded sprite's new atlas id must be recorded in the resident skeleton entry"
+    );
+
+    // Subsequent frame without an AssetEvent stays at 0 scans.
+    world.swap_events();
+    upload_skeleton_textures(&mut world);
+    assert_eq!(
+        world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+        0
+    );
+
+    // Unloaded and Removed events also invalidate residency while quiet frames stay at 0.
+    for ev in [
+        AssetEvent::Unloaded { id: id_a },
+        AssetEvent::Removed { id: new_atlas_id },
+    ] {
+        world.send_event(ev);
+        world.swap_events();
+        upload_skeleton_textures(&mut world);
+        assert_eq!(
+            world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+            default_entry_count
+        );
+        world.swap_events();
+        upload_skeleton_textures(&mut world);
+        assert_eq!(
+            world.resource::<SkeletonTextureCache2D>().last_frame_attachment_scans(),
+            0
+        );
+    }
+}

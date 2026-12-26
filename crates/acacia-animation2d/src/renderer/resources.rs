@@ -9,7 +9,7 @@ use acacia_core::{AssetId, FilterMode, Resource, TextureColorSpace, TextureRef};
 use acacia_ecs::{Active, World};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetEvent, AssetServer, Handle};
 use acacia_render2d::{SpriteAtlasTextures, SpriteNormalMapBindings, SpriteRenderResources, normal_bind_group_layout};
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat,
@@ -162,6 +162,7 @@ const MAX_CACHED_RESIDENT_SKINS: usize = 256;
 #[derive(Debug, Default, Clone)]
 struct ResidentSkinTextures {
     atlas_ids: Vec<AssetId>,
+    uploaded_atlas_ids: Vec<AssetId>,
     normal_ids: Vec<AssetId>,
 }
 
@@ -171,7 +172,7 @@ impl ResidentSkinTextures {
         atlas_cache: Option<&SpriteAtlasTextures>,
         normal_cache: Option<&SpriteNormalMapBindings>,
     ) -> bool {
-        self.atlas_ids
+        self.uploaded_atlas_ids
             .iter()
             .all(|&id| atlas_cache.is_some_and(|c| c.contains(id)))
             && self
@@ -186,18 +187,20 @@ impl ResidentSkinTextures {
 ///
 /// Each loaded `Skeleton2D` default skin, `Skin2D`, and `CustomSkinData2D`
 /// revision is scanned once for pending atlas/normal uploads and not walked
-/// again while its referenced textures remain resident. Imported asset
-/// `TextureRef` overrides stay resident while referenced and release from
-/// [`TextureStore`] when no active [`SkeletonRenderer`] uses them anymore.
+/// again while its referenced textures remain resident, clearing on
+/// [`AssetEvent::Reloaded`], [`AssetEvent::Unloaded`], or
+/// [`AssetEvent::Removed`]. Imported asset `TextureRef` overrides stay resident
+/// while referenced and release from [`TextureStore`] when no active
+/// [`SkeletonRenderer`] uses them anymore.
 #[derive(Debug, Default)]
 pub struct SkeletonTextureCache2D {
     asset_overrides: HashMap<AssetId, (Option<Handle<Texture>>, GpuTextureId)>,
     frame_resolved: HashMap<TextureRef, GpuTextureId>,
-    resident_skeletons: HashMap<(AssetId, usize), ResidentSkinTextures>,
-    resident_skins: HashMap<(AssetId, usize), ResidentSkinTextures>,
+    resident_skeletons: HashMap<AssetId, ResidentSkinTextures>,
+    resident_skins: HashMap<AssetId, ResidentSkinTextures>,
     resident_custom_skins: HashMap<(CustomSkinHandle2D, u64), ResidentSkinTextures>,
-    frame_checked_skeletons: HashSet<(AssetId, usize)>,
-    frame_checked_skins: HashSet<(AssetId, usize)>,
+    frame_checked_skeletons: HashSet<AssetId>,
+    frame_checked_skins: HashSet<AssetId>,
     frame_checked_custom_skins: HashSet<(CustomSkinHandle2D, u64)>,
     last_frame_attachment_scans: usize,
     total_attachment_scans: u64,
@@ -228,6 +231,16 @@ impl SkeletonTextureCache2D {
 
     pub fn resident_skin_count(&self) -> usize {
         self.resident_skins.len()
+    }
+
+    pub fn skeleton_atlas_ids(&self, skeleton_id: AssetId) -> Option<&[AssetId]> {
+        self.resident_skeletons
+            .get(&skeleton_id)
+            .map(|res| res.atlas_ids.as_slice())
+    }
+
+    pub fn skin_atlas_ids(&self, skin_id: AssetId) -> Option<&[AssetId]> {
+        self.resident_skins.get(&skin_id).map(|res| res.atlas_ids.as_slice())
     }
 }
 
@@ -389,13 +402,16 @@ impl SkinUploadScanContext<'_> {
         let mut all_loaded = true;
         let atlas_id = sprite.atlas().id();
         if atlas_id != AssetId::NIL {
+            if !resident.atlas_ids.contains(&atlas_id) {
+                resident.atlas_ids.push(atlas_id);
+            }
             if let Some(atlas) = canonical_handle(self.server, sprite.atlas()).get() {
                 if acacia_render2d::engine::atlas_gpu_texture(&atlas).is_none()
                     && let Some(tex_handle) = acacia_render2d::engine::atlas_texture(&atlas)
                     && tex_handle.id() != AssetId::NIL
                 {
-                    if !resident.atlas_ids.contains(&atlas_id) {
-                        resident.atlas_ids.push(atlas_id);
+                    if !resident.uploaded_atlas_ids.contains(&atlas_id) {
+                        resident.uploaded_atlas_ids.push(atlas_id);
                     }
                     if !self.atlas_cache.is_some_and(|c| c.contains(atlas_id)) {
                         if let Some(image) = canonical_handle(self.server, tex_handle).get() {
@@ -460,6 +476,18 @@ impl SkinUploadScanContext<'_> {
 
 pub(crate) fn upload_skeleton_textures(world: &mut World) {
     let mut tex_cache = world.remove_resource::<SkeletonTextureCache2D>().unwrap_or_default();
+    if let Some(events) = world.read_events::<AssetEvent>()
+        && events.iter().any(|event| {
+            matches!(
+                event,
+                AssetEvent::Reloaded { .. } | AssetEvent::Unloaded { .. } | AssetEvent::Removed { .. }
+            )
+        })
+    {
+        tex_cache.resident_skeletons.clear();
+        tex_cache.resident_skins.clear();
+        tex_cache.resident_custom_skins.clear();
+    }
     tex_cache.frame_resolved.clear();
     tex_cache.frame_checked_skeletons.clear();
     tex_cache.frame_checked_skins.clear();
@@ -468,8 +496,8 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
 
     let mut pending_atlases: Vec<(AssetId, Arc<Texture>)> = Vec::new();
     let mut pending_normals: Vec<(AssetId, Arc<Texture>)> = Vec::new();
-    let mut candidate_skeletons: Vec<((AssetId, usize), ResidentSkinTextures)> = Vec::new();
-    let mut candidate_skins: Vec<((AssetId, usize), ResidentSkinTextures)> = Vec::new();
+    let mut candidate_skeletons: Vec<(AssetId, ResidentSkinTextures)> = Vec::new();
+    let mut candidate_skins: Vec<(AssetId, ResidentSkinTextures)> = Vec::new();
     let mut candidate_custom_skins: Vec<((CustomSkinHandle2D, u64), ResidentSkinTextures)> = Vec::new();
     let mut active_overrides: Vec<TextureRef> = Vec::new();
     let mut active_asset_override_ids: HashSet<AssetId> = HashSet::new();
@@ -517,18 +545,17 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
             let Some(skeleton) = canonical_handle(scan_ctx.server, animator.skeleton()).get() else {
                 return;
             };
-            let skel_key = (skel_id, Arc::as_ptr(&skeleton) as usize);
-            if tex_cache.frame_checked_skeletons.insert(skel_key) {
+            if tex_cache.frame_checked_skeletons.insert(skel_id) {
                 let already_resident = tex_cache
                     .resident_skeletons
-                    .get(&skel_key)
+                    .get(&skel_id)
                     .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
                 if !already_resident {
                     let entries = skeleton.default_skin().entries();
                     tex_cache.last_frame_attachment_scans += entries.len();
                     tex_cache.total_attachment_scans += entries.len() as u64;
                     if let Some(res) = scan_ctx.scan_entries(entries) {
-                        candidate_skeletons.push((skel_key, res));
+                        candidate_skeletons.push((skel_id, res));
                     }
                 }
             }
@@ -536,20 +563,18 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
             let skin_id = animator.skin().id();
             if skin_id != AssetId::NIL
                 && let Some(skin) = canonical_handle(scan_ctx.server, animator.skin()).get()
+                && tex_cache.frame_checked_skins.insert(skin_id)
             {
-                let skin_key = (skin_id, Arc::as_ptr(&skin) as usize);
-                if tex_cache.frame_checked_skins.insert(skin_key) {
-                    let already_resident = tex_cache
-                        .resident_skins
-                        .get(&skin_key)
-                        .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
-                    if !already_resident {
-                        let entries = skin.entries();
-                        tex_cache.last_frame_attachment_scans += entries.len();
-                        tex_cache.total_attachment_scans += entries.len() as u64;
-                        if let Some(res) = scan_ctx.scan_entries(entries) {
-                            candidate_skins.push((skin_key, res));
-                        }
+                let already_resident = tex_cache
+                    .resident_skins
+                    .get(&skin_id)
+                    .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
+                if !already_resident {
+                    let entries = skin.entries();
+                    tex_cache.last_frame_attachment_scans += entries.len();
+                    tex_cache.total_attachment_scans += entries.len() as u64;
+                    if let Some(res) = scan_ctx.scan_entries(entries) {
+                        candidate_skins.push((skin_id, res));
                     }
                 }
             }

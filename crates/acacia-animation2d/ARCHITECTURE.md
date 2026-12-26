@@ -79,7 +79,8 @@ Package: `acacia-animation2d`. Zone: runtime.
    `premultiplied_alpha` alone selects premultiplied vs straight alpha for an
    override). Attachments outside `Camera2D`'s viewport are culled before
    clipping, tangent computation and GPU upload; GPU vertex/index buffers grow
-   via `grow_capacity_pow2`, and skin textures are scanned once while resident.
+   via `grow_capacity_pow2`, and skin textures are scanned once while resident
+   (clearing on `AssetEvent` reload, unload or removal).
 5. `sync_skeleton_shadow_caster_system` refills its source slice in
    `GeneratedShadowOccluders2D` without mutating authored `ShadowCaster`
    components and compares before borrowing mutably to avoid idle change marks.
