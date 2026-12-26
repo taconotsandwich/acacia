@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use acacia_editor_rs::ui::UIDocumentInstanceId;
 use acacia_editor_rs::{EditorDomError, EditorGui, EditorGuiError};
+use acacia_ui_api::UIDocumentInstanceId;
 
 use acacia_audio_session_editor::document::action_text;
 

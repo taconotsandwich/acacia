@@ -1,7 +1,7 @@
 //! The event's instrument panel: what it plays, and how it reaches the mix.
 
 use acacia_audio::{AudioEvent, Instrument, SelectionMode};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{

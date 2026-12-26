@@ -3,7 +3,7 @@
 //! richer panel, and a way out when a document no longer decodes.
 
 use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use super::check::{Diagnostic, DocumentCheck, asset_reference_diagnostics, parse_valid};
 use super::panel::{AudioPanel, PanelError, PanelHost, PanelRegistration, action_text};

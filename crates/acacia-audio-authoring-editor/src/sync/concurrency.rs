@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, AudioMixerSettings, Instrument, StealingMode};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_mixer_editor::mixer::event_group_problems;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;

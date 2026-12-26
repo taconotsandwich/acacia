@@ -5,7 +5,7 @@ use acacia_audio_event_model::{
     child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, switch::SwitchCase,
     switch::SwitchContainer,
 };
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};

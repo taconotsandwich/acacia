@@ -4,7 +4,7 @@
 use acacia_audio::{AudioBusId, AudioEvent, ModulationTarget, Modulator, ModulatorSource};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{

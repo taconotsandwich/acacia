@@ -17,6 +17,7 @@ ignored = ["acacia-script-rs"]
 acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }

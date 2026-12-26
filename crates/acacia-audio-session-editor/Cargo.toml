@@ -18,6 +18,7 @@ shell = [
     "dep:acacia-inspection",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
+    "dep:acacia-ui-api",
     "dep:base64",
     "dep:thiserror",
     "dep:toml",
@@ -61,6 +62,7 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 base64 = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }

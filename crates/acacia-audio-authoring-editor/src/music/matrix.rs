@@ -15,7 +15,7 @@ use acacia_audio::{AudioEvent, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer, stinger::StingerTable,
 };
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use crate::event::{
     cases_text, inherits_text, instrument_kind, labels_of, overrides_text, parse_cases, parse_overrides, rename_label,

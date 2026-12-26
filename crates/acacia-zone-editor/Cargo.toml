@@ -50,6 +50,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:acacia-script-host",
+    "dep:acacia-ui-api",
 ]
 runtime = [
     "dep:acacia-api-desc",
@@ -90,6 +91,7 @@ acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-zone = { path = "../acacia-zone", optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

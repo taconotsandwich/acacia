@@ -20,6 +20,8 @@ shell = [
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
+    "dep:acacia-ui-api",
+    "dep:acacia-value",
     "dep:acacia-zone",
     "dep:acacia-zone-editor",
     "acacia-zone-editor/host",
@@ -51,6 +53,8 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-value = { path = "../acacia-value", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
 glam = { workspace = true, optional = true }

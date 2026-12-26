@@ -29,7 +29,7 @@ fn an_update_with_no_clip_says_how_to_open_one() {
 
 #[test]
 fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
-    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+    use acacia_ui_api::{UIEventId, UIEventPhase};
 
     let editor = Editor::new(|route, _| match route {
         acacia_editor_protocol::routes::api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
@@ -59,8 +59,8 @@ fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
 #[test]
 fn clicking_play_with_released_preview_shows_worker_message_even_without_clip() {
     use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
-    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
     use acacia_editor_rs::{AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest, AssetPreviewState};
+    use acacia_ui_api::{UIEventId, UIEventPhase};
 
     use crate::preview::AudioPreview;
 

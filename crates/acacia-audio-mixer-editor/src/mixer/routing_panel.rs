@@ -3,7 +3,7 @@
 
 use acacia_audio::{AudioEvent, AudioSnapshot};
 use acacia_audio_mixer::config::AudioSidechainConfig;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};

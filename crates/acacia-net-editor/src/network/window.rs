@@ -5,12 +5,12 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::ui::{
-    UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIDocumentInstanceId, UIEvent,
-    UIPropertyId, UIValue,
-};
 use acacia_editor_rs::{
     Document, EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
+};
+use acacia_ui_api::{
+    UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIDocumentInstanceId, UIEvent,
+    UIPropertyId, UIValue,
 };
 
 use super::games::Failure;

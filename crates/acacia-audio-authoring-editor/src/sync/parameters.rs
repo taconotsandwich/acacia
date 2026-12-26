@@ -4,7 +4,7 @@
 use acacia_audio::{
     AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, BuiltinParameter, Instrument, ParameterKind,
 };
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use crate::event::relabel_cases;
 use acacia_audio_session_editor::audio_panel;

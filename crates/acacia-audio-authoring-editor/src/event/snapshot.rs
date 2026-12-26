@@ -3,7 +3,7 @@
 use std::num::ParseFloatError;
 
 use acacia_audio::AudioSnapshot;
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, PanelError, PanelHost, action_text, bus_reference_diagnostics, parse_valid,

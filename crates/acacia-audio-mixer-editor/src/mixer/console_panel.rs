@@ -6,8 +6,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::{UIEvent, UIPropertyId, UIValue};
 use acacia_editor_rs::{EditorGui, EditorWindow};
+use acacia_ui_api::{UIEvent, UIPropertyId, UIValue};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, PanelError, PanelHost, action_text};

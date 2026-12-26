@@ -4,8 +4,8 @@
 use acacia_audio::{AudioEvent, EventLayer, Instrument};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
-use acacia_editor_rs::ui::UIEvent;
 use acacia_editor_rs::{CurveEdit, CurvePoint};
+use acacia_ui_api::UIEvent;
 
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::audio_panel;

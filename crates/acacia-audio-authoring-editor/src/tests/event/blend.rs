@@ -8,11 +8,11 @@ use acacia_audio::{
 };
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
-use acacia_editor_rs::ui::{
+use acacia_editor_rs::{CurveEditor, CurvePoint};
+use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIDispatchPhase, UIEvent, UIEventId, UIEventPhase, UIPointerButton,
     UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
-use acacia_editor_rs::{CurveEditor, CurvePoint};
 
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};
 use super::super::blend_curve::{BlendCurve, BlendDomain, BlendError, crossfade_curve, crossfade_of, gain, points_of};
@@ -179,7 +179,7 @@ fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
         pressure: 1.0,
         click_count: 1,
     };
-    acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+    acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
         canvas: entity,
         frame: 1,
         sequence: 1,

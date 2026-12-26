@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, Instrument, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use super::DeliveryTemplateError;
 use crate::event::target_problem;

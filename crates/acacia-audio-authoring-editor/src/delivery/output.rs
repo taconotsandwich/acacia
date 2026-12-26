@@ -7,7 +7,7 @@ use acacia_audio::{
     AmbisonicOrder, AudioMixerSettings, AudioObjectConfig, AudioSpatializer, EnvelopeMode, EnvelopeOptions,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
-use acacia_editor_rs::ui::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{MIXER_DATA_TYPE, load_mixer};

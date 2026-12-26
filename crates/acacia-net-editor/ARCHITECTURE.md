@@ -89,9 +89,9 @@ launch key it names.
 
 - `acacia-editor-protocol`; with `host`, `acacia-editor`, `acacia-project`
   and `acacia-asset` (`RuntimeRole`).
-- With `shell`, `acacia-editor-rs` and `acacia-script-rs` for the window,
-  `acacia-net` without its default features for the inspection records,
-  and `acacia-editor-build` in the build script.
+- With `shell`, `acacia-editor-rs`, `acacia-script-rs` and
+  `acacia-ui-api` for the window, `acacia-net` without its default features
+  for the inspection records, and `acacia-editor-build` in the build script.
 - Dependents: `acacia-editor-app` and `acacia-editor-cli`, each through
   its `editor-package-acacia-networking` feature. A choice of a plan is
   stored for the project, so both editors have to know the plans.

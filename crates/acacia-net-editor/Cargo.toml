@@ -23,6 +23,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-net",
     "dep:acacia-script-rs",
+    "dep:acacia-ui-api",
     "dep:base64",
     "dep:serde",
     "dep:serde_json",
@@ -36,6 +37,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 base64 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

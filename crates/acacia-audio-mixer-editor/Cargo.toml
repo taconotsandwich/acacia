@@ -23,6 +23,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
+    "dep:acacia-ui-api",
     "dep:acacia-zone-editor",
     "dep:serde",
     "dep:serde_json",
@@ -42,6 +43,7 @@ acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optiona
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, features = ["host"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
