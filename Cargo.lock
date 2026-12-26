@@ -162,6 +162,7 @@ dependencies = [
 name = "acacia-animation2d-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation-core",
  "acacia-animation2d",
  "acacia-app",
  "acacia-binary",

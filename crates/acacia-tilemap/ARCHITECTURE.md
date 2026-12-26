@@ -12,8 +12,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - Owns the tilemap components and assets, hydration, the cell layouts, the 2D
   draw, the 3D chunk batches, and colliders and navigation sources from tiles.
 - A dedicated server takes the data plugins (`TilemapPlugin2D`, `TilemapPlugin3D`) alone, with
-  `tilemap2d` or `tilemap3d`. They hold no GPU object: what `tilemap3d` links for the tile meshes,
-  `acacia-mesh` and the `acacia-rhi` under it, is data and contract types only.
+  `tilemap2d` or `tilemap3d`. They hold no GPU object: `tilemap3d` links only `acacia-mesh`'s
+  `asset-data` surface (without `acacia-rhi`).
 - Holds no C ABI (`acacia-tilemap2d-ffi`, `acacia-tilemap3d-ffi`), no importer (`acacia-tilemap2d-import`,
   `acacia-tilemap3d-import`) and no editor code (`acacia-tilemap2d-editor`, `acacia-tilemap3d-editor`).
 

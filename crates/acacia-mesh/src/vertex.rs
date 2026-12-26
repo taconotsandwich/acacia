@@ -1,12 +1,14 @@
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "render")]
 use acacia_rhi::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 
 use crate::Mesh;
 
 pub const SURFACE_VERTEX_STRIDE: u64 = std::mem::size_of::<SurfaceVertex>() as u64;
 
+#[cfg(feature = "render")]
 const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 6] = [
     VertexAttribute {
         format: VertexFormat::Float32x3,
@@ -40,6 +42,7 @@ const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 6] = [
     },
 ];
 
+#[cfg(feature = "render")]
 const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
     format: VertexFormat::Float32x3,
     offset: 0,
@@ -69,6 +72,7 @@ impl SurfaceVertex {
         bytemuck::cast_slice(vertices).to_vec()
     }
 
+    #[cfg(feature = "render")]
     pub fn layout() -> VertexBufferLayout {
         VertexBufferLayout::new(
             SURFACE_VERTEX_STRIDE,
@@ -77,6 +81,7 @@ impl SurfaceVertex {
         )
     }
 
+    #[cfg(feature = "render")]
     pub fn position_only_layout() -> VertexBufferLayout {
         VertexBufferLayout::new(
             SURFACE_VERTEX_STRIDE,

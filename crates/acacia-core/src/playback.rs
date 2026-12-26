@@ -14,7 +14,7 @@ mod inspection;
 
 pub use inspection::{
     PLAYBACK_HISTORY_CAPACITY, PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistory, PlaybackHistoryEntry,
-    PlaybackHistoryEvent, PlaybackPhase, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PlaybackHistoryEvent, PlaybackPhase, PlaybackRow,
 };
 
 /// How many terminal results one table keeps before evicting the oldest.

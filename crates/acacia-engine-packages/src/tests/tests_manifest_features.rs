@@ -330,7 +330,11 @@ fn dedicated_server_features_turn_on_no_client_feature() {
         Vec::<&String>::new(),
         "client features a dedicated server turns on"
     );
-    for (package, data) in [("acacia-tilemap", "tilemap2d"), ("acacia-render2d", "asset-data")] {
+    for (package, data) in [
+        ("acacia-tilemap", "tilemap2d"),
+        ("acacia-render2d", "asset-data"),
+        ("acacia-mesh", "asset-data"),
+    ] {
         let features = linked_features(&server, package);
         assert!(
             features.contains(data) && !features.contains("render"),

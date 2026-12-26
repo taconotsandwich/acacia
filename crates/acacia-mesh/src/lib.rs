@@ -215,7 +215,7 @@ impl Mesh {
         crate::engine::interleaved_vertex_data(self)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "render"))]
     pub(crate) fn vertex_buffer_layout(&self) -> acacia_rhi::VertexBufferLayout {
         crate::engine::vertex_buffer_layout(self)
     }

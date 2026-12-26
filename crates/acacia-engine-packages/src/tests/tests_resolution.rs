@@ -167,7 +167,6 @@ fn window_package_owns_continuous_hosting_without_ui() {
     assert_eq!(
         window.crates,
         [
-            "acacia-input-core",
             "acacia-window",
             "acacia-window-editor",
             "acacia-window-ffi",

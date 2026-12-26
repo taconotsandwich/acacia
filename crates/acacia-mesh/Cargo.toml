@@ -5,12 +5,19 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+default = ["render"]
+# CPU mesh asset data and loader without RHI vertex-buffer layout descriptors,
+# linked by dedicated servers (e.g. 3D tilemap chunk colliders and navmeshes).
+asset-data = []
+render = ["asset-data", "dep:acacia-rhi"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
-acacia-rhi = { path = "../acacia-rhi" }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true

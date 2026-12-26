@@ -76,7 +76,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-mesh = { path = "../acacia-mesh", default-features = false, features = ["asset-data"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }

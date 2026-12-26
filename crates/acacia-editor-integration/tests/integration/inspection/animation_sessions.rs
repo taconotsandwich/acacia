@@ -6,13 +6,13 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use acacia_animation_core::{PlayStateOptions, StateTarget};
+use acacia_animation_core::{PlayStateOptions, StateTarget, engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN};
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{
     PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent,
-    PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow,
 };
 use acacia_ecs::World;
 use acacia_editor_play::backend_contract::minimal_world;
