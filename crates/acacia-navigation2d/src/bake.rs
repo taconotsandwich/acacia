@@ -9,7 +9,7 @@ use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::nav_mesh::NavMesh2D;
-use crate::source::NavMeshSource;
+use crate::source::NavMeshSource2D;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
@@ -109,7 +109,7 @@ impl NavMeshBuilder2D {
         crate::collect::add_sources(world, root, self);
     }
 
-    pub(crate) fn add_source(&mut self, source: &NavMeshSource, transform: Affine2) {
+    pub(crate) fn add_source(&mut self, source: &NavMeshSource2D, transform: Affine2) {
         for outline in &source.outlines {
             self.add_outline(&transform_points(&outline.points, transform), NavAreaId(outline.area));
         }

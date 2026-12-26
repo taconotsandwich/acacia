@@ -7,7 +7,7 @@ use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
-    NavMeshAgent2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D,
+    NavMeshAgent2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource2D, NavMeshSurface2D,
     NavigationPlugin2D, NavigationSettings2D, NavigationWorld2D, ObstacleShape2D, SourceOutline, engine,
 };
 use glam::Vec2;
@@ -115,7 +115,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     let source = app.world.spawn();
     app.world.add_component(
         source,
-        NavMeshSource {
+        NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: rectangle(Vec2::ZERO, Vec2::splat(10.0)),
                 area: 2,
@@ -133,7 +133,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert_eq!(generation(&app), 2);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     assert!(contains(&app, Vec2::splat(25.0), 0));
-    app.world.get_component_mut::<NavMeshSource>(source).unwrap().outlines[0].area = 4;
+    app.world.get_component_mut::<NavMeshSource2D>(source).unwrap().outlines[0].area = 4;
     app.world.resource_mut::<NavigationSettings2D>().bake.max_verts_per_poly = 3;
     app.world.resource_mut::<NavigationSettings>().agent_types.pop();
     tick(&mut app);
@@ -299,7 +299,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     let source = app.world.spawn();
     app.world.add_component(
         source,
-        NavMeshSource {
+        NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: rectangle(Vec2::ZERO, Vec2::splat(10.0)),
                 area: 3,

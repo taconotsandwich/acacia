@@ -2,10 +2,12 @@
 
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
+use glam::Affine3A;
 
 use crate::bake::{
     BakeError3D, BakeHandle, BakeProgressCallback, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
@@ -14,10 +16,28 @@ use crate::nav_mesh::{NavMesh3D, NavMeshStats3D};
 use crate::obstacle::ObstacleVolume;
 use crate::query::NavMeshQuery3D;
 use crate::resources::NavigationWorld3D;
+use crate::source::NavMeshSource3D;
+use crate::systems::auto_bake_is_pending as is_auto_bake_pending;
 use crate::tiled::TileCoord;
 use crate::tiled::format::{NavMeshTile, TilePortal};
 use crate::tiled::mesh::TiledNavMesh;
 use crate::tiled_streaming::{StreamingTickResult, TileSource, TileStreamingPolicy};
+
+pub fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError3D> {
+    NavigationWorld3D::bake_scene(world, agent_type_id)
+}
+
+pub fn auto_bake_is_pending(world: &World) -> bool {
+    is_auto_bake_pending(world)
+}
+
+pub fn builder_add_source(builder: &mut NavMeshBuilder3D, source: &NavMeshSource3D, transform: Affine3A) {
+    builder.add_source(source, transform);
+}
+
+pub fn builder_add_sources(builder: &mut NavMeshBuilder3D, world: &World, root: Entity) {
+    builder.add_sources(world, root);
+}
 
 pub fn sync_area_costs(world: &mut NavigationWorld3D, costs: &NavAreaCosts) {
     world.sync_area_costs(costs);

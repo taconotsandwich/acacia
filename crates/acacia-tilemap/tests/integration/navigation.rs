@@ -6,7 +6,7 @@ use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
-use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
+use acacia_navigation2d::{NavMeshSource2D, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
@@ -74,7 +74,11 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     );
     tick(&mut app);
     assert_eq!(
-        app.world.get_component::<NavMeshSource>(entity).unwrap().outlines.len(),
+        app.world
+            .get_component::<NavMeshSource2D>(entity)
+            .unwrap()
+            .outlines
+            .len(),
         1
     );
     tick(&mut app);
@@ -102,7 +106,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     tick(&mut app);
     assert_eq!(
         app.world
-            .get_component::<NavMeshSource>(entity)
+            .get_component::<NavMeshSource2D>(entity)
             .unwrap()
             .obstructions
             .len(),
@@ -126,7 +130,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     }
     app.world.set_component_enabled::<Tilemap2D>(entity, false);
     tick(&mut app);
-    assert!(app.world.get_component::<NavMeshSource>(entity).is_none());
+    assert!(app.world.get_component::<NavMeshSource2D>(entity).is_none());
     tick(&mut app);
     assert!(
         app.world

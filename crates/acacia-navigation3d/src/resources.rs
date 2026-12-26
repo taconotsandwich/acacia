@@ -7,15 +7,16 @@ use std::sync::Arc;
 use acacia_core::{Entity, JobHandle, WorkerPool};
 use acacia_ecs::Resource;
 use glam::Vec3;
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 
 use crate::NavPath3D;
 use crate::bake::carve::carve_nav_mesh;
-use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world};
+use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, collect_world_into_builder, scene_builder};
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D};
+use crate::settings::NavigationSettings3D;
 use crate::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -48,6 +49,11 @@ pub struct NavigationWorld3D {
     /// `path_generation` to this value and invalidate the path when it
     /// advances.
     pub(crate) nav_mesh_generations: HashMap<NavAgentTypeId, u32>,
+    /// Monotonic counter per agent type bumped only by [`Self::load_nav_mesh`]
+    /// and [`Self::unload_nav_mesh`] (never by runtime obstacle carving), so an
+    /// in-flight async auto-bake can tell whether another caller replaced or
+    /// unloaded the base mesh while the worker ran.
+    pub(crate) base_mesh_generations: HashMap<NavAgentTypeId, u32>,
     /// Last copy of the shared [`NavAreaCosts`], applied to every loaded
     /// [`NavMeshQuery3D`] and to each query built later, so navmeshes that
     /// load after a sync inherit the costs.
@@ -60,6 +66,7 @@ pub struct NavigationWorld3D {
     /// scripting FFI handle registry) observes tile load/unload events
     /// without re-registration.
     pub(crate) tiled_nav_meshes: HashMap<NavAgentTypeId, Arc<TiledNavMesh>>,
+    pub(crate) auto_baked: HashSet<NavAgentTypeId>,
     /// Where [`Self::find_path_async`] finds paths.
     path_workers: WorkerPool,
 }
@@ -76,9 +83,49 @@ impl NavigationWorld3D {
             obstacle_last_positions: HashMap::new(),
             nav_mesh_dirty: HashMap::new(),
             nav_mesh_generations: HashMap::new(),
+            base_mesh_generations: HashMap::new(),
             area_costs: NavAreaCosts::default(),
             tiled_nav_meshes: HashMap::new(),
+            auto_baked: HashSet::new(),
             path_workers: WorkerPool::new("acacia-navigation3d-path", MAX_PATH_WORKERS),
+        }
+    }
+
+    pub(crate) fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError3D> {
+        let mut configured_agents = world
+            .get_resource::<NavigationSettings>()
+            .map(|config| config.agent_types.clone())
+            .unwrap_or_default();
+        if configured_agents.is_empty() {
+            configured_agents.push(AgentType::default());
+        }
+        let agent = configured_agents
+            .iter()
+            .find(|candidate| candidate.id == agent_type_id)
+            .cloned()
+            .ok_or(BakeError3D::UnknownAgentType(agent_type_id.0))?;
+        let settings = world
+            .get_resource::<NavigationSettings3D>()
+            .map(|config| config.bake.to_bake_settings())
+            .unwrap_or_default();
+        let nav_mesh = scene_builder(world).bake(&agent, &settings)?;
+        let costs = world
+            .get_resource::<NavAreaCosts>()
+            .map(|costs| costs.clone())
+            .unwrap_or_default();
+        if world.get_resource::<Self>().is_none() {
+            world.insert_resource(Self::new());
+        }
+        let mut nav_world = world.resource_mut::<Self>();
+        nav_world.set_agent_types(configured_agents);
+        nav_world.sync_area_costs(&costs);
+        nav_world.load_nav_mesh(agent_type_id, nav_mesh);
+        Ok(())
+    }
+
+    pub(crate) fn set_agent_types(&mut self, agent_types: Vec<AgentType>) {
+        if !agent_types.is_empty() {
+            self.agent_types = agent_types;
         }
     }
 
@@ -109,6 +156,15 @@ impl NavigationWorld3D {
     /// alias the "no navmesh" sentinel).
     fn bump_generation(&mut self, agent_type_id: NavAgentTypeId) {
         let entry = self.nav_mesh_generations.entry(agent_type_id).or_insert(0);
+        *entry = entry.saturating_add(1);
+    }
+
+    pub(crate) fn base_mesh_generation(&self, agent_type_id: NavAgentTypeId) -> u32 {
+        self.base_mesh_generations.get(&agent_type_id).copied().unwrap_or(0)
+    }
+
+    fn bump_base_generation(&mut self, agent_type_id: NavAgentTypeId) {
+        let entry = self.base_mesh_generations.entry(agent_type_id).or_insert(0);
         *entry = entry.saturating_add(1);
     }
 
@@ -151,6 +207,11 @@ impl NavigationWorld3D {
         self.queries.insert(agent_type_id, query);
         self.nav_meshes.insert(agent_type_id, arc);
         self.carved_meshes.remove(&agent_type_id);
+        self.auto_baked.remove(&agent_type_id);
+        if !self.obstacle_last_positions.is_empty() {
+            self.nav_mesh_dirty.insert(agent_type_id, true);
+        }
+        self.bump_base_generation(agent_type_id);
         self.bump_generation(agent_type_id);
     }
 
@@ -159,6 +220,9 @@ impl NavigationWorld3D {
         self.nav_meshes.remove(&agent_type_id);
         self.queries.remove(&agent_type_id);
         self.carved_meshes.remove(&agent_type_id);
+        self.auto_baked.remove(&agent_type_id);
+        self.nav_mesh_dirty.remove(&agent_type_id);
+        self.bump_base_generation(agent_type_id);
         self.bump_generation(agent_type_id);
     }
 
@@ -171,10 +235,11 @@ impl NavigationWorld3D {
     }
 
     /// Agent type ids whose navmesh is currently loaded. Used by the editor
-    /// to populate the Navigation window's "Loaded navmeshes" list. Order is
-    /// unspecified -- callers that need a stable order must sort the result.
+    /// to populate the Navigation window's "Loaded navmeshes" list.
     pub fn loaded_agent_types(&self) -> Vec<NavAgentTypeId> {
-        self.nav_meshes.keys().copied().collect()
+        let mut agent_types: Vec<NavAgentTypeId> = self.nav_meshes.keys().copied().collect();
+        agent_types.sort_unstable();
+        agent_types
     }
 
     /// Bake-time statistics for the navmesh loaded for `agent_type_id`.
@@ -386,6 +451,7 @@ impl NavigationWorld3D {
             // configurable with zero TOML.
             self.agent_types.clone()
         } else {
+            self.agent_types = config.agent_types.clone();
             config.agent_types.clone()
         };
         let bake_results = builder.bake_for_agent_types(&agent_types, settings);
@@ -496,8 +562,9 @@ impl PathHandle3D {
     }
 }
 
-/// Collect ECS-authored off-mesh links and 3D area modifiers, then bake all
-/// configured agent types into the shared navigation world.
+/// Collect ECS-authored navigation surfaces, static obstacles, off-mesh links
+/// and 3D area modifiers, then bake all configured agent types into the shared
+/// navigation world.
 pub fn bake_all_from_world(
     nav_world: &mut NavigationWorld3D,
     world: &World,
@@ -505,8 +572,7 @@ pub fn bake_all_from_world(
     config: &NavigationSettings,
     settings: &NavMeshBakeSettings3D,
 ) -> Vec<(NavAgentTypeId, Result<(), BakeError3D>)> {
-    builder.add_off_mesh_links_from_world(world);
-    add_area_modifiers_from_world(builder, world);
+    collect_world_into_builder(world, builder);
     nav_world.bake_all_from_config(builder, config, settings)
 }
 

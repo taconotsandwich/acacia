@@ -61,23 +61,23 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    pass draws 6 vertices per visible cell, reading the resident grid.
 3. `TilemapPlugin3D` registers `MeshLoader` with its own loaders: a `Tileset3D` loads its tiles'
    meshes in every role and their materials only with `render-3d`. It runs `HYDRATE_TILEMAP3D_SET`,
-   then `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`). `TilemapRenderPlugin3D` runs
-   `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before `UploadStaticInstances`:
-   `StaticInstanceBatch` per chunk/tile/part.
+   then `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`) and `GENERATE_TILEMAP3D_NAVIGATION_SET`
+   (`navigation-3d`, updating `NavMeshSource3D` per chunk and area once assets finish loading).
+   `TilemapRenderPlugin3D` runs `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before
+   `UploadStaticInstances`: `StaticInstanceBatch` per chunk/tile/part.
 
 ## Invariants and decisions
 
 1. Tile draws join render2d's painter pass via `RenderDrawRegistry2D`; the crate installs no render
    feature. `encode_tilemap_sort_key` matches sprites (opaque, depth 0), so layer and order share one scale.
-2. Pipeline group 0 is `SpriteRenderResources`'s layout object (bind groups
-   match by layout identity); `TilemapRenderResources` rebuilds on layout
-   or target format changes.
-3. Hydration applies each tile-data asset once (`TilemapHydrationState`,
-   `Tilemap3DHydrationState`), keeping edits until the handle changes.
+2. Pipeline group 0 is `SpriteRenderResources`'s layout object (bind groups match by layout identity);
+   `TilemapRenderResources` rebuilds on layout or target format changes.
+3. Hydration applies each tile-data asset once (`TilemapHydrationState`, `Tilemap3DHydrationState`),
+   keeping edits until the handle changes.
 4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`) and greedy-merges inside a
    chunk; staggered and hexagonal runs are not convex, so their colliders and navigation outlines
-   stay one per tile and 3D hex prisms never merge. 3D batches and colliders rebuild only chunks
-   whose revision changed; a 3D hex raycast walks prism faces without skipping empty chunks.
+   stay one per tile and 3D hex prisms never merge. 3D batches, colliders and navigation sources
+   rebuild only chunks whose revision changed; a 3D hex raycast walks prism faces without skipping empty chunks.
 5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`); a loading tileset or mesh keeps
    them. A clone leaves collider children and their state out (`skip_entity`, `skip`) and builds its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by

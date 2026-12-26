@@ -6,7 +6,7 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
-    BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D,
+    BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource2D, NavMeshSurface2D,
     NavigationPlugin2D, NavigationSettings2D, NavigationWorld2D, ObstacleShape2D, SourceOutline, engine,
 };
 use glam::Vec2;
@@ -128,7 +128,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     let source = app.world.spawn();
     app.world.add_component(
         source,
-        NavMeshSource {
+        NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: outline(),
                 area: 2,
@@ -141,7 +141,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     let outside = app.world.spawn();
     app.world.add_component(
         outside,
-        NavMeshSource {
+        NavMeshSource2D {
             outlines: vec![SourceOutline {
                 points: outline(),
                 area: 8,

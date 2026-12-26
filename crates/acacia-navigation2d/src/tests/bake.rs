@@ -120,7 +120,7 @@ fn open_edges_remain_barriers_for_point_agents() {
 
 #[test]
 fn source_transform_applies_to_outlines_and_obstructions() {
-    let source = NavMeshSource {
+    let source = NavMeshSource2D {
         outlines: vec![SourceOutline {
             points: rectangle(Vec2::ZERO, Vec2::splat(4.0)),
             area: 2,

@@ -5,12 +5,12 @@ use acacia_navigation::geometry::circle_footprint;
 use glam::{Affine2, Vec2};
 
 use crate::bake::{NavMeshBuilder2D, transform_points};
-use crate::{NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D, ObstacleShape2D};
+use crate::{NavMeshObstacle2D, NavMeshSource2D, NavMeshSurface2D, ObstacleShape2D};
 
 pub(crate) fn scene_builder(world: &World) -> NavMeshBuilder2D {
     let mut entities = Vec::new();
     world.query_each::<Entity, Active, With<NavMeshSurface2D>>(|entity| entities.push(entity));
-    world.query_each::<Entity, Active, With<NavMeshSource>>(|entity| entities.push(entity));
+    world.query_each::<Entity, Active, With<NavMeshSource2D>>(|entity| entities.push(entity));
     world.query_each::<Entity, Active, With<NavMeshObstacle2D>>(|entity| entities.push(entity));
     #[cfg(feature = "physics-2d")]
     world.query_each::<Entity, Active, With<acacia_physics2d::Collider2D>>(|entity| {
@@ -49,7 +49,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                 &surface.agent_type_ids,
             );
         }
-        if let Some(source) = world.query_one::<&NavMeshSource, Active, ()>(entity) {
+        if let Some(source) = world.query_one::<&NavMeshSource2D, Active, ()>(entity) {
             let source = source.get();
             let surface = owning_surface(world, entity);
             if surface

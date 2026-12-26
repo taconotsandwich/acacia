@@ -17,9 +17,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
   on a shared worker, or split into tiles; `rebake_region` rebakes one box.
 - Owns the binary formats: ANAV for a whole navmesh, ATIL for one tile.
 - Owns `TiledNavMesh` and the tile streaming policies.
-- Owns the components `NavMeshSurface3D`, `NavMeshAgent3D`,
-  `NavMeshObstacle3D`, `NavMeshAreaModifier` and `OffMeshLink`, their node
-  descriptors, the `navigation3d` settings and the 3D systems.
+- Owns `NavMeshSurface3D`, `NavMeshAgent3D`, `NavMeshObstacle3D`, `NavMeshAreaModifier`,
+  `OffMeshLink` and `NavMeshSource3D`, the five node descriptors, `navigation3d` settings and the 3D systems.
 - Uses the shared corridor search, funnel, avoidance, area costs and debug
   buffer of `acacia-navigation`. Holds no C ABI.
 
@@ -35,8 +34,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `serialize` | `read_nav_mesh` and `write_nav_mesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
 | `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
 | `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink`; `OffMeshLinkTraversal` |
-| `components`, `node_descriptors`, `settings` | The four node components, the five descriptor functions, `NavigationSettings3D` |
-| `systems`, `runtime` | Area-cost sync, obstacles, agents, the RVO step and integration, debug draw; installing the world once per app |
+| `components`, `source`, `node_descriptors`, `settings` | The four node components, `NavMeshSource3D`, the five descriptor functions, `NavigationSettings3D` (`auto_bake`, `bake`) |
+| `systems`, `runtime` | Async revision-driven auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw; installing the world once per app |
 | `plugin` | `NavigationPlugin3D`, `register_navigation_3d_components`, `register_navigation_3d_node_descriptors` |
 | `src/engine.rs` | Engine-internal APIs for `NavigationWorld3D`, `NavMeshBuilder3D`, `NavMeshTile` and `TiledNavMesh` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -67,12 +66,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
    `NavigationObstacleObservations` and the `OffMeshLinkTraversal` event.
 2. In `EarlyUpdate`, `sync_area_costs_system_3d` copies `NavAreaCosts`
    into the world and its queries.
-3. In `FixedUpdate`: `reset_navigation_obstacles_system` clears the
-   observations and the avoidance walls; `nav_mesh_obstacle_system_3d`
-   observes obstacles and rebuilds walls;
-   `apply_navigation_obstacles_system` recarves the dirty navmeshes;
-   `nav_mesh_agent_system_3d` plans and steers; `rvo_step_system_3d`
-   steps avoidance and `rvo_system_3d` moves the agents.
+3. In `FixedUpdate`: `auto_bake_system_3d` tracks scene revisions, stages at most one async worker batch at a time into `in_flight` (applied no earlier than the next tick), loads finished results unless `auto_bake` was turned off, the agent type was removed or another caller loaded/unloaded that mesh meanwhile, then starts the newest input next and never unloads script-loaded meshes on empty scenes; `reset_navigation_obstacles_system` clears observations and avoidance walls; `nav_mesh_obstacle_system_3d` observes obstacles and rebuilds walls; `apply_navigation_obstacles_system` recarves dirty navmeshes; `nav_mesh_agent_system_3d` plans and steers; `rvo_step_system_3d` steps avoidance and `rvo_system_3d` moves the agents.
 4. In `PreRender`, `nav_debug_draw_nav_mesh_3d` and `nav_debug_draw_3d`
    fill `NavDebugDrawBuffer`.
 5. A bake runs voxelize, regions (watershed, monotone on small grids),
@@ -89,7 +83,10 @@ Package: `acacia-navigation3d`. Zone: runtime.
    regions, so hand-built meshes cluster the same way.
 3. Loading, unloading, recarving or clearing the carving of a navmesh
    bumps its generation. An agent whose path comes from another
-   single-mesh or tiled generation drops it and finds a fresh one.
+   single-mesh or tiled generation drops it and finds a fresh one. Which
+   tick an automatic worker mesh arrives on depends on the worker; games
+   needing deterministic or rollback tick parity turn `auto_bake` off and
+   call synchronous `bake_scene`.
 4. An obstacle marks every navmesh dirty when it first appears with
    carving on, disappears, or moves past its `carve_move_threshold`.
    Carving subtracts each footprint, grown by the agent radius, from the

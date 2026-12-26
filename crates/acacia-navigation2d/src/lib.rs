@@ -30,7 +30,7 @@ pub use settings::NavigationSettings2D;
 pub type NavPath2D = acacia_navigation::path::NavPath<glam::Vec2>;
 pub use plugin::{NavigationPlugin2D, register_navigation_2d_components, register_navigation_2d_node_descriptors};
 pub use query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
-pub use source::{NavMeshSource, SourceOutline};
+pub use source::{NavMeshSource2D, SourceOutline};
 pub use systems::{
     AgentQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D, auto_bake_system,
     collect_nav_mesh_obstacles_2d, integrate_rvo_agents_2d, nav_debug_draw_2d, nav_debug_draw_nav_mesh_2d,

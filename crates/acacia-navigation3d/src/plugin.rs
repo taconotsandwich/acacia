@@ -15,6 +15,7 @@ use crate::node_descriptors::{
     register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_3d_descriptor,
     register_off_mesh_link_descriptor,
 };
+use crate::source::NavMeshSource3D;
 use crate::systems::{nav_debug_draw_3d, nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d};
 
 struct Navigation3DSystemsRegistered;
@@ -30,6 +31,7 @@ pub fn register_navigation_3d_components(app: &mut App) {
     app.world
         .register_component::<NavMeshAreaModifier>("NavMeshAreaModifier");
     app.world.register_component::<OffMeshLink>("OffMeshLink");
+    app.world.register_component::<NavMeshSource3D>("NavMeshSource3D");
 }
 
 /// Register every 3D navigation node descriptor.

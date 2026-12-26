@@ -28,6 +28,9 @@ mod area_modifiers;
 mod collect;
 mod output;
 pub use collect::add_area_modifiers_from_world;
+pub(crate) use collect::{
+    add_sources, collect_world_into_builder, owning_surface_entity, scene_builder, transform_source_surface,
+};
 pub use output::TiledBakeOutput;
 
 pub(crate) use area_modifiers::apply_area_modifiers;
@@ -190,6 +193,9 @@ pub enum BakeError3D {
         /// Human-readable explanation of which setting was rejected.
         reason: String,
     },
+    /// Requested agent type is not configured.
+    #[error("unknown agent type {0}")]
+    UnknownAgentType(u32),
     /// Generic catch-all for internal failures.
     #[error("internal bake error: {0}")]
     InternalError(String),
@@ -273,6 +279,7 @@ fn panicked() -> BakeError3D {
 #[derive(Clone, Default)]
 pub struct NavMeshBuilder3D {
     pub(crate) surfaces: Vec<BakeSurface>,
+    pub(crate) surface_agent_filters: Vec<smallvec::SmallVec<[NavAgentTypeId; 2]>>,
     pub(crate) obstacles: Vec<BakeObstacle>,
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
     pub(crate) area_modifiers: Vec<BakeAreaModifier>,
@@ -299,7 +306,34 @@ impl NavMeshBuilder3D {
 
     /// Add a surface (walkable geometry) to the bake input.
     pub fn add_surface(&mut self, surface: BakeSurface) {
+        self.add_filtered_surface(surface, &[]);
+    }
+
+    pub(crate) fn add_filtered_surface(&mut self, surface: BakeSurface, agents: &[NavAgentTypeId]) {
         self.surfaces.push(surface);
+        self.surface_agent_filters.push(smallvec::SmallVec::from_slice(agents));
+    }
+
+    pub(crate) fn add_sources(&mut self, world: &acacia_ecs::World, root: acacia_core::Entity) {
+        add_sources(world, root, self);
+    }
+
+    pub(crate) fn add_source(&mut self, source: &crate::source::NavMeshSource3D, transform: glam::Affine3A) {
+        for part in &source.surfaces {
+            if let Some(baked) = transform_source_surface(part, transform, None) {
+                self.add_surface(baked);
+            }
+        }
+    }
+
+    pub(crate) fn has_surfaces_for_agent(&self, agent_id: NavAgentTypeId) -> bool {
+        if self.surface_agent_filters.len() != self.surfaces.len() {
+            return !self.surfaces.is_empty();
+        }
+        self.surfaces
+            .iter()
+            .zip(&self.surface_agent_filters)
+            .any(|(_, ids)| ids.is_empty() || ids.contains(&agent_id))
     }
 
     /// Add an obstacle to the bake input.
@@ -331,6 +365,7 @@ impl NavMeshBuilder3D {
     /// Remove all staged bake input while retaining the progress callback.
     pub fn clear(&mut self) {
         self.surfaces.clear();
+        self.surface_agent_filters.clear();
         self.obstacles.clear();
         self.off_mesh_links.clear();
         self.area_modifiers.clear();
@@ -391,7 +426,22 @@ impl NavMeshBuilder3D {
         agent_type: &AgentType,
         settings: &NavMeshBakeSettings3D,
     ) -> Result<NavMesh3D, BakeError3D> {
-        if self.surfaces.is_empty() {
+        let filtered_storage: Vec<BakeSurface>;
+        let surfaces: &[BakeSurface] = if self.surface_agent_filters.len() != self.surfaces.len()
+            || self.surface_agent_filters.iter().all(|ids| ids.is_empty())
+        {
+            &self.surfaces
+        } else {
+            filtered_storage = self
+                .surfaces
+                .iter()
+                .zip(&self.surface_agent_filters)
+                .filter(|(_, ids)| ids.is_empty() || ids.contains(&agent_type.id))
+                .map(|(surface, _)| surface.clone())
+                .collect();
+            &filtered_storage
+        };
+        if surfaces.is_empty() {
             return Err(BakeError3D::NoGeometry);
         }
 
@@ -416,7 +466,7 @@ impl NavMeshBuilder3D {
         // Stage 0: bounds resolution.
         let (bmin, bmax) = match settings.bounds {
             Some((mn, mx)) => (mn, mx),
-            None => match voxelize::compute_bounds(&self.surfaces) {
+            None => match voxelize::compute_bounds(surfaces) {
                 Some(b) => b,
                 None => return Err(BakeError3D::NoGeometry),
             },
@@ -428,7 +478,7 @@ impl NavMeshBuilder3D {
         // Stage 1: voxelize + compact heightfield + obstacle carving.
         self.report_progress(BakeStage::Voxelize);
         let (heightfield, mut compact) =
-            voxelize::voxelize(&self.surfaces, &self.obstacles, agent_type, settings, bmin, bmax);
+            voxelize::voxelize(surfaces, &self.obstacles, agent_type, settings, bmin, bmax);
 
         // Stage 1.5: apply area-modifier volumes. Iterate compact spans and
         // overwrite their `area` field when the span's world position falls
@@ -593,7 +643,7 @@ impl NavMeshBuilder3D {
     pub(crate) fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> BakeHandle {
         // Fast path: empty input is rejected synchronously so callers can
         // observe NoGeometry without spinning up a thread.
-        if self.surfaces.is_empty() {
+        if !self.has_surfaces_for_agent(agent_type.id) {
             return BakeHandle::ready(Err(BakeError3D::NoGeometry));
         }
         let builder = self.clone();
