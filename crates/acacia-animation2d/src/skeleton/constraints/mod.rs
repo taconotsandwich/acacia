@@ -155,6 +155,18 @@ impl SkeletonConstraintState2D {
             state.reset();
         }
     }
+
+    pub fn capture_physics_snapshot(&self) -> Vec<PhysicsConstraintState2D> {
+        self.physics_states.clone()
+    }
+
+    pub fn restore_physics_snapshot(&mut self, snapshot: &[PhysicsConstraintState2D]) -> bool {
+        if snapshot.len() != self.physics_states.len() {
+            return false;
+        }
+        self.physics_states.clone_from_slice(snapshot);
+        true
+    }
 }
 
 /// Caller-supplied inputs for one skeleton evaluation step.

@@ -4,6 +4,7 @@
 use acacia_core::acacia_math::delta_angle;
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
+use serde::{Deserialize, Serialize};
 
 use super::{
     DET_EPSILON, EPSILON, PathConstraintOverride2D, PhysicsConstraintOverride2D, affine_x_angle,
@@ -20,7 +21,7 @@ use crate::skeleton::types::{
 /// Optional FFD vertex-offset lookup callback for `(slot_index, attachment_name)`.
 pub type FfdLookup2D<'a> = dyn Fn(u16, &str) -> Option<&'a [Vec2]> + 'a;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct SpringChannel {
     offset: f32,
     velocity: f32,
@@ -67,7 +68,7 @@ impl SpringChannel {
 /// Per-instance simulation state for one [`PhysicsConstraintData2D`]. Holds no
 /// clock or fixed-step constant; one call with positive `delta_seconds`
 /// advances one step of `delta_seconds`.
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PhysicsConstraintState2D {
     tx: SpringChannel,
     ty: SpringChannel,

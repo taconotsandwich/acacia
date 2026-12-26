@@ -34,6 +34,7 @@ native-scripts = ["render", "dep:acacia-script-host"]
 acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
