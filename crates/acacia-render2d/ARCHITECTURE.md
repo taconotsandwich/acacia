@@ -40,7 +40,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `pipeline`, `render_resources` | Sprite shaders (`src/shaders/`), AOT variants (`pipeline::shader_variants`), `SpriteRenderResources` (nearest/linear samplers, bind-group caches, `pipelines`) |
 | `camera_jobs`, `plugin`, `render_plugin` | `Camera2D` render jobs; `SpritePlugin`, `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
-| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine asset builders, state accessors and `check_*`/`apply_*` writes |
+| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine asset builders, `effective_sprite_size_world`, state accessors and `check_*`/`apply_*` writes |
 
 ## Key types
 
@@ -86,10 +86,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
    neutral normal), keeping persistent table slots valid across culls.
 4. Every compute entry point in `sprite_cull.wgsl` binds at most four
    storage buffers per stage (downlevel hardware limit).
-5. `SpriteGpuTable` tracks per-slot `SpriteFilterMode` overrides so
-   atlas metadata refreshes only overwrite slots using `Atlas` mode;
-   non-bindless views with mixed filter modes fall back to per-batch
-   sampler binding.
+5. `SpriteGpuTable` tracks per-slot `SpriteFilterMode` overrides (skipping
+   count map updates when a slot's visibility, layer mask, atlas and
+   effective filter do not change); non-bindless views with mixed filter
+   modes fall back to per-batch sampler binding.
 6. Polygon `SpriteMesh` flips mirror signed scale and pivot around the
    entity anchor so silhouette and UVs mirror together with one cached
    mesh buffer per `AssetId`.

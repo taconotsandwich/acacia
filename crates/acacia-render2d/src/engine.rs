@@ -340,6 +340,15 @@ pub fn set_sprite_renderer_flags(renderer: &mut SpriteRenderer, flags: SpriteRen
     renderer.flags = flags;
 }
 
+/// Effective world-unit size drawn by `renderer` for `sprite`: the sprite's
+/// natural `rect / pixels_per_unit` in [`SpriteDrawMode::Simple`], or
+/// `renderer.size()` in [`SpriteDrawMode::Sliced`] and [`SpriteDrawMode::Tiled`].
+#[cfg(feature = "render")]
+#[inline]
+pub fn effective_sprite_size_world(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec2 {
+    crate::sprite_patches::effective_sprite_size_world(renderer, sprite)
+}
+
 /// Validation failure for a [`SpriteRenderer`] color or fill write.
 #[cfg(feature = "render")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

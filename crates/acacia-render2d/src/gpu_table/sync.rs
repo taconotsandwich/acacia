@@ -165,8 +165,20 @@ impl SpriteGpuTable {
 
         // 7. Rebuild records for all dirty entities.
         let dirty_entities = std::mem::take(&mut self.dirty_entities);
-        for entity in dirty_entities {
-            self.update_entity(world, entity, atlas_index, normal_index, any_previous, visual_alpha);
+        if !dirty_entities.is_empty() {
+            let asset_server = world.get_resource::<AssetServer>();
+            let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
+            let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
+            let update_ctx = super::slots::EntityUpdateContext {
+                asset_server: asset_server.as_deref(),
+                atlas_textures: atlas_textures.as_deref(),
+                normal_bindings: normal_bindings.as_deref(),
+                any_previous,
+                visual_alpha,
+            };
+            for entity in dirty_entities {
+                self.update_entity(world, entity, &update_ctx, atlas_index, normal_index);
+            }
         }
 
         // 8. If an atlas index shifted or atlas metadata (ready/alpha_mode)

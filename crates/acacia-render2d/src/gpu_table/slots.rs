@@ -32,6 +32,14 @@ use super::{
     build_gpu_sprite_patch_record, build_gpu_sprite_record, sort_mode_for,
 };
 
+pub(super) struct EntityUpdateContext<'a> {
+    pub(super) asset_server: Option<&'a AssetServer>,
+    pub(super) atlas_textures: Option<&'a SpriteAtlasTextures>,
+    pub(super) normal_bindings: Option<&'a SpriteNormalMapBindings>,
+    pub(super) any_previous: bool,
+    pub(super) visual_alpha: f32,
+}
+
 impl SpriteGpuTable {
     pub(super) fn record_slot_stats(
         &mut self,
@@ -41,7 +49,19 @@ impl SpriteGpuTable {
         new_atlas: Option<AssetId>,
         new_filter: FilterMode,
     ) {
-        if self.slot_was_visible[idx] {
+        let was_visible = self.slot_was_visible[idx];
+        let effective_mask = if new_visible { new_mask } else { 0 };
+        if was_visible == new_visible
+            && (!new_visible
+                || (self.slot_layer_mask[idx] == effective_mask
+                    && self.slot_atlas_id[idx] == new_atlas
+                    && self.slot_effective_filter[idx] == new_filter))
+        {
+            self.slot_atlas_id[idx] = new_atlas;
+            self.slot_effective_filter[idx] = new_filter;
+            return;
+        }
+        if was_visible {
             self.live_count = self.live_count.saturating_sub(1);
             let old_mask = self.slot_layer_mask[idx];
             if let Some(count) = self.layer_mask_counts.get_mut(&old_mask) {
@@ -96,6 +116,9 @@ impl SpriteGpuTable {
     }
 
     pub(super) fn free_entity_extra_slots(&mut self, entity: Entity) {
+        if self.entity_extra_slots.is_empty() {
+            return;
+        }
         if let Some(extra) = self.entity_extra_slots.remove(&entity) {
             for slot in extra {
                 self.free_raw_slot(slot);
@@ -298,10 +321,9 @@ impl SpriteGpuTable {
         &mut self,
         world: &World,
         entity: Entity,
+        ctx: &EntityUpdateContext<'_>,
         atlas_index: &mut SpriteAtlasIndex,
         normal_index: &mut SpriteNormalIndex,
-        any_previous: bool,
-        visual_alpha: f32,
     ) {
         let Some(row) = world.query_one::<(
             &SpriteRenderer,
@@ -321,43 +343,42 @@ impl SpriteGpuTable {
         let layer_mask = layers.copied().unwrap_or_default().0;
         let sort_mode = sort_mode_for(ysort.is_some(), iso.is_some());
         drop(row);
-        let wrapped_this_frame = world
-            .get_component::<ParallaxPhase>(entity)
-            .is_some_and(|phase| phase.wrapped_this_frame);
-        let is_interpolated = any_previous && has_interpolated_pose_2d_in_ancestry(world, entity);
+        let wrapped_this_frame = parallax_opt.is_some()
+            && world
+                .get_component::<ParallaxPhase>(entity)
+                .is_some_and(|phase| phase.wrapped_this_frame);
+        let is_interpolated = ctx.any_previous && has_interpolated_pose_2d_in_ancestry(world, entity);
         let transform = if is_interpolated {
-            visual_world_transform_2d(world, entity, &raw_transform, visual_alpha)
+            visual_world_transform_2d(world, entity, &raw_transform, ctx.visual_alpha)
         } else {
             raw_transform
         };
 
         let effective_handle = resolve_effective_sprite(&self.contributors_scratch, world, entity)
             .unwrap_or_else(|| renderer.sprite.clone());
-        let asset_server = world.get_resource::<AssetServer>();
-        let Some(sprite) = resolve_sprite_asset(&effective_handle, asset_server.as_deref()) else {
+        let Some(sprite) = resolve_sprite_asset(&effective_handle, ctx.asset_server) else {
             self.pending_assets.insert(entity);
             return;
         };
-        let Some(atlas) = resolve_atlas_asset(&sprite.atlas, asset_server.as_deref()) else {
+        let Some(atlas) = resolve_atlas_asset(&sprite.atlas, ctx.asset_server) else {
             self.pending_assets.insert(entity);
             return;
         };
-        drop(asset_server);
-        self.pending_assets.remove(&entity);
+        if !self.pending_assets.is_empty() {
+            self.pending_assets.remove(&entity);
+        }
 
         let atlas_id = sprite.atlas.id();
-        let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
         let atlas_texture = atlas
             .gpu_texture
-            .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(atlas_id)));
-        drop(atlas_textures);
+            .or_else(|| ctx.atlas_textures.and_then(|cache| cache.get(atlas_id)));
         let atlas_idx = atlas_index.register(atlas_id, atlas_texture, atlas.alpha_mode, atlas.filter_mode);
         let atlas_ready = atlas_texture.is_some_and(|tex| tex != GpuTextureId::PLACEHOLDER);
 
         let normal_asset = sprite.normal_map.as_ref().map(|h| h.id());
         let normal_idx = match normal_asset {
-            Some(normal_id) => world
-                .get_resource::<SpriteNormalMapBindings>()
+            Some(normal_id) => ctx
+                .normal_bindings
                 .and_then(|bindings| bindings.get(normal_id))
                 .map_or(SpriteNormalIndex::DEFAULT_SLOT, |tex| {
                     normal_index.register(normal_id, tex)
@@ -375,7 +396,9 @@ impl SpriteGpuTable {
         self.set_slot_interpolated(primary_slot, is_interpolated);
 
         if renderer.draw_mode() == SpriteDrawMode::Simple && valid_sprite_mesh(&sprite).is_some() {
-            self.warned_tiled_cap.remove(&entity);
+            if !self.warned_tiled_cap.is_empty() {
+                self.warned_tiled_cap.remove(&entity);
+            }
             self.free_entity_extra_slots(entity);
             self.mask_off_slot(
                 primary_slot,
@@ -433,7 +456,9 @@ impl SpriteGpuTable {
             return;
         }
 
-        self.polygon_records.remove(&entity);
+        if !self.polygon_records.is_empty() {
+            self.polygon_records.remove(&entity);
+        }
 
         let mut patches = std::mem::take(&mut self.patches_scratch);
         let use_patches = renderer.draw_mode() != SpriteDrawMode::Simple;
@@ -455,11 +480,13 @@ impl SpriteGpuTable {
                     max_quads = MAX_TILED_SPRITE_QUADS,
                     "Tiled SpriteRenderer exceeds per-copy quad cap; truncating tiles"
                 );
-            } else if !clamped {
+            } else if !clamped && !self.warned_tiled_cap.is_empty() {
                 self.warned_tiled_cap.remove(&entity);
             }
         } else {
-            self.warned_tiled_cap.remove(&entity);
+            if !self.warned_tiled_cap.is_empty() {
+                self.warned_tiled_cap.remove(&entity);
+            }
             patches.clear();
         }
 

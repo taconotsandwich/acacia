@@ -46,10 +46,11 @@ Package: `acacia-rendering2d`. Zone: tooling.
    its 2D cameras directly; with it and without 2D lighting the layer
    draws into `hdr` before the tone map; any other project, or one with
    an unreadable manifest, draws it over the tone-mapped image.
-2. Picking orders sprites by `sprite_sort_key`, the key the 2D pass
-   draws by, and skips sprites that are hidden or not loaded, so what
-   is invisible never picks. With `animation2d` a `SpriteAnimator` frame
-   overrides the authored sprite, as in rendering.
+2. Picking and `sprite_corners` size quads with
+   `acacia_render2d::engine::effective_sprite_size_world`, order sprites
+   by `sprite_sort_key`, and skip sprites that are hidden or not loaded,
+   so what is invisible never picks. With `animation2d` a `SpriteAnimator`
+   frame overrides the authored sprite, as in rendering.
 3. The editor's 2D camera starts from the `Camera2D` a player would
    draw through, ignoring its own, and falls back to zoom 1 without
    one.
@@ -77,8 +78,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: world transforms, inspector sections, quad geometry and
-  the `Camera2D` icon entry.
+- `src/tests/`: world transforms, inspector sections, quad geometry,
+  sprite picking and the `Camera2D` icon entry.
   `tests/integration/` (`runtime`): `camera_status`.
 - Steps: `breadth.acacia-rendering2d-editor`, with `runtime`, `host`,
   `world-view` and `tweening`.
