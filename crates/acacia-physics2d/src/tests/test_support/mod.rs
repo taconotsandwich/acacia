@@ -198,6 +198,8 @@ impl PhysicsBackend2D for TestBackend {
             body.asleep = false;
         }
     }
+    fn move_position(&mut self, _: Entity, _: Vec2) {}
+    fn move_rotation(&mut self, _: Entity, _: f32) {}
     fn tracked_entities(&self) -> Vec<Entity> {
         self.bodies.keys().copied().collect()
     }

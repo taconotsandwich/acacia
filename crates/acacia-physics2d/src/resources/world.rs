@@ -236,6 +236,16 @@ impl PhysicsWorld2D {
         self.backend.wake_up(entity);
     }
 
+    /// Set the next target position for a kinematic body.
+    pub fn move_position(&mut self, entity: Entity, target: Vec2) {
+        self.backend.move_position(entity, target);
+    }
+
+    /// Set the next target rotation (radians) for a kinematic body.
+    pub fn move_rotation(&mut self, entity: Entity, target: f32) {
+        self.backend.move_rotation(entity, target);
+    }
+
     /// Every entity currently tracked as a rigid body.
     pub fn tracked_entities(&self) -> Vec<Entity> {
         self.backend.tracked_entities()

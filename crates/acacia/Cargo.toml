@@ -228,6 +228,7 @@ acacia-physics2d = [
     "dep:acacia-physics2d",
     "dimension-2d",
     "acacia-animation-core?/physics",
+    "acacia-animation2d?/physics-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
     "acacia-particles2d?/physics-2d",

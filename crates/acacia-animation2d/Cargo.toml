@@ -44,6 +44,14 @@ lighting-2d = [
 # `SpriteAnimator::of` for Rust scripts, which finds a node's animator through the
 # script context. The `script` feature of `acacia` turns it on.
 native-scripts = ["render", "dep:acacia-script-host"]
+# Couples 2D skeletal bounding-box colliders and 2D ragdoll bodies with
+# `acacia-physics2d`. Enabled when both 2D animation and 2D physics are active.
+physics-2d = [
+    "render",
+    "acacia-animation-core/physics",
+    "dep:acacia-physics-core",
+    "dep:acacia-physics2d",
+]
 shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
@@ -61,6 +69,8 @@ acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-physics-core = { path = "../acacia-physics-core", optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
 acacia-rhi = { path = "../acacia-rhi", optional = true }

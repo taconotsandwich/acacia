@@ -416,6 +416,13 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Animator2D", "acacia.animation.Animator2D"),
     ("SkeletonRenderer", "acacia.animation.SkeletonRenderer"),
     ("SkeletonShadowCaster", "acacia.animation.SkeletonShadowCaster"),
+    ("SocketAttachment2D", "acacia.animation.SocketAttachment2D"),
+    (
+        "TransformAnimationTarget2D",
+        "acacia.animation.TransformAnimationTarget2D",
+    ),
+    ("SkeletonCollider", "acacia.animation.SkeletonCollider"),
+    ("RagdollMapping2D", "acacia.animation.RagdollMapping2D"),
     ("YSort", "acacia.render2d.YSort"),
     ("IsometricSort", "acacia.render2d.IsometricSort"),
     ("ParallaxLayer", "acacia.render2d.ParallaxLayer"),

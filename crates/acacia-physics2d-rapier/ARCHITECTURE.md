@@ -23,7 +23,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 |---|---|
 | `backend` | `RapierBackend2D`, its inherent Rapier-handle helpers, and Kani proof modules |
 | `backend::builders` | Body, collider and joint builders, interaction-group mapping, mass override and polygon checks |
-| `backend::physics_backend` | `PhysicsBackend2D` implementation for `RapierBackend2D` (`core` for body, collider, joint and event methods; `queries` for raycast, shapecast, overlap and depenetration helpers) |
+| `backend::physics_backend` | `PhysicsBackend2D` implementation for `RapierBackend2D` (`core` for body, kinematic `move_position`/`move_rotation`, collider, joint and event methods; `queries` for raycast, shapecast, overlap and depenetration helpers) |
 | `plugin` | `PhysicsPlugin2D` and `try_register_node_components` |
 | `src/proofs/` | Kani proofs for the layer-to-group mapping and the query predicate, compiled only under `cfg(kani)` |
 

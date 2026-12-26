@@ -149,6 +149,8 @@ dependencies = [
  "acacia-light2d",
  "acacia-loader",
  "acacia-node",
+ "acacia-physics-core",
+ "acacia-physics2d",
  "acacia-render",
  "acacia-render2d",
  "acacia-rhi",

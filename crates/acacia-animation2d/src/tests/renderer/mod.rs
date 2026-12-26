@@ -15,9 +15,11 @@ use glam::Vec2;
 use uuid::Uuid;
 
 use crate::AnimationPlugin2D;
+#[cfg(feature = "lighting-2d")]
+use crate::renderer::compute_convex_hull_2d;
 use crate::renderer::{
     SKELETON2D_DRAW_CONTRIBUTOR_ID, SkeletonPreparedFrame2D, SkeletonRenderPlugin2D, SkeletonRenderer,
-    SkeletonRendererError, SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode, compute_convex_hull_2d,
+    SkeletonRendererError, SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode,
     prepare_skeleton_frame_2d, skeleton_shader_defines,
 };
 use crate::skeletal_animator::Animator2D;

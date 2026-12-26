@@ -84,6 +84,14 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_animation2d::SkeletonRenderer>("SkeletonRenderer");
         app.world
             .register_component::<acacia_animation2d::SkeletonShadowCaster>("SkeletonShadowCaster");
+        app.world
+            .register_component::<acacia_animation2d::SocketAttachment2D>("SocketAttachment2D");
+        app.world
+            .register_component::<acacia_animation2d::TransformAnimationTarget2D>("TransformAnimationTarget2D");
+        app.world
+            .register_component::<acacia_animation2d::SkeletonCollider>("SkeletonCollider");
+        app.world
+            .register_component::<acacia_animation2d::RagdollMapping2D>("RagdollMapping2D");
     }
 
     #[cfg(feature = "acacia-tilemap")]

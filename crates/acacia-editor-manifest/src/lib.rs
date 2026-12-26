@@ -232,7 +232,14 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Transform3D" | "WorldTransform3D" => "acacia-rendering3d",
 
         "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
-        "SpriteAnimator" | "Animator2D" | "SkeletonRenderer" | "SkeletonShadowCaster" => "acacia-animation2d",
+        "SpriteAnimator"
+        | "Animator2D"
+        | "SkeletonRenderer"
+        | "SkeletonShadowCaster"
+        | "SocketAttachment2D"
+        | "TransformAnimationTarget2D"
+        | "SkeletonCollider"
+        | "RagdollMapping2D" => "acacia-animation2d",
 
         "Camera3D"
         | "MeshFilter"
