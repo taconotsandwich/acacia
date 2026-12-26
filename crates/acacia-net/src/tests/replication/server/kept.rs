@@ -263,15 +263,15 @@ impl Scene {
     }
 
     fn key(&self, entity: Entity, script: Script) -> NetworkScriptKey {
-        let script_type = match script {
-            Script::Managed(script_type) => script_type,
+        let script_type_id = match script {
+            Script::Managed(script_type) => script_type.value(),
             #[cfg(feature = "native-script-replication")]
             Script::Beacon => {
                 let scripts = self.world.resource::<NativeScriptReplication>();
-                scripts.registry.iter().next().unwrap().type_id()
+                scripts.registry.iter().next().unwrap().type_id().value()
             }
         };
-        NetworkScriptKey::new(self.id(entity).unwrap(), script_type.value()).unwrap()
+        NetworkScriptKey::new(self.id(entity).unwrap(), script_type_id).unwrap()
     }
 
     /// Leaves no room for a batch to `peer` until the next emit is over.
