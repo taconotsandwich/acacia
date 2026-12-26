@@ -149,8 +149,10 @@ dependencies = [
  "acacia-render2d",
  "acacia-script-host",
  "acacia-script-rs",
+ "acacia-shader",
  "acacia-spline",
  "acacia-value",
+ "acacia-wgsl-minify",
  "earcutr",
  "glam 0.34.2",
  "serde",
@@ -208,6 +210,18 @@ dependencies = [
  "serde",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "acacia-animation2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
 ]
 
 [[package]]
@@ -1512,6 +1526,7 @@ name = "acacia-build"
 version = "0.1.0"
 dependencies = [
  "acacia-animation2d",
+ "acacia-animation2d-shader-aot",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -2705,6 +2720,7 @@ dependencies = [
 name = "acacia-editor-shaders"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-shader-aot",
  "acacia-core",
  "acacia-engine-packages",
  "acacia-environment-shader-aot",
@@ -4721,6 +4737,7 @@ dependencies = [
 name = "acacia-render-integration"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-shader-aot",
  "acacia-animation3d",
  "acacia-app",
  "acacia-asset",

@@ -245,6 +245,10 @@ acacia-particles3d = [
     "acacia-rendering3d",
     "dep:acacia-particles3d",
 ]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "dep:acacia-animation2d-shader-aot",
+]
 acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
@@ -267,6 +271,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-zone = { path = "../acacia-zone" }
+acacia-animation2d-shader-aot = { path = "../acacia-animation2d-shader-aot", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-cloth = { path = "../acacia-cloth", default-features = false, optional = true }
 acacia-environment = { path = "../acacia-environment", optional = true }

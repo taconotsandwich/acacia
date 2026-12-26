@@ -75,7 +75,10 @@ acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-rendering2d-shader-aot",
 ]
-acacia-animation2d = ["acacia-rendering2d"]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "dep:acacia-animation2d-shader-aot",
+]
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap2d-shader-aot",
@@ -173,6 +176,7 @@ acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
+acacia-animation2d-shader-aot = { path = "../acacia-animation2d-shader-aot", optional = true }
 acacia-light2d-shader-aot = { path = "../acacia-light2d-shader-aot", optional = true }
 acacia-tilemap2d-shader-aot = { path = "../acacia-tilemap2d-shader-aot", optional = true }
 acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }

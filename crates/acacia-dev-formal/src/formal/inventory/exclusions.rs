@@ -43,6 +43,16 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-acl build script checks the vendored ACL and RTM sources and compiles the native bridge; it has no independent target selector and acacia-acl tests exercise its output.",
     },
     ExclusionRow {
+        package: "acacia-animation2d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-animation2d build script is a Cargo implementation target with no ",
+            "independent target selector; it is excluded from target-level test coverage.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-animation3d-editor",
         target: "build-script-build",
         target_kind: "custom-build",

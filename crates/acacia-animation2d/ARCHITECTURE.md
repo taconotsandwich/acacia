@@ -31,6 +31,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animation_2d_loaders`, `register_sprite_animator_effective_sprite` under `SPRITE_ANIMATOR_OVERRIDE_ID`; `register_sprite_animator_descriptor`, `register_animator_2d_descriptor` |
 | `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D`, Bezier/linear/stepped timelines, `DeformState2D`, multi-track `TrackMixer2D`, `.acaciadata` codecs/loaders |
 | `skeletal_animator` | `Animator2D`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), `PlaybackTable` track lifecycle, `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore |
+| `shaders` | `SKELETON2D_SHADER_NAME`, `SKELETON2D_LIT_SHADER_NAME`, and `shader-authoring` WGSL variant registries (`skeleton2d.wgsl` minified in `build.rs`) |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
 | `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers; `clip_handle`, the one lookup of the handle an animator plays a clip id through |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -105,21 +106,24 @@ Package: `acacia-animation2d`. Zone: runtime.
 - `acacia-animation-core`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,
   `acacia-binary`, `acacia-loader`, `acacia-node`, `acacia-render2d`,
   `acacia-spline`, `earcutr`; `render` adds `acacia-ecs`, `acacia-events`,
-  `acacia-app`, `acacia-inspection`; `native-scripts` adds `acacia-script-host`.
+  `acacia-app`, `acacia-inspection`; `native-scripts` adds `acacia-script-host`;
+  `shader-authoring` adds `acacia-shader`; build uses `acacia-wgsl-minify`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation2d-ffi`,
-  `acacia-animation2d-import`, `acacia-animation2d-editor`,
-  `acacia-animation3d-editor`, `acacia-animation3d-ffi`,
-  `acacia-rendering2d-editor`, `acacia-build`, `acacia-editor-manifest`.
+  `acacia-animation2d-import`, `acacia-animation2d-shader-aot`,
+  `acacia-animation2d-editor`, `acacia-animation3d-editor`,
+  `acacia-animation3d-ffi`, `acacia-rendering2d-editor`, `acacia-build`,
+  `acacia-editor-manifest`.
 
 ## Features
 
-- `render` (default): everything beyond `clip`.
+- `render` (default): everything beyond `clip` and static skeleton/shader names.
 - `asset-data`: clip data only, with `acacia-render2d/asset-data`; used by
   `acacia-animation2d-import`.
 - `authoring`: authoring support in `acacia-api-desc`, `acacia-binary`,
   `acacia-node` and `acacia-render2d`; turned on by `acacia-build`.
 - `native-scripts`: `render` and the `SpriteAnimator` script calls; the `script`
   feature of `acacia` turns it on.
+- `shader-authoring`: exposes `SKELETON2D_SHADER_VARIANTS` for AOT baking.
 
 ## Testing
 

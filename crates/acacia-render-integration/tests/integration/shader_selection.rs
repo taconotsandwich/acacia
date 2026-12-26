@@ -8,6 +8,7 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         &[
             "acacia-rendering",
             "acacia-rendering2d",
+            "acacia-animation2d",
             "acacia-tilemap",
             "acacia-rendering3d",
             "acacia-post",

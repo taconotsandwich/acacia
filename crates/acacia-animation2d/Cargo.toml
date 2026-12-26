@@ -30,6 +30,7 @@ render = [
 # `SpriteAnimator::of` for Rust scripts, which finds a node's animator through the
 # script context. The `script` feature of `acacia` turns it on.
 native-scripts = ["render", "dep:acacia-script-host"]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-animation-core = { path = "../acacia-animation-core" }
@@ -45,11 +46,15 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"] }
 earcutr = { version = "=0.5.0" }
 glam.workspace = true
 serde.workspace = true
 uuid.workspace = true
+
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 # The lookup tests run a script context in a `ScriptHarness`; the self edge

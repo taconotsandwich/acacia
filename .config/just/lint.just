@@ -85,6 +85,7 @@ _lint-runtime *args:
         -p acacia-animation2d \
         -p acacia-animation2d-ffi \
         -p acacia-animation2d-import \
+        -p acacia-animation2d-shader-aot \
         -p acacia-animation3d \
         -p acacia-animation3d-ffi \
         -p acacia-animation3d-import \

@@ -1,0 +1,22 @@
+# Build-tool library: the 2D animation package's skeletal shader groups for
+# player and editor bakes. Like acacia-shader-aot it must never enter the
+# shipped runtime dependency graph.
+[package]
+name = "acacia-animation2d-shader-aot"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[dependencies]
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["shader-authoring"] }
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+
+[dev-dependencies]
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
+acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot" }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+
+[lints]
+workspace = true
