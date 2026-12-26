@@ -23,7 +23,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
-| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D` and its LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena` and `BoneMaskLoader`; lerp, additive and masked blends |
+| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D` and its LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer` and `PoseArena`; lerp, additive and masked blends |
 | `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter` (`AnimationVector3`); `authoring` with `graph-authoring` |
 | `components` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D` |
@@ -85,8 +85,7 @@ Package: `acacia-animation3d`. Zone: runtime.
    evaluated skeleton, but authored bone indices and masks address the full one.
 6. `TransformAnimationTarget3D` binds to the nearest ancestor controller, so each instance of a model drives its own.
 7. `AnimationGraph3DLoader` refuses a `FootPlacement` node unless the crate is built with `physics`. `BoneMaskLoader`
-   lives in `src/pose.rs` and only `AnimationRuntimePlugin` registers it, so a build with `acacia-animation2d` alone
-   has no loader for `acacia_animation_core::BoneMask`.
+   comes from `acacia-animation-core` and is registered alongside the 3D asset loaders in `register_animation_loaders`.
 8. Checkpoints are canonical (`state_codec`), and restoring against
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).
 9. Inspection only reads; `AnimationPreview` runs a graph in a world of

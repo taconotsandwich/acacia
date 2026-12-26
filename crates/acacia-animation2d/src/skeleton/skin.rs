@@ -276,6 +276,7 @@ impl CustomSkinTable2D {
 #[derive(Debug, Clone)]
 pub struct CustomSkinData2D {
     skeleton: AssetId,
+    revision: u64,
     bones: Vec<u16>,
     ik_constraints: Vec<u16>,
     transform_constraints: Vec<u16>,
@@ -288,6 +289,7 @@ impl CustomSkinData2D {
     pub fn new(skeleton: AssetId) -> Self {
         Self {
             skeleton,
+            revision: 1,
             bones: Vec::new(),
             ik_constraints: Vec::new(),
             transform_constraints: Vec::new(),
@@ -299,6 +301,10 @@ impl CustomSkinData2D {
 
     pub fn skeleton_id(&self) -> AssetId {
         self.skeleton
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn add_skin(&mut self, skin: &Skin2D) -> Result<(), SkeletonValidationError> {
@@ -313,6 +319,7 @@ impl CustomSkinData2D {
         for entry in &skin.entries {
             self.upsert_entry(entry.clone())?;
         }
+        self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
 
@@ -347,6 +354,7 @@ impl CustomSkinData2D {
             .binary_search_by(|e| e.key.slot.cmp(&slot).then_with(|| e.key.name.as_str().cmp(entry_name)))
         {
             self.entries.remove(idx);
+            self.revision = self.revision.wrapping_add(1);
             true
         } else {
             false
@@ -360,6 +368,7 @@ impl CustomSkinData2D {
         self.path_constraints.clear();
         self.physics_constraints.clear();
         self.entries.clear();
+        self.revision = self.revision.wrapping_add(1);
     }
 
     pub fn attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
@@ -393,6 +402,7 @@ impl CustomSkinData2D {
         match self.entries.binary_search_by(|e| e.key.cmp(&entry.key)) {
             Ok(idx) => {
                 self.entries[idx] = entry;
+                self.revision = self.revision.wrapping_add(1);
                 Ok(())
             }
             Err(idx) => {
@@ -400,6 +410,7 @@ impl CustomSkinData2D {
                     return Err(SkeletonValidationError::TooManySkinEntries(self.entries.len() + 1));
                 }
                 self.entries.insert(idx, entry);
+                self.revision = self.revision.wrapping_add(1);
                 Ok(())
             }
         }

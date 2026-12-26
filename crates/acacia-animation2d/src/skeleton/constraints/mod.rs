@@ -129,6 +129,21 @@ pub struct SkeletonConstraintState2D {
 }
 
 impl SkeletonConstraintState2D {
+    /// Allocation-free empty constraint state placeholder before a [`Skeleton2D`] asset resolves.
+    pub fn empty() -> Self {
+        Self {
+            ik_overrides: Vec::new(),
+            transform_overrides: Vec::new(),
+            path_overrides: Vec::new(),
+            physics_overrides: Vec::new(),
+            physics_states: Vec::new(),
+            path_vertices_scratch: Vec::new(),
+            bone_lengths_scratch: Vec::new(),
+            ancestor_chain_scratch: Vec::new(),
+            solved_bone_mask: Vec::new(),
+        }
+    }
+
     pub fn new(skeleton: &Skeleton2D) -> Self {
         Self {
             ik_overrides: vec![None; skeleton.ik_constraints().len()],

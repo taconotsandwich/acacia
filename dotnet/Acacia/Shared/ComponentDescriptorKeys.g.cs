@@ -67,6 +67,7 @@ namespace Acacia.Shared
             "Camera2D" => "acacia.render2d.Camera2D",
             "SpriteRenderer" => "acacia.render2d.SpriteRenderer",
             "SpriteAnimator" => "acacia.animation.SpriteAnimator",
+            "Animator2D" => "acacia.animation.Animator2D",
             "YSort" => "acacia.render2d.YSort",
             "IsometricSort" => "acacia.render2d.IsometricSort",
             "ParallaxLayer" => "acacia.render2d.ParallaxLayer",

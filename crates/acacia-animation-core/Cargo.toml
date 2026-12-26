@@ -16,11 +16,16 @@ acacia-binary = { path = "../acacia-binary", default-features = false, features 
 acacia-core = { path = "../acacia-core", default-features = false, features = ["std"] }
 acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-value = { path = "../acacia-value", default-features = false, features = ["std"] }
 glam = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 
 [lints]
 workspace = true

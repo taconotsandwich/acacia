@@ -1,3 +1,5 @@
+use acacia_core::Asset;
+use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
 /// A bone of a skeleton, by its position in the skeleton's bone list.
@@ -14,8 +16,25 @@ pub struct BoneMask {
 }
 
 impl acacia_core::Resource for BoneMask {}
-impl acacia_core::Asset for BoneMask {
+impl Asset for BoneMask {
     const TYPE_NAME: &'static str = "acacia.animation3d.bonemask";
+}
+
+/// `.acaciadata` loader for baked [`BoneMask`] assets, shared by 2D and 3D
+/// animation runtime plugins.
+pub struct BoneMaskLoader;
+
+impl AssetLoader for BoneMaskLoader {
+    type Asset = BoneMask;
+
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<BoneMask, AssetError> {
+        acacia_binary::typed_payload::decode(BoneMask::TYPE_NAME, bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
+    }
 }
 
 impl BoneMask {

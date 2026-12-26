@@ -1,4 +1,4 @@
-use acacia_animation_core::AnimationTagEvent;
+use acacia_animation_core::{AnimationTagEvent, BoneMaskLoader};
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
@@ -20,7 +20,6 @@ use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::node_descriptors::register_animation_node_descriptors;
-use crate::pose::BoneMaskLoader;
 use crate::retarget::RetargetMapLoader;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton3DLoader;

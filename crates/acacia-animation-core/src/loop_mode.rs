@@ -1,10 +1,43 @@
+use acacia_binary::Value;
+use acacia_node::{DescriptorField, NodeError, node_component::field_error};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
+    #[default]
     Once,
     Loop,
     PingPong,
+}
+
+impl DescriptorField for LoopMode {
+    fn descriptor_field_type() -> acacia_api_desc::FieldType {
+        acacia_api_desc::enum_field_type!(vec!["Once".to_string(), "Loop".to_string(), "PingPong".to_string()])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::default()
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Once => "Once",
+                Self::Loop => "Loop",
+                Self::PingPong => "PingPong",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        match value.as_str() {
+            Some("Once") => Ok(Self::Once),
+            Some("Loop") => Ok(Self::Loop),
+            Some("PingPong") => Ok(Self::PingPong),
+            _ => Err(field_error(component, field, "must be Once, Loop or PingPong")),
+        }
+    }
 }
 
 impl LoopMode {

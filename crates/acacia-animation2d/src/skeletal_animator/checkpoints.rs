@@ -1,0 +1,247 @@
+//! 2D skeletal animation checkpoint capture and restore hook registered in
+//! [`acacia_animation_core::CheckpointDomains`] under [`CHECKPOINT_DOMAIN_2D`].
+
+use std::sync::Arc;
+
+use acacia_animation_core::{AnimationUpdateMode, CapturedCheckpoint, LoopMode};
+use acacia_core::playback::PlaybackTable;
+use acacia_core::{AssetId, ClockId, ComponentTypeId, Entity};
+use acacia_ecs::World;
+use acacia_loader::{AssetServer, Handle};
+
+use crate::skeleton::{
+    CustomSkinHandle2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+};
+use crate::tracks::{AnimationClip2D, DeformState2D, MAX_TRACKS_2D, TrackMixerSnapshot2D, TrackTagNotification2D};
+
+use super::component::Animator2D;
+use super::systems::is_clip_loaded_for_skeleton;
+
+/// Domain identifier for 2D skeletal animation checkpoints in
+/// [`acacia_animation_core::CheckpointDomains`].
+pub const CHECKPOINT_DOMAIN_2D: u64 = u64::from_be_bytes(*b"ANIM2DCK");
+
+/// Deterministic captured state of one [`Animator2D`] entity.
+#[derive(Debug, Clone)]
+pub struct AnimatorSnapshot2D {
+    pub entity: Entity,
+    pub animator_enabled: bool,
+    pub skeleton_id: AssetId,
+    pub skin_id: AssetId,
+    pub bound_skin_ptr: usize,
+    pub clip_id: AssetId,
+    pub loop_mode: LoopMode,
+    pub auto_play: bool,
+    pub speed: f32,
+    pub update_mode: AnimationUpdateMode,
+    pub clock: ClockId,
+    pub flip_x: bool,
+    pub flip_y: bool,
+    pub custom_skin: CustomSkinHandle2D,
+    pub bound_custom_skin: CustomSkinHandle2D,
+    pub bound_custom_skin_rev: u64,
+    pub initial_clip_started: bool,
+    pub mixer: TrackMixerSnapshot2D,
+    pub pose: SkeletonPose2D,
+    pub deform_state: DeformState2D,
+    pub physics: Vec<PhysicsConstraintState2D>,
+    pub playbacks: PlaybackTable,
+    pub pending_tags: Vec<TrackTagNotification2D>,
+}
+
+impl AnimatorSnapshot2D {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a rollback snapshot saves the enable bit it restores"
+    )]
+    pub fn capture(world: &World, entity: Entity) -> Result<Self, String> {
+        let animator = world
+            .get_component::<Animator2D>(entity)
+            .ok_or_else(|| "the node has no Animator2D".to_string())?;
+        if !world.component_is_enableable(ComponentTypeId::of::<Animator2D>()) {
+            return Err("Animator2D must be registered as enableable".into());
+        }
+        let skeleton_id = animator.skeleton.id();
+        if skeleton_id == AssetId::NIL {
+            return Err("Animator2D has no bound Skeleton2D".into());
+        }
+        let Some(skeleton) = animator.skeleton.get() else {
+            return Err("Animator2D Skeleton2D is not loaded".into());
+        };
+        if animator.pose.bone_count() != skeleton.bones().len() {
+            return Err("Animator2D pose has not been evaluated for its Skeleton2D".into());
+        }
+        Ok(Self {
+            entity,
+            animator_enabled: world.is_component_enabled::<Animator2D>(entity),
+            skeleton_id,
+            skin_id: animator.skin.id(),
+            bound_skin_ptr: animator.bound_skin_ptr,
+            clip_id: animator.clip.id(),
+            loop_mode: animator.loop_mode,
+            auto_play: animator.auto_play,
+            speed: animator.speed,
+            update_mode: animator.update_mode,
+            clock: animator.clock,
+            flip_x: animator.flip_x,
+            flip_y: animator.flip_y,
+            custom_skin: animator.custom_skin,
+            bound_custom_skin: animator.bound_custom_skin,
+            bound_custom_skin_rev: animator.bound_custom_skin_rev,
+            initial_clip_started: animator.initial_clip_started,
+            mixer: animator.mixer.capture_snapshot(),
+            pose: animator.pose.clone(),
+            deform_state: animator.deform_state.clone(),
+            physics: animator.constraint_state.capture_physics_snapshot(),
+            playbacks: animator.playbacks.clone(),
+            pending_tags: animator.pending_tags.clone(),
+        })
+    }
+}
+
+struct Captured2D {
+    snapshot: AnimatorSnapshot2D,
+    skeleton: Handle<Skeleton2D>,
+    skin: Handle<Skin2D>,
+    clip: Handle<AnimationClip2D>,
+    track_clips: Vec<Handle<AnimationClip2D>>,
+}
+
+impl CapturedCheckpoint for Captured2D {
+    fn restore(&mut self, world: &mut World) -> Result<(), String> {
+        if !world.component_is_enableable(ComponentTypeId::of::<Animator2D>()) {
+            return Err("Animator2D must be registered as enableable".into());
+        }
+        let skeleton_arc = {
+            let animator = world
+                .get_component::<Animator2D>(self.snapshot.entity)
+                .ok_or_else(|| "the node has no Animator2D".to_string())?;
+            if animator.skeleton.id() != self.snapshot.skeleton_id {
+                return Err("Animator2D skeleton changed since checkpoint capture".into());
+            }
+            animator
+                .skeleton
+                .get()
+                .or_else(|| self.skeleton.get())
+                .ok_or_else(|| "Animator2D Skeleton2D is no longer loaded".to_string())?
+        };
+
+        if !self.snapshot.speed.is_finite() || self.snapshot.speed < 0.0 {
+            return Err("checkpoint speed is invalid".into());
+        }
+        if self.snapshot.mixer.tracks.len() > MAX_TRACKS_2D {
+            return Err("checkpoint track count exceeds MAX_TRACKS_2D".into());
+        }
+        if self.snapshot.pose.bone_count() != skeleton_arc.bones().len()
+            || self.snapshot.pose.slot_count() != skeleton_arc.slots().len()
+        {
+            return Err("checkpoint pose layout does not match Skeleton2D".into());
+        }
+        if self.snapshot.physics.len() != skeleton_arc.physics_constraints().len() {
+            return Err("checkpoint physics state count does not match Skeleton2D".into());
+        }
+        if !self.snapshot.playbacks.is_valid() {
+            return Err("checkpoint PlaybackTable is malformed".into());
+        }
+
+        let mut test_mixer = crate::tracks::TrackMixer2D::new();
+        test_mixer
+            .restore_snapshot(self.snapshot.mixer.clone())
+            .map_err(|err| err.to_string())?;
+
+        if !world.set_component_enabled::<Animator2D>(self.snapshot.entity, self.snapshot.animator_enabled) {
+            return Err("Animator2D must be registered as enableable".into());
+        }
+
+        let skel_ptr = Arc::as_ptr(&skeleton_arc) as usize;
+        let mut animator = world
+            .get_component_mut::<Animator2D>(self.snapshot.entity)
+            .ok_or_else(|| "the node has no Animator2D".to_string())?;
+        let anim = &mut *animator;
+
+        if anim.skeleton.get().is_none() && self.skeleton.id() == self.snapshot.skeleton_id {
+            anim.skeleton = self.skeleton.clone();
+        }
+        if anim.bound_skeleton_ptr != skel_ptr {
+            anim.constraint_state = SkeletonConstraintState2D::new(&skeleton_arc);
+            anim.bound_skeleton_ptr = skel_ptr;
+        }
+        if !anim.constraint_state.restore_physics_snapshot(&self.snapshot.physics) {
+            return Err("checkpoint physics state restore failed".into());
+        }
+
+        anim.mixer = test_mixer;
+        anim.skin = if self.snapshot.skin_id == AssetId::NIL {
+            Handle::new(AssetId::NIL)
+        } else {
+            self.skin.clone()
+        };
+        anim.bound_skin_ptr = self.snapshot.bound_skin_ptr;
+        anim.clip = if self.snapshot.clip_id == AssetId::NIL {
+            Handle::new(AssetId::NIL)
+        } else {
+            self.clip.clone()
+        };
+        anim.loop_mode = self.snapshot.loop_mode;
+        anim.auto_play = self.snapshot.auto_play;
+        anim.speed = self.snapshot.speed;
+        let _ = anim.mixer.set_speed(self.snapshot.speed);
+        anim.update_mode = self.snapshot.update_mode;
+        anim.clock = self.snapshot.clock;
+        anim.flip_x = self.snapshot.flip_x;
+        anim.flip_y = self.snapshot.flip_y;
+        anim.custom_skin = self.snapshot.custom_skin;
+        anim.bound_custom_skin = self.snapshot.bound_custom_skin;
+        anim.bound_custom_skin_rev = self.snapshot.bound_custom_skin_rev;
+        anim.initial_clip_started = self.snapshot.initial_clip_started;
+        anim.pose = self.snapshot.pose.clone();
+        anim.deform_state = self.snapshot.deform_state.clone();
+        anim.playbacks = self.snapshot.playbacks.clone();
+        anim.pending_tags = self.snapshot.pending_tags.clone();
+        for handle in &self.track_clips {
+            if handle.id() != AssetId::NIL {
+                anim.clip_handles.insert(handle.id().value(), handle.clone());
+            }
+        }
+        anim.prune_unused_clip_handles();
+        let skeleton_id = self.snapshot.skeleton_id;
+        let mut resolved_refs = 0usize;
+        anim.mixer.for_each_clip_ref(|id| {
+            if is_clip_loaded_for_skeleton(&anim.clip_handles, id, skeleton_id) {
+                resolved_refs += 1;
+            }
+        });
+        anim.resolved_clip_refs = resolved_refs;
+        anim.pose_dirty = false;
+        anim.restore_revision = anim.restore_revision.wrapping_add(1);
+        Ok(())
+    }
+}
+
+/// Host checkpoint capture hook registered under [`CHECKPOINT_DOMAIN_2D`].
+pub fn capture_2d(world: &World, entity: Entity) -> Result<Box<dyn CapturedCheckpoint>, String> {
+    let snapshot = AnimatorSnapshot2D::capture(world, entity)?;
+    let animator = world
+        .get_component::<Animator2D>(entity)
+        .ok_or_else(|| "the node has no Animator2D".to_string())?;
+    let server = world.get_resource::<AssetServer>();
+    let mut referenced_ids = Vec::new();
+    animator.mixer.collect_referenced_clip_ids_into(&mut referenced_ids);
+    let mut track_clips = Vec::with_capacity(referenced_ids.len());
+    for clip_id in referenced_ids {
+        if let Some(handle) = animator.clip_handles.get(&clip_id.value()).cloned().or_else(|| {
+            server
+                .as_deref()
+                .and_then(|srv| srv.get_handle::<AnimationClip2D>(clip_id))
+        }) {
+            track_clips.push(handle);
+        }
+    }
+    Ok(Box::new(Captured2D {
+        snapshot,
+        skeleton: animator.skeleton.clone(),
+        skin: animator.skin.clone(),
+        clip: animator.clip.clone(),
+        track_clips,
+    }))
+}

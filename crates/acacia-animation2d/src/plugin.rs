@@ -1,15 +1,17 @@
 //! `AnimationPlugin2D` — the 2D animation domain's registration surface.
 //!
-//! Registers the `SpriteAnimator` component, its `.node` descriptor, the
-//! `.acaciadata` animation loader, the `Phase::Update` tick, and the
-//! effective-sprite override that lets `acacia-render2d`'s collect step draw
-//! the resolved frame. Data-only: no GPU dependency, so headless and server
-//! builds install it exactly like `SpritePlugin`.
+//! Registers `SpriteAnimator` and skeletal `Animator2D`, their `.node`
+//! descriptors, all `.acaciadata` 2D animation and `BoneMask` loaders, the
+//! `Phase::Update` sprite tick, the `Phase::LateUpdate` (`Frame`) and
+//! `Phase::FixedUpdate` (`Fixed`) skeletal evaluation sets,
+//! `CHECKPOINT_DOMAIN_2D` capture/restore, and the effective-sprite override.
+//! Data-only: no GPU dependency.
 
+use acacia_animation_core::{AnimationTagEvent, BoneMaskLoader};
 use acacia_app::{App, Plugin};
 use acacia_core::{Entity, TypedComponentTypeId};
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, Phase};
+use acacia_ecs::{Active, ExecutionPlacement, Phase, ScheduleNodeKey};
 use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
@@ -18,7 +20,12 @@ use acacia_render2d::sprite_asset::Sprite;
 
 use crate::animator::{SpriteAnimator, SpriteAnimatorFinishedEvent, sprite_animator_tick_system};
 use crate::loader::SpriteAnimationClipLoader;
-use crate::node_descriptors::register_sprite_animator_descriptor;
+use crate::node_descriptors::{register_animator_2d_descriptor, register_sprite_animator_descriptor};
+use crate::skeletal_animator::{
+    ANIM_EVALUATE_2D_SET, Animator2D, CHECKPOINT_DOMAIN_2D, animator_2d_evaluate_system, capture_2d,
+};
+use crate::skeleton::{CustomSkinTable2D, Skeleton2DLoader, Skin2DLoader};
+use crate::tracks::AnimationClip2DLoader;
 
 /// Id this crate registers its effective-sprite override under. Stable so a
 /// double-installed plugin replaces rather than duplicates.
@@ -51,6 +58,15 @@ pub fn register_sprite_animator_effective_sprite(app: &mut App) {
         ));
 }
 
+/// Register every `.acaciadata` asset loader owned by the 2D animation package.
+pub fn register_animation_2d_loaders(server: &mut AssetServer) {
+    server.register_loader(SpriteAnimationClipLoader);
+    server.register_loader(Skeleton2DLoader);
+    server.register_loader(Skin2DLoader);
+    server.register_loader(AnimationClip2DLoader);
+    server.register_loader(BoneMaskLoader);
+}
+
 /// The animator and the tick that moves it, which is all a world playing clips it
 /// already holds needs.
 pub(crate) fn add_animator_tick(app: &mut App) {
@@ -61,24 +77,51 @@ pub(crate) fn add_animator_tick(app: &mut App) {
         .add_system_to_set(Phase::Update, "SpriteAnimatorTick", sprite_animator_tick_system);
 }
 
+fn install_skeletal_animator(app: &mut App) {
+    app.world.register_component::<Animator2D>("Animator2D");
+    if app.world.get_resource::<CustomSkinTable2D>().is_none() {
+        app.add_resource(CustomSkinTable2D::new());
+    }
+    app.add_event::<AnimationTagEvent>();
+    acacia_animation_core::engine::checkpoints::register_domain(&mut app.world, CHECKPOINT_DOMAIN_2D, capture_2d);
+
+    let ns = u64::from_be_bytes(*b"ACSKEL2D");
+    app.schedule.upsert_system(
+        Phase::LateUpdate,
+        ScheduleNodeKey::new(ns, 1),
+        ANIM_EVALUATE_2D_SET,
+        ExecutionPlacement::AnyWorker,
+        animator_2d_evaluate_system::<false>,
+    );
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, ANIM_EVALUATE_2D_SET, "AnimationCheckpointCapture");
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        ScheduleNodeKey::new(ns, 2),
+        ANIM_EVALUATE_2D_SET,
+        ExecutionPlacement::AnyWorker,
+        animator_2d_evaluate_system::<true>,
+    );
+}
+
 pub struct AnimationPlugin2D;
 
 impl Plugin for AnimationPlugin2D {
     fn build(&self, app: &mut App) {
         add_animator_tick(app);
+        install_skeletal_animator(app);
 
         // Silently no-ops when the NodeComponentRegistry resource isn't
         // present — e.g., headless tests that don't need .node round-trip.
         if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_sprite_animator_descriptor(&mut registry);
+            register_animator_2d_descriptor(&mut registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
-        app.world
-            .resource_mut::<AssetServer>()
-            .register_loader(SpriteAnimationClipLoader);
+        register_animation_2d_loaders(&mut app.world.resource_mut::<AssetServer>());
 
         register_sprite_animator_effective_sprite(app);
         register_provider(

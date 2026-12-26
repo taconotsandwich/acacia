@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-use acacia_animation_core::BoneMask;
-use acacia_loader::{AssetError, AssetLoader, LoadContext};
-
 use crate::skeleton::{BoneTransform, Skeleton3D};
 
 // ---------------------------------------------------------------------------
@@ -33,24 +30,6 @@ impl PoseBuffer {
     /// Returns the number of bones in this pose buffer.
     pub fn bone_count(&self) -> u16 {
         self.transforms.len() as u16
-    }
-}
-
-// ---------------------------------------------------------------------------
-// BoneMaskLoader
-// ---------------------------------------------------------------------------
-
-pub struct BoneMaskLoader;
-
-impl AssetLoader for BoneMaskLoader {
-    type Asset = BoneMask;
-
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<BoneMask, AssetError> {
-        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["acaciadata"]
     }
 }
 

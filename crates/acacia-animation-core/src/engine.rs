@@ -71,6 +71,7 @@ pub mod checkpoints {
             app.schedule.configure_set_order(Phase::EarlyUpdate, RESTORE_SET, next);
         }
         for previous in [
+            "AnimEvaluate2D",
             "AnimationFrameDemand",
             "AnimationTransformPropagate",
             "acacia::managed::late::finish",
@@ -468,4 +469,62 @@ pub fn tag_event_payload(event: &AnimationTagEvent) -> &TagPayload {
 
 pub fn active_tag_tracker_tags(tracker: &ActiveTagTracker) -> &HashMap<String, TagPayload> {
     &tracker.active_tags
+}
+
+/// Publish one [`AnimationTagEvent`] onto the unified [`acacia_events::EngineEventQueue`]
+/// using the wire payload layout read by C# `AnimationTagEvent.DispatchEngineEvent`.
+pub fn push_animation_tag_engine_event(
+    queue: &mut acacia_events::EngineEventQueue,
+    entity: Entity,
+    tag_name: &str,
+    event_type: TagEventType,
+    payload: &TagPayload,
+) {
+    let phase = match event_type {
+        TagEventType::Enter => acacia_events::EventPhase::Start,
+        TagEventType::Exit => acacia_events::EventPhase::End,
+    };
+    let mut draft = acacia_events::EventDraft::new(acacia_events::EventId::ANIMATION_TAG, phase);
+    draft.source_entity = entity;
+    draft.value_shape = Some(acacia_events::ValueShape::List);
+    queue.push_with_arena(draft, |writer| encode_tag_payload(writer, tag_name, payload));
+}
+
+fn encode_tag_payload(writer: &mut acacia_events::ArenaWriter<'_>, tag_name: &str, payload: &TagPayload) -> bool {
+    if !writer.write_str(tag_name) {
+        return false;
+    }
+    match payload {
+        TagPayload::None => writer.write_u32(0),
+        TagPayload::Map(map) => {
+            let mut entries: Vec<_> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let Ok(count) = u32::try_from(entries.len()) else {
+                return false;
+            };
+            if !writer.write_u32(count) {
+                return false;
+            }
+            for (key, value) in entries {
+                if !writer.write_str(key) {
+                    return false;
+                }
+                let ok = match value {
+                    Value::Float(v) => writer.write_u8(0) && writer.write_f32(*v as f32),
+                    Value::Int(v) => i32::try_from(*v).is_ok_and(|n| writer.write_u8(1) && writer.write_i32(n)),
+                    Value::Bool(v) => writer.write_u8(2) && writer.write_u8(u8::from(*v)),
+                    Value::String(s) => writer.write_u8(3) && writer.write_str(s),
+                    Value::Vec3(v) => {
+                        writer.write_u8(4) && writer.write_f32(v.x) && writer.write_f32(v.y) && writer.write_f32(v.z)
+                    }
+                    Value::Asset(id) => writer.write_u8(5) && writer.write_bytes(id.value().as_bytes()),
+                    _ => false,
+                };
+                if !ok {
+                    return false;
+                }
+            }
+            true
+        }
+    }
 }

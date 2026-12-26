@@ -231,6 +231,9 @@ fn manifest_types_2d_asset_ref_fields() {
     let manifest = build_builtin_manifest();
 
     let expected: &[(&str, &str, &str)] = &[
+        ("Animator2D", "Clip", "acacia.animation2d.animationclip2d"),
+        ("Animator2D", "Skeleton", "acacia.animation2d.skeleton2d"),
+        ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
         ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
         ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
         ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),

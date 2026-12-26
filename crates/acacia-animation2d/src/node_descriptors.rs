@@ -10,6 +10,7 @@
 use acacia_node::NodeComponentRegistry;
 
 use crate::animator::SpriteAnimator;
+use crate::skeletal_animator::Animator2D;
 
 /// Register the node descriptor and codecs for [`SpriteAnimator`].
 ///
@@ -19,6 +20,11 @@ use crate::animator::SpriteAnimator;
 /// an early return of its own.
 pub fn register_sprite_animator_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(SpriteAnimator::node_component_registration());
+}
+
+/// Register the node descriptor and codecs for [`Animator2D`].
+pub fn register_animator_2d_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(Animator2D::node_component_registration());
 }
 
 #[cfg(test)]

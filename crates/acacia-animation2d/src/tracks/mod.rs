@@ -12,6 +12,7 @@ pub mod entry;
 #[cfg(feature = "render")]
 pub mod loader;
 pub mod mixer;
+mod mixer_eval;
 
 pub use clip::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, AnimationClip2DValidationError, DeformKey2D, DeformTimeline2D,

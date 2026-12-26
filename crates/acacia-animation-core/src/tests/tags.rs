@@ -235,3 +235,40 @@ fn a_range_skipped_within_an_update_fires_nothing() {
     let mut tracker = ActiveTagTracker::new();
     assert!(update(&mut tracker, &tags, 0.5, 2.5).is_empty());
 }
+
+#[test]
+fn push_animation_tag_engine_event_encodes_sorted_payload_entries() {
+    let mut queue = acacia_events::EngineEventQueue::new();
+    let entity = acacia_core::Entity::new(7, 1);
+    let payload = TagPayload::Map(std::collections::HashMap::from([
+        ("z_str".into(), acacia_value::Value::String("impact".into())),
+        ("a_int".into(), acacia_value::Value::Int(42)),
+    ]));
+    crate::engine::push_animation_tag_engine_event(&mut queue, entity, "hit", TagEventType::Enter, &payload);
+    crate::engine::push_animation_tag_engine_event(&mut queue, entity, "hit", TagEventType::Exit, &TagPayload::None);
+
+    let mut records = [acacia_events::FfiEngineEvent::default(); 4];
+    let mut arena = vec![0u8; 512];
+    let query = acacia_events::EventDrainQuery {
+        domain_mask: u32::MAX,
+        ..acacia_events::EventDrainQuery::default()
+    };
+    let info = queue.read_batch(query, &mut records, &mut arena);
+    assert_eq!(info.read_count, 2);
+    assert_eq!(records[0].event_id, acacia_events::EventId::ANIMATION_TAG.0);
+    assert_eq!(records[0].phase, acacia_events::EventPhase::Start as u8);
+    assert_eq!(records[1].phase, acacia_events::EventPhase::End as u8);
+
+    let mut reader = acacia_events::ArenaReader::new(
+        &arena[records[0].payload_offset as usize..(records[0].payload_offset + records[0].payload_len) as usize],
+    );
+    assert_eq!(reader.read_str(), Some("hit"));
+    assert_eq!(reader.read_u32(), Some(2));
+    assert_eq!(reader.read_str(), Some("a_int"));
+    assert_eq!(reader.read_u8(), Some(1));
+    assert_eq!(reader.read_i32(), Some(42));
+    assert_eq!(reader.read_str(), Some("z_str"));
+    assert_eq!(reader.read_u8(), Some(3));
+    assert_eq!(reader.read_str(), Some("impact"));
+    assert_eq!(reader.remaining(), 0);
+}
