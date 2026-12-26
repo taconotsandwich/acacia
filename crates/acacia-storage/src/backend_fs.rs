@@ -14,7 +14,7 @@ impl FilesystemBackend {
 
     pub fn for_app(app_name: &str) -> Result<Self, PersistenceError> {
         let safe_name = sanitize_app_name(app_name);
-        let Some(base) = dirs::data_dir() else {
+        let Some(base) = acacia_paths::data_dir() else {
             return Err(PersistenceError::InvalidData(
                 "platform data directory is unavailable".to_string(),
             ));

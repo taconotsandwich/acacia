@@ -15,7 +15,6 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
-dirs = { workspace = true }
 opener = { version = "=0.9.0", features = ["reveal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
