@@ -1,7 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
-use acacia_render2d::ParallaxLayer;
+use acacia_render2d::{ParallaxLayer, SpriteDrawMode, SpriteFilterMode};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
+use glam::Vec2;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PendingCamera2D {
@@ -39,6 +40,9 @@ pub struct PendingSpriteRenderer {
     pub visible: Option<bool>,
     pub sort_layer: Option<SortLayer>,
     pub sort_order: Option<SortOrder>,
+    pub draw_mode: Option<SpriteDrawMode>,
+    pub size: Option<Vec2>,
+    pub filter_mode: Option<SpriteFilterMode>,
 }
 
 pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
@@ -63,6 +67,9 @@ pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
             visible: Some(true),
             sort_layer: Some(SortLayer::new(0)),
             sort_order: Some(SortOrder::new(0)),
+            draw_mode: Some(SpriteDrawMode::Simple),
+            size: Some(Vec2::ONE),
+            filter_mode: Some(SpriteFilterMode::Atlas),
         },
     );
 }
@@ -123,6 +130,24 @@ pub fn overlay_record_sprite_renderer_sort_layer(entity: Entity, value: SortLaye
 pub fn overlay_record_sprite_renderer_sort_order(entity: Entity, value: SortOrder) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
         pending.sort_order = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_draw_mode(entity: Entity, value: SpriteDrawMode) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.draw_mode = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_size(entity: Entity, value: Vec2) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.size = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_filter_mode(entity: Entity, value: SpriteFilterMode) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.filter_mode = Some(value);
     });
 }
 

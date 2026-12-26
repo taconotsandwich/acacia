@@ -1,11 +1,40 @@
+use std::cell::Cell;
+
 use crate::overlays::overlay_get_sprite_renderer;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_render2d::SpriteRenderer;
+use acacia_render2d::{SpriteRenderer, SpriteRendererError, engine};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{with_alive_entity, write_world};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
+
+pub(super) const SPRITE_RENDERER_NO_ERROR: u8 = u8::MAX;
+
+thread_local! {
+    static LAST_SPRITE_RENDERER_ERROR: Cell<Option<SpriteRendererError>> = const { Cell::new(None) };
+}
+
+pub(super) fn clear_last_sprite_renderer_error() {
+    LAST_SPRITE_RENDERER_ERROR.with(|slot| slot.set(None));
+}
+
+pub(super) fn record_sprite_renderer_error(err: SpriteRendererError) -> StatusCode {
+    LAST_SPRITE_RENDERER_ERROR.with(|slot| slot.set(Some(err)));
+    set_last_error(&err.to_string());
+    StatusCode::InvalidArgument
+}
+
+const fn error_ordinal(err: SpriteRendererError) -> u8 {
+    match err {
+        SpriteRendererError::InvalidSize => 0,
+        _ => u8::MAX - 1,
+    }
+}
+
+pub(super) fn last_sprite_renderer_error_ordinal() -> u8 {
+    LAST_SPRITE_RENDERER_ERROR.with(|slot| slot.get().map_or(SPRITE_RENDERER_NO_ERROR, error_ordinal))
+}
 
 fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRenderer, StatusCode> {
     let pending = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten();
@@ -47,6 +76,15 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
         if let Some(order) = pending.sort_order {
             renderer.set_sort_order(order);
         }
+        if let Some(draw_mode) = pending.draw_mode {
+            engine::apply_set_draw_mode(&mut renderer, draw_mode);
+        }
+        if let Some(size) = pending.size {
+            engine::apply_set_size(&mut renderer, size);
+        }
+        if let Some(filter_mode) = pending.filter_mode {
+            engine::apply_set_filter_mode(&mut renderer, filter_mode);
+        }
     }
     Ok(renderer)
 }
@@ -60,6 +98,7 @@ pub(super) fn update_sprite_renderer(
     record: impl FnOnce(Entity),
     update: impl FnOnce(&mut SpriteRenderer) + Send + Sync + 'static,
 ) -> StatusCode {
+    clear_last_sprite_renderer_error();
     if let Err(status) = read_sprite_renderer(entity) {
         return status;
     }
@@ -76,4 +115,52 @@ pub(super) fn update_sprite_renderer(
         write_world(write);
     }
     StatusCode::Ok
+}
+
+pub(super) fn checked_update_sprite_renderer<V>(
+    entity: FfiEntity,
+    check: impl FnOnce(&SpriteRenderer) -> Result<V, SpriteRendererError>,
+    record: impl FnOnce(Entity, V),
+    apply: impl Fn(&mut SpriteRenderer, V) + Send + Sync + 'static,
+) -> StatusCode
+where
+    V: Copy + Send + Sync + 'static,
+{
+    clear_last_sprite_renderer_error();
+    let current = match read_sprite_renderer(entity) {
+        Ok(renderer) => renderer,
+        Err(status) => return status,
+    };
+    let validated = match check(&current) {
+        Ok(value) => value,
+        Err(err) => return record_sprite_renderer_error(err),
+    };
+    let entity = Entity::from(entity);
+    if is_deferred() {
+        record(entity, validated);
+        push_world_command(move |world| {
+            if world.is_alive(entity)
+                && let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity)
+            {
+                apply(&mut renderer, validated);
+            }
+        });
+        return StatusCode::Ok;
+    }
+    write_world(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) else {
+            set_last_error("entity has no SpriteRenderer");
+            return StatusCode::ComponentNotFound;
+        };
+        apply(&mut renderer, validated);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }

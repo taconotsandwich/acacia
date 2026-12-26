@@ -1,13 +1,20 @@
 use crate::overlays::{
-    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
+    overlay_record_sprite_renderer_draw_mode, overlay_record_sprite_renderer_filter_mode,
+    overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y, overlay_record_sprite_renderer_size,
     overlay_record_sprite_renderer_sort_layer, overlay_record_sprite_renderer_sort_order,
     overlay_record_sprite_renderer_visible,
 };
 use acacia_app::{SortLayer, SortOrder};
-use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::error_buffer::report;
+use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_render2d::engine;
+use acacia_scripting_core::error_buffer::{report, set_last_error};
+use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+use glam::Vec2;
 
+use super::state::{
+    checked_update_sprite_renderer, clear_last_sprite_renderer_error, last_sprite_renderer_error_ordinal,
+};
 use super::{FFI_ERROR_BOOL, bool_from_ffi, read_sprite_renderer, update_sprite_renderer};
 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
@@ -154,4 +161,95 @@ pub extern "C" fn acacia_sprite_renderer_set_sort_order(entity: FfiEntity, value
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_get_sort_order(entity: FfiEntity, out_value: Out<'_, i16>) -> StatusCode {
     acacia_ffi_abi::guard(|| write_property(entity, out_value, "out_value", |renderer| renderer.sort_order().value()))
+}
+
+/// Return the [`acacia_render2d::SpriteRendererError`] ordinal from the most
+/// recent failed `SpriteRenderer` write on this thread, or `255` when none.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_last_error() -> u8 {
+    acacia_ffi_abi::guard(last_sprite_renderer_error_ordinal)
+}
+
+/// Set the sprite's draw mode (`0 = Simple`, `1 = Sliced`, `2 = Tiled`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_draw_mode(entity: FfiEntity, mode: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
+        let Some(mode) = engine::sprite_draw_mode_from_u8(mode) else {
+            set_last_error("draw_mode must be 0 (Simple), 1 (Sliced), or 2 (Tiled)");
+            return StatusCode::InvalidArgument;
+        };
+        checked_update_sprite_renderer(
+            entity,
+            |current| engine::check_set_draw_mode(current, mode),
+            overlay_record_sprite_renderer_draw_mode,
+            engine::apply_set_draw_mode,
+        )
+    })
+}
+
+/// Read the sprite's draw mode, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_draw_mode(entity: FfiEntity, out_mode: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_property(entity, out_mode, "out_mode", |renderer| renderer.draw_mode() as u8))
+}
+
+/// Validate and set the target world-unit size used in `Sliced` and `Tiled` modes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_size(entity: FfiEntity, size: In<'_, FfiVec2>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
+        let payload = match required(size) {
+            Ok(&value) => Vec2::new(value.x, value.y),
+            Err(err) => return report("size", err),
+        };
+        checked_update_sprite_renderer(
+            entity,
+            |current| engine::check_set_size(current, payload),
+            overlay_record_sprite_renderer_size,
+            engine::apply_set_size,
+        )
+    })
+}
+
+/// Read the target world-unit size stored on the sprite renderer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_size(entity: FfiEntity, out_size: Out<'_, FfiVec2>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_property(entity, out_size, "out_size", |renderer| {
+            let size = renderer.size();
+            FfiVec2 { x: size.x, y: size.y }
+        })
+    })
+}
+
+/// Set the per-renderer sampler filter override (`0 = Atlas`, `1 = Nearest`, `2 = Linear`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_filter_mode(entity: FfiEntity, mode: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
+        let Some(mode) = engine::sprite_filter_mode_from_u8(mode) else {
+            set_last_error("filter_mode must be 0 (Atlas), 1 (Nearest), or 2 (Linear)");
+            return StatusCode::InvalidArgument;
+        };
+        checked_update_sprite_renderer(
+            entity,
+            |current| engine::check_set_filter_mode(current, mode),
+            overlay_record_sprite_renderer_filter_mode,
+            engine::apply_set_filter_mode,
+        )
+    })
+}
+
+/// Read the per-renderer sampler filter override, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_filter_mode(entity: FfiEntity, out_mode: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_property(entity, out_mode, "out_mode", |renderer| renderer.filter_mode() as u8))
 }

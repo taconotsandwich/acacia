@@ -42276,6 +42276,174 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite draw mode (0 = Simple, 1 = Sliced, 2 = Tiled).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_draw_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_draw_mode_native(Entity entity, byte mode);
+
+    internal static StatusCode acacia_sprite_renderer_set_draw_mode(Entity entity, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_draw_mode_native(entity, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_draw_mode_native(entity, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_draw_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite draw mode (0 = Simple, 1 = Sliced, 2 = Tiled).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_draw_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_draw_mode_native(Entity entity, IntPtr out_mode);
+
+    internal static StatusCode acacia_sprite_renderer_get_draw_mode(Entity entity, IntPtr out_mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_draw_mode_native(entity, out_mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_draw_mode_native(entity, out_mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_draw_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Validate and set the target world-unit size used in Sliced and Tiled draw modes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_size_native(Entity entity, IntPtr size);
+
+    internal static StatusCode acacia_sprite_renderer_set_size(Entity entity, IntPtr size)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_size_native(entity, size);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_size_native(entity, size);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the target world-unit size stored on the SpriteRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_size_native(Entity entity, IntPtr out_size);
+
+    internal static StatusCode acacia_sprite_renderer_get_size(Entity entity, IntPtr out_size)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_size_native(entity, out_size);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_size_native(entity, out_size);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_filter_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_filter_mode_native(Entity entity, byte mode);
+
+    internal static StatusCode acacia_sprite_renderer_set_filter_mode(Entity entity, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_filter_mode_native(entity, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_filter_mode_native(entity, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_filter_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_filter_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_filter_mode_native(Entity entity, IntPtr out_mode);
+
+    internal static StatusCode acacia_sprite_renderer_get_filter_mode(Entity entity, IntPtr out_mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_filter_mode_native(entity, out_mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_filter_mode_native(entity, out_mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_filter_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Return the SpriteRendererError ordinal from the most recent failed SpriteRenderer write on this thread, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_sprite_renderer_last_error_native();
+
+    internal static byte acacia_sprite_renderer_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_try_sample_height")]

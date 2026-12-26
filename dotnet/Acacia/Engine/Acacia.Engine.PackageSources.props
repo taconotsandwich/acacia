@@ -1739,10 +1739,14 @@
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />
+    <Compile Include="Rendering2D/SpriteDrawMode.cs" />
+    <Compile Include="Rendering2D/SpriteFilterMode.cs" />
     <Compile Include="Rendering2D/TextureAtlasAsset.cs" />
     <Compile Include="Rendering2D/AcaciaRenderer2DAsset.cs" />
     <Compile Include="Rendering2D/AcaciaSpritesFeatureAsset.cs" />
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
+    <Compile Include="Rendering2D/SpriteRendererError.cs" />
+    <Compile Include="Rendering2D/SpriteRendererException.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.cs" />

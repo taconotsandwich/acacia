@@ -6,6 +6,7 @@ use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use super::state::clear_last_sprite_renderer_error;
 use super::{read_sprite_renderer, sprite_handle, sprite_id};
 
 /// Add a sprite renderer to a live entity. Deferred creation is immediately visible to this script.
@@ -15,6 +16,7 @@ use super::{read_sprite_renderer, sprite_handle, sprite_id};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_add(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
         let sprite = match sprite_id(asset_id_ptr) {
             Ok(sprite) => sprite,
             Err(status) => return status,
@@ -49,6 +51,7 @@ pub extern "C" fn acacia_sprite_renderer_add(entity: FfiEntity, asset_id_ptr: Id
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_remove(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
         if let Err(status) = read_sprite_renderer(entity) {
             return status;
         }

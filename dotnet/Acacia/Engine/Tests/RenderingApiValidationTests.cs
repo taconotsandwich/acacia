@@ -580,6 +580,8 @@ public class RenderingApiValidationTests
         var renderer = new SpriteRenderer(TestEntity(80));
 
         Assert.Throws<ArgumentException>(() => renderer.Sprite = AssetRef<SpriteAsset>.Empty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.DrawMode = (SpriteDrawMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.FilterMode = (SpriteFilterMode)255);
     }
 
     [Fact]

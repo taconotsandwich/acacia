@@ -14,15 +14,17 @@ use acacia_core::AssetId;
 use acacia_core::Color;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
-use acacia_render2d::SpriteRenderer;
 use acacia_render2d::sprite_asset::Sprite;
+use acacia_render2d::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer};
 use acacia_rendering2d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_rendering2d_ffi::sprite_renderer::{
-    acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y,
+    acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_draw_mode, acacia_sprite_renderer_get_filter_mode,
+    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_size,
     acacia_sprite_renderer_get_sort_layer, acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite,
-    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
-    acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_sprite,
-    acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_last_error, acacia_sprite_renderer_set_draw_mode,
+    acacia_sprite_renderer_set_filter_mode, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
+    acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order,
+    acacia_sprite_renderer_set_sprite, acacia_sprite_renderer_set_visible,
 };
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -32,7 +34,9 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
+use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+use glam::Vec2;
 
 mod color;
 
@@ -409,6 +413,191 @@ fn deferred_sprite_renderer_read_through_and_flush() {
             assert!(!live.is_visible());
             assert_eq!(live.sort_layer(), SortLayer::new(2));
             assert_eq!(live.sort_order(), SortOrder::new(12));
+        });
+    })
+    .expect("no world is bound");
+    reset_dispatch_state();
+}
+
+#[test]
+fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(e, initial));
+
+        let mut draw_mode = u8::MAX;
+        assert_eq!(
+            acacia_sprite_renderer_get_draw_mode(entity, Out::from(&mut draw_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(draw_mode, SpriteDrawMode::Simple as u8);
+
+        let mut size = FfiVec2 { x: -1.0, y: -1.0 };
+        assert_eq!(
+            acacia_sprite_renderer_get_size(entity, Out::from(&mut size)),
+            StatusCode::Ok
+        );
+        assert_eq!((size.x, size.y), (1.0, 1.0));
+
+        let mut filter_mode = u8::MAX;
+        assert_eq!(
+            acacia_sprite_renderer_get_filter_mode(entity, Out::from(&mut filter_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(filter_mode, SpriteFilterMode::Atlas as u8);
+
+        assert_eq!(
+            acacia_sprite_renderer_set_draw_mode(entity, SpriteDrawMode::Sliced as u8),
+            StatusCode::Ok
+        );
+        let target_size = FfiVec2 { x: 4.5, y: 2.25 };
+        assert_eq!(
+            acacia_sprite_renderer_set_size(entity, Some(&target_size)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_sprite_renderer_set_filter_mode(entity, SpriteFilterMode::Nearest as u8),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_sprite_renderer_last_error(), u8::MAX);
+
+        assert_eq!(
+            acacia_sprite_renderer_get_draw_mode(entity, Out::from(&mut draw_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(draw_mode, SpriteDrawMode::Sliced as u8);
+        assert_eq!(
+            acacia_sprite_renderer_get_size(entity, Out::from(&mut size)),
+            StatusCode::Ok
+        );
+        assert_eq!((size.x, size.y), (4.5, 2.25));
+        assert_eq!(
+            acacia_sprite_renderer_get_filter_mode(entity, Out::from(&mut filter_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(filter_mode, SpriteFilterMode::Nearest as u8);
+
+        // Invalid enum values and null pointers fail without setting InvalidSize ordinal.
+        assert_eq!(
+            acacia_sprite_renderer_set_draw_mode(entity, 99),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_sprite_renderer_last_error(), u8::MAX);
+        assert_eq!(
+            acacia_sprite_renderer_set_filter_mode(entity, 99),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_sprite_renderer_last_error(), u8::MAX);
+        assert_eq!(
+            acacia_sprite_renderer_set_size(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_sprite_renderer_last_error(), u8::MAX);
+        assert_eq!(
+            acacia_sprite_renderer_get_draw_mode(entity, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_sprite_renderer_get_size(entity, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_sprite_renderer_get_filter_mode(entity, Out::null()),
+            StatusCode::InvalidArgument
+        );
+
+        // Invalid sizes report SpriteRendererError::InvalidSize ordinal 0 and preserve previous size.
+        for bad in [
+            FfiVec2 { x: -1.0, y: 1.0 },
+            FfiVec2 { x: 1.0, y: -0.01 },
+            FfiVec2 { x: f32::NAN, y: 1.0 },
+            FfiVec2 {
+                x: 1.0,
+                y: f32::INFINITY,
+            },
+        ] {
+            assert_eq!(
+                acacia_sprite_renderer_set_size(entity, Some(&bad)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(acacia_sprite_renderer_last_error(), 0);
+        }
+
+        scope.with_mut(|world| {
+            let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
+            assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
+            assert_eq!(r.size(), Vec2::new(4.5, 2.25));
+            assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
+        });
+    })
+    .expect("no world is bound");
+    reset_dispatch_state();
+}
+
+#[test]
+fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        with_world_mut(|w| w.add_component(e, initial));
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            acacia_sprite_renderer_set_draw_mode(entity, SpriteDrawMode::Tiled as u8),
+            StatusCode::Ok
+        );
+        let ok_size = FfiVec2 { x: 6.0, y: 3.0 };
+        assert_eq!(acacia_sprite_renderer_set_size(entity, Some(&ok_size)), StatusCode::Ok);
+        assert_eq!(
+            acacia_sprite_renderer_set_filter_mode(entity, SpriteFilterMode::Linear as u8),
+            StatusCode::Ok
+        );
+
+        // Rejected deferred write records error ordinal and leaves overlay + queue intact.
+        let bad_size = FfiVec2 { x: -2.0, y: 3.0 };
+        assert_eq!(
+            acacia_sprite_renderer_set_size(entity, Some(&bad_size)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_sprite_renderer_last_error(), 0);
+
+        let mut draw_mode = u8::MAX;
+        let mut size = FfiVec2 { x: 0.0, y: 0.0 };
+        let mut filter_mode = u8::MAX;
+        assert_eq!(
+            acacia_sprite_renderer_get_draw_mode(entity, Out::from(&mut draw_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_sprite_renderer_get_size(entity, Out::from(&mut size)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_sprite_renderer_get_filter_mode(entity, Out::from(&mut filter_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(draw_mode, SpriteDrawMode::Tiled as u8);
+        assert_eq!((size.x, size.y), (6.0, 3.0));
+        assert_eq!(filter_mode, SpriteFilterMode::Linear as u8);
+
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+
+        scope.with_mut(|world| {
+            let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
+            assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
+            assert_eq!(r.size(), Vec2::new(6.0, 3.0));
+            assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
         });
     })
     .expect("no world is bound");

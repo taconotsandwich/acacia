@@ -4,6 +4,7 @@ use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use super::state::clear_last_sprite_renderer_error;
 use super::{read_sprite_renderer, update_sprite_renderer};
 
 /// Read an sRGB colour argument whose channels must be finite and in `0..=1`.
@@ -39,6 +40,7 @@ fn write_rgba(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_color(entity: FfiEntity, color: In<'_, Color>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
         let rgba = match rgba(color, "color") {
             Ok(rgba) => rgba,
             Err(status) => return status,
@@ -63,6 +65,7 @@ pub extern "C" fn acacia_sprite_renderer_get_color(entity: FfiEntity, out_color:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_fill(entity: FfiEntity, fill: In<'_, Color>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        clear_last_sprite_renderer_error();
         let rgba = match rgba(fill, "fill") {
             Ok(rgba) => rgba,
             Err(status) => return status,

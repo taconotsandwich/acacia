@@ -1861,10 +1861,14 @@ files = [
   "Rendering2D/PixelScalingMode.cs",
   "Rendering2D/PixelSnapMode.cs",
   "Rendering2D/SpriteAsset.cs",
+  "Rendering2D/SpriteDrawMode.cs",
+  "Rendering2D/SpriteFilterMode.cs",
   "Rendering2D/TextureAtlasAsset.cs",
   "Rendering2D/AcaciaRenderer2DAsset.cs",
   "Rendering2D/AcaciaSpritesFeatureAsset.cs",
   "Rendering2D/SpriteRenderer.cs",
+  "Rendering2D/SpriteRendererError.cs",
+  "Rendering2D/SpriteRendererException.cs",
 ]
 
 [[projects.groups]]
@@ -3788,6 +3792,7 @@ files = [
 requirements = [["acacia-rendering2d"]]
 files = [
   "ParallaxLayerTests.cs",
+  "SpriteRendererTests.cs",
 ]
 
 [[projects.groups]]
