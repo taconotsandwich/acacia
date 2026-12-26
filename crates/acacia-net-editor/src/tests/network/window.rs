@@ -80,7 +80,6 @@ impl Editor {
                 }
                 other => Err(format!("the window has no use for {other:?}")),
             },
-            HostRequest::PluginFunction { .. } => Err("this editor links no other plugin".into()),
         });
         let linked = LinkedEditorSession::default();
         let failures = linked
