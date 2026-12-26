@@ -9,7 +9,7 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
-    acacia_navigation_core_editor::register(_registry);
+    acacia_navigation3d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-persistence")]
     acacia_persistence_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-rendering2d")]

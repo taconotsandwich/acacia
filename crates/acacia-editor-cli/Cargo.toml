@@ -294,16 +294,12 @@ editor-package-acacia-navigation2d = [
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
     "acacia-import/acacia-navigation2d",
     "acacia-editor-shaders/acacia-navigation2d",
-    "dep:acacia-navigation-core-editor",
-    "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-navigation3d = [
     "editor-package-acacia-navigation",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",
     "acacia-import/acacia-navigation3d",
     "acacia-editor-shaders/acacia-navigation3d",
-    "dep:acacia-navigation-core-editor",
-    "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-networking = [
     "acacia-editor-manifest/editor-package-acacia-networking",
@@ -354,6 +350,8 @@ editor-package-acacia-navigation = [
     "acacia-editor-manifest/editor-package-acacia-navigation",
     "acacia-import/acacia-navigation",
     "acacia-editor-shaders/acacia-navigation",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/host",
 ]
 editor-package-acacia-physics = [
     "acacia-editor-manifest/editor-package-acacia-physics",

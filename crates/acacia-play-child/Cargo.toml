@@ -292,8 +292,8 @@ editor-package-acacia-navigation3d = [
     "acacia-runtime?/acacia-navigation3d",
     "acacia-editor-manifest?/editor-package-acacia-navigation3d",
     "acacia-editor-shaders?/acacia-navigation3d",
-    "dep:acacia-navigation-core-editor",
-    "acacia-navigation-core-editor/runtime",
+    "dep:acacia-navigation3d-editor",
+    "acacia-navigation3d-editor/runtime",
 ]
 editor-package-acacia-networking = [
     "acacia-runtime?/acacia-networking",
@@ -370,7 +370,7 @@ acacia-input-editor = { path = "../acacia-input-editor", optional = true }
 acacia-window-editor = { path = "../acacia-window-editor", optional = true }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
-acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
+acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }

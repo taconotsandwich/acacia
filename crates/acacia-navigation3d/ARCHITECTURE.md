@@ -115,8 +115,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
   `acacia-ecs`, `acacia-app` and `acacia-node` with `dimension-3d`,
   `acacia-api-desc`, `acacia-binary`; `tokio` for tile streaming.
 - Dependents: `acacia-navigation3d-ffi`, `acacia-navigation3d-editor`,
-  `acacia-navigation-core-editor`, `acacia-rendering-editor`, `acacia-tilemap`,
-  `acacia-runtime`, `acacia`, `acacia-build`, `acacia-editor-manifest`.
+  `acacia-rendering-editor`, `acacia-tilemap`, `acacia-runtime`,
+  `acacia`, `acacia-build`, `acacia-editor-manifest`.
 
 ## Features
 
@@ -125,8 +125,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
   attributes to the descriptors and implements
   `AuthoringSettingsProvider` for `NavigationSettings3D`. Turned on by the
   `editor-host` feature of `acacia-runtime`, by `acacia-editor-manifest`,
-  `acacia-navigation3d-editor`, `acacia-navigation-core-editor` and
-  `acacia-rendering-editor`.
+  `acacia-navigation3d-editor` and `acacia-rendering-editor`.
 
 ## Testing
 

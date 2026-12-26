@@ -372,14 +372,14 @@ acacia-navigation = [
     "acacia-runtime/acacia-navigation",
     "acacia-editor-manifest?/editor-package-acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/routes",
 ]
 acacia-navigation2d = [
     "acacia-navigation",
     "acacia-runtime/acacia-navigation2d",
     "acacia-editor-manifest?/editor-package-acacia-navigation2d",
     "acacia-editor-shaders?/acacia-navigation2d",
-    "dep:acacia-navigation-core-editor",
-    "acacia-navigation-core-editor/routes",
     "dep:acacia-navigation2d-editor",
 ]
 acacia-navigation3d = [
@@ -387,8 +387,6 @@ acacia-navigation3d = [
     "acacia-runtime/acacia-navigation3d",
     "acacia-editor-manifest?/editor-package-acacia-navigation3d",
     "acacia-editor-shaders?/acacia-navigation3d",
-    "dep:acacia-navigation-core-editor",
-    "acacia-navigation-core-editor/routes",
     "dep:acacia-navigation3d-editor",
 ]
 acacia-networking = [
