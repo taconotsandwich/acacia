@@ -706,7 +706,6 @@ dependencies = [
  "acacia-binary",
  "acacia-browser-test-support",
  "acacia-core",
- "acacia-dylib",
  "acacia-ecs",
  "acacia-events",
  "acacia-inspection",
@@ -723,7 +722,6 @@ dependencies = [
  "insta",
  "js-sys",
  "libc",
- "midir",
  "objc2-core-audio-types",
  "postcard",
  "proptest",
@@ -737,8 +735,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows",
- "windows-core 0.62.2",
 ]
 
 [[package]]

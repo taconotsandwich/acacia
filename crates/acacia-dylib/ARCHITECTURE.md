@@ -103,7 +103,7 @@ and only then unloads the old image.
 - Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-host`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
   `acacia-project`, `acacia-editor-host`, `acacia-editor`,
-  `acacia-editor-runtime`, `acacia-audio-event`, `acacia-audio-mixer`.
+  `acacia-editor-runtime`, `acacia-audio-mixer`.
 
 ## Features
 
@@ -112,7 +112,7 @@ and only then unloads the old image.
 - `host`: description checks, the host table and services;
   `native-plugin-embedded` in `acacia-app`.
 - `library`: `DynamicLibrary`; `dotnet` in `acacia-script-cs`, `host` in
-  `acacia-editor-rs`, `acacia-audio-event`, `acacia-audio-mixer`.
+  `acacia-editor-rs`, `acacia-audio-mixer`.
 - `loader`: `FunctionRegistry` and the C# exports; `native-plugin-dylib`
   in `acacia-app` and `acacia-runtime`, `acacia-editor-host`.
 - `host-symbol`: `main_program_symbol_value` and the C# exports for an

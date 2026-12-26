@@ -33,7 +33,7 @@ Package: none. Zone: tooling.
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins`; `src/bin/acacia-import-worker.rs` is the worker binary (`import-worker`), initialized with stderr `init_process_logging` (`warn`) |
 | `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines (`TIMELINE_ASSET_TYPE`) with retired-track rejection in analysis and execution, shape profiles, 3D tilesets), `.acacia` nodes packed with descriptor-id component keys, and C# importers through the hosted .NET runtime |
 | `morph_bindings`, `authoring_registry` | Republishes morph binding descriptors after each commit for the managed source generator; `AuthoringComponents`, `authoring_components` (the descriptors of every compiled engine package with their owners), `validate_enabled_packages`, `outside_role` (`OutsideRole`: the nodes of the other role in a node file, by the rule of `acacia-node`, with each `RoleIssue`, the components of the other role and those no kept package owns), `filter_for_role` (the file without them) and `unloaded_components` (the same components for the `NodeLoadPolicy` of a game in Play) |
-| `watcher`, `systems`, `plugin`, `rename_detect` | `AssetWatcher` (`drain` for an owner that polls, `set_waker` for one that sleeps until a batch has settled), `poll_watcher_system`, `AssetWatcherPlugin`; `RenameDetector`, rename detection by content hash |
+| `watcher`, `systems`, `plugin` | `AssetWatcher` (`drain` for an owner that polls, `set_waker` for one that sleeps until a batch has settled), `poll_watcher_system`, `AssetWatcherPlugin` |
 
 ## Key types
 
@@ -131,8 +131,8 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
 
 - `src/tests/` covers planning, claims, batch graphs, progress, scheduling, cache
   and retry, state, Stage 2, worker lifecycle, catalog scoping, service, failed
-  loads, built-in importers, managed importer pins, the authoring registry,
-  watcher and rename detection.
+  loads, built-in importers, managed importer pins, the authoring registry and
+  watcher.
 - `tests/integration/` runs `acacia-import-worker` end-to-end: worker
   contracts, package importers (`import_*`), `tests/fixtures/import_model_parity/`
   and the game importer plugin `tests/fixtures/native-importer-workflow/`,

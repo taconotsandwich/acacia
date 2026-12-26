@@ -1,5 +1,39 @@
 use super::*;
+use acacia_import_support::terrain_settings::{
+    TerrainImageSettings, TerrainImageSettingsError, validate_terrain_image_settings,
+};
 use image::{GrayImage, ImageBuffer, Luma, Rgba, RgbaImage};
+
+#[allow(clippy::too_many_arguments)]
+fn terrain_image_import_settings(
+    resolution: u32,
+    tile_world_size: f32,
+    height_range: [f32; 2],
+    format: HeightmapFormat,
+    r32_height_range: [f32; 2],
+    tile_coordinates: [u32; 2],
+    splatmaps: Vec<String>,
+    holes: String,
+    hole_threshold: u8,
+    detail_density: String,
+    split: u32,
+) -> Result<TerrainImageSettings, TerrainImageSettingsError> {
+    let settings = TerrainImageSettings {
+        resolution,
+        tile_world_size,
+        height_range,
+        format,
+        r32_height_range,
+        tile_coordinates,
+        splatmaps,
+        holes,
+        hole_threshold,
+        detail_density,
+        split,
+    };
+    validate_terrain_image_settings(&settings)?;
+    Ok(settings)
+}
 
 fn solid_grayscale(value: u8, resolution: u32) -> DynamicImage {
     DynamicImage::ImageLuma8(ImageBuffer::from_pixel(resolution, resolution, Luma([value])))
