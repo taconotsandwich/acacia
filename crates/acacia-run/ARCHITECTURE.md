@@ -113,10 +113,10 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
    console has no end, so there it always takes that long.
 9. Nothing tells the run that a page in a window was closed: an instance that
    waits for a value of one waits until the run ends.
-10. A player trusts every client once one is admitted, so the loopback relay
-    admits a peer only with a secret, compared in constant time: a player the
-    relay's in its path, a client the token in an opening `ClientHello`, or
-    `AuthRejected`. Every player gets that hello first; `MAX_` caps the waits.
+10. A player trusts every admitted client, so the loopback relay requires a
+    constant-time secret: the relay's in the player path, the token in an
+    opening `ClientHello` for a client (else `AuthRejected`). Players get
+    that hello first; WebSockets poll via `SingleReadStream` and `MAX_` caps.
 
 ## Dependencies
 

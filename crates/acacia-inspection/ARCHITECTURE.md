@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `provider` | `InspectionProvider` and the record helpers |
 | `registry` | `InspectionProviderFactory`, `InspectionProviders`, `register_provider`, `InspectionRegistry` |
 | `transport` | `InspectionTransport` and the scoped forwarders |
-| `remote` (`wire`) | `src/remote/wire.rs`: `WireMessage`, framing, `InspectToken`, `RemoteEndpoint`; with `remote`, `src/remote/server.rs`, `src/remote/client.rs` and the socket layer `src/remote/socket_io.rs` |
+| `remote` (`wire`) | `src/remote/wire.rs`: `WireMessage`, framing, `InspectToken`, `RemoteEndpoint`; with `remote`, `src/remote/server.rs`, `src/remote/client.rs` and `src/remote/socket_io.rs` (`SingleReadStream`, `poll_websocket_message`) |
 | `profiler_provider` (`profiler`) | `ProfilerInspectionProvider`, `ProfilerInspectionPlugin` and the query, command and reply types |
 
 ## Key types
@@ -98,9 +98,12 @@ connect `RemoteInspectionClient`, which implements `InspectionTransport`.
 8. The crate forbids `unsafe` code; world-local providers isolate multiple
    apps in one process.
 9. The server drops an authenticated connection silent past `IDLE_TIMEOUT`,
-   while answering `Ping` on the connection thread even when paused. The
-   client pings a quiet link, one ping at a time, also while a request
-   waits so dead links fail on write; waiting requests stay `Stalled`.
+   answering `Ping` on the connection thread even when paused. WebSocket
+   polls cap reads to one per poll via `SingleReadStream` and
+   `poll_websocket_message` so dripping peers still hit timeouts and
+   shutdown. The client pings a quiet link, one ping at a time, also while
+   a request waits so dead links fail on write; waiting requests stay
+   `Stalled`.
 10. One `GetFrames` answer holds at most `MAX_FRAME_RECORDS` records (or a
     single frame), so callers ask again from the next frame.
 
@@ -128,11 +131,11 @@ connect `RemoteInspectionClient`, which implements `InspectionTransport`.
 - `src/tests/mod.rs`: protocol round trips and session scoping, registry
   building from a world, domain order and replacement, `prepare`, capture
   and command through a transport, and the default transport.
-- `src/tests/remote.rs` (with `remote`): tokens, frame limits, TCP and
-  WebSocket round trips, rejected tokens, stale sessions, stalled or idle
-  peers, handshake and session caps, pings across a pause or waiting
-  request, failed accepts, a later `ServerHello` that changes, repeats or
-  is refused, and session wakes on open, change and drop.
+- `src/tests/remote.rs` and `src/tests/remote_websocket.rs` (`remote`):
+  tokens, frame limits, TCP/WebSocket round trips, rejected tokens, stale
+  sessions, stalled, dripping or idle peers, chunked/fragmented WebSocket
+  frames, handshake and session caps, pings across a pause or waiting
+  request, failed accepts, later `ServerHello` handling, and session wakes.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end, and the frames one answer holds.
 - `breadth.acacia-inspection` runs the default features, so the remote

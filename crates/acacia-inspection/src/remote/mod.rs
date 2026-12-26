@@ -12,6 +12,8 @@ pub mod wire;
 pub use client::{ConnectionStatus, PendingReply, RemoteClientOptions, RemoteInspectionClient};
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 pub use server::{RemoteInspectConfig, RemoteInspectionServer, RemoteServerError, parse_inspect_arg};
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+pub use socket_io::{SingleReadStream, poll_websocket_message};
 pub use wire::{
     ENDPOINT_LOG_PREFIX, ENV_INSPECT_LISTEN, ENV_INSPECT_TOKEN, FrameReader, InspectToken, MAX_FRAME_BYTES,
     MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteEndpoint, RemoteWireError, WireMessage, decode_frame,

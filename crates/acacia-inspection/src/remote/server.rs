@@ -15,7 +15,7 @@ use thiserror::Error;
 
 use crate::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 
-use super::socket_io::WireStream;
+use super::socket_io::{SingleReadStream, WireStream};
 use super::wire::{
     ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteEndpoint,
     RemoteWireError, WireMessage, parse_inspect_socket_addr,
@@ -54,9 +54,11 @@ impl Default for ServerLimits {
 struct ConnectionCounts {
     handshakes: usize,
     sessions: usize,
+    #[cfg(test)]
     peak_workers: usize,
 }
 
+#[cfg(test)]
 impl ConnectionCounts {
     fn record_peak(&mut self) {
         let active = self.handshakes + self.sessions;
@@ -424,6 +426,7 @@ impl ConnectionPermit {
             return None;
         }
         counts.handshakes += 1;
+        #[cfg(test)]
         counts.record_peak();
         drop(counts);
         Some(Self {
@@ -439,6 +442,7 @@ impl ConnectionPermit {
         }
         counts.handshakes -= 1;
         counts.sessions += 1;
+        #[cfg(test)]
         counts.record_peak();
         self.stage = PermitStage::Session;
         true
@@ -498,7 +502,9 @@ fn detect_transport(stream: TcpStream, shared: &ServerShared, deadline: Instant)
             Ok(0) => return None,
             Ok(n) if n >= 4 => {
                 return if &prefix == b"GET " {
-                    tungstenite::accept(stream).ok().map(WireStream::from_websocket)
+                    tungstenite::accept(SingleReadStream::new(stream))
+                        .ok()
+                        .map(WireStream::from_websocket)
                 } else {
                     Some(WireStream::from_tcp(stream))
                 };

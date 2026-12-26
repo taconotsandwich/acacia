@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::{InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId};
 
-use super::socket_io::WireStream;
+use super::socket_io::{SingleReadStream, WireStream};
 use super::wire::{
     InspectToken, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteEndpoint, RemoteWireError,
     WireMessage,
@@ -507,8 +507,8 @@ fn open_wire_stream(endpoint: &RemoteEndpoint, timeout: Duration) -> Result<Wire
             let stream = connect_any_socket_addr(&addrs, timeout)?;
             stream.set_read_timeout(Some(timeout))?;
             stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
-            let (socket, _) =
-                tungstenite::client(url.as_str(), stream).map_err(|err| RemoteWireError::Codec(err.to_string()))?;
+            let (socket, _) = tungstenite::client(url.as_str(), SingleReadStream::new(stream))
+                .map_err(|err| RemoteWireError::Codec(err.to_string()))?;
             Ok(WireStream::from_websocket(socket))
         }
     }
