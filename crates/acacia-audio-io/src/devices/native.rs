@@ -261,6 +261,27 @@ pub(super) fn refresh(cache: &Arc<DeviceCache>) -> Result<(), AudioError> {
     Ok(())
 }
 
+/// Run the native watcher thread body: refresh once, then park indefinitely
+/// when OS notifications are active or wait `fallback_interval` otherwise.
+pub(super) fn run_watcher_loop(
+    stopping: &AtomicBool,
+    fallback_interval: Duration,
+    mut is_covered: impl FnMut() -> bool,
+    mut refresh_once: impl FnMut(),
+) {
+    while !stopping.load(Ordering::Acquire) {
+        refresh_once();
+        if stopping.load(Ordering::Acquire) {
+            break;
+        }
+        if is_covered() {
+            std::thread::park();
+        } else {
+            std::thread::park_timeout(fallback_interval);
+        }
+    }
+}
+
 /// A thread that responds to native notifications and polls as a fallback.
 pub(super) struct Watcher {
     stop: Arc<AtomicBool>,
@@ -281,26 +302,46 @@ impl Watcher {
             .name("acacia-audio-devices".into())
             .spawn(move || {
                 #[cfg(target_os = "ios")]
-                let _notifications = super::ios::Notifications::new(std::thread::current())
+                let notifications = super::ios::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();
                 #[cfg(all(target_os = "android", not(test)))]
-                let _notifications = super::android::Notifications::new(std::thread::current())
+                let notifications = super::android::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();
                 #[cfg(target_os = "macos")]
-                let _notifications = super::macos::Notifications::new(std::thread::current())
+                let notifications = super::macos::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();
                 #[cfg(target_os = "windows")]
-                let _notifications = super::windows::Notifications::new(std::thread::current())
+                let notifications = super::windows::Notifications::new(std::thread::current())
                     .map_err(|error| eprintln!("{error}; using device polling"))
                     .ok();
-                while !stopping.load(Ordering::Acquire) {
+                #[cfg(target_os = "linux")]
+                let notifications = super::linux::Notifications::new(std::thread::current())
+                    .map_err(|error| eprintln!("{error}; using device polling"))
+                    .ok();
+                #[cfg(not(any(
+                    target_os = "ios",
+                    all(target_os = "android", not(test)),
+                    target_os = "macos",
+                    target_os = "windows",
+                    target_os = "linux",
+                )))]
+                let notifications: Option<()> = None;
+                #[cfg(target_os = "linux")]
+                let is_covered = || {
+                    notifications
+                        .as_ref()
+                        .is_some_and(super::linux::Notifications::poll_coverage)
+                };
+                #[cfg(not(target_os = "linux"))]
+                let is_covered = || notifications.is_some();
+                run_watcher_loop(&stopping, interval, is_covered, || {
                     // A host that fails to answer keeps the last good list.
                     let _ = refresh(&cache);
-                    std::thread::park_timeout(interval);
-                }
+                });
+                drop(notifications);
             })
             .map_err(|error| AudioError::Device(error.to_string()))?;
         Ok(Self {

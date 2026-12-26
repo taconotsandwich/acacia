@@ -1,9 +1,9 @@
 //! Audio device enumeration.
 //!
 //! [`AudioDevices`] holds a snapshot of the input and output devices the host
-//! reports. A native watcher enumerates on a separate thread, with platform
-//! notifications waking it immediately on Apple/Windows/Android and an explicit polling
-//! interval as fallback. The browser has
+//! reports. A native watcher enumerates on a separate thread, parked on OS
+//! device notifications on Apple, Windows, Android and Linux with a polling
+//! fallback only when notification setup fails. The browser has
 //! `devicechange` and needs no polling. Every change moves a generation, and
 //! the plugin turns that into one `AudioDeviceListChange` event per change.
 
@@ -57,6 +57,14 @@ pub mod macos;
 #[cfg(target_os = "macos")]
 #[cfg(not(feature = "test-support"))]
 mod macos;
+
+#[cfg(target_os = "linux")]
+#[cfg(feature = "test-support")]
+pub mod linux;
+
+#[cfg(target_os = "linux")]
+#[cfg(not(feature = "test-support"))]
+mod linux;
 
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 #[cfg(feature = "test-support")]

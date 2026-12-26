@@ -217,6 +217,95 @@ fn watching_needs_an_interval() {
     assert!(!devices.is_watching());
 }
 
+#[test]
+fn watcher_loop_parks_without_polling_when_notifications_are_active() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::time::Instant;
+
+    fn wait_for(message: &str, mut predicate: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if predicate() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(predicate(), "{message}");
+    }
+
+    let stopping = Arc::new(AtomicBool::new(false));
+    let refreshes = Arc::new(AtomicU64::new(0));
+    let thread_stop = Arc::clone(&stopping);
+    let thread_refreshes = Arc::clone(&refreshes);
+    let handle = std::thread::spawn(move || {
+        native::run_watcher_loop(
+            &thread_stop,
+            Duration::from_millis(5),
+            || true,
+            || {
+                thread_refreshes.fetch_add(1, Ordering::AcqRel);
+            },
+        );
+    });
+
+    wait_for("initial watcher refresh did not run", || {
+        refreshes.load(Ordering::Acquire) >= 1
+    });
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(
+        refreshes.load(Ordering::Acquire),
+        1,
+        "watcher with OS notifications active must park instead of polling on a timer"
+    );
+
+    handle.thread().unpark();
+    wait_for("unparking watcher did not trigger a refresh", || {
+        refreshes.load(Ordering::Acquire) == 2
+    });
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(refreshes.load(Ordering::Acquire), 2);
+
+    stopping.store(true, Ordering::Release);
+    handle.thread().unpark();
+    handle.join().unwrap();
+}
+
+#[test]
+fn watcher_loop_polls_on_fallback_interval_without_notifications() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::time::Instant;
+
+    let stopping = Arc::new(AtomicBool::new(false));
+    let refreshes = Arc::new(AtomicU64::new(0));
+    let thread_stop = Arc::clone(&stopping);
+    let thread_refreshes = Arc::clone(&refreshes);
+    let handle = std::thread::spawn(move || {
+        native::run_watcher_loop(
+            &thread_stop,
+            Duration::from_millis(5),
+            || false,
+            || {
+                thread_refreshes.fetch_add(1, Ordering::AcqRel);
+            },
+        );
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while refreshes.load(Ordering::Acquire) < 3 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(
+        refreshes.load(Ordering::Acquire) >= 3,
+        "watcher without OS notifications must keep fallback polling"
+    );
+
+    stopping.store(true, Ordering::Release);
+    handle.thread().unpark();
+    handle.join().unwrap();
+}
+
 /// Real host: the first poll lands before `watch` returns and matches
 /// `enumerate`, and dropping the watcher joins its thread.
 #[test]
