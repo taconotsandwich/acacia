@@ -24,11 +24,11 @@ presentation = [
 # In-process native (Rust) play: loading a project's plugin dylibs into the
 # editor's own play session and wiring the Rust scripts they carry. Off by
 # default, because it is the only thing that puts the script ABI - and with it
-# `acacia-script-host` - in the editor's dependency closure, and the editor no
-# longer runs project scripts in its own process: play mode belongs to the play
-# child, which links the plugin into its own image. The editor still lists a
-# project's Rust scripts, from the JSON manifests each plugin published, which
-# is read by acacia-editor-manifest and needs none of this.
+# `acacia-script-host` - in the editor's dependency closure, and the editor
+# runs project scripts out of process in the play child, which links the
+# plugin into its own image. The editor lists a project's Rust scripts from
+# the JSON manifests each plugin publishes, which `acacia-editor-manifest`
+# reads without this feature.
 native-play = ["dep:acacia-script-host", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
 test-support = []
 project-tests = ["test-support", "native-play", "presentation", "dep:acacia-test", "dep:acacia-test-host", "acacia-runtime/project-tests"]

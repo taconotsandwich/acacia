@@ -67,12 +67,7 @@ impl X11KeyLabels {
 
     /// Installs the server's current labels in `queue`.
     pub(super) fn install(&self, queue: &SharedInputQueue) {
-        if let Some(labels) = self.read() {
-            queue
-                .lock()
-                .expect("input queue lock poisoned")
-                .install_key_labels(labels);
-        }
+        install_key_labels(queue, self.read());
     }
 
     fn read(&self) -> Option<KeyLabels> {
@@ -102,3 +97,18 @@ impl X11KeyLabels {
         keymap.labels(state.layout())
     }
 }
+
+/// Installs `labels` in `queue` when present, leaving any installed labels
+/// unchanged on `None`.
+fn install_key_labels(queue: &SharedInputQueue, labels: Option<KeyLabels>) {
+    if let Some(labels) = labels {
+        queue
+            .lock()
+            .expect("input queue lock poisoned")
+            .install_key_labels(labels);
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../tests/event_loop/key_labels/linux/x11.rs"]
+mod tests;

@@ -69,9 +69,13 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   combined with `import-worker`), and `runtime_cargo_features`
   (`acacia-runtime`).
 
-Use `--format shell` to drive fast bare-metal checks on one profile:
+Use `--format shell` to drive fast bare-metal checks on one profile.
+On a machine without system `mold` (which `.cargo/config.toml` selects on
+Linux x86_64) or other pinned `local/` tools on `PATH`, load the local
+environment first (`. ./.config/just/local-env && acacia_local_env "$PWD"`):
 
 ```bash
+. ./.config/just/local-env && acacia_local_env "$PWD"
 eval "$(just packages plan --engine-profile <selector> --format shell)"
 
 # Linux runtime with windowing enabled (acacia-window in $enabled):
