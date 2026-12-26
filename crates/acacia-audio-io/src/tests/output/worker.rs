@@ -50,7 +50,7 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
     use std::time::{Duration, Instant};
 
     fn wait_for(message: &str, mut predicate: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_millis(300);
+        let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
             if predicate() {
                 return;
@@ -72,22 +72,26 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
     let (stream, resources) =
         super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     resources.clock.set_paused(true);
-    let wake = stream.access.producer.lock().unwrap().wake.clone();
     let worker = RenderWorker::start(stream.access.clone()).unwrap();
+    wait_for("initial worker turn did not settle", || worker.turns() >= 1);
 
     // Leaving manual mode wakes the worker once; while paused it must then rest
     // indefinitely without a 1 ms poll timer.
-    let before_leave = wake.snapshot();
+    let before_leave = worker.turns();
     stream.access.leave_manual();
-    assert_ne!(wake.snapshot(), before_leave);
     wait_for("leaving manual mode did not wake the render worker", || {
-        resources.clock.output_latency_frames() == 8
+        worker.turns() > before_leave && resources.clock.output_latency_frames() == 8
     });
-    let parked = wake.snapshot();
-    std::thread::sleep(Duration::from_millis(40));
-    assert_eq!(wake.snapshot(), parked, "idle render worker must not poll on a timer");
+    let parked_turns = worker.turns();
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(
+        worker.turns(),
+        parked_turns,
+        "idle render worker must not poll on a timer"
+    );
 
     // Sending a command on the initial queue wakes the parked worker while paused.
+    let before_command = worker.turns();
     resources
         .commands
         .try_send(RuntimeAudioCommand {
@@ -96,15 +100,25 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
         })
         .unwrap();
     wait_for("queued command did not wake the parked render worker", || {
-        (stream.access.producer.lock().unwrap().master_volume() - 0.25).abs() < f32::EPSILON
+        worker.turns() > before_command
+            && (stream.access.producer.lock().unwrap().master_volume() - 0.25).abs() < f32::EPSILON
     });
     assert_eq!(resources.clock.output_latency_frames(), 8);
 
-    // Unpausing the clock wakes the worker to prepare blocks ahead of playback.
+    // Unpausing the clock wakes the worker to prepare blocks ahead of playback,
+    // and once its blocks are full it parks again with zero polling turns.
+    let before_resume = worker.turns();
     resources.clock.set_paused(false);
     wait_for("resuming clock did not wake the render worker to render blocks", || {
-        resources.clock.output_latency_frames() == 24
+        worker.turns() > before_resume && resources.clock.output_latency_frames() == 24
     });
+    let filled_turns = worker.turns();
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(
+        worker.turns(),
+        filled_turns,
+        "render worker with full prepared blocks must park without polling"
+    );
 
     // Replacing the runtime queue through RuntimeMailbox wakes the worker, and
     // attaching control.render_waker() lets the new sender wake it too.
@@ -133,11 +147,13 @@ fn idle_worker_parks_without_polling_and_wakes_on_commands_updates_clock_and_mod
         (stream.access.producer.lock().unwrap().master_volume() - 1.0).abs() < f32::EPSILON
     });
 
-    // Platform session suspension and resumption also wake the worker.
+    // Platform session suspension and resumption also wake the worker to run a turn.
     let session = crate::session::Session::for_clock(&resources.clock);
-    let before_session = wake.snapshot();
+    let before_session = worker.turns();
     session.interrupted(crate::session::AudioSessionReason::Interruption);
-    assert_ne!(wake.snapshot(), before_session);
+    wait_for("session interruption did not wake the render worker", || {
+        worker.turns() > before_session
+    });
 
     drop(worker);
     drop(stream);

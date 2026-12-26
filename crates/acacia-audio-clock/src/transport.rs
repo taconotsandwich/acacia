@@ -24,14 +24,12 @@ impl Listener {
     }
 
     fn forget(&self) {
-        if self.told.load(Ordering::Acquire) {
-            self.told.store(false, Ordering::SeqCst);
-        }
+        self.told.swap(false, Ordering::AcqRel);
     }
 
     fn set_waker(&self, waker: Waker) {
         *self.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
-        self.told.store(false, Ordering::SeqCst);
+        self.told.swap(false, Ordering::AcqRel);
     }
 }
 

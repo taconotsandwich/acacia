@@ -35,7 +35,9 @@ fn run(output: &OutputAccess, control: &control::WorkerControl, wake: &RenderWak
         if control.stopped.load(std::sync::atomic::Ordering::Acquire) {
             break;
         }
-        match output.pump() {
+        let wait = output.pump();
+        control.turns.fetch_add(1, std::sync::atomic::Ordering::Release);
+        match wait {
             super::mode::PumpWait::Immediate => {}
             super::mode::PumpWait::Backoff => wake.wait(observed, RECLAIM_BACKOFF),
             super::mode::PumpWait::Indefinite => wake.wait_indefinitely(observed),
@@ -108,6 +110,11 @@ impl RenderWorker {
             .map_err(|_| super::OutputError::RendererPoisoned)?;
         consumer.prepare_callback(&mut producer, frames)?;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn turns(&self) -> u64 {
+        self.control.turns.load(std::sync::atomic::Ordering::Acquire)
     }
 
     pub(super) fn shutdown(&mut self) {

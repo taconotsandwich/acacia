@@ -51,8 +51,9 @@ Package: `acacia-audio`. Zone: runtime.
   `acacia-audio-device` implement it.
 - `RuntimeSender`: the game-side producer of a single-consumer ring
   (`RuntimeReceiver`); a contended or full ring returns the command as
-  backpressure, and `set_waker` wakes once per unread batch, as `Mailbox`
-  does for one unread value and `DspClockInternal` for pause or mode flips.
+  backpressure, `set_waker` wakes once per unread batch with an `AcqRel`
+  pre-pop reset so weak-memory targets never miss a queued push, and
+  `Mailbox` and `DspClockInternal` wake on unread values or clock flips.
 
 ## Flow
 
