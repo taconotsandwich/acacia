@@ -431,7 +431,11 @@ let session = video_state
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.clip().id() == second && session.readiness() == VideoReadiness::Ready)
+            .is_some_and(|session| {
+                session.clip().id() == second
+                    && session.readiness() == VideoReadiness::Ready
+                    && session.selection().is_some()
+            })
     });
 
     let state = world.resource::<VideoState>();
