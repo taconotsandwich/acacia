@@ -52,7 +52,7 @@ None.
   `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
   `acacia-physics2d`, `acacia-physics2d-rapier`, `acacia-physics3d`,
   `acacia-physics3d-rapier`, `acacia-render2d`, `acacia-terrain`,
-  `acacia-tilemap`, `acacia-water`.
+  `acacia-tilemap`, `acacia-tilemap3d`, `acacia-water`.
 - No dependents.
 
 ## Features
@@ -71,11 +71,11 @@ None.
 - `acacia-physics3d`: enables `acacia-physics3d` and
   `acacia-physics3d-rapier`, weakly forwarding `physics` to
   `acacia-animation-core` and `acacia-animation3d`, `physics-3d` to
-  `acacia-tilemap`, and `physics-3d` to `acacia-water`.
+  `acacia-tilemap3d`, and `physics-3d` to `acacia-water`.
 - `acacia-terrain2d`: enables `acacia-terrain` (`terrain2d`) and `acacia-curve`.
 - `acacia-tilemap`: enables `acacia-render2d` (`asset-data`) and
   `acacia-tilemap` (`tilemap2d`).
-- `acacia-tilemap3d`: enables `acacia-tilemap` (`tilemap3d`).
+- `acacia-tilemap3d`: enables `acacia-tilemap3d` (default features off).
 - `acacia-water`: enables `acacia-water` (`runtime`).
 
 ## Testing

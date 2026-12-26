@@ -39,5 +39,8 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 glam = { workspace = true, optional = true }
 
+[dev-dependencies]
+acacia-tilemap-core = { path = "../acacia-tilemap-core" }
+
 [lints]
 workspace = true

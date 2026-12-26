@@ -2,7 +2,7 @@
 //! tile's own cell.
 
 use super::*;
-use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 fn hex_tilemap(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
     tilemap_in(bounds, tiles, tileset)

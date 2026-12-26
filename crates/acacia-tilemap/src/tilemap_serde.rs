@@ -35,10 +35,10 @@ use acacia_loader::Handle;
 use acacia_node::{DescriptorField, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::{field_error, int_field, parse_asset_id_field};
 
-use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
 use crate::tile_data::TileData2D;
 use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::Tileset2D;
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";

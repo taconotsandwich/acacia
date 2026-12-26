@@ -3,9 +3,10 @@ use glam::Vec2;
 use glam::{IVec2, UVec2};
 
 use crate::TileCell2D;
-use crate::grid::{GridKind, GridLayout, iso_grid_to_local};
 #[cfg(feature = "navigation-2d")]
 use crate::tile_merge::greedy_merge_solids;
+use acacia_tilemap_core::engine::{GridKind, GridLayout};
+use acacia_tilemap_core::iso_grid_to_local;
 
 /// Whether a rectangular run of cells covers one convex polygon, so runs
 /// merge: the square and isometric grids, whose rows and columns are

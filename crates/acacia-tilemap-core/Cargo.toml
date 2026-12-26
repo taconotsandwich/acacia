@@ -1,0 +1,21 @@
+[package]
+name = "acacia-tilemap-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false, features = ["std"] }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std"] }
+acacia-core = { path = "../acacia-core", default-features = false, features = ["std"] }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+glam.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

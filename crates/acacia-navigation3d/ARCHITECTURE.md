@@ -114,7 +114,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
   `acacia-api-desc`, `acacia-binary`; `tokio` for tile streaming.
 - Dependents: `acacia-navigation3d-ffi`, `acacia-navigation3d-editor`,
   `acacia-rendering-editor`, `acacia-render3d` (`navigation-3d`),
-  `acacia-tilemap`, `acacia-runtime`, `acacia`, `acacia-build`,
+  `acacia-tilemap3d`, `acacia-runtime`, `acacia`, `acacia-build`,
   `acacia-editor-manifest`.
 
 ## Features
@@ -138,7 +138,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 - `benches/navigation_hot_paths.rs` times avoidance, pathfinding, bakes,
   carving, rebakes and tiled paths.
 - Steps: `breadth.acacia-navigation3d`; `tilemap.tilemap3d-navigation`
-  runs the 3D tilemap navigation tests in `acacia-tilemap`.
+  runs the 3D tilemap navigation tests in `acacia-tilemap3d`.
 
 ## Entry points
 

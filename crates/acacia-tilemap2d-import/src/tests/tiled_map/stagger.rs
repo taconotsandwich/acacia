@@ -1,4 +1,4 @@
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 use crate::tiled_map::*;
 

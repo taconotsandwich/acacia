@@ -15,7 +15,8 @@ acacia-tilemap3d = [
     "dep:acacia-mesh",
     "dep:acacia-post",
     "dep:acacia-render3d",
-    "acacia-tilemap/render-3d",
+    "dep:acacia-tilemap3d",
+    "acacia-tilemap3d/render-3d",
 ]
 
 [dependencies]
@@ -26,6 +27,7 @@ acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring
 acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"] }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 
 [lints]
 workspace = true

@@ -4,12 +4,10 @@
 //! - Asset types: [`Tileset2D`], [`TileDef2D`], [`TileCollision2D`],
 //!   [`TileAnimationFrame`] (+ stored siblings)
 //! - Baked `.acaciadata` loader: [`Tileset2DLoader`]
-//! - [`RectInt`] and its 3D twin [`BoundsInt`], integer cell boxes
+//! - [`RectInt`], integer cell boxes
 //! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
 //!   [`TileData2D`] binary asset + [`TileData2DLoader`]
 //! - Node-file descriptor for `Tilemap2D`
-//! - `tilemap3d` (feature `tilemap3d`): the sparse, chunked
-//!   `Tilemap3D` grid with 24 cell orientations
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
 //!   key, `TilemapInfo` uniform carrying the visible range)
@@ -52,12 +50,8 @@ pub mod collision;
 pub mod frame_prep;
 #[cfg(feature = "render")]
 pub mod gpu_frame;
-#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
-mod grid;
 #[cfg(feature = "tilemap2d")]
 pub mod hydration;
-#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
-mod hydration_shared;
 #[cfg(feature = "tilemap2d")]
 pub mod loader;
 #[cfg(feature = "navigation-2d")]
@@ -81,8 +75,6 @@ mod tile_geometry;
 mod tile_merge;
 #[cfg(feature = "tilemap2d")]
 pub mod tilemap;
-#[cfg(feature = "tilemap3d")]
-pub mod tilemap3d;
 #[cfg(feature = "tilemap2d")]
 pub mod tilemap_animation;
 #[cfg(feature = "tilemap2d")]
@@ -105,8 +97,6 @@ pub use frame_prep::{
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
-#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
-pub use grid::{TilemapStaggerAxis, TilemapStaggerIndex, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "tilemap2d")]
 pub use hydration::hydrate_tilemap_2d_tiles_system;
 #[cfg(feature = "tilemap2d")]

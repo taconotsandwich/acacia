@@ -9,7 +9,7 @@ use acacia_core::Asset;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::{NodeComponentRegistry, NodeError};
-use acacia_tilemap::tilemap3d::{
+use acacia_tilemap3d::{
     StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileNavigationSource3D, Tileset3D,
 };
 

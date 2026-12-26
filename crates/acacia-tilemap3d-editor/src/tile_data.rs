@@ -1,7 +1,7 @@
 use acacia_core::BoundsInt;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -71,7 +71,7 @@ fn execute(text: &str) -> Result<Value, String> {
     let mut data = match &request.operation {
         Operation::FromSource { source } => TileData3D::from_source(source).map_err(|error| error.to_string())?,
         _ => match request.bytes {
-            Some(bytes) => acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes(
+            Some(bytes) => acacia_tilemap3d::engine::tile_data_3d_from_bytes(
                 &BASE64.decode(bytes).map_err(|error| error.to_string())?,
             )
             .map_err(|error| error.to_string())?,
@@ -154,8 +154,7 @@ fn execute(text: &str) -> Result<Value, String> {
     match result {
         Some(result) => Ok(result),
         None => {
-            let bytes =
-                acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&data).map_err(|error| error.to_string())?;
+            let bytes = acacia_tilemap3d::engine::tile_data_3d_to_bytes(&data).map_err(|error| error.to_string())?;
             Ok(json!(BASE64.encode(bytes)))
         }
     }

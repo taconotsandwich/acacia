@@ -4,7 +4,7 @@
 //! `acacia_tilemap3d_set_tile`) and the cell bounds that grow with them,
 //! change the tilemap-wide settings, query collision and tile properties
 //! off the tilemap's loaded
-//! [`Tileset3D`](acacia_tilemap::tilemap3d::Tileset3D), and convert
+//! [`Tileset3D`](acacia_tilemap3d::Tileset3D), and convert
 //! between cell, local and world space through the same math the renderer
 //! and the chunk colliders use. Cells cross the boundary as three `i32`s,
 //! tile ids as `i32` with `-1` meaning "empty cell", and orientations as

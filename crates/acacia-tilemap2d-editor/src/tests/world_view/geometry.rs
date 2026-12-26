@@ -2,7 +2,8 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
-use acacia_tilemap::{TileCell2D, TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap::{TileCell2D, TilemapProjection};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::UVec2;
 
 use super::*;

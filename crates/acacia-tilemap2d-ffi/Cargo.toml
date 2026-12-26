@@ -17,6 +17,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-2d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-tilemap-core = { path = "../acacia-tilemap-core" }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap2d"] }
 glam.workspace = true
 

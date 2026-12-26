@@ -111,7 +111,7 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
     let mut seed = TileData3D::new();
     seed.set_tile(
         IVec3::ZERO,
-        acacia_tilemap::tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
+        acacia_tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
     )
     .unwrap();
     let seed_bytes = seed.to_source().unwrap().into_bytes();

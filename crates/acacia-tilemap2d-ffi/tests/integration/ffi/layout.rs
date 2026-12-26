@@ -1,6 +1,6 @@
 use super::*;
 use acacia_tilemap::engine::tilemap2d::tilemap_2d_revision;
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use acacia_tilemap2d_ffi::{
     acacia_tilemap2d_get_hex_side_length, acacia_tilemap2d_get_stagger_axis, acacia_tilemap2d_get_stagger_index,
     acacia_tilemap2d_local_to_tile, acacia_tilemap2d_neighbors, acacia_tilemap2d_set_hex_side_length,

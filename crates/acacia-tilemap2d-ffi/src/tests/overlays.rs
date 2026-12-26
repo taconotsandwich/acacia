@@ -53,7 +53,8 @@ fn tint_writes_keep_the_last_color_and_palette_per_entity_and_reset_with_scope()
 
 #[test]
 fn layout_writes_keep_the_last_settings_per_entity_and_reset_with_scope() {
-    use acacia_tilemap::{TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+    use acacia_tilemap::TilemapProjection;
+    use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
     let entity = Entity::new(49, 1);
     let other = Entity::new(50, 1);

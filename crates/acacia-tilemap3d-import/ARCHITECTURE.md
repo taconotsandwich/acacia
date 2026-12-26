@@ -11,7 +11,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 - Registers one typed-data importer, for the `acacia.tilemap.tiledata3d`
   type of `.acaciadata` sources.
 - Holds no cell format or validation: parsing and encoding are
-  `acacia-tilemap`'s `TileData3D::from_source` and `TileData3D::to_bytes`.
+  `acacia-tilemap3d`'s `TileData3D::from_source` and `engine::tile_data_3d_to_bytes`.
 
 ## Layout
 
@@ -38,7 +38,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-tilemap` (`tilemap3d-authoring`, default features off),
+- `acacia-tilemap3d` (`authoring`, default features off),
   `acacia-import-core`, `acacia-asset` (`authoring`).
 - Dependent: `acacia-import` (its `acacia-tilemap3d` feature).
 

@@ -77,7 +77,9 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-text = { path = "../acacia-text", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
+acacia-tilemap-core = { path = "../acacia-tilemap-core", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
@@ -199,6 +201,7 @@ acacia-window = [
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
+    "dep:acacia-tilemap-core",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
 ]
@@ -243,7 +246,7 @@ acacia-physics3d = [
     "acacia-particles3d?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
     "acacia-water?/physics-3d",
-    "acacia-tilemap?/physics-3d",
+    "acacia-tilemap3d?/physics-3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -277,7 +280,7 @@ acacia-navigation3d = [
     "dep:acacia-navigation3d",
     "dimension-3d",
     "acacia-render3d?/navigation-3d",
-    "acacia-tilemap?/navigation-3d",
+    "acacia-tilemap3d?/navigation-3d",
 ]
 acacia-http-server = [
     "acacia-core",
@@ -380,8 +383,9 @@ acacia-water = [
 ]
 acacia-tilemap3d = [
     "acacia-rendering3d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap?/render-3d",
+    "dep:acacia-tilemap-core",
+    "dep:acacia-tilemap3d",
+    "acacia-tilemap3d?/render-3d",
 ]
 acacia-navigation = [
     "acacia-core",

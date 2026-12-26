@@ -14,11 +14,11 @@ use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_c
 use acacia_rendering_editor::viewport::test_support::tilemap3d::batches;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::spawn_tilemap3d_node;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::tileset_artifact;
-use acacia_tilemap::tilemap3d::CellOrientation;
-use acacia_tilemap::tilemap3d::TileCell3D;
-use acacia_tilemap::tilemap3d::TileData3D;
-use acacia_tilemap::tilemap3d::Tilemap3D;
-use acacia_tilemap::tilemap3d::Tileset3D;
+use acacia_tilemap3d::CellOrientation;
+use acacia_tilemap3d::TileCell3D;
+use acacia_tilemap3d::TileData3D;
+use acacia_tilemap3d::Tilemap3D;
+use acacia_tilemap3d::Tileset3D;
 use glam::IVec3;
 use glam::Quat;
 use glam::Vec3;
@@ -61,7 +61,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     record_import_output(
         dir.path(),
         tile_data_id,
-        &acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&tile_data).unwrap(),
+        &acacia_tilemap3d::engine::tile_data_3d_to_bytes(&tile_data).unwrap(),
         TileData3D::TYPE_NAME,
     );
 

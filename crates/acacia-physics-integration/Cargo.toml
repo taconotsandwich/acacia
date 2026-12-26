@@ -45,7 +45,7 @@ acacia-physics3d = [
     "acacia-animation-core?/physics",
     "acacia-animation3d?/physics",
     "acacia-audio?/physics-3d",
-    "acacia-tilemap?/physics-3d",
+    "acacia-tilemap3d?/physics-3d",
     "acacia-water?/physics-3d",
 ]
 acacia-terrain2d = [
@@ -59,8 +59,7 @@ acacia-tilemap = [
     "acacia-tilemap/tilemap2d",
 ]
 acacia-tilemap3d = [
-    "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d",
+    "dep:acacia-tilemap3d",
 ]
 acacia-water = [
     "dep:acacia-water",
@@ -89,6 +88,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, featu
 acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", optional = true }
 
 [lints]

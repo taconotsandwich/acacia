@@ -76,7 +76,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Dependents: `acacia-render3d`, `acacia-material`,
   `acacia-model-import` (and the format importers in their tests),
   `acacia-animation3d`, `acacia-cloth`, `acacia-particles3d`,
-  `acacia-tilemap`, `acacia-world-hydrate`, `acacia-lightbake`,
+  `acacia-tilemap3d`, `acacia-world-hydrate`, `acacia-lightbake`,
   `acacia-rendering3d-ffi`, the editors, `acacia-runtime`, `acacia`.
 
 ## Features

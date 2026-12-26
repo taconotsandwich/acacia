@@ -12,7 +12,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_node::TransformData3D;
-use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation, TileData3D};
+use acacia_tilemap3d::{CellAxis, CellOrientation, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use glam::{IVec3, Mat4, Quat};
 use serde_json::{Value, json};

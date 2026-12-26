@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::model_meshes::{ModelMesh, ModelMeshReader};
 use acacia_render3d::{MeshFilter, MeshRenderer};
-use acacia_tilemap::tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
+use acacia_tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
 use glam::{Affine3A, Vec3};
 
 const CREATE: &str = "menu:Assets/Create Tileset 3D From Model";

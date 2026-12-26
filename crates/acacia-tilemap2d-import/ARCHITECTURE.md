@@ -75,7 +75,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Dependencies
 
 - `acacia-tilemap` (`tilemap2d`, `authoring`, default features off),
-  `acacia-import-core`, `acacia-import-support` (`sprite`, `texture`),
+  `acacia-tilemap-core`, `acacia-import-core`, `acacia-import-support` (`sprite`, `texture`),
   `acacia-asset`, `acacia-node`, `acacia-binary`, `acacia-api-desc`
   (`authoring`), `acacia-image`, `acacia-render2d` (`asset-data`),
   `acacia-core`; `quick-xml`, `serde_json`, `toml`, `base64`, `flate2`,

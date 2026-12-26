@@ -63,7 +63,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 - `acacia-tilemap` (`tilemap2d` only, default features off, as
   `tilemap_managed_server_features_are_data_only` in
-  `crates/acacia-engine-packages` asserts), `acacia-render2d` (for
+  `crates/acacia-engine-packages` asserts), `acacia-tilemap-core`,
+  `acacia-render2d` (for
   `PixelsPerUnit`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-loader`,
   `acacia-binary`, `glam`; `acacia-app` in tests only.

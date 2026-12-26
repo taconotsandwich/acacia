@@ -15,7 +15,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 - Adds the 3D tilemap plugins, tile asset status and ray picking to the
   World View.
 - Holds no tilemap logic or gestures: cells, raycasts and tilesets are
-  `acacia-tilemap`'s, and the paint tool, palette overlay and creation menu
+  `acacia-tilemap3d`'s, and the paint tool, palette overlay and creation menu
   are the managed editor's, in `dotnet/Acacia/Editor/Tilemap3D`.
 
 ## Layout
@@ -74,8 +74,8 @@ Package: `acacia-tilemap3d`. Zone: tooling.
   `serde`, `serde_json`, `thiserror` (`plugin`); `acacia-editor`,
   `acacia-asset`, `acacia-loader`, `base64` (`host`);
   `acacia-editor-host`, `acacia-ecs`, `acacia-mesh`, `acacia-node`
-  (`world-view`); `acacia-tilemap` (`tilemap3d`, plus
-  `tilemap3d-authoring` for `host` and `render-3d` for `world-view`);
+  (`world-view`); `acacia-tilemap3d` (default features off, plus
+  `authoring` for `host` and `render-3d` for `world-view`);
   `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`plugin`, `host`, `world-view`),
   `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).

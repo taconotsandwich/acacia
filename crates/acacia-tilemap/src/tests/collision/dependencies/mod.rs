@@ -102,7 +102,7 @@ fn changing_the_grid_makes_the_state_stale() {
     assert!(!hexagonal.dependencies_match(&map, &loaded, 100.0));
 
     let sided = TilemapColliderState::new(&map, loaded.clone(), 100.0);
-    map.set_stagger_axis(crate::TilemapStaggerAxis::X);
+    map.set_stagger_axis(acacia_tilemap_core::TilemapStaggerAxis::X);
     assert!(!sided.dependencies_match(&map, &loaded, 100.0));
     assert!(TilemapColliderState::new(&map, loaded.clone(), 100.0).dependencies_match(&map, &loaded, 100.0));
 }

@@ -60,7 +60,7 @@ use acacia_terrain::TerrainPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin2D;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
-use acacia_tilemap::tilemap3d::TilemapPlugin3D;
+use acacia_tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::UIPlugin;
 #[cfg(feature = "editor-package-acacia-water")]

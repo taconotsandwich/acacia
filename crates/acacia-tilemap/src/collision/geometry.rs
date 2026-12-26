@@ -1,9 +1,9 @@
 use acacia_physics2d::ColliderShape2D;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::grid::{GridKind, GridLayout};
 use crate::tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk};
 use crate::tileset::{TileCollision2D, Tileset2D};
+use acacia_tilemap_core::engine::{GridKind, GridLayout};
 
 use crate::tile_geometry::{merges_runs, run_points, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};

@@ -33,11 +33,12 @@ use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
-use crate::grid::{GridKind, GridLayout, TilemapStaggerAxis};
 use crate::sort::encode_tilemap_sort_key;
 use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
 use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso, visible_tile_range_staggered};
+use acacia_tilemap_core::TilemapStaggerAxis;
+use acacia_tilemap_core::engine::{GridKind, GridLayout};
 
 /// GPU uniform layout for one tilemap draw call.
 ///

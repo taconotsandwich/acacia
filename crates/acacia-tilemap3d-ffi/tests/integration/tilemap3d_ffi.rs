@@ -23,7 +23,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use acacia_tilemap::tilemap3d::{
+use acacia_tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, Tilemap3D, Tileset3D,
 };
 use acacia_tilemap3d_ffi::{
@@ -82,7 +82,7 @@ fn loaded_tileset_of(tiles: Vec<TileDef3D>) -> Handle<Tileset3D> {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        acacia_tilemap::engine::tilemap3d::new_tileset_3d(tiles).expect("distinct tile ids"),
+        acacia_tilemap3d::engine::new_tileset_3d(tiles).expect("distinct tile ids"),
     );
     handle
 }

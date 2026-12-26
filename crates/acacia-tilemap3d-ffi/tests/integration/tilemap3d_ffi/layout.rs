@@ -1,8 +1,8 @@
 //! The cell layout, stagger and hex side over FFI, and the neighbours and
 //! coordinates they drive.
 
-use acacia_tilemap::tilemap3d::TilemapCellLayout;
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap3d::TilemapCellLayout;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_get_cell_layout, acacia_tilemap3d_get_hex_side_length, acacia_tilemap3d_get_stagger_axis,
     acacia_tilemap3d_get_stagger_index, acacia_tilemap3d_local_to_tile, acacia_tilemap3d_neighbors,

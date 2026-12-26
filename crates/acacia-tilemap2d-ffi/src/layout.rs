@@ -9,7 +9,8 @@ use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Tilemap2D, TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap::{Tilemap2D, TilemapProjection};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 use crate::common::{read_tilemap, update_tilemap};
 use crate::overlays::{TilemapLayout, overlay_get_tilemap_layout, overlay_record_tilemap_layout};

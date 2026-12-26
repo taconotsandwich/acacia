@@ -15,9 +15,9 @@ use acacia_ecs::Component;
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 
-use crate::hydration_shared::{HydratableTilemap, hydrate_tilemaps};
 use crate::tile_data::TileData2D;
 use crate::tilemap::Tilemap2D;
+use acacia_tilemap_core::engine::{HydratableTilemap, hydrate_tilemaps};
 
 /// The tile-data asset last applied to a tilemap. Hydration skips the
 /// tilemap while it still references that asset, so later runtime edits

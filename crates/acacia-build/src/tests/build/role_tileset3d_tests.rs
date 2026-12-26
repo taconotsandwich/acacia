@@ -16,7 +16,7 @@ mod role_tileset3d {
     use acacia_core::{Asset, AssetState};
     use acacia_loader::{AssetServer, Handle, LocalProvider};
     use acacia_node::NodeAsset;
-    use acacia_tilemap::tilemap3d::{TilemapPlugin3D, Tileset3D};
+    use acacia_tilemap3d::{TilemapPlugin3D, Tileset3D};
 
     use super::*;
 

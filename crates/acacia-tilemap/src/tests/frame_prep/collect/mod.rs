@@ -111,8 +111,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
 
 #[test]
 fn every_layout_setting_redraws_the_cached_tilemap() {
-    use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
     use crate::tilemap::TilemapProjection;
+    use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");

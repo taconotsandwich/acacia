@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 

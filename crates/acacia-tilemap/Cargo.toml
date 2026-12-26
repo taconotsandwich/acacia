@@ -43,29 +43,9 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["tilemap2d", "dep:acacia-physics2d"]
 navigation-2d = ["tilemap2d", "dep:acacia-navigation", "dep:acacia-navigation2d"]
-# The sparse, chunked 3D tile grid (`tilemap3d` module). A tileset loads the
-# meshes of its tiles, which drawing, colliders and navigation all read.
-tilemap3d = ["dimension-3d", "dep:acacia-mesh"]
-dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
-# The Tilemap3D authoring surface (the tileset and cell-data serializers
-# and the node serializer) without the 2D tilemap's render2d authoring.
-tilemap3d-authoring = [
-    "dep:toml",
-    "tilemap3d",
-    "acacia-api-desc/authoring",
-    "acacia-binary/authoring",
-    "acacia-node/authoring",
-]
-# Tilemap3D chunks drawn as render3d static instance batches.
-render-3d = ["tilemap3d", "dep:acacia-render3d", "dep:bytemuck"]
-# Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
-# meshes give box bounds and mesh triangles.
-physics-3d = ["tilemap3d", "dep:acacia-physics3d"]
-# Tilemap3D chunks as `NavMeshSource3D` triangle surfaces, from the tile
-# collision shapes or render meshes.
-navigation-3d = ["tilemap3d", "dep:acacia-navigation", "dep:acacia-navigation3d"]
 
 [dependencies]
+acacia-tilemap-core = { path = "../acacia-tilemap-core" }
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
@@ -76,16 +56,12 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-mesh = { path = "../acacia-mesh", default-features = false, features = ["asset-data"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
-acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
-acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
-acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true

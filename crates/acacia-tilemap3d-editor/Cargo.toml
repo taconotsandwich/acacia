@@ -18,7 +18,7 @@ plugin = [
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
-    "dep:acacia-tilemap",
+    "dep:acacia-tilemap3d",
     "dep:serde",
     "dep:serde_json",
     "dep:thiserror",
@@ -32,8 +32,8 @@ host = [
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-loader",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d-authoring",
+    "dep:acacia-tilemap3d",
+    "acacia-tilemap3d/authoring",
     "dep:base64",
     "dep:glam",
     "dep:serde",
@@ -49,8 +49,8 @@ world-view = [
     "dep:acacia-loader",
     "dep:acacia-mesh",
     "dep:acacia-node",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/render-3d",
+    "dep:acacia-tilemap3d",
+    "acacia-tilemap3d/render-3d",
     "dep:glam",
 ]
 
@@ -66,7 +66,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d", "node-references"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 base64 = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -90,7 +90,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
 acacia-render3d = { path = "../acacia-render3d" }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d-authoring"] }
+acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, features = ["authoring"] }
 base64.workspace = true
 glam.workspace = true
 serde_json.workspace = true
