@@ -168,12 +168,16 @@ fn group_holds_only_non_leader_zombies(group: Pid) -> bool {
 }
 
 #[cfg(not(target_os = "linux"))]
+fn read_ps_process_table() -> io::Result<std::process::Output> {
+    let mut command = Command::new("/bin/ps");
+    command.args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="]);
+    command.stdin(Stdio::null());
+    command.output()
+}
+
+#[cfg(not(target_os = "linux"))]
 fn group_holds_only_non_leader_zombies(group: Pid) -> bool {
-    let output = match Command::new("/bin/ps")
-        .args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="])
-        .stdin(Stdio::null())
-        .output()
-    {
+    let output = match read_ps_process_table() {
         Ok(output) if output.status.success() => output,
         _ => return false,
     };
@@ -274,11 +278,7 @@ fn describe_process_group(group: Pid) -> String {
 
 #[cfg(not(target_os = "linux"))]
 fn describe_process_group(group: Pid) -> String {
-    let output = match Command::new("/bin/ps")
-        .args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="])
-        .stdin(Stdio::null())
-        .output()
-    {
+    let output = match read_ps_process_table() {
         Ok(output) => output,
         Err(error) => return format!("run /bin/ps: {error}"),
     };

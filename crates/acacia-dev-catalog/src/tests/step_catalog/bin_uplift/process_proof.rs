@@ -4,6 +4,20 @@ use super::super::names::process_syntax::Uses;
 use super::super::source::Kind;
 use super::{Id, Program};
 
+const ALLOWED_PS_COLUMNS: [&str; 5] = ["pid=", "ppid=", "pgid=", "state=", "command="];
+
+/// Only an exact read-only `/bin/ps` process-table query with listed column
+/// selectors inspects processes without running commands or touching paths.
+fn read_only_ps(words: &[String]) -> bool {
+    let [all, format, columns] = words else {
+        return false;
+    };
+    all == "-Aww"
+        && format == "-o"
+        && !columns.is_empty()
+        && columns.split(',').all(|column| ALLOWED_PS_COLUMNS.contains(&column))
+}
+
 impl Program {
     /// Source inspection is not a witness that nearby model data is executed.
     /// Unknown actions or command escapes retain the existing overapproximation.
@@ -16,14 +30,22 @@ impl Program {
         let spawns = all.iter().flat_map(|names| &names.spawns).collect::<Vec<_>>();
         !spawns.is_empty()
             && spawns.len() == function.inspections.len()
-            && spawns.iter().all(|program| program.as_str() == "just")
+            && spawns
+                .iter()
+                .all(|program| matches!(program.as_str(), "just" | "/bin/ps"))
             && function.inspections.iter().all(|inspection| {
                 self.standard_api(id, &inspection.owner, &["std", "process", "Command"])
-                    && inspection
-                        .path_owners
-                        .iter()
-                        .all(|owner| self.standard_api(id, owner, &["std", "path", "Path"]))
-                    && super::super::just::read_only_dump(&inspection.words)
+                    && match inspection.program.as_str() {
+                        "just" => {
+                            inspection
+                                .path_owners
+                                .iter()
+                                .all(|owner| self.standard_api(id, owner, &["std", "path", "Path"]))
+                                && super::super::just::read_only_dump(&inspection.words)
+                        }
+                        "/bin/ps" => inspection.path_owners.is_empty() && read_only_ps(&inspection.words),
+                        _ => false,
+                    }
                     && self.command_preserved(id, &inspection.uses, test, &mut BTreeSet::new())
             })
     }

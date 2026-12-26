@@ -296,4 +296,175 @@ fn actual_catalog_inspector_preserves_commands_across_its_real_module_tree() {
     for test in [None, Some(0)] {
         assert!(program.only_inspects(inspectors[0], test), "{test:?}");
     }
+
+    let ps_readers = program
+        .ids()
+        .filter(|id| {
+            let item = program.item(*id);
+            item.module == ["unix"] && item.name == "read_ps_process_table"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(ps_readers.len(), 1);
+    for test in [None, Some(0)] {
+        assert!(program.only_inspects(ps_readers[0], test), "{test:?}");
+    }
+}
+
+const PS_INSPECTOR: &str = r#"
+use std::process::{Command, Stdio};
+pub fn inspect() {
+    let mut command = Command::new("/bin/ps");
+    command.args(["-Aww", "-o", "pid=,ppid=,pgid=,state=,command="]);
+    command.stdin(Stdio::null());
+    let _result = command.output();
+}
+"#;
+
+fn ps_model_fixture(library: &str) -> Fixture {
+    fixture(
+        library,
+        "fn main() {}",
+        &[(
+            "model",
+            r#"
+#[test]
+fn model_data() {
+    let expected = "target/debug/tool";
+    fixture::inspect();
+    assert!(expected.ends_with("tool"));
+}
+"#,
+        )],
+        None,
+    )
+}
+
+#[test]
+fn readonly_ps_inspection_does_not_execute_nearby_model_data() {
+    for library in [
+        PS_INSPECTOR.to_owned(),
+        PS_INSPECTOR.replace(
+            "command.stdin(Stdio::null());\n    let _result = command.output();",
+            "let _result = command.stdin(Stdio::null()).output();",
+        ),
+        PS_INSPECTOR.replace(
+            "command.args([\"-Aww\", \"-o\", \"pid=,ppid=,pgid=,state=,command=\"]);",
+            "command.arg(\"-Aww\").arg(\"-o\").arg(\"pid=,state=\");",
+        ),
+    ] {
+        let fixture = ps_model_fixture(&library);
+        let steps = inspection_steps();
+        let actual = fixture.findings(&steps, true);
+        assert!(actual.is_empty(), "{library}\n{actual:?}");
+        let direct = step("direct", LINUX, &["target/debug/tool"]);
+        assert_eq!(
+            fixture.findings(&[direct, steps[1].clone()], true),
+            ["direct and writer: target/debug/tool"]
+        );
+    }
+}
+
+#[test]
+fn ps_inspection_with_variable_program_keeps_real_target_conflicts() {
+    let library = PS_INSPECTOR.replace(
+        "let mut command = Command::new(\"/bin/ps\");",
+        "let program = \"/bin/ps\";\n    let mut command = Command::new(program);",
+    );
+    let fixture = ps_model_fixture(&library);
+    assert_eq!(
+        fixture.findings(&inspection_steps(), true),
+        ["read and writer: target/debug/tool"]
+    );
+}
+
+#[test]
+fn ps_inspection_with_variable_argument_keeps_real_target_conflicts() {
+    for library in [
+        PS_INSPECTOR.replace(
+            "command.args([\"-Aww\", \"-o\", \"pid=,ppid=,pgid=,state=,command=\"]);",
+            "let cols = \"pid=\";\n    command.args([\"-Aww\", \"-o\", cols]);",
+        ),
+        PS_INSPECTOR.replace(
+            "command.args([\"-Aww\", \"-o\", \"pid=,ppid=,pgid=,state=,command=\"]);",
+            "let cols = \"pid=\";\n    command.arg(\"-Aww\").arg(\"-o\").arg(cols);",
+        ),
+    ] {
+        let fixture = ps_model_fixture(&library);
+        assert_eq!(
+            fixture.findings(&inspection_steps(), true),
+            ["read and writer: target/debug/tool"],
+            "{library}"
+        );
+    }
+}
+
+#[test]
+fn ps_inspection_with_other_ps_program_keeps_real_target_conflicts() {
+    for program in ["ps", "/usr/bin/ps", "/usr/local/bin/ps"] {
+        let library = PS_INSPECTOR.replace("\"/bin/ps\"", &format!("\"{program}\""));
+        let fixture = ps_model_fixture(&library);
+        assert_eq!(
+            fixture.findings(&inspection_steps(), true),
+            ["read and writer: target/debug/tool"],
+            "{program}"
+        );
+    }
+}
+
+#[test]
+fn ps_inspection_via_shell_keeps_real_target_conflicts() {
+    for shell in ["sh", "/bin/sh"] {
+        let library = format!(
+            r#"
+use std::process::{{Command, Stdio}};
+pub fn inspect() {{
+    let mut command = Command::new("{shell}");
+    command.args(["-c", "/bin/ps -Aww -o pid=,ppid=,pgid=,state=,command="]);
+    command.stdin(Stdio::null());
+    let _result = command.output();
+}}
+"#
+        );
+        let fixture = ps_model_fixture(&library);
+        assert_eq!(
+            fixture.findings(&inspection_steps(), true),
+            ["read and writer: target/debug/tool"],
+            "{shell}"
+        );
+    }
+}
+
+#[test]
+fn ps_inspection_with_mutated_or_unknown_args_or_leaked_command_keeps_conflicts() {
+    let variants = [
+        PS_INSPECTOR.replace("pid=,ppid=,pgid=,state=,command=", "pid=,unknown="),
+        PS_INSPECTOR.replace("pid=,ppid=,pgid=,state=,command=", ""),
+        PS_INSPECTOR.replace("pid=,ppid=,pgid=,state=,command=", "pid=,"),
+        PS_INSPECTOR.replace(
+            "\"-Aww\", \"-o\", \"pid=,ppid=,pgid=,state=,command=\"",
+            "\"-Aww\", \"-o\", \"pid=\", \"extra\"",
+        ),
+        PS_INSPECTOR.replace("\"-Aww\", \"-o\", \"pid=,ppid=,pgid=,state=,command=\"", "\"-ef\""),
+        PS_INSPECTOR.replace(
+            "command.stdin(Stdio::null());",
+            "command.stdin(Stdio::null());\n    command.arg(\"-ef\");",
+        ),
+        PS_INSPECTOR.replace(
+            "command.stdin(Stdio::null());",
+            "let alias = command.stdin(Stdio::null());\n    alias.arg(\"-ef\");",
+        ),
+        PS_INSPECTOR.replace(
+            "command.stdin(Stdio::null());",
+            "command = Command::new(\"target/debug/tool\");",
+        ),
+        PS_INSPECTOR.replace("command.stdin(Stdio::null());", "unknown!(command);"),
+    ];
+    for library in variants {
+        let fixture = ps_model_fixture(&library);
+        assert_eq!(
+            fixture.findings(&inspection_steps(), true),
+            ["read and writer: target/debug/tool"],
+            "{library}"
+        );
+    }
 }
