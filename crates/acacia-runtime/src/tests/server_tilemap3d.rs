@@ -166,27 +166,35 @@ mod physics3d {
 
 #[cfg(feature = "acacia-navigation3d")]
 mod navigation3d {
-    use std::sync::Arc;
-
-    use acacia_navigation3d::NavMeshQuery3D;
-    use acacia_navigation3d::bake::{NavMeshBakeSettings3D, NavMeshBuilder3D};
-    use acacia_tilemap::tilemap3d::add_tilemap_3d_navigation_surfaces;
+    use acacia_navigation3d::bake::NavMeshBakeSettings3D;
+    use acacia_navigation3d::{NavMeshAgent3D, NavigationWorld3D};
 
     use super::*;
 
     #[test]
     fn a_server_bakes_a_navmesh_from_the_meshes_of_a_packed_tileset() {
         let mut app = server_with_a_floor("acacia-navigation3d", "");
-        let mut surfaces = NavMeshBuilder3D::new();
-        add_tilemap_3d_navigation_surfaces(&mut surfaces, &app.world);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while app
+            .world
+            .resource::<NavigationWorld3D>()
+            .loaded_agent_types()
+            .is_empty()
+        {
+            assert!(Instant::now() < deadline, "dedicated server 3D auto-bake timed out");
+            std::thread::sleep(Duration::from_millis(5));
+            app.run_once();
+        }
         let settings = NavMeshBakeSettings3D::default();
-        let nav_mesh = acacia_navigation3d::engine::builder_bake(&surfaces, &Default::default(), &settings).unwrap();
-        let query = NavMeshQuery3D::new(Arc::new(nav_mesh));
         let side = FLOOR as f32;
+        let nav_world = app.world.resource::<NavigationWorld3D>();
+        let default_agent = NavMeshAgent3D::default().agent_type_id();
+        let query = acacia_navigation3d::engine::query(&nav_world, default_agent).expect("navmesh is loaded");
         let ground = |x: f32| query.find_nearest_poly(Vec3::new(x, 1.0, side / 2.0), Vec3::new(0.1, 0.5, 0.1));
         let (_, at) = ground(side / 2.0).expect("the floor is walkable");
         assert!((at.y - 1.0).abs() <= settings.cell_height, "{at}");
         assert!(ground(side + 1.0).is_none(), "the navmesh ends with the floor");
+        drop(nav_world);
         app.shutdown().unwrap();
     }
 }

@@ -1,7 +1,7 @@
 //! `TilemapPlugin3D`: the data half of Tilemap3D, with the component, its
 //! node descriptor, the tileset, tile-mesh and tile-data loaders and the
-//! hydration. With the `physics-3d` feature it also generates the chunk
-//! colliders.
+//! hydration. With `physics-3d` it generates chunk colliders; with
+//! `navigation-3d` it maintains `NavMeshSource3D` on active tilemaps.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
@@ -19,6 +19,11 @@ use super::collision::{
     ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap_3d_colliders_system,
 };
 use super::hydration::{Tilemap3DHydrationState, hydrate_tilemap_3d_cells_system};
+#[cfg(feature = "navigation-3d")]
+use super::navigation::{
+    GENERATE_TILEMAP3D_NAVIGATION_SET, register_components as register_navigation_components,
+    tilemap_3d_navigation_sources_system,
+};
 use super::serde::register_tilemap_3d_descriptor;
 use super::tile_data::TileData3DLoader;
 use super::tilemap::Tilemap3D;
@@ -73,6 +78,21 @@ impl Plugin for TilemapPlugin3D {
                 Phase::PreRender,
                 HYDRATE_TILEMAP3D_SET,
                 GENERATE_TILEMAP3D_COLLIDERS_SET,
+            );
+        }
+
+        #[cfg(feature = "navigation-3d")]
+        {
+            register_navigation_components(&mut app.world);
+            app.add_exclusive_system_to_set(
+                Phase::PreRender,
+                GENERATE_TILEMAP3D_NAVIGATION_SET,
+                tilemap_3d_navigation_sources_system,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                HYDRATE_TILEMAP3D_SET,
+                GENERATE_TILEMAP3D_NAVIGATION_SET,
             );
         }
     }

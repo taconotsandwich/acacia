@@ -74,7 +74,11 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     );
     tick(&mut app);
     assert_eq!(
-        app.world.get_component::<NavMeshSource2D>(entity).unwrap().outlines.len(),
+        app.world
+            .get_component::<NavMeshSource2D>(entity)
+            .unwrap()
+            .outlines
+            .len(),
         1
     );
     tick(&mut app);

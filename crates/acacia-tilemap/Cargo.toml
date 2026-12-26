@@ -61,9 +61,9 @@ render-3d = ["tilemap3d", "dep:acacia-render3d", "dep:bytemuck"]
 # Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
 # meshes give box bounds and mesh triangles.
 physics-3d = ["tilemap3d", "dep:acacia-physics3d"]
-# Tilemap3D chunks as navmesh bake surfaces, from the tile collision
-# shapes or render meshes. A chunk left out of a bake is logged.
-navigation-3d = ["tilemap3d", "dep:acacia-navigation", "dep:acacia-navigation3d", "dep:tracing"]
+# Tilemap3D chunks as `NavMeshSource3D` triangle surfaces, from the tile
+# collision shapes or render meshes.
+navigation-3d = ["tilemap3d", "dep:acacia-navigation", "dep:acacia-navigation3d"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }

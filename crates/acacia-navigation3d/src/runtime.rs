@@ -14,10 +14,11 @@ use crate::obstacle::{
 };
 use crate::resources::{Avoidance3D, NavigationWorld3D};
 use crate::settings::NavigationSettings3D;
-use crate::systems::{nav_debug_draw_nav_mesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
+use crate::systems::{auto_bake_system_3d, nav_debug_draw_nav_mesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
 
 struct NavigationWorldInstalled;
 
+const NAV_AUTO_BAKE_SET: &str = "NavAutoBake3D";
 const NAV_OBSTACLE_RESET_SET: &str = "NavObstacleReset";
 const NAV_OBSTACLE_APPLY_SET: &str = "NavObstacleApply";
 
@@ -39,6 +40,8 @@ pub(crate) fn install_navigation_world(app: &mut App) {
     // the settings wrote in the same tick.
     app.schedule
         .add_system_to_set(Phase::EarlyUpdate, NAV_CONFIG_INIT_SET, sync_area_costs_system_3d);
+    app.schedule
+        .add_exclusive_system_to_set(Phase::FixedUpdate, NAV_AUTO_BAKE_SET, auto_bake_system_3d);
     app.schedule.add_system_to_set(
         Phase::FixedUpdate,
         NAV_OBSTACLE_RESET_SET,
@@ -51,6 +54,8 @@ pub(crate) fn install_navigation_world(app: &mut App) {
     );
     app.schedule
         .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_step_system_3d);
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, NAV_AUTO_BAKE_SET, NAV_OBSTACLE_RESET_SET);
     app.schedule
         .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_RESET_SET, NAV_OBSTACLE_CARVE_SET);
     app.schedule

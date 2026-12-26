@@ -1,97 +1,263 @@
-//! Tilemap3D navigation: the triangles of every chunk as navmesh bake
-//! surfaces, one per chunk and navigation area, in world space.
+//! Tilemap3D navigation: maintains a [`NavMeshSource3D`] component on each
+//! active [`Tilemap3D`], holding one triangle surface per chunk and navigation
+//! area in tilemap-local space.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-use acacia_core::Entity;
-use acacia_ecs::transform3d::WorldTransform3D;
+use acacia_core::{AssetState, Entity};
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, With};
+use acacia_ecs::{Active, Component, IncludeInactive, With};
 use acacia_loader::AssetServer;
-use acacia_navigation::area::NavAreaId;
-use acacia_navigation3d::bake::{BakeSurface, NavMeshBuilder3D};
-use glam::Affine3A;
+use acacia_navigation3d::{NavMeshSource3D, SourceSurface3D};
+use glam::{IVec3, Vec3};
 
 use super::collision::merge::{ChunkMesh, build_chunk};
 use super::tilemap::Tilemap3D;
-use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource3D, loaded_tileset};
+use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource3D, Tileset3D, loaded_tileset};
+use crate::grid::GridLayout;
+
+/// The `PreRender` set that updates [`NavMeshSource3D`] on active 3D tilemaps,
+/// after hydration.
+pub const GENERATE_TILEMAP3D_NAVIGATION_SET: &str = "GenerateTilemap3DNavigation";
 
 /// What a tile with `navigation = "mesh"` bakes: its render meshes, the way
 /// collision takes them for `TileCollision3D::Mesh(None)`.
 static RENDER_MESHES: TileCollision3D = TileCollision3D::Mesh(None);
 
-/// Add the navigation surfaces of every active [`Tilemap3D`] in `world` to
-/// `builder`: one [`BakeSurface`] per chunk and navigation area, in world
-/// space.
-///
-/// A tile's `navigation` picks what it bakes: its collision shape (full boxes
-/// side by side drop the faces they share), its render meshes, or nothing.
-/// Its `navigation_area` becomes the surface's area override. A tilemap whose
-/// tileset is still loading, or a chunk with a tile mesh still loading, is
-/// left out with a warning; a mesh that failed to load adds nothing.
-pub fn add_tilemap_3d_navigation_surfaces(builder: &mut NavMeshBuilder3D, world: &World) {
-    let mut tilemaps = Vec::new();
-    world.query_each::<Entity, Active, With<Tilemap3D>>(|entity| tilemaps.push(entity));
-    let server = world.get_resource::<AssetServer>();
-    for entity in tilemaps {
-        let Some(tilemap) = world.get_component::<Tilemap3D>(entity) else {
-            continue;
-        };
-        let transform = world
-            .get_component::<WorldTransform3D>(entity)
-            .map(|transform| *transform)
-            .unwrap_or_default();
-        add_tilemap(builder, server.as_deref(), entity, &tilemap, transform);
+type ChunkKeyTuple = (i32, i32, i32);
+
+#[derive(Clone, Debug)]
+struct NavigationPlacement3D {
+    tileset: Arc<Tileset3D>,
+    cell_size: Vec3,
+    tile_anchor: Vec3,
+    hexagons: Option<GridLayout>,
+}
+
+impl NavigationPlacement3D {
+    fn same_as(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.tileset, &other.tileset)
+            && self.cell_size == other.cell_size
+            && self.tile_anchor == other.tile_anchor
+            && self.hexagons == other.hexagons
     }
 }
 
-fn add_tilemap(
-    builder: &mut NavMeshBuilder3D,
-    server: Option<&AssetServer>,
+#[derive(Clone, Debug)]
+struct BuiltNavChunk {
+    revision: u64,
+    surfaces: Vec<SourceSurface3D>,
+}
+
+/// Cached per-chunk navigation triangles of a [`Tilemap3D`]. A clone leaves it
+/// off so the copy builds its own [`NavMeshSource3D`].
+#[derive(Clone, Debug, Default, Component)]
+#[component(clone = skip)]
+pub(crate) struct Tilemap3DNavigationSourceState {
+    placement: Option<NavigationPlacement3D>,
+    chunks: BTreeMap<ChunkKeyTuple, BuiltNavChunk>,
+}
+
+pub(crate) fn register_components(world: &mut World) {
+    world.register_component::<NavMeshSource3D>("NavMeshSource3D");
+    world.register_component::<Tilemap3DNavigationSourceState>("Tilemap3DNavigationSourceState");
+}
+
+pub fn tilemap_3d_navigation_sources_system(world: &mut World) {
+    let mut entities = Vec::new();
+    world.query_each::<Entity, IncludeInactive, With<Tilemap3D>>(|(_, entity)| entities.push(entity));
+    world.query_each::<Entity, IncludeInactive, With<Tilemap3DNavigationSourceState>>(|(_, entity)| {
+        entities.push(entity);
+    });
+    entities.sort_unstable();
+    entities.dedup();
+    for entity in entities {
+        update_source(world, entity);
+    }
+}
+
+struct Plan {
+    placement: NavigationPlacement3D,
+    rebuild_all: bool,
+    all_built: bool,
+    rebuilt: Vec<(ChunkKeyTuple, u64, Vec<SourceSurface3D>)>,
+    removed: Vec<ChunkKeyTuple>,
+}
+
+fn update_source(world: &mut World, entity: Entity) {
+    enum Outcome {
+        Clear,
+        Wait,
+        NoChange,
+        Apply(Plan),
+    }
+
+    let outcome = {
+        let Some(query) = world.query_one::<&Tilemap3D, Active, ()>(entity) else {
+            clear_source(world, entity);
+            return;
+        };
+        let tilemap = query.get();
+        let handle = tilemap.tileset();
+        if handle.id() == acacia_core::AssetId::NIL
+            || matches!(handle.state(), AssetState::Failed | AssetState::Missing)
+        {
+            Outcome::Clear
+        } else {
+            let server = world.get_resource::<AssetServer>();
+            match loaded_tileset(server.as_deref(), handle) {
+                None => Outcome::Wait,
+                Some(tileset) => plan_update(world, entity, tilemap, tileset, server.as_deref())
+                    .map_or(Outcome::NoChange, Outcome::Apply),
+            }
+        }
+    };
+
+    match outcome {
+        Outcome::Clear => clear_source(world, entity),
+        Outcome::Wait | Outcome::NoChange => {}
+        Outcome::Apply(plan) => apply_plan(world, entity, plan),
+    }
+}
+
+fn plan_update(
+    world: &World,
     entity: Entity,
     tilemap: &Tilemap3D,
-    transform: WorldTransform3D,
-) {
+    tileset: Arc<Tileset3D>,
+    server: Option<&AssetServer>,
+) -> Option<Plan> {
+    let placement = NavigationPlacement3D {
+        tileset,
+        cell_size: tilemap.cell_size(),
+        tile_anchor: tilemap.tile_anchor(),
+        hexagons: tilemap.hexagons(),
+    };
+    let state = world.get_component::<Tilemap3DNavigationSourceState>(entity);
+    let has_source = world.get_component::<NavMeshSource3D>(entity).is_some();
+    let rebuild_all = !state
+        .as_deref()
+        .and_then(|state| state.placement.as_ref())
+        .is_some_and(|built| built.same_as(&placement));
+
     let cells = tilemap.cells();
     let keys = cells.chunk_keys();
-    if keys.is_empty() {
-        return;
-    }
-    let Some(tileset) = loaded_tileset(server, tilemap.tileset()) else {
-        tracing::warn!("Tilemap3D {entity:?} has no loaded tileset; not baked");
-        return;
-    };
-    // The chunk build bakes the scale into tilemap-local vertices; rotation
-    // and position then place them in the world.
-    let placement = Affine3A::from_rotation_translation(transform.rotation(), transform.position());
+    let current_tuples: BTreeSet<ChunkKeyTuple> = keys.iter().map(|key| key_tuple(*key)).collect();
+    let removed: Vec<ChunkKeyTuple> = state
+        .as_deref()
+        .map(|state| {
+            state
+                .chunks
+                .keys()
+                .filter(|key| !current_tuples.contains(key))
+                .copied()
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut all_built = true;
+    let mut rebuilt = Vec::new();
     for key in keys {
+        let tuple = key_tuple(key);
         let chunk = cells.chunk_by_key(key).expect("listed chunk keys exist");
+        let built_rev = state
+            .as_deref()
+            .and_then(|state| state.chunks.get(&tuple).map(|built| built.revision));
+        if !rebuild_all && built_rev == Some(chunk.revision()) {
+            continue;
+        }
         let areas: BTreeSet<Option<u8>> = chunk
             .cells()
             .iter()
-            .filter_map(|(_, value)| value.tile_id().and_then(|id| tileset.tile_by_id(id)))
+            .filter_map(|(_, value)| value.tile_id().and_then(|id| placement.tileset.tile_by_id(id)))
             .filter(|tile| tile.navigation != TileNavigationSource3D::None)
             .map(|tile| tile.navigation_area)
             .collect();
         let built: Result<Vec<_>, _> = areas
             .into_iter()
             .map(|area| {
-                build_chunk(tilemap, &tileset, server, transform.scale(), key, chunk, |tile| {
+                build_chunk(tilemap, &placement.tileset, server, Vec3::ONE, key, chunk, |tile| {
                     navigation_shape(tile, area)
                 })
                 .map(|mesh| (area, mesh))
             })
             .collect();
-        let Ok(built) = built else {
-            tracing::warn!("Tilemap3D {entity:?}: chunk {key} waits on a tile mesh; not baked");
-            continue;
-        };
-        for (area, mesh) in built {
-            if !mesh.is_empty() {
-                builder.add_surface(surface(mesh, placement, area));
+        match built {
+            Ok(built) => {
+                let surfaces = built
+                    .into_iter()
+                    .filter(|(_, mesh)| !mesh.is_empty())
+                    .map(|(area, mesh)| source_surface(mesh, area))
+                    .collect();
+                rebuilt.push((tuple, chunk.revision(), surfaces));
+            }
+            Err(_) => {
+                // Wait quietly for pending tile meshes without logging every tick.
+                if rebuild_all {
+                    return None;
+                }
+                all_built = false;
             }
         }
     }
+
+    if rebuilt.is_empty() && removed.is_empty() {
+        if !all_built {
+            return None;
+        }
+        if has_source && !rebuild_all {
+            return None;
+        }
+    }
+
+    Some(Plan {
+        placement,
+        rebuild_all,
+        all_built,
+        rebuilt,
+        removed,
+    })
+}
+
+fn apply_plan(world: &mut World, entity: Entity, plan: Plan) {
+    let mut state = world
+        .get_component_mut::<Tilemap3DNavigationSourceState>(entity)
+        .map(|mut state| std::mem::take(&mut *state))
+        .unwrap_or_default();
+    if plan.rebuild_all && plan.all_built {
+        state.chunks.clear();
+    } else {
+        for key in plan.removed {
+            state.chunks.remove(&key);
+        }
+    }
+    for (key, revision, surfaces) in plan.rebuilt {
+        state.chunks.insert(key, BuiltNavChunk { revision, surfaces });
+    }
+    if plan.all_built {
+        state.placement = Some(plan.placement);
+    }
+    let surfaces = state
+        .chunks
+        .values()
+        .flat_map(|chunk| chunk.surfaces.iter().cloned())
+        .collect();
+    world.add_component(entity, NavMeshSource3D { surfaces });
+    world.add_component(entity, state);
+}
+
+fn clear_source(world: &mut World, entity: Entity) {
+    if world.get_component::<Tilemap3DNavigationSourceState>(entity).is_some()
+        || world.get_component::<NavMeshSource3D>(entity).is_some()
+    {
+        world.remove_component::<NavMeshSource3D>(entity);
+        world.remove_component::<Tilemap3DNavigationSourceState>(entity);
+    }
+}
+
+const fn key_tuple(key: IVec3) -> ChunkKeyTuple {
+    (key.x, key.y, key.z)
 }
 
 /// What `tile` bakes into the surface of area `area`: `None` when it bakes
@@ -107,15 +273,11 @@ fn navigation_shape(tile: &TileDef3D, area: Option<u8>) -> Option<&TileCollision
     }
 }
 
-/// One chunk area's triangles as a world-space bake surface.
-fn surface(mesh: ChunkMesh, placement: Affine3A, area: Option<u8>) -> BakeSurface {
-    BakeSurface {
-        vertices: mesh
-            .vertices
-            .into_iter()
-            .map(|vertex| placement.transform_point3(vertex))
-            .collect(),
+/// One chunk area's triangles in tilemap-local space.
+fn source_surface(mesh: ChunkMesh, area: Option<u8>) -> SourceSurface3D {
+    SourceSurface3D {
+        vertices: mesh.vertices,
         indices: mesh.indices.into_iter().flatten().collect(),
-        area_override: area.map(NavAreaId),
+        area,
     }
 }

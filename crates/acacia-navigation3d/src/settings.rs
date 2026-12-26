@@ -16,6 +16,7 @@ use crate::bake::NavMeshBakeSettings3D;
 /// Voxel-bake defaults shared by all 3D agent types.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default)]
 pub struct NavigationBakeDefaults {
     /// Voxel cell size (horizontal).
     pub cell_size: f32,
@@ -64,12 +65,28 @@ impl NavigationBakeDefaults {
 }
 
 /// 3D navigation configuration parsed from `[navigation3d]` in `acacia.toml`.
-#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default)]
 pub struct NavigationSettings3D {
+    /// Whether the 3D scene bakes automatically on worker threads when its inputs change.
+    ///
+    /// Which tick an automatic mesh arrives on depends on worker scheduling;
+    /// deterministic or rollback games that require the same mesh on the same
+    /// tick on every machine should set `auto_bake = false` and call synchronous
+    /// `bake_scene`.
+    pub auto_bake: bool,
     /// Default voxel-bake settings applied when a surface does not override them.
-    #[serde(default)]
     pub bake: NavigationBakeDefaults,
+}
+
+impl Default for NavigationSettings3D {
+    fn default() -> Self {
+        Self {
+            auto_bake: true,
+            bake: NavigationBakeDefaults::default(),
+        }
+    }
 }
 
 impl Resource for NavigationSettings3D {}
