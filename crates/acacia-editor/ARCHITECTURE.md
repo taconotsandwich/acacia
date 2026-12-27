@@ -20,7 +20,7 @@ Package: `acacia-editor`. Zone: tooling.
   A bare session has no route for builds, script reloads and built-in tools.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
   the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last
-  (`set_waker` hands the host's waker to remote inspection transports).
+  (`wake_on_remote_inspection` hands the host's waker to remote inspection transports).
 - Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
   undo and redo restore exact bytes; an edit or a replay that fails part way puts every file back.
   Folders and imports with an effect are steps through the editor trash, a batch's imports one at its

@@ -4,7 +4,6 @@
 //! inspect remote runtime players through this single session-owned connection
 //! instead of maintaining separate per-panel sockets or endpoint state.
 
-use std::cell::RefCell;
 use std::task::Waker;
 
 use acacia_inspection::{
@@ -67,7 +66,7 @@ pub struct RemoteInspectionSession {
     status: RemoteInspectionStatus,
     transport: Option<Box<dyn InspectionTransport + Send>>,
     connector: Option<RemoteInspectionConnector>,
-    waker: RefCell<Option<Waker>>,
+    waker: Option<Waker>,
 }
 
 impl std::fmt::Debug for RemoteInspectionSession {
@@ -101,11 +100,11 @@ impl RemoteInspectionSession {
         self.connector = connector;
     }
 
-    pub fn set_waker(&self, waker: Waker) {
+    pub fn set_waker(&mut self, waker: Waker) {
         if let Some(transport) = self.transport.as_ref() {
             transport.set_waker(waker.clone());
         }
-        *self.waker.borrow_mut() = Some(waker);
+        self.waker = Some(waker);
     }
 
     pub fn connect(&mut self, endpoint: &str) -> Result<(), RemoteInspectionError> {
@@ -118,7 +117,7 @@ impl RemoteInspectionSession {
             self.status = RemoteInspectionStatus::Connecting;
             return match connector(trimmed) {
                 Ok(transport) => {
-                    if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+                    if let Some(waker) = self.waker.clone() {
                         transport.set_waker(waker);
                     }
                     self.transport = Some(transport);
@@ -157,7 +156,7 @@ impl RemoteInspectionSession {
         let timeout = client.options().connect_timeout;
         match client.wait_connected(timeout) {
             Ok(_) => {
-                if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+                if let Some(waker) = self.waker.clone() {
                     client.set_waker(waker);
                 }
                 self.transport = Some(Box::new(client));
@@ -180,7 +179,7 @@ impl RemoteInspectionSession {
         let endpoint = endpoint.into();
         let trimmed = endpoint.trim();
         self.endpoint = (!trimmed.is_empty()).then(|| trimmed.to_owned());
-        if let Some(waker) = self.waker.borrow().as_ref().cloned() {
+        if let Some(waker) = self.waker.clone() {
             transport.set_waker(waker);
         }
         self.transport = Some(transport);
@@ -285,7 +284,7 @@ impl EditorSession {
 
     /// Wake `waker` when a connected remote inspection transport changes its
     /// session on a thread of its own.
-    pub fn set_waker(&self, waker: Waker) {
+    pub fn wake_on_remote_inspection(&mut self, waker: Waker) {
         self.remote_inspection.set_waker(waker);
     }
 
