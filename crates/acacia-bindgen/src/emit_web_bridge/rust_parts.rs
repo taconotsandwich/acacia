@@ -238,15 +238,16 @@ pub(super) const AUDIO_WORKER_JS_LIB: &str = r#"  acacia_web_audio_receive: func
   },
 "#;
 
-pub(super) const AUDIO_PROCESSORS_JS_LIB: &str = r#"  acacia_web_audio_copy_to_managed: function(destination, source, bytes) {
-    globalThis.__acaciaAudioMemory.toManaged(destination, source, bytes);
-  },
-  acacia_web_audio_copy_to_rust: function(destination, source, bytes) {
-    globalThis.__acaciaAudioMemory.toRust(destination, source, bytes);
-  },
-"#;
+pub(super) const AUDIO_PROCESSORS_JS_LIB: &str = "\
+  acacia_web_audio_copy_to_managed: function(destination, source, bytes) {\n\
+    globalThis.__acaciaAudioMemory.toManaged(destination, source, bytes);\n\
+  },\n\
+  acacia_web_audio_copy_to_rust: function(destination, source, bytes) {\n\
+    globalThis.__acaciaAudioMemory.toRust(destination, source, bytes);\n\
+  },\n";
 
-pub(super) const AUDIO_PROCESSORS_RS: &str = r#"// Callback indices stay in the managed Wasm instance's table. Rust receives
+pub(super) const AUDIO_PROCESSORS_RS: &str = r#"
+// Callback indices stay in the managed Wasm instance's table. Rust receives
 // opaque context/instance tokens and uses its own static SDK trampolines.
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {

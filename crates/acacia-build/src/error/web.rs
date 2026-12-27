@@ -61,9 +61,6 @@ pub enum WebBuildError {
         stderr: String,
     },
 
-    #[error("inspect web bridge rustc version failed ({status}): {stderr}")]
-    InspectWebBridgeRustcNonZeroExit { status: ExitStatus, stderr: String },
-
     #[error("serialize browser publish receipt: {0}")]
     SerializeBrowserPublishReceipt(#[source] toml::ser::Error),
 

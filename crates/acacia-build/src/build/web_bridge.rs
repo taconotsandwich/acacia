@@ -1,11 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
-
 use super::sdk_prepare::write_if_different;
 use super::{BuildContext, BuildError};
-
-const WEB_BRIDGE_OBJECT_STAMP: &str = "acacia_web_bridge.o.stamp";
 
 pub(super) struct WebBridgeArtifacts {
     pub(super) object_path: PathBuf,
@@ -14,15 +10,6 @@ pub(super) struct WebBridgeArtifacts {
     pub(super) js_path: PathBuf,
     pub(super) host_js_path: PathBuf,
     pub(super) browser_exports_cs_path: PathBuf,
-}
-
-#[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-struct WebBridgeObjectStamp {
-    source: Sha256Digest,
-    threaded: bool,
-    rustc: Sha256Digest,
-    object: Sha256Digest,
 }
 
 pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<WebBridgeArtifacts, BuildError> {
@@ -50,13 +37,7 @@ pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<WebBridge
         &browser_exports_cs_path,
         emit_web_browser_exports_cs(ctx.test_host.is_some()).as_bytes(),
     )?;
-    compile_web_bridge_object(
-        ctx,
-        &rs_path,
-        &object_path,
-        rust_bridge.rust_source.as_bytes(),
-        threaded,
-    )?;
+    compile_web_bridge_object(ctx, &rs_path, &object_path, threaded)?;
 
     Ok(WebBridgeArtifacts {
         object_path,
@@ -72,25 +53,9 @@ fn compile_web_bridge_object(
     ctx: &BuildContext,
     source_path: &Path,
     object_path: &Path,
-    source_bytes: &[u8],
     threaded: bool,
 ) -> Result<(), BuildError> {
-    let source_digest = hash_bytes(source_bytes);
-    let rustc_digest = rustc_version_digest(ctx)?;
     let bridge_dir = object_path.parent().unwrap_or_else(|| Path::new("."));
-    let stamp_path = bridge_dir.join(WEB_BRIDGE_OBJECT_STAMP);
-
-    if object_path.is_file()
-        && let Ok(encoded) = std::fs::read_to_string(&stamp_path)
-        && let Ok(stamp) = toml::from_str::<WebBridgeObjectStamp>(&encoded)
-        && stamp.source == source_digest
-        && stamp.threaded == threaded
-        && stamp.rustc == rustc_digest
-        && hash_file(object_path).ok().as_ref() == Some(&stamp.object)
-    {
-        return Ok(());
-    }
-
     std::fs::create_dir_all(bridge_dir)?;
     let temp = tempfile::Builder::new()
         .prefix("acacia_web_bridge-")
@@ -108,17 +73,7 @@ fn compile_web_bridge_object(
     }
 
     let object_bytes = std::fs::read(temp.path())?;
-    let object_digest = hash_bytes(&object_bytes);
     write_if_different(object_path, &object_bytes)?;
-    let stamp = WebBridgeObjectStamp {
-        source: source_digest,
-        threaded,
-        rustc: rustc_digest,
-        object: object_digest,
-    };
-    if let Ok(encoded) = toml::to_string_pretty(&stamp) {
-        let _ = acacia_paths::durable_fs::atomic_write(&stamp_path, encoded.as_bytes());
-    }
     Ok(())
 }
 
@@ -159,24 +114,6 @@ fn web_bridge_rustc_command(
     }
     acacia_engine_identity::toolchain::pin(&mut command, &ctx.engine_source_root)?;
     Ok(command)
-}
-
-fn rustc_version_digest(ctx: &BuildContext) -> Result<Sha256Digest, BuildError> {
-    let mut command = std::process::Command::new("rustc");
-    command
-        .arg("-vV")
-        .env_remove("RUSTC_WRAPPER")
-        .env_remove("RUSTC_WORKSPACE_WRAPPER");
-    acacia_engine_identity::toolchain::pin(&mut command, &ctx.engine_source_root)?;
-    let output = ctx.run_command(&mut command, "inspect web bridge rustc version")?;
-    if !output.status.success() {
-        return Err(crate::error::WebBuildError::InspectWebBridgeRustcNonZeroExit {
-            status: output.status,
-            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        }
-        .into());
-    }
-    Ok(hash_bytes(&output.stdout))
 }
 
 pub(super) fn emit_web_browser_exports_cs(project_tests: bool) -> String {

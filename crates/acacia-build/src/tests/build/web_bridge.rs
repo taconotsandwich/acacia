@@ -78,9 +78,10 @@ fn an_unchanged_bridge_file_is_not_written_again() {
     let ctx = context(directory.path(), false);
     let bridge_dir = ctx.paths.web_bridge_dir();
     let artifacts = write_web_bridge_artifacts(&ctx).unwrap();
+    let first_object = std::fs::read(&artifacts.object_path).unwrap();
     let paths = [
         bridge_dir.join("acacia_web_bridge.rs"),
-        artifacts.object_path,
+        artifacts.object_path.clone(),
         artifacts.js_library_path,
         artifacts.js_path,
         artifacts.host_js_path,
@@ -92,6 +93,22 @@ fn an_unchanged_bridge_file_is_not_written_again() {
         file.set_modified(old).unwrap();
     };
     let modified = |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap();
+
+    // Two compiles of the same source into distinct temp files must produce
+    // byte-identical objects so write_if_different and BrowserPublishReceipt
+    // see no change.
+    for path in &paths {
+        set_old(path);
+    }
+    write_web_bridge_artifacts(&ctx).unwrap();
+    for path in &paths {
+        assert_eq!(modified(path), old, "{}", path.display());
+    }
+    let recompiled = bridge_dir.join("acacia_web_bridge_second.o");
+    compile_web_bridge_object(&ctx, &bridge_dir.join("acacia_web_bridge.rs"), &recompiled, false).unwrap();
+    assert_eq!(std::fs::read(&recompiled).unwrap(), first_object);
+    std::fs::remove_file(&recompiled).unwrap();
+
     for changed in 0..paths.len() {
         let expected = std::fs::read(&paths[changed]).unwrap();
         std::fs::write(&paths[changed], "changed").unwrap();
@@ -117,11 +134,11 @@ fn threaded_bridge_object_adds_cfg_and_recompiles_when_mode_changes() {
     let obj_path = bridge_dir.join("acacia_web_bridge.o");
     write_if_different(&rs_path, rust_bridge.rust_source.as_bytes()).unwrap();
 
-    compile_web_bridge_object(&ctx, &rs_path, &obj_path, rust_bridge.rust_source.as_bytes(), false).unwrap();
+    compile_web_bridge_object(&ctx, &rs_path, &obj_path, false).unwrap();
     let unthreaded = std::fs::read(&obj_path).unwrap();
     assert!(unthreaded.starts_with(b"\0asm"));
 
-    compile_web_bridge_object(&ctx, &rs_path, &obj_path, rust_bridge.rust_source.as_bytes(), true).unwrap();
+    compile_web_bridge_object(&ctx, &rs_path, &obj_path, true).unwrap();
     let threaded = std::fs::read(&obj_path).unwrap();
     assert!(threaded.starts_with(b"\0asm"));
     assert_ne!(unthreaded, threaded);
