@@ -216,8 +216,9 @@ fn registers_the_sprite_features_and_the_2d_renderer_settings() {
     let renderer = registry
         .renderer_settings(CameraSourceKind::Camera2D)
         .expect("a 2D renderer has settings");
-    assert_eq!(renderer.fields.len(), 1);
+    assert_eq!(renderer.fields.len(), 2);
     assert_eq!(renderer.fields[0].name, "isometric_angle");
+    assert_eq!(renderer.fields[1].name, "pixels_per_unit");
     assert!(registry.renderer_settings(CameraSourceKind::Camera3D).is_none());
 }
 
