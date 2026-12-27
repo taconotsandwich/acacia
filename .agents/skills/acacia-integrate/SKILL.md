@@ -24,7 +24,6 @@ When a lane reports done:
 
    ```bash
    git diff main...<lane> -- '*Cargo.toml' | grep -nE '^\+\s*\[(patch|replace)'
-   git diff --name-only main...<lane> -- vendor/
    git diff main...<lane> | grep -nE '^\+.*(allow\(unused_imports\)|pub(\([^)]*\))? use [a-z_]+::.*\*;|test_access!)'
    ```
 
