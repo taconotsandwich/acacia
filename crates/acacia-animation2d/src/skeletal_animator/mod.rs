@@ -4,6 +4,7 @@
 
 pub mod checkpoints;
 pub mod component;
+mod graph_montage;
 mod overrides;
 #[cfg(feature = "native-scripts")]
 mod script_world;

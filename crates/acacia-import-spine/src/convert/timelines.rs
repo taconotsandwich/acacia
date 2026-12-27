@@ -55,6 +55,7 @@ pub(super) fn convert_animation(
         duration,
         timelines,
         tags,
+        sync_markers: Vec::new(),
     })
 }
 

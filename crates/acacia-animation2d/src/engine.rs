@@ -253,6 +253,22 @@ pub use crate::engine_skeletal::{
     check_unit_color, ragdoll_2d_state, ragdoll_mapping_2d_validate, ragdoll_mode_2d_from_raw,
 };
 
+#[cfg(feature = "render")]
+pub use crate::engine_graph::{
+    animator_2d_active_montage_id, animator_2d_bool_named, animator_2d_float_named, animator_2d_int_named,
+    animator_2d_is_graph_pending, animator_2d_is_montage_active, animator_2d_jump_to_montage_section,
+    animator_2d_montage_set_next_section, animator_2d_parameter_layout, animator_2d_play_montage,
+    animator_2d_play_montage_as, animator_2d_play_state, animator_2d_play_state_as, animator_2d_reset_graph_state,
+    animator_2d_seek_state, animator_2d_set_graph_handle, animator_2d_set_owned_parameter, animator_2d_then_state,
+    animator_2d_then_state_as, apply_animator_2d_set_bool, apply_animator_2d_set_float, apply_animator_2d_set_int,
+    apply_animator_2d_set_trigger, check_animator_2d_set_bool, check_animator_2d_set_float, check_animator_2d_set_int,
+    check_animator_2d_set_trigger, check_play_montage_2d, check_play_montage_2d_authored,
+};
+pub use crate::engine_graph::{
+    graph_2d_handle, montage_2d_duration, montage_2d_handle, montage_2d_section_next_section, montage_2d_sections,
+    montage_2d_slot,
+};
+
 #[cfg(test)]
 #[path = "tests/engine.rs"]
 mod tests;

@@ -46,6 +46,7 @@ fn build_clip_value(
         duration,
         timelines: vec![Timeline2D::BoneTranslateX { bone: 0, curve }],
         tags,
+        sync_markers: Vec::new(),
     })
     .expect("valid clip")
 }

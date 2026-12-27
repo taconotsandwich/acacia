@@ -147,6 +147,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-gpu",
+ "acacia-graph",
  "acacia-image",
  "acacia-inspection",
  "acacia-light2d",

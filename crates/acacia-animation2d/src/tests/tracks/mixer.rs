@@ -26,6 +26,7 @@ fn build_clip(name: &str, duration: f32, timelines: Vec<Timeline2D>) -> Animatio
         duration,
         timelines,
         tags: vec![],
+        sync_markers: Vec::new(),
     })
     .expect("valid test clip")
 }
@@ -739,6 +740,7 @@ fn bone_mask_partial_body_layering_tag_event_thresholds_reverse_playback_and_sna
             animation_tag_new("step".to_owned(), 0.3, 0.3, TagPayload::None),
             animation_tag_new("stance".to_owned(), 0.2, 0.8, TagPayload::None),
         ],
+        sync_markers: Vec::new(),
     })
     .unwrap();
 
@@ -768,6 +770,7 @@ fn bone_mask_partial_body_layering_tag_event_thresholds_reverse_playback_and_sna
             },
         ],
         tags: vec![animation_tag_new("swing".to_owned(), 0.7, 0.7, TagPayload::None)],
+        sync_markers: Vec::new(),
     })
     .unwrap();
 

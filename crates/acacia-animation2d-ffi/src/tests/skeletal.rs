@@ -148,6 +148,7 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
         duration: 0.75,
         timelines: vec![Timeline2D::BoneTranslateX { bone: 0, curve }],
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     };
 
     let catalog = format!(

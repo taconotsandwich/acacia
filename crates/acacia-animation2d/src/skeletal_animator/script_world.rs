@@ -8,11 +8,12 @@
 //! so plugin dylibs never read or drop host-allocated loader payloads directly.
 
 use acacia_animation_core::{
-    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, AnimationFade, BoneIndex,
+    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, AnimationFade, BoneIndex, GraphInstanceError,
+    MontageSectionError, SlotReplacement,
 };
 #[cfg(feature = "physics-2d")]
 use acacia_animation_core::{RagdollState, RagdollTransitionError};
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, AssetRef, Entity, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
@@ -24,6 +25,8 @@ use acacia_script_host::registry::records::{
 use glam::Vec2;
 
 use crate::engine;
+use crate::graph::AnimationGraph2D;
+use crate::montage::Montage2D;
 use crate::physics_sync::{RagdollMapping2D, SkeletonCollider};
 use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
 use crate::skeletal_animator::{Animator2D, Animator2DError, CHECKPOINT_DOMAIN_2D};
@@ -232,6 +235,78 @@ impl Animator2D {
             .set_empty_track_inner(track, fade)
             .map(|_| ())
             .map_err(|_| Animator2DError::InvalidFade)
+    }
+
+    /// Bind `graph` to the animator of `entity` and reset its runtime graph state.
+    pub fn set_graph_instance(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        graph: AssetRef<AnimationGraph2D>,
+    ) -> Result<(), GraphInstanceError> {
+        if graph.is_nil() {
+            return Err(GraphInstanceError::EmptyGraph);
+        }
+        let graph = ctx
+            .load_asset_by_id::<AnimationGraph2D>(graph.id())
+            .map_err(|_| GraphInstanceError::UnresolvedGraph)?;
+        let animator = ctx
+            .get_on_mut::<Self>(entity)
+            .ok_or(GraphInstanceError::MissingAnimator)?;
+        animator.reset_graph_state();
+        acacia_script_host::engine::store_loader_handle(&graph, &mut animator.graph_instance.graph)
+            .map_err(|_| GraphInstanceError::UnresolvedGraph)
+    }
+
+    /// Play `montage` on its declared slot using explicit replacement and exit policy.
+    pub fn play_montage(
+        &mut self,
+        montage: &AssetHandle<Montage2D>,
+        replacement: SlotReplacement,
+        speed: f32,
+        owner: PlaybackOwner,
+        on_owner_exit: PlaybackStop,
+    ) -> Option<PlaybackHandle> {
+        let options = engine::check_play_montage_2d(speed, owner, replacement, on_owner_exit).ok()?;
+        let id = montage.asset_ref().id();
+        montage
+            .asset(|loaded| engine::animator_2d_play_montage(self, loaded, id, options))
+            .ok()
+    }
+
+    /// Play `montage` on its declared slot under the interruption policy authored on it.
+    pub fn play_montage_authored(
+        &mut self,
+        montage: &AssetHandle<Montage2D>,
+        speed: f32,
+        owner: PlaybackOwner,
+    ) -> Option<PlaybackHandle> {
+        let id = montage.asset_ref().id();
+        montage
+            .asset(|loaded| {
+                let options = engine::check_play_montage_2d_authored(loaded, speed, owner).ok()?;
+                Some(engine::animator_2d_play_montage(self, loaded, id, options))
+            })
+            .ok()?
+    }
+
+    /// Jump the active montage playback `handle` on `entity` to `section`.
+    pub fn jump_to_montage_section(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        handle: PlaybackHandle,
+        section: &str,
+    ) -> Result<(), MontageSectionError> {
+        let montage_id = ctx
+            .get_on::<Self>(entity)
+            .and_then(|animator| engine::animator_2d_active_montage_id(&animator, handle))
+            .ok_or(MontageSectionError::NotActive)?;
+        let montage = ctx
+            .load_asset_by_id::<Montage2D>(montage_id)
+            .map_err(|_| MontageSectionError::NotActive)?;
+        let animator = ctx.get_on_mut::<Self>(entity).ok_or(MontageSectionError::NotActive)?;
+        montage
+            .asset(|loaded| engine::animator_2d_jump_to_montage_section(animator, handle, loaded, section))
+            .unwrap_or(Err(MontageSectionError::NotActive))
     }
 
     /// Queue a checkpoint of the animator of `entity`, captured at the end of

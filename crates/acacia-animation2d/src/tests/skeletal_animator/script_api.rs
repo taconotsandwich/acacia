@@ -98,6 +98,7 @@ fn build_rich_skeleton_and_assets() -> [(AssetId, Vec<u8>); 4] {
             curve: curve_a,
         }],
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     };
 
     let curve_b = Curve2D::new(vec![Keyframe2D::linear(0.0, [0.0]), Keyframe2D::linear(1.0, [40.0])]).expect("curve b");
@@ -111,6 +112,7 @@ fn build_rich_skeleton_and_assets() -> [(AssetId, Vec<u8>); 4] {
             curve: curve_b,
         }],
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     };
 
     [

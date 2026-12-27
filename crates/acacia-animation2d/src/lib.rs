@@ -16,11 +16,14 @@
 pub mod animator;
 pub mod clip;
 pub mod engine;
+mod engine_graph;
 mod engine_skeletal;
+pub mod graph;
 #[cfg(feature = "render")]
 pub mod inspection;
 #[cfg(feature = "render")]
 pub mod loader;
+pub mod montage;
 #[cfg(feature = "render")]
 pub mod node_descriptors;
 #[cfg(feature = "render")]
@@ -45,8 +48,10 @@ pub use animator::{
     sprite_animator_tick_system,
 };
 pub use clip::{SpriteAnimationClip, StoredSpriteAnimationClip};
+pub use graph::{ANIMATION_GRAPH_2D_DOMAIN_KEY, AnimationGraph2D, AnimationGraph2DLoader};
 #[cfg(feature = "render")]
 pub use loader::SpriteAnimationClipLoader;
+pub use montage::{Montage2D, Montage2DLoader};
 #[cfg(feature = "render")]
 pub use node_descriptors::{
     register_animation_2d_node_descriptors, register_animator_2d_descriptor, register_ragdoll_mapping_2d_descriptor,

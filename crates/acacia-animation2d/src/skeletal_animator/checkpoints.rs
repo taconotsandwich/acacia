@@ -1,16 +1,22 @@
 //! 2D skeletal animation checkpoint capture and restore hook registered in
 //! [`acacia_animation_core::CheckpointDomains`] under [`CHECKPOINT_DOMAIN_2D`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use acacia_animation_core::{AnimationUpdateMode, CapturedCheckpoint, LoopMode};
+use acacia_animation_core::{
+    ActiveTagTracker, AnimationParameters, AnimationUpdateMode, CapturedCheckpoint, LoopMode, OverriddenParameter,
+    ParameterLayout,
+};
 use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, ClockId, ComponentTypeId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
 use glam::Vec2;
 
+use crate::graph::AnimationGraph2D;
+use crate::graph::eval::{GraphInstance2D, GraphRuntimeState2D};
+use crate::montage::{Montage2D, MontageInstance2D, OutgoingMontage2D};
 use crate::physics_sync::RagdollMapping2D;
 use crate::skeleton::{
     BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D,
@@ -60,6 +66,16 @@ pub struct AnimatorSnapshot2D {
     pub path_position_overrides_persistent: BTreeMap<u16, (f32, f32)>,
     pub path_mix_overrides_persistent: BTreeMap<u16, (f32, Vec2)>,
     pub physics_overrides_persistent: BTreeMap<u16, f32>,
+    pub graph_id: AssetId,
+    pub graph_state: Vec<u8>,
+    pub graph_runtime: GraphRuntimeState2D,
+    pub parameters: AnimationParameters,
+    pub parameter_layout: ParameterLayout,
+    pub parameter_overrides: Vec<OverriddenParameter>,
+    pub montage_instances: HashMap<String, MontageInstance2D>,
+    pub outgoing_montages: Vec<OutgoingMontage2D>,
+    pub graph_tag_tracker: ActiveTagTracker,
+    pub playback_revision: u64,
 }
 
 impl AnimatorSnapshot2D {
@@ -120,6 +136,16 @@ impl AnimatorSnapshot2D {
             path_position_overrides_persistent: animator.path_position_overrides_persistent.clone(),
             path_mix_overrides_persistent: animator.path_mix_overrides_persistent.clone(),
             physics_overrides_persistent: animator.physics_overrides_persistent.clone(),
+            graph_id: animator.graph_instance.graph_id(),
+            graph_state: animator.graph_instance.state.clone(),
+            graph_runtime: animator.graph_instance.runtime.clone(),
+            parameters: animator.parameters.clone(),
+            parameter_layout: animator.parameter_layout.clone(),
+            parameter_overrides: animator.parameter_overrides.clone(),
+            montage_instances: animator.montage_instances.clone(),
+            outgoing_montages: animator.outgoing_montages.clone(),
+            graph_tag_tracker: animator.graph_tag_tracker.clone(),
+            playback_revision: animator.playback_revision,
         })
     }
 }
@@ -129,7 +155,10 @@ struct Captured2D {
     skeleton: Handle<Skeleton2D>,
     skin: Handle<Skin2D>,
     clip: Handle<AnimationClip2D>,
+    graph: Handle<AnimationGraph2D>,
+    last_synced_graph: Option<Arc<AnimationGraph2D>>,
     track_clips: Vec<Handle<AnimationClip2D>>,
+    montage_handles: BTreeMap<uuid::Uuid, Handle<Montage2D>>,
 }
 
 impl CapturedCheckpoint for Captured2D {
@@ -170,6 +199,15 @@ impl CapturedCheckpoint for Captured2D {
         }
         if !self.snapshot.playbacks.is_valid() {
             return Err("checkpoint PlaybackTable is malformed".into());
+        }
+        if !self
+            .snapshot
+            .graph_runtime
+            .playback_channels
+            .values()
+            .all(|ch| ch.is_valid())
+        {
+            return Err("checkpoint graph playback channel is malformed".into());
         }
 
         let mut restored_mixer = crate::tracks::TrackMixer2D::new();
@@ -249,6 +287,24 @@ impl CapturedCheckpoint for Captured2D {
         anim.path_position_overrides_persistent = self.snapshot.path_position_overrides_persistent.clone();
         anim.path_mix_overrides_persistent = self.snapshot.path_mix_overrides_persistent.clone();
         anim.physics_overrides_persistent = self.snapshot.physics_overrides_persistent.clone();
+        anim.graph_instance = GraphInstance2D {
+            graph: if self.snapshot.graph_id == AssetId::NIL {
+                Handle::new(AssetId::NIL)
+            } else {
+                self.graph.clone()
+            },
+            state: self.snapshot.graph_state.clone(),
+            runtime: self.snapshot.graph_runtime.clone(),
+        };
+        anim.parameters = self.snapshot.parameters.clone();
+        anim.parameter_layout = self.snapshot.parameter_layout.clone();
+        anim.parameter_overrides = self.snapshot.parameter_overrides.clone();
+        anim.montage_instances = self.snapshot.montage_instances.clone();
+        anim.outgoing_montages = self.snapshot.outgoing_montages.clone();
+        anim.montage_handles = self.montage_handles.clone();
+        anim.graph_tag_tracker = self.snapshot.graph_tag_tracker.clone();
+        anim.last_synced_graph = self.last_synced_graph.clone();
+        anim.playback_revision = self.snapshot.playback_revision;
         for handle in &self.track_clips {
             if handle.id() != AssetId::NIL {
                 anim.clip_handles.insert(handle.id().value(), handle.clone());
@@ -293,6 +349,9 @@ pub fn capture_2d(world: &World, entity: Entity) -> Result<Box<dyn CapturedCheck
         skeleton: animator.skeleton.clone(),
         skin: animator.skin.clone(),
         clip: animator.clip.clone(),
+        graph: animator.graph_instance.graph.clone(),
+        last_synced_graph: animator.last_synced_graph.clone(),
         track_clips,
+        montage_handles: animator.montage_handles.clone(),
     }))
 }

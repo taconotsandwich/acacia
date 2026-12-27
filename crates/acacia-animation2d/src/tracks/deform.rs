@@ -54,6 +54,15 @@ impl DeformState2D {
         entry.active.then_some(entry.offsets.as_slice())
     }
 
+    #[cfg(feature = "render")]
+    pub(crate) fn for_each_active(&self, mut visit: impl FnMut(u16, &str, &[Vec2])) {
+        for entry in &self.entries {
+            if entry.active {
+                visit(entry.slot, &entry.attachment, &entry.offsets);
+            }
+        }
+    }
+
     pub(crate) fn buffer_and_scratch_mut(
         &mut self,
         slot: u16,

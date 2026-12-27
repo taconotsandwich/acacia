@@ -457,6 +457,7 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
             ],
         })],
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     })
     .expect("valid deform clip");
     let clip_handle = loaded_handle(AssetId::new(), ffd_clip);
