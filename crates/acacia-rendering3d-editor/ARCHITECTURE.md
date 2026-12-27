@@ -8,11 +8,11 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Provides the World View: the 3D plugins and render features of its
-  app (the selection outline among them), the editor camera, the ground
-  grid, mesh picking, the mesh triangles the selection outline rings,
-  runtime camera status, camera effect following, import hydration and
-  the 3D guides.
+- Extends the World View (`acacia-rendering-editor` registers
+  `WORLD_VIEW_FACTORY`): the 3D plugins and render features of its app
+  (the selection outline among them), the editor camera, the ground grid,
+  mesh picking, the mesh triangles the selection outline rings, runtime
+  camera status, camera effect following, import hydration and 3D guides.
 - Runs the lighting bakes in the background: scene lighting traced by
   `acacia-lightbake` on a worker thread, reflection probes captured by
   the Viewport's renderer, and their publication as the saved world's
@@ -66,11 +66,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 1. Every contribution is a constant registered with the `EditorRegistry`
    under the `acacia-rendering3d` package by `register`, so the editor
    runtime and host carry no 3D rendering of their own.
-2. The World View exists only where this package is linked: its
-   `WorldViewFactory` is `WORLD_VIEW_FACTORY` under this package. Its
-   stages add the plugins (order 0), remove the required tone map,
-   composite and immediate overlay features (30), then add
-   `AcaciaTonemapFeature` (40) and `AcaciaCompositeFeature` with
+2. Its World View stages add the 3D plugins (order 0), remove the
+   required tone map, composite and immediate overlay features (30),
+   then add `AcaciaTonemapFeature` (40) and `AcaciaCompositeFeature`
+   with `AcaciaSelectionOutlineFeature` and
    `AcaciaImmediateOverlayFeature` (80).
 3. The editor camera draws alone through `ExclusiveCamera3D`, leaving the
    authored cameras' enable state to the Game View. It follows the lens

@@ -168,3 +168,171 @@ fn a_2d_view_draws_non_overlay_tool_shapes_over_sprites() {
         "mixed 2D+3D project in 2D view must draw non-overlay tool shape over sprite at (48, 16), got {mixed_px:?}"
     );
 }
+
+#[test]
+fn a_2d_only_scene_view_draws_sprite_with_custom_material() {
+    use acacia_asset::{CompiledShaderLibrary, ImportTarget, ProjectImportStore};
+    use acacia_core::{AssetId, AssetRef, CompareFunction, ShaderBackend};
+    use acacia_render::material::{
+        MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialPass, MaterialPassTag, MaterialProperty,
+        MaterialPropertyKind, MaterialShader,
+    };
+    use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
+    use acacia_rhi::{BackendId, ShaderStages};
+    use acacia_shader::Shader;
+    use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
+
+    const RECOLOR_SPRITE_WGSL: &str = r#"
+#import "@acacia/render2d/sprite_material.wgsl"
+
+struct SpriteTint {
+    color: vec4<f32>,
+};
+
+@group(2) @binding(0)
+var<uniform> material: SpriteTint;
+
+@vertex
+fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {
+    return acacia_sprite_vertex(input);
+}
+
+@fragment
+fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
+    let texel = acacia_sprite_sample_straight(input, input.uv);
+    return acacia_sprite_output(input, vec4<f32>(material.color.rgb, texel.a * material.color.a));
+}
+"#;
+
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, mut world)) = no_post_scene() else {
+        return;
+    };
+    let backend = match renderer.app.world.resource::<acacia_gpu::GpuDevice>().backend().id {
+        BackendId::WGPU => ShaderBackend::Wgpu,
+        BackendId::METAL => ShaderBackend::Metal,
+        BackendId::VULKAN => ShaderBackend::Ash,
+        other => panic!("unsupported backend {other:?}"),
+    };
+    let sources = [ProjectShaderSource {
+        library_key: "project://recolor_sprite".to_string(),
+        virtual_path: "assets/shaders/recolor_sprite.wgsl".to_string(),
+        source: RECOLOR_SPRITE_WGSL.to_string(),
+    }];
+    let (library, built) = build_player_shader_library(&[], &sources, &[], &[backend], None, &|| false)
+        .expect("compile custom 2D sprite material shader");
+    let wgsl_asset = built[0].asset.clone().expect("compiled sprite shader asset");
+    let library_bytes = library.encode().expect("encode project shader library");
+
+    let (wgsl_id, shader_id, material_id) = (AssetId::new(), AssetId::new(), AssetId::new());
+    publish::<Shader>(
+        project.path(),
+        wgsl_id,
+        &acacia_shader::engine::encode_shader(&wgsl_asset).unwrap(),
+    );
+    let material_shader = MaterialShader {
+        shader: AssetRef::new(wgsl_id),
+        abi_digest: [1; 32],
+        interface_digest: [2; 32],
+        descriptor_digest: [3; 32],
+        uniform_size: 16,
+        uniform_visibility: ShaderStages::FRAGMENT,
+        properties: vec![MaterialProperty::uniform(
+            "color",
+            MaterialPropertyKind::Color,
+            0,
+            MaterialPropertyKind::Color.default_value(),
+        )],
+        samplers: Vec::new(),
+        passes: vec![MaterialPass {
+            name: "sprite".to_string(),
+            tag: MaterialPassTag::new("sprite"),
+            vertex_entry: "vs_sprite".to_string(),
+            fragment_entry: Some("fs_sprite".to_string()),
+            cull: MaterialCullMode::None,
+            front_face: Default::default(),
+            depth_compare: CompareFunction::LessEqual,
+            depth_write: false,
+            blend: MaterialBlendMode::Alpha,
+        }],
+    };
+    publish::<MaterialShader>(
+        project.path(),
+        shader_id,
+        &acacia_binary::binary_value::encode(&acacia_binary::to_value(&material_shader).unwrap()).unwrap(),
+    );
+    let material_instance = acacia_binary::Value::Table(acacia_binary::Table::from([
+        (
+            "shader".to_string(),
+            acacia_binary::to_value(AssetRef::<MaterialShader>::new(shader_id)).unwrap(),
+        ),
+        (
+            "shader_descriptor_digest".to_string(),
+            acacia_binary::to_value(material_shader.descriptor_digest).unwrap(),
+        ),
+        ("value_digest".to_string(), acacia_binary::to_value([7u8; 32]).unwrap()),
+        (
+            "uniform_words".to_string(),
+            acacia_binary::to_value(vec![
+                1.0f32.to_bits(),
+                0.0f32.to_bits(),
+                0.0f32.to_bits(),
+                1.0f32.to_bits(),
+            ])
+            .unwrap(),
+        ),
+        ("textures".to_string(), acacia_binary::Value::Array(Vec::new())),
+    ]));
+    publish::<MaterialInstance>(
+        project.path(),
+        material_id,
+        &acacia_binary::binary_value::encode(&material_instance).unwrap(),
+    );
+    {
+        let target = ImportTarget::editor();
+        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join("shaders.acsl");
+        std::fs::write(&staged, &library_bytes).unwrap();
+        let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+        let object_sha256 = prepared.outputs().next().unwrap().object_sha256().clone();
+        write.publish_savepoint(prepared).unwrap();
+        write
+            .manifest_mut(&target)
+            .set_compiled_outputs(
+                Vec::new(),
+                Some(CompiledShaderLibrary {
+                    object_sha256,
+                    backends: vec![backend.name().to_string()],
+                    compilation_stamp: acacia_asset::hash_bytes(&library_bytes),
+                }),
+            )
+            .unwrap();
+        write.commit().unwrap();
+    }
+
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    let sprite_renderer = world
+        .nodes
+        .iter_mut()
+        .find_map(|node| node.components.get_mut("SpriteRenderer"))
+        .and_then(|value| match value {
+            acacia_binary::Value::Table(table) => Some(table),
+            _ => None,
+        })
+        .expect("scene must carry a SpriteRenderer table");
+    sprite_renderer.insert("Material".into(), acacia_binary::Value::String(material_id.to_string()));
+    renderer.reload_world(&world).unwrap();
+
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let sprite_px = scene_pixel(&pixels, 48, 16);
+    assert!(
+        sprite_px[0] > 200 && sprite_px[1] < 40 && sprite_px[2] < 40 && sprite_px[3] == 255,
+        "2D-only World View must draw SpriteRenderer.Material in authored red over green sprite, got {sprite_px:?}"
+    );
+    assert_eq!(
+        scene_pixel(&pixels, 8, 56),
+        [0, 0, 255, 255],
+        "2D-only World View background outside the sprite must stay blue"
+    );
+}

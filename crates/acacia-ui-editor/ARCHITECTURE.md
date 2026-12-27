@@ -16,8 +16,9 @@ Package: `acacia-ui`. Zone: tooling.
   and the `acacia-ui` host operations behind them.
 - Maps designer coordinates, handles, reorder targets and drags into
   document rewrites, and hosts the designer canvas in the editor shell.
-- Adds the UI plugin, canvas guides, element picking and highlight and
-  the UI document preview to the World View.
+- Adds the UI plugin (targeting `ldr` when a composite stage is linked or
+  `FRAME_TARGET_GRAPH_OUTPUT` otherwise), canvas guides, element picking
+  and highlight and the UI document preview to the World View.
 - Mirrors play-session canvases to the Game View and loads their
   documents at Play entry.
 - Shows live Play UI trees, geometry and computed styles in a managed

@@ -840,6 +840,13 @@ impl CameraRenderers {
         self.kinds.insert(kind, pipeline);
     }
 
+    pub fn remove_kind(&mut self, kind: CameraSourceKind) -> Option<AcaciaRenderer> {
+        if let Some(baseline) = &mut self.baseline {
+            baseline.kinds.remove(&kind);
+        }
+        self.kinds.remove(&kind)
+    }
+
     /// Apply the renderer-level settings of `kind`'s default renderer with
     /// `apply` each time the renderers are assembled, once that renderer
     /// is composed.

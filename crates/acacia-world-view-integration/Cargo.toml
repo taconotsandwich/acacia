@@ -27,10 +27,14 @@ acacia-rendering = [
     "acacia-editor-shaders/acacia-rendering",
     "dep:acacia-editor-test-support",
     "dep:acacia-gizmos",
+    "dep:acacia-gpu",
     "dep:acacia-render",
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/test-control",
     "acacia-rendering-editor/test-support",
+    "dep:acacia-rhi",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
     "dep:acacia-window",
 ]
 acacia-rendering2d = [
@@ -151,6 +155,7 @@ acacia-editor-test-support = { path = "../acacia-editor-test-support", features 
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
 acacia-environment-editor = { path = "../acacia-environment-editor", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
@@ -162,6 +167,9 @@ acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"]
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", default-features = false, optional = true }

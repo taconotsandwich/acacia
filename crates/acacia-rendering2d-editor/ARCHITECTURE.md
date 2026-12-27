@@ -14,10 +14,11 @@ Package: `acacia-rendering2d`. Zone: tooling.
 - Describes the active `Camera2D` on the Game View's status line during
   Play (`runtime`).
 - Adds to the World View (`world-view`): the sprite plugins and feature
-  constructors, the world-sprite and `Camera2D` layer features, the
-  editor's 2D camera, the camera icon of `Camera2D` nodes, sprite and
-  world-space canvas picking, sprite loading and counters, and the
-  composition the project's player draws with.
+  constructors, the world-sprite and `Camera2D` layer features in a 3D
+  World View or the direct `AcaciaSpritesFeature` and `Camera2DJobsPlugin`
+  in a 2D-only World View, the editor's 2D camera, the camera icon of
+  `Camera2D` nodes, sprite and world-space canvas picking, sprite loading
+  and counters, and the composition the project's player draws with.
 - Binds a 2D camera's projection for the tween preview (`tweening`).
 
 ## Layout

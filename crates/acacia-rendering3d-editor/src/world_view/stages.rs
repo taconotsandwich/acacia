@@ -1,9 +1,8 @@
 //! The plugins and render features the acacia-rendering3d package adds to
-//! the World View's app, and the World View it makes available.
+//! the World View's app.
 
 use acacia_app::App;
 use acacia_ecs::Phase;
-use acacia_editor_host::world_view::factory::WorldViewFactory;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_material::{SkyboxLoadState, UnlitPlugin, load_skybox_cubemap};
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
@@ -77,17 +76,9 @@ const COMPOSITE: WorldViewStage = WorldViewStage {
     apply: |app| with_pipeline(app, add_composite_feature),
 };
 
-/// The World View draws its world through the 3D renderer, so it exists
-/// only where this package is linked.
-const WORLD_VIEW: WorldViewFactory = WorldViewFactory {
-    package: "acacia-rendering3d",
-    ..acacia_rendering_editor::world_view_factory::WORLD_VIEW_FACTORY
-};
-
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(RENDER3D_APP);
     registry.add(RENDER3D_REMOVE);
     registry.add(TONEMAP);
     registry.add(COMPOSITE);
-    registry.add(WORLD_VIEW);
 }

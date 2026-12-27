@@ -1,7 +1,7 @@
-//! What the acacia-rendering3d package adds to the World View: the World
-//! View itself, its 3D plugins and render features, the editor camera's
-//! renderer state, the grid overlay, mesh picking and hydration, the
-//! runtime cameras and the 3D guides.
+//! What the acacia-rendering3d package adds to the World View: its 3D
+//! plugins and render features, the editor camera's renderer state, the
+//! grid overlay, mesh picking and hydration, the runtime cameras and the
+//! 3D guides.
 
 pub mod camera;
 mod camera_effects;

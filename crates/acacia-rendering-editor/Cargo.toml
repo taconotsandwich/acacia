@@ -49,7 +49,8 @@ terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acaci
 navigation3d-test-support = ["test-support", "dep:acacia-navigation3d"]
 animation3d-test-support = ["test-support", "dep:acacia-animation3d"]
 environment3d-test-support = ["test-support"]
-post-test-support = ["test-support"]
+post = ["host", "dep:acacia-post", "acacia-editor-shaders/acacia-post", "acacia-runtime/acacia-post"]
+post-test-support = ["test-support", "post"]
 benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 
 test-control = ["test-support"]
@@ -99,6 +100,7 @@ acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optiona
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"], optional = true }
+acacia-post = { path = "../acacia-post", default-features = false, optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }

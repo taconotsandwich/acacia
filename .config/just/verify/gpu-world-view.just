@@ -1,29 +1,29 @@
 # World View UI cross-package GPU integration tests
 [private, group("gpu")]
-[metadata("id=gpu.world-view-rendering-ui", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-rendering3d")]
+[metadata("id=gpu.world-view-rendering-ui", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering-ui:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering3d,acacia-ui --test integration -- world_view_rendering_ui::first_frame:: world_view_rendering_ui::import_catalog::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering,acacia-ui --test integration -- world_view_rendering_ui::first_frame:: world_view_rendering_ui::import_catalog::
 
 # World View Rendering2D cross-package GPU integration tests
 [private, group("gpu")]
-[metadata("id=gpu.world-view-rendering2d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.world-view-rendering2d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-rendering2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d --test integration -- world_view_rendering_rendering2d::capture:: world_view_rendering_rendering2d::first_frame:: world_view_rendering_rendering2d::scene_view2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d --test integration -- world_view_rendering_rendering2d::capture:: world_view_rendering_rendering2d::first_frame:: world_view_rendering_rendering2d::scene_view2d::
 
 # World View Rendering2D and UI cross-package GPU integration tests
 [private, group("gpu")]
-[metadata("id=gpu.world-view-rendering2d-ui", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.world-view-rendering2d-ui", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-rendering2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d-ui:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d,acacia-ui --test integration -- world_view_rendering2d_ui::import_catalog:: world_view_rendering2d_ui::scene_view2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-ui --test integration -- world_view_rendering2d_ui::import_catalog:: world_view_rendering2d_ui::scene_view2d::
 
 # World View Rendering2D and Post cross-package GPU integration tests
 [private, group("gpu")]
@@ -32,7 +32,7 @@ gpu-world-view-rendering2d-ui:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d-post:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-post,acacia-rendering3d --test integration -- world_view_rendering2d_post::scene_view2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-post --test integration -- world_view_rendering2d_post::scene_view2d::
 
 # World View Rendering2D and Environment3D cross-package GPU integration tests
 [private, group("gpu")]
@@ -54,12 +54,12 @@ gpu-world-view-rendering-dimensions:
 
 # World View Terrain2D cross-package GPU integration tests
 [private, group("gpu")]
-[metadata("id=gpu.world-view-rendering-terrain2d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.world-view-rendering-terrain2d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-terrain2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering-terrain2d:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-terrain2d,acacia-rendering3d --test integration -- world_view_rendering_terrain2d::terrain2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-terrain2d --test integration -- world_view_rendering_terrain2d::terrain2d::
 
 # World View Navigation3D cross-package GPU integration tests
 [private, group("gpu")]

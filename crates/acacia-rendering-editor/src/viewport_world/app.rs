@@ -78,6 +78,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(LINKED_APP);
     registry.add(PIPELINE_APP);
     registry.add(TRANSFORM_APP);
+    registry.add(crate::world_view_factory::WORLD_VIEW_FACTORY);
 }
 
 #[cfg(test)]
