@@ -30,8 +30,6 @@ fn main() {
         }
         _ => {}
     }
-
-    link_android_cxx_runtime();
 }
 
 fn configure_shader_library() {
@@ -68,38 +66,4 @@ fn configure_shader_library() {
         panic!("baked shader library does not exist: {}", path.display());
     }
     println!("cargo:rustc-env={VARIABLE}={}", path.display());
-}
-
-// The Android NDK's `libc++_static.a` -- pulled into the link by C++
-// dependencies such as the `oboe` audio backend -- needs `libc++abi` and
-// `libunwind` for its exception/RTTI symbols (`__cxa_*`, `operator new`/
-// `delete`, `typeinfo for ...`). rustc links with `-nodefaultlibs`, so the NDK
-// clang driver does not add the C++ runtime automatically. Emit the three
-// libraries as a group *after* the default crate libs so the linker can satisfy
-// their circular `libc++_static <-> libc++abi <-> libunwind` references;
-// without this the runtime fails to link the moment any reachable code path
-// touches `std::string`/exceptions inside the static libc++.
-//
-// `rustc-link-arg` (unscoped) applies to the parent package's final binary.
-// `acacia-runtime-cdylib` repeats this group because dependency build-script
-// link arguments do not propagate into the wrapper's final Android link.
-//
-// Keyed on `CARGO_CFG_TARGET_OS` (the build *target*) rather than
-// `cfg!(target_os = "android")`: build scripts are compiled for the host, so a
-// `cfg!` check would describe the host (macOS) and never fire on a cross
-// compile.
-fn link_android_cxx_runtime() {
-    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
-        return;
-    }
-    for arg in [
-        "-Wl,--start-group",
-        "-lc++_static",
-        "-lc++abi",
-        "-lunwind",
-        "-Wl,--end-group",
-    ] {
-        println!("cargo:rustc-link-arg={arg}");
-    }
 }

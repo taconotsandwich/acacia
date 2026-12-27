@@ -73,7 +73,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
 9. Renderers are baked at build time: `PlayerComposition::apply_renderers`, the one seam native and web boot call,
    assembles them before the startup node; malformed payloads fail boot and a server assembles none. A host that
    bakes them first, as the editor does, compiles against `render_feature_registry`, what the plugins register.
-10. `build.rs` (shader library path, Android C++ link group) exports
+10. `build.rs` (shader library path) exports
     `acacia_*` on Linux so managed `DllImport` finds it in the program, and
     keeps all sections on Windows GNU for `linkme`.
 11. Persistence installs before scripts; hooks run in reverse, so the shutdown
