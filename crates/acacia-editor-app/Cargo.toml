@@ -356,6 +356,7 @@ editor-package-acacia-timeline = [
     "acacia-import/acacia-timeline",
     "acacia-editor-shaders/acacia-timeline",
     "acacia-timeline-editor/shell",
+    "acacia-animation2d-editor?/timeline",
     "acacia-audio-media-editor?/timeline",
     "dep:acacia-timeline-editor",
 ]
@@ -456,6 +457,7 @@ editor-package-acacia-graph = [
     "acacia-editor-shaders/acacia-graph",
     "acacia-graph-editor/host",
     "acacia-graph-editor/shell",
+    "acacia-animation2d-editor?/graph",
     "acacia-animation3d-editor?/graph",
     "acacia-audio-workspace-editor?/graph",
     "acacia-audio-media-editor?/graph",

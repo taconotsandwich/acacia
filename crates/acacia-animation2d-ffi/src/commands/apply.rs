@@ -119,5 +119,71 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Animation2dCommand) {
         } => {
             let _ = crate::animator2d::write_ragdoll_transition_2d(world, entity, simulate, seconds);
         }
+        Animation2dCommand::SetGraph2D { entity, graph_id } => {
+            if world.is_alive(entity) {
+                crate::animator2d_graph::write_graph_2d(world, entity, graph_id);
+            }
+        }
+        Animation2dCommand::SetOwnedParameter2D {
+            entity,
+            owner,
+            name,
+            value,
+        } => {
+            with_animator2d(world, entity, |animator| {
+                let _ = engine::animator_2d_set_owned_parameter(animator, owner, &name, value);
+            });
+        }
+        Animation2dCommand::PlayState2D {
+            entity,
+            handle,
+            target,
+            options,
+        } => {
+            with_animator2d(world, entity, |animator| {
+                engine::animator_2d_play_state_as(animator, handle, target, options);
+            });
+        }
+        Animation2dCommand::ThenState2D {
+            entity,
+            handle,
+            predecessor,
+            target,
+            options,
+        } => {
+            with_animator2d(world, entity, |animator| {
+                engine::animator_2d_then_state_as(animator, handle, predecessor, target, options);
+            });
+        }
+        Animation2dCommand::SeekState2D {
+            entity,
+            target,
+            normalized,
+            events,
+        } => {
+            with_animator2d(world, entity, |animator| {
+                engine::animator_2d_seek_state(animator, target, normalized, events);
+            });
+        }
+        Animation2dCommand::PlayMontage2D {
+            entity,
+            handle,
+            montage,
+            montage_id,
+            options,
+        } => {
+            with_animator2d(world, entity, |animator| {
+                engine::animator_2d_play_montage_as(animator, handle, &montage, montage_id, options);
+            });
+        }
+        Animation2dCommand::MontageJump2D {
+            entity,
+            handle,
+            section,
+        } => {
+            if world.is_alive(entity) {
+                let _ = crate::animator2d_montage::jump_to_section_2d(world, entity, handle, &section);
+            }
+        }
     }
 }

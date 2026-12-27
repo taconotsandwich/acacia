@@ -87,8 +87,10 @@ public sealed class Animation2DScriptApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             animator.SetIKMix(new IKConstraintIndex(0), 0.5f, softness: 0f, bendDirection: 0)
         );
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.EnterRagdoll(-0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.RecoverFromRagdoll(float.NaN));
+#endif
     }
 
     [Fact]

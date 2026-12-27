@@ -4871,6 +4871,486 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Bind an AnimationGraph2D by asset id to the entity's Animator2D and reset its runtime graph state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_graph")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_graph_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_animator2d_set_graph(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_graph_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_graph_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_graph", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the asset id of the AnimationGraph2D bound to the entity's Animator2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_graph")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_graph_native(Entity entity, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_animator2d_graph(Entity entity, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_graph_native(entity, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_graph_native(entity, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_graph", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Set a float 2D animation graph parameter by name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_float_native(Entity entity, IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_animator2d_set_float(Entity entity, IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_float_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_float_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_float", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Set a bool 2D animation graph parameter by name (0 = false, non-zero = true).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_bool")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_bool_native(Entity entity, IntPtr name_ptr, int name_len, byte value);
+
+    internal static StatusCode acacia_animator2d_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_bool_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_bool_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_bool", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Set an int 2D animation graph parameter by name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_int")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_int_native(Entity entity, IntPtr name_ptr, int name_len, int value);
+
+    internal static StatusCode acacia_animator2d_set_int(Entity entity, IntPtr name_ptr, int name_len, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_int_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_int_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_int", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Fire a trigger 2D animation graph parameter by name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_trigger")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_trigger_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_animator2d_set_trigger(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_trigger_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_trigger_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_trigger", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read how the 2D graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_parameter_kind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_parameter_kind_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_parameter_kind(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_parameter_kind_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_parameter_kind_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_parameter_kind", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read a float 2D animation graph parameter by name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_get_float_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_get_float_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_get_float_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_get_float", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read a bool 2D animation graph parameter by name (writes 0 or 1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_bool")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_get_bool_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_get_bool_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_get_bool_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_get_bool", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read an int 2D animation graph parameter by name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_int")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_get_int_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_get_int_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_get_int_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_get_int", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Override a float 2D animation parameter until the owner is released.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_owned_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_owned_float_native(Entity entity, ulong owner, IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_animator2d_set_owned_float(Entity entity, ulong owner, IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_owned_float_native(entity, owner, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_owned_float_native(entity, owner, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_owned_float", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Override a bool 2D animation parameter until the owner is released.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_owned_bool")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_owned_bool_native(Entity entity, ulong owner, IntPtr name_ptr, int name_len, byte value);
+
+    internal static StatusCode acacia_animator2d_set_owned_bool(Entity entity, ulong owner, IntPtr name_ptr, int name_len, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_owned_bool_native(entity, owner, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_owned_bool_native(entity, owner, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_owned_bool", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Override an int 2D animation parameter until the owner is released.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_owned_int")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_owned_int_native(Entity entity, ulong owner, IntPtr name_ptr, int name_len, int value);
+
+    internal static StatusCode acacia_animator2d_set_owned_int(Entity entity, ulong owner, IntPtr name_ptr, int name_len, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_owned_int_native(entity, owner, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_owned_int_native(entity, owner, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_owned_int", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Ask a 2D graph playback channel node to show one of its states.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_play_state_native(Entity entity, uint channel, ushort state, float fade, FfiEase curve, byte restart, byte sync, ulong owner, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_play_state(Entity entity, uint channel, ushort state, float fade, FfiEase curve, byte restart, byte sync, ulong owner, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_play_state_native(entity, channel, state, fade, curve, restart, sync, owner, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_play_state_native(entity, channel, state, fade, curve, restart, sync, owner, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Ask a 2D graph state to follow a playback on the update its clip ends.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_then_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_then_state_native(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, FfiEase curve, float early_fade, byte sync, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_then_state(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, FfiEase curve, float early_fade, byte sync, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_then_state_native(entity, predecessor, channel, state, fade, curve, early_fade, sync, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_then_state_native(entity, predecessor, channel, state, fade, curve, early_fade, sync, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_then_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Move the shown 2D graph state's clips to a normalized time.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_seek_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_seek_state_native(Entity entity, uint channel, ushort state, float normalized, byte events);
+
+    internal static StatusCode acacia_animator2d_seek_state(Entity entity, uint channel, ushort state, float normalized, byte events)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_seek_state_native(entity, channel, state, normalized, events);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_seek_state_native(entity, channel, state, normalized, events);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_seek_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Play a Montage2D on the entity's Animator2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_montage")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_play_montage_native(Entity entity, ulong montage_handle, float speed, ulong owner, byte replacement, byte on_owner_exit, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_play_montage(Entity entity, ulong montage_handle, float speed, ulong owner, byte replacement, byte on_owner_exit, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_play_montage_native(entity, montage_handle, speed, owner, replacement, on_owner_exit, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_play_montage_native(entity, montage_handle, speed, owner, replacement, on_owner_exit, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play_montage", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Play a Montage2D under its authored interruption policy on the entity's Animator2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_montage_authored")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_play_montage_authored_native(Entity entity, ulong montage_handle, float speed, ulong owner, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_play_montage_authored(Entity entity, ulong montage_handle, float speed, ulong owner, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_play_montage_authored_native(entity, montage_handle, speed, owner, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_play_montage_authored_native(entity, montage_handle, speed, owner, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play_montage_authored", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Check if a Montage2D holds the given slot (writes 0 or 1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_is_montage_active")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_is_montage_active_native(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_is_montage_active(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_is_montage_active_native(entity, slot_ptr, slot_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_is_montage_active_native(entity, slot_ptr, slot_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_is_montage_active", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Jump to a named section within an active Montage2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_montage_jump")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_montage_jump_native(Entity entity, FfiPlaybackHandle handle, IntPtr section_ptr, int section_len);
+
+    internal static StatusCode acacia_animator2d_montage_jump(Entity entity, FfiPlaybackHandle handle, IntPtr section_ptr, int section_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_montage_jump_native(entity, handle, section_ptr, section_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_montage_jump_native(entity, handle, section_ptr, section_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_montage_jump", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Poll capture or restore completion; NotReady means pending.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_status")]

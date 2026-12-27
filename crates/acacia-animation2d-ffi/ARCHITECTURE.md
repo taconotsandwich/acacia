@@ -15,9 +15,10 @@ Package: `acacia-animation2d`. Zone: runtime.
 - Exports checked read/write C ABI accessors for `SkeletonRenderer`,
   `SkeletonShadowCaster`, `SocketAttachment2D`,
   `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D`.
-- Registers `SpriteAnimationClip`, `Skeleton2D`, `Skin2D`, and
-  `AnimationClip2D` as requestable catalog asset types and probes managed
-  component IDs 36 and 90..=96. Holds no animation logic of its own.
+- Registers `SpriteAnimationClip`, `Skeleton2D`, `Skin2D`, `AnimationClip2D`,
+  `AnimationGraph2D`, and `Montage2D` as requestable catalog asset types and
+  probes managed component IDs 36 and 90..=96. Holds no animation logic of its
+  own.
 
 ## Layout
 
@@ -25,7 +26,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 |---|---|
 | `playback`, `queries`, `owned` | `SpriteAnimator` direct writes (`checked_write`), reads, and owned `PlaybackHandle` lifecycle |
 | `assets2d`, `custom_skin2d` | Loaded `AnimationClip2D`/`Skeleton2D` asset queries and runtime `CustomSkin2D` lifecycle over `CustomSkinTable2D` |
-| `animator2d`, `animator2d_tracks`, `animator2d_pose` | `Animator2D` properties, asset/skin bindings, multi-track playback/chaining/tuning, slot/bone/constraint overrides, point/bounding-box queries, checkpoints, and 2D ragdoll transitions |
+| `animator2d`, `animator2d_tracks`, `animator2d_graph`, `animator2d_montage`, `animator2d_pose` | `Animator2D` properties, asset/skin/graph bindings, typed/owned parameters, state playback channels, montages, multi-track playback/chaining/tuning, slot/bone/constraint overrides, point/bounding-box queries, checkpoints, and 2D ragdoll transitions |
 | `skeleton_renderer` | `SkeletonRenderer` color, dark tint, fill, sort layer/order, visibility, premultiplied alpha, `TextureRef` override, per-slot tints, and separator slots |
 | `components2d` | `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D` reads and checked writes |
 | `ffi_helpers` | Shared UTF-8, bool-byte, and asset-UUID boundary codecs |
@@ -67,9 +68,11 @@ Package: `acacia-animation2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/mod.rs` (direct sprite playback), `src/tests/owned.rs` (owned
-  sprite playback), `src/tests/catalog.rs` (all four 2D animation asset
+  sprite playback), `src/tests/catalog.rs` (all six 2D animation asset
   types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
-  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle).
+  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle), and
+  `src/tests/graph.rs` (`AnimationGraph2D` parameters, state channels,
+  `Montage2D`, and deferred script overlay semantics).
 - Steps: `breadth.acacia-animation2d-ffi`;
   `animation.identity.invalidated-handle.sprite`,
   `animation.native-managed.owner-gone.sprite-release` and

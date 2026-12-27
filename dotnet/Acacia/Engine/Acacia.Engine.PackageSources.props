@@ -482,8 +482,11 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animation2DInterop.cs" />
     <Compile Include="Animation2D/AnimationClip2DAsset.cs" />
+    <Compile Include="Animation2D/AnimationGraph2DAsset.cs" />
     <Compile Include="Animation2D/AnimationPlayback2D.cs" />
     <Compile Include="Animation2D/Animator2D.Constraints.cs" />
+    <Compile Include="Animation2D/Animator2D.Graph.cs" />
+    <Compile Include="Animation2D/Animator2D.Playback.cs" />
     <Compile Include="Animation2D/Animator2D.Pose.cs" />
     <Compile Include="Animation2D/Animator2D.Ragdoll.cs" />
     <Compile Include="Animation2D/Animator2D.Tracks.cs" />
@@ -491,6 +494,7 @@
     <Compile Include="Animation2D/BonePose2D.cs" />
     <Compile Include="Animation2D/CustomSkin2D.cs" />
     <Compile Include="Animation2D/IKConstraintIndex.cs" />
+    <Compile Include="Animation2D/Montage2DAsset.cs" />
     <Compile Include="Animation2D/PathConstraintIndex.cs" />
     <Compile Include="Animation2D/PhysicsConstraintIndex.cs" />
     <Compile Include="Animation2D/RagdollBoneEntry2D.cs" />
@@ -2077,6 +2081,17 @@
     <Compile Include="Timeline/TrackGroup.cs" />
     <Compile Include="Timeline/TrackTypeId.cs" />
     <Compile Include="Timeline/WrapMode.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="Timeline/Animation2DTimelineRegistration.cs" />
+    <Compile Include="Timeline/AnimationOverride2DBinder.cs" />
+    <Compile Include="Timeline/Animator2DSkinBinder.cs" />
+    <Compile Include="Timeline/Animator2DSlotBinder.cs" />
+    <Compile Include="Timeline/Animator2DTrackBinder.cs" />
+    <Compile Include="Timeline/TimelineAnimationOverride2DClip.cs" />
+    <Compile Include="Timeline/TimelineAnimator2DSkinClip.cs" />
+    <Compile Include="Timeline/TimelineAnimator2DSlotClip.cs" />
+    <Compile Include="Timeline/TimelineAnimator2DTrackClip.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
     <Compile Include="Tweening/Tween.cs" />

@@ -835,6 +835,7 @@ pub struct AnimationClip2D {
     duration: f32,
     timelines: Vec<Timeline2D>,
     tags: Vec<AnimationTag>,
+    #[cfg_attr(not(feature = "render"), allow(dead_code))]
     sync_markers: Vec<SyncMarker>,
 }
 
@@ -944,7 +945,8 @@ impl AnimationClip2D {
         &self.tags
     }
 
-    pub fn sync_markers(&self) -> &[SyncMarker] {
+    #[cfg(feature = "render")]
+    pub(crate) fn sync_markers(&self) -> &[SyncMarker] {
         &self.sync_markers
     }
 }

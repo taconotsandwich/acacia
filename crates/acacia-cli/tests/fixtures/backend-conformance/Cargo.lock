@@ -89,6 +89,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-shader",
  "acacia-spline",
+ "acacia-value",
  "acacia-wgsl-minify",
  "bytemuck",
  "earcutr",

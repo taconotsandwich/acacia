@@ -239,6 +239,7 @@ acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d-import",
+    "acacia-graph-import?/animation2d",
     "dep:acacia-animation2d",
 ]
 acacia-environment3d = [

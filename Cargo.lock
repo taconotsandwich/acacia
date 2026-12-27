@@ -218,6 +218,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-value",
  "glam 0.34.2",
  "toml",
  "uuid",

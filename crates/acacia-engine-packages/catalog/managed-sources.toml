@@ -502,8 +502,11 @@ requirements = [["acacia-animation2d"]]
 files = [
   "Animation2D/Animation2DInterop.cs",
   "Animation2D/AnimationClip2DAsset.cs",
+  "Animation2D/AnimationGraph2DAsset.cs",
   "Animation2D/AnimationPlayback2D.cs",
   "Animation2D/Animator2D.Constraints.cs",
+  "Animation2D/Animator2D.Graph.cs",
+  "Animation2D/Animator2D.Playback.cs",
   "Animation2D/Animator2D.Pose.cs",
   "Animation2D/Animator2D.Ragdoll.cs",
   "Animation2D/Animator2D.Tracks.cs",
@@ -511,6 +514,7 @@ files = [
   "Animation2D/BonePose2D.cs",
   "Animation2D/CustomSkin2D.cs",
   "Animation2D/IKConstraintIndex.cs",
+  "Animation2D/Montage2DAsset.cs",
   "Animation2D/PathConstraintIndex.cs",
   "Animation2D/PhysicsConstraintIndex.cs",
   "Animation2D/RagdollBoneEntry2D.cs",
@@ -2229,6 +2233,20 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-timeline"]]
+files = [
+  "Timeline/Animation2DTimelineRegistration.cs",
+  "Timeline/AnimationOverride2DBinder.cs",
+  "Timeline/Animator2DSkinBinder.cs",
+  "Timeline/Animator2DSlotBinder.cs",
+  "Timeline/Animator2DTrackBinder.cs",
+  "Timeline/TimelineAnimationOverride2DClip.cs",
+  "Timeline/TimelineAnimator2DSkinClip.cs",
+  "Timeline/TimelineAnimator2DSlotClip.cs",
+  "Timeline/TimelineAnimator2DTrackClip.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-tweening"]]
 files = [
   "Tweening/Tween.cs",
@@ -3234,6 +3252,12 @@ files = [
 requirements = [["acacia-animation2d"]]
 files = [
   "Animation2DScriptApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-timeline"]]
+files = [
+  "Animation2DGraphAndTimelineTests.cs",
 ]
 
 [[projects.groups]]
