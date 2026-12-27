@@ -480,12 +480,47 @@
     <Compile Include="Zones/Zones.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
+    <Compile Include="Animation2D/Animation2DInterop.cs" />
+    <Compile Include="Animation2D/AnimationClip2DAsset.cs" />
+    <Compile Include="Animation2D/AnimationPlayback2D.cs" />
+    <Compile Include="Animation2D/Animator2D.Constraints.cs" />
+    <Compile Include="Animation2D/Animator2D.Pose.cs" />
+    <Compile Include="Animation2D/Animator2D.Ragdoll.cs" />
+    <Compile Include="Animation2D/Animator2D.Tracks.cs" />
+    <Compile Include="Animation2D/Animator2D.cs" />
+    <Compile Include="Animation2D/BonePose2D.cs" />
+    <Compile Include="Animation2D/CustomSkin2D.cs" />
+    <Compile Include="Animation2D/IKConstraintIndex.cs" />
+    <Compile Include="Animation2D/PathConstraintIndex.cs" />
+    <Compile Include="Animation2D/PhysicsConstraintIndex.cs" />
+    <Compile Include="Animation2D/RagdollBoneEntry2D.cs" />
+    <Compile Include="Animation2D/RagdollMapping2D.cs" />
+    <Compile Include="Animation2D/RagdollMode2D.cs" />
+    <Compile Include="Animation2D/Skeleton2DAsset.cs" />
+    <Compile Include="Animation2D/SkeletonCollider.cs" />
+    <Compile Include="Animation2D/SkeletonRenderer.cs" />
+    <Compile Include="Animation2D/SkeletonShadowCaster.cs" />
+    <Compile Include="Animation2D/Skin2DAsset.cs" />
+    <Compile Include="Animation2D/SlotIndex.cs" />
+    <Compile Include="Animation2D/SlotTintOverride2D.cs" />
+    <Compile Include="Animation2D/SocketAttachment2D.cs" />
     <Compile Include="Animation2D/SpriteAnimationClipAsset.cs" />
     <Compile Include="Animation2D/SpriteAnimator.cs" />
     <Compile Include="Animation2D/SpriteAnimatorFinishedEvent.cs" />
+    <Compile Include="Animation2D/SpritePlayOptions.cs" />
     <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Animation2D/SpriteReplacement.cs" />
+    <Compile Include="Animation2D/TrackMixBlend.cs" />
+    <Compile Include="Animation2D/TrackPlayOptions.cs" />
+    <Compile Include="Animation2D/TransformAnimationTarget2D.cs" />
+    <Compile Include="Animation2D/TransformConstraintIndex.cs" />
+    <Compile Include="Enablement/Animator2D.g.cs" />
+    <Compile Include="Enablement/RagdollMapping2D.g.cs" />
+    <Compile Include="Enablement/SkeletonCollider.g.cs" />
+    <Compile Include="Enablement/SkeletonShadowCaster.g.cs" />
+    <Compile Include="Enablement/SocketAttachment2D.g.cs" />
     <Compile Include="Enablement/SpriteAnimator.g.cs" />
+    <Compile Include="Enablement/TransformAnimationTarget2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation/AnimationBool.cs" />
@@ -526,7 +561,6 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation3D/AnimationClip3DAsset.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
-    <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/RetargetMapAsset.cs" />
     <Compile Include="Animation3D/AnimationGraphBinary.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace1DBuilder.cs" />
@@ -596,6 +630,7 @@
     <Compile Include="Enablement/Animator3D.g.cs" />
     <Compile Include="Animation3D/AnimationPlayback.cs" />
     <Compile Include="Animation3D/Animator3D.Playback.cs" />
+    <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/PoseParameterLookup.cs" />
     <Compile Include="Animation3D/Montage3DAsset.cs" />
   </ItemGroup>

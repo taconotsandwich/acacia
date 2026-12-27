@@ -147,6 +147,15 @@ public static partial class Assets
             "acacia.animation2d.spriteanimationclip",
             static (id, handle) => new SpriteAnimationClipAsset(id, handle)
         );
+        RegisterAssetServerAsset<Skeleton2DAsset>("acacia.animation2d.skeleton2d", static (id, handle) =>
+            new Skeleton2DAsset(id, handle)
+        );
+        RegisterAssetServerAsset<Skin2DAsset>("acacia.animation2d.skin2d", static (id, handle) =>
+            new Skin2DAsset(id, handle)
+        );
+        RegisterAssetServerAsset<AnimationClip2DAsset>("acacia.animation2d.animationclip2d", static (id, handle) =>
+            new AnimationClip2DAsset(id, handle)
+        );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
         RegisterCatalogType<Terrain2D.ShapeProfileAsset>("acacia.terrain.shapeprofile");

@@ -93,7 +93,14 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "SkinnedMeshRenderer"
         | "BillboardRenderer" => Some("acacia-rendering3d"),
         "SpriteRenderer" | "Camera2D" | "ParallaxLayer" | "SortingGroup" | "SpriteMask" => Some("acacia-rendering2d"),
-        "SpriteAnimator" => Some("acacia-animation2d"),
+        "SpriteAnimator"
+        | "Animator2D"
+        | "SkeletonRenderer"
+        | "SkeletonShadowCaster"
+        | "SocketAttachment2D"
+        | "TransformAnimationTarget2D"
+        | "SkeletonCollider"
+        | "RagdollMapping2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "Tilemap3D" => Some("acacia-tilemap3d"),
         "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),

@@ -375,3 +375,4 @@ fn deferred_writes_check_immediately_and_read_through_overlay() {
 }
 
 mod owned;
+mod skeletal;

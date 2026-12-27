@@ -79,6 +79,13 @@ internal enum ManagedComponentKind : uint
     ParallaxLayer = 87,
     SortingGroup = 88,
     SpriteMask = 89,
+    Animator2D = 90,
+    SkeletonRenderer = 91,
+    SkeletonShadowCaster = 92,
+    SocketAttachment2D = 93,
+    TransformAnimationTarget2D = 94,
+    SkeletonCollider = 95,
+    RagdollMapping2D = 96,
 }
 
 internal enum NativeComponentCategory : uint
@@ -311,6 +318,27 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteMask>(ManagedComponentKind.SpriteMask);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.Animator2D>(ManagedComponentKind.Animator2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.SkeletonRenderer>(ManagedComponentKind.SkeletonRenderer);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.SkeletonShadowCaster>(ManagedComponentKind.SkeletonShadowCaster);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.SocketAttachment2D>(ManagedComponentKind.SocketAttachment2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.TransformAnimationTarget2D>(ManagedComponentKind.TransformAnimationTarget2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.SkeletonCollider>(ManagedComponentKind.SkeletonCollider);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.RagdollMapping2D>(ManagedComponentKind.RagdollMapping2D);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -557,6 +585,27 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
             ManagedComponentKind.SpriteMask => new global::Acacia.Engine.Rendering2D.SpriteMask(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.SkeletonRenderer => new global::Acacia.Engine.Animation2D.SkeletonRenderer(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.SkeletonShadowCaster => new global::Acacia.Engine.Animation2D.SkeletonShadowCaster(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.SocketAttachment2D => new global::Acacia.Engine.Animation2D.SocketAttachment2D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.TransformAnimationTarget2D => new global::Acacia.Engine.Animation2D.TransformAnimationTarget2D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.SkeletonCollider => new global::Acacia.Engine.Animation2D.SkeletonCollider(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+            ManagedComponentKind.RagdollMapping2D => new global::Acacia.Engine.Animation2D.RagdollMapping2D(entity),
 #endif
             _ => null,
         };

@@ -339,7 +339,18 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-navigation3d");
     }
 
-    if name.starts_with("acacia_sprite_animator") {
+    if name.starts_with("acacia_sprite_animator")
+        || name.starts_with("acacia_animator2d")
+        || name.starts_with("acacia_animation_clip2d")
+        || name.starts_with("acacia_custom_skin2d")
+        || name.starts_with("acacia_skeleton2d")
+        || name.starts_with("acacia_skeleton_renderer")
+        || name.starts_with("acacia_skeleton_shadow_caster")
+        || name.starts_with("acacia_skeleton_collider")
+        || name.starts_with("acacia_socket_attachment2d")
+        || name.starts_with("acacia_transform_animation_target2d")
+        || name.starts_with("acacia_ragdoll_mapping2d")
+    {
         return Some("acacia-animation2d");
     }
     if name.starts_with("acacia_animator3d")

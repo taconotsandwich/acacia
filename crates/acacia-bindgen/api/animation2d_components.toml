@@ -1,0 +1,609 @@
+package = "acacia-animation2d"
+namespace = "Acacia.Engine.Animation2D"
+
+# ---------------------------------------------------------------------------
+# SkeletonRenderer
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Color" },
+]
+doc = "Read the light tint color of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "color", type = "*const Color" },
+]
+doc = "Write the unit-range light tint color of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_dark_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_color", type = "*mut Color" },
+]
+doc = "Read the optional two-color dark tint of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_dark_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has_dark", type = "u8" },
+    { name = "color", type = "*const Color" },
+]
+doc = "Write or clear the optional two-color dark tint of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_fill"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Color" },
+]
+doc = "Read the solid fill color of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_fill"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "fill", type = "*const Color" },
+]
+doc = "Write the unit-range solid fill color of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read the SortLayer index of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "layer", type = "u8" },
+]
+doc = "Write the SortLayer index of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut i16" },
+]
+doc = "Read the SortOrder value of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "order", type = "i16" },
+]
+doc = "Write the SortOrder value of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_visible"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read Visible (0 or 1) from an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_visible"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "visible", type = "u8" },
+]
+doc = "Write Visible (0 or 1) on an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_premultiplied_alpha"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read PremultipliedAlpha (0 or 1) from an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_premultiplied_alpha"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "premultiplied", type = "u8" },
+]
+doc = "Write PremultipliedAlpha (0 or 1) on an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_texture_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut TextureRef" },
+]
+doc = "Read the TextureRef override of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_texture_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "texture", type = "*const TextureRef" },
+]
+doc = "Write the TextureRef override of an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_slot_tint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_color", type = "*mut Color" },
+    { name = "out_has_dark", type = "*mut u8" },
+    { name = "out_dark", type = "*mut Color" },
+]
+doc = "Read the per-slot SlotTintOverride2D on an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_slot_tint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+    { name = "color", type = "*const Color" },
+    { name = "has_dark", type = "u8" },
+    { name = "dark_color", type = "*const Color" },
+]
+doc = "Write a per-slot SlotTintOverride2D on an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_clear_slot_tint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+    { name = "out_removed", type = "*mut u8" },
+]
+doc = "Clear a per-slot tint override on an entity's SkeletonRenderer, writing 1 if present."
+
+[[functions]]
+name = "acacia_skeleton_renderer_clear_slot_tint_overrides"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all per-slot tint overrides on an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_get_separator_slots"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u16" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read sorted separator slot indices from an entity's SkeletonRenderer."
+
+[[functions]]
+name = "acacia_skeleton_renderer_set_separator_slots"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slots_ptr", type = "*const u16" },
+    { name = "slots_len", type = "i32" },
+]
+doc = "Set sorted deduplicated separator slot indices on an entity's SkeletonRenderer."
+
+# ---------------------------------------------------------------------------
+# SkeletonShadowCaster
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_skeleton_shadow_caster_get_source_slot"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read the SourceSlot name of an entity's SkeletonShadowCaster (length 0 when unset)."
+
+[[functions]]
+name = "acacia_skeleton_shadow_caster_set_source_slot"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Set or clear (when name_len == 0) the SourceSlot name of an entity's SkeletonShadowCaster."
+
+# ---------------------------------------------------------------------------
+# SocketAttachment2D
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_source"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_source", type = "*mut Entity" },
+]
+doc = "Read the optional explicit source entity of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_source"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has_source", type = "u8" },
+    { name = "source", type = "Entity" },
+]
+doc = "Set or clear the explicit source entity of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_bone_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read BoneName of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_bone_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Write BoneName of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_slot_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read SlotName of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_slot_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Write SlotName of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_offset_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read OffsetPosition of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_offset_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "*const Vec2" },
+]
+doc = "Write finite OffsetPosition of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_offset_rotation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read OffsetRotation (radians) of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_offset_rotation"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "rotation", type = "f32" },
+]
+doc = "Write finite OffsetRotation (radians) of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_get_offset_scale"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read OffsetScale of an entity's SocketAttachment2D."
+
+[[functions]]
+name = "acacia_socket_attachment2d_set_offset_scale"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "scale", type = "*const Vec2" },
+]
+doc = "Write finite OffsetScale of an entity's SocketAttachment2D."
+
+# ---------------------------------------------------------------------------
+# TransformAnimationTarget2D
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_transform_animation_target2d_get_bone_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u16" },
+]
+doc = "Read BoneIndex of an entity's TransformAnimationTarget2D."
+
+[[functions]]
+name = "acacia_transform_animation_target2d_set_bone_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "bone_index", type = "u16" },
+]
+doc = "Write BoneIndex of an entity's TransformAnimationTarget2D."
+
+[[functions]]
+name = "acacia_transform_animation_target2d_get_import_scale"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read ImportScale of an entity's TransformAnimationTarget2D."
+
+[[functions]]
+name = "acacia_transform_animation_target2d_set_import_scale"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "import_scale", type = "f32" },
+]
+doc = "Write finite ImportScale of an entity's TransformAnimationTarget2D."
+
+# ---------------------------------------------------------------------------
+# SkeletonCollider
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_skeleton_collider_get_source"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_source", type = "*mut Entity" },
+]
+doc = "Read the optional explicit source entity of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_set_source"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has_source", type = "u8" },
+    { name = "source", type = "Entity" },
+]
+doc = "Set or clear the explicit source entity of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_get_slot_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read SlotName of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_set_slot_name"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Write SlotName of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_get_attachment_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read AttachmentOverride of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_set_attachment_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Write AttachmentOverride of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_get_is_trigger"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read IsTrigger (0 or 1) of an entity's SkeletonCollider."
+
+[[functions]]
+name = "acacia_skeleton_collider_set_is_trigger"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "is_trigger", type = "u8" },
+]
+doc = "Write IsTrigger (0 or 1) of an entity's SkeletonCollider."
+
+# ---------------------------------------------------------------------------
+# RagdollMapping2D
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read RagdollMode2D (0 = Animated, 1 = Ragdoll) of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_set_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Write RagdollMode2D (0 = Animated, 1 = Ragdoll) of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_blend_duration"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read BlendDuration (seconds) of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_set_blend_duration"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "seconds", type = "f32" },
+]
+doc = "Write finite non-negative BlendDuration (seconds) of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_recovery_root_bone"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read RecoveryRootBone of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_set_recovery_root_bone"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Write RecoveryRootBone of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_phase"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read RagdollPhase (0 = Animated, 1 = Entering, 2 = Simulated, 3 = Recovering) of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_blend_weight"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read current blend weight in [0, 1] of an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_bone_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the number of RagdollBoneEntry2D rows on an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_get_bone"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "name_ptr", type = "*mut u8" },
+    { name = "name_cap", type = "i32" },
+    { name = "name_len", type = "*mut u32", web_single_value = true },
+    { name = "out_has_body", type = "*mut u8", web_single_value = true },
+    { name = "out_body", type = "*mut Entity", web_single_value = true },
+    { name = "out_weight", type = "*mut f32", web_single_value = true },
+]
+doc = "Read one RagdollBoneEntry2D row by index from an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_clear_bones"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all bone rows on an entity's RagdollMapping2D."
+
+[[functions]]
+name = "acacia_ragdoll_mapping2d_push_bone"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "has_body", type = "u8" },
+    { name = "body", type = "Entity" },
+    { name = "physics_weight", type = "f32" },
+]
+doc = "Append one RagdollBoneEntry2D row to an entity's RagdollMapping2D."

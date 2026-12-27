@@ -197,14 +197,18 @@ name = "acacia-animation2d-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-animation-core",
+ "acacia-animation-ffi",
  "acacia-animation2d",
+ "acacia-app",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "glam 0.34.2",
  "toml",
  "uuid",
 ]

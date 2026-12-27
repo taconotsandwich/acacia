@@ -17,6 +17,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_checkpoint_restore();
         #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_checkpoint_status();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animation_clip2d_duration();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip3d_duration();
         #[cfg(feature = "acacia-animation3d")]
@@ -33,6 +35,130 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_set_streaming_budget();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_streaming_stats();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_capture_checkpoint();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_bone_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_bone_overrides();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_ik_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_path_constraint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_physics_constraint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_slot_attachment_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_slot_attachment_overrides();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_track();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_tracks();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_clear_transform_constraint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_auto_play();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_bone_local_pose();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_bone_world_pose();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_clock();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_flip_x();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_flip_y();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_track_alpha();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_track_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_track_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_track_time();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_update_mode();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_hit_test_bounding_box();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_is_tag_active();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_physics_rotate();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_physics_translate();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_play_track();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_play_track_options();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_query_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_ragdoll_state();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_ragdoll_transition();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback_owner();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_reset_physics();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_sample_point_attachment();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_seek_track();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_auto_play();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_bone_local_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_clip();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_clock();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_custom_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_empty_track();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_flip_x();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_flip_y();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_ik_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_path_constraint_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_path_constraint_position();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_physics_constraint_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_skeleton();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_slot_attachment();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_track_alpha();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_track_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_transform_constraint_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_update_mode();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_stop_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_then_empty_track();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_then_track();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_capture_checkpoint();
         #[cfg(feature = "acacia-animation3d")]
@@ -1880,6 +2006,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_curve_step_index();
         fn acacia_curve_validate_keys();
         fn acacia_curve_wrap_time();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_add_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_clear();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_copy_slot_entry();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_create();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_finalize();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_release();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_custom_skin2d_remove_slot_entry();
         fn acacia_data_evict();
         fn acacia_data_load();
         fn acacia_data_load_ref();
@@ -2988,6 +3128,30 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_project_material_get_texture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_get_uniform();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_bone_count();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_clear_bones();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_blend_duration();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_blend_weight();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_bone();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_mode();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_phase();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_get_recovery_root_bone();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_push_bone();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_set_blend_duration();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_set_mode();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_ragdoll_mapping2d_set_recovery_root_bone();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_raster_pass_abort();
         #[cfg(feature = "acacia-rendering")]
@@ -3340,10 +3504,102 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_shadows_set_filter();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_shadows_set_quality();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_bone_count();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_bone_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_clip();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_ik_constraint_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_path_constraint_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_physics_constraint_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_slot_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_get_transform_constraint_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_asset_slot_count();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_bone_count();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_get_bone_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_get_slot_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton2d_slot_count();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_skeleton3d_bone_count();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_skeleton3d_get_bone_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_get_attachment_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_get_is_trigger();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_get_slot_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_get_source();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_set_attachment_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_set_is_trigger();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_set_slot_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_collider_set_source();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_clear_slot_tint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_clear_slot_tint_overrides();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_color();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_dark_color();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_fill();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_premultiplied_alpha();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_separator_slots();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_slot_tint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_sort_layer();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_sort_order();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_texture_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_get_visible();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_color();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_dark_color();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_fill();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_premultiplied_alpha();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_separator_slots();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_slot_tint_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_sort_layer();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_sort_order();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_texture_override();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_renderer_set_visible();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_shadow_caster_get_source_slot();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_skeleton_shadow_caster_set_source_slot();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_clear_blend_shape_weights();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
@@ -3374,6 +3630,30 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_skinned_mesh_renderer_set_skin_influences();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_skinned_mesh_renderer_set_skin_matrices();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_bone_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_offset_position();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_offset_rotation();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_offset_scale();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_slot_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_get_source();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_bone_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_offset_position();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_offset_rotation();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_offset_scale();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_slot_name();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_socket_attachment2d_set_source();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sorting_group_get_sort_layer();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3949,6 +4229,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_transform3d_set_position_batch();
         #[cfg(feature = "dimension-3d")]
         fn acacia_transform3d_teleport();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_transform_animation_target2d_get_bone_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_transform_animation_target2d_get_import_scale();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_transform_animation_target2d_set_bone_index();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_transform_animation_target2d_set_import_scale();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_active_count();
         #[cfg(feature = "acacia-tweening")]
@@ -4486,6 +4774,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_checkpoint_restore as *const () as usize);
     #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_checkpoint_status as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animation_clip2d_duration as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip3d_duration as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -4502,6 +4792,130 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_set_streaming_budget as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_streaming_stats as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_capture_checkpoint as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_bone_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_bone_overrides as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_ik_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_path_constraint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_physics_constraint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_slot_attachment_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_slot_attachment_overrides as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_track as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_tracks as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_clear_transform_constraint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_auto_play as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_bone_local_pose as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_bone_world_pose as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_clock as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_flip_x as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_track_alpha as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_track_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_track_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_track_time as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_update_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_hit_test_bounding_box as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_is_tag_active as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_physics_rotate as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_physics_translate as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_play_track as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_play_track_options as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_query_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_ragdoll_state as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_ragdoll_transition as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback_owner as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_reset_physics as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_sample_point_attachment as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_seek_track as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_auto_play as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_bone_local_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_clip as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_clock as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_custom_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_empty_track as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_flip_x as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_ik_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_path_constraint_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_path_constraint_position as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_physics_constraint_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_skeleton as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_slot_attachment as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_track_alpha as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_track_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_transform_constraint_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_update_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_stop_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_then_empty_track as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_then_track as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_capture_checkpoint as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -6349,6 +6763,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_curve_step_index as *const () as usize);
     black_box(acacia_curve_validate_keys as *const () as usize);
     black_box(acacia_curve_wrap_time as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_add_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_clear as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_copy_slot_entry as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_create as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_finalize as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_release as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_custom_skin2d_remove_slot_entry as *const () as usize);
     black_box(acacia_data_evict as *const () as usize);
     black_box(acacia_data_load as *const () as usize);
     black_box(acacia_data_load_ref as *const () as usize);
@@ -7457,6 +7885,30 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_project_material_get_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_get_uniform as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_bone_count as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_clear_bones as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_blend_duration as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_blend_weight as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_bone as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_phase as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_get_recovery_root_bone as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_push_bone as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_set_blend_duration as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_set_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_ragdoll_mapping2d_set_recovery_root_bone as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_raster_pass_abort as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -7809,10 +8261,102 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_shadows_set_filter as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_shadows_set_quality as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_bone_count as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_bone_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_clip as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_ik_constraint_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_path_constraint_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_physics_constraint_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_slot_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_get_transform_constraint_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_asset_slot_count as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_bone_count as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_get_bone_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_get_slot_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton2d_slot_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_skeleton3d_bone_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_skeleton3d_get_bone_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_get_attachment_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_get_is_trigger as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_get_slot_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_get_source as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_set_attachment_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_set_is_trigger as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_set_slot_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_collider_set_source as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_clear_slot_tint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_clear_slot_tint_overrides as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_color as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_dark_color as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_fill as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_premultiplied_alpha as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_separator_slots as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_slot_tint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_texture_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_get_visible as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_color as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_dark_color as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_fill as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_premultiplied_alpha as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_separator_slots as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_slot_tint_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_texture_override as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_renderer_set_visible as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_shadow_caster_get_source_slot as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_skeleton_shadow_caster_set_source_slot as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_clear_blend_shape_weights as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
@@ -7843,6 +8387,30 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skinned_mesh_renderer_set_skin_influences as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_matrices as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_bone_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_offset_position as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_offset_rotation as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_offset_scale as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_slot_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_get_source as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_bone_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_offset_position as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_offset_rotation as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_offset_scale as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_slot_name as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_socket_attachment2d_set_source as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sorting_group_get_sort_layer as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -8418,6 +8986,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_transform3d_set_position_batch as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_transform3d_teleport as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_transform_animation_target2d_get_bone_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_transform_animation_target2d_get_import_scale as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_transform_animation_target2d_set_bone_index as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_transform_animation_target2d_set_import_scale as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_active_count as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

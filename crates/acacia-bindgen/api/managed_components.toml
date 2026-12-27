@@ -418,3 +418,46 @@ id = 89
 name = "SpriteMask"
 enableable = true
 csharp_type = "global::Acacia.Engine.Rendering2D.SpriteMask"
+
+[[managed_components]]
+id = 90
+name = "Animator2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.Animator2D"
+
+[[managed_components]]
+id = 91
+name = "SkeletonRenderer"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.SkeletonRenderer"
+csharp_bases = ["Renderer", "Renderer2D"]
+
+[[managed_components]]
+id = 92
+name = "SkeletonShadowCaster"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.SkeletonShadowCaster"
+
+[[managed_components]]
+id = 93
+name = "SocketAttachment2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.SocketAttachment2D"
+
+[[managed_components]]
+id = 94
+name = "TransformAnimationTarget2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.TransformAnimationTarget2D"
+
+[[managed_components]]
+id = 95
+name = "SkeletonCollider"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.SkeletonCollider"
+
+[[managed_components]]
+id = 96
+name = "RagdollMapping2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Animation2D.RagdollMapping2D"

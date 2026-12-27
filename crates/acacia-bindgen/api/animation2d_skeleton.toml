@@ -1,0 +1,899 @@
+package = "acacia-animation2d"
+namespace = "Acacia.Engine.Animation2D"
+
+# ---------------------------------------------------------------------------
+# AnimationClip2D & Skeleton2D asset queries
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_animation_clip2d_duration"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the duration in seconds of a loaded AnimationClip2D asset by UUID."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_bone_count"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the bone count of a loaded Skeleton2D asset by UUID."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_slot_count"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the slot count of a loaded Skeleton2D asset by UUID."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_bone_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up a bone index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_slot_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up a slot index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_ik_constraint_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up an IK constraint index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_transform_constraint_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up a transform constraint index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_path_constraint_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up a path constraint index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_physics_constraint_index"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Look up a physics constraint index by name on a loaded Skeleton2D asset, writing -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_clip"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Look up a named AnimationClip2D sub-asset UUID on a loaded Skeleton2D asset."
+
+[[functions]]
+name = "acacia_skeleton2d_asset_get_skin"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_asset_id", type = "*mut u8" },
+]
+doc = "Look up a named Skin2D sub-asset UUID on a loaded Skeleton2D asset."
+
+# ---------------------------------------------------------------------------
+# CustomSkin2D runtime composite skins
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_custom_skin2d_create"
+returns = "StatusCode"
+params = [
+    { name = "skeleton_id_ptr", type = "*const u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Create an empty runtime composite CustomSkin2D targeting the given Skeleton2D UUID."
+
+[[functions]]
+name = "acacia_custom_skin2d_add_skin"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "skin_id_ptr", type = "*const u8" },
+]
+doc = "Merge all attachments, required bones, and constraints from a loaded Skin2D into a CustomSkin2D."
+
+[[functions]]
+name = "acacia_custom_skin2d_copy_slot_entry"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "slot", type = "u16" },
+    { name = "entry_name_ptr", type = "*const u8" },
+    { name = "entry_name_len", type = "i32" },
+    { name = "source_skin_id_ptr", type = "*const u8" },
+]
+doc = "Copy one (slot, entry_name) attachment from a loaded Skin2D into a CustomSkin2D."
+
+[[functions]]
+name = "acacia_custom_skin2d_remove_slot_entry"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "slot", type = "u16" },
+    { name = "entry_name_ptr", type = "*const u8" },
+    { name = "entry_name_len", type = "i32" },
+    { name = "out_removed", type = "*mut u8", web_single_value = true },
+]
+doc = "Remove one (slot, entry_name) attachment from a CustomSkin2D, writing 1 if present."
+
+[[functions]]
+name = "acacia_custom_skin2d_clear"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Clear all attachments, bones, and constraints from a CustomSkin2D."
+
+[[functions]]
+name = "acacia_custom_skin2d_release"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Explicitly dispose a CustomSkin2D handle and release its CustomSkinTable2D entry immediately."
+
+[[functions]]
+name = "acacia_custom_skin2d_finalize"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Finalize a managed CustomSkin2D handle from any thread, retaining its store entry while bound to an Animator2D or checkpoint."
+
+# ---------------------------------------------------------------------------
+# Animator2D properties, asset bindings, and tracks
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_animator2d_set_skeleton"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind a Skeleton2D asset by UUID on an entity's Animator2D, resetting runtime pose and tracks on change."
+
+[[functions]]
+name = "acacia_animator2d_set_skin"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has_skin", type = "u8" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind a Skin2D asset by UUID on an entity's Animator2D, or clear it when has_skin is 0."
+
+[[functions]]
+name = "acacia_animator2d_set_custom_skin"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "u64" },
+]
+doc = "Bind a runtime CustomSkin2D handle on an entity's Animator2D (0 clears it)."
+
+[[functions]]
+name = "acacia_animator2d_clear_skin"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear both the authored Skin2D asset and any CustomSkin2D on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_clip"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has_clip", type = "u8" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind the default AnimationClip2D asset by UUID on an entity's Animator2D, or clear it when has_clip is 0."
+
+[[functions]]
+name = "acacia_animator2d_get_auto_play"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read AutoPlay (0 or 1) from an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_auto_play"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "auto_play", type = "u8" },
+]
+doc = "Write AutoPlay (0 or 1) on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the playback speed multiplier from an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "speed", type = "f32" },
+]
+doc = "Write the finite non-negative playback speed multiplier on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read AnimationUpdateMode (0 = Frame, 1 = Fixed) from an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Write AnimationUpdateMode (0 = Frame, 1 = Fixed) on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the clock domain name driving an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Assign the clock domain name driving an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_flip_x"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read FlipX (0 or 1) from an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_flip_x"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "flip_x", type = "u8" },
+]
+doc = "Write FlipX (0 or 1) on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_flip_y"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read FlipY (0 or 1) from an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_flip_y"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "flip_y", type = "u8" },
+]
+doc = "Write FlipY (0 or 1) on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_play_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "looped", type = "u8" },
+    { name = "mix_blend", type = "u8" },
+    { name = "speed", type = "f32" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play an AnimationClip2D on a track of an entity's Animator2D and write an immediately valid PlaybackHandle."
+
+[[functions]]
+name = "acacia_animator2d_play_track_options"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "looped", type = "u8" },
+    { name = "mix_blend", type = "u8" },
+    { name = "alpha", type = "f32" },
+    { name = "speed", type = "f32" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "hold_previous", type = "u8" },
+    { name = "shortest_rotation", type = "u8" },
+    { name = "event_threshold", type = "f32" },
+    { name = "attachment_threshold", type = "f32" },
+    { name = "draw_order_threshold", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play an AnimationClip2D on a track of an entity's Animator2D using full TrackPlayOptions."
+
+[[functions]]
+name = "acacia_animator2d_then_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "predecessor", type = "PlaybackHandle" },
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "looped", type = "u8" },
+    { name = "mix_blend", type = "u8" },
+    { name = "alpha", type = "f32" },
+    { name = "speed", type = "f32" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "hold_previous", type = "u8" },
+    { name = "shortest_rotation", type = "u8" },
+    { name = "event_threshold", type = "f32" },
+    { name = "attachment_threshold", type = "f32" },
+    { name = "draw_order_threshold", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "delay", type = "f32" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Chain an AnimationClip2D onto the track holding predecessor and write its PlaybackHandle."
+
+[[functions]]
+name = "acacia_animator2d_then_empty_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "predecessor", type = "PlaybackHandle" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "delay", type = "f32" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Chain an empty fade-out onto the track holding predecessor and write its PlaybackHandle."
+
+[[functions]]
+name = "acacia_animator2d_set_mix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "from_id_ptr", type = "*const u8" },
+    { name = "to_id_ptr", type = "*const u8" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+]
+doc = "Register a directed (from, to) clip crossfade on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_empty_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+]
+doc = "Crossfade a track of an entity's Animator2D out to the setup pose."
+
+[[functions]]
+name = "acacia_animator2d_clear_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+]
+doc = "Immediately clear one track on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_clear_tracks"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Immediately clear all tracks on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_track_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Read the active PlaybackHandle on a track (or invalid handle when empty)."
+
+[[functions]]
+name = "acacia_animator2d_get_track_alpha"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_alpha", type = "*mut f32" },
+]
+doc = "Read the blend alpha of the active entry on a track."
+
+[[functions]]
+name = "acacia_animator2d_set_track_alpha"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "alpha", type = "f32" },
+]
+doc = "Write the blend alpha in [0, 1] of the active entry on a track."
+
+[[functions]]
+name = "acacia_animator2d_get_track_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_speed", type = "*mut f32" },
+]
+doc = "Read the playback speed multiplier of the active entry on a track."
+
+[[functions]]
+name = "acacia_animator2d_set_track_speed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "speed", type = "f32" },
+]
+doc = "Write the finite non-negative speed multiplier of the active entry on a track."
+
+[[functions]]
+name = "acacia_animator2d_get_track_time"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_seconds", type = "*mut f32" },
+]
+doc = "Read the raw cursor in seconds of the active entry on a track."
+
+[[functions]]
+name = "acacia_animator2d_seek_track"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "track", type = "u32" },
+    { name = "seconds", type = "f32" },
+]
+doc = "Seek the active entry on a track to seconds."
+
+[[functions]]
+name = "acacia_animator2d_stop_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "stop", type = "u8" },
+]
+doc = "Stop an owned playback on an entity's Animator2D (0 = BlendOut, 1 = Immediate)."
+
+[[functions]]
+name = "acacia_animator2d_query_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "out", type = "*mut PlaybackStatus" },
+]
+doc = "Query the PlaybackStatus of an owned playback on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_release_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+]
+doc = "Release a PlaybackHandle on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_release_playback_owner"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "stop", type = "u8" },
+]
+doc = "Stop and release all playbacks owned by owner on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_is_tag_active"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 to out when tag name is active on any track of an entity's Animator2D, 0 otherwise."
+
+[[functions]]
+name = "acacia_animator2d_capture_checkpoint"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u64" },
+]
+doc = "Queue an AnimationCheckpoint capture for an entity's Animator2D at the end of this update."
+
+# ---------------------------------------------------------------------------
+# Skeleton2D entity queries, pose/slot overrides, attachments & constraints
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_skeleton2d_bone_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Write the bone count of an entity's loaded Skeleton2D to out."
+
+[[functions]]
+name = "acacia_skeleton2d_get_bone_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Write the bone index of name in an entity's loaded Skeleton2D to out, or -1 when absent."
+
+[[functions]]
+name = "acacia_skeleton2d_slot_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Write the slot count of an entity's loaded Skeleton2D to out."
+
+[[functions]]
+name = "acacia_skeleton2d_get_slot_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32", web_single_value = true },
+]
+doc = "Write the slot index of name in an entity's loaded Skeleton2D to out, or -1 when absent."
+
+[[functions]]
+name = "acacia_animator2d_set_slot_attachment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+    { name = "has_name", type = "u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Set a persistent attachment override on a slot (has_name = 0 hides the slot)."
+
+[[functions]]
+name = "acacia_animator2d_clear_slot_attachment_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+]
+doc = "Clear a persistent slot attachment override on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_clear_slot_attachment_overrides"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all persistent slot attachment overrides on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_bone_local_pose"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "bone", type = "u16" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_position", type = "*mut Vec2" },
+    { name = "out_rotation", type = "*mut f32" },
+    { name = "out_scale", type = "*mut Vec2" },
+    { name = "out_shear", type = "*mut Vec2" },
+]
+doc = "Read the evaluated local BonePose2D of bone on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_get_bone_world_pose"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "bone", type = "u16" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_position", type = "*mut Vec2" },
+    { name = "out_rotation", type = "*mut f32" },
+    { name = "out_scale", type = "*mut Vec2" },
+]
+doc = "Read the evaluated world-space NodePose2D of bone on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_bone_local_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "bone", type = "u16" },
+    { name = "position", type = "*const Vec2" },
+    { name = "rotation", type = "f32" },
+    { name = "scale", type = "*const Vec2" },
+    { name = "shear", type = "*const Vec2" },
+    { name = "alpha", type = "f32" },
+]
+doc = "Set a persistent local bone pose override blended by alpha before constraints run."
+
+[[functions]]
+name = "acacia_animator2d_clear_bone_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "bone", type = "u16" },
+]
+doc = "Clear a persistent bone local pose override on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_clear_bone_overrides"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all persistent bone local pose overrides on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_sample_point_attachment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot", type = "u16" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_position", type = "*mut Vec2" },
+    { name = "out_rotation", type = "*mut f32" },
+    { name = "out_scale", type = "*mut Vec2" },
+]
+doc = "Sample the active Point attachment on slot in world space."
+
+[[functions]]
+name = "acacia_animator2d_hit_test_bounding_box"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_point", type = "*const Vec2" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_slot", type = "*mut u16" },
+]
+doc = "Hit-test world_point against active deformed BoundingBox attachments in reverse draw order."
+
+[[functions]]
+name = "acacia_animator2d_set_ik_mix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+    { name = "mix", type = "f32" },
+    { name = "softness", type = "f32" },
+    { name = "bend_direction", type = "i32" },
+]
+doc = "Set a persistent IK constraint mix, softness, and bend direction override."
+
+[[functions]]
+name = "acacia_animator2d_clear_ik_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+]
+doc = "Clear a persistent IK constraint override."
+
+[[functions]]
+name = "acacia_animator2d_set_transform_constraint_mix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+    { name = "rotate_mix", type = "f32" },
+    { name = "translate_mix", type = "*const Vec2" },
+    { name = "scale_mix", type = "*const Vec2" },
+    { name = "shear_y_mix", type = "f32" },
+]
+doc = "Set a persistent transform constraint mix override."
+
+[[functions]]
+name = "acacia_animator2d_clear_transform_constraint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+]
+doc = "Clear a persistent transform constraint override."
+
+[[functions]]
+name = "acacia_animator2d_set_path_constraint_position"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+    { name = "position", type = "f32" },
+    { name = "spacing", type = "f32" },
+]
+doc = "Set a persistent path constraint position and spacing override."
+
+[[functions]]
+name = "acacia_animator2d_set_path_constraint_mix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+    { name = "rotate_mix", type = "f32" },
+    { name = "translate_mix", type = "*const Vec2" },
+]
+doc = "Set a persistent path constraint rotate and translate mix override."
+
+[[functions]]
+name = "acacia_animator2d_clear_path_constraint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+]
+doc = "Clear a persistent path constraint override."
+
+[[functions]]
+name = "acacia_animator2d_set_physics_constraint_mix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+    { name = "mix", type = "f32" },
+]
+doc = "Set a persistent physics constraint mix override."
+
+[[functions]]
+name = "acacia_animator2d_clear_physics_constraint_override"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "constraint", type = "u16" },
+]
+doc = "Clear a persistent physics constraint override."
+
+[[functions]]
+name = "acacia_animator2d_physics_translate"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "delta", type = "*const Vec2" },
+]
+doc = "Apply a world-space translation impulse to all Spine 4.2 physics constraints on an entity."
+
+[[functions]]
+name = "acacia_animator2d_physics_rotate"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "origin", type = "*const Vec2" },
+    { name = "radians", type = "f32" },
+]
+doc = "Apply a world-space rotation impulse around origin to all Spine 4.2 physics constraints."
+
+[[functions]]
+name = "acacia_animator2d_reset_physics"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Reset Spine 4.2 physics constraint spring state on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_ragdoll_transition"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "simulate", type = "u8" },
+    { name = "seconds", type = "f32" },
+]
+doc = "Request 2D ragdoll entry (1) or recovery (0) over seconds on an entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_ragdoll_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "phase", type = "*mut u8" },
+    { name = "weight", type = "*mut f32" },
+    { name = "owns_root_motion", type = "*mut u8" },
+]
+doc = "Read the current 2D ragdoll phase, blend weight, and root-motion ownership."

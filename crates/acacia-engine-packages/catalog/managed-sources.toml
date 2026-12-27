@@ -500,12 +500,47 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation2d"]]
 files = [
+  "Animation2D/Animation2DInterop.cs",
+  "Animation2D/AnimationClip2DAsset.cs",
+  "Animation2D/AnimationPlayback2D.cs",
+  "Animation2D/Animator2D.Constraints.cs",
+  "Animation2D/Animator2D.Pose.cs",
+  "Animation2D/Animator2D.Ragdoll.cs",
+  "Animation2D/Animator2D.Tracks.cs",
+  "Animation2D/Animator2D.cs",
+  "Animation2D/BonePose2D.cs",
+  "Animation2D/CustomSkin2D.cs",
+  "Animation2D/IKConstraintIndex.cs",
+  "Animation2D/PathConstraintIndex.cs",
+  "Animation2D/PhysicsConstraintIndex.cs",
+  "Animation2D/RagdollBoneEntry2D.cs",
+  "Animation2D/RagdollMapping2D.cs",
+  "Animation2D/RagdollMode2D.cs",
+  "Animation2D/Skeleton2DAsset.cs",
+  "Animation2D/SkeletonCollider.cs",
+  "Animation2D/SkeletonRenderer.cs",
+  "Animation2D/SkeletonShadowCaster.cs",
+  "Animation2D/Skin2DAsset.cs",
+  "Animation2D/SlotIndex.cs",
+  "Animation2D/SlotTintOverride2D.cs",
+  "Animation2D/SocketAttachment2D.cs",
   "Animation2D/SpriteAnimationClipAsset.cs",
   "Animation2D/SpriteAnimator.cs",
   "Animation2D/SpriteAnimatorFinishedEvent.cs",
+  "Animation2D/SpritePlayOptions.cs",
   "Animation2D/SpritePlayback.cs",
   "Animation2D/SpriteReplacement.cs",
+  "Animation2D/TrackMixBlend.cs",
+  "Animation2D/TrackPlayOptions.cs",
+  "Animation2D/TransformAnimationTarget2D.cs",
+  "Animation2D/TransformConstraintIndex.cs",
+  "Enablement/Animator2D.g.cs",
+  "Enablement/RagdollMapping2D.g.cs",
+  "Enablement/SkeletonCollider.g.cs",
+  "Enablement/SkeletonShadowCaster.g.cs",
+  "Enablement/SocketAttachment2D.g.cs",
   "Enablement/SpriteAnimator.g.cs",
+  "Enablement/TransformAnimationTarget2D.g.cs",
 ]
 
 [[projects.groups]]
@@ -552,7 +587,6 @@ requirements = [["acacia-animation3d"]]
 files = [
   "Animation3D/AnimationClip3DAsset.cs",
   "Animation3D/AnimationClipSource.cs",
-  "Animation3D/LoopMode.cs",
   "Animation3D/RetargetMapAsset.cs",
   "Animation3D/AnimationGraphBinary.cs",
   "Animation3D/AnimationBlendSpace1DBuilder.cs",
@@ -622,6 +656,7 @@ files = [
   "Enablement/Animator3D.g.cs",
   "Animation3D/AnimationPlayback.cs",
   "Animation3D/Animator3D.Playback.cs",
+  "Animation3D/LoopMode.cs",
   "Animation3D/PoseParameterLookup.cs",
   "Animation3D/Montage3DAsset.cs",
 ]
@@ -3183,6 +3218,12 @@ files = [
 requirements = [["acacia-animation2d"], ["acacia-animation3d"], ["acacia-navigation3d"], ["acacia-particles2d"], ["acacia-particles3d"], ["acacia-persistence"], ["acacia-physics2d"], ["acacia-physics3d"]]
 files = [
   "SourceGeneratorTests.RegistrationAndPersistence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"]]
+files = [
+  "Animation2DScriptApiTests.cs",
 ]
 
 [[projects.groups]]
