@@ -160,6 +160,12 @@ pub(super) fn apply_constraint_timeline(
                 ) else {
                     continue;
                 };
+                if constraint.is_none()
+                    && ((*channel == PhysicsChannel2D::Wind && !data.wind_global)
+                        || (*channel == PhysicsChannel2D::Gravity && !data.gravity_global))
+                {
+                    continue;
+                }
                 let prop = PropertyId2D::new(PHYSICS_CHANNEL, idx as u16, *channel as u16);
                 let alpha = params.alpha_for(prop);
                 if alpha <= 0.0 {
@@ -258,6 +264,13 @@ fn get_physics_setup(data: &crate::skeleton::PhysicsConstraintData2D, ch: Physic
         PhysicsChannel2D::Inertia => data.inertia,
         PhysicsChannel2D::Strength => data.strength,
         PhysicsChannel2D::Damping => data.damping,
+        PhysicsChannel2D::Mass => {
+            if data.mass_inverse > 1e-6 {
+                1.0 / data.mass_inverse
+            } else {
+                0.0
+            }
+        }
         PhysicsChannel2D::Wind => data.wind,
         PhysicsChannel2D::Gravity => data.gravity,
         PhysicsChannel2D::Mix => data.mix,
@@ -269,6 +282,13 @@ fn get_physics_override(ov: &PhysicsConstraintOverride2D, ch: PhysicsChannel2D) 
         PhysicsChannel2D::Inertia => ov.inertia,
         PhysicsChannel2D::Strength => ov.strength,
         PhysicsChannel2D::Damping => ov.damping,
+        PhysicsChannel2D::Mass => {
+            if ov.mass_inverse > 1e-6 {
+                1.0 / ov.mass_inverse
+            } else {
+                0.0
+            }
+        }
         PhysicsChannel2D::Wind => ov.wind,
         PhysicsChannel2D::Gravity => ov.gravity,
         PhysicsChannel2D::Mix => ov.mix,
@@ -280,6 +300,9 @@ fn set_physics_channel(ov: &mut PhysicsConstraintOverride2D, ch: PhysicsChannel2
         PhysicsChannel2D::Inertia => ov.inertia = val,
         PhysicsChannel2D::Strength => ov.strength = val,
         PhysicsChannel2D::Damping => ov.damping = val,
+        PhysicsChannel2D::Mass => {
+            ov.mass_inverse = if val > 1e-6 { 1.0 / val } else { 0.0 };
+        }
         PhysicsChannel2D::Wind => ov.wind = val,
         PhysicsChannel2D::Gravity => ov.gravity = val,
         PhysicsChannel2D::Mix => ov.mix = val,

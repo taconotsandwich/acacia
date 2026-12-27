@@ -130,6 +130,15 @@ impl PhysicsConstraintState2D {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PathBoneSample2D {
+    bone: u16,
+    bone_len: f32,
+    pt: Vec2,
+    next_pt: Vec2,
+    tangent_angle: f32,
+}
+
 /// Solves a deformable [`PathConstraintData2D`] by constructing an
 /// [`acacia_spline::Spline2D`] from the target slot's deformed [`PathAttachment2D`]
 /// knots and sampling arc-length or parametric positions and tangents.
@@ -145,6 +154,7 @@ pub fn solve_path_constraint_2d<'a>(
     scratch_vertices: &mut Vec<Vec2>,
 ) {
     let mut bone_lengths = Vec::new();
+    let mut path_samples = Vec::new();
     let mut chain_scratch = Vec::new();
     let mut solved_bone_mask = Vec::new();
     solve_path_constraint_with_scratch(
@@ -157,6 +167,7 @@ pub fn solve_path_constraint_2d<'a>(
         ffd_lookup,
         scratch_vertices,
         &mut bone_lengths,
+        &mut path_samples,
         &mut chain_scratch,
         &mut solved_bone_mask,
     );
@@ -173,6 +184,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
     ffd_lookup: Option<&'a FfdLookup2D<'a>>,
     scratch_vertices: &mut Vec<Vec2>,
     bone_lengths_scratch: &mut Vec<f32>,
+    path_samples_scratch: &mut Vec<PathBoneSample2D>,
     chain_scratch: &mut Vec<u16>,
     solved_bone_mask: &mut Vec<bool>,
 ) {
@@ -233,9 +245,8 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
         }
     };
 
-    solved_bone_mask.clear();
-    solved_bone_mask.resize(skeleton.bones().len(), false);
-    let mut solved_any = false;
+    path_samples_scratch.clear();
+    path_samples_scratch.reserve(data.bones.len());
     let mut cursor_dist = start_distance;
     for (idx, &bone) in data.bones.iter().enumerate() {
         let bone_len = bone_lengths_scratch[idx];
@@ -245,26 +256,38 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
             PathSpacingMode::Percent => ov.spacing * total_length,
             PathSpacingMode::Proportional => bone_len * proportional_scale * ov.spacing.max(1.0),
         };
-
-        if !pose.is_bone_active(bone) {
-            cursor_dist += step;
-            continue;
+        if pose.is_bone_active(bone) {
+            let (pt, tangent_angle) = sample_at_dist(cursor_dist);
+            let next_dist = cursor_dist + step.max(EPSILON);
+            let (next_pt, _) = sample_at_dist(next_dist);
+            path_samples_scratch.push(PathBoneSample2D {
+                bone,
+                bone_len,
+                pt,
+                next_pt,
+                tangent_angle,
+            });
         }
+        cursor_dist += step;
+    }
+
+    path_samples_scratch.sort_unstable_by_key(|s| s.bone);
+
+    solved_bone_mask.clear();
+    solved_bone_mask.resize(skeleton.bones().len(), false);
+    let mut solved_any = false;
+    for &sample in path_samples_scratch.iter() {
+        let bone = sample.bone;
         if solved_any {
             refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch, solved_bone_mask);
         }
         let (Some(mut local), Some(cur_world)) = (pose.bone_local_pose(bone), pose.bone_world_affine(bone)) else {
-            cursor_dist += step;
             continue;
         };
 
-        let (pt, tangent_angle) = sample_at_dist(cursor_dist);
-        let next_dist = cursor_dist + step.max(EPSILON);
-        let (next_pt, _) = sample_at_dist(next_dist);
-
         let target_world_pos = Vec2::new(
-            cur_world.translation.x + (pt.x - cur_world.translation.x) * ov.mix_x,
-            cur_world.translation.y + (pt.y - cur_world.translation.y) * ov.mix_y,
+            cur_world.translation.x + (sample.pt.x - cur_world.translation.x) * ov.mix_x,
+            cur_world.translation.y + (sample.pt.y - cur_world.translation.y) * ov.mix_y,
         );
         if (ov.mix_x.abs() > EPSILON || ov.mix_y.abs() > EPSILON)
             && let Some(local_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, target_world_pos)
@@ -272,14 +295,14 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
             local.trs.position = local_pos;
         }
 
-        let chord = next_pt - pt;
+        let chord = sample.next_pt - sample.pt;
         let raw_angle = match data.rotate_mode {
-            PathRotateMode::Tangent => tangent_angle,
+            PathRotateMode::Tangent => sample.tangent_angle,
             PathRotateMode::Chain | PathRotateMode::ChainScale => {
                 if chord.length_squared() > DET_EPSILON {
                     chord.to_angle()
                 } else {
-                    tangent_angle
+                    sample.tangent_angle
                 }
             }
         } + data.offset_rotation;
@@ -292,7 +315,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
             }
         }
 
-        if data.rotate_mode == PathRotateMode::ChainScale && bone_len > EPSILON {
+        if data.rotate_mode == PathRotateMode::ChainScale && sample.bone_len > EPSILON {
             let chord_len = chord.length();
             if chord_len > EPSILON {
                 let parent_sx = effective_parent_affine(skeleton, pose, bone)
@@ -311,7 +334,6 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
             *slot = true;
         }
         solved_any = true;
-        cursor_dist += step;
     }
 }
 
@@ -369,7 +391,7 @@ pub fn solve_physics_constraint_2d(
         let dt = delta_seconds;
         let world_delta = world_origin - prev_origin;
         let angle_delta = delta_angle(prev_angle, world_angle);
-        let mass_inv = data.mass_inverse.max(0.0);
+        let mass_inv = ov.mass_inverse.max(0.0);
         let (sin_a, cos_a) = world_angle.sin_cos();
 
         let wind_x = if data.wind_global && !data.tx_global {

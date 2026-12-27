@@ -3,7 +3,10 @@
 mod attachments;
 mod timelines;
 
-use acacia_animation2d::skeleton::{BoneInheritMode, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D, SlotBlendMode};
+use acacia_animation2d::skeleton::{
+    BoneInheritMode, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D, PathPositionMode, PathRotateMode, PathSpacingMode,
+    SlotBlendMode,
+};
 
 use crate::model::{
     SpineBone, SpineData, SpineEventData, SpineFormatError, SpineHeader, SpineIKConstraint, SpinePathConstraint,
@@ -219,8 +222,8 @@ pub fn parse_spine_skel(bytes: &[u8]) -> Result<SpineData, SpineFormatError> {
     let slots = read_slots(&mut reader, bones.len(), nonessential)?;
     let ik_constraints = read_ik_constraints(&mut reader, bones.len())?;
     let transform_constraints = read_transform_constraints(&mut reader, bones.len())?;
-    let path_constraints = read_path_constraints(&mut reader)?;
-    let physics_constraints = read_physics_constraints(&mut reader)?;
+    let path_constraints = read_path_constraints(&mut reader, bones.len(), slots.len())?;
+    let physics_constraints = read_physics_constraints(&mut reader, bones.len())?;
 
     let total_constraints =
         ik_constraints.len() + transform_constraints.len() + path_constraints.len() + physics_constraints.len();
@@ -249,6 +252,8 @@ pub fn parse_spine_skel(bytes: &[u8]) -> Result<SpineData, SpineFormatError> {
         slots.len(),
         ik_constraints.len(),
         transform_constraints.len(),
+        path_constraints.len(),
+        physics_constraints.len(),
         &skins,
         &events,
     )?;
@@ -465,24 +470,147 @@ fn read_transform_constraints(
     Ok(out)
 }
 
-fn read_path_constraints(reader: &mut BinaryReader<'_>) -> Result<Vec<SpinePathConstraint>, SpineFormatError> {
+fn read_path_constraints(
+    reader: &mut BinaryReader<'_>,
+    bone_count: usize,
+    slot_count: usize,
+) -> Result<Vec<SpinePathConstraint>, SpineFormatError> {
     let count = reader.read_count("path_constraints", MAX_CONSTRAINTS_2D)?;
-    if count > 0 {
-        return Err(SpineFormatError::UnverifiedBinaryFeature {
-            feature: "path constraints",
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let name = reader.read_string("path.name")?.unwrap_or_default();
+        let order_raw = reader.read_varint(true, "path.order")?;
+        if order_raw < 0 {
+            return Err(SpineFormatError::InvalidDiscriminant {
+                kind: "path.order",
+                value: order_raw as u32,
+            });
+        }
+        let skin_required = reader.read_bool("path.skin_required")?;
+        let bcount = reader.read_count("path.bones", bone_count)?;
+        let mut bones = Vec::with_capacity(bcount);
+        for _ in 0..bcount {
+            bones.push(reader.read_index("path.bone", bone_count)?);
+        }
+        let target_slot = reader.read_index("path.target", slot_count)?;
+        let flags = reader.read_u8("path.flags")?;
+        let position_mode = if (flags & 1) == 0 {
+            PathPositionMode::Fixed
+        } else {
+            PathPositionMode::Percent
+        };
+        let spacing_mode = match (flags >> 1) & 3 {
+            0 => PathSpacingMode::Length,
+            1 => PathSpacingMode::Fixed,
+            2 => PathSpacingMode::Percent,
+            _ => PathSpacingMode::Proportional,
+        };
+        let rotate_mode = match (flags >> 3) & 3 {
+            0 => PathRotateMode::Tangent,
+            1 => PathRotateMode::Chain,
+            2 => PathRotateMode::ChainScale,
+            other => {
+                return Err(SpineFormatError::InvalidDiscriminant {
+                    kind: "PathRotateMode",
+                    value: u32::from(other),
+                });
+            }
+        };
+        let offset_rotation = opt_read_f32(reader, (flags & 128) != 0, 0.0, "path.offset_rotation")?;
+        let position = reader.read_f32_be("path.position")?;
+        let spacing = reader.read_f32_be("path.spacing")?;
+        let mix_rotate = reader.read_f32_be("path.mix_rotate")?;
+        let mix_x = reader.read_f32_be("path.mix_x")?;
+        let mix_y = reader.read_f32_be("path.mix_y")?;
+        out.push(SpinePathConstraint {
+            name,
+            order: order_raw as u32,
+            skin_required,
+            bones,
+            target_slot,
+            position_mode,
+            spacing_mode,
+            rotate_mode,
+            offset_rotation,
+            position,
+            spacing,
+            mix_rotate,
+            mix_x,
+            mix_y,
         });
     }
-    Ok(Vec::new())
+    Ok(out)
 }
 
-fn read_physics_constraints(reader: &mut BinaryReader<'_>) -> Result<Vec<SpinePhysicsConstraint>, SpineFormatError> {
+fn read_physics_constraints(
+    reader: &mut BinaryReader<'_>,
+    bone_count: usize,
+) -> Result<Vec<SpinePhysicsConstraint>, SpineFormatError> {
     let count = reader.read_count("physics_constraints", MAX_CONSTRAINTS_2D)?;
-    if count > 0 {
-        return Err(SpineFormatError::UnverifiedBinaryFeature {
-            feature: "physics constraints",
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let name = reader.read_string("physics.name")?.unwrap_or_default();
+        let order_raw = reader.read_varint(true, "physics.order")?;
+        if order_raw < 0 {
+            return Err(SpineFormatError::InvalidDiscriminant {
+                kind: "physics.order",
+                value: order_raw as u32,
+            });
+        }
+        let bone = reader.read_index("physics.bone", bone_count)?;
+        let f1 = reader.read_u8("physics.flags1")?;
+        let skin_required = (f1 & 1) != 0;
+        let x = opt_read_f32(reader, (f1 & 2) != 0, 0.0, "physics.x")?;
+        let y = opt_read_f32(reader, (f1 & 4) != 0, 0.0, "physics.y")?;
+        let rotate = opt_read_f32(reader, (f1 & 8) != 0, 0.0, "physics.rotate")?;
+        let scale_x = opt_read_f32(reader, (f1 & 16) != 0, 0.0, "physics.scale_x")?;
+        let shear_x = opt_read_f32(reader, (f1 & 32) != 0, 0.0, "physics.shear_x")?;
+        let limit = opt_read_f32(reader, (f1 & 64) != 0, 5000.0, "physics.limit")?;
+        let fps_byte = reader.read_u8("physics.fps")?.max(1);
+        let step = 1.0 / f32::from(fps_byte);
+        let inertia = reader.read_f32_be("physics.inertia")?;
+        let strength = reader.read_f32_be("physics.strength")?;
+        let damping = reader.read_f32_be("physics.damping")?;
+        let mass_inverse = opt_read_f32(reader, (f1 & 128) != 0, 1.0, "physics.mass_inverse")?;
+        let wind = reader.read_f32_be("physics.wind")?;
+        let gravity = reader.read_f32_be("physics.gravity")?;
+        let f2 = reader.read_u8("physics.flags2")?;
+        if (f2 & !16) != 0 {
+            return Err(SpineFormatError::UnverifiedBinaryFeature {
+                feature: "physics constraint mix/global flags",
+            });
+        }
+        let wind_global = (f2 & 16) != 0;
+        out.push(SpinePhysicsConstraint {
+            name,
+            order: order_raw as u32,
+            skin_required,
+            bone,
+            x,
+            y,
+            rotate,
+            scale_x,
+            shear_x,
+            limit,
+            step,
+            inertia,
+            strength,
+            damping,
+            mass_inverse,
+            wind,
+            gravity,
+            mix: 1.0,
+            x_global: false,
+            y_global: false,
+            rotate_global: false,
+            scale_x_global: false,
+            shear_x_global: false,
+            wind_global,
+            gravity_global: false,
+            mix_global: false,
         });
     }
-    Ok(Vec::new())
+    Ok(out)
 }
 
 fn read_events(reader: &mut BinaryReader<'_>) -> Result<Vec<SpineEventData>, SpineFormatError> {

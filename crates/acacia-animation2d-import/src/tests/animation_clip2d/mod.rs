@@ -254,3 +254,35 @@ end_time = 0.4
         assert_eq!(err.import_field(), Some(expected_field), "{err}");
     }
 }
+
+#[test]
+fn imports_physics_constraint_mass_channel_timeline() {
+    use acacia_animation2d::tracks::PhysicsChannel2D;
+
+    let toml_text = r#"
+type = "acacia.animation2d.animationclip2d"
+schema = "acacia.animation_clip_2d"
+name = "mass_curve"
+duration = 0.5
+
+[[timelines]]
+kind = "physics_constraint"
+constraint = 0
+channel = "Mass"
+[[timelines.keys]]
+time = 0.0
+values = [0.23]
+"#;
+    let (result, _dir) = run_import(toml_text, &[]).expect("Mass physics channel must import");
+    let bytes = std::fs::read(&result.outputs[0].output_path).unwrap();
+    let stored: StoredAnimationClip2D =
+        acacia_binary::typed_payload::decode(AnimationClip2D::TYPE_NAME, &bytes).unwrap();
+    assert!(matches!(
+        stored.timelines.as_slice(),
+        [Timeline2D::PhysicsConstraint {
+            constraint: Some(0),
+            channel: PhysicsChannel2D::Mass,
+            ..
+        }]
+    ));
+}

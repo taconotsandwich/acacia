@@ -1,34 +1,36 @@
+mod verified_and_unverified;
+
 use crate::json::parse_spine_json;
 use crate::model::SpineFormatError;
 
 use super::*;
 
-struct SkelWriter {
-    buf: Vec<u8>,
+pub(super) struct SkelWriter {
+    pub(super) buf: Vec<u8>,
 }
 
 impl SkelWriter {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self { buf: Vec::new() }
     }
 
-    fn u8(&mut self, v: u8) {
+    pub(super) fn u8(&mut self, v: u8) {
         self.buf.push(v);
     }
 
-    fn bool(&mut self, v: bool) {
+    pub(super) fn bool(&mut self, v: bool) {
         self.buf.push(u8::from(v));
     }
 
-    fn i32_be(&mut self, v: i32) {
+    pub(super) fn i32_be(&mut self, v: i32) {
         self.buf.extend_from_slice(&v.to_be_bytes());
     }
 
-    fn f32_be(&mut self, v: f32) {
+    pub(super) fn f32_be(&mut self, v: f32) {
         self.buf.extend_from_slice(&v.to_be_bytes());
     }
 
-    fn varint(&mut self, value: i32, optimize_positive: bool) {
+    pub(super) fn varint(&mut self, value: i32, optimize_positive: bool) {
         let mut v = if optimize_positive {
             value as u32
         } else {
@@ -47,7 +49,7 @@ impl SkelWriter {
         }
     }
 
-    fn string(&mut self, s: Option<&str>) {
+    pub(super) fn string(&mut self, s: Option<&str>) {
         match s {
             None => self.varint(0, true),
             Some("") => self.varint(1, true),
@@ -58,12 +60,12 @@ impl SkelWriter {
         }
     }
 
-    fn rgba(&mut self, r: u8, g: u8, b: u8, a: u8) {
+    pub(super) fn rgba(&mut self, r: u8, g: u8, b: u8, a: u8) {
         self.buf.extend_from_slice(&[r, g, b, a]);
     }
 }
 
-fn write_minimal_header(w: &mut SkelWriter) {
+pub(super) fn write_minimal_header(w: &mut SkelWriter) {
     w.i32_be(0x11223344);
     w.i32_be(0x55667788);
     w.string(Some("4.2.22"));
@@ -128,9 +130,9 @@ fn build_sample_skel() -> Vec<u8> {
     w.string(Some("arm_ik"));
     w.varint(0, true);
     w.varint(1, true);
-    w.varint(1, true); // bone = arm (1)
-    w.varint(2, true); // target = target (2)
-    w.u8(0x40); // mix == 0 (bit 64 = mix != 1, bit 32 = 0)
+    w.varint(1, true);
+    w.varint(2, true);
+    w.u8(0x40);
 
     // 0 transform, 0 path, 0 physics
     w.varint(0, true);
@@ -143,10 +145,10 @@ fn build_sample_skel() -> Vec<u8> {
     // Slot 0: Clipping "clip_mask", 0-based end_slot = 2 ("cape_slot")
     w.varint(0, true);
     w.varint(1, true);
-    w.varint(4, true); // key = "clip_mask"
-    w.u8(6); // kind = 6 (Clipping), unweighted
-    w.varint(2, true); // 0-based end_slot = 2 ("cape_slot")
-    w.varint(3, true); // 3 vertices
+    w.varint(4, true);
+    w.u8(6);
+    w.varint(2, true);
+    w.varint(3, true);
     for (vx, vy) in [(-10.0, -10.0), (50.0, -10.0), (20.0, 50.0)] {
         w.f32_be(vx);
         w.f32_be(vy);
@@ -155,9 +157,9 @@ fn build_sample_skel() -> Vec<u8> {
     // Slot 1: Region "torso" (path = "hero_torso")
     w.varint(1, true);
     w.varint(1, true);
-    w.varint(1, true); // key = "torso"
-    w.u8(16); // Region with path
-    w.varint(2, true); // path = "hero_torso"
+    w.varint(1, true);
+    w.u8(16);
+    w.varint(2, true);
     w.f32_be(5.0);
     w.f32_be(6.0);
     w.f32_be(1.0);
@@ -165,13 +167,13 @@ fn build_sample_skel() -> Vec<u8> {
     w.f32_be(32.0);
     w.f32_be(32.0);
 
-    // Slot 2: Mesh "cape" (hull=4, vcount=4 -> vertices FIRST, uvs SECOND, 2V-H-2=2 tris = 6 varints THIRD)
+    // Slot 2: Mesh "cape" (hull=4, vcount=4)
     w.varint(2, true);
     w.varint(1, true);
-    w.varint(3, true); // key = "cape"
-    w.u8(2); // kind = 2 (Mesh), unweighted
-    w.varint(4, true); // hull = 4
-    w.varint(4, true); // vcount = 4
+    w.varint(3, true);
+    w.u8(2);
+    w.varint(4, true);
+    w.varint(4, true);
     for (vx, vy) in [(0.0, 0.0), (16.0, 0.0), (16.0, 16.0), (0.0, 16.0)] {
         w.f32_be(vx);
         w.f32_be(vy);
@@ -198,37 +200,37 @@ fn build_sample_skel() -> Vec<u8> {
     // Animations: 1 ("idle")
     w.varint(1, true);
     w.string(Some("idle"));
-    w.varint(4, true); // timelines hint
+    w.varint(4, true);
 
     // 0 slot timelines
     w.varint(0, true);
 
-    // 1 bone timeline (bone 1 Rotate: 2 keys, curve sits AFTER frame 1!)
+    // 1 bone timeline (bone 1 Rotate: 2 keys)
     w.varint(1, true);
-    w.varint(1, true); // bone 1
-    w.varint(1, true); // 1 timeline
-    w.u8(0); // Rotate
-    w.varint(2, true); // 2 frames
-    w.varint(1, true); // 1 bezier
-    w.f32_be(0.0); // t0
-    w.f32_be(0.0); // v0
-    w.f32_be(1.0); // t1
-    w.f32_be(90.0); // v1
-    w.u8(2); // Bezier for segment 0 -> 1
+    w.varint(1, true);
+    w.varint(1, true);
+    w.u8(0);
+    w.varint(2, true);
+    w.varint(1, true);
+    w.f32_be(0.0);
+    w.f32_be(0.0);
+    w.f32_be(1.0);
+    w.f32_be(90.0);
+    w.u8(2);
     w.f32_be(0.2);
     w.f32_be(15.0);
     w.f32_be(0.8);
     w.f32_be(75.0);
 
-    // 1 IK timeline (ik 0: 2 keys, flags FIRST, Bezier bit 128 on frame 1!)
+    // 1 IK timeline
     w.varint(1, true);
-    w.varint(0, true); // ik 0
-    w.varint(2, true); // 2 frames
-    w.varint(2, true); // 2 beziers
-    w.u8(0x0a); // frame 0: bend_pos (8) | mix==0 (2)
-    w.f32_be(0.0); // t0
-    w.u8(0x89); // frame 1: bezier (128) | bend_pos (8) | mix==1 (1)
-    w.f32_be(1.0); // t1
+    w.varint(0, true);
+    w.varint(2, true);
+    w.varint(2, true);
+    w.u8(0x0a);
+    w.f32_be(0.0);
+    w.u8(0x89);
+    w.f32_be(1.0);
     for h in [0.25, 0.0, 0.75, 1.0, 0.25, 0.0, 0.75, 0.0] {
         w.f32_be(h);
     }
@@ -238,31 +240,31 @@ fn build_sample_skel() -> Vec<u8> {
     w.varint(0, true);
     w.varint(0, true);
 
-    // 1 attachment deform timeline (skin 0, slot 2, "cape": curve sits AFTER time1 and BEFORE deltas1!)
-    w.varint(1, true); // 1 skin
-    w.varint(0, true); // skin 0 ("default")
-    w.varint(1, true); // 1 slot
-    w.varint(2, true); // slot 2
-    w.varint(1, true); // 1 timeline
-    w.varint(3, true); // "cape"
-    w.u8(0); // deform
-    w.varint(2, true); // 2 frames
-    w.varint(0, true); // 0 beziers
-    w.f32_be(0.0); // t0
-    w.varint(0, true); // end=0 (setup)
-    w.f32_be(1.0); // t1
-    w.u8(1); // Stepped for segment 0 -> 1
-    w.varint(2, true); // end=2 floats
-    w.varint(2, true); // offset=2
+    // 1 attachment deform timeline
+    w.varint(1, true);
+    w.varint(0, true);
+    w.varint(1, true);
+    w.varint(2, true);
+    w.varint(1, true);
+    w.varint(3, true);
+    w.u8(0);
+    w.varint(2, true);
+    w.varint(0, true);
+    w.f32_be(0.0);
+    w.varint(0, true);
+    w.f32_be(1.0);
+    w.u8(1);
+    w.varint(2, true);
+    w.varint(2, true);
     w.f32_be(3.5);
     w.f32_be(-1.5);
 
-    // 1 drawOrder key with negative offset encoded via varint(true)
+    // 1 drawOrder key
     w.varint(1, true);
     w.f32_be(0.5);
-    w.varint(1, true); // 1 offset
-    w.varint(2, true); // slot 2
-    w.varint(-1, true); // offset = -1
+    w.varint(1, true);
+    w.varint(2, true);
+    w.varint(-1, true);
 
     // 1 event key
     w.varint(1, true);
@@ -375,16 +377,16 @@ fn binary_skel_matches_equivalent_spine42_json() {
 fn empty_default_skin_does_not_shift_named_skin_indices() {
     let mut w = SkelWriter::new();
     write_minimal_header(&mut w);
-    w.varint(1, true); // 1 string
+    w.varint(1, true);
     w.string(Some("quad"));
-    w.varint(1, true); // 1 bone ("root")
+    w.varint(1, true);
     w.string(Some("root"));
     for v in [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0] {
         w.f32_be(v);
     }
     w.u8(0);
     w.bool(false);
-    w.varint(1, true); // 1 slot ("s0")
+    w.varint(1, true);
     w.string(Some("s0"));
     w.varint(0, true);
     w.rgba(255, 255, 255, 255);
@@ -392,21 +394,21 @@ fn empty_default_skin_does_not_shift_named_skin_indices() {
     w.varint(0, true);
     w.varint(0, true);
     for _ in 0..4 {
-        w.varint(0, true); // 0 constraints
+        w.varint(0, true);
     }
-    w.varint(0, true); // empty default skin!
-    w.varint(1, true); // 1 named skin ("hero")
+    w.varint(0, true);
+    w.varint(1, true);
     w.string(Some("hero"));
     for _ in 0..5 {
         w.varint(0, true);
     }
-    w.varint(1, true); // 1 slot in named skin
-    w.varint(0, true); // slot 0
-    w.varint(1, true); // 1 attachment
-    w.varint(1, true); // "quad"
-    w.u8(2); // Mesh
-    w.varint(3, true); // hull = 3
-    w.varint(3, true); // vcount = 3 -> 2*3 - 3 - 2 = 1 triangle
+    w.varint(1, true);
+    w.varint(0, true);
+    w.varint(1, true);
+    w.varint(1, true);
+    w.u8(2);
+    w.varint(3, true);
+    w.varint(3, true);
     for (vx, vy) in [(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)] {
         w.f32_be(vx);
         w.f32_be(vy);
@@ -418,26 +420,26 @@ fn empty_default_skin_does_not_shift_named_skin_indices() {
     for tri in [0, 1, 2] {
         w.varint(tri, true);
     }
-    w.varint(0, true); // 0 events
-    w.varint(1, true); // 1 animation referencing skin index 0 ("hero")
+    w.varint(0, true);
+    w.varint(1, true);
     w.string(Some("flex"));
     w.varint(1, true);
     for _ in 0..6 {
         w.varint(0, true);
     }
-    w.varint(1, true); // 1 attachment skin
-    w.varint(0, true); // skin index 0 -> must resolve to "hero", not "default"!
     w.varint(1, true);
     w.varint(0, true);
     w.varint(1, true);
-    w.varint(1, true); // "quad"
-    w.u8(0); // deform
+    w.varint(0, true);
+    w.varint(1, true);
+    w.varint(1, true);
+    w.u8(0);
     w.varint(1, true);
     w.varint(0, true);
     w.f32_be(0.0);
     w.varint(0, true);
-    w.varint(0, true); // drawOrder
-    w.varint(0, true); // events
+    w.varint(0, true);
+    w.varint(0, true);
 
     let data = parse_spine_skel(&w.buf).expect("empty default skin must parse");
     assert_eq!(data.skins.len(), 1);
@@ -446,91 +448,6 @@ fn empty_default_skin_does_not_shift_named_skin_indices() {
         crate::model::SpineTimeline::Deform { skin, .. } => assert_eq!(skin, "hero"),
         other => panic!("expected Deform timeline on 'hero', got {other:?}"),
     }
-}
-
-#[test]
-fn rejects_unverified_binary_sections_with_explicit_error() {
-    let build_with = |patch: fn(&mut SkelWriter)| -> SpineFormatError {
-        let mut w = SkelWriter::new();
-        write_minimal_header(&mut w);
-        w.varint(1, true);
-        w.string(Some("att"));
-        w.varint(1, true); // 1 bone
-        w.string(Some("root"));
-        for v in [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0] {
-            w.f32_be(v);
-        }
-        w.u8(0);
-        w.bool(false);
-        w.varint(1, true); // 1 slot
-        w.string(Some("s0"));
-        w.varint(0, true);
-        w.rgba(255, 255, 255, 255);
-        w.i32_be(-1);
-        w.varint(0, true);
-        w.varint(0, true);
-        patch(&mut w);
-        parse_spine_skel(&w.buf).expect_err("unverified section must fail")
-    };
-
-    // 1. Path constraints
-    assert_eq!(
-        build_with(|w| {
-            w.varint(0, true);
-            w.varint(0, true);
-            w.varint(1, true); // 1 path constraint
-        }),
-        SpineFormatError::UnverifiedBinaryFeature {
-            feature: "path constraints"
-        }
-    );
-
-    // 2. Physics constraints
-    assert_eq!(
-        build_with(|w| {
-            w.varint(0, true);
-            w.varint(0, true);
-            w.varint(0, true);
-            w.varint(1, true); // 1 physics constraint
-        }),
-        SpineFormatError::UnverifiedBinaryFeature {
-            feature: "physics constraints"
-        }
-    );
-
-    // 3. LinkedMesh attachment
-    assert_eq!(
-        build_with(|w| {
-            for _ in 0..4 {
-                w.varint(0, true);
-            }
-            w.varint(1, true); // 1 default skin slot
-            w.varint(0, true);
-            w.varint(1, true);
-            w.varint(1, true);
-            w.u8(3); // kind = 3 (LinkedMesh)
-        }),
-        SpineFormatError::UnverifiedBinaryFeature {
-            feature: "linked mesh attachments"
-        }
-    );
-
-    // 4. Region sequence flag
-    assert_eq!(
-        build_with(|w| {
-            for _ in 0..4 {
-                w.varint(0, true);
-            }
-            w.varint(1, true);
-            w.varint(0, true);
-            w.varint(1, true);
-            w.varint(1, true);
-            w.u8(64); // kind = 0 (Region) | sequence flag (64)
-        }),
-        SpineFormatError::UnverifiedBinaryFeature {
-            feature: "attachment sequences"
-        }
-    );
 }
 
 #[test]

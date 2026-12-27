@@ -384,3 +384,73 @@ fn rejects_oversized_sequence_count_and_digits() {
         "expected CountLimitExceeded for sequence.digits, got {res_digits:?}"
     );
 }
+
+#[test]
+fn parses_physics_mass_timeline_and_inherits_sequence_delay_across_frames() {
+    let json = r#"{
+      "skeleton": { "spine": "4.2.22" },
+      "bones": [{ "name": "root" }],
+      "slots": [{ "name": "wing", "bone": "root", "attachment": "wing" }],
+      "physics": [{ "name": "belly", "bone": "root" }],
+      "skins": [{
+        "name": "default",
+        "attachments": {
+          "wing": {
+            "wing": {
+              "type": "region", "width": 32, "height": 32,
+              "sequence": { "count": 4, "start": 1, "digits": 2 }
+            }
+          }
+        }
+      }],
+      "animations": {
+        "fly": {
+          "physics": {
+            "belly": {
+              "mass": [{ "time": 0.0, "value": 0.23 }, { "time": 0.5, "value": 0.39 }]
+            }
+          },
+          "attachments": {
+            "default": {
+              "wing": {
+                "wing": {
+                  "sequence": [
+                    { "mode": "loop", "delay": 0.0667 },
+                    { "time": 0.6 },
+                    { "time": 0.7333, "mode": "loop", "index": 1 },
+                    { "time": 0.8, "mode": "loop", "index": 2, "delay": 0.0333 },
+                    { "time": 0.9667, "index": 3 }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }"#;
+
+    let data = parse_spine_json(json).expect("physics mass and sequence frames must parse");
+    let anim = &data.animations[0];
+    assert!(anim.timelines.iter().any(|tl| matches!(
+        tl,
+        SpineTimeline::Physics {
+            constraint: Some(0),
+            channel: PhysicsChannel2D::Mass,
+            keys,
+        } if (keys[0].values[0] - 0.23).abs() < 1e-6 && (keys[1].values[0] - 0.39).abs() < 1e-6
+    )));
+    let seq_keys = anim
+        .timelines
+        .iter()
+        .find_map(|tl| match tl {
+            SpineTimeline::Sequence { keys, .. } => Some(keys),
+            _ => None,
+        })
+        .expect("sequence timeline");
+    assert_eq!(seq_keys.len(), 5);
+    assert!((seq_keys[0].delay - 0.0667).abs() < 1e-6);
+    assert!((seq_keys[1].delay - 0.0667).abs() < 1e-6);
+    assert!((seq_keys[2].delay - 0.0667).abs() < 1e-6);
+    assert!((seq_keys[3].delay - 0.0333).abs() < 1e-6);
+    assert!((seq_keys[4].delay - 0.0333).abs() < 1e-6);
+}

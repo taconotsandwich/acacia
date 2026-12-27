@@ -111,6 +111,7 @@ impl Skeleton2D {
         let update_plan = build_update_plan(
             &stored.bones,
             &stored.slots,
+            &default_skin,
             &stored.ik_constraints,
             &stored.transform_constraints,
             &stored.path_constraints,
@@ -338,6 +339,7 @@ fn validate_constraint_bone_list(
     name: &str,
     list: &[u16],
     pos_scratch: &mut [Option<usize>],
+    require_ancestor_first: bool,
 ) -> Result<(), SkeletonValidationError> {
     let bone_count = bones.len() as u16;
     if list.is_empty() || list.len() > bones.len() {
@@ -357,17 +359,19 @@ fn validate_constraint_bone_list(
         }
         *slot = Some(pos);
     }
-    // `validate_bones` already guaranteed `parent < child`, so one forward pass
-    // over `bones` carries down the latest list position among listed ancestors
-    // and refuses any listed bone whose ancestor appears after it in `list`.
-    for (idx, bone) in bones.iter().enumerate() {
-        let latest_ancestor_pos = bone.parent.and_then(|p| pos_scratch[usize::from(p)]);
-        if let (Some(own_pos), Some(anc_pos)) = (pos_scratch[idx], latest_ancestor_pos)
-            && anc_pos > own_pos
-        {
-            return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
+    if require_ancestor_first {
+        // `validate_bones` already guaranteed `parent < child`, so one forward pass
+        // over `bones` carries down the latest list position among listed ancestors
+        // and refuses any listed bone whose ancestor appears after it in `list`.
+        for (idx, bone) in bones.iter().enumerate() {
+            let latest_ancestor_pos = bone.parent.and_then(|p| pos_scratch[usize::from(p)]);
+            if let (Some(own_pos), Some(anc_pos)) = (pos_scratch[idx], latest_ancestor_pos)
+                && anc_pos > own_pos
+            {
+                return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
+            }
+            pos_scratch[idx] = pos_scratch[idx].max(latest_ancestor_pos);
         }
-        pos_scratch[idx] = pos_scratch[idx].max(latest_ancestor_pos);
     }
     Ok(())
 }
@@ -385,11 +389,11 @@ fn validate_constraints(
         return Err(SkeletonValidationError::TooManyConstraints(total));
     }
     let bone_count = bones.len() as u16;
-    let mut names = BTreeSet::new();
     let mut pos_scratch = vec![None; bones.len()];
 
+    let mut ik_names = BTreeSet::new();
     for c in ik {
-        check_constraint_name(&mut names, &c.name)?;
+        check_constraint_name(&mut ik_names, &c.name)?;
         if c.target >= bone_count {
             return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
                 name: c.name.clone(),
@@ -415,15 +419,16 @@ fn validate_constraints(
         }
     }
 
+    let mut transform_names = BTreeSet::new();
     for c in transform {
-        check_constraint_name(&mut names, &c.name)?;
+        check_constraint_name(&mut transform_names, &c.name)?;
         if c.target >= bone_count {
             return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
                 name: c.name.clone(),
                 index: c.target,
             });
         }
-        validate_constraint_bone_list(bones, &c.name, &c.bones, &mut pos_scratch)?;
+        validate_constraint_bone_list(bones, &c.name, &c.bones, &mut pos_scratch, true)?;
         let mixes = [
             c.mix_rotate,
             c.mix_x,
@@ -437,23 +442,25 @@ fn validate_constraints(
         }
     }
 
+    let mut path_names = BTreeSet::new();
     for c in path {
-        check_constraint_name(&mut names, &c.name)?;
+        check_constraint_name(&mut path_names, &c.name)?;
         if c.target_slot >= slot_count {
             return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
                 name: c.name.clone(),
                 index: c.target_slot,
             });
         }
-        validate_constraint_bone_list(bones, &c.name, &c.bones, &mut pos_scratch)?;
+        validate_constraint_bone_list(bones, &c.name, &c.bones, &mut pos_scratch, false)?;
         let scalars = [c.offset_rotation, c.position, c.spacing, c.mix_rotate, c.mix_x, c.mix_y];
         if scalars.into_iter().any(|v| !v.is_finite()) {
             return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
         }
     }
 
+    let mut physics_names = BTreeSet::new();
     for c in physics {
-        check_constraint_name(&mut names, &c.name)?;
+        check_constraint_name(&mut physics_names, &c.name)?;
         if c.bone >= bone_count {
             return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
                 name: c.name.clone(),
@@ -523,6 +530,7 @@ impl OrderedConstraint {
 fn build_update_plan(
     bones: &[BoneData2D],
     slots: &[SlotData2D],
+    default_skin: &Skin2D,
     ik: &[IKConstraintData2D],
     transform: &[TransformConstraintData2D],
     path: &[PathConstraintData2D],
@@ -616,6 +624,22 @@ fn build_update_plan(
                 let c = &path[usize::from(idx)];
                 let slot_bone = slots[usize::from(c.target_slot)].bone;
                 sort_bone(slot_bone, &mut bone_sorted, &mut ops);
+                for entry in default_skin.entries() {
+                    if entry.key.slot == c.target_slot
+                        && let ResolvedAttachment2D::Path(path_att) = &entry.attachment
+                        && let super::attachment::VertexVertices2D::Weighted { influences, .. } = &path_att.vertices
+                    {
+                        for v in 0..influences.vertex_count() {
+                            if let Some(slice) = influences.vertex(v) {
+                                for inf in slice {
+                                    if usize::from(inf.joint) < bone_count {
+                                        sort_bone(inf.joint, &mut bone_sorted, &mut ops);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 for &b in &c.bones {
                     sort_bone(b, &mut bone_sorted, &mut ops);
                 }

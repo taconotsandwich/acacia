@@ -57,10 +57,28 @@ Package: `acacia-import-spine`. Zone: tooling.
 
 1. Claimed source extensions are `spine-json` and `skel` so generic `.json`
    files remain owned by `CopyImporter`.
-2. In `.skel` binary inputs, path constraints, physics constraints, linked
-   meshes, path and point attachments, and attachment sequences are unverified
-   and rejected with `SpineFormatError::UnverifiedBinaryFeature`; `.spine-json`
-   supports the full Spine 4.2 feature set.
+2. `.spine-json` supports the full Spine 4.2 feature set. In `.skel` binary
+   inputs, every section verified against Spine 4.2.22 `.json`/`.skel` export
+   pairs is enabled: bones, slots, skins, events, IK constraints (`spineboy`,
+   `raptor`, `hero`, `mix-and-match`, `stretchyman`, `tank`, `chibi-stickers`),
+   transform constraints (`spineboy`, `alien`, `celestial-circus`, `owl`,
+   `sack`, `snowglobe`, `stretchyman`, `tank`, `chibi-stickers`,
+   `mix-and-match`), path constraints and path attachments (`hero`,
+   `mix-and-match`, `stretchyman`, `tank`, `vine`) with path `position`
+   timelines (`tank`), physics constraints (`celestial-circus`, `cloud-pot`,
+   `sack`, `snowglobe`) with `inertia`/`strength`/`damping`/`mass`/`wind`
+   (`sack`, `celestial-circus`) and `reset` (`cloud-pot`) timelines, region,
+   mesh, bounding-box (`spineboy`), clipping (`coin`, `spineboy`, `tank`), and
+   forward-referenced linked-mesh (`chibi-stickers`, `goblins`,
+   `mix-and-match`) attachments, region sequences and `sequence` timelines
+   (`dragon`), slot `attachment`/`rgba`/`rgba2` (`alien`, `coin`, `tank`), bone
+   `rotate`/`translate`/`translatex`/`translatey`/`scale`/`shear` (`cloud-pot`,
+   `sack`), deform, draw-order, and event timelines. Binary sections without a
+   reference `.skel` (`point` attachments, mesh/linked-mesh sequences, physics
+   constraint mix or non-wind global flags, slot `rgb`/`rgb2`/`alpha`, bone
+   `scalex`/`scaley`/`shearx`/`sheary`/`inherit`, path `spacing`/`mix`, and
+   physics `gravity`/`mix` timelines) return
+   `SpineFormatError::UnverifiedBinaryFeature`.
 3. Subasset fragments reject sanitized-name collisions (such as `a/b` and
    `a_b`) with an error naming both items rather than overwriting an output.
 4. All angles convert from degrees to radians, including Bezier curve `cy1`
@@ -82,7 +100,7 @@ Package: `acacia-import-spine`. Zone: tooling.
 
 ## Testing
 
-- Unit tests in `src/tests/{atlas,json,skel,convert,importer}/mod.rs` cover
+- Unit tests in `src/tests/{atlas,json,skel,convert,importer}/` cover
   multi-page rotated atlases, Spine 4.2 JSON and `.skel` parsing, rejection of
   unknown JSON timelines and unverified `.skel` sections, linked-mesh and
   sequence trim/rotation conversion, fragment collision checks,

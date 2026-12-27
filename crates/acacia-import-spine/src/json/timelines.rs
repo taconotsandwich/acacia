@@ -418,6 +418,7 @@ fn parse_physics_timelines(
                 "inertia" => PhysicsChannel2D::Inertia,
                 "strength" => PhysicsChannel2D::Strength,
                 "damping" => PhysicsChannel2D::Damping,
+                "mass" => PhysicsChannel2D::Mass,
                 "wind" => PhysicsChannel2D::Wind,
                 "gravity" => PhysicsChannel2D::Gravity,
                 "mix" => PhysicsChannel2D::Mix,
@@ -484,13 +485,16 @@ fn parse_attachment_timelines(
                             let frames = require_array(kind_val, "sequence frames")?;
                             if !frames.is_empty() {
                                 let mut keys = Vec::with_capacity(frames.len());
+                                let mut last_delay = 0.0_f32;
                                 for frame in frames {
                                     let f = require_obj(frame, "sequence frame")?;
+                                    let delay = opt_f32(f, "delay", last_delay)?;
+                                    last_delay = delay;
                                     keys.push(SpineSequenceKey {
                                         time: opt_f32(f, "time", 0.0)?,
                                         mode: parse_sequence_mode(opt_str(f, "mode"))?,
                                         index: opt_u32(f, "index", 0),
-                                        delay: opt_f32(f, "delay", 0.0)?,
+                                        delay,
                                     });
                                 }
                                 out.push(SpineTimeline::Sequence {
