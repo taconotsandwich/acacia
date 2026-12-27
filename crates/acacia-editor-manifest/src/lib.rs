@@ -334,6 +334,7 @@ const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
     ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
     ("SpriteMask", "Sprite", "acacia.render2d.sprite"),
+    ("SpriteRenderer", "Material", "acacia.material.materialinstance"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
     ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),
     ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),

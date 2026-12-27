@@ -58,20 +58,31 @@ fn compiler_bakes_overrides_defaults_and_texture_bindings() {
     let (shader_id, shader) = shader();
     let compiled = compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &shader).unwrap();
 
-    assert_eq!(compiled.shader.id(), shader_id);
-    assert_eq!(compiled.shader_descriptor_digest, [3; 32]);
-    assert_eq!(compiled.uniform_words.len(), 8);
-    assert_eq!(compiled.uniform_words[0], 1.0f32.to_bits());
-    assert_eq!(compiled.uniform_words[1], 0.5f32.to_bits());
-    assert_eq!(compiled.uniform_words[2], 0.25f32.to_bits());
-    assert_eq!(compiled.uniform_words[3], 1.0f32.to_bits());
-    assert_eq!(compiled.uniform_words[4], 2.0f32.to_bits());
-    assert_eq!(compiled.uniform_words[5], 1);
-    assert_eq!(compiled.uniform_words[6], (-4_i32) as u32);
-    assert_eq!(compiled.textures[0].name, "albedo_texture");
-    assert_eq!(compiled.textures[0].binding, 1);
-    assert_eq!(compiled.textures[0].sampler_binding, 2);
-    assert_ne!(compiled.value_digest, [0; 32]);
+    let words = acacia_render::engine::material_instance_uniform_words(&compiled);
+    let textures = acacia_render::engine::material_instance_textures(&compiled);
+    assert_eq!(
+        acacia_render::engine::material_instance_shader(&compiled).id(),
+        shader_id
+    );
+    assert_eq!(
+        acacia_render::engine::material_instance_shader_descriptor_digest(&compiled),
+        [3; 32]
+    );
+    assert_eq!(words.len(), 8);
+    assert_eq!(words[0], 1.0f32.to_bits());
+    assert_eq!(words[1], 0.5f32.to_bits());
+    assert_eq!(words[2], 0.25f32.to_bits());
+    assert_eq!(words[3], 1.0f32.to_bits());
+    assert_eq!(words[4], 2.0f32.to_bits());
+    assert_eq!(words[5], 1);
+    assert_eq!(words[6], (-4_i32) as u32);
+    assert_eq!(textures[0].name, "albedo_texture");
+    assert_eq!(textures[0].binding, 1);
+    assert_eq!(textures[0].sampler_binding, 2);
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&compiled),
+        [0; 32]
+    );
 }
 
 #[test]
@@ -108,13 +119,19 @@ fn compiler_digest_tracks_values_and_shader_schema() {
         .properties
         .insert("rim_width".to_string(), Value::from_f32(3.0));
     let changed_values = compile_material_instance_descriptor(&changed_values, shader_id, &shader).unwrap();
-    assert_ne!(base.value_digest, changed_values.value_digest);
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&base),
+        acacia_render::engine::material_instance_value_digest(&changed_values)
+    );
 
     let mut changed_shader = shader.clone();
     changed_shader.descriptor_digest = [9; 32];
     let changed_shader =
         compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &changed_shader).unwrap();
-    assert_ne!(base.value_digest, changed_shader.value_digest);
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&base),
+        acacia_render::engine::material_instance_value_digest(&changed_shader)
+    );
 }
 
 #[test]
@@ -127,7 +144,7 @@ fn compiler_accepts_canonical_color_and_rejects_out_of_range_integers() {
 
     let compiled = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap();
     assert_eq!(
-        &compiled.uniform_words[..4],
+        &acacia_render::engine::material_instance_uniform_words(&compiled)[..4],
         &[1.0f32.to_bits(), 0.5f32.to_bits(), 0.0f32.to_bits(), 1.0f32.to_bits()]
     );
 

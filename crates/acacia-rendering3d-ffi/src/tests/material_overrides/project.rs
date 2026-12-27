@@ -3,7 +3,7 @@
 use acacia_core::{AssetRef, TextureColorSpace};
 use acacia_image::Texture;
 use acacia_material::{AuthoredMaterialAsset, AuthoredMaterialStore};
-use acacia_render::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader};
+use acacia_render::material::{MaterialInstanceTexture, MaterialShader};
 use acacia_shader::VariantKey;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -32,19 +32,21 @@ fn drawn_texture(entity: FfiEntity, name: &str) -> Result<TextureRef, StatusCode
 /// naming `foam` only.
 fn textured(foam: AssetRef<Texture>) -> AuthoredMaterialAsset {
     AuthoredMaterialAsset::new(
-        Arc::new(MaterialInstance {
-            shader: AssetRef::new(AssetId::new()),
-            shader_descriptor_digest: [3; 32],
-            value_digest: [4; 32],
-            uniform_words: Vec::new(),
-            textures: vec![MaterialInstanceTexture {
-                name: "foam".to_string(),
-                binding: 1,
-                sampler_binding: 2,
-                color_space: TextureColorSpace::Srgb,
-                texture: foam,
-            }],
-        }),
+        Arc::new(acacia_render::engine::material_instance_from_data(
+            acacia_render::engine::MaterialInstanceData {
+                shader: AssetRef::new(AssetId::new()),
+                shader_descriptor_digest: [3; 32],
+                value_digest: [4; 32],
+                uniform_words: Vec::new(),
+                textures: vec![MaterialInstanceTexture {
+                    name: "foam".to_string(),
+                    binding: 1,
+                    sampler_binding: 2,
+                    color_space: TextureColorSpace::Srgb,
+                    texture: foam,
+                }],
+            },
+        )),
         Arc::new(MaterialShader {
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],

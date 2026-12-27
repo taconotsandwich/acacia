@@ -8,6 +8,7 @@ use acacia_shader_aot::PreparedVariant;
 pub(super) enum MaterialShaderDomain {
     Scene3D,
     UI,
+    Sprite2D,
 }
 
 impl MaterialShaderDomain {
@@ -15,6 +16,7 @@ impl MaterialShaderDomain {
         match self {
             Self::Scene3D => 3,
             Self::UI => 1,
+            Self::Sprite2D => 2,
         }
     }
 }
@@ -29,12 +31,20 @@ pub(super) fn compile_passes(
         return Err(MaterialShaderCompileError::NoPasses);
     }
     let has_ui = descriptors.iter().any(|pass| pass.tag == MaterialPassTag::UI);
-    let has_3d = descriptors.iter().any(|pass| pass.tag != MaterialPassTag::UI);
-    if has_ui && has_3d {
+    let has_sprite = descriptors.iter().any(|pass| pass.tag == MaterialPassTag::SPRITE);
+    let has_3d = descriptors
+        .iter()
+        .any(|pass| pass.tag != MaterialPassTag::UI && pass.tag != MaterialPassTag::SPRITE);
+    if has_ui && has_3d && !has_sprite {
         return Err(MaterialShaderCompileError::MixedUIAnd3DPasses);
+    }
+    if has_sprite && (has_ui || has_3d) {
+        return Err(MaterialShaderCompileError::MixedSpritePasses);
     }
     let domain = if has_ui {
         MaterialShaderDomain::UI
+    } else if has_sprite {
+        MaterialShaderDomain::Sprite2D
     } else {
         MaterialShaderDomain::Scene3D
     };
@@ -61,6 +71,7 @@ pub(super) fn compile_passes(
             MaterialPassTag::OPAQUE,
             MaterialPassTag::TRANSPARENT,
             MaterialPassTag::UI,
+            MaterialPassTag::SPRITE,
         ]
         .contains(&pass.tag)
         {
@@ -71,6 +82,11 @@ pub(super) fn compile_passes(
         }
         if pass.tag == MaterialPassTag::UI && pass.depth_write == Some(true) {
             return Err(MaterialShaderCompileError::UIPassDepthWriteUnsupported {
+                name: pass.name.clone(),
+            });
+        }
+        if pass.tag == MaterialPassTag::SPRITE && pass.depth_write == Some(true) {
+            return Err(MaterialShaderCompileError::SpritePassDepthWriteUnsupported {
                 name: pass.name.clone(),
             });
         }

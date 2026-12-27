@@ -10,6 +10,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Color;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
+use acacia_render::material::MaterialInstance;
 use glam::Vec2;
 
 use crate::sprite_asset::Sprite;
@@ -188,13 +189,14 @@ pub struct SpriteRenderer {
     pub(crate) size: Vec2,
     pub(crate) filter_mode: SpriteFilterMode,
     pub(crate) mask_interaction: SpriteMaskInteraction,
+    pub(crate) material: Option<Handle<MaterialInstance>>,
 }
 
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
     /// no fill, asset-baked pivot, sort layer 0 / sort order 0, `Simple` draw
-    /// mode, unit target size `(1, 1)`, `Atlas` filter mode, and `None` mask
-    /// interaction.
+    /// mode, unit target size `(1, 1)`, `Atlas` filter mode, `None` mask
+    /// interaction, and no custom material override.
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
@@ -208,6 +210,7 @@ impl SpriteRenderer {
             size: Vec2::ONE,
             filter_mode: SpriteFilterMode::Atlas,
             mask_interaction: SpriteMaskInteraction::None,
+            material: None,
         }
     }
 
@@ -391,6 +394,19 @@ impl SpriteRenderer {
     #[inline]
     pub const fn with_mask_interaction(mut self, interaction: SpriteMaskInteraction) -> Self {
         self.mask_interaction = interaction;
+        self
+    }
+
+    pub fn material(&self) -> Option<&Handle<MaterialInstance>> {
+        self.material.as_ref()
+    }
+
+    pub fn set_material(&mut self, material: Option<Handle<MaterialInstance>>) {
+        crate::engine::apply_set_material(self, material);
+    }
+
+    pub fn with_material(mut self, material: Option<Handle<MaterialInstance>>) -> Self {
+        self.set_material(material);
         self
     }
 }

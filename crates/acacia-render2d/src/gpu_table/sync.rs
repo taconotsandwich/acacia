@@ -66,6 +66,15 @@ impl SpriteGpuTable {
                 }
             }
         }
+        if advance_motion_history && !self.material_moved.is_empty() {
+            for entity in self.material_moved.drain(..) {
+                if let Some(copies) = self.custom_material_records.get_mut(&entity) {
+                    for rec in copies {
+                        rec.previous = rec.instance;
+                    }
+                }
+            }
+        }
 
         // Refresh any atlas whose GPU texture finished uploading or whose
         // loaded asset metadata (filter_mode, alpha_mode, texture) changed.

@@ -146,7 +146,12 @@ impl MaterialSource<'_> {
             }
             Self::Authored(asset) => {
                 let slot = asset.texture_index(material_property_key_bits(key))?;
-                Some((slot, asset.instance.textures.get(slot)?.color_space))
+                Some((
+                    slot,
+                    acacia_render::engine::material_instance_textures(&asset.instance)
+                        .get(slot)?
+                        .color_space,
+                ))
             }
         }
     }
@@ -244,7 +249,8 @@ impl ObjectMaterial {
             MaterialSource::Authored(asset) => {
                 self.derived = None;
                 self.words.clear();
-                self.words.extend_from_slice(&asset.instance.uniform_words);
+                self.words
+                    .extend_from_slice(acacia_render::engine::material_instance_uniform_words(&asset.instance));
                 apply_authored_uniforms(&mut self.words, asset, overrides);
             }
         }

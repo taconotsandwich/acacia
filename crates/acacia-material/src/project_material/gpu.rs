@@ -126,7 +126,9 @@ impl AuthoredMaterialGpuStore {
         target: RenderTargetSettings,
         white_texture: acacia_gpu::GpuTextureId,
     ) -> Result<(), String> {
-        if asset.instance.shader_descriptor_digest != asset.shader.descriptor_digest {
+        if acacia_render::engine::material_instance_shader_descriptor_digest(&asset.instance)
+            != asset.shader.descriptor_digest
+        {
             return Err("material instance was baked against a different shader descriptor".into());
         }
         let shader_id = asset.shader_id();
@@ -145,8 +147,10 @@ impl AuthoredMaterialGpuStore {
 
         let resolved = resolve_textures(asset, gpu, textures, material_textures, samplers, white_texture)?;
         let signature = InstanceGpuSignature {
-            shader_descriptor_digest: asset.instance.shader_descriptor_digest,
-            value_digest: asset.instance.value_digest,
+            shader_descriptor_digest: acacia_render::engine::material_instance_shader_descriptor_digest(
+                &asset.instance,
+            ),
+            value_digest: acacia_render::engine::material_instance_value_digest(&asset.instance),
             textures: resolved
                 .iter()
                 .map(|binding| TextureSignature {
@@ -165,7 +169,8 @@ impl AuthoredMaterialGpuStore {
         }
 
         self.destroy_material(material_id, buffers, bind_groups);
-        let uniform_bytes = bytemuck::cast_slice(asset.instance.uniform_words.as_slice());
+        let uniform_bytes =
+            bytemuck::cast_slice(acacia_render::engine::material_instance_uniform_words(&asset.instance));
         if uniform_bytes.len() != asset.shader.uniform_size as usize {
             return Err(format!(
                 "material uniform payload is {} bytes, shader requires {}",
@@ -402,16 +407,17 @@ pub(crate) fn create_authored_bind_group(
             handle: buffer,
         });
     }
-    for (texture, resolved) in asset.instance.textures.iter().zip(resolved) {
+    for (texture, resolved) in acacia_render::engine::material_instance_textures(&asset.instance)
+        .iter()
+        .zip(resolved)
+    {
         entries.push(CachedBindGroupEntry::TextureView {
             binding: texture.binding,
             handle: resolved.texture,
         });
     }
     for sampler in &asset.shader.samplers {
-        let resolved = asset
-            .instance
-            .textures
+        let resolved = acacia_render::engine::material_instance_textures(&asset.instance)
             .iter()
             .zip(resolved)
             .find_map(|(texture, resolved)| (texture.sampler_binding == sampler.binding).then_some(resolved))
@@ -440,9 +446,7 @@ pub(crate) fn resolve_textures(
     samplers: &mut SamplerCache,
     white_texture: acacia_gpu::GpuTextureId,
 ) -> Result<Vec<crate::material::ResolvedTextureBinding>, String> {
-    asset
-        .instance
-        .textures
+    acacia_render::engine::material_instance_textures(&asset.instance)
         .iter()
         .zip(&asset.textures)
         .map(|(texture, handle)| {

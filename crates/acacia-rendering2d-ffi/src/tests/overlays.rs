@@ -102,6 +102,14 @@ fn sorting_group_and_sprite_mask_overlays_round_trip() {
         overlay_get_sprite_renderer(entity).unwrap().mask_interaction,
         Some(SpriteMaskInteraction::VisibleInsideMask)
     );
+    let material = acacia_core::AssetId::new();
+    overlay_record_sprite_renderer_material(entity, Some(material));
+    assert_eq!(
+        overlay_get_sprite_renderer(entity).unwrap().material,
+        Some(Some(material))
+    );
+    overlay_record_sprite_renderer_material(entity, None);
+    assert_eq!(overlay_get_sprite_renderer(entity).unwrap().material, Some(None));
 
     let group = SortingGroup::new()
         .with_sort_layer(SortLayer::new(3))

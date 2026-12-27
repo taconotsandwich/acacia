@@ -1712,6 +1712,7 @@
     <Compile Include="Rendering/GraphicsSelectionOutcome.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Include="Rendering/CurrentRenderZones.cs" />
+    <Compile Include="Rendering/MaterialInstanceAsset.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
     <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />

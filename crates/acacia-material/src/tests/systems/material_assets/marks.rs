@@ -249,13 +249,15 @@ impl Scene {
 }
 
 fn instance_body(material_shader: AssetId, glow: f32) -> Vec<u8> {
-    baked(MaterialInstance {
-        shader: AssetRef::new(material_shader),
-        shader_descriptor_digest: [3; 32],
-        value_digest: [4; 32],
-        uniform_words: vec![glow.to_bits(), 0, 0, 0],
-        textures: Vec::new(),
-    })
+    baked(acacia_render::engine::material_instance_from_data(
+        acacia_render::engine::MaterialInstanceData {
+            shader: AssetRef::new(material_shader),
+            shader_descriptor_digest: [3; 32],
+            value_digest: [4; 32],
+            uniform_words: vec![glow.to_bits(), 0, 0, 0],
+            textures: Vec::new(),
+        },
+    ))
 }
 
 /// A material shader with one scalar property per name.

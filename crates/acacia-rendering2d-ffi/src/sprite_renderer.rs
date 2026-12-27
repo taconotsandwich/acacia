@@ -18,6 +18,7 @@
 use acacia_core::AssetId;
 use acacia_ffi_abi::{IdIn, required};
 use acacia_loader::AssetServer;
+use acacia_render::material::MaterialInstance;
 use acacia_render2d::SpriteRenderer;
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -65,6 +66,24 @@ pub(super) fn write_sprite_renderer_sprite(
     }
 }
 
+pub(crate) fn material_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<MaterialInstance> {
+    match world.get_resource::<AssetServer>() {
+        Some(server) => server.load::<MaterialInstance>(id),
+        None => acacia_loader::Handle::<MaterialInstance>::new(id),
+    }
+}
+
+pub(super) fn write_sprite_renderer_material(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    material: Option<AssetId>,
+) {
+    let handle = material.map(|id| material_handle(world, id));
+    if let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
+        renderer.set_material(handle);
+    }
+}
+
 mod color;
 mod lifecycle;
 mod properties;
@@ -87,4 +106,7 @@ pub use properties::{
     acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order,
     acacia_sprite_renderer_set_visible,
 };
-pub use sprite::{acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_sprite};
+pub use sprite::{
+    acacia_sprite_renderer_get_material, acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_material,
+    acacia_sprite_renderer_set_sprite,
+};

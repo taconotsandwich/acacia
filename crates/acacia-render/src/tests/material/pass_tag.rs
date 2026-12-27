@@ -36,7 +36,7 @@ fn pass_table(value: &Value, list: &str) -> acacia_binary::Table {
 #[test]
 fn built_in_tags_keep_their_saved_names() {
     let names: Vec<&str> = MaterialPassTag::BUILT_IN.iter().map(MaterialPassTag::name).collect();
-    assert_eq!(names, ["opaque", "transparent", "shadow", "depth_only", "ui"]);
+    assert_eq!(names, ["opaque", "transparent", "shadow", "depth_only", "ui", "sprite"]);
     assert!(MaterialPassTag::BUILT_IN.iter().all(MaterialPassTag::is_built_in));
 }
 
@@ -101,9 +101,10 @@ fn a_custom_tag_is_kept_by_name() {
 }
 
 #[test]
-fn only_transparent_and_ui_tags_default_depth_writes_off() {
+fn only_transparent_ui_and_sprite_tags_default_depth_writes_off() {
     assert!(!MaterialPassTag::TRANSPARENT.default_depth_write());
     assert!(!MaterialPassTag::UI.default_depth_write());
+    assert!(!MaterialPassTag::SPRITE.default_depth_write());
     assert!(MaterialPassTag::OPAQUE.default_depth_write());
     assert!(MaterialPassTag::SHADOW.default_depth_write());
     assert!(MaterialPassTag::DEPTH_ONLY.default_depth_write());

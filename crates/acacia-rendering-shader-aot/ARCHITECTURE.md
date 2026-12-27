@@ -36,13 +36,15 @@ Package: `acacia-rendering`. Zone: tooling.
 - `SHADER_GROUPS`: the one `ShaderGroup`, `acacia-render/shared`,
   required by the `acacia-rendering` package.
 - `MaterialShaderDomain`: whether a material shader's passes draw a 3D
-  scene or UI (never both), which fixes its material group and reserved
-  bindings. Passes tagged `ui` draw UI; every other tag draws the 3D scene.
+  scene, UI, or 2D sprites (never mixed), which fixes its material group
+  (`@group(1)` for UI, `@group(2)` for 2D sprites, `@group(3)` for 3D)
+  and reserved bindings. Passes tagged `ui` draw UI, passes tagged
+  `sprite` draw 2D sprites, and every other tag draws the 3D scene.
 - Pass tags: a tag is an identifier and an untagged pass is opaque. The
-  built-in tags keep their contracts (opaque, transparent and UI passes
-  need a fragment entry; transparent ones blend; opaque, shadow and
-  depth-only ones do not). Any other tag compiles as authored and keeps its
-  name on the baked pass.
+  built-in tags keep their contracts (opaque, transparent, UI and sprite
+  passes need a fragment entry; transparent ones blend; opaque, shadow
+  and depth-only ones do not; sprite passes disallow depth writes). Any
+  other tag compiles as authored and keeps its name on the baked pass.
 - `ProjectMaterialCompileRequest` and `ProjectMaterialCompileOutput`:
   inputs, cache directory, backend list, `allow_compute`,
   `include_editor_only`, `isolate_failures`, `PreviousProjectMaterialState`
@@ -74,9 +76,10 @@ Package: `acacia-rendering`. Zone: tooling.
 1. A binding outside the material group must be the public ABI resource
    at that slot (`acacia_camera`, `acacia_light_buffer`,
    `acacia_atmosphere_transmittance`, `acacia_instances` for 3D scenes;
-   the `acacia_ui` bindings for UI); any other is an error. A test
-   composes every file under `shaders/public/` and requires it to pass.
-   Material shaders have no compute entry points.
+   the `acacia_ui` bindings for UI; `acacia_sprite_view`,
+   `acacia_sprite_texture`, `acacia_sprite_sampler` for 2D sprites); any
+   other is an error. A test composes every file under `shaders/public/`
+   and requires it to pass. Material shaders have no compute entry points.
 2. A compiled `MaterialShader` carries the ABI, interface and descriptor
    digests, and a `MaterialInstance` the descriptor digest of its shader
    and a SHA-256 value digest. Downstream `last_good` outputs are kept

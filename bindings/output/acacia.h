@@ -5125,6 +5125,8 @@ acacia_status_code acacia_sprite_renderer_set_filter_mode(acacia_entity entity, 
 acacia_status_code acacia_sprite_renderer_get_filter_mode(acacia_entity entity, uint8_t* out_mode);
 acacia_status_code acacia_sprite_renderer_set_mask_interaction(acacia_entity entity, uint8_t interaction);
 acacia_status_code acacia_sprite_renderer_get_mask_interaction(acacia_entity entity, uint8_t* out_interaction);
+acacia_status_code acacia_sprite_renderer_set_material(acacia_entity entity, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_sprite_renderer_get_material(acacia_entity entity, uint8_t* out_asset_id_ptr);
 uint8_t acacia_sprite_renderer_last_error(void);
 acacia_status_code acacia_terrain3d_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain3d_is_hole(acacia_entity entity, float world_x, float world_z);

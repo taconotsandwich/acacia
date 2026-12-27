@@ -46,6 +46,7 @@ pub struct PendingSpriteRenderer {
     pub size: Option<Vec2>,
     pub filter_mode: Option<SpriteFilterMode>,
     pub mask_interaction: Option<SpriteMaskInteraction>,
+    pub material: Option<Option<AssetId>>,
 }
 
 pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
@@ -74,6 +75,7 @@ pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
             size: Some(Vec2::ONE),
             filter_mode: Some(SpriteFilterMode::Atlas),
             mask_interaction: Some(SpriteMaskInteraction::None),
+            material: Some(None),
         },
     );
 }
@@ -158,6 +160,12 @@ pub fn overlay_record_sprite_renderer_filter_mode(entity: Entity, value: SpriteF
 pub fn overlay_record_sprite_renderer_mask_interaction(entity: Entity, value: SpriteMaskInteraction) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
         pending.mask_interaction = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_material(entity: Entity, value: Option<AssetId>) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.material = Some(value);
     });
 }
 

@@ -240,6 +240,7 @@ fn manifest_types_2d_asset_ref_fields() {
         ("Animator2D", "Skeleton", "acacia.animation2d.skeleton2d"),
         ("Animator2D", "Skin", "acacia.animation2d.skin2d"),
         ("SpriteAnimator", "Clip", "acacia.animation2d.spriteanimationclip"),
+        ("SpriteRenderer", "Material", "acacia.material.materialinstance"),
         ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
         ("SpriteMask", "Sprite", "acacia.render2d.sprite"),
         ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),

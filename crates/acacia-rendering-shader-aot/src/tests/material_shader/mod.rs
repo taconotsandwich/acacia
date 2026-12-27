@@ -435,6 +435,132 @@ fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     );
 }
 
+#[test]
+fn sprite_material_shader_compiles_with_sprite_abi_and_group2_resources() {
+    let source = format!(
+        r#"#import "{}"
+
+struct SpriteMaterialParams {{
+    outline_color: vec4<f32>,
+    palette_row: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+}};
+
+@group(2) @binding(0)
+var<uniform> material: SpriteMaterialParams;
+@group(2) @binding(1)
+var palette_lut: texture_2d<f32>;
+@group(2) @binding(2)
+var palette_sampler: sampler;
+
+@vertex
+fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {{
+    return acacia_sprite_vertex(input);
+}}
+
+@fragment
+fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {{
+    let texel = acacia_sprite_sample_straight(input, input.uv);
+    let swapped = textureSampleLevel(palette_lut, palette_sampler, vec2<f32>(texel.r, material.palette_row), 0.0);
+    let color = select(material.outline_color, vec4<f32>(swapped.rgb, texel.a), texel.a > 0.5);
+    return acacia_sprite_output(input, color);
+}}
+"#,
+        acacia_shader_aot::SPRITE_MATERIAL_SHADER_IMPORT
+    );
+    let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
+        "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
+        "shader": SHADER_ID,
+        "properties": [
+            {
+                "kind": "color",
+                "name": "outline_color",
+                "default": {"color": {"r": 1.0, "g": 1.0, "b": 0.0, "a": 1.0}}
+            },
+            { "kind": "float", "name": "palette_row", "default": {"float": 0.5} },
+            {
+                "kind": "texture",
+                "name": "palette_lut",
+                "sampler": "palette_sampler",
+                "color_space": "srgb",
+                "default": {"asset": "00000000-0000-0000-0000-000000000000"}
+            }
+        ],
+        "samplers": [{ "name": "palette_sampler", "state": {} }],
+        "passes": [
+            {
+                "name": "sprite",
+                "phase": "sprite",
+                "vertex_entry": "vs_sprite",
+                "fragment_entry": "fs_sprite",
+                "blend": "alpha"
+            }
+        ]
+    }))
+    .unwrap();
+
+    let compiled = compile(&descriptor, source.clone()).unwrap();
+    assert_eq!(compiled.uniform_size, 32);
+    assert_eq!(compiled.uniform_visibility, acacia_rhi::ShaderStages::FRAGMENT);
+    assert_eq!(compiled.passes[0].tag, MaterialPassTag::SPRITE);
+    assert!(!compiled.passes[0].depth_write);
+    assert_eq!(compiled.passes[0].blend, MaterialBlendMode::Alpha);
+    assert_eq!(compiled.properties[2].texture.unwrap().binding, 1);
+    assert_eq!(compiled.properties[2].texture.unwrap().sampler_binding, 2);
+
+    let mut depth_write = descriptor.clone();
+    depth_write.passes[0].depth_write = Some(true);
+    let error = compile(&depth_write, source.clone()).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::SpritePassDepthWriteUnsupported { .. }
+        ),
+        "{error:?}"
+    );
+
+    let mut no_fragment = descriptor.clone();
+    no_fragment.passes[0].fragment_entry = None;
+    let error = compile(&no_fragment, source.clone()).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::PassRequiresFragmentEntry { tag, .. } if *tag == MaterialPassTag::SPRITE
+        ),
+        "{error:?}"
+    );
+
+    for other_phase in ["opaque", "ui"] {
+        let mut mixed = descriptor.clone();
+        mixed.passes.push(
+            serde_json::from_value(serde_json::json!({
+                "name": other_phase,
+                "phase": other_phase,
+                "vertex_entry": "vs_sprite",
+                "fragment_entry": "fs_sprite"
+            }))
+            .unwrap(),
+        );
+        let error = compile(&mixed, source.clone()).unwrap_err();
+        assert!(
+            matches!(&error, MaterialShaderCompileError::MixedSpritePasses),
+            "mixing sprite and {other_phase}: {error:?}"
+        );
+    }
+
+    let wrong_group = source.replace("@group(2)", "@group(3)");
+    let error = compile(&descriptor, wrong_group).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }
+        ),
+        "{error:?}"
+    );
+}
+
 fn public_shader_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -457,6 +583,7 @@ fn every_public_shader_include_passes_the_reserved_binding_check() {
         let relative = file.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/");
         let tag = match relative.split('/').next().unwrap() {
             "render" => "opaque",
+            "render2d" => "sprite",
             "ui" => "ui",
             other => panic!("public shader directory '{other}' has no material domain; classify it in this test"),
         };

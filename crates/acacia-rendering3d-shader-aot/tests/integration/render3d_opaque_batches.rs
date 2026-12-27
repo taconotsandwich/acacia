@@ -121,13 +121,15 @@ fn authored_material_asset() -> AuthoredMaterialAsset {
         samplers: Vec::new(),
         passes: vec![pass],
     });
-    let instance = Arc::new(acacia_render::material::MaterialInstance {
-        shader: AssetRef::new(shader_id),
-        shader_descriptor_digest: [7; 32],
-        value_digest: [8; 32],
-        uniform_words: Vec::new(),
-        textures: Vec::new(),
-    });
+    let instance = Arc::new(acacia_render::engine::material_instance_from_data(
+        acacia_render::engine::MaterialInstanceData {
+            shader: AssetRef::new(shader_id),
+            shader_descriptor_digest: [7; 32],
+            value_digest: [8; 32],
+            uniform_words: Vec::new(),
+            textures: Vec::new(),
+        },
+    ));
     AuthoredMaterialAsset::new(
         instance,
         shader,

@@ -20,8 +20,8 @@ use super::cull_pass::{
     has_masked_contributor_draw, resolve_pass_draws, resolve_pass_viewport,
 };
 use super::sprite_batch::{
-    submit_gpu_sprite_slice, submit_mask_op_draw, submit_masked_sprite_draw, submit_polygon_sprite_draw,
-    submit_table_fallback,
+    submit_gpu_sprite_slice, submit_mask_op_draw, submit_masked_sprite_draw, submit_material_sprite_draw,
+    submit_polygon_sprite_draw, submit_table_fallback,
 };
 #[cfg(feature = "lighting-2d")]
 use super::world_lighting;
@@ -481,6 +481,10 @@ impl AcaciaSpritesFeature {
             && world
                 .get_resource::<SpriteGpuTable>()
                 .is_some_and(|table| table.polygon_live_count_for_mask(culling_mask) > 0);
+        let has_material_sprites = view.is_some()
+            && world
+                .get_resource::<SpriteGpuTable>()
+                .is_some_and(|table| table.material_live_count_for_mask(culling_mask) > 0);
         let sizing = PassOutputSizing {
             job_native: job.map(|_| native),
             native,
@@ -589,6 +593,7 @@ impl AcaciaSpritesFeature {
                     gpu_view.as_ref(),
                     has_polygon_sprites,
                     has_masked_sprites,
+                    has_material_sprites,
                     use_sprite_stencil,
                     &world_ui_keys,
                     &world_text_keys,
@@ -598,8 +603,8 @@ impl AcaciaSpritesFeature {
                     return;
                 }
 
-                let (polygon_instances, masked_instances, mask_instances) =
-                    ensure_special_instance_buffers(world, resources.gpu, &draws);
+                let target_srgb_encode = space == SpriteTargetSpace::Display && !format.is_srgb();
+                let special_buffers = ensure_special_instance_buffers(world, resources.gpu, &draws, target_srgb_encode);
 
                 #[cfg(feature = "lighting-2d")]
                 let lighting = if let Some(shadow_id) = shadow_id {
@@ -670,6 +675,7 @@ impl AcaciaSpritesFeature {
                     space,
                     lit,
                     lit_any,
+                    depth_format,
                     stencil_format,
                     viewport,
                     #[cfg(feature = "ui-integration")]
@@ -678,9 +684,10 @@ impl AcaciaSpritesFeature {
                     world_ui_handles: world_ui_handles.as_ref(),
                     world_text: &world_text,
                     draws: &draws,
-                    polygon_instances: polygon_instances.as_ref(),
-                    masked_instances: masked_instances.as_ref(),
-                    mask_instances: mask_instances.as_ref(),
+                    polygon_instances: special_buffers.polygon.as_ref(),
+                    masked_instances: special_buffers.masked.as_ref(),
+                    material_instances: special_buffers.material.as_ref(),
+                    mask_instances: special_buffers.mask.as_ref(),
                     sprite_pipelines: sprite_pipelines.as_ref(),
                     stencil_pipelines: stencil_pipelines.as_ref(),
                     sprites: sprites.as_deref(),
@@ -776,6 +783,7 @@ struct NonSpriteDispatchContext<'a> {
     space: SpriteTargetSpace,
     lit: bool,
     lit_any: bool,
+    depth_format: Option<acacia_rhi::TextureFormat>,
     stencil_format: Option<acacia_rhi::TextureFormat>,
     viewport: acacia_render::CameraViewportPixels,
     #[cfg(feature = "ui-integration")]
@@ -786,6 +794,7 @@ struct NonSpriteDispatchContext<'a> {
     draws: &'a ResolvedPassDraws,
     polygon_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
     masked_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
+    material_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
     mask_instances: Option<&'a (acacia_gpu::api::Buffer, u64)>,
     sprite_pipelines: Option<&'a crate::render_resources::SpritePipelines>,
     stencil_pipelines: Option<&'a crate::render_resources::SpriteStencilPipelines>,
@@ -897,6 +906,29 @@ fn submit_non_sprite_draw(
                     ctx.lit_any,
                     #[cfg(feature = "lighting-2d")]
                     ctx.lighting,
+                );
+            }
+        }
+        NonSpriteDrawKind::MaterialSprite(mat_index) => {
+            if let (Some(draw), Some(mat_buf), Some(sprite_res)) = (
+                ctx.draws.material_draws.get(mat_index),
+                ctx.material_instances,
+                ctx.sprites,
+            ) {
+                submit_material_sprite_draw(
+                    ctx.world,
+                    pass,
+                    ctx.resources.gpu,
+                    ctx.resources.textures,
+                    sprite_res,
+                    mat_buf,
+                    draw,
+                    mat_index,
+                    ctx.format,
+                    ctx.sample_count,
+                    ctx.depth_format,
+                    ctx.stencil_format,
+                    ctx.lit,
                 );
             }
         }

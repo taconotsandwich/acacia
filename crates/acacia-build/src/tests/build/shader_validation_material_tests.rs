@@ -251,17 +251,28 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let instance: acacia_render::material::MaterialInstance = acacia_binary::from_value(value).unwrap();
-    assert_eq!(instance.shader.id(), ids.material_shader_id);
-    assert_eq!(instance.shader_descriptor_digest, material.descriptor_digest);
-    assert_eq!(instance.uniform_words[0], 0.8f32.to_bits());
-    assert_eq!(instance.uniform_words[1], 0.6f32.to_bits());
-    assert_eq!(instance.uniform_words[2], 0.4f32.to_bits());
-    assert_eq!(instance.uniform_words[3], 1.0f32.to_bits());
-    assert_eq!(instance.uniform_words[4], 0.03f32.to_bits());
-    assert_eq!(instance.textures[0].texture.id(), ids.texture_id);
-    assert_eq!(instance.textures[0].binding, 1);
-    assert_eq!(instance.textures[0].sampler_binding, 2);
-    assert_ne!(instance.value_digest, [0; 32]);
+    let words = acacia_render::engine::material_instance_uniform_words(&instance);
+    let textures = acacia_render::engine::material_instance_textures(&instance);
+    assert_eq!(
+        acacia_render::engine::material_instance_shader(&instance).id(),
+        ids.material_shader_id
+    );
+    assert_eq!(
+        acacia_render::engine::material_instance_shader_descriptor_digest(&instance),
+        material.descriptor_digest
+    );
+    assert_eq!(words[0], 0.8f32.to_bits());
+    assert_eq!(words[1], 0.6f32.to_bits());
+    assert_eq!(words[2], 0.4f32.to_bits());
+    assert_eq!(words[3], 1.0f32.to_bits());
+    assert_eq!(words[4], 0.03f32.to_bits());
+    assert_eq!(textures[0].texture.id(), ids.texture_id);
+    assert_eq!(textures[0].binding, 1);
+    assert_eq!(textures[0].sampler_binding, 2);
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&instance),
+        [0; 32]
+    );
 
     // Project and engine shader variants merge into shaders.acsl.
     let library = acacia_shader::ShaderLibrary::decode(

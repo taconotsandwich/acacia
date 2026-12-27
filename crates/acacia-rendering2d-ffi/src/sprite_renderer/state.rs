@@ -88,6 +88,9 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
         if let Some(mask_interaction) = pending.mask_interaction {
             renderer.set_mask_interaction(mask_interaction);
         }
+        if let Some(material) = pending.material {
+            renderer.set_material(material.map(acacia_loader::Handle::new));
+        }
     }
     Ok(renderer)
 }

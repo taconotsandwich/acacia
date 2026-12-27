@@ -142,13 +142,13 @@ fn authored_material_asset() -> AuthoredMaterialAsset {
     let material_shader = MaterialShaderLoader
         .load(&minimal_material_shader_bytes(shader_asset_id), &mut ctx)
         .expect("minimal MaterialShader decodes");
-    let instance = MaterialInstance {
+    let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
         shader: AssetRef::new(material_shader_id),
         shader_descriptor_digest: [3; 32],
         value_digest: [4; 32],
         uniform_words: Vec::new(),
         textures: Vec::new(),
-    };
+    });
     AuthoredMaterialAsset::new(Arc::new(instance), Arc::new(material_shader), shader_asset, Vec::new())
 }
 

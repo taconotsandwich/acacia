@@ -64,7 +64,7 @@ pub(crate) fn publish_material_layouts(
             if published.authored.get(&id) == Some(&identity) {
                 continue;
             }
-            let words = &asset.instance.uniform_words;
+            let words = acacia_render::engine::material_instance_uniform_words(&asset.instance);
             layouts.publish(id, MaterialBindingLayout::from_shader(&asset.shader), |key, _| {
                 let mut value = [0; 4];
                 if let Some(range) = asset.uniform_range(material_property_key_bits(key))

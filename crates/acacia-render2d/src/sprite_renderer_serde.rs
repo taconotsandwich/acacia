@@ -11,6 +11,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_render::material::MaterialInstance;
 use glam::Vec2;
 
 use crate::renderer::{
@@ -76,6 +77,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert(
             "MaskInteraction".into(),
             acacia_binary::Value::String(r.mask_interaction.as_str().to_string()),
+        );
+        t.insert(
+            "Material".into(),
+            acacia_binary::Value::String(r.material.as_ref().map_or(AssetId::NIL, Handle::id).to_string()),
         );
         Ok(Some(acacia_binary::Value::Table(t)))
     });
@@ -151,6 +156,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
                     .ok_or_else(|| field_error(SCHEMA_NAME, "MaskInteraction", format!("has invalid value '{text}'")))?
             }
         };
+        let material_id = parse_asset_id_field(SCHEMA_NAME, t, "Material", AssetId::NIL)?;
 
         let mut flags = SpriteRendererFlags(0);
         flags.set(FLAG_VISIBLE, visible);
@@ -172,6 +178,15 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             Handle::<Sprite>::new(sprite_id)
         };
 
+        let material = if material_id != AssetId::NIL {
+            Some(match world.get_resource::<acacia_loader::AssetServer>() {
+                Some(server) => server.load::<MaterialInstance>(material_id),
+                _ => Handle::<MaterialInstance>::new(material_id),
+            })
+        } else {
+            None
+        };
+
         let renderer = SpriteRenderer {
             sprite,
             pivot,
@@ -184,6 +199,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             size,
             filter_mode,
             mask_interaction,
+            material,
         };
         world.add_component(entity, renderer);
         Ok(())
@@ -222,6 +238,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert(
             "MaskInteraction".into(),
             acacia_binary::Value::String(SpriteMaskInteraction::None.as_str().to_string()),
+        );
+        t.insert(
+            "Material".into(),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
         Ok(acacia_binary::Value::Table(t))
     }));
@@ -298,6 +318,11 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
                 "VisibleInsideMask".to_string(),
                 "VisibleOutsideMask".to_string(),
             ]),
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "Material",
+            "Material",
+            desc::FieldType::AssetRef { asset_type: None },
         ));
         cd
     };

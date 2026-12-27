@@ -255,7 +255,7 @@ fn loaded_authored_material(server: &AssetServer, asset_id: AssetId) -> Option<A
         .get_handle::<MaterialInstance>(asset_id)
         .unwrap_or_else(|| server.load::<MaterialInstance>(asset_id));
     let instance = instance_handle.get()?;
-    let shader_id = instance.shader.id();
+    let shader_id = acacia_render::engine::material_instance_shader(&instance).id();
     let shader_handle = server
         .get_handle::<MaterialShader>(shader_id)
         .unwrap_or_else(|| server.load::<MaterialShader>(shader_id));
@@ -265,8 +265,7 @@ fn loaded_authored_material(server: &AssetServer, asset_id: AssetId) -> Option<A
         .get_handle::<Shader>(shader_asset_id)
         .unwrap_or_else(|| server.load::<Shader>(shader_asset_id));
     let shader_asset = shader_asset_handle.get()?;
-    let textures = instance
-        .textures
+    let textures = acacia_render::engine::material_instance_textures(&instance)
         .iter()
         .map(|texture| {
             (!texture.texture.is_nil()).then(|| {

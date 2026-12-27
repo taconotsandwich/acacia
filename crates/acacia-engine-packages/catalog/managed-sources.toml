@@ -1831,6 +1831,7 @@ files = [
   "Rendering/GraphicsSelectionOutcome.cs",
   "Rendering/GraphicsRuntimeInfoJson.cs",
   "Rendering/CurrentRenderZones.cs",
+  "Rendering/MaterialInstanceAsset.cs",
   "Rendering/RenderTexture.cs",
   "Rendering/RenderTextureAsset.cs",
   "Rendering/RenderTextureDescriptor.cs",

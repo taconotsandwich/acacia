@@ -58,6 +58,8 @@ public sealed class SpriteMaskTests
                 "acacia_sprite_mask_last_error",
                 "acacia_sprite_renderer_get_mask_interaction",
                 "acacia_sprite_renderer_set_mask_interaction",
+                "acacia_sprite_renderer_get_material",
+                "acacia_sprite_renderer_set_material",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -128,12 +130,22 @@ public sealed class SpriteMaskTests
         }
         Assert.Equal(0.25f, mask.AlphaCutoff);
 
-        // SpriteRenderer.MaskInteraction round-trip.
+        // SpriteRenderer.MaskInteraction and Material round-trip.
         SpriteRenderer renderer = harness.AddComponent<SpriteRenderer>(node);
         Assert.Equal(SpriteMaskInteraction.None, renderer.MaskInteraction);
         renderer.MaskInteraction = SpriteMaskInteraction.VisibleInsideMask;
         Assert.Equal(SpriteMaskInteraction.VisibleInsideMask, renderer.MaskInteraction);
         renderer.MaskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
         Assert.Equal(SpriteMaskInteraction.VisibleOutsideMask, renderer.MaskInteraction);
+
+        AssetRef<MaterialInstanceAsset> matA = AssetRef<MaterialInstanceAsset>.From(Guid.NewGuid());
+        AssetRef<MaterialInstanceAsset> matB = AssetRef<MaterialInstanceAsset>.From(Guid.NewGuid());
+        Assert.Equal(AssetRef<MaterialInstanceAsset>.Empty, renderer.Material);
+        renderer.Material = matA;
+        Assert.Equal(matA, renderer.Material);
+        renderer.Material = matB;
+        Assert.Equal(matB, renderer.Material);
+        renderer.Material = AssetRef<MaterialInstanceAsset>.Empty;
+        Assert.Equal(AssetRef<MaterialInstanceAsset>.Empty, renderer.Material);
     }
 }

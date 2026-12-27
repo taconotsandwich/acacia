@@ -75,7 +75,7 @@ impl AuthoredMaterialAsset {
     }
 
     pub fn shader_id(&self) -> AssetId {
-        self.instance.shader.id()
+        acacia_render::engine::material_instance_shader(&self.instance).id()
     }
 
     pub fn binding_signature(&self) -> u64 {
@@ -104,8 +104,7 @@ impl AuthoredMaterialAsset {
     /// The index within the instance's textures of the texture property
     /// `key`; `None` for a uniform or a key no texture names.
     pub fn texture_index(&self, key: u64) -> Option<usize> {
-        self.instance
-            .textures
+        acacia_render::engine::material_instance_textures(&self.instance)
             .iter()
             .position(|texture| material_property_key(&texture.name) == key)
     }

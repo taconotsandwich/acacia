@@ -15,7 +15,8 @@ use crate::gpu_cull::{
     can_use_bindless, can_use_gpu_indirect,
 };
 use crate::gpu_table::{
-    PreparedMaskedSpriteDraw, PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable, encode_slice_boundary_key,
+    PreparedMaskedSpriteDraw, PreparedMaterialSpriteDraw, PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable,
+    encode_slice_boundary_key,
 };
 use crate::sort::IsometricProjection;
 use crate::sprite_mask::{
@@ -114,6 +115,7 @@ pub(crate) fn collect_view_masks(
     collect_visible_sprite_masks(world, params, &atlas_index, None)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn collect_non_sprite_draws(
     world: &World,
     contributes: bool,
@@ -121,6 +123,7 @@ pub(crate) fn collect_non_sprite_draws(
     world_text_keys: &[u128],
     polygon_draws: &[PreparedPolygonDraw],
     masked_draws: &[PreparedMaskedSpriteDraw],
+    material_draws: &[PreparedMaterialSpriteDraw],
     mask_ops: &[ScheduledMaskOp],
 ) -> Vec<NonSpriteDraw> {
     let mut ordered = Vec::new();
@@ -149,6 +152,12 @@ pub(crate) fn collect_non_sprite_draws(
         ordered.push(NonSpriteDraw {
             boundary_key: masked.boundary_key,
             kind: NonSpriteDrawKind::MaskedSprite(masked_index),
+        });
+    }
+    for (material_index, material) in material_draws.iter().enumerate() {
+        ordered.push(NonSpriteDraw {
+            boundary_key: material.boundary_key,
+            kind: NonSpriteDrawKind::MaterialSprite(material_index),
         });
     }
     for &op in mask_ops {
@@ -257,6 +266,7 @@ pub(crate) fn add_sprite_cull_pass(
             );
             let polygon_draws = table.cull_and_sort_polygons(&params);
             let masked_draws = table.cull_and_sort_masked(&params);
+            let material_draws = table.cull_and_sort_materials(&params);
             let (mask_draws, mask_ops) = if use_sprite_stencil {
                 collect_view_masks(world, &params, Some(&table))
             } else {
@@ -270,6 +280,7 @@ pub(crate) fn add_sprite_cull_pass(
                 &text_keys_for_cull,
                 &polygon_draws,
                 &masked_draws,
+                &material_draws,
                 &mask_ops,
             );
             let boundaries: Vec<[u32; 4]> = non_sprite_draws.iter().map(|d| d.boundary_key).collect();
@@ -327,6 +338,7 @@ pub(crate) fn add_sprite_cull_pass(
                 non_sprite_draws,
                 polygon_draws,
                 masked_draws,
+                material_draws,
                 mask_draws,
             });
         });
@@ -337,6 +349,7 @@ pub(crate) fn add_sprite_cull_pass(
 pub(crate) struct ResolvedPassDraws {
     pub(crate) polygon_draws: Vec<PreparedPolygonDraw>,
     pub(crate) masked_draws: Vec<PreparedMaskedSpriteDraw>,
+    pub(crate) material_draws: Vec<PreparedMaterialSpriteDraw>,
     pub(crate) mask_draws: Vec<PreparedSpriteMaskDraw>,
     pub(crate) non_sprite_draws: Vec<NonSpriteDraw>,
 }
@@ -350,6 +363,7 @@ pub(crate) fn resolve_pass_draws(
     gpu_view: Option<&PreparedGpuView>,
     has_polygon_sprites: bool,
     has_masked_sprites: bool,
+    has_material_sprites: bool,
     use_sprite_stencil: bool,
     world_ui_keys: &[u128],
     world_text_keys: &[u128],
@@ -358,6 +372,7 @@ pub(crate) fn resolve_pass_draws(
         return ResolvedPassDraws {
             polygon_draws: v.polygon_draws.clone(),
             masked_draws: v.masked_draws.clone(),
+            material_draws: v.material_draws.clone(),
             mask_draws: v.mask_draws.clone(),
             non_sprite_draws: v.non_sprite_draws.clone(),
         };
@@ -380,18 +395,27 @@ pub(crate) fn resolve_pass_draws(
     } else {
         Vec::new()
     };
+    let material_draws = if has_material_sprites {
+        table
+            .as_deref()
+            .map(|t| t.cull_and_sort_materials(&params))
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let (mask_draws, mask_ops) = if use_sprite_stencil {
         collect_view_masks(world, &params, table.as_deref())
     } else {
         (Vec::new(), Vec::new())
     };
-    if (!polygon_draws.is_empty() || !masked_draws.is_empty())
+    if (!polygon_draws.is_empty() || !masked_draws.is_empty() || !material_draws.is_empty())
         && let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>()
     {
         culler_res.lock().set_prepared_view(PreparedGpuView {
             params,
             polygon_draws: polygon_draws.clone(),
             masked_draws: masked_draws.clone(),
+            material_draws: material_draws.clone(),
             mask_draws: mask_draws.clone(),
             ..Default::default()
         });
@@ -403,47 +427,65 @@ pub(crate) fn resolve_pass_draws(
         world_text_keys,
         &polygon_draws,
         &masked_draws,
+        &material_draws,
         &mask_ops,
     );
     ResolvedPassDraws {
         polygon_draws,
         masked_draws,
+        material_draws,
         mask_draws,
         non_sprite_draws,
     }
 }
 
-pub(crate) type SpecialInstanceBuffers = (
-    Option<(acacia_gpu::api::Buffer, u64)>,
-    Option<(acacia_gpu::api::Buffer, u64)>,
-    Option<(acacia_gpu::api::Buffer, u64)>,
-);
+#[derive(Default)]
+pub(crate) struct SpecialInstanceBuffers {
+    pub(crate) polygon: Option<(acacia_gpu::api::Buffer, u64)>,
+    pub(crate) masked: Option<(acacia_gpu::api::Buffer, u64)>,
+    pub(crate) material: Option<(acacia_gpu::api::Buffer, u64)>,
+    pub(crate) mask: Option<(acacia_gpu::api::Buffer, u64)>,
+}
 
 /// Upload reusable GPU instance buffers for polygon sprites, masked sprites,
-/// and stencil mask draws when any of those draw lists are non-empty.
+/// custom-material sprites, and stencil mask draws when any are non-empty.
 pub(crate) fn ensure_special_instance_buffers(
     world: &World,
     gpu: &acacia_gpu::GpuDevice,
     draws: &ResolvedPassDraws,
+    target_srgb_encode: bool,
 ) -> SpecialInstanceBuffers {
-    if draws.polygon_draws.is_empty() && draws.masked_draws.is_empty() && draws.mask_draws.is_empty() {
-        return (None, None, None);
+    if draws.polygon_draws.is_empty()
+        && draws.masked_draws.is_empty()
+        && draws.material_draws.is_empty()
+        && draws.mask_draws.is_empty()
+    {
+        return SpecialInstanceBuffers::default();
     }
     let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>() else {
-        return (None, None, None);
+        return SpecialInstanceBuffers::default();
     };
     let mut guard = culler_res.lock();
-    let poly_buf = guard
+    let polygon = guard
         .ensure_polygon_instances_buffer(gpu, &draws.polygon_draws)
         .ok()
         .flatten();
-    let masked_buf = guard
+    let masked = guard
         .ensure_masked_instances_buffer(gpu, &draws.masked_draws)
         .ok()
         .flatten();
-    let mask_buf = guard
+    let material = guard
+        .ensure_material_instances_buffer(gpu, &draws.material_draws, target_srgb_encode)
+        .ok()
+        .flatten();
+    let mask = guard
         .ensure_mask_instances_buffer(gpu, &draws.mask_draws)
         .ok()
         .flatten();
-    (poly_buf, masked_buf, mask_buf)
+    SpecialInstanceBuffers {
+        polygon,
+        masked,
+        material,
+        mask,
+    }
 }

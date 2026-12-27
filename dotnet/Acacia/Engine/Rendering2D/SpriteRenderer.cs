@@ -202,6 +202,33 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
+    /// <summary>
+    /// Optional custom <see cref="MaterialInstanceAsset"/> drawn in place of the
+    /// built-in sprite shader, or <see cref="AssetRef{MaterialInstanceAsset}.Empty"/>
+    /// to use the built-in sprite pipeline.
+    /// </summary>
+    public unsafe AssetRef<MaterialInstanceAsset> Material
+    {
+        get
+        {
+            byte* idBytes = stackalloc byte[16];
+            StatusCode status = NativeMethods.acacia_sprite_renderer_get_material(Entity, (IntPtr)idBytes);
+            ThrowIfFailed(status);
+            Guid guid = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16));
+            return guid == Guid.Empty
+                ? AssetRef<MaterialInstanceAsset>.Empty
+                : AssetRef<MaterialInstanceAsset>.From(AssetId.FromUuid(guid));
+        }
+        set
+        {
+            byte* idBytes = stackalloc byte[16];
+            Guid guid = value.IsEmpty ? Guid.Empty : value.Id.Value;
+            UuidConvert.ToBigEndian(guid, new Span<byte>(idBytes, 16));
+            StatusCode status = NativeMethods.acacia_sprite_renderer_set_material(Entity, (IntPtr)idBytes);
+            ThrowIfFailed(status);
+        }
+    }
+
     /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>
     /// <remarks>
     /// Setting this writes through to the underlying ECS component via FFI.

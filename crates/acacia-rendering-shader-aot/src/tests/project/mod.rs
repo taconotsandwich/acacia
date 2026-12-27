@@ -144,8 +144,14 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
     assert!(mi_deps.contains(&texture_id));
     let decoded_mi: MaterialInstance =
         acacia_binary::from_value(acacia_binary::binary_value::decode(mi_bytes).unwrap()).unwrap();
-    assert_eq!(decoded_mi.shader_descriptor_digest, decoded_ms.descriptor_digest);
-    assert_eq!(decoded_mi.uniform_words[4], 2.0f32.to_bits());
+    assert_eq!(
+        acacia_render::engine::material_instance_shader_descriptor_digest(&decoded_mi),
+        decoded_ms.descriptor_digest
+    );
+    assert_eq!(
+        acacia_render::engine::material_instance_uniform_words(&decoded_mi)[4],
+        2.0f32.to_bits()
+    );
 
     let stamp_inputs = [
         (common_id, "assets/shaders/common.wgsl", shaders[0].source_sha256),

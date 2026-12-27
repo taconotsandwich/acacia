@@ -7,7 +7,9 @@ namespace Acacia.Engine.Rendering2D;
 
 /// <summary>
 /// 2D stencil mask writing its <see cref="SpriteAsset"/> silhouette into the hardware stencil
-/// buffer to reveal or hide renderers using <see cref="SpriteMaskInteraction"/>.
+/// buffer to reveal or hide renderers using <see cref="SpriteMaskInteraction"/>. While an active
+/// <see cref="SpriteMask"/> is visible in the view, world-space text and world-space UI render
+/// on top after the sprite stencil pass rather than interleaved.
 /// </summary>
 public sealed partial class SpriteMask : Component2D
 {

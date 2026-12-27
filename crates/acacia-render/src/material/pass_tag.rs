@@ -32,15 +32,18 @@ impl MaterialPassTag {
     pub const DEPTH_ONLY: Self = Self(Cow::Borrowed("depth_only"));
     /// UI quads, drawn by UI paint without depth writes.
     pub const UI: Self = Self(Cow::Borrowed("ui"));
+    /// 2D sprites, drawn by `acacia-render2d` without depth writes.
+    pub const SPRITE: Self = Self(Cow::Borrowed("sprite"));
     /// The built-in tags. Every built-in renderer accepts all of them
     /// without a diagnostic, so content tagged with them moves between
     /// renderers unchanged.
-    pub const BUILT_IN: [Self; 5] = [
+    pub const BUILT_IN: [Self; 6] = [
         Self::OPAQUE,
         Self::TRANSPARENT,
         Self::SHADOW,
         Self::DEPTH_ONLY,
         Self::UI,
+        Self::SPRITE,
     ];
 
     /// A tag by name. The material shader compiler accepts only names that
@@ -60,9 +63,10 @@ impl MaterialPassTag {
     }
 
     /// Whether a pass with this tag writes depth unless it says otherwise:
-    /// every tag but [`MaterialPassTag::TRANSPARENT`] and [`MaterialPassTag::UI`].
+    /// every tag but [`MaterialPassTag::TRANSPARENT`], [`MaterialPassTag::UI`],
+    /// and [`MaterialPassTag::SPRITE`].
     pub fn default_depth_write(&self) -> bool {
-        *self != Self::TRANSPARENT && *self != Self::UI
+        *self != Self::TRANSPARENT && *self != Self::UI && *self != Self::SPRITE
     }
 }
 

@@ -221,11 +221,11 @@ pub mod rendering {
         CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
         ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
         CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc,
-        GraphTextureSize, Graphics, GraphicsError, MaterialPassTag, MsaaSampleCount, PrimitiveTopology,
-        RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError, RenderPassEvent,
-        RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock,
-        RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings,
-        TextRenderer,
+        GraphTextureSize, Graphics, GraphicsError, MaterialInstance, MaterialPassTag, MsaaSampleCount,
+        PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
+        RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria,
+        RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize,
+        SortLayerSettings, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
         RenderTexture, RenderTextureDescriptor, RenderTextureError, RuntimeTexture, RuntimeTextureError,

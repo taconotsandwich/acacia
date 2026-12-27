@@ -12,9 +12,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Exports `Camera2D` reads and writes through one `FfiCamera2D` record,
   and screen-to-world, world-to-screen and fit-zoom conversions.
 - Exports `SpriteRenderer` add and remove, getters and setters for its
-  sprite, colour, fill, flips, visibility, sort layer, sort order, draw
-  mode, target size, filter mode override, and mask interaction, plus
-  thread-local `SpriteRendererError` ordinal reporting.
+  sprite, custom material, colour, fill, flips, visibility, sort layer,
+  sort order, draw mode, target size, filter mode override, and mask
+  interaction, plus thread-local `SpriteRendererError` ordinal reporting.
 - Exports `ParallaxLayer` add, remove, scalar `FfiParallaxLayer` reads and
   writes, clock domain reads and writes, and thread-local
   `ParallaxLayerError` ordinal reporting.
@@ -37,7 +37,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table |
 | `camera2d` | Camera exports and the deferred write; record conversion and validation (`src/camera2d/layout.rs`); conversions (`src/camera2d/projection.rs`) |
-| `sprite_renderer` | Renderer exports: lifecycle, sprite, colour, properties (including mask interaction) and shared state reads |
+| `sprite_renderer` | Renderer exports: lifecycle, sprite, custom material, colour, properties (including mask interaction) and shared state reads |
 | `parallax_layer` | Parallax layer lifecycle, checked scalar/clock reads and writes, and thread-local error ordinal |
 | `sorting_group` | SortingGroup sort layer and sort order reads and writes |
 | `sprite_mask` | SpriteMask sprite handle, checked alpha cutoff, custom range bounds, and thread-local error ordinal |
@@ -70,9 +70,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 3. Setting a camera, sorting group, or sprite mask requires an existing
    component; adding a renderer or parallax layer to an entity that has
    one returns `AlreadyExists`.
-4. Sprite setters on `SpriteRenderer` and `SpriteMask` load non-nil ids
-   through the world's `AssetServer`, so the asset server tracks the
-   handle; a nil id on `SpriteMask` clears its handle.
+4. Sprite and material setters on `SpriteRenderer` and `SpriteMask` load
+   non-nil ids through the world's `AssetServer`, so the asset server
+   tracks the handle; a nil id on `SpriteMask` or `SpriteRenderer`
+   material clears its handle.
 
 ## Dependencies
 

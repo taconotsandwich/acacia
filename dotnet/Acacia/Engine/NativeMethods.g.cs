@@ -42925,6 +42925,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set or clear (16 zero bytes) the custom MaterialInstance handle on an entity's SpriteRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_material")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_material_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_renderer_set_material(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_material_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_material_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_material", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the custom MaterialInstance asset id (16 zero bytes when unset) from an entity's SpriteRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_material")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_material_native(Entity entity, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_renderer_get_material(Entity entity, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_material_native(entity, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_material_native(entity, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_material", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Return the SpriteRendererError ordinal from the most recent failed SpriteRenderer write on this thread, or 255 when none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

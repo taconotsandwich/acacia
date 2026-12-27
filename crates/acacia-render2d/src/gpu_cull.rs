@@ -22,13 +22,17 @@ use bytemuck::{bytes_of, cast_slice};
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 #[cfg(test)]
 use crate::gpu_table::encode_slice_boundary_key;
-use crate::gpu_table::{DrawIndexedIndirectArgs, PreparedMaskedSpriteDraw, PreparedPolygonDraw, SpriteCullParams};
-use crate::instance::SpriteInstance;
+use crate::gpu_table::{
+    DrawIndexedIndirectArgs, PreparedMaskedSpriteDraw, PreparedMaterialSpriteDraw, PreparedPolygonDraw,
+    SpriteCullParams,
+};
+use crate::instance::{INSTANCE_ALPHA_STRAIGHT, INSTANCE_TARGET_SRGB_ENCODE, SpriteInstance};
 use crate::pipeline::compile_sprite_cull_shader;
 use crate::render_resources::SpriteRenderResources;
+use crate::sprite_asset::SpriteAlphaEncoding;
 use crate::sprite_mask::{MaskStencilOp, PreparedSpriteMaskDraw, SpriteMaskInteraction};
 
-use special_buffers::InstanceSliceBuffer;
+use special_buffers::{InstanceSliceBuffer, PairedInstanceSliceBuffer};
 
 const WORKGROUP_SIZE: u32 = 64;
 const SORT_KEY_WORDS: u32 = 4;
@@ -185,6 +189,7 @@ pub(crate) enum NonSpriteDrawKind {
     WorldText(usize),
     PolygonSprite(usize),
     MaskedSprite(usize),
+    MaterialSprite(usize),
     MaskOp {
         mask_index: usize,
         op: MaskStencilOp,
@@ -226,6 +231,7 @@ pub(crate) struct PreparedGpuView {
     pub non_sprite_draws: Vec<NonSpriteDraw>,
     pub polygon_draws: Vec<PreparedPolygonDraw>,
     pub masked_draws: Vec<PreparedMaskedSpriteDraw>,
+    pub material_draws: Vec<PreparedMaterialSpriteDraw>,
     pub mask_draws: Vec<PreparedSpriteMaskDraw>,
 }
 
@@ -387,11 +393,9 @@ pub(crate) struct SpriteGpuCuller {
     #[cfg(feature = "lighting-2d")]
     bindless_normal_rev: u64,
 
-    polygon_instances_buffer: Option<Buffer>,
-    polygon_instances_capacity: usize,
-    polygon_instances_snapshot: acacia_gpu::UploadSnapshot,
-    polygon_scratch: Vec<SpriteInstance>,
+    polygon_instances: PairedInstanceSliceBuffer,
     masked_instances: InstanceSliceBuffer,
+    material_instances: PairedInstanceSliceBuffer,
     mask_instances: InstanceSliceBuffer,
 
     last_view: PreparedGpuView,
@@ -439,33 +443,43 @@ impl SpriteGpuCuller {
             *self = Self::default();
             self.device = Some(gpu.id());
         }
-        let needed = draws.len();
-        if needed > self.polygon_instances_capacity || self.polygon_instances_buffer.is_none() {
-            let cap = needed.next_power_of_two().max(16);
-            let byte_len = (cap * std::mem::size_of::<SpriteInstance>() * 2) as u64;
-            let buffer = gpu.create_buffer(&BufferDescriptor::labeled(
-                "acacia.render2d.polygon_instances",
-                byte_len,
-                BufferUsages::VERTEX | BufferUsages::COPY_DST,
-            ))?;
-            self.polygon_instances_buffer = Some(buffer);
-            self.polygon_instances_capacity = cap;
-            self.polygon_instances_snapshot.invalidate();
+        self.polygon_instances.upload_paired(
+            gpu,
+            "acacia.render2d.polygon_instances",
+            draws.iter().map(|d| d.instance),
+            draws.iter().map(|d| d.previous),
+        )
+    }
+
+    pub(crate) fn ensure_material_instances_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+        draws: &[PreparedMaterialSpriteDraw],
+        target_srgb_encode: bool,
+    ) -> Result<Option<(Buffer, u64)>, GpuError> {
+        if draws.is_empty() {
+            return Ok(None);
         }
-        let cap = self.polygon_instances_capacity;
-        self.polygon_scratch.clear();
-        self.polygon_scratch.reserve(cap * 2);
-        self.polygon_scratch.extend(draws.iter().map(|d| d.instance));
-        self.polygon_scratch.resize(cap, bytemuck::Zeroable::zeroed());
-        self.polygon_scratch.extend(draws.iter().map(|d| d.previous));
-        let buffer = self
-            .polygon_instances_buffer
-            .as_ref()
-            .expect("polygon instances buffer allocated");
-        self.polygon_instances_snapshot
-            .write_if_changed(gpu, buffer, 0, cast_slice(&self.polygon_scratch))?;
-        let half_bytes = (cap * std::mem::size_of::<SpriteInstance>()) as u64;
-        Ok(Some((buffer.clone(), half_bytes)))
+        if self.device != Some(gpu.id()) {
+            *self = Self::default();
+            self.device = Some(gpu.id());
+        }
+        self.material_instances.upload_paired(
+            gpu,
+            "acacia.render2d.material_instances",
+            draws.iter().map(|d| {
+                let mut instance = d.instance;
+                instance.flags_atlas &= !(INSTANCE_ALPHA_STRAIGHT | INSTANCE_TARGET_SRGB_ENCODE);
+                if d.alpha_mode == SpriteAlphaEncoding::Straight {
+                    instance.flags_atlas |= INSTANCE_ALPHA_STRAIGHT;
+                }
+                if target_srgb_encode {
+                    instance.flags_atlas |= INSTANCE_TARGET_SRGB_ENCODE;
+                }
+                instance
+            }),
+            draws.iter().map(|d| d.previous),
+        )
     }
 
     pub(crate) fn ensure_masked_instances_buffer(

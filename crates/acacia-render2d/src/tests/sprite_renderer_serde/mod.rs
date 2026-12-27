@@ -10,6 +10,7 @@ fn descriptor_round_trips() {
     register_sprite_renderer_descriptor(&mut registry);
 
     let sprite_id = AssetId::new();
+    let material_id = AssetId::new();
     let e = world.spawn();
     let r = SpriteRenderer::new(Handle::<Sprite>::new(sprite_id))
         .with_color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8))
@@ -21,7 +22,8 @@ fn descriptor_round_trips() {
         .with_size(Vec2::new(3.5, 2.25))
         .expect("valid size")
         .with_filter_mode(SpriteFilterMode::Linear)
-        .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask);
+        .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask)
+        .with_material(Some(Handle::<MaterialInstance>::new(material_id)));
     world.add_component(e, r);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -44,6 +46,7 @@ fn descriptor_round_trips() {
     assert_eq!(r2.size(), Vec2::new(3.5, 2.25));
     assert_eq!(r2.filter_mode(), SpriteFilterMode::Linear);
     assert_eq!(r2.mask_interaction(), SpriteMaskInteraction::VisibleInsideMask);
+    assert_eq!(r2.material().map(Handle::id), Some(material_id));
 }
 
 #[test]
@@ -63,6 +66,7 @@ fn missing_new_keys_default_and_invalid_values_error() {
     assert_eq!(r.size(), Vec2::ONE);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
     assert_eq!(r.mask_interaction(), SpriteMaskInteraction::None);
+    assert!(r.material().is_none());
     drop(r);
 
     // Invalid DrawMode string.
@@ -119,6 +123,10 @@ fn missing_new_keys_default_and_invalid_values_error() {
     assert_eq!(table.get("SizeY").and_then(|v| v.as_float()), Some(1.0));
     assert_eq!(table.get("FilterMode").and_then(|v| v.as_str()), Some("Atlas"));
     assert_eq!(table.get("MaskInteraction").and_then(|v| v.as_str()), Some("None"));
+    assert_eq!(
+        table.get("Material").and_then(|v| v.as_str()),
+        Some(AssetId::NIL.to_string().as_str())
+    );
 }
 
 /// The editor's reference picker clears the sprite to the empty string, which
@@ -132,10 +140,12 @@ fn empty_sprite_reads_as_no_sprite() {
 
     let mut table = acacia_binary::Table::new();
     table.insert("Sprite".into(), acacia_binary::Value::String(String::new()));
+    table.insert("Material".into(), acacia_binary::Value::String(String::new()));
     let entity = world.spawn();
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
     (d.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).expect("an empty sprite decodes");
 
     let renderer = world.get_component::<SpriteRenderer>(entity).unwrap();
     assert_eq!(renderer.sprite.id(), AssetId::NIL);
+    assert!(renderer.material().is_none());
 }

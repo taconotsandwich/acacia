@@ -19,6 +19,16 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
     assert_eq!(r.size(), Vec2::ONE);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+    assert!(r.material().is_none());
+}
+
+#[test]
+fn material_builder_and_setter_round_trip() {
+    let mat_id = AssetId::new();
+    let mut r = SpriteRenderer::new(dummy_sprite()).with_material(Some(Handle::new(mat_id)));
+    assert_eq!(r.material().map(Handle::id), Some(mat_id));
+    r.set_material(None);
+    assert!(r.material().is_none());
 }
 
 #[test]

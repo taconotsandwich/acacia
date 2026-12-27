@@ -285,7 +285,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
         samplers: Vec::new(),
         passes: Vec::new(),
     };
-    let instance = MaterialInstance {
+    let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
         shader: AssetRef::new(shader_id),
         shader_descriptor_digest: [3; 32],
         value_digest: [4; 32],
@@ -304,7 +304,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
             0,
         ],
         textures: Vec::new(),
-    };
+    });
 
     let shader_val = acacia_binary::to_value(&shader).unwrap();
     let instance_val = acacia_binary::to_value(&instance).unwrap();

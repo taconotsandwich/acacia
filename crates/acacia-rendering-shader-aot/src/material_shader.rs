@@ -43,6 +43,8 @@ pub enum MaterialShaderCompileError {
     NoPasses,
     #[error("material shader cannot mix ui passes with 3D render passes")]
     MixedUIAnd3DPasses,
+    #[error("material shader cannot mix sprite passes with ui or 3D render passes")]
+    MixedSpritePasses,
     #[error("material pass '{name}' is declared more than once")]
     DuplicatePass { name: String },
     #[error("shader has no entry point named '{name}'")]
@@ -57,6 +59,8 @@ pub enum MaterialShaderCompileError {
     PassRequiresFragmentEntry { tag: MaterialPassTag, name: String },
     #[error("ui material pass '{name}' cannot enable depth writes")]
     UIPassDepthWriteUnsupported { name: String },
+    #[error("sprite material pass '{name}' cannot enable depth writes")]
+    SpritePassDepthWriteUnsupported { name: String },
     #[error("transparent material pass '{name}' must select a blend mode")]
     TransparentPassNeedsBlend { name: String },
     #[error("{tag} material pass '{name}' cannot enable color blending")]
@@ -229,6 +233,12 @@ fn validate_reserved_bindings(
                 (0, 0) => Some(("acacia_ui", naga::AddressSpace::Uniform)),
                 (0, 1) => Some(("acacia_ui_coverage_texture", naga::AddressSpace::Handle)),
                 (0, 2) => Some(("acacia_ui_coverage_sampler", naga::AddressSpace::Handle)),
+                _ => None,
+            },
+            MaterialShaderDomain::Sprite2D => match (binding.group, binding.binding) {
+                (0, 0) => Some(("acacia_sprite_view", naga::AddressSpace::Uniform)),
+                (1, 0) => Some(("acacia_sprite_texture", naga::AddressSpace::Handle)),
+                (1, 1) => Some(("acacia_sprite_sampler", naga::AddressSpace::Handle)),
                 _ => None,
             },
         };

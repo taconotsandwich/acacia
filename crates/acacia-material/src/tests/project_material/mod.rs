@@ -14,13 +14,15 @@ use acacia_render::material::{
 fn asset() -> AuthoredMaterialAsset {
     let shader_id = AssetId::new();
     AuthoredMaterialAsset::new(
-        Arc::new(MaterialInstance {
-            shader: AssetRef::new(shader_id),
-            shader_descriptor_digest: [3; 32],
-            value_digest: [4; 32],
-            uniform_words: Vec::new(),
-            textures: Vec::new(),
-        }),
+        Arc::new(acacia_render::engine::material_instance_from_data(
+            acacia_render::engine::MaterialInstanceData {
+                shader: AssetRef::new(shader_id),
+                shader_descriptor_digest: [3; 32],
+                value_digest: [4; 32],
+                uniform_words: Vec::new(),
+                textures: Vec::new(),
+            },
+        )),
         Arc::new(MaterialShader {
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],
@@ -59,19 +61,21 @@ pub(crate) fn keyed_asset() -> AuthoredMaterialAsset {
         MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 16, Value::from_f32(0.0)),
     ];
     AuthoredMaterialAsset::new(
-        Arc::new(MaterialInstance {
-            shader: AssetRef::new(AssetId::new()),
-            shader_descriptor_digest: [3; 32],
-            value_digest: [4; 32],
-            uniform_words: vec![0; 8],
-            textures: vec![MaterialInstanceTexture {
-                name: "surface_texture".to_string(),
-                binding: 2,
-                sampler_binding: 3,
-                color_space: TextureColorSpace::Srgb,
-                texture,
-            }],
-        }),
+        Arc::new(acacia_render::engine::material_instance_from_data(
+            acacia_render::engine::MaterialInstanceData {
+                shader: AssetRef::new(AssetId::new()),
+                shader_descriptor_digest: [3; 32],
+                value_digest: [4; 32],
+                uniform_words: vec![0; 8],
+                textures: vec![MaterialInstanceTexture {
+                    name: "surface_texture".to_string(),
+                    binding: 2,
+                    sampler_binding: 3,
+                    color_space: TextureColorSpace::Srgb,
+                    texture,
+                }],
+            },
+        )),
         Arc::new(MaterialShader {
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],

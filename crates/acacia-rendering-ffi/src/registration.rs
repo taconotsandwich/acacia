@@ -15,6 +15,7 @@ pub fn register() {
     });
     acacia_scripting_core::requested_assets::register::<Package>(&[
         <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME,
+        <acacia_render::material::MaterialInstance as acacia_core::Asset>::TYPE_NAME,
         <acacia_render::render_texture_asset::RenderTextureAsset as acacia_core::Asset>::TYPE_NAME,
         "acacia.shader.shader",
         "acacia.text.font",

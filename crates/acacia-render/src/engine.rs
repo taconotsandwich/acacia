@@ -10,7 +10,7 @@ use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
 use crate::camera::{CameraViewport, CameraViewportPixels};
 use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
-use crate::material::TextureSampler;
+use crate::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader, TextureSampler};
 use crate::render_graph::{
     GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderSortCriteria,
     RenderTextureHandle,
@@ -337,6 +337,89 @@ pub const fn rendering_path_authored(path: RenderingPath) -> i64 {
 /// Build the GPU sampler descriptor matching `sampler`.
 pub fn texture_sampler_descriptor(sampler: &TextureSampler) -> acacia_rhi::SamplerDescriptor {
     sampler.descriptor_internal()
+}
+
+/// Engine-side full field bundle for constructing a [`MaterialInstance`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialInstanceData {
+    pub shader: acacia_core::AssetRef<MaterialShader>,
+    pub shader_descriptor_digest: [u8; 32],
+    pub value_digest: [u8; 32],
+    pub uniform_words: Vec<u32>,
+    pub textures: Vec<MaterialInstanceTexture>,
+}
+
+/// Construct a [`MaterialInstance`] from full engine [`MaterialInstanceData`].
+pub fn material_instance_from_data(data: MaterialInstanceData) -> MaterialInstance {
+    MaterialInstance {
+        shader: data.shader,
+        shader_descriptor_digest: data.shader_descriptor_digest,
+        value_digest: data.value_digest,
+        uniform_words: data.uniform_words,
+        textures: data.textures,
+    }
+}
+
+/// The [`MaterialShader`] asset referenced by `instance`.
+pub const fn material_instance_shader(instance: &MaterialInstance) -> acacia_core::AssetRef<MaterialShader> {
+    instance.shader
+}
+
+/// The descriptor digest of the [`MaterialShader`] that `instance` was baked against.
+pub const fn material_instance_shader_descriptor_digest(instance: &MaterialInstance) -> [u8; 32] {
+    instance.shader_descriptor_digest
+}
+
+/// The value digest covering `instance`'s uniform words and texture bindings.
+pub const fn material_instance_value_digest(instance: &MaterialInstance) -> [u8; 32] {
+    instance.value_digest
+}
+
+/// The packed 32-bit uniform words of `instance`.
+pub fn material_instance_uniform_words(instance: &MaterialInstance) -> &[u32] {
+    &instance.uniform_words
+}
+
+/// The bound texture entries of `instance`.
+pub fn material_instance_textures(instance: &MaterialInstance) -> &[MaterialInstanceTexture] {
+    &instance.textures
+}
+
+/// Default asset id declared on `prop`, if its default value is an asset reference.
+pub fn material_property_default_asset(prop: &crate::material::MaterialProperty) -> Option<AssetId> {
+    match prop.default {
+        acacia_value::Value::Asset(id) => Some(id),
+        _ => None,
+    }
+}
+
+/// Pack `instance`'s uniform buffer bytes matching `shader.uniform_size`, falling
+/// back to `shader`'s declared property defaults if the word count differs.
+pub fn pack_material_instance_uniforms(shader: &MaterialShader, instance: &MaterialInstance) -> Vec<u8> {
+    let size = shader.uniform_size as usize;
+    if size == 0 {
+        return Vec::new();
+    }
+    let word_len = size.div_ceil(4);
+    let mut words = vec![0u32; word_len];
+    if instance.uniform_words.len() == word_len {
+        words.copy_from_slice(&instance.uniform_words);
+    } else {
+        for prop in &shader.properties {
+            if prop.kind == crate::material::MaterialPropertyKind::Texture || !prop.offset.is_multiple_of(4) {
+                continue;
+            }
+            let word_offset = (prop.offset / 4) as usize;
+            if let Ok((packed, count)) = prop.kind.pack_uniform_words(&prop.default)
+                && word_offset + count <= words.len()
+            {
+                words[word_offset..word_offset + count].copy_from_slice(&packed[..count]);
+            }
+        }
+    }
+    let mut bytes = bytemuck::cast_slice(&words).to_vec();
+    bytes.truncate(size);
+    bytes
 }
 
 /// Validate all fields of a [`TextRenderer`].

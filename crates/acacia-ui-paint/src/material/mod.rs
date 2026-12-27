@@ -23,7 +23,9 @@ pub fn load_by_key(assets: &AssetServer, key: &str) -> Option<LoadedUIMaterial> 
     }
     if let Ok(handle) = assets.load_key::<MaterialInstance>(key) {
         let instance = handle.get()?;
-        let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
+        let shader = assets
+            .load::<MaterialShader>(acacia_render::engine::material_instance_shader(&instance).id())
+            .get()?;
         return Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
@@ -47,7 +49,9 @@ pub fn load_by_id(assets: &AssetServer, id: AssetId) -> Option<LoadedUIMaterial>
     }
     if let Some(handle) = assets.get_handle::<MaterialInstance>(id) {
         let instance = handle.get()?;
-        let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
+        let shader = assets
+            .load::<MaterialShader>(acacia_render::engine::material_instance_shader(&instance).id())
+            .get()?;
         return Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
@@ -60,7 +64,9 @@ pub fn load_by_id(assets: &AssetServer, id: AssetId) -> Option<LoadedUIMaterial>
     let entry = assets.iter_entries().into_iter().find(|entry| entry.asset_id == id)?;
     if entry.type_name == MaterialInstance::TYPE_NAME {
         let instance = assets.load::<MaterialInstance>(id).get()?;
-        let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
+        let shader = assets
+            .load::<MaterialShader>(acacia_render::engine::material_instance_shader(&instance).id())
+            .get()?;
         Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
@@ -78,12 +84,16 @@ pub fn property_value(loaded: &LoadedUIMaterial, property: &str) -> Option<(Mate
     let prop: &MaterialProperty = loaded.shader.properties.iter().find(|p| p.name == property)?;
     if let Some(instance) = &loaded.instance {
         if prop.kind == MaterialPropertyKind::Texture {
-            if let Some(tex) = instance.textures.iter().find(|t| t.name == property) {
+            if let Some(tex) = acacia_render::engine::material_instance_textures(instance)
+                .iter()
+                .find(|t| t.name == property)
+            {
                 return Some((prop.kind, Value::Asset(tex.texture.id())));
             }
         } else if let Some(count) = prop.kind.uniform_word_count() {
             let word_offset = (prop.offset as usize) / 4;
-            if let Some(words) = instance.uniform_words.get(word_offset..word_offset + count)
+            if let Some(words) =
+                acacia_render::engine::material_instance_uniform_words(instance).get(word_offset..word_offset + count)
                 && let Ok(val) = prop.kind.unpack_uniform_words(words)
             {
                 return Some((prop.kind, val));

@@ -162,7 +162,10 @@ impl MaterialBindGroupStore {
         }
         if let Some(authored) = users.authored {
             for (_, material) in authored.iter() {
-                for (texture, handle) in material.instance.textures.iter().zip(&material.textures) {
+                for (texture, handle) in acacia_render::engine::material_instance_textures(&material.instance)
+                    .iter()
+                    .zip(&material.textures)
+                {
                     insert_live_texture(&mut live_textures, handle.as_ref(), texture.color_space);
                 }
             }

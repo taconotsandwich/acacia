@@ -243,7 +243,7 @@ fn draw(
             return Err(error.into());
         }
     };
-    let polygon_motion = if !prepared_view.polygon_draws.is_empty() {
+    let special_motion = if !prepared_view.polygon_draws.is_empty() || !prepared_view.material_draws.is_empty() {
         if !use_bindless {
             Some((pipeline.clone(), motion_view_bg.clone()))
         } else {
@@ -322,18 +322,33 @@ fn draw(
                 pass.draw_indexed_indirect(&buffers.indirect_args, 0);
             }
         }
-        if let Some((poly_pipeline, poly_view_bg)) = polygon_motion {
-            draw_polygon_motion(
-                pass,
-                world,
-                resources,
-                &sprites,
-                &sprite_view,
-                &culler_res,
-                &prepared_view.polygon_draws,
-                &poly_pipeline,
-                &poly_view_bg,
-            )?;
+        if let Some((special_pipeline, special_view_bg)) = special_motion {
+            if !prepared_view.polygon_draws.is_empty() {
+                draw_polygon_motion(
+                    pass,
+                    world,
+                    resources,
+                    &sprites,
+                    &sprite_view,
+                    &culler_res,
+                    &prepared_view.polygon_draws,
+                    &special_pipeline,
+                    &special_view_bg,
+                )?;
+            }
+            if !prepared_view.material_draws.is_empty() {
+                draw_material_motion(
+                    pass,
+                    world,
+                    resources,
+                    &sprites,
+                    &sprite_view,
+                    &culler_res,
+                    &prepared_view.material_draws,
+                    &special_pipeline,
+                    &special_view_bg,
+                )?;
+            }
         }
         return Ok(());
     }
@@ -391,18 +406,33 @@ fn draw(
             }
         }
     }
-    if let Some((poly_pipeline, poly_view_bg)) = polygon_motion {
-        draw_polygon_motion(
-            pass,
-            world,
-            resources,
-            &sprites,
-            &sprite_view,
-            &culler_res,
-            &prepared_view.polygon_draws,
-            &poly_pipeline,
-            &poly_view_bg,
-        )?;
+    if let Some((special_pipeline, special_view_bg)) = special_motion {
+        if !prepared_view.polygon_draws.is_empty() {
+            draw_polygon_motion(
+                pass,
+                world,
+                resources,
+                &sprites,
+                &sprite_view,
+                &culler_res,
+                &prepared_view.polygon_draws,
+                &special_pipeline,
+                &special_view_bg,
+            )?;
+        }
+        if !prepared_view.material_draws.is_empty() {
+            draw_material_motion(
+                pass,
+                world,
+                resources,
+                &sprites,
+                &sprite_view,
+                &culler_res,
+                &prepared_view.material_draws,
+                &special_pipeline,
+                &special_view_bg,
+            )?;
+        }
     }
     Ok(())
 }
@@ -453,6 +483,62 @@ fn draw_polygon_motion(
         pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
         pass.set_bind_group(1, &atlas_bg, &[]);
         pass.draw_indexed(0..mesh.index_count, 0, (idx as u32)..(idx as u32 + 1));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_material_motion(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    resources: &RenderResources<'_>,
+    sprites: &SpriteRenderResources,
+    sprite_view: &SpriteViewBuffer,
+    culler_res: &SpriteGpuCullerResource,
+    draws: &[crate::gpu_table::PreparedMaterialSpriteDraw],
+    pipeline: &RenderPipeline,
+    motion_view_bg: &BindGroup,
+) -> Result<(), GpuError> {
+    let Some(atlas_idx) = world.get_resource::<SpriteAtlasIndex>() else {
+        return Ok(());
+    };
+    let mesh_cache = world.get_resource::<SpritePolygonMeshCache>();
+    let Some((mat_buf, half_bytes)) =
+        culler_res
+            .lock()
+            .ensure_material_instances_buffer(resources.gpu, draws, false)?
+    else {
+        return Ok(());
+    };
+    pass.set_pipeline(pipeline);
+    pass.set_vertex_buffer(1, mat_buf.slice(0..half_bytes));
+    pass.set_vertex_buffer(2, mat_buf.slice(half_bytes..half_bytes * 2));
+    pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+    pass.set_bind_group(2, motion_view_bg, &[]);
+    for (idx, draw) in draws.iter().enumerate() {
+        let Some(entry) = atlas_idx.entries().get(draw.atlas_index as usize) else {
+            continue;
+        };
+        let Ok(atlas_view) = resources.textures.view(entry.texture) else {
+            continue;
+        };
+        let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, draw.filter_mode, atlas_view) else {
+            continue;
+        };
+        let index_count = if let Some(sprite_id) = draw.mesh_sprite_id {
+            let Some(mesh) = mesh_cache.as_deref().and_then(|cache| cache.get(sprite_id)) else {
+                continue;
+            };
+            pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+            pass.set_index_buffer(mesh.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+            mesh.index_count
+        } else {
+            pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
+            pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+            6
+        };
+        pass.set_bind_group(1, &atlas_bg, &[]);
+        pass.draw_indexed(0..index_count, 0, (idx as u32)..(idx as u32 + 1));
     }
     Ok(())
 }

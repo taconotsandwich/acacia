@@ -83,6 +83,10 @@ pub enum SpriteMaskError {
 
 /// 2D stencil mask writing its [`Sprite`] silhouette into the hardware stencil
 /// buffer to reveal or hide renderers with [`SpriteMaskInteraction`].
+///
+/// While an active `SpriteMask` is visible in the view, world-space text and
+/// world-space UI render on top after the sprite stencil pass rather than
+/// interleaved.
 #[derive(Debug, Clone, Component)]
 #[component(enableable)]
 pub struct SpriteMask {

@@ -80,13 +80,15 @@ pub(super) fn compile(
     }
     let value_digest = value_digest(shader, &uniform_words, &textures);
 
-    Ok(MaterialInstance {
-        shader: descriptor.shader,
-        shader_descriptor_digest: shader.descriptor_digest,
-        value_digest,
-        uniform_words,
-        textures,
-    })
+    Ok(acacia_render::engine::material_instance_from_data(
+        acacia_render::engine::MaterialInstanceData {
+            shader: descriptor.shader,
+            shader_descriptor_digest: shader.descriptor_digest,
+            value_digest,
+            uniform_words,
+            textures,
+        },
+    ))
 }
 
 fn compile_property(

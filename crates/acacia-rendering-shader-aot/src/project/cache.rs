@@ -386,9 +386,10 @@ fn decode_material_instance_unit(
         return None;
     }
     let compiled = decode_compiled_material_instance(&compiled_bytes).ok()?;
-    if compiled.value_digest != value_digest
-        || compiled.shader_descriptor_digest != expected_shader_descriptor_digest
-        || compiled.shader.id() != expected_material_shader_id
+    if acacia_render::engine::material_instance_value_digest(&compiled) != value_digest
+        || acacia_render::engine::material_instance_shader_descriptor_digest(&compiled)
+            != expected_shader_descriptor_digest
+        || acacia_render::engine::material_instance_shader(&compiled).id() != expected_material_shader_id
     {
         return None;
     }

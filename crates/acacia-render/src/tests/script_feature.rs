@@ -133,6 +133,7 @@ fn material_pass_tag_name_matches_built_ins_and_custom() {
     assert_eq!(MaterialPassTag::SHADOW.name(), "shadow");
     assert_eq!(MaterialPassTag::DEPTH_ONLY.name(), "depth_only");
     assert_eq!(MaterialPassTag::UI.name(), "ui");
+    assert_eq!(MaterialPassTag::SPRITE.name(), "sprite");
     let outline = MaterialPassTag::new("outline");
     assert_eq!(outline.name(), "outline");
     assert!(!outline.is_built_in());

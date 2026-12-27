@@ -85,7 +85,7 @@ pub extern "C" fn acacia_project_material_get_texture(
                 .ok_or_else(not_loaded)?;
             let own = asset
                 .texture_index(key)
-                .map(|index| asset.instance.textures[index].texture);
+                .map(|index| acacia_render::engine::material_instance_textures(&asset.instance)[index].texture);
             Ok(own.map_or_else(TextureRef::nil, TextureRef::from))
         });
         match texture {

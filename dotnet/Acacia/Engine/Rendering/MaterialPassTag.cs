@@ -14,6 +14,7 @@ public readonly struct MaterialPassTag : IEquatable<MaterialPassTag>
     private const string ShadowName = "shadow";
     private const string DepthOnlyName = "depth_only";
     private const string UIName = "ui";
+    private const string SpriteName = "sprite";
 
     private readonly string? _name;
 
@@ -22,8 +23,10 @@ public readonly struct MaterialPassTag : IEquatable<MaterialPassTag>
     public static MaterialPassTag Shadow { get; } = new(ShadowName);
     public static MaterialPassTag DepthOnly { get; } = new(DepthOnlyName);
     public static MaterialPassTag UI { get; } = new(UIName);
+    public static MaterialPassTag Sprite { get; } = new(SpriteName);
 
-    public static IReadOnlyList<MaterialPassTag> BuiltIn { get; } = [Opaque, Transparent, Shadow, DepthOnly, UI];
+    public static IReadOnlyList<MaterialPassTag> BuiltIn { get; } =
+    [Opaque, Transparent, Shadow, DepthOnly, UI, Sprite];
 
     public MaterialPassTag(string name)
     {
@@ -33,9 +36,10 @@ public readonly struct MaterialPassTag : IEquatable<MaterialPassTag>
 
     public string Name => _name ?? OpaqueName;
 
-    public bool IsBuiltIn => Name is OpaqueName or TransparentName or ShadowName or DepthOnlyName or UIName;
+    public bool IsBuiltIn =>
+        Name is OpaqueName or TransparentName or ShadowName or DepthOnlyName or UIName or SpriteName;
 
-    public bool DefaultDepthWrite => this != Transparent && this != UI;
+    public bool DefaultDepthWrite => this != Transparent && this != UI && this != Sprite;
 
     public bool Equals(MaterialPassTag other) => string.Equals(Name, other.Name, StringComparison.Ordinal);
 
