@@ -202,8 +202,14 @@ def main():
             fault = 'activation' if arguments.activation_failure else 'connection'
             library = directory / f'{fault}_failure.so'
             subprocess.run([
-                'cc', '-shared', '-fPIC', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                str(Path(__file__).with_name(f'{fault}_failure.c')), '-o', str(library),
+                os.environ.get('RUSTC', 'rustc'),
+                '--edition=2024',
+                '--crate-type=cdylib',
+                '-C', 'panic=abort',
+                '-O',
+                '-D', 'warnings',
+                str(Path(__file__).with_name(f'{fault}_failure.rs')),
+                '-o', str(library),
             ], check=True)
             environment = {'LD_AUDIT': str(library), f'ACACIA_JACK_{fault.upper()}_FAULTS': '2' if arguments.activation_failure else '1'}
             if not arguments.filter:
