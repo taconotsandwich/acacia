@@ -41,6 +41,7 @@ graph = [
     "dep:acacia-graph",
     "acacia-editor-rs?/graph",
     "acacia-animation3d/graph-authoring",
+    "acacia-animation2d?/graph-authoring",
 ]
 # What the package adds to the World View: its plugin and the imported clips,
 # skeletons, skins and morph targets it hydrates. With `rendering3d`, the

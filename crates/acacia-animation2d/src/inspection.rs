@@ -19,8 +19,15 @@ use uuid::Uuid;
 use crate::animator::SpriteAnimator;
 
 mod preview;
+pub mod skeletal;
 
 pub use preview::SpriteAnimationPreview;
+pub use skeletal::{
+    ANIMATION2D_SKELETAL_INSPECTION_DOMAIN, ANIMATOR2D_INSPECTION_PAYLOAD, ActiveNodeInspection2D,
+    Animator2DInspection, Animator2DInspectionProvider, Animator2DInspectionRecorder, ChannelInspection2D,
+    DeformSlotInspection2D, MontageInspection2D, OutgoingInspection2D, ParameterInspection2D, TrackEntryInspection2D,
+    TransitionInspection2D, animator_2d_inspection_provider, install_animator_2d_inspection,
+};
 
 const RECORD_SYSTEM: &str = "SpriteAnimationInspectionRecord";
 const RECORD_KEY: ScheduleNodeKey = ScheduleNodeKey::new(0x4143_414e_494d_3244, 1);

@@ -26,6 +26,10 @@ pub fn montage_2d_duration(montage: &Montage2D) -> f32 {
     montage.duration
 }
 
+pub fn graph_2d_revision(graph: &AnimationGraph2D) -> Option<u64> {
+    graph.revision()
+}
+
 #[cfg(feature = "render")]
 use acacia_animation_core::engine::{
     parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index,

@@ -2,6 +2,8 @@
 
 #[cfg(feature = "host")]
 pub mod authoring;
+#[cfg(feature = "shell")]
+pub mod curve_domain;
 #[cfg(feature = "graph")]
 mod graph;
 #[cfg(feature = "host")]

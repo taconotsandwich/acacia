@@ -15,6 +15,7 @@ routes = []
 host = [
     "routes",
     "acacia-animation2d/authoring",
+    "dep:acacia-animation-core",
     "dep:acacia-animation2d-import",
     "dep:acacia-asset",
     "dep:acacia-binary",
@@ -70,6 +71,7 @@ timeline = [
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }

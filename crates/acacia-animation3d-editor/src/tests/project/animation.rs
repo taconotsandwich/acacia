@@ -9,6 +9,9 @@ use acacia_editor::project::{
 
 use super::*;
 
+#[cfg(feature = "animation2d")]
+#[path = "animation/skeletal2d.rs"]
+mod skeletal2d;
 #[path = "animation/sprite.rs"]
 mod sprite;
 

@@ -8,8 +8,9 @@ use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
 
 use crate::authoring::{
-    BoneSetupPatch2D, ConstraintAuthoringSpec2D, WeightStrokeDab2D, add_skeleton_2d_bone, paint_skin_2d_weight_stroke,
-    reparent_skeleton_2d_bone, set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
+    AuthoredKeyCurve2D, BoneSetupPatch2D, ConstraintAuthoringSpec2D, WeightStrokeDab2D, add_skeleton_2d_bone,
+    apply_ffd_vertex_stroke_to_clip_2d, paint_skin_2d_weight_stroke, reparent_skeleton_2d_bone, set_clip_2d_key_curve,
+    set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
 };
 use crate::routes::Animation2DRoute;
 
@@ -69,6 +70,132 @@ fn optional_f32_arg(request: &EditorHostRequest, name: &str) -> Result<Option<f3
     f32_arg(request, None, name).map(Some)
 }
 
+fn json_arg(request: &EditorHostRequest, name: &str) -> Result<serde_json::Value, EditorHostResponse> {
+    let raw = request
+        .arguments
+        .get(name)
+        .ok_or_else(|| invalid(format!("Route requires '{name}' argument.")))?;
+    serde_json::to_value(raw).map_err(|err| invalid(format!("Invalid '{name}' argument: {err}.")))
+}
+
+fn dispatch_add_bone(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let name = string_arg(request, "name")?;
+    let parent = optional_u16_arg(request, "parent")?;
+    let length = optional_f32_arg(request, "length")?.unwrap_or(0.0);
+    let position = optional_vec2_arg(request, "position")?.unwrap_or([0.0, 0.0]);
+    let rotation = optional_f32_arg(request, "rotation")?.unwrap_or(0.0);
+    Ok(command_response(
+        add_skeleton_2d_bone(session, &asset_id, &name, parent, length, position, rotation),
+        None,
+    ))
+}
+
+fn dispatch_reparent_bone(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let bone_index = integer_arg::<u16>(request, "boneIndex")?;
+    let parent = optional_u16_arg(request, "parent")?;
+    Ok(command_response(
+        reparent_skeleton_2d_bone(session, &asset_id, bone_index, parent),
+        None,
+    ))
+}
+
+fn dispatch_set_bone_setup(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let bone_index = integer_arg::<u16>(request, "boneIndex")?;
+    let patch = BoneSetupPatch2D {
+        position: optional_vec2_arg(request, "position")?,
+        rotation: optional_f32_arg(request, "rotation")?,
+        scale: optional_vec2_arg(request, "scale")?,
+        shear: optional_vec2_arg(request, "shear")?,
+        length: optional_f32_arg(request, "length")?,
+        inherit: optional_string_arg(request, "inherit"),
+    };
+    Ok(command_response(
+        set_skeleton_2d_bone_setup(session, &asset_id, bone_index, &patch),
+        None,
+    ))
+}
+
+fn dispatch_upsert_constraint(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let kind = string_arg(request, "kind")?;
+    let json = json_arg(request, "constraint")?;
+    let spec = ConstraintAuthoringSpec2D::from_kind_and_json(&kind, &json).map_err(invalid)?;
+    Ok(command_response(
+        upsert_skeleton_2d_constraint(session, &asset_id, &spec),
+        None,
+    ))
+}
+
+fn dispatch_paint_weight_stroke(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let slot = integer_arg::<u16>(request, "slot")?;
+    let attachment = string_arg(request, "attachment")?;
+    let bone_index = integer_arg::<u16>(request, "boneIndex")?;
+    let json = json_arg(request, "samples")?;
+    let dabs = WeightStrokeDab2D::parse_list(&json).map_err(invalid)?;
+    Ok(command_response(
+        paint_skin_2d_weight_stroke(session, &asset_id, slot, &attachment, bone_index, &dabs),
+        None,
+    ))
+}
+
+fn dispatch_set_clip_key_curve(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let timeline_index = integer_arg::<usize>(request, "timelineIndex")?;
+    let key_index = integer_arg::<usize>(request, "keyIndex")?;
+    let json = json_arg(request, "curve")?;
+    let curve = AuthoredKeyCurve2D::from_json(&json).map_err(invalid)?;
+    Ok(command_response(
+        set_clip_2d_key_curve(session, &asset_id, timeline_index, key_index, &curve),
+        None,
+    ))
+}
+
+fn dispatch_edit_ffd_deform(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let slot = integer_arg::<u16>(request, "slot")?;
+    let attachment = string_arg(request, "attachment")?;
+    let key_time = f32_arg(request, None, "keyTime")?;
+    let vertex_index = integer_arg::<u16>(request, "vertexIndex")?;
+    let delta = optional_vec2_arg(request, "delta")?.ok_or_else(|| invalid("Route requires 'delta' [dx, dy]."))?;
+    Ok(command_response(
+        apply_ffd_vertex_stroke_to_clip_2d(
+            session,
+            &asset_id,
+            slot,
+            &attachment,
+            key_time,
+            vertex_index,
+            glam::Vec2::from_array(delta),
+        ),
+        None,
+    ))
+}
+
 fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(op) = Animation2DRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
@@ -76,141 +203,17 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             format!("Unknown animation2d operation '{}'.", route.operation),
         );
     };
-    match op {
-        Animation2DRoute::AddBone => {
-            let asset_id = match string_arg(request, "assetId") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let name = match string_arg(request, "name") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let parent = match optional_u16_arg(request, "parent") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let length = match optional_f32_arg(request, "length") {
-                Ok(v) => v.unwrap_or(0.0),
-                Err(r) => return r,
-            };
-            let position = match optional_vec2_arg(request, "position") {
-                Ok(v) => v.unwrap_or([0.0, 0.0]),
-                Err(r) => return r,
-            };
-            let rotation = match optional_f32_arg(request, "rotation") {
-                Ok(v) => v.unwrap_or(0.0),
-                Err(r) => return r,
-            };
-            command_response(
-                add_skeleton_2d_bone(session, &asset_id, &name, parent, length, position, rotation),
-                None,
-            )
-        }
-        Animation2DRoute::ReparentBone => {
-            let asset_id = match string_arg(request, "assetId") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let bone_index = match integer_arg::<u16>(request, "boneIndex") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let parent = match optional_u16_arg(request, "parent") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            command_response(reparent_skeleton_2d_bone(session, &asset_id, bone_index, parent), None)
-        }
-        Animation2DRoute::SetBoneSetup => {
-            let asset_id = match string_arg(request, "assetId") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let bone_index = match integer_arg::<u16>(request, "boneIndex") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let patch = BoneSetupPatch2D {
-                position: match optional_vec2_arg(request, "position") {
-                    Ok(v) => v,
-                    Err(r) => return r,
-                },
-                rotation: match optional_f32_arg(request, "rotation") {
-                    Ok(v) => v,
-                    Err(r) => return r,
-                },
-                scale: match optional_vec2_arg(request, "scale") {
-                    Ok(v) => v,
-                    Err(r) => return r,
-                },
-                shear: match optional_vec2_arg(request, "shear") {
-                    Ok(v) => v,
-                    Err(r) => return r,
-                },
-                length: match optional_f32_arg(request, "length") {
-                    Ok(v) => v,
-                    Err(r) => return r,
-                },
-                inherit: optional_string_arg(request, "inherit"),
-            };
-            command_response(set_skeleton_2d_bone_setup(session, &asset_id, bone_index, &patch), None)
-        }
-        Animation2DRoute::UpsertConstraint => {
-            let asset_id = match string_arg(request, "assetId") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let kind = match string_arg(request, "kind") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let Some(raw_constraint) = request.arguments.get("constraint") else {
-                return invalid("Route requires 'constraint' object.");
-            };
-            let json = match serde_json::to_value(raw_constraint) {
-                Ok(v) => v,
-                Err(err) => return invalid(format!("Invalid 'constraint' argument: {err}.")),
-            };
-            let spec = match ConstraintAuthoringSpec2D::from_kind_and_json(&kind, &json) {
-                Ok(s) => s,
-                Err(msg) => return invalid(msg),
-            };
-            command_response(upsert_skeleton_2d_constraint(session, &asset_id, &spec), None)
-        }
-        Animation2DRoute::PaintWeightStroke => {
-            let asset_id = match string_arg(request, "assetId") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let slot = match integer_arg::<u16>(request, "slot") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let attachment = match string_arg(request, "attachment") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let bone_index = match integer_arg::<u16>(request, "boneIndex") {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let Some(raw_samples) = request.arguments.get("samples") else {
-                return invalid("Route requires 'samples' list.");
-            };
-            let json = match serde_json::to_value(raw_samples) {
-                Ok(v) => v,
-                Err(err) => return invalid(format!("Invalid 'samples' argument: {err}.")),
-            };
-            let dabs = match WeightStrokeDab2D::parse_list(&json) {
-                Ok(d) => d,
-                Err(msg) => return invalid(msg),
-            };
-            command_response(
-                paint_skin_2d_weight_stroke(session, &asset_id, slot, &attachment, bone_index, &dabs),
-                None,
-            )
-        }
+    let result = match op {
+        Animation2DRoute::AddBone => dispatch_add_bone(session, request),
+        Animation2DRoute::ReparentBone => dispatch_reparent_bone(session, request),
+        Animation2DRoute::SetBoneSetup => dispatch_set_bone_setup(session, request),
+        Animation2DRoute::UpsertConstraint => dispatch_upsert_constraint(session, request),
+        Animation2DRoute::PaintWeightStroke => dispatch_paint_weight_stroke(session, request),
+        Animation2DRoute::SetClipKeyCurve => dispatch_set_clip_key_curve(session, request),
+        Animation2DRoute::EditFfdDeform => dispatch_edit_ffd_deform(session, request),
+    };
+    match result {
+        Ok(resp) | Err(resp) => resp,
     }
 }
 

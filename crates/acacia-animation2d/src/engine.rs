@@ -272,8 +272,8 @@ pub use crate::engine_graph::{
     check_play_montage_2d_authored,
 };
 pub use crate::engine_graph::{
-    graph_2d_handle, montage_2d_duration, montage_2d_handle, montage_2d_section_next_section, montage_2d_sections,
-    montage_2d_slot,
+    graph_2d_handle, graph_2d_revision, montage_2d_duration, montage_2d_handle, montage_2d_section_next_section,
+    montage_2d_sections, montage_2d_slot,
 };
 
 #[cfg(test)]

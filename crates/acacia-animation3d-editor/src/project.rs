@@ -38,6 +38,9 @@ pub(crate) use skeleton::{inspect_skeleton, selected_skeleton_view, skeleton_vie
 
 /// The `type` header of a sprite clip document.
 const SPRITE_ANIMATION_CLIP_DATA_TYPE: &str = "acacia.animation2d.spriteanimationclip";
+/// The `type` header of a 2D skeletal clip document.
+#[cfg(feature = "animation2d")]
+const ANIMATION_CLIP_2D_DATA_TYPE: &str = "acacia.animation2d.animationclip2d";
 /// The `type` header of a 3D clip document.
 const ANIMATION_CLIP_3D_DATA_TYPE: &str = <acacia_animation3d::AnimationClip3D as Asset>::TYPE_NAME;
 

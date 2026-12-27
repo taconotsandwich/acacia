@@ -3,6 +3,7 @@
 //! journaled `AssetDocument` history.
 
 pub mod async_bake;
+pub mod clip_keys;
 pub mod gestures;
 pub mod rig;
 pub mod skin_weights;
@@ -18,6 +19,7 @@ pub use async_bake::submit_skin_mesh_bake;
 pub use async_bake::{
     MeshBakeJobOutcome2D, MeshBakeJobRequest2D, MeshBakeResultSlot2D, MeshBakeWorker2D, shared_mesh_bake_worker,
 };
+pub use clip_keys::{AuthoredKeyCurve2D, SkeletalClipPreview2D, set_clip_2d_key_curve};
 pub use rig::{
     BoneSetupPatch2D, ConstraintAuthoringSpec2D, add_skeleton_2d_bone, reparent_skeleton_2d_bone,
     set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
@@ -85,6 +87,9 @@ pub(crate) fn commit_authoring_operation(
         .0
 }
 
+#[cfg(test)]
+#[path = "../tests/clip_authoring.rs"]
+mod clip_authoring_tests;
 #[cfg(test)]
 #[path = "../tests/picking_and_authoring.rs"]
 mod tests;

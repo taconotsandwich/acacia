@@ -5,11 +5,22 @@
 //! a graph revision to a document that has since moved on.
 
 use acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN;
+#[cfg(all(feature = "graph", feature = "animation2d"))]
+use acacia_animation2d::graph::authoring::{animation_graph_2d_domain, compile_authored_animation_graph_2d};
+#[cfg(feature = "animation2d")]
+use acacia_animation2d::inspection::{
+    ANIMATION2D_SKELETAL_INSPECTION_DOMAIN, ANIMATOR2D_INSPECTION_PAYLOAD, Animator2DInspection,
+};
 #[cfg(feature = "graph")]
 use acacia_animation3d::graph::authoring::{AuthoredAnimationGraph, compile_authored_animation_graph};
 use acacia_animation3d::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationEntryTarget, AnimationPreviewError,
     AnimatorInspection,
+};
+#[cfg(feature = "animation2d")]
+use acacia_animation3d::inspection::{
+    ActiveNode, AnimatorBlending, AnimatorPoseGraph, ChannelInspection, ClipContribution, MontageContribution,
+    OutgoingContribution, ParameterInspection, TransitionInspection,
 };
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
@@ -124,6 +135,16 @@ fn read_records(
                 inspection: decode_payload(domain, ANIMATOR_INSPECTION_PAYLOAD, &record.payload)?,
             });
         } else {
+            #[cfg(feature = "animation2d")]
+            if domain == ANIMATION2D_SKELETAL_INSPECTION_DOMAIN {
+                let skel: Animator2DInspection =
+                    decode_payload(domain, ANIMATOR2D_INSPECTION_PAYLOAD, &record.payload)?;
+                reading.animators.push(InspectedAnimator {
+                    entity,
+                    inspection: animator_inspection_from_2d(skel),
+                });
+                continue;
+            }
             reading.sprites.push(InspectedSprite {
                 entity,
                 playbacks: decode_payload(domain, PLAYBACK_ROWS_PAYLOAD, &record.payload)?,
@@ -131,6 +152,102 @@ fn read_records(
         }
     }
     Ok(())
+}
+
+#[cfg(feature = "animation2d")]
+fn animator_inspection_from_2d(skel: Animator2DInspection) -> AnimatorInspection {
+    let clips = skel
+        .tracks
+        .into_iter()
+        .filter_map(|track| {
+            Some(ClipContribution {
+                clip: track.clip?,
+                time: track.cursor,
+                weight: track.effective_weight,
+            })
+        })
+        .collect();
+    let montages = skel
+        .montages
+        .into_iter()
+        .map(|montage| MontageContribution {
+            slot: montage.slot,
+            handle: montage.handle,
+            montage: montage.montage,
+            weight: montage.weight,
+        })
+        .collect();
+    let outgoing = skel
+        .outgoing
+        .into_iter()
+        .map(|entry| OutgoingContribution {
+            handle: entry.handle,
+            asset: entry.asset,
+            weight: entry.weight,
+        })
+        .collect();
+    let transitions = skel
+        .transitions
+        .into_iter()
+        .map(|transition| TransitionInspection {
+            channel: transition.channel,
+            source_node: transition.source_node,
+            from_state: transition.from_state,
+            from: transition.from,
+            to_state: transition.to_state,
+            to: transition.to,
+            progress: transition.progress,
+            from_frozen_pose: transition.from_frozen_pose,
+            interrupted: false,
+        })
+        .collect();
+    let active_nodes = skel
+        .active_nodes
+        .into_iter()
+        .map(|node| ActiveNode {
+            source_node: node.source_node,
+            kind: node.kind,
+        })
+        .collect();
+    let channels = skel
+        .channels
+        .into_iter()
+        .map(|channel| ChannelInspection {
+            channel: channel.channel,
+            source_node: channel.source_node,
+            state: channel.state,
+            state_name: channel.state_name,
+            states: channel.states,
+            normalized_time: channel.normalized_time,
+        })
+        .collect();
+    let parameters = skel
+        .parameters
+        .into_iter()
+        .map(|parameter| ParameterInspection {
+            name: parameter.name,
+            kind: parameter.kind,
+            value: parameter.value,
+        })
+        .collect();
+    AnimatorInspection {
+        graph: skel.graph,
+        graph_revision: skel.graph_revision,
+        playbacks: skel.playbacks,
+        blending: AnimatorBlending {
+            clips,
+            montages,
+            outgoing,
+            transitions,
+        },
+        pose_graph: AnimatorPoseGraph {
+            active_nodes,
+            channels,
+            parameters,
+            speed: skel.speed,
+            lod_level: 0,
+        },
+    }
 }
 
 fn decode_payload<T: DeserializeOwned>(
@@ -208,10 +325,7 @@ impl AnimationInspecting for EditorSession {
             AnimationEntryTarget::Node { graph, revision, node } => {
                 #[cfg(feature = "graph")]
                 {
-                    let (document, authored) = authored_animation_graph(self, graph, revision)?;
-                    let element = authored
-                        .source_node(node)
-                        .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
+                    let (document, element) = authored_graph_source_node(self, graph, revision, node)?;
                     selected(
                         self.graphs_mut()
                             .reveal_graph_node(&document.to_string(), &element.to_string()),
@@ -270,6 +384,13 @@ fn inspect_animation_in_play(
         history: Vec::new(),
     };
     let mut unknown = None;
+    #[cfg(feature = "animation2d")]
+    let domains = [
+        ANIMATION3D_INSPECTION_DOMAIN,
+        ANIMATION2D_SKELETAL_INSPECTION_DOMAIN,
+        SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    ];
+    #[cfg(not(feature = "animation2d"))]
     let domains = [ANIMATION3D_INSPECTION_DOMAIN, SPRITE_PLAYBACK_INSPECTION_DOMAIN];
     let mut answered = false;
     for domain in domains {
@@ -329,4 +450,51 @@ pub(super) fn authored_animation_graph(
         });
     }
     Ok((document, authored))
+}
+
+#[cfg(feature = "graph")]
+fn authored_graph_source_node(
+    session: &EditorSession,
+    graph: AssetId,
+    revision: u64,
+    node: u32,
+) -> Result<(GraphId, acacia_graph::NodeId), AnimationInspectionError> {
+    #[cfg(feature = "animation2d")]
+    {
+        let graphs = session.graphs();
+        let open_doc = graphs.open_graph_document(graph);
+        let loaded_source;
+        let doc = match open_doc {
+            Some(document) => document,
+            None => {
+                let (_, _, source) =
+                    acacia_graph_editor::project::open_graph_asset_source(session.editor_state(), &graph.to_string())
+                        .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
+                loaded_source = source;
+                loaded_source.graph()
+            }
+        };
+        if doc.domain == animation_graph_2d_domain() {
+            let authored = compile_authored_animation_graph_2d(doc)
+                .map_err(|failure| AnimationInspectionError::Graph(failure.to_string()))?;
+            let authored_revision = acacia_animation2d::engine::graph_2d_revision(&authored.graph)
+                .ok_or_else(|| AnimationInspectionError::Graph("2D animation graph produced no revision".to_owned()))?;
+            if authored_revision != revision {
+                return Err(AnimationInspectionError::StaleGraph {
+                    graph,
+                    inspected: revision,
+                    authored: authored_revision,
+                });
+            }
+            let element = authored
+                .source_node(node)
+                .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
+            return Ok((doc.id, element));
+        }
+    }
+    let (document, authored) = authored_animation_graph(session, graph, revision)?;
+    let element = authored
+        .source_node(node)
+        .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
+    Ok((document, element))
 }

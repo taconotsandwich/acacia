@@ -18,8 +18,8 @@ Package: `acacia-animation3d`. Zone: tooling.
   preview.
 - Holds no runtime animation and no importer: sampling, evaluation and
   inspection call `acacia-animation-core` and `acacia-animation3d` (and
-  `acacia-animation2d` for sprites), and bakes go through the project's
-  import.
+  `acacia-animation2d` for 2D sprites and 2D skeletal animators), and bakes
+  go through the project's import.
 
 ## Layout
 
@@ -29,7 +29,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `montage_authoring`, `motion_database_authoring`, `retarget_authoring` | `MontageDocument`, `MotionDatabaseDocument`, `RetargetMapDocument`: parse, typed edits that keep the TOML layout, compile or validate, `check_saved_source`; each with a draft and preview submodule |
 | `clip_preview`, `pose_preview`, `pose_layers`, `ik_authoring` | `ClipPreviewPlayer` (`ClipPreviewLoadError`) (one imported clip, sampled); `PoseGraphPreview` (a graph's imported artifact, run); the pose-layer stack and `PoseMaskEditor`; the IK panel's view of a graph node |
 | `session` | The session traits implemented on `EditorSession`: `AnimationEditing`, `AnimationKeys`, `SpriteFrames`, `ClipPreviewing`, `MontageEditing`, `MotionDatabaseEditing`, `RetargetEditing`, `PosePreviewing`, `IKEditing`, `PoseMaskEditing`, `AnimatorPreviewing`, `AnimationInspecting`, `SpritePreviewing`; file facts and asset creation |
-| `project` | Clip documents and their keys, sprite frames, imported clips and editable copies, skeletons, montages, motion databases and retarget maps, read and written through the editor's project API |
+| `project` | Clip documents and their keys (3D clips, sprite clips, and with `animation2d` 2D skeletal clip dopesheet lanes and inspector rows), sprite frames, imported clips and editable copies, skeletons, montages, motion databases and retarget maps, read and written through the editor's project API |
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
 | `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
@@ -114,7 +114,9 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `graph`: animator and pose previews, IK, pose masks, the route handler
   and the `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS`, over
   `acacia-graph-editor` and `graph-authoring`.
-- `animation2d`: the sprite clip preview and the shell's Animation panel.
+- `animation2d`: the sprite clip preview, 2D skeletal clip dopesheet and
+  Play inspection rows (`acacia.animation2d.skeletal`), and the shell's
+  Animation panel.
 - `shell`: the editor shell panels, and with `graph` the `AnimationGraph3D`
   schema and `AnimationInspector` window (reusing `inspector_lines` from
   `acacia-graph-editor`); turned on by `acacia-editor-app`.
