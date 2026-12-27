@@ -1,8 +1,8 @@
 import argparse
 import ctypes
+import json
 import os
 from pathlib import Path
-import shlex
 import signal
 import subprocess
 import sys
@@ -172,14 +172,28 @@ def main():
         server = Server(arguments.jackd, directory)
         environment = {}
         if arguments.native_lifecycle:
-            binary = directory / 'native-lifecycle'
-            flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'jack'], text=True))
-            subprocess.run([
-                'cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-g', '-O0',
-                str(Path(__file__).with_name('native_lifecycle.c')), '-o', str(binary),
-                '-pthread', *flags,
-            ], check=True)
-            arguments.binary = str(binary)
+            repo_root = Path(__file__).resolve().parents[5]
+            build = subprocess.check_output(
+                [
+                    'cargo', 'test', '--locked', '--no-run', '--message-format=json',
+                    '-p', 'acacia-audio', '--features', 'jack', '--test', 'jack_native_lifecycle',
+                ],
+                cwd=repo_root,
+                text=True,
+            )
+            executable = None
+            for line in build.splitlines():
+                message = json.loads(line)
+                if (
+                    message.get('reason') == 'compiler-artifact'
+                    and message.get('target', {}).get('name') == 'jack_native_lifecycle'
+                    and message.get('executable')
+                ):
+                    executable = message['executable']
+                    break
+            if not executable:
+                raise RuntimeError('cargo test returned no jack_native_lifecycle executable')
+            arguments.binary = executable
             if not arguments.filter:
                 arguments.filter = 'reopen'
         if arguments.activation_failure or arguments.connection_failure:
@@ -188,8 +202,14 @@ def main():
             fault = 'activation' if arguments.activation_failure else 'connection'
             library = directory / f'{fault}_failure.so'
             subprocess.run([
-                'cc', '-shared', '-fPIC', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                str(Path(__file__).with_name(f'{fault}_failure.c')), '-o', str(library),
+                os.environ.get('RUSTC', 'rustc'),
+                '--edition=2024',
+                '--crate-type=cdylib',
+                '-C', 'panic=abort',
+                '-O',
+                '-D', 'warnings',
+                str(Path(__file__).with_name(f'{fault}_failure.rs')),
+                '-o', str(library),
             ], check=True)
             environment = {'LD_AUDIT': str(library), f'ACACIA_JACK_{fault.upper()}_FAULTS': '2' if arguments.activation_failure else '1'}
             if not arguments.filter:

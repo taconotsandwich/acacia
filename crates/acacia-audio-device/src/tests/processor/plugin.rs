@@ -16,8 +16,9 @@ fn load(
     audio: &mut AudioState,
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {
-    // SAFETY: the library is built by this test from plugin_fixture.c, which
-    // obeys the processor SDK contract, or is absent.
+    // SAFETY: the library is built by this test from
+    // `acacia-benchmark-support`'s `audio_plugin_fixture.rs`, which obeys the
+    // processor SDK contract, or is absent.
     unsafe { registry.load_plugin(audio, path) }
 }
 

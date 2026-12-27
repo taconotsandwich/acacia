@@ -31,6 +31,18 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-audio",
+        target: "jack_native_lifecycle",
+        target_kind: "test",
+        target_class: "custom-harness",
+        rationale: concat!(
+            "acacia-audio custom harness `jack_native_lifecycle` is excluded from generic ",
+            "correctness evidence because its plain-JACK lifecycle scenarios require ",
+            "tests/fixtures/jack/run.py --native-lifecycle against an isolated JACK server; ",
+            "its default invocation executes no assertions.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-audio",
         target: "jack_runtime",
         target_kind: "test",
         target_class: "integration-test",

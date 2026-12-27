@@ -16,9 +16,9 @@ Package: none. Zone: runtime.
   nothing.
 - Provides Criterion helpers that keep Criterion's bench ids and the
   registry's case ids the same.
-- Provides test fixtures: a C audio plugin compiled on demand, in-process
-  audio processors, RIFF and MIDI byte builders, mirror-source and
-  soundfield helpers, and polling helpers.
+- Provides test fixtures: a Rust audio plugin compiled on demand,
+  in-process audio processors, RIFF and MIDI byte builders, mirror-source
+  and soundfield helpers, and polling helpers.
 - Its zone is runtime because `acacia-video`, which games link, declares
   it as an optional dependency of its `benchmarks` feature.
 
@@ -30,7 +30,7 @@ Package: none. Zone: runtime.
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
 | `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations`, `refusing_allocations_over` |
-| `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.c` into a shared library with the host C compiler, from copies of it and the engine C header embedded at compile time |
+| `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.rs` into a shared library with `rustc`, from embedded copies of the fixture and `acacia-audio-plugin-api` |
 | `audio_processor_fixture`, `wav_fixture`, `midi_dls_fixture`, `midi_file_fixture`, `reflection_fixture`, `soundfield_fixture` | Audio test inputs and reference helpers |
 | `wait` | `wait_until` and `run_checked` |
 
@@ -53,10 +53,10 @@ Package: none. Zone: runtime.
 1. A measurement must belong to a case: with recording on,
    `record_measurement` panics when no `set_case` ran on the thread, and on
    a negative or non-finite value.
-2. The Callgrind shim (`src/callgrind.c`) needs Valgrind's client-request
-   header, so `build.rs` compiles it only with the `callgrind` feature on
-   Linux. Without it an `Instructions` measurement panics rather than
-   report a count it cannot take; with it, it also panics unless
+2. The Callgrind client requests use `crabgrind`, which needs Valgrind's
+   client-request headers, so the crate enables it only with the `callgrind`
+   feature on Linux. Without it an `Instructions` measurement panics rather
+   than report a count it cannot take; with it, it also panics unless
    `ACACIA_BENCH_CALLGRIND` says the process runs under the instruction
    runner.
 3. A sample that is not exactly what the target declared is an error, so a
@@ -66,7 +66,8 @@ Package: none. Zone: runtime.
 
 - `acacia-core` (`Fnv1a64`), `acacia-asset` (`ProjectImportStore`, with
   `authoring`), `acacia-audio-plugin-api`; `criterion`, `glam`, `toml`,
-  `serde_json`, `tempfile`, `thiserror`; `cc` at build time with `callgrind`.
+  `serde_json`, `tempfile`, `thiserror`; `crabgrind` on Linux with
+  `callgrind`.
 - Dependents: many engine crates as a dev-dependency for benches and tests
   (`acacia-ecs`, `acacia-net`, the audio crates, `acacia-test-runner`, ...),
   and optionally through
@@ -76,9 +77,11 @@ Package: none. Zone: runtime.
 
 ## Features
 
-- `callgrind`: compiles and links the Valgrind client-request shim.
-  `acacia-bench` adds `acacia-benchmark-support/callgrind` to every
-  instruction-count runner's build.
+- `callgrind`: enables `crabgrind` on Linux for Valgrind Callgrind client
+  requests and exports `acacia_callgrind_start` and `acacia_callgrind_stop`
+  for managed workloads. `acacia-bench` adds
+  `acacia-benchmark-support/callgrind` to every instruction-count runner's
+  build.
 
 ## Testing
 
@@ -88,9 +91,9 @@ Package: none. Zone: runtime.
   measurement, and one file per fixture module.
 - The RIFF builders are checked by reading their bytes back with
   `src/tests/lib/riff.rs`; the audio processor descriptors are driven
-  through their callbacks as a host would. The C fixture takes the ABI
-  version from `acacia-audio-plugin-api`; `AudioPluginFixture::counts`
-  reads a hand-written unload log, so no C compiler runs.
+  through their callbacks as a host would. The plugin fixture builds
+  against `acacia-audio-plugin-api`; `AudioPluginFixture::counts` reads a
+  hand-written unload log, so no compiler runs in this crate's unit tests.
 - Steps: `breadth.acacia-benchmark-support`.
 
 ## Entry points

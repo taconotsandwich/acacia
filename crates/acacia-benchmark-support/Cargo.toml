@@ -6,12 +6,11 @@ license = "MIT"
 publish = false
 
 [features]
-# Links the Valgrind client-request shim that instruction-count runs use.
-# Building it needs valgrind/callgrind.h.
-callgrind = ["dep:cc"]
+# Enables Valgrind Callgrind client requests on Linux for instruction-count runs.
+callgrind = ["dep:crabgrind"]
 
-[build-dependencies]
-cc = { version = "=1.11.0", optional = true }
+[target.'cfg(target_os = "linux")'.dependencies]
+crabgrind = { version = "=0.6.0", optional = true }
 
 [dependencies]
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }

@@ -101,6 +101,12 @@ path = "tests/jack_failures.rs"
 required-features = ["jack"]
 
 [[test]]
+name = "jack_native_lifecycle"
+path = "tests/fixtures/jack/native_lifecycle.rs"
+harness = false
+required-features = ["jack"]
+
+[[test]]
 name = "pipewire_driver"
 path = "tests/pipewire_driver.rs"
 required-features = ["pipewire"]
@@ -125,6 +131,9 @@ workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies]
 cpal = { workspace = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dev-dependencies]
+jack-sys = { version = "=0.5.1", features = ["dynamic_loading"] }
 
 [[example]]
 name = "browser-audio"

@@ -40,7 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `src/script.rs` | The script API: clips, clock, effects (by kind and per-kind parameter enums), events, MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output` |
-| `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests, each behind its backend feature |
+| `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/fixtures/jack/native_lifecycle.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests and plain-JACK lifecycle harness (`jack_native_lifecycle`), each behind its backend feature |
 | `tests/support/` | Backend control and signal helpers, PulseAudio buffering and queries |
 | `tests/fixtures/` | Backend servers and drivers (`tests/fixtures/jack/run.py`, `tests/fixtures/pipewire/run.py`, `tests/fixtures/pulseaudio/run.py`); browser pages (`web-input`, `web-output`); mobile probes (`android-input`, `ios-audio`); the managed `audio-parameters` project |
 | `examples/` | `browser-audio` (`examples/web_audio/main.rs`), `mobile-audio`, `midi-output-soak`, `mic_probe`, `output_switch` |
@@ -97,7 +97,8 @@ every call lands in the sub-crate that defines it.
   `acacia-audio-midi`, `acacia-audio-midi-io`, `acacia-audio-mixer`,
   `acacia-audio-mixer-control`, `acacia-audio-capture`, `acacia-audio-io`,
   `acacia-audio-event-model`, `acacia-audio-bank`, `acacia-audio-device`,
-  `acacia-audio-event`; `acacia-audio-plugin-api` in tests.
+  `acacia-audio-event`; `acacia-audio-plugin-api` and `jack-sys` (Linux
+  and macOS) in tests.
 - Dependents: `acacia-runtime` (its `acacia-audio` feature), `acacia`,
   `acacia-build`, `acacia-tween`, `acacia-tween-ffi`,
   `acacia-video`, `acacia-video-import`,
