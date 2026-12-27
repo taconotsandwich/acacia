@@ -1444,11 +1444,10 @@ dependencies = [
 
 [[package]]
 name = "gidgee"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32b5e60c78c9f29e979db31bb16c5ecc46e711efdb836e7e48e28602a67c439f"
+checksum = "4f148710cb6f063e5e2f8ee77fed7af93be73fefdd03666e7bb11fc8b52bae8c"
 dependencies = [
- "approx",
  "bytemuck",
  "glam 0.33.7",
  "half",

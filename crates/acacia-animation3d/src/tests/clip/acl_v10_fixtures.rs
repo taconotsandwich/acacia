@@ -4,7 +4,6 @@
 pub(super) struct V10Fixture {
     pub(super) name: &'static str,
     pub(super) components: usize,
-    pub(super) lossless: bool,
     pub(super) bytes: &'static [u8],
     pub(super) expected: &'static [[f32; 4]],
 }
@@ -13,7 +12,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float1_quantized",
         components: 1,
-        lossless: false,
         bytes: &[
             99, 0, 0, 0, 243, 29, 71, 34, 17, 172, 17, 172, 10, 0, 0, 0, 1, 0, 0, 0, 16, 0, 0, 0, 0, 0, 128, 63, 0, 0,
             0, 0, 10, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 32, 0, 0, 0, 10, 0, 0, 0, 216, 81, 18, 191, 214,
@@ -42,7 +40,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float2_quantized",
         components: 2,
-        lossless: false,
         bytes: &[
             127, 0, 0, 0, 172, 30, 45, 198, 17, 172, 17, 172, 10, 0, 0, 1, 1, 0, 0, 0, 16, 0, 0, 0, 0, 0, 128, 63, 0,
             0, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 40, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 38, 112,
@@ -72,7 +69,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float3_quantized",
         components: 3,
-        lossless: false,
         bytes: &[
             155, 0, 0, 0, 18, 121, 234, 118, 17, 172, 17, 172, 10, 0, 0, 2, 1, 0, 0, 0, 16, 0, 0, 0, 0, 0, 128, 63, 0,
             0, 0, 0, 30, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 48, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 38, 112,
@@ -103,7 +99,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float4_quantized",
         components: 4,
-        lossless: false,
         bytes: &[
             175, 0, 0, 0, 203, 66, 191, 90, 17, 172, 17, 172, 10, 0, 0, 3, 1, 0, 0, 0, 16, 0, 0, 0, 0, 0, 128, 63, 0,
             0, 0, 0, 36, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 56, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -135,7 +130,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float3_constant",
         components: 3,
-        lossless: true,
         bytes: &[
             83, 0, 0, 0, 56, 201, 220, 82, 17, 172, 17, 172, 10, 0, 0, 2, 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 128, 63, 0, 0,
             0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 36, 0, 0, 0, 36, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192, 63, 0, 0, 16,
@@ -155,7 +149,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float3_lossless",
         components: 3,
-        lossless: true,
         bytes: &[
             119, 0, 0, 0, 2, 254, 230, 244, 17, 172, 17, 172, 10, 0, 0, 2, 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 128, 63, 0, 0,
             0, 0, 96, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 62, 0, 0, 0, 192, 96,
@@ -172,7 +165,6 @@ pub(super) const V10_FIXTURES: &[V10Fixture] = &[
     V10Fixture {
         name: "float4_single",
         components: 4,
-        lossless: true,
         bytes: &[
             104, 0, 0, 0, 45, 62, 10, 116, 17, 172, 17, 172, 10, 0, 0, 3, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 128, 63, 0, 0,
             0, 0, 4, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 24, 0, 0, 0, 56, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63,

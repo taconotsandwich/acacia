@@ -81,22 +81,14 @@ fn opens_stored_v10_keyframe_fixtures_and_serialized_clip() {
         for (index, expected) in fixture.expected.iter().enumerate() {
             let actual = decoded.key(index).expect("valid v10 key");
             for component in 0..fixture.components {
-                if fixture.lossless {
-                    assert_eq!(
-                        actual[component].to_bits(),
-                        expected[component].to_bits(),
-                        "{} key {index} component {component}",
-                        fixture.name
-                    );
-                } else {
-                    assert!(
-                        (actual[component] - expected[component]).abs() <= 1e-6,
-                        "{} key {index} component {component}: got {}, expected {}",
-                        fixture.name,
-                        actual[component],
-                        expected[component]
-                    );
-                }
+                assert_eq!(
+                    actual[component].to_bits(),
+                    expected[component].to_bits(),
+                    "{} key {index} component {component}: got {}, expected {}",
+                    fixture.name,
+                    actual[component],
+                    expected[component]
+                );
             }
             for &unused in &actual[fixture.components..] {
                 assert_eq!(unused, 0.0);
@@ -120,11 +112,11 @@ fn opens_stored_v10_keyframe_fixtures_and_serialized_clip() {
         let rot = bone.rotations.sample(time).to_array();
         let sc = bone.scales.sample(time).to_array();
         for c in 0..3 {
-            assert!((tr[c] - V10_CLIP_TR_SAMPLES[idx][c]).abs() <= 1e-6);
+            assert_eq!(tr[c].to_bits(), V10_CLIP_TR_SAMPLES[idx][c].to_bits());
             assert_eq!(sc[c].to_bits(), V10_CLIP_SC_SAMPLES[idx][c].to_bits());
         }
         for c in 0..4 {
-            assert!((rot[c] - V10_CLIP_ROT_SAMPLES[idx][c]).abs() <= 1e-6);
+            assert_eq!(rot[c].to_bits(), V10_CLIP_ROT_SAMPLES[idx][c].to_bits());
         }
     }
 }
