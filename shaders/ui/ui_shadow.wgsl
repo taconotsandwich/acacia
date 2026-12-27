@@ -54,19 +54,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inst = instances[in.instance_id];
     let is_inset = inst.inset > 0.5;
     let has_shape = inst.shape_rect.z > 0.0 && inst.shape_rect.w > 0.0;
-    let d_shape = sdf_rounded_rect(
-        in.layout_pos - inst.shape_rect.xy,
-        max(inst.shape_rect.zw, vec2<f32>(0.0)),
-        inst.shadow_radii,
-    );
-    let px_shape = max(length(vec2<f32>(dpdx(d_shape), dpdy(d_shape))), 0.0001);
+    let p_dx = dpdx(in.layout_pos);
+    let p_dy = dpdy(in.layout_pos);
+    let shape_p = in.layout_pos - inst.shape_rect.xy;
+    let shape_size = max(inst.shape_rect.zw, vec2<f32>(0.0));
+    let d_shape = sdf_rounded_rect(shape_p, shape_size, inst.shadow_radii);
+    let px_shape = rounded_rect_px(shape_p, shape_size, inst.shadow_radii, p_dx, p_dy);
 
-    let d_clip = sdf_rounded_rect(
-        in.layout_pos - inst.clip_rect.xy,
-        max(inst.clip_rect.zw, vec2<f32>(0.0)),
-        inst.clip_radii,
-    );
-    let px_clip = max(length(vec2<f32>(dpdx(d_clip), dpdy(d_clip))), 0.0001);
+    let clip_p = in.layout_pos - inst.clip_rect.xy;
+    let clip_size = max(inst.clip_rect.zw, vec2<f32>(0.0));
+    let d_clip = sdf_rounded_rect(clip_p, clip_size, inst.clip_radii);
+    let px_clip = rounded_rect_px(clip_p, clip_size, inst.clip_radii, p_dx, p_dy);
 
     // Gaussian blur with sigma = blur_radius * 0.5 => sqrt(2) * sigma = blur_radius * 0.70710678.
     var shape_cov = 0.0;

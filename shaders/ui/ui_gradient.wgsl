@@ -82,8 +82,10 @@ fn sample_gradient_stops(along: f32, start: u32, count: u32, repeating: u32, col
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inst = instances[in.instance_id];
+    let p_dx = dpdx(in.local_position);
+    let p_dy = dpdy(in.local_position);
     let d = sdf_rounded_rect(in.local_position, inst.size, inst.corner_radii);
-    let px = max(fwidth(d), 0.0001);
+    let px = rounded_rect_px(in.local_position, inst.size, inst.corner_radii, p_dx, p_dy);
     let coverage = clamp(0.5 - d / px, 0.0, 1.0);
 
     let along = gradient_position_along_line(in.local_position, inst.origin, inst.extent, inst.kind);

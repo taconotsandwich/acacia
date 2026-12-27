@@ -204,11 +204,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let bw = inst.border_widths; // [top, right, bottom, left]
 
     let p = in.uv * size;
+    let p_dx = dpdx(p);
+    let p_dy = dpdy(p);
     let fw = max(vec2<f32>(fwidth(p.x), fwidth(p.y)), vec2<f32>(1e-4));
     let avg_px = 0.5 * (fw.x + fw.y);
 
     let d_outer = sdf_rounded_rect(p, size, corner_radii);
-    let px = max(fwidth(d_outer), 0.0001);
+    let px = rounded_rect_px(p, size, corner_radii, p_dx, p_dy);
     // Linear coverage rather than smoothstep: for a pixel-aligned 1px-tall rect
     // the pixel centre sits at d = -0.5 with px ~ 1, which is full coverage.
     // smoothstep returns 0.8125 there, visibly dimming hairline elements.
@@ -226,7 +228,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         max(corner_radii.w - max(bw.z, bw.w), 0.0),
     );
     let d_inner = sdf_rounded_rect(p - inner_origin, inner_size, inner_radii);
-    let px_i = max(fwidth(d_inner), 0.0001);
+    let px_i = rounded_rect_px(p - inner_origin, inner_size, inner_radii, p_dx, p_dy);
     let resolved_inner_alpha = clamp(0.5 - d_inner / px_i, 0.0, 1.0);
     let has_inner_rect = inner_size.x > 0.0 && inner_size.y > 0.0;
     let inner_alpha = select(0.0, resolved_inner_alpha, has_inner_rect);

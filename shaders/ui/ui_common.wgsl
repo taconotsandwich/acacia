@@ -37,10 +37,10 @@ fn radius_for_point(centered: vec2<f32>, radii: vec4<f32>) -> f32 {
 // Signed distance to a rounded rect of `size` with per-corner radii, evaluated
 // at local point `p` (0..size); negative inside.
 //
-// The `min(max(q.x, q.y), 0.0)` term carries the interior distance. Without it
-// the function returns `-r` everywhere inside, which is a constant `0.0` for a
-// square-cornered rect: `fwidth` then vanishes on fully-interior quads and the
-// edge `smoothstep` degenerates to an undefined `edge0 == edge1` evaluation.
+// The `min(max(q.x, q.y), 0.0)` term carries the interior distance for border
+// patterns and blurred shadows; `rounded_rect_px` derives the screen-space
+// filter width from the smooth Jacobian of `p` rather than `fwidth` across the
+// 45-degree corner medial ridge.
 fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
     let half = max(size * 0.5, vec2<f32>(0.0));
     let centered = p - half;
@@ -48,6 +48,30 @@ fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
     r = clamp(r, 0.0, min(half.x, half.y));
     let q = abs(centered) - half + vec2<f32>(r);
     return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
+}
+
+// Euclidean screen-space filter width of `sdf_rounded_rect(p, size, radii)`
+// from the smooth Jacobian `(p_dx, p_dy)` and the SDF's analytic local unit
+// gradient, avoiding 2x2 quad finite differences across `q.x == q.y`.
+fn rounded_rect_px(
+    p: vec2<f32>,
+    size: vec2<f32>,
+    radii: vec4<f32>,
+    p_dx: vec2<f32>,
+    p_dy: vec2<f32>,
+) -> f32 {
+    let half = max(size * 0.5, vec2<f32>(0.0));
+    let centered = p - half;
+    var r = radius_for_point(centered, radii);
+    r = clamp(r, 0.0, min(half.x, half.y));
+    let q = abs(centered) - half + vec2<f32>(r);
+    let sign_xy = select(vec2<f32>(-1.0), vec2<f32>(1.0), centered >= vec2<f32>(0.0));
+    var local_grad = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), q.x > q.y);
+    if q.x > 0.0 && q.y > 0.0 {
+        local_grad = normalize(q / max(q.x, q.y));
+    }
+    let grad = sign_xy * local_grad;
+    return max(length(vec2<f32>(dot(grad, p_dx), dot(grad, p_dy))), 0.0001);
 }
 
 // Signed distance to a rounded rect with independent horizontal (`rx`) and
@@ -75,6 +99,41 @@ fn sdf_elliptical_rounded_rect(
     let k1 = length(q / (r * r));
     let d_ellipse = select(-min(r.x, r.y), k0 * (k0 - 1.0) / k1, k1 > 1e-6);
     return max(d_box, d_ellipse);
+}
+
+// Euclidean screen-space filter width of `sdf_elliptical_rounded_rect`.
+// Matches `rounded_rect_px` whenever `rx == ry <= min(half.x, half.y)`.
+fn elliptical_rounded_rect_px(
+    p: vec2<f32>,
+    size: vec2<f32>,
+    rx: vec4<f32>,
+    ry: vec4<f32>,
+    p_dx: vec2<f32>,
+    p_dy: vec2<f32>,
+) -> f32 {
+    let half = max(size * 0.5, vec2<f32>(0.0));
+    let centered = p - half;
+    let b = abs(centered) - half;
+    let r = clamp(
+        vec2<f32>(radius_for_point(centered, rx), radius_for_point(centered, ry)),
+        vec2<f32>(0.0),
+        half,
+    );
+    let q = abs(centered) - (half - r);
+    let sign_xy = select(vec2<f32>(-1.0), vec2<f32>(1.0), centered >= vec2<f32>(0.0));
+    var local_grad = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), b.x > b.y);
+    if b.x > 0.0 && b.y > 0.0 {
+        local_grad = normalize(b / max(b.x, b.y));
+    }
+    if r.x > 0.0 && r.y > 0.0 && q.x > 0.0 && q.y > 0.0 {
+        let g = q / (r * r);
+        let g_max = max(g.x, g.y);
+        if g_max > 0.0 {
+            local_grad = normalize(g / g_max);
+        }
+    }
+    let grad = sign_xy * local_grad;
+    return max(length(vec2<f32>(dot(grad, p_dx), dot(grad, p_dy))), 0.0001);
 }
 
 struct UIGradientStop {

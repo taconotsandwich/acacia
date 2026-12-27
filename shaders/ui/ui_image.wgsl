@@ -169,13 +169,22 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     );
     let uv_dx = dpdx(unwrapped_uv);
     let uv_dy = dpdy(unwrapped_uv);
+    let p_dx = dpdx(in.local_position);
+    let p_dy = dpdy(in.local_position);
     let d_outer = sdf_elliptical_rounded_rect(
         in.local_position,
         inst.size,
         inst.corner_radii_x,
         inst.corner_radii_y,
     );
-    let px = max(fwidth(d_outer), 0.0001);
+    let px = elliptical_rounded_rect_px(
+        in.local_position,
+        inst.size,
+        inst.corner_radii_x,
+        inst.corner_radii_y,
+        p_dx,
+        p_dy,
+    );
     let tile_uv = vec2<f32>(
         tile_coordinate(
             in.local_position.x,
