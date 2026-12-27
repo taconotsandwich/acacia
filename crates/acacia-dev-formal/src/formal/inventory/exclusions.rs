@@ -477,13 +477,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
-        package: "acacia-xatlas",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-xatlas build script validates the pinned vendor sources and compiles its native bridge/archive with deterministic math settings; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
-    },
-    ExclusionRow {
         package: "acacia-zone-editor",
         target: "build-script-build",
         target_kind: "custom-build",
