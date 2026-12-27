@@ -19,7 +19,7 @@ fn prepare_tilemap_camera_job(world: &mut World, camera: &RenderCamera2D) {
     upload_tilemap_gpu_frame_system(world);
 }
 
-fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
+pub(crate) fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
     let Some(prepared) = world.get_resource::<TilemapPreparedFrame>() else {
         return;
     };
@@ -28,10 +28,27 @@ fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
     };
 
     for (draw_index, draw) in gpu_frame.draws().iter().enumerate() {
-        if let Some(tilemap) = prepared.tilemaps.get(draw.prepared_index) {
-            output.push(RenderDraw2D::new(tilemap.sort_key, draw_index));
+        if prepared.tilemaps.get(draw.prepared_index).is_some() {
+            output.push(RenderDraw2D::new(draw.sort_key, draw_index));
         }
     }
+}
+
+pub(crate) fn record_tilemap_draw(
+    pass: &mut RenderPass<'_>,
+    pipeline: &acacia_gpu::api::RenderPipeline,
+    view_bind_group: &acacia_gpu::api::BindGroup,
+    draw: &crate::gpu_frame::TilemapGpuDraw,
+    lit: bool,
+) {
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, view_bind_group, &[]);
+    pass.set_bind_group(1, draw.info_tiles_bind_group.as_ref(), &[]);
+    pass.set_bind_group(2, draw.atlas_bind_group.as_ref(), &[]);
+    if lit {
+        pass.set_bind_group(3, draw.normal_bind_group.as_ref(), &[]);
+    }
+    pass.draw(draw.vertex_range.clone(), 0..1);
 }
 
 fn submit_tilemap_draw(
@@ -60,11 +77,7 @@ fn submit_tilemap_draw(
         return;
     };
 
-    pass.set_pipeline(&pipeline);
-    pass.set_bind_group(0, &view.bind_group, &[]);
-    pass.set_bind_group(1, draw.info_tiles_bind_group.as_ref(), &[]);
-    pass.set_bind_group(2, draw.atlas_bind_group.as_ref(), &[]);
-    pass.draw(0..(6 * draw.cell_count), 0..1);
+    record_tilemap_draw(pass, &pipeline, &view.bind_group, draw, target.lit);
 }
 
 #[cfg(test)]

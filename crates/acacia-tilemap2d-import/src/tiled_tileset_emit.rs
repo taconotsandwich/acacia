@@ -15,10 +15,12 @@ use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
+use crate::tileset_importer::{emit_companion_normal_texture, find_companion_normal_image};
 
 #[derive(Debug, Clone)]
 pub(crate) struct TiledTilesetAssetScope {
     texture_fragment: Option<String>,
+    normal_texture_fragment: String,
     atlas_fragment: String,
     tileset_fragment: String,
     sprite_fragment_prefix: String,
@@ -29,6 +31,7 @@ impl TiledTilesetAssetScope {
     pub(crate) fn standalone() -> Self {
         Self {
             texture_fragment: None,
+            normal_texture_fragment: "normal_atlas.acaciadata".to_string(),
             atlas_fragment: "atlas.acaciadata".to_string(),
             tileset_fragment: "tileset.acaciadata".to_string(),
             sprite_fragment_prefix: "sprite".to_string(),
@@ -39,6 +42,7 @@ impl TiledTilesetAssetScope {
     pub(crate) fn map(first_gid: u32) -> Self {
         Self {
             texture_fragment: Some(format!("texture/{first_gid}.acaciadata")),
+            normal_texture_fragment: format!("normal_texture/{first_gid}.acaciadata"),
             atlas_fragment: format!("atlas/{first_gid}.acaciadata"),
             tileset_fragment: format!("tileset/{first_gid}.acaciadata"),
             sprite_fragment_prefix: format!("sprite/{first_gid}"),
@@ -76,6 +80,7 @@ pub(crate) fn emit_tiled_tileset_assets(
     ctx: &ImportExecuteRequest,
     tileset: &TiledTileset,
     image_path: &Path,
+    normal_image_override: Option<&Path>,
     scope: &TiledTilesetAssetScope,
     texture: TiledTilesetTextureSettings,
 ) -> Result<EmittedTiledTilesetAssets, AssetRegistryError> {
@@ -100,6 +105,20 @@ pub(crate) fn emit_tiled_tileset_assets(
 
     let texture_output = emit_texture(ctx, &ids, rgba.into_raw(), image_width, image_height, texture)?;
 
+    let companion_normal = normal_image_override
+        .map(Path::to_path_buf)
+        .or_else(|| find_companion_normal_image(image_path));
+    let normal_emitted = match companion_normal.as_deref() {
+        Some(normal_path) => Some(emit_companion_normal_texture(
+            ctx,
+            normal_path,
+            &scope.normal_texture_fragment,
+            texture.format,
+        )?),
+        None => None,
+    };
+    let normal_atlas_id = normal_emitted.as_ref().map(|(id, _)| *id);
+
     let emissions = slice_tileset_into_emissions(&tileset, scope);
     let common = StoredSpriteCommon {
         pixels_per_unit: texture.pixels_per_unit,
@@ -107,7 +126,7 @@ pub(crate) fn emit_tiled_tileset_assets(
         premultiplied: texture.premultiplied,
         filter: texture.filter,
         wrap: texture.wrap,
-        normal_map: None,
+        normal_map: normal_atlas_id,
     };
     let mut sprite_outputs = emit_sprite_outputs_with_prefix(
         ctx,
@@ -120,10 +139,18 @@ pub(crate) fn emit_tiled_tileset_assets(
         &common,
     )?;
 
-    let tileset_output = emit_tileset(ctx, &tileset, &ids, build_stored_tileset(&tileset, ids.atlas_id))?;
+    let tileset_output = emit_tileset(
+        ctx,
+        &tileset,
+        &ids,
+        build_stored_tileset(&tileset, ids.atlas_id, normal_atlas_id),
+    )?;
 
-    let mut outputs = Vec::with_capacity(sprite_outputs.len() + 2);
+    let mut outputs = Vec::with_capacity(sprite_outputs.len() + 2 + usize::from(normal_emitted.is_some()));
     outputs.push(texture_output);
+    if let Some((_, normal_output)) = normal_emitted {
+        outputs.push(normal_output);
+    }
     outputs.append(&mut sprite_outputs);
     outputs.push(tileset_output);
 
@@ -215,17 +242,21 @@ fn emit_tileset(
     let serialized = encode_stored(&stored).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize Tiled tileset '{}': {error}", tileset.name))
     })?;
+    let mut deps = vec![ids.atlas_id];
+    if let Some(normal_id) = stored.normal_atlas {
+        deps.push(normal_id);
+    }
     write_output(
         ctx,
         ids.tileset_id,
         Some(ids.tileset_fragment.clone()),
         <acacia_tilemap::Tileset2D as acacia_core::Asset>::TYPE_NAME,
         &serialized,
-        vec![ids.atlas_id],
+        deps,
     )
 }
 
-fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTileset2D {
+fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas: Option<AssetId>) -> StoredTileset2D {
     let tile_defs: HashMap<u32, &TileDef> = tileset.tiles.iter().map(|tile| (tile.id, tile)).collect();
     let tiles = (0..tileset.tile_count)
         .map(|local_id| {
@@ -273,6 +304,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
 
     StoredTileset2D {
         atlas: atlas_id,
+        normal_atlas,
         tile_size: [tileset.tile_width, tileset.tile_height],
         tiles,
     }

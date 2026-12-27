@@ -97,14 +97,14 @@ fn prepare_collected_tilemap(
     use glam::{UVec2, Vec2};
 
     let cell_count = (grid_size.x * grid_size.y) as usize;
-    let tileset = Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: vec![crate::tileset::TileDef2D::from_rect(Rect::from_min_max(
+    let tileset = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![crate::tileset::TileDef2D::from_rect(Rect::from_min_max(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],
-    };
+    );
     let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 16,
         height: 16,
@@ -270,7 +270,7 @@ fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
     assert_eq!(gpu_frame.draws().len(), 1);
     let draw = &gpu_frame.draws()[0];
     assert_eq!(draw.prepared_index, 0);
-    assert_eq!(draw.cell_count, 4);
+    assert_eq!(draw.vertex_range, 0..24);
     assert_eq!(gpu_frame.slots.len(), 1);
     let slot_bg = gpu_frame.slots[&entity]
         .bind_group
@@ -279,7 +279,7 @@ fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
     assert!(Arc::ptr_eq(&draw.info_tiles_bind_group, slot_bg));
     let atlas_bg = gpu_frame
         .atlas_bind_groups
-        .get(&atlas_texture)
+        .get(&(atlas_texture, prepared.tilemaps[0].atlas_filter_mode))
         .expect("atlas bind group cached");
     assert!(Arc::ptr_eq(&draw.atlas_bind_group, atlas_bg));
 
@@ -618,4 +618,205 @@ fn cell_grid_refuses_a_grid_over_the_binding_limit() {
     assert_eq!(grid.rejected_bytes, None);
     assert_eq!(writes(&grid), (1, 0));
     assert_eq!(resident_cells(&gpu, &grid, 9), expected_cells(&map));
+}
+
+#[cfg(feature = "shader-authoring")]
+#[path = "render_support.rs"]
+mod render_support;
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn ysort_tilemap_interleaves_north_and_south_rows_around_ysort_sprite() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let adapter = gpu.adapter_info().name.clone();
+    let pixels = render_support::render_ysort_interleave_scene(&gpu);
+    let pixel = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 64 + x) * 4) as usize;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    };
+
+    let north_overlap = pixel(32, 24);
+    let south_overlap = pixel(32, 40);
+    let north_side = pixel(24, 24);
+    assert!(
+        north_overlap[1] > 200 && north_overlap[0] < 20 && north_overlap[2] < 20,
+        "adapter={adapter}: north row must draw behind YSort sprite (expected green at (32, 24), got {north_overlap:?})"
+    );
+    assert!(
+        south_overlap[2] > 200 && south_overlap[0] < 20 && south_overlap[1] < 20,
+        "adapter={adapter}: south row must draw in front of sprite (expected blue at (32, 40), got {south_overlap:?})"
+    );
+    assert!(
+        north_side[0] > 200 && north_side[1] < 20 && north_side[2] < 20,
+        "adapter={adapter}: unobstructed north tile must stay red at (24, 24), got {north_side:?}"
+    );
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn ysort_tilemap_reuses_single_info_and_atlas_bind_group_across_slices() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (resources, textures, atlas_texture) = upload_resources(&gpu);
+    let (world, entity, mut prepared) = world_with_prepared_tilemap(atlas_texture);
+    let info = prepared.tilemaps[0].info;
+    let tilemap = world.get_component::<Tilemap2D>(entity).unwrap().clone();
+    prepared.tilemaps[0].sort_mode = crate::frame_prep::TilemapSortMode::YSort;
+    prepared.tilemaps[0].draw_slices = crate::frame_prep::build_tilemap_draw_slices(
+        &tilemap,
+        &info,
+        SortLayer::new(0),
+        SortOrder::new(0),
+        0,
+        crate::frame_prep::TilemapSortMode::YSort,
+    );
+
+    let mut gpu_frame = TilemapGpuPreparedFrame::new();
+    gpu_frame
+        .upload(&world, &gpu, &resources, &textures, &prepared)
+        .unwrap();
+
+    assert_eq!(gpu_frame.draws().len(), 2, "2x2 YSort tilemap emits 2 row slices");
+    assert_eq!(gpu_frame.slots.len(), 1, "one resident GPU slot for all slices");
+    assert!(Arc::ptr_eq(
+        &gpu_frame.draws()[0].info_tiles_bind_group,
+        &gpu_frame.draws()[1].info_tiles_bind_group
+    ));
+    assert!(Arc::ptr_eq(
+        &gpu_frame.draws()[0].atlas_bind_group,
+        &gpu_frame.draws()[1].atlas_bind_group
+    ));
+    assert!(Arc::ptr_eq(
+        &gpu_frame.draws()[0].normal_bind_group,
+        &gpu_frame.draws()[1].normal_bind_group
+    ));
+    assert_eq!(gpu_frame.draws()[0].vertex_range, 0..12);
+    assert_eq!(gpu_frame.draws()[1].vertex_range, 12..24);
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn isometric_tilemap_ysort_interleaves_diagonals_around_ysort_sprite() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let adapter = gpu.adapter_info().name.clone();
+    let pixels = render_support::render_isometric_ysort_interleave_scene(&gpu);
+    let pixel = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 64 + x) * 4) as usize;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    };
+
+    let diag0_overlap = pixel(32, 24);
+    let diag2_overlap = pixel(32, 40);
+    let diag0_side = pixel(26, 24);
+    assert!(
+        diag0_overlap[1] > 200 && diag0_overlap[0] < 20 && diag0_overlap[2] < 20,
+        "adapter={adapter}: isometric diagonal 0 must draw behind YSort sprite, got {diag0_overlap:?}"
+    );
+    assert!(
+        diag2_overlap[2] > 200 && diag2_overlap[0] < 20 && diag2_overlap[1] < 20,
+        "adapter={adapter}: isometric diagonal 2 must draw in front of YSort sprite, got {diag2_overlap:?}"
+    );
+    assert!(
+        diag0_side[0] > 200 && diag0_side[1] < 20 && diag0_side[2] < 20,
+        "adapter={adapter}: unobstructed isometric diagonal 0 must stay red, got {diag0_side:?}"
+    );
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn tileset_filter_mode_nearest_and_linear_render_distinct_sampling_in_same_frame() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let adapter = gpu.adapter_info().name.clone();
+    let pixels = render_support::render_filter_mode_comparison_scene(&gpu);
+    let pixel = |x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 64 + x) * 4) as usize;
+        [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+    };
+
+    // Left tilemap (FilterMode::Linear) covers x in [8, 24), y in [8, 24).
+    let linear_left = pixel(14, 16);
+    let linear_right = pixel(18, 16);
+    assert!(
+        linear_left[0] > 20 && linear_left[0] < 235,
+        "adapter={adapter}: linear tileset at x=14 should interpolate between black and white, got {linear_left:?}"
+    );
+    assert!(
+        linear_right[0] > linear_left[0] && linear_right[0] < 245,
+        "adapter={adapter}: linear tileset at x=18 should be strictly brighter than x=14, got {linear_right:?}"
+    );
+    for x in 8..24 {
+        let p = pixel(x, 16);
+        assert!(
+            p[1].abs_diff(p[0]) <= 2,
+            "adapter={adapter}: adjacent green tile bled into linear tile at x={x}: {p:?}"
+        );
+    }
+
+    // Right tilemap (FilterMode::Nearest) covers x in [40, 56), y in [8, 24).
+    assert_eq!(
+        pixel(46, 16),
+        [0, 0, 0, 255],
+        "adapter={adapter}: nearest tileset left half must stay sharp black"
+    );
+    assert_eq!(
+        pixel(50, 16),
+        [255, 255, 255, 255],
+        "adapter={adapter}: nearest tileset right half must stay sharp white"
+    );
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn lit_tilemap_samples_companion_normal_map_and_transforms_flipped_tile_normals() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let adapter = gpu.adapter_info().name.clone();
+
+    let fallback = render_support::render_lit_normals_scene(&gpu, vec![TileCell2D::new(0)], None);
+    let flat = fallback[0];
+    assert!(
+        flat[0].abs() < 0.02 && flat[1].abs() < 0.02 && (flat[2] - 1.0).abs() < 0.02,
+        "adapter={adapter}: fallback normal without companion map must be (0, 0, 1), got {flat:?}"
+    );
+
+    let texel = [230u8, 179, 204, 255];
+    let raw = glam::Vec3::new(
+        texel[0] as f32 / 255.0 * 2.0 - 1.0,
+        texel[1] as f32 / 255.0 * 2.0 - 1.0,
+        texel[2] as f32 / 255.0 * 2.0 - 1.0,
+    )
+    .normalize();
+    let (ex, ey, ez) = (raw.x, raw.y, raw.z);
+
+    let cases = [
+        ("identity", (false, false, false), [ex, ey, ez]),
+        ("flip_h", (true, false, false), [-ex, ey, ez]),
+        ("flip_v", (false, true, false), [ex, -ey, ez]),
+        ("rot_180", (true, true, false), [-ex, -ey, ez]),
+        ("flip_d", (false, false, true), [-ey, -ex, ez]),
+        ("rot_90_cw", (true, false, true), [ey, -ex, ez]),
+        ("rot_90_ccw", (false, true, true), [-ey, ex, ez]),
+        ("flip_anti_d", (true, true, true), [ey, ex, ez]),
+    ];
+    let cells: Vec<TileCell2D> = cases
+        .iter()
+        .map(|&(_, (h, v, d), _)| TileCell2D::transformed(0, h, v, d))
+        .collect();
+    let normals = render_support::render_lit_normals_scene(&gpu, cells, Some(texel));
+    for ((label, _, expected), actual) in cases.iter().zip(normals.iter()) {
+        for c in 0..3 {
+            assert!(
+                (actual[c] - expected[c]).abs() < 0.02,
+                "adapter={adapter}: {label} normal mismatch: expected {expected:?}, got {actual:?}"
+            );
+        }
+    }
 }

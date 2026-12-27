@@ -24,8 +24,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 | `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over `acacia-tilemap-core`; `TilemapPlugin2D` |
-| `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap` and `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation lookup tables (`src/frame_prep/animation.rs`); `encode_tilemap_sort_key` |
-| `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`) and tint table (`src/gpu_frame/tint_table.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
+| `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap`, `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation tables (`src/frame_prep/animation.rs`), depth-sorted draw slices (`src/frame_prep/slices.rs`); `encode_tilemap_sort_key` and `encode_tilemap_sort_key_with_depth` |
+| `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts (group 3 companion normal map under `LIT_TARGET`), `TilemapRenderResources` (nearest/linear samplers and neutral normal fallback), atlas and linear normal-map upload, `TilemapGpuPreparedFrame` with resident cell grid (`src/gpu_frame/cell_grid.rs`) and tint table (`src/gpu_frame/tint_table.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
 | `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
 | `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` internal accessors, byte codecs, cell outlines and validated check/apply hooks |
@@ -39,8 +39,9 @@ Package: `acacia-tilemap`. Zone: runtime.
 - `TileCell2D`: packed `u64` (tile id, occupied, three flip bits, 8-bit tint
   index).
 - `TilemapPreparedFrame`: visible layers as `CollectedTilemap` (entity, info
-  uniform with visible range, lookup tables, sort key) plus
-  `TilemapUploadKeys`; never reads cells.
+  uniform with visible range, lookup tables, atlas filter mode, optional
+  normal texture, sort key and depth-sorted `TilemapDrawSlice`s) plus
+  `TilemapUploadKeys`; unsorted layers never read cells.
 - `TilemapGpuPreparedFrame`: per-entity slot holding the full cell grid in a
   storage buffer (8 bytes per cell) and the 256-entry tint table while the
   entity has `Tilemap2D`.
@@ -52,19 +53,26 @@ Package: `acacia-tilemap`. Zone: runtime.
    `hydrate_tilemap_2d_tiles_system`, then `generate_tilemap_2d_colliders_system`
    (`physics-2d`) and `tilemap_navigation_sources_system` (`navigation-2d`).
 2. `TilemapRenderPlugin2D`, `PreRender`: build `TilemapRenderResources`,
-   upload atlases into `SpriteAtlasTextures`, cull layers with
-   `visible_tile_range`, sort, sync dirty rows to resident grids.
+   upload atlases into `SpriteAtlasTextures` and companion normal maps into
+   `SpriteNormalMapBindings` (linear), cull layers with
+   `visible_tile_range`, slice `YSort`/`IsometricSort` layers into vertex
+   ranges, sort, sync dirty rows to resident grids.
    `TILEMAP_DRAW_CONTRIBUTOR` repeats per camera job; render2d's painter pass
-   draws 6 vertices per visible cell, reading the resident grid.
+   draws 6 vertices per visible cell (per slice when sorted), sampling the
+   atlas with its `FilterMode` sampler and companion normals in lit passes.
 
 ## Invariants and decisions
 
 1. Tile draws join render2d's painter pass via `RenderDrawRegistry2D`; the crate
-   installs no render feature. `encode_tilemap_sort_key` matches sprites
-   (opaque, depth 0), so layer and order share one scale.
+   installs no render feature. Unsorted layers encode at depth `0`; layers
+   with `YSort` or `IsometricSort` slice contiguous shader bands (rows,
+   half-rows, isometric diagonals, or cells under a non-vertical projection)
+   reusing one uniform and bind-group set so sprites interleave in sort order.
 2. Pipeline group 0 is `SpriteRenderResources`'s layout object (bind groups
    match by layout identity); `TilemapRenderResources` rebuilds on layout or
-   target format changes.
+   target format changes. Lit pipelines add group 3 (`normal_bgl`) using the
+   tileset's linear normal map or a 1x1 neutral fallback, rotating normals by
+   each cell's flip flags in `tilemap.wgsl`.
 3. Hydration applies each tile-data asset once (`TilemapHydrationState`),
    keeping edits until the handle changes.
 4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`) and

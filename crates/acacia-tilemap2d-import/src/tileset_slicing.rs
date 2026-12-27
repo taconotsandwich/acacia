@@ -199,15 +199,20 @@ pub fn slice_explicit(
 // Stored output bridge
 // ---------------------------------------------------------------------------
 
-/// Assemble a [`StoredTileset2D`] from a slice of [`SlicedTile`]s.
-///
-/// `atlas_id` is supplied by the importer after it resolves the packed atlas
-/// `AssetId`. `tile_size_px` must
-/// match the `cell_size` used when slicing.
-///
-/// The `sprite_rect` on each `StoredTileDef2D` uses the tile's pixel-space
-/// bounding box expressed as a [`Rect`].
+/// Assemble a [`StoredTileset2D`] from a slice of [`SlicedTile`]s without a
+/// companion normal map.
 pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px: [u32; 2]) -> StoredTileset2D {
+    to_stored_tileset_with_normal(sliced, atlas_id, None, tile_size_px)
+}
+
+/// Assemble a [`StoredTileset2D`] from a slice of [`SlicedTile`]s with an
+/// optional companion normal-map texture asset id.
+pub fn to_stored_tileset_with_normal(
+    sliced: &[SlicedTile],
+    atlas_id: AssetId,
+    normal_atlas: Option<AssetId>,
+    tile_size_px: [u32; 2],
+) -> StoredTileset2D {
     let tiles: Vec<StoredTileDef2D> = sliced
         .iter()
         .map(|t| {
@@ -230,6 +235,7 @@ pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px:
 
     StoredTileset2D {
         atlas: atlas_id,
+        normal_atlas,
         tile_size: tile_size_px,
         tiles,
     }

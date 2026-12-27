@@ -16,10 +16,10 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        Tileset2D {
-            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-            tile_size: UVec2::splat(16),
-            tiles: vec![TileDef2D {
+        crate::engine::tilemap2d::new_tileset_2d(
+            Handle::<TextureAtlas>::new(AssetId::new()),
+            UVec2::splat(16),
+            vec![TileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision,
@@ -27,7 +27,7 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
                 properties: Default::default(),
                 animation: Vec::new(),
             }],
-        },
+        ),
     );
     handle
 }
@@ -64,11 +64,11 @@ fn tileset_reload_changes_asset_generation_identity() {
 
     assert!(acacia_loader::engine::handle_reload_with(
         &handle,
-        Tileset2D {
-            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-            tile_size: UVec2::splat(16),
-            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0),))],
-        }
+        crate::engine::tilemap2d::new_tileset_2d(
+            Handle::<TextureAtlas>::new(AssetId::new()),
+            UVec2::splat(16),
+            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0),))],
+        )
     ));
     let reloaded = handle.get().unwrap();
 

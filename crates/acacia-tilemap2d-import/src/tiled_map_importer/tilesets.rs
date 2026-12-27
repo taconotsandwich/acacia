@@ -6,6 +6,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
+use crate::tileset_importer::find_companion_normal_image;
 use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
 
 use super::tile_layers::TilesetInfo;
@@ -17,7 +18,11 @@ pub(super) fn source_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
     for reference in &map.tilesets {
         match reference {
             TilesetRef::Embedded { tileset, .. } => {
-                push_unique(&mut inputs, map_dir.join(&tileset.image.source));
+                let image_path = map_dir.join(&tileset.image.source);
+                if let Some(normal_path) = find_companion_normal_image(&image_path) {
+                    push_unique(&mut inputs, normal_path);
+                }
+                push_unique(&mut inputs, image_path);
             }
             TilesetRef::External { source, .. } => {
                 let metadata_path = map_dir.join(source);
@@ -32,6 +37,9 @@ pub(super) fn source_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
                     .parent()
                     .unwrap_or(Path::new("."))
                     .join(tileset.image.source);
+                if let Some(normal_path) = find_companion_normal_image(&image_path) {
+                    push_unique(&mut inputs, normal_path);
+                }
                 push_unique(&mut inputs, image_path);
             }
         }
@@ -94,6 +102,7 @@ fn emit_one(
         ctx,
         tileset,
         image_path,
+        None,
         &TiledTilesetAssetScope::map(first_gid),
         texture,
     )?;

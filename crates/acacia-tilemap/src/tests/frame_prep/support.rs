@@ -18,11 +18,7 @@ pub(super) fn entity() -> Entity {
 }
 
 pub(super) fn make_tileset(tile_size: UVec2) -> Tileset2D {
-    Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size,
-        tiles: Vec::new(),
-    }
+    crate::engine::tilemap2d::new_tileset_2d(Handle::<TextureAtlas>::new(AssetId::new()), tile_size, Vec::new())
 }
 
 pub(super) fn make_atlas(width: u32, height: u32) -> TextureAtlas {

@@ -262,6 +262,11 @@ pub struct TilesetTextureSettings {
     /// `None` keeps the 2D convention of [`DEFAULT_PIXELS_PER_UNIT`].
     #[serde(default)]
     pub pixels_per_unit: Option<f32>,
+    /// Optional companion normal-map image path, relative to the descriptor.
+    /// When omitted, the importer auto-discovers a sibling `<stem>_n.<ext>`
+    /// or `<stem>_normal.<ext>` image next to the source tileset image.
+    #[serde(default)]
+    pub normal_map: Option<String>,
 }
 
 impl TilesetTextureSettings {
@@ -274,6 +279,7 @@ impl TilesetTextureSettings {
         self.padding = self.padding.or(other.padding);
         self.format = self.format.or(other.format);
         self.pixels_per_unit = self.pixels_per_unit.or(other.pixels_per_unit);
+        self.normal_map = self.normal_map.take().or(other.normal_map);
     }
 
     /// Apply engine defaults for any field still `None` after merging.

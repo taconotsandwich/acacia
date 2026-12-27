@@ -30,11 +30,7 @@ fn full(area: u8) -> TileDef2D {
 }
 
 fn tileset(defs: Vec<TileDef2D>, tile_size: UVec2) -> Tileset2D {
-    Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size,
-        tiles: defs,
-    }
+    crate::engine::tilemap2d::new_tileset_2d(Handle::<TextureAtlas>::new(AssetId::new()), tile_size, defs)
 }
 
 fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell2D>, defs: Vec<TileDef2D>, tile_size: UVec2) -> Entity {

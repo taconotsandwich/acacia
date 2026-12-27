@@ -35,15 +35,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
-use acacia_core::Rect;
+use acacia_core::{AssetId, Rect};
 use glam::Vec2;
 
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use crate::tileset_settings::{GridParams, SlicingMode, TilesetTextureSettings, merge_with_defaults};
-use crate::tileset_slicing::{slice_grid, to_stored_tileset};
+use crate::tileset_slicing::{slice_grid, to_stored_tileset_with_normal};
 use acacia_asset::TextureFormatOverride;
 use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
@@ -74,7 +74,8 @@ impl Importer for TilesetImporter {
 
     fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
-        let source_inputs = tileset_source_inputs(source, request.target().platform())?;
+        let asset_root = Path::new(request.asset_root());
+        let source_inputs = tileset_source_inputs(source, asset_root, request.target().platform())?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(source_inputs)?)
     }
 
@@ -188,6 +189,19 @@ impl Importer for TilesetImporter {
             Vec::new(),
         )?;
 
+        let normal_image_path =
+            resolve_normal_image_path(&source_path, &img_path, settings.texture.normal_map.as_deref())?;
+        let normal_emitted = match normal_image_path.as_deref() {
+            Some(normal_path) => Some(emit_companion_normal_texture(
+                ctx,
+                normal_path,
+                "normal_atlas.acaciadata",
+                texture_format,
+            )?),
+            None => None,
+        };
+        let normal_atlas_id = normal_emitted.as_ref().map(|(id, _)| *id);
+
         // Step 6 & 7: build SpriteEmission list and emit sprites + atlas.
         let emissions: Vec<SpriteEmission> = sliced
             .iter()
@@ -214,7 +228,7 @@ impl Importer for TilesetImporter {
             premultiplied: premultiply,
             filter,
             wrap,
-            normal_map: None,
+            normal_map: normal_atlas_id,
         };
 
         let mut sub_outputs = emit_sprite_outputs(
@@ -231,21 +245,28 @@ impl Importer for TilesetImporter {
         let atlas_subasset_id = ctx.subasset_id("atlas.acaciadata")?;
         let tileset_subasset_id = ctx.subasset_id("tileset.acaciadata")?;
 
-        let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
+        let stored_tileset = to_stored_tileset_with_normal(&sliced, atlas_subasset_id, normal_atlas_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset)
             .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset2D: {err}")))?;
+        let mut tileset_deps = vec![atlas_subasset_id];
+        if let Some(normal_id) = normal_atlas_id {
+            tileset_deps.push(normal_id);
+        }
         let tileset_output = acacia_import_core::typed::write_output(
             ctx,
             tileset_subasset_id,
             Some("tileset.acaciadata".to_string()),
             <acacia_tilemap::Tileset2D as acacia_core::Asset>::TYPE_NAME,
             &tileset_bytes,
-            vec![atlas_subasset_id],
+            tileset_deps,
         )?;
 
         // Step 10: assemble ImportResult.
-        let mut outputs = Vec::with_capacity(1 + sub_outputs.len() + 1);
+        let mut outputs = Vec::with_capacity(1 + usize::from(normal_emitted.is_some()) + sub_outputs.len() + 1);
         outputs.push(primary);
+        if let Some((_, normal_output)) = normal_emitted {
+            outputs.push(normal_output);
+        }
         outputs.append(&mut sub_outputs);
         outputs.push(tileset_output);
 
@@ -280,11 +301,13 @@ fn import_tiled_metadata(
     })?;
     let metadata_dir = metadata_path.parent().unwrap_or(Path::new("."));
     let image_path = metadata_dir.join(&tileset.image.source);
+    let normal_override = validate_explicit_normal_path(descriptor_dir, texture_settings.normal_map.as_deref())?;
     let color_space = texture_settings.color_space.unwrap_or(TextureColorSpace::Srgb);
     let emitted = emit_tiled_tileset_assets(
         ctx,
         &tileset,
         &image_path,
+        normal_override.as_deref(),
         &TiledTilesetAssetScope::standalone(),
         TiledTilesetTextureSettings {
             format: resolve_tileset_texture_format(ctx, texture_settings),
@@ -314,7 +337,11 @@ fn resolve_pixels_per_unit(texture: &TilesetTextureSettings) -> f32 {
         .unwrap_or(acacia_render2d::DEFAULT_PIXELS_PER_UNIT)
 }
 
-fn tileset_source_inputs(descriptor_path: &Path, platform: &str) -> Result<Vec<PathBuf>, AssetRegistryError> {
+fn tileset_source_inputs(
+    descriptor_path: &Path,
+    asset_root: &Path,
+    platform: &str,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
     let descriptor_text = fs::read_to_string(descriptor_path)?;
     let settings = merge_with_defaults(&descriptor_text, platform).map_err(|error| {
         AssetRegistryError::Import(format!(
@@ -322,32 +349,189 @@ fn tileset_source_inputs(descriptor_path: &Path, platform: &str) -> Result<Vec<P
             descriptor_path.display()
         ))
     })?;
+    let canonical_root = asset_root.canonicalize().map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to resolve tileset asset root '{}': {error}",
+            asset_root.display()
+        ))
+    })?;
     match settings.tileset.mode {
-        Some(SlicingMode::TiledJson { source }) => Ok(tiled_metadata_inputs(descriptor_path, source.as_str())),
+        Some(SlicingMode::TiledJson { source }) => tiled_metadata_inputs(
+            descriptor_path,
+            &canonical_root,
+            source.as_str(),
+            settings.texture.normal_map.as_deref(),
+        ),
         Some(SlicingMode::Grid { .. } | SlicingMode::Explicit { .. }) => {
-            Ok(find_sibling_image(descriptor_path).into_iter().collect())
+            let mut inputs = Vec::new();
+            if let Some(img_path) = find_sibling_image(descriptor_path) {
+                if let Some(normal_path) =
+                    resolve_normal_image_path(descriptor_path, &img_path, settings.texture.normal_map.as_deref())?
+                {
+                    let verified = acacia_import_core::canonical_source_input(
+                        &normal_path,
+                        &canonical_root,
+                        "tileset asset root",
+                        "companion normal map",
+                    )?;
+                    inputs.push(verified);
+                }
+                inputs.push(img_path);
+            }
+            Ok(inputs)
         }
         None => Ok(Vec::new()),
     }
 }
 
-fn tiled_metadata_inputs(descriptor_path: &Path, source: &str) -> Vec<PathBuf> {
+fn tiled_metadata_inputs(
+    descriptor_path: &Path,
+    canonical_root: &Path,
+    source: &str,
+    explicit_normal: Option<&str>,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
     let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
     let metadata_path = descriptor_dir.join(source);
     let mut inputs = vec![metadata_path.clone()];
     let Ok(metadata_text) = fs::read_to_string(&metadata_path) else {
-        return inputs;
+        return Ok(inputs);
     };
     let Ok(tileset) = crate::tiled_tileset::from_str(&metadata_text) else {
-        return inputs;
+        return Ok(inputs);
     };
-    inputs.push(
-        metadata_path
-            .parent()
-            .unwrap_or(Path::new("."))
-            .join(tileset.image.source),
-    );
-    inputs
+    let image_path = metadata_path
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(tileset.image.source);
+    if let Some(normal_path) = resolve_normal_image_path(descriptor_path, &image_path, explicit_normal)? {
+        let verified = acacia_import_core::canonical_source_input(
+            &normal_path,
+            canonical_root,
+            "tileset asset root",
+            "companion normal map",
+        )?;
+        inputs.push(verified);
+    }
+    inputs.push(image_path);
+    Ok(inputs)
+}
+
+fn validate_explicit_normal_path(
+    descriptor_dir: &Path,
+    explicit_normal: Option<&str>,
+) -> Result<Option<PathBuf>, AssetRegistryError> {
+    let Some(raw) = explicit_normal.map(str::trim).filter(|p| !p.is_empty()) else {
+        return Ok(None);
+    };
+    if raw.contains('\\') || Path::new(raw).is_absolute() {
+        return Err(AssetRegistryError::Import(format!(
+            "companion normal map path '{raw}' must be a forward-slash relative path inside the asset root"
+        )));
+    }
+    Ok(Some(descriptor_dir.join(raw)))
+}
+
+/// Resolve an explicit descriptor normal-map path or auto-discover a sibling
+/// `<stem>_n.<ext>` / `<stem>_normal.<ext>` file next to `image_path`.
+fn resolve_normal_image_path(
+    descriptor_path: &Path,
+    image_path: &Path,
+    explicit_normal: Option<&str>,
+) -> Result<Option<PathBuf>, AssetRegistryError> {
+    if let Some(path) =
+        validate_explicit_normal_path(descriptor_path.parent().unwrap_or(Path::new(".")), explicit_normal)?
+    {
+        return Ok(Some(path));
+    }
+    Ok(find_companion_normal_image(image_path))
+}
+
+/// Search for a sibling companion normal map next to `image_path`:
+/// `<stem>_n.<ext>` first, then `<stem>_normal.<ext>`, trying `image_path`'s
+/// own extension before the remaining supported image extensions.
+pub(crate) fn find_companion_normal_image(image_path: &Path) -> Option<PathBuf> {
+    let parent = image_path.parent()?;
+    let stem = image_path.file_stem()?.to_str()?;
+    let source_ext = image_path.extension().and_then(|ext| ext.to_str());
+    if let Some(ext) = source_ext {
+        for suffix in ["_n", "_normal"] {
+            let candidate = parent.join(format!("{stem}{suffix}.{ext}"));
+            if candidate.symlink_metadata().is_ok() {
+                return Some(candidate);
+            }
+        }
+    }
+    for ext in IMAGE_EXTENSIONS {
+        if source_ext.is_some_and(|src| src.eq_ignore_ascii_case(ext)) {
+            continue;
+        }
+        for suffix in ["_n", "_normal"] {
+            let candidate = parent.join(format!("{stem}{suffix}.{ext}"));
+            if candidate.symlink_metadata().is_ok() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// Decode and bake a companion tileset normal-map image as a linear,
+/// straight-alpha ATEX texture subasset.
+pub(crate) fn emit_companion_normal_texture(
+    ctx: &ImportExecuteRequest,
+    normal_path: &Path,
+    fragment: &str,
+    format: TextureFormatOverride,
+) -> Result<(AssetId, ImportOutput), AssetRegistryError> {
+    let canonical_root = Path::new(ctx.asset_root()).canonicalize().map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to resolve tileset asset root '{}': {error}",
+            ctx.asset_root()
+        ))
+    })?;
+    let verified_normal = acacia_import_core::canonical_source_input(
+        normal_path,
+        &canonical_root,
+        "tileset asset root",
+        "companion normal map",
+    )?;
+    let bytes = fs::read(&verified_normal).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to read companion normal map '{}': {error}",
+            verified_normal.display()
+        ))
+    })?;
+    let image = image::load_from_memory(&bytes).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to decode companion normal map '{}': {error}",
+            normal_path.display()
+        ))
+    })?;
+    let rgba = image.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    let baked = bake_atex_texture(
+        rgba.into_raw(),
+        width,
+        height,
+        AtexBakeOptions {
+            max_size: u32::MAX,
+            generate_mips: false,
+            format,
+            premultiply: false,
+            input_space: TextureColorSpace::Linear,
+        },
+    )
+    .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+    let normal_id = ctx.subasset_id(fragment)?;
+    let output = acacia_import_core::typed::write_output(
+        ctx,
+        normal_id,
+        Some(fragment.to_string()),
+        <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME,
+        &baked.atex,
+        Vec::new(),
+    )?;
+    Ok((normal_id, output))
 }
 
 fn resolve_tileset_texture_format(

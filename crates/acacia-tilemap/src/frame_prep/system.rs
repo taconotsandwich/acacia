@@ -113,6 +113,9 @@ pub(super) struct TilemapPreparedCacheKey {
     atlas_index: u32,
     atlas_asset: AssetId,
     atlas_texture: Option<GpuTextureId>,
+    atlas_filter_mode: FilterMode,
+    normal_texture: Option<GpuTextureId>,
+    sort_mode: TilemapSortMode,
     tile_uvs: TilemapLookupTableKey,
     tile_geom: TilemapGeometryTableKey,
 }
@@ -125,6 +128,9 @@ pub(super) fn tilemap_prepared_cache_key(
     atlas_index: u32,
     atlas_asset: AssetId,
     atlas_texture: Option<GpuTextureId>,
+    atlas_filter_mode: FilterMode,
+    normal_texture: Option<GpuTextureId>,
+    sort_mode: TilemapSortMode,
     tile_uvs: TilemapLookupTableKey,
     tile_geom: TilemapGeometryTableKey,
 ) -> TilemapPreparedCacheKey {
@@ -139,6 +145,9 @@ pub(super) fn tilemap_prepared_cache_key(
         atlas_index,
         atlas_asset,
         atlas_texture,
+        atlas_filter_mode,
+        normal_texture,
+        sort_mode,
         tile_uvs,
         tile_geom,
     }
@@ -343,6 +352,13 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
                 .get_resource::<SpriteAtlasTextures>()
                 .and_then(|cache| cache.get(atlas_id))
         });
+        let atlas_filter_mode = atlas.filter_mode();
+        let normal_texture = tileset.normal_atlas_id.and_then(|normal_id| {
+            world
+                .get_resource::<SpriteNormalMapBindings>()
+                .and_then(|bindings| bindings.get(normal_id))
+        });
+        let sort_mode = TilemapSortMode::from_world(world, entity);
         let prepared_key = tilemap_prepared_cache_key(
             entity,
             &tilemap,
@@ -350,11 +366,15 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             atlas_index,
             tileset.atlas.id(),
             atlas_texture,
+            atlas_filter_mode,
+            normal_texture,
+            sort_mode,
             tile_uvs_key,
             tile_geom_key,
         );
-        // Cached entries keep the unanimated tables; animation swaps them on
-        // the per-frame copy below.
+        // Cached entries keep the unanimated tables and empty draw slices;
+        // animation swaps lookup tables and depth sorting builds slices for
+        // the active range on the per-frame copy below.
         let mut collected = if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
             let mut collected = cached.clone();
             collected.set_range(range);
@@ -384,11 +404,27 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
             // `acacia_render2d::render_feature::collect_sprites` fallback).
             collected.atlas_texture = atlas_texture;
+            collected.atlas_filter_mode = atlas_filter_mode;
+            collected.normal_texture = normal_texture;
+            collected.sort_mode = sort_mode;
             prep_cache.prepared.insert(prepared_key, collected.clone());
             collected
         };
         scratch.live_prepared_keys.insert(prepared_key);
         prep_cache.tile_animations.apply(&tileset, clock_secs, &mut collected);
+        if sort_mode != TilemapSortMode::None {
+            collected.draw_slices = build_tilemap_draw_slices(
+                &tilemap,
+                &collected.info,
+                tilemap.sort_layer(),
+                tilemap.sort_order(),
+                atlas_index,
+                sort_mode,
+            );
+            if let Some(min_key) = collected.draw_slices.iter().map(|slice| slice.sort_key).min() {
+                collected.sort_key = min_key;
+            }
+        }
         scratch.prepared.push(collected);
     }
     candidates.clear();

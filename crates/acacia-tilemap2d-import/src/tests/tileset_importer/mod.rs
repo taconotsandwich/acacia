@@ -4,6 +4,7 @@ use acacia_loader::{AssetLoader, LoadContext};
 use acacia_tilemap::loader::Tileset2DLoader;
 use image::ImageEncoder;
 
+mod companion_normal;
 mod navigation;
 mod tiled_metadata;
 
@@ -595,6 +596,7 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         &ctx,
         &tileset,
         &img_path,
+        None,
         &scope,
         crate::tiled_tileset_emit::TiledTilesetTextureSettings {
             format: acacia_asset::TextureFormatOverride::Bc,
@@ -631,6 +633,7 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         &ctx,
         &tileset,
         &img_path,
+        None,
         &crate::tiled_tileset_emit::TiledTilesetAssetScope::map(1),
         crate::tiled_tileset_emit::TiledTilesetTextureSettings {
             format: acacia_asset::TextureFormatOverride::Original,

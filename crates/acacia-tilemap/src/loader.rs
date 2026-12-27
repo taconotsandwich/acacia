@@ -6,6 +6,9 @@
 //! `AssetId` field through `LoadContext::add_dependency`, then wrap the
 //! resolved id in a typed [`Handle`].
 
+use acacia_core::AssetId;
+#[cfg(feature = "render")]
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -29,6 +32,13 @@ impl AssetLoader for Tileset2DLoader {
         ctx.add_dependency(stored.atlas);
         let atlas = Handle::<TextureAtlas>::new(stored.atlas);
 
+        let normal_atlas_id = stored.normal_atlas.filter(|&id| id != AssetId::NIL);
+        if let Some(id) = normal_atlas_id {
+            ctx.add_dependency(id);
+        }
+        #[cfg(feature = "render")]
+        let normal_atlas = normal_atlas_id.map(Handle::<Texture>::new);
+
         let tile_count = stored.tiles.len();
         let tiles = stored
             .tiles
@@ -49,6 +59,9 @@ impl AssetLoader for Tileset2DLoader {
 
         Ok(Tileset2D {
             atlas,
+            normal_atlas_id,
+            #[cfg(feature = "render")]
+            normal_atlas,
             tile_size: UVec2::new(stored.tile_size[0], stored.tile_size[1]),
             tiles,
         })

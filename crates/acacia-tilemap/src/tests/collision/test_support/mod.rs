@@ -47,11 +47,7 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> (Handle<
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        Tileset2D {
-            atlas: atlas_handle,
-            tile_size,
-            tiles: defs,
-        },
+        crate::engine::tilemap2d::new_tileset_2d(atlas_handle, tile_size, defs),
     );
     (handle, id)
 }

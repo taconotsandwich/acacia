@@ -42,11 +42,11 @@ fn world_with_tilemap() -> (World, Entity) {
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(
         &tileset,
-        Tileset2D {
+        crate::engine::tilemap2d::new_tileset_2d(
             atlas,
-            tile_size: UVec2::splat(16),
-            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
-        },
+            UVec2::splat(16),
+            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+        ),
     );
     let tilemap = Tilemap2D::with_tiles(
         tileset,

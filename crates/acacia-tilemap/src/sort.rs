@@ -1,11 +1,12 @@
-//! Sort key encoding for tilemap layers.
+//! Sort key encoding for tilemap layers and depth-sorted tilemap slices.
 //!
 //! Tilemaps share the same sort-key encoding as sprites
-//! (`acacia_render::sort_key`). A tilemap layer is always opaque — translucent
-//! tile passes would defeat the single-draw-call advantage of the storage-
-//! buffer pipeline — so the translucency bit is fixed at `0`. A tilemap does
-//! not Y-sort, so its depth is `0`. The tag field is reserved for future use
-//! and emits `0` for now.
+//! (`acacia_render::sort_key`). A tilemap layer is always opaque, so the
+//! translucency bit is fixed at `0` and the tag field is `0`. Unsorted
+//! tilemaps emit a single draw at depth `0.0`; tilemaps carrying `YSort` or
+//! `IsometricSort` decompose their visible range into contiguous vertex-range
+//! slices encoded with each slice's world depth so sprites interleave between
+//! rows, half-rows, or isometric diagonals.
 //!
 //! `sort_layer` and `sort_order` are coherent across sprite and tilemap
 //! draws: an opaque sprite at `(layer=2, order=5)` and an opaque tilemap at
@@ -28,10 +29,22 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_render::sort_key;
 
-/// Encode a tilemap layer's sort key. Opaque, no tag.
+/// Encode an unsorted tilemap layer's sort key at depth `0.0`. Opaque, no tag.
 #[inline]
 pub fn encode_tilemap_sort_key(sort_layer: SortLayer, sort_order: SortOrder, atlas_index: u32) -> u128 {
-    sort_key::encode(sort_layer, false, sort_order, 0.0, atlas_index, 0)
+    encode_tilemap_sort_key_with_depth(sort_layer, sort_order, 0.0, atlas_index)
+}
+
+/// Encode a tilemap draw slice's sort key with an explicit 2D sort depth.
+/// Opaque, no tag.
+#[inline]
+pub fn encode_tilemap_sort_key_with_depth(
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
+    depth: f32,
+    atlas_index: u32,
+) -> u128 {
+    sort_key::encode(sort_layer, false, sort_order, depth, atlas_index, 0)
 }
 
 #[cfg(test)]

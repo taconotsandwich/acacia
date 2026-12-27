@@ -11,13 +11,18 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
+use acacia_core::FilterMode;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_render2d::{
     RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteMaskInteraction, SpriteRenderResources, SpriteTargetSpace,
-    atlas_bind_group_layout,
+    atlas_bind_group_layout, normal_bind_group_layout,
+};
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Origin3d, SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureUsages, TextureViewDescriptor,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 
@@ -31,12 +36,20 @@ pub struct TilemapRenderResources {
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
     pub info_tiles_bgl: acacia_gpu::api::BindGroupLayout,
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
+    pub normal_bgl: acacia_gpu::api::BindGroupLayout,
     /// The pipeline for a single-sampled [`Self::color_format`] target of
     /// display colours.
     pub pipeline: acacia_gpu::api::RenderPipeline,
-    /// Linear-filtering sampler bound at group 2 binding 1 of every atlas
-    /// bind group. Per-tileset filter mode selection lands later.
-    pub sampler: acacia_gpu::api::Sampler,
+    /// Nearest-neighbour sampler for `FilterMode::Nearest` tileset atlases and
+    /// their companion normal maps.
+    pub sampler_nearest: acacia_gpu::api::Sampler,
+    /// Bilinear sampler for `FilterMode::Linear` tileset atlases and their
+    /// companion normal maps.
+    pub sampler_linear: acacia_gpu::api::Sampler,
+    /// Fallback 1x1 neutral normal texture (`(0, 0, 1)`, linear `Rgba8Unorm`)
+    /// bound at group 3 when a lit tilemap has no companion normal map.
+    pub default_normal_texture: acacia_gpu::api::Texture,
+    pub(crate) default_normal_bind_group: Arc<acacia_gpu::api::BindGroup>,
     pub color_format: acacia_rhi::TextureFormat,
     /// Pipelines for the other targets cameras render into, by colour format,
     /// sample count, the light they hold and whether the pass is lit.
@@ -70,12 +83,14 @@ impl TilemapRenderResources {
         let view_bgl = view_bgl.clone();
         let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
+        let normal_bgl = normal_bind_group_layout(gpu)?;
         let pipeline = create_tilemap_pipeline(
             gpu,
             &shader,
             &view_bgl,
             &info_tiles_bgl,
             &atlas_bgl,
+            None,
             TilemapPipelineDescriptor {
                 color_format,
                 sample_count: 1,
@@ -84,19 +99,46 @@ impl TilemapRenderResources {
                 mask_interaction: SpriteMaskInteraction::None,
             },
         )?;
-        let sampler =
-            gpu.create_sampler(&acacia_rhi::SamplerDescriptor::default().with_label("acacia.render2d.sampler"))?;
+        let sampler_nearest = gpu.create_sampler(&SamplerDescriptor {
+            label: Some("acacia.tilemap.sampler_nearest".into()),
+            mag_filter: FilterMode::Nearest,
+            min_filter: FilterMode::Nearest,
+            mipmap_filter: FilterMode::Nearest,
+            ..Default::default()
+        })?;
+        let sampler_linear = gpu.create_sampler(&SamplerDescriptor {
+            label: Some("acacia.tilemap.sampler_linear".into()),
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
+            ..Default::default()
+        })?;
+        let (default_normal_texture, default_normal_bind_group) =
+            create_default_normal_resources(gpu, &normal_bgl, &sampler_nearest)?;
 
         Ok(Self {
             shader,
             view_bgl,
             info_tiles_bgl,
             atlas_bgl,
+            normal_bgl,
             pipeline,
-            sampler,
+            sampler_nearest,
+            sampler_linear,
+            default_normal_texture,
+            default_normal_bind_group,
             color_format,
             other_targets: Mutex::default(),
         })
+    }
+
+    /// Sampler matching `filter_mode` for atlas and companion normal-map
+    /// bindings.
+    pub fn sampler(&self, filter_mode: FilterMode) -> &acacia_gpu::api::Sampler {
+        match filter_mode {
+            FilterMode::Nearest => &self.sampler_nearest,
+            FilterMode::Linear => &self.sampler_linear,
+        }
     }
 
     /// The single-sampled, unlit target of display colours [`Self::pipeline`]
@@ -139,6 +181,7 @@ impl TilemapRenderResources {
                     &self.view_bgl,
                     &self.info_tiles_bgl,
                     &self.atlas_bgl,
+                    target.lit.then_some(&self.normal_bgl),
                     TilemapPipelineDescriptor {
                         color_format: target.color_format,
                         sample_count: target.sample_count,
@@ -255,6 +298,58 @@ fn tilemap_target_format(
         .get_resource::<FrameTarget>()
         .map(|ft| ft.format)
         .unwrap_or(settings.hdr_format)
+}
+
+fn create_default_normal_resources(
+    gpu: &GpuDevice,
+    normal_bgl: &acacia_gpu::api::BindGroupLayout,
+    sampler: &acacia_gpu::api::Sampler,
+) -> Result<(acacia_gpu::api::Texture, Arc<acacia_gpu::api::BindGroup>), GpuError> {
+    let extent = Extent3d {
+        width: 1,
+        height: 1,
+        depth_or_array_layers: 1,
+    };
+    let texture = gpu.create_texture(
+        &TextureDescriptor::new(
+            extent,
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.tilemap.default_normal"),
+    )?;
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &[128u8, 128, 255, 255],
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        extent,
+    )?;
+    let view = texture.create_view(&TextureViewDescriptor::default());
+    let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        label: Some("acacia.tilemap.default_normal_bg"),
+        layout: normal_bgl,
+        entries: &[
+            acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: acacia_gpu::api::BindingResource::TextureView(&view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 1,
+                resource: acacia_gpu::api::BindingResource::Sampler(sampler),
+            },
+        ],
+    })?);
+    Ok((texture, bind_group))
 }
 
 pub(crate) fn register_lazy_init_system(app: &mut App) {
