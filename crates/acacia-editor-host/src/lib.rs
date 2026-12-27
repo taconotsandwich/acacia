@@ -72,6 +72,7 @@ pub mod profiler_projection;
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|registry| {
         session_thread::tests::frames::files::register(registry);
+        session_thread::tests::presentation::register(registry);
         thumbnails::tests::register(registry);
         agentic::tests::baking::register(registry);
         render_coordinator::timeline::tests::register(registry);

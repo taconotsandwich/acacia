@@ -1,12 +1,20 @@
-use crate::presentation::{EditorDomOp, PresentationPayload};
+use crate::presentation::{EditorDomForward, EditorDomOp, PresentationPayload, SessionPresentation};
 
 fn present_surfaces(
     state: &super::SessionState,
+    presentation: &SessionPresentation,
+    forward: Option<PresentationPayload>,
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
     overlays: &OverlayCanvasMap,
     settings_page: Option<(u64, acacia_core::Entity)>,
-    mounts_changed: bool,
 ) {
+    let mounts_changed = forward
+        .as_deref()
+        .and_then(|payload| payload.downcast_ref::<EditorDomForward>())
+        .is_some_and(EditorDomForward::mounts_changed);
+    if let Some(forward) = forward {
+        presentation.receive(forward);
+    }
     let Some(services) = state.services() else {
         return;
     };
@@ -47,10 +55,7 @@ impl super::SessionHandle {
         let feed = self.feed.clone();
         self.run_state(move |state| {
             if let Some(presentation) = state.presentation() {
-                if let Some(forward) = forward {
-                    presentation.receive(forward);
-                }
-                present_surfaces(state, &canvases, &overlays, settings_page, false);
+                present_surfaces(state, presentation, forward, &canvases, &overlays, settings_page);
                 let mut batches = feed.take_presentation();
                 batches.extend(presentation.take());
                 let _ = taken.send(batches);
@@ -72,8 +77,7 @@ impl super::SessionHandle {
     ) {
         let _ = self.queue_state(move |state| {
             if let Some(presentation) = state.presentation() {
-                presentation.receive(forward);
-                present_surfaces(state, &canvases, &overlays, settings_page, true);
+                present_surfaces(state, presentation, Some(forward), &canvases, &overlays, settings_page);
             }
             acacia_editor_protocol::EditorHostResponse::success(None)
         });

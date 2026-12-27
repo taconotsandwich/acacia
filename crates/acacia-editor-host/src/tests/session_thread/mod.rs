@@ -50,6 +50,7 @@ mod declarations;
 pub(crate) mod frames;
 mod key_labels;
 mod package_recovery;
+pub(crate) mod presentation;
 mod publication;
 mod services;
 mod slow_command;

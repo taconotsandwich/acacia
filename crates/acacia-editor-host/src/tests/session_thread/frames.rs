@@ -63,7 +63,7 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
     wakes
 }
 
-fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
+pub(super) fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
     let user_files = temp.path().join("user");
     live_session_of(move || isolated_session(user_files))
 }

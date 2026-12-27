@@ -7,6 +7,7 @@ use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, Edi
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
+use acacia_editor::session::ComponentEditorSection;
 use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
 use acacia_ui_api::{UICommandError, UITextRange};
 use acacia_ui_mount::dom::log_refused_write;
@@ -88,7 +89,7 @@ fn canvas_owner(world: &World, canvas: Entity) -> Option<String> {
     if let Some(windows) = world.get_resource::<EditorWindowCanvases>()
         && let Some((id, _)) = windows.0.iter().find(|(_, entry)| **entry == canvas)
     {
-        if id.starts_with("component-editor:") || id.starts_with("field-drawer:") {
+        if ComponentEditorSection::is_section_id(id) {
             return Some(format!("inspector GUI '{id}'"));
         }
         return Some(format!("editor window '{id}'"));
