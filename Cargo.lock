@@ -491,6 +491,7 @@ dependencies = [
  "cpal",
  "hound",
  "insta",
+ "jack-sys",
  "proptest",
  "serde_json",
  "tempfile",
