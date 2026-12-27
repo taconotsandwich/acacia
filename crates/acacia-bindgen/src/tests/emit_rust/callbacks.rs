@@ -1,4 +1,5 @@
 use super::*;
+use crate::type_size::{FieldSize, field_size};
 
 fn model() -> ApiModel {
     ApiModel::load_str(

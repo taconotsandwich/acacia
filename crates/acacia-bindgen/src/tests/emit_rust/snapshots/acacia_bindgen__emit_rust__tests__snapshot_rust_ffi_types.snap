@@ -21,6 +21,12 @@ pub struct FfiBVec3 {
     pub y: u8,
     pub z: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBVec3>() == 3);
+    assert!(core::mem::offset_of!(FfiBVec3, x) == 0);
+    assert!(core::mem::offset_of!(FfiBVec3, y) == 1);
+    assert!(core::mem::offset_of!(FfiBVec3, z) == 2);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,3 +41,15 @@ pub struct FfiRigidbody3D {
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRigidbody3D>() == 28);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, gravity_scale) == 0);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, linear_damping) == 4);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, angular_damping) == 8);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, mass_override) == 12);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, freeze_rotation) == 16);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, freeze_position) == 19);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, body_type) == 22);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, ccd_enabled) == 23);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, has_mass_override) == 24);
+};

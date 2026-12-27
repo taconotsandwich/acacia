@@ -22,6 +22,27 @@ pub struct FfiBehaviorYield {
     pub exit_action: u8,
     pub reserved0: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBehaviorYield>() == 64);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, graph_revision) == 0);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, execution) == 8);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, outcome_value) == 16);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, leaf_index) == 24);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, region_index) == 28);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, from_state) == 32);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, to_state) == 36);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, priority) == 40);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, outcome_kind) == 44);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, delta_time) == 48);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, kind) == 52);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, status) == 53);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, leaf_kind) == 54);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, just_entered) == 55);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, forced) == 56);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, cause) == 57);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, exit_action) == 58);
+    assert!(core::mem::offset_of!(FfiBehaviorYield, reserved0) == 59);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,3 +63,21 @@ pub struct FfiBehaviorState {
     pub reserved1: u8,
     pub reserved2: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBehaviorState>() == 40);
+    assert!(core::mem::offset_of!(FfiBehaviorState, graph_revision) == 0);
+    assert!(core::mem::offset_of!(FfiBehaviorState, current_state) == 8);
+    assert!(core::mem::offset_of!(FfiBehaviorState, previous_state) == 12);
+    assert!(core::mem::offset_of!(FfiBehaviorState, tick_interval) == 16);
+    assert!(core::mem::offset_of!(FfiBehaviorState, tick_phase) == 20);
+    assert!(core::mem::offset_of!(FfiBehaviorState, rejected_ticks) == 24);
+    assert!(core::mem::offset_of!(FfiBehaviorState, dropped_feedback) == 28);
+    assert!(core::mem::offset_of!(FfiBehaviorState, status) == 32);
+    assert!(core::mem::offset_of!(FfiBehaviorState, paused) == 33);
+    assert!(core::mem::offset_of!(FfiBehaviorState, phase) == 34);
+    assert!(core::mem::offset_of!(FfiBehaviorState, clock) == 35);
+    assert!(core::mem::offset_of!(FfiBehaviorState, pause_policy) == 36);
+    assert!(core::mem::offset_of!(FfiBehaviorState, reserved0) == 37);
+    assert!(core::mem::offset_of!(FfiBehaviorState, reserved1) == 38);
+    assert!(core::mem::offset_of!(FfiBehaviorState, reserved2) == 39);
+};

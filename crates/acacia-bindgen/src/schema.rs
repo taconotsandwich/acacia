@@ -73,8 +73,6 @@ pub struct TypeDef {
     #[serde(default)]
     pub rust_module: String,
     #[serde(default)]
-    pub layout_hash: bool,
-    #[serde(default)]
     pub public: bool,
     #[serde(default)]
     pub doc: String,

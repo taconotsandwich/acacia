@@ -17,8 +17,9 @@ fn test_model() -> ApiModel {
             kind = "primitive"
 
             [[types]]
-            name = "Vec3"
+            name = "SampleVec3"
             kind = "struct"
+            generate_ffi = true
             fields = [
                 { name = "x", type = "f32" },
                 { name = "y", type = "f32" },
@@ -26,8 +27,9 @@ fn test_model() -> ApiModel {
             ]
 
             [[types]]
-            name = "Entity"
+            name = "SampleId"
             kind = "struct"
+            generate_ffi = true
             fields = [
                 { name = "bits", type = "u64" },
             ]
@@ -37,35 +39,28 @@ fn test_model() -> ApiModel {
 }
 
 #[test]
-fn snapshot_rust_assertions() {
-    let model = test_model();
-    let output = emit_rust_assertions(&model);
-    insta::assert_snapshot!(output);
-}
-
-#[test]
 fn contains_ffi_prefix() {
     let model = test_model();
-    let output = emit_rust_assertions(&model);
-    assert!(output.contains("FfiVec3"));
-    assert!(output.contains("FfiEntity"));
+    let output = emit_rust_ffi_types(&model);
+    assert!(output.contains("FfiSampleVec3"));
+    assert!(output.contains("FfiSampleId"));
 }
 
 #[test]
 fn skips_primitives() {
     let model = test_model();
-    let output = emit_rust_assertions(&model);
+    let output = emit_rust_ffi_types(&model);
     assert!(!output.contains("Ffif32"));
 }
 
 #[test]
 fn contains_offset_of() {
     let model = test_model();
-    let output = emit_rust_assertions(&model);
-    assert!(output.contains("offset_of!(FfiVec3, x) == 0"));
-    assert!(output.contains("offset_of!(FfiVec3, y) == 4"));
-    assert!(output.contains("offset_of!(FfiVec3, z) == 8"));
-    assert!(output.contains("offset_of!(FfiEntity, bits) == 0"));
+    let output = emit_rust_ffi_types(&model);
+    assert!(output.contains("core::mem::offset_of!(FfiSampleVec3, x) == 0"));
+    assert!(output.contains("core::mem::offset_of!(FfiSampleVec3, y) == 4"));
+    assert!(output.contains("core::mem::offset_of!(FfiSampleVec3, z) == 8"));
+    assert!(output.contains("core::mem::offset_of!(FfiSampleId, bits) == 0"));
 }
 
 #[test]
@@ -83,6 +78,7 @@ fn skips_offsets_after_usize() {
             [[types]]
             name = "WithUsize"
             kind = "struct"
+            generate_ffi = true
             fields = [
                 { name = "a", type = "f32" },
                 { name = "ptr", type = "usize" },
@@ -91,9 +87,9 @@ fn skips_offsets_after_usize() {
         "#,
     )
     .unwrap();
-    let output = emit_rust_assertions(&model);
+    let output = emit_rust_ffi_types(&model);
     assert!(!output.contains("size_of::<FfiWithUsize>"));
-    assert!(output.contains("offset_of!(FfiWithUsize, a) == 0"));
+    assert!(output.contains("core::mem::offset_of!(FfiWithUsize, a) == 0"));
     assert!(!output.contains("offset_of!(FfiWithUsize, b)"));
 }
 
@@ -507,12 +503,83 @@ fn compute_exports_infer_compute_package() {
 #[test]
 fn actual_physics_layout_assertions_use_aligned_ffi_layout() {
     let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
-    let output = emit_rust_assertions(&model);
+    let modules = emit_rust_ffi_modules(&model);
+    let output = modules.get("ffi_types_physics3d.rs").unwrap();
 
-    assert!(output.contains("size_of::<FfiPhysicsQueryFfi>() == 16"));
-    assert!(output.contains("offset_of!(FfiPhysicsQueryFfi, ignore_entity) == 8"));
-    assert!(output.contains("size_of::<FfiRaycastHitFfi>() == 40"));
-    assert!(output.contains("offset_of!(FfiRaycastHitFfi, entity) == 32"));
+    assert!(output.contains("core::mem::size_of::<FfiPhysicsQueryFfi>() == 16"));
+    assert!(output.contains("core::mem::offset_of!(FfiPhysicsQueryFfi, ignore_entity) == 8"));
+    assert!(output.contains("core::mem::size_of::<FfiRaycastHitFfi>() == 40"));
+    assert!(output.contains("core::mem::offset_of!(FfiRaycastHitFfi, entity) == 32"));
+}
+
+#[test]
+fn generated_ffi_structs_emit_inline_compile_time_layout_assertions() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "AlignedPair"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "tag", type = "u8" },
+                { name = "id", type = "u64" },
+                { name = "tail", type = "u32" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let emitted = emit_rust_ffi_types(&model);
+    assert!(
+        emitted.contains("assert!(core::mem::size_of::<FfiAlignedPair>() == 24);"),
+        "generated ffi_types output must carry inline size_of layout assertions, got:\n{emitted}"
+    );
+    assert!(
+        emitted.contains("assert!(core::mem::offset_of!(FfiAlignedPair, id) == 8);"),
+        "generated ffi_types output must carry inline offset_of! layout assertions, got:\n{emitted}"
+    );
+    assert!(
+        emitted.contains("assert!(core::mem::offset_of!(FfiAlignedPair, tail) == 16);"),
+        "generated ffi_types output must carry inline offset_of! layout assertions, got:\n{emitted}"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let valid = dir.path().join("valid.rs");
+    std::fs::write(&valid, format!("#![no_std]\n{emitted}")).unwrap();
+    let ok = std::process::Command::new("rustc")
+        .args(["--edition=2024", "--crate-type=lib", "-Dwarnings"])
+        .arg(&valid)
+        .arg("-o")
+        .arg(dir.path().join("libvalid.rlib"))
+        .output()
+        .unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+
+    let drifted = dir.path().join("drifted.rs");
+    let broken = emitted.replace("pub tag: u8,", "pub tag: [u64; 2],");
+    std::fs::write(&drifted, format!("#![no_std]\n{broken}")).unwrap();
+    let bad = std::process::Command::new("rustc")
+        .args(["--edition=2024", "--crate-type=lib"])
+        .arg(&drifted)
+        .arg("-o")
+        .arg(dir.path().join("libdrifted.rlib"))
+        .output()
+        .unwrap();
+    assert!(
+        !bad.status.success(),
+        "drifted struct layout must fail compilation at the inline assertion"
+    );
 }
 
 #[test]
@@ -602,14 +669,10 @@ fn color_uses_acacia_core_color_in_assertions_and_types() {
     )
     .unwrap();
 
-    let assertions = emit_rust_assertions(&model);
-    assert!(assertions.contains("size_of::<acacia_core::Color>() == 16"));
-    assert!(assertions.contains("offset_of!(acacia_core::Color, r) == 0"));
-    assert!(assertions.contains("offset_of!(acacia_core::Color, a) == 12"));
-    assert!(!assertions.contains("FfiColor"));
-
     let types = emit_rust_ffi_types(&model);
     assert!(types.contains("pub color: acacia_core::Color,"));
+    assert!(types.contains("core::mem::size_of::<FfiTextData>() == 16"));
+    assert!(types.contains("core::mem::offset_of!(FfiTextData, color) == 0"));
     assert!(!types.contains("struct FfiColor"));
 }
 

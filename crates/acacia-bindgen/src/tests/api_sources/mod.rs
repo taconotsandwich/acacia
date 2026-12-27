@@ -40,13 +40,15 @@ fn stems(descriptors: &[ApiDescriptor]) -> Vec<String> {
 /// Every generated artifact, concatenated: what `just check bindgen` compares.
 fn emitted(model: &ApiModel) -> String {
     let mut parts = vec![
-        crate::emit_rust::emit_rust_assertions(model),
         crate::emit_rust::emit_rust_ffi_types(model),
         crate::emit_rust::emit_rust_ffi_retain(model),
         crate::emit_rust::emit_rust_managed_component_enablement(model),
-        crate::emit_layout_hashes::emit_layout_hashes(model),
         crate::emit_c_header::emit_c_header(model),
     ];
+    for (path, content) in crate::emit_rust::emit_rust_ffi_modules(model) {
+        parts.push(path);
+        parts.push(content);
+    }
     for files in [
         crate::emit_csharp::emit_csharp_ffi_types(model),
         crate::emit_csharp::emit_csharp_native_methods(model),

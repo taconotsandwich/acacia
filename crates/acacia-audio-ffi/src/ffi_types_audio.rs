@@ -2,3 +2,5 @@
 
 include!("ffi_types_audio/part_0.rs");
 include!("ffi_types_audio/part_1.rs");
+include!("ffi_types_audio/part_2.rs");
+include!("ffi_types_audio/part_3.rs");

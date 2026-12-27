@@ -112,6 +112,49 @@ impl acacia_ffi_abi::ExportReturn for FfiBool {
     }
 }
 
+const _: () = {
+    assert!(core::mem::size_of::<acacia_core::Color>() == 16);
+    assert!(core::mem::offset_of!(acacia_core::Color, r) == 0);
+    assert!(core::mem::offset_of!(acacia_core::Color, g) == 4);
+    assert!(core::mem::offset_of!(acacia_core::Color, b) == 8);
+    assert!(core::mem::offset_of!(acacia_core::Color, a) == 12);
+    assert!(core::mem::size_of::<FfiColor>() == 16);
+    assert!(core::mem::offset_of!(FfiColor, r) == 0);
+    assert!(core::mem::offset_of!(FfiColor, g) == 4);
+    assert!(core::mem::offset_of!(FfiColor, b) == 8);
+    assert!(core::mem::offset_of!(FfiColor, a) == 12);
+    assert!(core::mem::size_of::<FfiEntity>() == 8);
+    assert!(core::mem::offset_of!(FfiEntity, 0) == 0);
+    assert!(core::mem::size_of::<FfiVec2>() == 8);
+    assert!(core::mem::offset_of!(FfiVec2, x) == 0);
+    assert!(core::mem::offset_of!(FfiVec2, y) == 4);
+    assert!(core::mem::size_of::<FfiVec3>() == 12);
+    assert!(core::mem::offset_of!(FfiVec3, x) == 0);
+    assert!(core::mem::offset_of!(FfiVec3, y) == 4);
+    assert!(core::mem::offset_of!(FfiVec3, z) == 8);
+    assert!(core::mem::size_of::<FfiQuat>() == 16);
+    assert!(core::mem::offset_of!(FfiQuat, x) == 0);
+    assert!(core::mem::offset_of!(FfiQuat, y) == 4);
+    assert!(core::mem::offset_of!(FfiQuat, z) == 8);
+    assert!(core::mem::offset_of!(FfiQuat, w) == 12);
+    assert!(core::mem::size_of::<FfiTransform3D>() == 40);
+    assert!(core::mem::offset_of!(FfiTransform3D, position) == 0);
+    assert!(core::mem::offset_of!(FfiTransform3D, rotation) == 12);
+    assert!(core::mem::offset_of!(FfiTransform3D, scale) == 28);
+    assert!(core::mem::size_of::<FfiTransform2D>() == 20);
+    assert!(core::mem::offset_of!(FfiTransform2D, position) == 0);
+    assert!(core::mem::offset_of!(FfiTransform2D, rotation) == 8);
+    assert!(core::mem::offset_of!(FfiTransform2D, scale) == 12);
+    assert!(core::mem::size_of::<FfiComponentTypeId>() == core::mem::size_of::<usize>());
+    assert!(core::mem::offset_of!(FfiComponentTypeId, 0) == 0);
+    assert!(core::mem::size_of::<FfiScriptTypeId>() == 8);
+    assert!(core::mem::offset_of!(FfiScriptTypeId, 0) == 0);
+    assert!(core::mem::size_of::<FfiGCHandle>() == 8);
+    assert!(core::mem::offset_of!(FfiGCHandle, 0) == 0);
+    assert!(core::mem::size_of::<FfiBool>() == 1);
+    assert!(core::mem::offset_of!(FfiBool, 0) == 0);
+};
+
 #[cfg(test)]
 #[path = "tests/types/mod.rs"]
 mod tests;

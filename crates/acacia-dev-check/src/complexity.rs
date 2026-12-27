@@ -30,7 +30,7 @@ const COMPLEXITY_CEILING: usize = 86;
 
 // These trees are written by acacia-bindgen and verified by
 // `just check bindgen`; legitimate regeneration must never trip this ratchet.
-const GENERATED_ROOTS: [&str; 2] = ["bindings/output", "crates/acacia-scripting-core/src/generated"];
+const GENERATED_ROOTS: [&str; 1] = ["bindings/output"];
 
 // Functions that predate the complexity gate and still exceed its ceiling.
 // Each entry freezes the function at its exact current complexity: growth and

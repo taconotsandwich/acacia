@@ -39,8 +39,6 @@ pub mod domain_ffi;
 pub mod error_buffer;
 #[cfg(feature = "managed")]
 pub mod ffi;
-#[cfg(feature = "managed")]
-pub mod generated;
 pub mod handle_ids;
 #[cfg(feature = "std")]
 pub mod hook_registry;

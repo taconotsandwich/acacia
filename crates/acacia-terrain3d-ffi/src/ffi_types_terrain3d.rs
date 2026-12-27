@@ -8,6 +8,13 @@ pub struct FfiTerrainPhysics {
     pub collision_membership: u32,
     pub collision_mask: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTerrainPhysics>() == 16);
+    assert!(core::mem::offset_of!(FfiTerrainPhysics, friction) == 0);
+    assert!(core::mem::offset_of!(FfiTerrainPhysics, restitution) == 4);
+    assert!(core::mem::offset_of!(FfiTerrainPhysics, collision_membership) == 8);
+    assert!(core::mem::offset_of!(FfiTerrainPhysics, collision_mask) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,3 +28,14 @@ pub struct FfiTerrainSettings {
     pub max_concurrent_loads: u32,
     pub mip_streaming: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTerrainSettings>() == 32);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, clipmap_levels) == 0);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, clipmap_base_resolution) == 4);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, collision_resolution) == 8);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, load_distance) == 12);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, hysteresis_margin) == 16);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, memory_budget_mb) == 20);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, max_concurrent_loads) == 24);
+    assert!(core::mem::offset_of!(FfiTerrainSettings, mip_streaming) == 28);
+};

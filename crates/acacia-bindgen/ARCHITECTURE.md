@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 | `schema` | The descriptor format: `ApiFile`, `TypeDef`, `FunctionDesc`, `ParamDesc`, `FfiCallMode`, `FfiTargets`, `ManagedComponentDesc`, `MaterialSlot`, `MaterialProperties` |
 | `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement, material property names and texture slots, and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
 | `validate`, `type_size` | Alignment-gap warnings; C sizes and alignments |
-| `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; the PBR parameter structs for Rust; the built-in material field table and the property keys with their hashes and layout rows |
+| `emit_rust`, `emit_material` | Rust FFI types with inline compile-time `size_of` and `offset_of!` layout assertions, managed component enablement and the retain list; the PBR parameter structs for Rust; the built-in material field table and the property keys with their hashes and layout rows |
 | `emit_csharp` | C# FFI types (one `FfiTypes.g.cs` per declared namespace) and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
 | `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
@@ -58,13 +58,12 @@ loader merges them, failing on a duplicate stem or symbol (naming both
 sources), an unknown type, inconsistent enablement or a bad Rust owner.
 `validate` prints alignment warnings. The binary then emits:
 
-- Rust into `bindings/output`: `ffi_types.rs`, `layout_assertions.rs`,
-  `layout_hashes.rs`, `managed_component_enablement.rs`, `ffi_retain.rs`,
-  `pbr_parameters.rs`, `builtin_material_fields.rs`,
-  `material_property_keys.rs` and one file per Rust owner, such as `ffi_acacia_audio_plugin_api.rs`; plus
-  `acacia.h`. A package module's types go to its FFI crate, such as
-  `crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs`, split into
-  numbered part files above 640 lines.
+- Rust into `bindings/output`: `ffi_types.rs`, `ffi_retain.rs`,
+  `managed_component_enablement.rs`, `pbr_parameters.rs`,
+  `builtin_material_fields.rs`, `material_property_keys.rs` and one file per
+  Rust owner (`ffi_acacia_audio_plugin_api.rs`), plus `acacia.h`. Package
+  module types go to `crates/acacia-<pkg>-ffi/src/ffi_types_<pkg>.rs`, split
+  into part files above 640 lines; generated structs assert layout inline.
 - C# into `dotnet/Acacia/Engine`, with timeline output in
   `dotnet/Acacia/Engine/Timeline/Generated`, and `ComponentDescriptorKeys.g.cs`
   into `dotnet/Acacia/Shared`. Writing first deletes each `.cs` file that

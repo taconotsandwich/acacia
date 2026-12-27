@@ -52,6 +52,27 @@ pub struct FfiFfiUICanvas {
     pub face_camera: u8,
     pub integer_scale: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFfiUICanvas>() == 88);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, document_id) == 0);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, render_mode) == 16);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, scale_mode) == 17);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, target_window) == 24);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, sort_layer) == 32);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, sort_order) == 34);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, target_camera) == 40);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, world_placement) == 48);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, reference_resolution_x) == 56);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, reference_resolution_y) == 60);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, screen_match_mode) == 64);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, match_width_or_height) == 68);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, pixels_per_unit) == 72);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, world_size_x) == 76);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, world_size_y) == 80);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, depth_test) == 84);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, face_camera) == 85);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, integer_scale) == 86);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,6 +80,11 @@ pub struct FfiFfiUICanvasMount {
     pub host: u64,
     pub element: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFfiUICanvasMount>() == 16);
+    assert!(core::mem::offset_of!(FfiFfiUICanvasMount, host) == 0);
+    assert!(core::mem::offset_of!(FfiFfiUICanvasMount, element) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,6 +94,13 @@ pub struct FfiFfiDomRect {
     pub width: f32,
     pub height: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFfiDomRect>() == 16);
+    assert!(core::mem::offset_of!(FfiFfiDomRect, x) == 0);
+    assert!(core::mem::offset_of!(FfiFfiDomRect, y) == 4);
+    assert!(core::mem::offset_of!(FfiFfiDomRect, width) == 8);
+    assert!(core::mem::offset_of!(FfiFfiDomRect, height) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -107,6 +140,43 @@ pub struct FfiFfiUIEvent {
     pub collection_key_kind: u8,
     pub reserved: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFfiUIEvent>() == 168);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, target) == 0);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, current_target) == 8);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, canvas) == 16);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, frame) == 24);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, sequence) == 32);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, window) == 40);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, collection_view) == 48);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, collection_key_int) == 56);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, pointer_id) == 64);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, related_or_source) == 72);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, drop_target) == 80);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, modifiers) == 88);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, subject) == 92);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, event_type_offset) == 96);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, event_type_len) == 100);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, authored_id_offset) == 104);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, authored_id_len) == 108);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, collection_key_text_offset) == 112);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, collection_key_text_len) == 116);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, detail_offset) == 120);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, detail_len) == 124);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, f0) == 128);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, f1) == 132);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, f2) == 136);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, f3) == 140);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, f4) == 144);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, u0) == 148);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, u1) == 152);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, u2) == 156);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, flags) == 160);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, dispatch_phase) == 161);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, detail_kind) == 162);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, collection_key_kind) == 163);
+    assert!(core::mem::offset_of!(FfiFfiUIEvent, reserved) == 164);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -114,3 +184,8 @@ pub struct FfiUIImage {
     pub sprite: [u8; 16],
     pub texture: FfiTextureRef,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiUIImage>() == 48);
+    assert!(core::mem::offset_of!(FfiUIImage, sprite) == 0);
+    assert!(core::mem::offset_of!(FfiUIImage, texture) == 16);
+};
