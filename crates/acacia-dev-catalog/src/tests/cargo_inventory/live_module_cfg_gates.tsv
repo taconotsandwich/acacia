@@ -171,10 +171,10 @@ acacia-terrain	integration	node_descriptor	all(+authoring,+terrain3d)
 acacia-terrain	integration	shader_parse	all(+render-3d,+shader-authoring)
 acacia-terrain	integration	streaming_asset_io	all(+authoring,+terrain3d)
 acacia-terrain	integration	streaming_collider_integration	all(+physics-3d,+terrain3d)
-acacia-terrain	integration	terrain2d	all(+authoring,+terrain2d)
-acacia-terrain	integration	terrain2d_assets	all(+terrain2d,-render-2d)
-acacia-terrain	integration	terrain2d_shaders	all(+shader-authoring,+terrain2d)
 acacia-terrain	integration	terrain_despawn_cleanup	all(+physics-3d,+render-3d)
+acacia-terrain2d	integration	terrain2d	+authoring
+acacia-terrain2d	integration	terrain2d_assets	-render-2d
+acacia-terrain2d	integration	terrain2d_shaders	+shader-authoring
 acacia-test-runner	integration	audio_project	all(+acacia-rendering,+build)
 acacia-test-runner	integration	managed_editor_project	all(+acacia-rendering,+build)
 acacia-test-runner	integration	managed_player_project	+build

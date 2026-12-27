@@ -96,6 +96,7 @@ pub const DEFAULT_SEED_CRATES: &[&str] = &[
     "acacia-physics3d",
     "acacia-storage",
     "acacia-terrain",
+    "acacia-terrain2d",
     "acacia-tilemap-core",
     "acacia-tilemap",
     "acacia-tilemap3d",

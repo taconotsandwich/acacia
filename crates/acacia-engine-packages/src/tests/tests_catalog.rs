@@ -23,24 +23,17 @@ fn terrain2d_package_requires_rendering2d_and_weakly_enables_physics2d() {
         assert!(resolved.contains(required), "Terrain2D requires {required}");
     }
     for excluded in ["acacia-physics2d", "acacia-rendering3d", "acacia-terrain3d"] {
-        assert!(
-            !resolved.contains(excluded),
-            "Terrain2D must not require {excluded}"
-        );
+        assert!(!resolved.contains(excluded), "Terrain2D must not require {excluded}");
     }
     assert_eq!(
         runtime_cargo_features_for_package("acacia-terrain2d"),
         ["acacia-terrain2d"]
     );
-    let client = generated_cargo_feature_entries_for_package(
-        CargoFeatureContext::Runtime,
-        "acacia-terrain2d",
-    );
+    let client = generated_cargo_feature_entries_for_package(CargoFeatureContext::Runtime, "acacia-terrain2d");
     for required in [
         "acacia-rendering2d",
-        "dep:acacia-terrain-runtime",
-        "acacia-terrain-runtime/terrain2d",
-        "acacia-terrain-runtime/render-2d",
+        "dep:acacia-terrain2d",
+        "acacia-terrain2d?/render-2d",
     ] {
         assert!(
             client.iter().any(|entry| entry == required),
@@ -75,15 +68,9 @@ fn terrain2d_package_requires_rendering2d_and_weakly_enables_physics2d() {
     assert!(!physics.contains("acacia-terrain2d"));
     assert!(!physics.contains("acacia-terrain3d"));
     for (context, alias) in [
-        (
-            CargoFeatureContext::Runtime,
-            "acacia-terrain-runtime",
-        ),
-        (CargoFeatureContext::EditorManifest, "acacia-terrain"),
-        (
-            CargoFeatureContext::Facade,
-            "acacia-terrain-runtime",
-        ),
+        (CargoFeatureContext::Runtime, "acacia-terrain2d"),
+        (CargoFeatureContext::EditorManifest, "acacia-terrain2d"),
+        (CargoFeatureContext::Facade, "acacia-terrain2d"),
     ] {
         let expected = format!("{alias}?/physics-2d");
         let catalog_entries = cargo_feature_entries_for_package(context, "acacia-physics2d");
@@ -116,9 +103,7 @@ fn behavior_and_collections_are_explicit_feature_packages() {
     assert!(resolved.contains("acacia-behavior"));
     assert!(resolved.contains("acacia-collections"));
     assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"acacia-behavior"));
-    assert!(
-        runtime_cargo_features_for_package("acacia-collections").contains(&"acacia-collections")
-    );
+    assert!(runtime_cargo_features_for_package("acacia-collections").contains(&"acacia-collections"));
 }
 
 #[test]
@@ -138,8 +123,7 @@ fn platform_build_package_registers_no_target_by_itself() {
 
 #[test]
 fn platform_targets_are_package_filtered() {
-    let resolved =
-        resolve_engine_packages(["acacia-platform-macos", "acacia-platform-bare"]).unwrap();
+    let resolved = resolve_engine_packages(["acacia-platform-macos", "acacia-platform-bare"]).unwrap();
     let targets = enabled_platform_build_targets(&resolved);
     assert_eq!(targets.len(), 2);
     assert_eq!(targets[0].token, "macos");
@@ -174,14 +158,23 @@ fn a_managed_build_defines_its_packages_and_the_server_role() {
     let filtered =
         "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER";
     assert_eq!(managed_build_defines(Some(&packages), false), filtered);
-    assert_eq!(managed_build_defines(Some(&packages), true), format!("{filtered};ACACIA_SERVER"));
+    assert_eq!(
+        managed_build_defines(Some(&packages), true),
+        format!("{filtered};ACACIA_SERVER")
+    );
 
-    assert_eq!(managed_build_defines(Some(&[]), false), "ACACIA_ENGINE_PACKAGE_FILTERED");
+    assert_eq!(
+        managed_build_defines(Some(&[]), false),
+        "ACACIA_ENGINE_PACKAGE_FILTERED"
+    );
     assert_eq!(managed_build_defines(None, false), "");
     assert_eq!(managed_build_defines(None, true), "ACACIA_SERVER");
 
     let enabled = resolve_engine_packages(["acacia-ui"]).unwrap();
-    assert_eq!(managed_engine_package_defines(&enabled), managed_build_defines(Some(enabled.enabled()), false));
+    assert_eq!(
+        managed_engine_package_defines(&enabled),
+        managed_build_defines(Some(enabled.enabled()), false)
+    );
 }
 
 #[test]
@@ -221,16 +214,9 @@ fn editor_build_managed_defines_include_explicit_editor_host_package() {
 
 #[test]
 fn editor_profile_tomls_resolve_through_catalog() {
-    let root = editor_build_profile_root(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .as_path(),
-    );
+    let root = editor_build_profile_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").as_path());
     let profiles = list_editor_build_profiles(&root).unwrap();
-    let ids = profiles
-        .iter()
-        .map(|profile| profile.id.as_str())
-        .collect::<Vec<_>>();
+    let ids = profiles.iter().map(|profile| profile.id.as_str()).collect::<Vec<_>>();
 
     assert_eq!(ids, ["2d", "3d", "core", "editor-core", "full", "headless"]);
 
@@ -270,10 +256,12 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(editor_core.packages.contains("acacia-rendering"));
     assert!(!editor_core.packages.contains("acacia-rendering2d"));
     assert!(!editor_core.packages.contains("acacia-rendering3d"));
-    assert!(package_spec("acacia-ui")
-        .unwrap()
-        .crates
-        .contains(&"acacia-ui-compiler"));
+    assert!(
+        package_spec("acacia-ui")
+            .unwrap()
+            .crates
+            .contains(&"acacia-ui-compiler")
+    );
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
@@ -316,18 +304,11 @@ fn editor_profile_tomls_resolve_through_catalog() {
 
 #[test]
 fn editor_profile_artifacts_follow_resolved_packages() {
-    let root = editor_build_profile_root(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .as_path(),
-    );
+    let root = editor_build_profile_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").as_path());
 
     let core = resolve_editor_build_profile(&root, "core").unwrap();
     let core_artifacts = bundle_artifacts_for_packages(&core.packages);
-    assert_eq!(
-        core_artifacts,
-        vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]
-    );
+    assert_eq!(core_artifacts, vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]);
 
     // The named `headless` profile enables the full non-editor package set
     // yet still yields only the CLI + managed-engine artifacts: no editor
@@ -358,22 +339,14 @@ fn editor_profile_artifacts_follow_resolved_packages() {
 
 #[test]
 fn editor_profiles_list_only_requested_optional_roots() {
-    let root = editor_build_profile_root(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .as_path(),
-    );
+    let root = editor_build_profile_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").as_path());
     for profile in list_editor_build_profiles(&root).unwrap() {
         for package in &profile.packages {
             if package == "*" {
                 continue;
             }
-            let spec = package_spec(package).unwrap_or_else(|| {
-                panic!(
-                    "editor profile {} lists unknown package {package}",
-                    profile.id
-                )
-            });
+            let spec = package_spec(package)
+                .unwrap_or_else(|| panic!("editor profile {} lists unknown package {package}", profile.id));
             assert_eq!(
                 spec.kind,
                 EnginePackageKind::Optional,
@@ -386,11 +359,7 @@ fn editor_profiles_list_only_requested_optional_roots() {
 
 #[test]
 fn full_editor_profile_expands_all_optional_catalog_packages() {
-    let root = editor_build_profile_root(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .as_path(),
-    );
+    let root = editor_build_profile_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").as_path());
     let full = resolve_editor_build_profile(&root, "full").unwrap();
 
     for spec in catalog() {
@@ -403,19 +372,17 @@ fn full_editor_profile_expands_all_optional_catalog_packages() {
         }
     }
     assert!(full.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(full
-        .packages
-        .requested()
-        .iter()
-        .any(|package| package == EDITOR_CORE_PACKAGE));
+    assert!(
+        full.packages
+            .requested()
+            .iter()
+            .any(|package| package == EDITOR_CORE_PACKAGE)
+    );
     assert_eq!(
         full.packages.requested().len(),
         catalog()
             .iter()
-            .filter(|spec| {
-                spec.kind == EnginePackageKind::Optional
-                    && spec.domain != EnginePackageDomain::Editor
-            })
+            .filter(|spec| { spec.kind == EnginePackageKind::Optional && spec.domain != EnginePackageDomain::Editor })
             .count()
             + 1
     );

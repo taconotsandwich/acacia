@@ -37,6 +37,43 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
     );
 }
 
+#[test]
+fn dedicated_server_terrain2d_scripts_reach_terrain2d_without_render_crates() {
+    let packages = ["acacia-script-cs", "acacia-terrain2d"];
+    let render_crates = client_only_crates(&packages);
+    let client = isolated_runtime_graph("terrain2d-client", &build_runtime_features(&packages, false));
+    let server = isolated_runtime_graph("terrain2d-server", &build_runtime_features(&packages, true));
+
+    let client_render = linked_crates(&client, &render_crates);
+    assert!(
+        !client_render.is_empty(),
+        "the client graph links none of {render_crates:?}, so this test cannot see render crates"
+    );
+    assert!(client.contains_key("acacia-terrain2d-ffi"));
+    assert!(linked_features(&client, "acacia-terrain2d").contains("render-2d"));
+    assert!(!client.contains_key("acacia-terrain"));
+
+    assert!(
+        server.contains_key("acacia-terrain2d-ffi"),
+        "dedicated-server scripts must reach Terrain2D through acacia-terrain2d-ffi"
+    );
+    assert!(
+        server.contains_key("acacia-terrain2d"),
+        "a dedicated server runs the CPU-only 2D terrain runtime"
+    );
+    let terrain2d = linked_features(&server, "acacia-terrain2d");
+    assert!(
+        !terrain2d.contains("render-2d"),
+        "a dedicated server runs the CPU-only 2D terrain runtime; acacia-terrain2d links {terrain2d:?}"
+    );
+    assert!(!server.contains_key("acacia-terrain"));
+    assert_eq!(
+        linked_crates(&server, &render_crates),
+        BTreeSet::new(),
+        "a dedicated server with 2D terrain scripts must link no render crate"
+    );
+}
+
 /// The acacia-runtime features acacia-build enables for `packages`: every
 /// enabled package's client runtime features, or its server runtime features
 /// and `server` for a dedicated server.
@@ -83,10 +120,7 @@ fn client_only_crates(packages: &[&str]) -> BTreeSet<&'static str> {
 /// Every package Cargo links into a crate that depends on acacia-runtime with
 /// `features`, on any target, with the features it enables on each. The probe
 /// resolves from a copy of the workspace lock file.
-fn isolated_runtime_graph(
-    probe: &str,
-    features: &[String],
-) -> BTreeMap<String, BTreeSet<String>> {
+fn isolated_runtime_graph(probe: &str, features: &[String]) -> BTreeMap<String, BTreeSet<String>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -108,12 +142,11 @@ fn isolated_runtime_graph(
     // Development and build dependencies are not linked into the executable.
     // Other targets' crates may be absent from this host's cache, so Cargo may
     // download them.
-    let output =
-        std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-            .args(["tree", "--edges", "normal", "--prefix", "none"])
-            .args(["--format", "{p}\t{f}", "--target", "all", "--manifest-path"])
-            .arg(dir.join("Cargo.toml"))
-            .output();
+    let output = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["tree", "--edges", "normal", "--prefix", "none"])
+        .args(["--format", "{p}\t{f}", "--target", "all", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .output();
     std::fs::remove_dir_all(&dir).unwrap();
     let output = output.unwrap();
     assert!(
@@ -139,17 +172,11 @@ fn isolated_runtime_graph(
     graph
 }
 
-fn linked_features(
-    graph: &BTreeMap<String, BTreeSet<String>>,
-    package: &str,
-) -> BTreeSet<String> {
+fn linked_features(graph: &BTreeMap<String, BTreeSet<String>>, package: &str) -> BTreeSet<String> {
     graph.get(package).cloned().unwrap_or_default()
 }
 
-fn linked_crates<'a>(
-    graph: &BTreeMap<String, BTreeSet<String>>,
-    crates: &BTreeSet<&'a str>,
-) -> BTreeSet<&'a str> {
+fn linked_crates<'a>(graph: &BTreeMap<String, BTreeSet<String>>, crates: &BTreeSet<&'a str>) -> BTreeSet<&'a str> {
     crates
         .iter()
         .copied()

@@ -368,6 +368,16 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-terrain build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-terrain2d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-terrain2d build script is a Cargo implementation target with no ",
+            "independent target selector; it is excluded from target-level test coverage.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-terrain2d-editor",
         target: "build-script-build",
         target_kind: "custom-build",
