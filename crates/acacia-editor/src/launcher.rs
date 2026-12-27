@@ -43,6 +43,12 @@ pub trait SessionLauncher: std::fmt::Debug + Send + Sync {
 
     /// Why a forgetting failed, once for each that did.
     fn take_forget_error(&self) -> Option<EditorHostError>;
+
+    /// Wake `waker` once a read or a forgetting that finished on another
+    /// thread has something for the session to take.
+    fn set_waker(&self, waker: std::task::Waker) {
+        let _ = waker;
+    }
 }
 
 /// The launcher a session was given, if any.
@@ -61,6 +67,20 @@ impl LauncherHandle {
 
 /// The session's calls on its launcher.
 impl EditorSession {
+    /// The file that changes whenever the recent projects do, when the
+    /// session has a launcher.
+    pub fn recents_file(&self) -> Option<PathBuf> {
+        self.launcher().get().map(SessionLauncher::recents_file)
+    }
+
+    /// Have the launcher wake `waker` when a read or a forgetting finishes
+    /// on another thread.
+    pub fn wake_on_launcher(&self, waker: std::task::Waker) {
+        if let Some(launcher) = self.launcher().get() {
+            launcher.set_waker(waker);
+        }
+    }
+
     /// Start dropping the recent projects that would not open any more.
     /// Without a launcher there are none.
     pub fn prune_recent_projects(&mut self) {

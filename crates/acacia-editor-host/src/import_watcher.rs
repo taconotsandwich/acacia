@@ -43,7 +43,7 @@ mod reconciliation;
 mod settled;
 use pending::*;
 mod filesystem;
-mod script_refresh;
+pub(crate) mod script_refresh;
 pub(crate) use script_refresh::ScriptRefresh;
 mod terminal;
 use terminal::{
@@ -139,11 +139,11 @@ impl ImportWatcher {
             return ImportWatchUpdate {
                 changes,
                 refresh_hints: std::mem::take(&mut self.refresh_hints),
-                packages_changed: false,
+                ..ImportWatchUpdate::default()
             };
         }
         let packages_changed = self.refresh_package_importers(session);
-        self.drain_fs_events(session);
+        let (observed_paths, rescan) = self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
         let busy =
@@ -161,6 +161,8 @@ impl ImportWatcher {
             changes,
             refresh_hints: std::mem::take(&mut self.refresh_hints),
             packages_changed,
+            observed_paths,
+            rescan,
         }
     }
 
@@ -556,6 +558,8 @@ pub struct ImportWatchUpdate {
     pub refresh_hints: Vec<EditorRefreshHint>,
     /// The engine packages `acacia.toml` enables changed this tick.
     pub packages_changed: bool,
+    pub(crate) observed_paths: Vec<String>,
+    pub(crate) rescan: bool,
 }
 
 fn record_console(session: &mut EditorSession, hints: &mut Vec<EditorRefreshHint>, entry: ConsoleEntry) {

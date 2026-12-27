@@ -452,6 +452,12 @@ impl EditorSession {
         self.workspace.state.assets_revision()
     }
 
+    /// A number that differs after any change to the expanded world nodes,
+    /// without building or publishing a snapshot.
+    pub fn world_revision(&self) -> u64 {
+        self.workspace.state.expanded_revision()
+    }
+
     /// The editor state a package editor reads its asset and selection from,
     /// without building a snapshot. Edits go through [`Self::edit_context`].
     pub fn editor_state(&self) -> &EditorState {

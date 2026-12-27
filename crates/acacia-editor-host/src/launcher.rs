@@ -103,6 +103,7 @@ struct Work {
     /// the session the list it has.
     read: Option<Vec<RecentProjectEntry>>,
     failures: Vec<EditorHostError>,
+    waker: Option<std::task::Waker>,
 }
 
 /// The launcher's project list, read and changed by the Launcher routes of the
@@ -179,13 +180,28 @@ impl SessionLauncher for CliLauncher {
         std::thread::spawn(move || {
             loop {
                 let recents = launcher.read_recent_projects();
-                let mut work = launcher.work();
-                match recents {
-                    Ok(recents) => work.read = Some(recents),
-                    Err(error) => tracing::warn!(error = %error.message, "the recent projects could not be read"),
+                let (wake, again) = {
+                    let mut work = launcher.work();
+                    let mut wake = None;
+                    match recents {
+                        Ok(recents) => {
+                            work.read = Some(recents);
+                            wake = work.waker.clone();
+                        }
+                        Err(error) => {
+                            tracing::warn!(error = %error.message, "the recent projects could not be read");
+                        }
+                    }
+                    let again = std::mem::take(&mut work.read_again);
+                    if !again {
+                        work.reading = false;
+                    }
+                    (wake, again)
+                };
+                if let Some(waker) = wake {
+                    waker.wake();
                 }
-                if !std::mem::take(&mut work.read_again) {
-                    work.reading = false;
+                if !again {
                     return;
                 }
             }
@@ -201,7 +217,14 @@ impl SessionLauncher for CliLauncher {
         std::thread::spawn(move || {
             let arguments = json!({"missingOnly": missing_only});
             if let Err(error) = run_route(&launcher.acacia, api::LAUNCHER_PROJECTS_CLEAR_RECENT, &arguments) {
-                launcher.work().failures.push(error);
+                let wake = {
+                    let mut work = launcher.work();
+                    work.failures.push(error);
+                    work.waker.clone()
+                };
+                if let Some(waker) = wake {
+                    waker.wake();
+                }
             }
         });
     }
@@ -209,6 +232,17 @@ impl SessionLauncher for CliLauncher {
     fn take_forget_error(&self) -> Option<EditorHostError> {
         let mut work = self.work();
         (!work.failures.is_empty()).then(|| work.failures.remove(0))
+    }
+
+    fn set_waker(&self, waker: std::task::Waker) {
+        let ready = {
+            let mut work = self.work();
+            work.waker = Some(waker.clone());
+            work.read.is_some() || !work.failures.is_empty()
+        };
+        if ready {
+            waker.wake();
+        }
     }
 }
 

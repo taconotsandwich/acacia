@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
 use std::collections::{HashSet, VecDeque};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub const THUMBNAIL_RENDER_SIZE: u32 = 128;
 
@@ -11,10 +11,6 @@ pub const THUMBNAIL_RENDER_SIZE: u32 = 128;
 /// mesh/material uploads are present in the captured frame regardless of any
 /// one-frame upload latency.
 const THUMBNAIL_SETTLE_FRAMES: u8 = 3;
-
-/// Minimum wait between idle rescans of the asset set for newly renderable
-/// models, so an otherwise-idle editor does not snapshot the session every tick.
-const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 pub use crate::model_assets::ThumbnailKey;
 use crate::model_assets::{ImportedModelTarget, imported_model_targets};
@@ -45,7 +41,7 @@ struct ThumbnailQueue {
     /// key leaves the live set), which prevents a per-tick retry-loop.
     failed: HashSet<ThumbnailKey>,
     in_flight: Option<InFlight>,
-    last_rescan: Option<Instant>,
+    dirty: bool,
 }
 
 impl ThumbnailQueue {
@@ -55,7 +51,7 @@ impl ThumbnailQueue {
             queued: HashSet::new(),
             failed: HashSet::new(),
             in_flight: None,
-            last_rescan: None,
+            dirty: true,
         }
     }
 
@@ -103,7 +99,7 @@ impl ThumbnailQueue {
         self.queued.clear();
         self.failed.clear();
         self.in_flight = None;
-        self.last_rescan = None;
+        self.dirty = true;
     }
 
     #[cfg(test)]
@@ -181,23 +177,20 @@ impl ModelThumbnails {
             .map_or_else(Vec::new, |renderer| renderer.take_failed_loads())
     }
 
-    /// When the next poll has work: at once while a capture is under way or
-    /// a model waits for one, else at the next look for models that have no
-    /// thumbnail. `None` while nothing here can draw one.
+    pub(crate) fn mark_dirty(&mut self) {
+        self.queue.dirty = true;
+    }
+
+    /// When the next poll has work: at once while a capture is under way, a
+    /// model waits for one, or the asset set changed since the last rescan.
+    /// `None` while settled or while nothing here can draw one.
     pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
         let renderer = self.renderer.as_deref()?;
         self.world?;
         if !renderer.gpu_ready() {
             return None;
         }
-        if self.queue.in_flight.is_some() || !self.queue.pending.is_empty() {
-            return Some(now);
-        }
-        Some(
-            self.queue
-                .last_rescan
-                .map_or(now, |last| last + THUMBNAIL_RESCAN_INTERVAL),
-        )
+        (self.queue.in_flight.is_some() || !self.queue.pending.is_empty() || self.queue.dirty).then_some(now)
     }
 
     pub fn poll(&mut self, session: &EditorSession) -> ThumbnailUpdate {
@@ -246,17 +239,9 @@ impl ModelThumbnails {
             return update;
         }
 
-        // Idle: refill the queue from the current asset set at a throttled cadence.
-        if queue.pending.is_empty() {
-            let now = Instant::now();
-            let due = queue
-                .last_rescan
-                .map(|last| now.duration_since(last) >= THUMBNAIL_RESCAN_INTERVAL)
-                .unwrap_or(true);
-            if !due {
-                return update;
-            }
-            queue.last_rescan = Some(now);
+        // Idle: refill the queue when the asset set or renderer changed.
+        if queue.pending.is_empty() && queue.dirty {
+            queue.dirty = false;
             let targets = imported_model_targets(session.assets());
             let live = queue.enqueue_missing(&targets, |key| cached.contains(key));
             cached.retain(|key| live.contains(key));

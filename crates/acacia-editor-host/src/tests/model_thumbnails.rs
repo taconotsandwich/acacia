@@ -89,14 +89,14 @@ fn invalidating_imported_content_drops_all_queue_state_and_rescans_immediately()
     let targets = imported_model_targets(&assets);
     queue.enqueue_missing(&targets, |_| false);
     queue.failed.insert(("old".to_string(), "fp".to_string()));
-    queue.last_rescan = Some(Instant::now());
+    queue.dirty = false;
 
     queue.invalidate_all();
 
     assert!(queue.pending.is_empty());
     assert!(queue.queued.is_empty());
     assert!(queue.failed.is_empty());
-    assert!(queue.last_rescan.is_none());
+    assert!(queue.dirty);
 }
 
 #[test]

@@ -176,25 +176,38 @@ fn a_built_library_in_the_editor_is_watched() {
 }
 
 #[test]
-fn the_sources_are_next_due_one_scan_interval_after_they_were_last_read() {
+fn the_sources_are_due_only_while_dirty_or_debouncing_a_change() {
     crate::initialize_editor_registry();
-    let session = EditorSession::new();
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
+    std::fs::write(
+        root.join("acacia.toml"),
+        "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+    )
+    .unwrap();
+    let script = root.join("assets/scripts/csharp/Game.cs");
+    std::fs::write(&script, "class Game {}\n").unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Watch", root.to_str().unwrap(), "Loaded");
+    let session = EditorSession::from_state(state);
     let mut refresh = ScriptRefresh::new(&session);
     let start = Instant::now();
-    assert_eq!(refresh.due(start), start, "sources never read are due at once");
+    assert_eq!(refresh.due(start), None, "settled sources have no timer due");
 
+    refresh.mark_dirty();
+    assert_eq!(refresh.due(start), Some(start), "dirty sources are due at once");
     refresh.observe(&session, start);
-    assert_eq!(refresh.due(start), start + SCAN_INTERVAL);
+    assert_eq!(refresh.due(start), None, "unchanged sources settle back to rest");
 
-    let early = start + SCAN_INTERVAL / 2;
-    refresh.observe(&session, early);
+    std::fs::write(&script, "class Game { int x; }\n").unwrap();
+    touch(&script, SystemTime::now() + Duration::from_secs(60));
+    refresh.mark_dirty();
+    refresh.observe(&session, start);
     assert_eq!(
-        refresh.due(early),
-        start + SCAN_INTERVAL,
-        "a look before the interval has passed reads nothing"
+        refresh.due(start),
+        Some(start + SAVE_DEBOUNCE),
+        "changed sources wait out the save debounce"
     );
-
-    let late = start + SCAN_INTERVAL;
-    refresh.observe(&session, late);
-    assert_eq!(refresh.due(late), late + SCAN_INTERVAL);
 }

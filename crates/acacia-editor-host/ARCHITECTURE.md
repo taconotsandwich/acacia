@@ -29,7 +29,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher, the `acacia` command line that runs the Launcher routes (`CliLauncher`, `run_route`, each run contained by `acacia-process-supervisor` and ended after a deadline), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
-| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator` (its scan also finds an `acacia.toml` another program wrote), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
+| `editor_services`, `background_work`, `project_files`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `ProjectFilesWatcher` (OS file watch for `acacia.toml`, settings, lighting profiles, script/plugin sources and recent projects), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds`, `play_runtime`, `play_presentation`, `play_input` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate; Play actions, Game View presentation, device forwarding |
@@ -70,7 +70,7 @@ Package: `acacia-editor`. Zone: tooling.
    The socket (`SessionHandle::start_control`) takes only `list`, `run`, `observe`.
 2. A command's snapshot is published before its reply, so a later query sees it.
 3. The session thread owns every mutation and the final drop; with `run_frames` it ticks only after a message,
-   a wake through its inbox (logs, file events, thumbnails, close, C# editor work, remote inspection)
+   a wake through its inbox (logs, file events, launcher completions, thumbnails, close, C# editor work, remote inspection)
    or work a tick left due. It publishes when a step changed the session, in Play too; a shown change raises `revision`.
 4. Control connections run side by side, each answered in order, bounded in
    count and line length; a client that stops reading never pins shutdown.
@@ -115,7 +115,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor`, `acacia-gpu`, `acacia-editor-protocol`,
+- `acacia-editor`, `acacia-fs` (`watch`), `acacia-gpu`, `acacia-editor-protocol`,
   `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs`,
   `acacia-import`, `acacia-project`, `acacia-scripting-build`,
   `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,

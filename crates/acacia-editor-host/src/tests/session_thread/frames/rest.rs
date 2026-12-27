@@ -196,20 +196,19 @@ pub(super) fn tick_to_rest(state: &mut SessionState, snapshots: &SnapshotHandle,
 }
 
 #[test]
-fn a_session_left_alone_comes_to_rest_and_a_tick_before_its_timers_does_nothing() {
+fn a_session_left_alone_comes_to_rest_with_no_timer_and_an_idle_tick_does_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = live_state(&temp);
     let snapshots = published_by(&state);
 
     let (rested, at) = tick_to_rest(&mut state, &snapshots, Instant::now());
-    let timer = rested.due.expect("background work rereads its files on a timer");
+    assert_eq!(rested.due, None, "an idle session leaves no timer running");
     let version = snapshots.version();
 
-    // Halfway to the timer nothing woke the thread and no message came.
-    let halfway = at + timer.saturating_duration_since(at) / 2;
-    let again = state.tick_at(&snapshots.read().snapshot, halfway).unwrap();
+    let later = at + Duration::from_millis(200);
+    let again = state.tick_at(&snapshots.read().snapshot, later).unwrap();
 
-    assert_eq!(again.due, Some(timer), "the tick found work of its own");
+    assert_eq!(again.due, None, "the tick found work of its own");
     assert!(!again.frame.carries_images());
     assert!(!again.refreshed);
     assert!(!again.windows_updated);

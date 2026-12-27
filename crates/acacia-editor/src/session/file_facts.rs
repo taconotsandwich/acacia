@@ -76,26 +76,44 @@ impl EditorSession {
         self.recent_projects != self.snapshots.read().snapshot.recent_projects
     }
 
-    /// Read the recents again if their file changed since the session last
-    /// read it: another window can rewrite it, and a launcher call here does.
-    pub(crate) fn reread_recents(&mut self) {
-        let Some(launcher) = self.launcher.get() else {
-            return;
+    /// Take any recent projects or forgetting failures the launcher finished
+    /// on another thread, without touching the disk, and report whether the
+    /// recent projects or the console changed against the published snapshot.
+    pub fn take_launcher_updates(&mut self) -> (bool, bool) {
+        let (recents, failures) = {
+            let Some(launcher) = self.launcher.get() else {
+                return (false, false);
+            };
+            let recents = launcher.take_recent_projects();
+            let mut failures = Vec::new();
+            while let Some(error) = launcher.take_forget_error() {
+                failures.push(error);
+            }
+            (recents, failures)
         };
-        read_if_changed(&launcher.recents_file(), &mut self.recents_stamp, |_| {
-            launcher.request_recent_projects();
-        });
-        let recents = launcher.take_recent_projects();
-        let failure = launcher.take_forget_error();
+        let console_changed = !failures.is_empty();
         if let Some(recents) = recents {
             self.recent_projects = recents;
         }
-        if let Some(error) = failure {
+        for error in failures {
             self.push_console_entry(ConsoleEntry::error(
                 format!("Could not forget the recent projects: {}", error.message),
                 "project",
             ));
         }
+        let recents_changed = self.recent_projects != self.snapshots.read().snapshot.recent_projects;
+        (recents_changed, console_changed)
+    }
+
+    /// Read the recents again if their file changed since the session last
+    /// read it: another window can rewrite it, and a launcher call here does.
+    pub(crate) fn reread_recents(&mut self) {
+        if let Some(launcher) = self.launcher.get() {
+            read_if_changed(&launcher.recents_file(), &mut self.recents_stamp, |_| {
+                launcher.request_recent_projects();
+            });
+        }
+        let _ = self.take_launcher_updates();
     }
 
     /// Read the player settings again if their file changed since this last

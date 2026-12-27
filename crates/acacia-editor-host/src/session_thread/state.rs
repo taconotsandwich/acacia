@@ -72,9 +72,16 @@ impl SessionState {
     /// C# editor code this thread loads queues for its next tick.
     pub(super) fn set_waker(&mut self, waker: std::task::Waker) {
         match self {
-            Self::Session(session) => session.wake_on_remote_inspection(waker),
+            Self::Session(session) => {
+                session.wake_on_remote_inspection(waker.clone());
+                session.wake_on_launcher(waker);
+            }
             Self::Live { services, .. } => {
-                services.session().borrow_mut().wake_on_remote_inspection(waker.clone());
+                {
+                    let mut session = services.session().borrow_mut();
+                    session.wake_on_remote_inspection(waker.clone());
+                    session.wake_on_launcher(waker.clone());
+                }
                 crate::managed_editor::live_host::set_session_waker(waker.clone());
                 services.background().set_waker(waker);
             }
