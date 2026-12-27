@@ -63,3 +63,14 @@ fn a_new_renderer2d_keeps_the_default_isometric_angle_in_its_settings() {
         Some(&acacia_binary::Value::Float(45.0))
     );
 }
+
+#[test]
+fn a_new_renderer2d_keeps_the_default_pixels_per_unit_in_its_settings() {
+    crate::initialize_editor_registry();
+    let table = new_asset("AcaciaRenderer2DAsset");
+    let config = compile_authored_renderer(&table, &registry(), |_| unreachable!()).unwrap();
+    assert_eq!(
+        config.settings.get("pixels_per_unit"),
+        Some(&acacia_binary::Value::Float(100.0))
+    );
+}
