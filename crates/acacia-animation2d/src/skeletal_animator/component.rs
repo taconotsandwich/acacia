@@ -1,10 +1,13 @@
 //! [`Animator2D`] ECS component, `.node` descriptor field group, and multi-track
 //! playback API backed by [`TrackMixer2D`] and [`PlaybackTable`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use acacia_animation_core::{AnimationFade, AnimationTag, AnimationUpdateMode, LoopMode};
+use acacia_animation_core::{
+    ActiveTagTracker, AnimationFade, AnimationParameters, AnimationTag, AnimationUpdateMode, LoopMode,
+    OverriddenParameter, ParameterLayout,
+};
 use acacia_core::playback::{
     PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
@@ -13,6 +16,9 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::Vec2;
 
+use crate::graph::AnimationGraph2D;
+use crate::graph::eval::GraphInstance2D;
+use crate::montage::{MontageInstance2D, OutgoingMontage2D};
 use crate::skeleton::{
     BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
 };
@@ -92,6 +98,8 @@ pub struct Animator2D {
     pub(crate) skin: Handle<Skin2D>,
     #[node_component(rename = "Clip")]
     pub(crate) clip: Handle<AnimationClip2D>,
+    #[node_component(rename = "Graph", group = crate::node_descriptors::Animator2DGraphKey)]
+    pub(crate) graph_instance: GraphInstance2D,
     #[node_component(rename = "LoopMode", display = "Loop Mode", default = LoopMode::Loop)]
     pub(crate) loop_mode: LoopMode,
     #[node_component(rename = "AutoPlay", display = "Auto Play", default = true)]
@@ -160,6 +168,22 @@ pub struct Animator2D {
     pub(crate) path_mix_overrides_persistent: BTreeMap<u16, (f32, Vec2)>,
     #[node_component(skip, default = BTreeMap::new())]
     pub(crate) physics_overrides_persistent: BTreeMap<u16, f32>,
+    #[node_component(skip, default = AnimationParameters::new(&ParameterLayout::default()))]
+    pub(crate) parameters: AnimationParameters,
+    #[node_component(skip, default = ParameterLayout::default())]
+    pub(crate) parameter_layout: ParameterLayout,
+    #[node_component(skip, default = Vec::new())]
+    pub(crate) parameter_overrides: Vec<OverriddenParameter>,
+    #[node_component(skip, default = HashMap::new())]
+    pub(crate) montage_instances: HashMap<String, MontageInstance2D>,
+    #[node_component(skip, default = Vec::new())]
+    pub(crate) outgoing_montages: Vec<OutgoingMontage2D>,
+    #[node_component(skip, default = ActiveTagTracker::new())]
+    pub(crate) graph_tag_tracker: ActiveTagTracker,
+    #[node_component(skip, default = None)]
+    pub(crate) last_synced_graph: Option<Arc<AnimationGraph2D>>,
+    #[node_component(skip, default = 0)]
+    pub(crate) playback_revision: u64,
 }
 
 /// Error returned when a script call on [`Animator2D`] cannot be performed.
@@ -230,6 +254,7 @@ impl Animator2D {
             skeleton,
             skin: Handle::new(AssetId::NIL),
             clip: Handle::new(AssetId::NIL),
+            graph_instance: GraphInstance2D::new(AssetId::NIL, 0),
             loop_mode: LoopMode::Loop,
             auto_play: true,
             speed: 1.0,
@@ -264,6 +289,14 @@ impl Animator2D {
             path_position_overrides_persistent: BTreeMap::new(),
             path_mix_overrides_persistent: BTreeMap::new(),
             physics_overrides_persistent: BTreeMap::new(),
+            parameters: AnimationParameters::new(&ParameterLayout::default()),
+            parameter_layout: ParameterLayout::default(),
+            parameter_overrides: Vec::new(),
+            montage_instances: HashMap::new(),
+            outgoing_montages: Vec::new(),
+            graph_tag_tracker: ActiveTagTracker::new(),
+            last_synced_graph: None,
+            playback_revision: 0,
         }
     }
 
@@ -492,13 +525,13 @@ impl Animator2D {
         self.mixer.track(track)
     }
 
-    /// Returns `true` if `tag` is active on any track of this animator.
+    /// Returns `true` if `tag` is active on any track or graph clip of this animator.
     pub fn is_tag_active(&self, tag: &AnimationTag) -> bool {
-        self.mixer.is_tag_active(&tag.name)
+        self.is_tag_active_named(&tag.name)
     }
 
     pub(crate) fn is_tag_active_named(&self, tag_name: &str) -> bool {
-        self.mixer.is_tag_active(tag_name)
+        self.mixer.is_tag_active(tag_name) || self.graph_tag_tracker.is_active(tag_name)
     }
 
     #[cfg(test)]
@@ -643,6 +676,12 @@ impl Animator2D {
     }
 
     pub fn stop_playback(&mut self, handle: PlaybackHandle, stop: PlaybackStop) {
+        if self.stop_montage_playback(handle, stop) {
+            return;
+        }
+        if self.stop_channel_playback(handle) {
+            return;
+        }
         let exited = self.mixer.stop_playback(handle, stop);
         self.pending_tags.extend(exited);
         self.mixer.drain_playback_outcomes(&mut self.playbacks);
@@ -658,6 +697,19 @@ impl Animator2D {
         if owner == PlaybackOwner::NONE {
             return;
         }
+        let owned: Vec<PlaybackHandle> = self.playbacks.active_owned_by(owner).collect();
+        for handle in owned {
+            let montage_stop = self
+                .montage_instances
+                .values()
+                .find(|inst| inst.handle == handle)
+                .map(|inst| inst.on_owner_exit);
+            if let Some(m_stop) = montage_stop {
+                self.stop_montage_playback(handle, m_stop);
+            } else {
+                self.stop_channel_playback(handle);
+            }
+        }
         let fade = match stop {
             PlaybackStop::BlendOut => self.mixer.default_fade(),
             PlaybackStop::Immediate => AnimationFade {
@@ -672,6 +724,7 @@ impl Animator2D {
         for handle in remaining {
             self.playbacks.finish(handle, PlaybackResult::Cancelled);
         }
+        self.release_owned_parameters(owner);
         self.playbacks.release_owner(owner);
         self.prune_unused_clip_handles();
         self.pose_dirty = true;

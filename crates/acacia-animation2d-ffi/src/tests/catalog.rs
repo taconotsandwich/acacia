@@ -13,6 +13,8 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_animation2d::skeleton::Skeleton2D>();
     assert_requestable::<acacia_animation2d::skeleton::Skin2D>();
     assert_requestable::<acacia_animation2d::tracks::AnimationClip2D>();
+    assert_requestable::<acacia_animation2d::graph::AnimationGraph2D>();
+    assert_requestable::<acacia_animation2d::montage::Montage2D>();
 }
 
 fn assert_requestable<T: Asset>() {

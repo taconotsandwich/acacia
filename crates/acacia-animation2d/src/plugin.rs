@@ -21,7 +21,9 @@ use acacia_render2d::effective_sprite::{EffectiveSpriteContributor, EffectiveSpr
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::animator::{SpriteAnimator, SpriteAnimatorFinishedEvent, sprite_animator_tick_system};
+use crate::graph::AnimationGraph2DLoader;
 use crate::loader::SpriteAnimationClipLoader;
+use crate::montage::Montage2DLoader;
 use crate::node_descriptors::register_animation_2d_node_descriptors;
 use crate::physics_sync::{RagdollMapping2D, SkeletonCollider};
 use crate::renderer::{
@@ -93,6 +95,8 @@ pub fn register_animation_2d_loaders(server: &mut AssetServer) {
     server.register_loader(Skeleton2DLoader);
     server.register_loader(Skin2DLoader);
     server.register_loader(AnimationClip2DLoader);
+    server.register_loader(AnimationGraph2DLoader);
+    server.register_loader(Montage2DLoader);
     server.register_loader(BoneMaskLoader);
 }
 

@@ -1,11 +1,11 @@
 //! `Frame` (`Phase::LateUpdate`) and `Fixed` (`Phase::FixedUpdate`) evaluation
 //! system for [`Animator2D`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use acacia_animation_core::engine::{animation_tag_event_new, push_animation_tag_engine_event};
-use acacia_animation_core::{AnimationTagEvent, AnimationUpdateMode};
+use acacia_animation_core::{AnimationTagEvent, AnimationTagSample, AnimationUpdateMode, LoopMode};
 use acacia_app::Time;
 use acacia_app::engine::TimeState;
 use acacia_core::playback::PlaybackResult;
@@ -14,9 +14,15 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 use acacia_loader::{AssetServer, Handle};
 
+use crate::graph::AnimationGraph2D;
+use crate::graph::eval::{
+    ActiveMontageSample2D, EvalContext2D, SampledClipRange2D, evaluate_graph_2d, resolve_clip_2d,
+};
+use crate::graph::pose_ops::PoseArena2D;
+use crate::montage::{Montage2D, MontageAssetState2D};
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinTable2D, SkeletonConstraintContext2D, SkeletonConstraintState2D, SkeletonPose2D,
-    evaluate_pose_with_constraints,
+    CustomSkinData2D, CustomSkinTable2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D,
+    SkeletonPose2D, evaluate_pose_with_constraints,
 };
 use crate::tracks::{AnimationClip2D, TrackMixerApplyContext2D, TrackPlayOptions2D, TrackTagNotification2D};
 
@@ -218,9 +224,15 @@ fn evaluate_entity(
     let custom_skin_rev = custom_skin_arc.as_deref().map_or(0, CustomSkinData2D::revision);
 
     let upgraded_clip = resolve_upgraded_handle(&animator.clip, server);
+    let upgraded_graph = resolve_upgraded_handle(&animator.graph_instance.graph, server);
+    let effective_graph_handle = upgraded_graph.as_ref().unwrap_or(&animator.graph_instance.graph);
+    let graph_arc = effective_graph_handle.get();
+    let has_graph_work =
+        graph_arc.is_some() || !animator.montage_instances.is_empty() || !animator.outgoing_montages.is_empty();
     let wants_auto_play = !animator.initial_clip_started
         && animator.auto_play
         && animator.clip.id() != AssetId::NIL
+        && animator.graph_instance.graph_id() == AssetId::NIL
         && animator.mixer.track(0).is_none();
 
     let binding_changed = animator.bound_skeleton_ptr != skel_ptr
@@ -228,7 +240,8 @@ fn evaluate_entity(
         || animator.bound_custom_skin != animator.custom_skin
         || animator.bound_custom_skin_rev != custom_skin_rev;
     let flip_changed = animator.pose.flip_x() != animator.flip_x || animator.pose.flip_y() != animator.flip_y;
-    let handle_upgraded = upgraded_skeleton.is_some() || upgraded_skin.is_some() || upgraded_clip.is_some();
+    let handle_upgraded =
+        upgraded_skeleton.is_some() || upgraded_skin.is_some() || upgraded_clip.is_some() || upgraded_graph.is_some();
     let physics_stepping = !skeleton_arc.physics_constraints().is_empty() && dt > 0.0;
 
     if !binding_changed
@@ -236,6 +249,7 @@ fn evaluate_entity(
         && !animator.pose_dirty
         && !wants_auto_play
         && !handle_upgraded
+        && !has_graph_work
         && animator.pending_tags.is_empty()
         && !physics_stepping
     {
@@ -289,6 +303,9 @@ fn evaluate_entity(
     }
     if let Some(new_clip) = upgraded_clip {
         anim.clip = new_clip;
+    }
+    if let Some(new_graph) = upgraded_graph {
+        anim.graph_instance.graph = new_graph;
     }
 
     if anim.bound_skeleton_ptr != skel_ptr {
@@ -360,20 +377,45 @@ fn evaluate_entity(
         custom_skin: custom_skin_arc.as_deref(),
         delta_seconds: dt,
     };
+    let graph_evaluated = match graph_arc {
+        Some(graph) => evaluate_loaded_graph_and_montages(anim, &graph, &skeleton_arc, &ctx, server, dt),
+        None => false,
+    };
+
     let loaded_slice = &anim.loaded_clips_scratch;
-    let step_tags = anim.mixer.step_without_constraints(
-        &skeleton_arc,
-        &mut anim.pose,
-        &mut anim.deform_state,
-        &mut anim.constraint_state,
-        &ctx,
-        |id| {
-            loaded_slice
-                .binary_search_by_key(&id.value(), |(k, _)| k.value())
-                .ok()
-                .map(|idx| loaded_slice[idx].1.as_ref())
-        },
-    );
+    let step_tags = if graph_evaluated {
+        if anim.mixer.active_track_count() > 0 {
+            anim.mixer.step_layer_onto_without_constraints(
+                &skeleton_arc,
+                &mut anim.pose,
+                &mut anim.deform_state,
+                &mut anim.constraint_state,
+                &ctx,
+                |id| {
+                    loaded_slice
+                        .binary_search_by_key(&id.value(), |(k, _)| k.value())
+                        .ok()
+                        .map(|idx| loaded_slice[idx].1.as_ref())
+                },
+            )
+        } else {
+            Vec::new()
+        }
+    } else {
+        anim.mixer.step_without_constraints(
+            &skeleton_arc,
+            &mut anim.pose,
+            &mut anim.deform_state,
+            &mut anim.constraint_state,
+            &ctx,
+            |id| {
+                loaded_slice
+                    .binary_search_by_key(&id.value(), |(k, _)| k.value())
+                    .ok()
+                    .map(|idx| loaded_slice[idx].1.as_ref())
+            },
+        )
+    };
     anim.apply_persistent_overrides(&skeleton_arc);
     {
         let deform_ref = &anim.deform_state;
@@ -409,5 +451,157 @@ fn evaluate_entity(
 
     if !anim.pending_tags.is_empty() {
         emit_notifications(entity, anim.pending_tags.drain(..), tag_events, engine_events);
+    }
+}
+
+fn evaluate_loaded_graph_and_montages(
+    anim: &mut Animator2D,
+    graph: &Arc<AnimationGraph2D>,
+    skeleton_arc: &Skeleton2D,
+    ctx: &TrackMixerApplyContext2D<'_>,
+    server: Option<&AssetServer>,
+    dt: f32,
+) -> bool {
+    if !anim.is_synced_to(graph) {
+        anim.sync_to_graph(graph);
+    }
+    let scaled_dt = if dt.is_finite() && dt > 0.0 {
+        dt * anim.speed
+    } else {
+        0.0
+    };
+    let mut active_montage_samples: HashMap<String, Vec<ActiveMontageSample2D>> = HashMap::new();
+    anim.advance_montages(
+        scaled_dt,
+        |montage_id| resolve_montage_state(server, montage_id),
+        &mut active_montage_samples,
+    );
+    let mut arena = PoseArena2D::new(
+        usize::from(graph.max_concurrent_poses()).max(1),
+        skeleton_arc,
+        ctx.skin,
+        ctx.custom_skin,
+    );
+    let eval_ctx = EvalContext2D {
+        delta_time: scaled_dt,
+        skeleton: skeleton_arc,
+        skin: ctx.skin,
+        custom_skin: ctx.custom_skin,
+        asset_server: server,
+        active_montages: (!active_montage_samples.is_empty()).then_some(&active_montage_samples),
+    };
+    let eval_result = evaluate_graph_2d(
+        graph.nodes(),
+        &mut anim.graph_instance,
+        &anim.parameters,
+        &mut arena,
+        &eval_ctx,
+    );
+    anim.settle_play_channels(graph.nodes());
+    anim.parameters.reset_triggers();
+
+    let mut graph_evaluated = false;
+    if let Some(out_slot) = eval_result.output_slot {
+        let slot = arena.slot(out_slot);
+        anim.pose = slot.pose.clone();
+        anim.pose.set_flip(anim.flip_x, anim.flip_y);
+        anim.deform_state = slot.deform.clone();
+        anim.constraint_state.ik_overrides = slot.constraints.ik_overrides.clone();
+        anim.constraint_state.transform_overrides = slot.constraints.transform_overrides.clone();
+        anim.constraint_state.path_overrides = slot.constraints.path_overrides.clone();
+        anim.constraint_state.physics_overrides = slot.constraints.physics_overrides.clone();
+        graph_evaluated = true;
+    }
+
+    if !anim.graph_instance.runtime.silence_tags {
+        collect_graph_and_montage_tags(anim, &eval_result.sampled_clips, &active_montage_samples, server);
+    }
+    graph_evaluated
+}
+
+fn collect_graph_and_montage_tags(
+    anim: &mut Animator2D,
+    sampled_clips: &[SampledClipRange2D],
+    active_montage_samples: &HashMap<String, Vec<ActiveMontageSample2D>>,
+    server: Option<&AssetServer>,
+) {
+    let mut loaded_graph_clips: Vec<(Arc<AnimationClip2D>, f32, f32, LoopMode)> = Vec::new();
+    for range in sampled_clips {
+        if let Some(clip) = resolve_clip_2d(server, range.clip_id) {
+            loaded_graph_clips.push((clip, range.previous_cursor, range.cursor, range.loop_mode));
+        }
+    }
+    let mut loaded_montage_sections: Vec<(Arc<Montage2D>, u16, f32, f32, bool)> = Vec::new();
+    for samples in active_montage_samples.values() {
+        for sample in samples {
+            if let MontageAssetState2D::Ready(montage) = resolve_montage_state(server, sample.montage_id) {
+                if let Some(exit) = sample.left_section {
+                    loaded_montage_sections.push((Arc::clone(&montage), exit.section, exit.from, exit.to, false));
+                }
+                loaded_montage_sections.push((montage, sample.section, sample.previous_cursor, sample.cursor, true));
+            }
+        }
+    }
+    let mut tag_samples: Vec<AnimationTagSample<'_>> = Vec::new();
+    for (clip, prev, cur, loop_mode) in &loaded_graph_clips {
+        if !clip.tags().is_empty() {
+            tag_samples.push(AnimationTagSample {
+                tags: clip.tags(),
+                previous_cursor: *prev,
+                cursor: *cur,
+                duration: clip.duration(),
+                loop_mode: *loop_mode,
+                lands: true,
+            });
+        }
+    }
+    for (montage, sec_idx, prev, cur, lands) in &loaded_montage_sections {
+        if let Some(section) = montage.sections().get(usize::from(*sec_idx))
+            && !section.tags().is_empty()
+        {
+            let start = section.clip_start();
+            let span = section.clip_end() - start;
+            tag_samples.push(AnimationTagSample {
+                tags: section.tags(),
+                previous_cursor: *prev - start,
+                cursor: *cur - start,
+                duration: span,
+                loop_mode: LoopMode::Once,
+                lands: *lands,
+            });
+        }
+    }
+    let graph_events = anim.graph_tag_tracker.update_many(tag_samples);
+    for (tag_name, event_type, payload) in graph_events {
+        anim.pending_tags.push(TrackTagNotification2D {
+            track: 0,
+            tag_name,
+            event_type,
+            payload,
+        });
+    }
+}
+
+fn resolve_montage_state(server: Option<&AssetServer>, id: AssetId) -> MontageAssetState2D {
+    if id == AssetId::NIL {
+        return MontageAssetState2D::Lost;
+    }
+    let Some(srv) = server else {
+        return MontageAssetState2D::Lost;
+    };
+    let handle = srv.get_handle::<Montage2D>(id).unwrap_or_else(|| {
+        if srv.has_catalog_entry(id) {
+            srv.load::<Montage2D>(id)
+        } else {
+            Handle::new(id)
+        }
+    });
+    if let Some(arc) = handle.get() {
+        return MontageAssetState2D::Ready(arc);
+    }
+    if handle_is_lost(&handle, Some(srv)) {
+        MontageAssetState2D::Lost
+    } else {
+        MontageAssetState2D::Loading
     }
 }

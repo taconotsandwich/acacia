@@ -16,6 +16,7 @@ use crate::skeleton::{encode_skeleton_2d, encode_skin_2d};
 
 mod clipping;
 mod constraints;
+mod named_skin_path;
 mod pose;
 
 fn asset_id(n: u128) -> AssetId {

@@ -1,8 +1,12 @@
-use acacia_animation_core::AnimationFade;
+use std::sync::Arc;
+
+use acacia_animation_core::{AnimationFade, AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation2d::SpritePlayOptions;
+use acacia_animation2d::montage::{Montage2D, MontagePlayOptions2D};
 use acacia_animation2d::tracks::TrackPlayOptions2D;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
+use acacia_value::Value;
 
 #[path = "commands/apply.rs"]
 mod apply;
@@ -83,5 +87,46 @@ pub enum Animation2dCommand {
         entity: Entity,
         simulate: bool,
         seconds: f32,
+    },
+    SetGraph2D {
+        entity: Entity,
+        graph_id: AssetId,
+    },
+    SetOwnedParameter2D {
+        entity: Entity,
+        owner: PlaybackOwner,
+        name: String,
+        value: Value,
+    },
+    PlayState2D {
+        entity: Entity,
+        handle: PlaybackHandle,
+        target: StateTarget,
+        options: PlayStateOptions,
+    },
+    ThenState2D {
+        entity: Entity,
+        handle: PlaybackHandle,
+        predecessor: PlaybackHandle,
+        target: StateTarget,
+        options: FollowOnOptions,
+    },
+    SeekState2D {
+        entity: Entity,
+        target: StateTarget,
+        normalized: f32,
+        events: AnimationSeekEvents,
+    },
+    PlayMontage2D {
+        entity: Entity,
+        handle: PlaybackHandle,
+        montage: Arc<Montage2D>,
+        montage_id: AssetId,
+        options: MontagePlayOptions2D,
+    },
+    MontageJump2D {
+        entity: Entity,
+        handle: PlaybackHandle,
+        section: String,
     },
 }

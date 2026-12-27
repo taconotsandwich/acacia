@@ -464,6 +464,7 @@ fn clip_validation_refuses_malformed_versions_unsorted_keys_out_of_range_handles
             curve: Curve2D::new(vec![Keyframe2D::linear(0.0, [0.0]), Keyframe2D::linear(1.0, [1.0])]).unwrap(),
         }],
         tags: vec![animation_tag_new("hit".to_owned(), 0.5, 0.5, TagPayload::None)],
+        sync_markers: Vec::new(),
     };
     assert!(AnimationClip2D::from_stored(base.clone()).is_ok());
 
@@ -621,6 +622,7 @@ fn animation_clip_2d_round_trips_through_typed_payload_codec_and_loader_tracks_s
             }),
         ],
         tags: vec![animation_tag_new("slash_window".to_owned(), 0.2, 0.8, TagPayload::None)],
+        sync_markers: Vec::new(),
     };
 
     let bytes = encode_animation_clip_2d(&stored).expect("valid clip encodes");
@@ -759,6 +761,7 @@ fn physics_mass_and_global_wind_timelines_scale_acceleration_and_respect_wind_gl
             },
         ],
         tags: vec![],
+        sync_markers: Vec::new(),
     })
     .unwrap();
     let clips = HashMap::from([(clip_id, clip)]);

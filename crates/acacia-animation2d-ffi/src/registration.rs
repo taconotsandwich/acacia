@@ -8,6 +8,8 @@ pub fn register() {
         <acacia_animation2d::skeleton::Skeleton2D as acacia_core::Asset>::TYPE_NAME,
         <acacia_animation2d::skeleton::Skin2D as acacia_core::Asset>::TYPE_NAME,
         <acacia_animation2d::tracks::AnimationClip2D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation2d::graph::AnimationGraph2D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation2d::montage::Montage2D as acacia_core::Asset>::TYPE_NAME,
     ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe);
     crate::retain_domain_ffi_exports();

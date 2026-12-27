@@ -1,5 +1,35 @@
-#[cfg(any(feature = "animation3d", feature = "audio", feature = "behavior"))]
+#[cfg(any(
+    feature = "animation2d",
+    feature = "animation3d",
+    feature = "audio",
+    feature = "behavior"
+))]
 use super::*;
+
+#[cfg(feature = "animation2d")]
+#[test]
+fn registers_animation2d_graph_compiler_when_graph_and_animation2d_are_enabled() {
+    let domain = acacia_animation2d::graph::authoring::animation_graph_2d_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages {
+        animation2d: true,
+        ..Default::default()
+    });
+
+    assert!(
+        compilers.get(&domain.key).is_some(),
+        "expected AnimationGraph2DCompiler to be registered for domain '{}'",
+        domain.key
+    );
+}
+
+#[cfg(feature = "animation2d")]
+#[test]
+fn omits_animation2d_graph_compiler_when_animation2d_is_disabled() {
+    let domain = acacia_animation2d::graph::authoring::animation_graph_2d_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages::default());
+
+    assert!(compilers.get(&domain.key).is_none());
+}
 
 #[cfg(feature = "animation3d")]
 #[test]

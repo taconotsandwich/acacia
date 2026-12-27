@@ -83,6 +83,7 @@ fn animated_skeleton(duration: f32) -> (Scene, Entity, AssetId) {
         duration,
         timelines: vec![Timeline2D::BoneTranslateX { bone: 0, curve }],
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     };
     let clip_bytes = encode_animation_clip_2d(&stored_clip).expect("encode clip");
     let _ = assets::load::<AnimationClip2D>(&mut scene.server(), clip_id, "acaciadata", &clip_bytes);

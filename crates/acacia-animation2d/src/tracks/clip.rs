@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-use acacia_animation_core::AnimationTag;
 use acacia_animation_core::engine::{animation_tag_end_time, animation_tag_start_time};
+use acacia_animation_core::{AnimationTag, SyncMarker};
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_curve::engine::CubicSegment;
 use acacia_curve::{MAX_CURVE_KEYS, find_segment_by, step_index_by};
@@ -20,6 +20,7 @@ use super::curve::{
 pub const ANIMATION_CLIP_2D_FORMAT_VERSION: u32 = 0;
 pub const MAX_CLIP_TIMELINES_2D: usize = 16_384;
 pub const MAX_CLIP_TAGS_2D: usize = 4_096;
+pub const MAX_CLIP_SYNC_MARKERS_2D: usize = 1_024;
 
 /// Compact allocation-free identifier of a logical skeleton property driven by a [`Timeline2D`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -774,6 +775,8 @@ pub struct StoredAnimationClip2D {
     pub duration: f32,
     pub timelines: Vec<Timeline2D>,
     pub tags: Vec<AnimationTag>,
+    #[serde(default)]
+    pub sync_markers: Vec<SyncMarker>,
 }
 
 /// Validation failure when constructing or decoding an [`AnimationClip2D`].
@@ -784,9 +787,11 @@ pub enum AnimationClip2DValidationError {
     InvalidDuration(f32),
     TooManyTimelines(usize),
     TooManyTags(usize),
+    TooManySyncMarkers(usize),
     Timeline { index: usize, reason: &'static str },
     TimelineExceedsDuration { index: usize, last_key: f32, duration: f32 },
     InvalidTag { index: usize, reason: &'static str },
+    InvalidSyncMarker { index: usize, reason: &'static str },
 }
 
 impl fmt::Display for AnimationClip2DValidationError {
@@ -799,6 +804,12 @@ impl fmt::Display for AnimationClip2DValidationError {
                 write!(f, "animation clip timeline count {n} exceeds {MAX_CLIP_TIMELINES_2D}")
             }
             Self::TooManyTags(n) => write!(f, "animation clip tag count {n} exceeds {MAX_CLIP_TAGS_2D}"),
+            Self::TooManySyncMarkers(n) => {
+                write!(
+                    f,
+                    "animation clip sync marker count {n} exceeds {MAX_CLIP_SYNC_MARKERS_2D}"
+                )
+            }
             Self::Timeline { index, reason } => write!(f, "timeline {index} invalid: {reason}"),
             Self::TimelineExceedsDuration {
                 index,
@@ -809,6 +820,7 @@ impl fmt::Display for AnimationClip2DValidationError {
                 "timeline {index} ends at {last_key}s beyond clip duration {duration}s"
             ),
             Self::InvalidTag { index, reason } => write!(f, "animation tag {index} invalid: {reason}"),
+            Self::InvalidSyncMarker { index, reason } => write!(f, "sync marker {index} invalid: {reason}"),
         }
     }
 }
@@ -823,6 +835,8 @@ pub struct AnimationClip2D {
     duration: f32,
     timelines: Vec<Timeline2D>,
     tags: Vec<AnimationTag>,
+    #[cfg_attr(not(feature = "render"), allow(dead_code))]
+    sync_markers: Vec<SyncMarker>,
 }
 
 impl Resource for AnimationClip2D {}
@@ -847,6 +861,11 @@ impl AnimationClip2D {
         }
         if stored.tags.len() > MAX_CLIP_TAGS_2D {
             return Err(AnimationClip2DValidationError::TooManyTags(stored.tags.len()));
+        }
+        if stored.sync_markers.len() > MAX_CLIP_SYNC_MARKERS_2D {
+            return Err(AnimationClip2DValidationError::TooManySyncMarkers(
+                stored.sync_markers.len(),
+            ));
         }
 
         for (index, timeline) in stored.timelines.iter().enumerate() {
@@ -879,12 +898,30 @@ impl AnimationClip2D {
             }
         }
 
+        let mut sync_markers = stored.sync_markers;
+        for (index, marker) in sync_markers.iter().enumerate() {
+            if marker.name.trim().is_empty() {
+                return Err(AnimationClip2DValidationError::InvalidSyncMarker {
+                    index,
+                    reason: "sync marker name must not be empty",
+                });
+            }
+            if !marker.time.is_finite() || marker.time < 0.0 || marker.time > stored.duration + 1e-6 {
+                return Err(AnimationClip2DValidationError::InvalidSyncMarker {
+                    index,
+                    reason: "sync marker time must be finite within 0..=duration",
+                });
+            }
+        }
+        sync_markers.sort_by(|a, b| a.time.total_cmp(&b.time));
+
         Ok(Self {
             name: stored.name,
             skeleton: stored.skeleton,
             duration: stored.duration,
             timelines: stored.timelines,
             tags: stored.tags,
+            sync_markers,
         })
     }
 
@@ -906,6 +943,11 @@ impl AnimationClip2D {
 
     pub(crate) fn tags(&self) -> &[AnimationTag] {
         &self.tags
+    }
+
+    #[cfg(feature = "render")]
+    pub(crate) fn sync_markers(&self) -> &[SyncMarker] {
+        &self.sync_markers
     }
 }
 

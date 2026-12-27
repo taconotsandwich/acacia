@@ -131,6 +131,10 @@ acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	shortest_rotation		scrip
 acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	speed		script
 acacia-animation2d	Acacia.Engine	field	TransformConstraintIndex	value		script
 acacia-animation2d	Acacia.Engine	method	AnimationClip2D	duration	self	script
+acacia-animation2d	Acacia.Engine	method	AnimationGraph2D	bool	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	AnimationGraph2D	float	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	AnimationGraph2D	int	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	AnimationGraph2D	trigger	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	auto_play	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	bone_count	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	capture_checkpoint	ctx|fallible	script
@@ -152,17 +156,26 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	flip_y	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_index	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_local_pose	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_world_pose	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_bool	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_float	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_int	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_ragdoll_state	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_slot_index	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_alpha	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_speed	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_time	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	graph_instance	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	hit_test_bounding_box	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	is_montage_active	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	is_tag_active	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	jump_to_montage_section	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	of	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	physics_rotate	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	physics_translate	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	play_montage	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	play_montage_authored	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	play_state	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	play_track	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	play_track_with_options	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script
@@ -171,17 +184,25 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	release_owner	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	release_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	reset_physics	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	sample_point_attachment	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	seek_state	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	seek_track	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_auto_play	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_bone_local_override	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_bool	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_clip	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_clock	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_custom_skin	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_empty_track	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_x	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_y	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_float	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_graph_instance	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_ik_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_int	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_owned_bool	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_owned_float	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_owned_int	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_mix	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_position	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_physics_constraint_mix	self|fallible	script
@@ -198,6 +219,7 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	speed	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	stop_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	then_empty_track	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	then_track	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	trigger	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	update_mode	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	with_auto_play	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	with_clock	self	script
@@ -338,10 +360,12 @@ acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	set_import_sc
 acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	with_bone_index	self	script
 acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	with_import_scale	self	script
 acacia-animation2d	Acacia.Engine	struct	AnimationClip2D			script
+acacia-animation2d	Acacia.Engine	struct	AnimationGraph2D			script
 acacia-animation2d	Acacia.Engine	struct	Animator2D			script
 acacia-animation2d	Acacia.Engine	struct	BonePose2D		pub_fields=trs,shear	script
 acacia-animation2d	Acacia.Engine	struct	CustomSkin2D			script
 acacia-animation2d	Acacia.Engine	struct	IKConstraintIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	struct	Montage2D			script
 acacia-animation2d	Acacia.Engine	struct	PathConstraintIndex		pub_fields=value	script
 acacia-animation2d	Acacia.Engine	struct	PhysicsConstraintIndex		pub_fields=value	script
 acacia-animation2d	Acacia.Engine	struct	RagdollBoneEntry2D		pub_fields=bone_name,body_entity,physics_weight	script

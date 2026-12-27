@@ -26,7 +26,7 @@ Package: `acacia-behavior`. Zone: runtime.
 |---|---|
 | `lib` | `TASK_GROUPS`, `task_types` and `BehaviorAnimationPlugin` |
 | `playback` | Target resolution, failure logging, keyed playbacks, `PlaybackRun` (an owned playback from claim to release), and the `stop-playback` and `wait-for-playback` tasks |
-| `sprite`, `skeletal2d` | `observe-finished`, `observe-frame` and `play-sprite-clip` on `SpriteAnimator`; `play-track-clip` on `Animator2D` |
+| `sprite`, `skeletal2d`, `skeletal2d_graph`, `parameter2d` | `observe-finished`, `observe-frame`, `play-sprite-clip` on `SpriteAnimator`; `play-track-clip`, `observe-montage-slot`, `observe-tag`, `play-montage`, `play-state`, `queue-state`, `set-bool`, `set-int`, `set-float`, and `fire-trigger` on `Animator2D` |
 | `pose` | `observe-montage-slot`, `observe-tag`, `play-montage`, `play-state` and `queue-state` on `Animator3D` |
 | `parameter` | `set-bool`, `set-int`, `set-float`, `set-vector3` and `fire-trigger` on `Animator3D` |
 | `catalog` | The palette listing of each type (`graph-authoring`) |
@@ -89,9 +89,9 @@ Package: `acacia-behavior`. Zone: runtime.
 - `acacia-behavior` (engine task host), `acacia-app` (plugin),
   `acacia-core` (playback handles and owners), `acacia-ecs`,
   `acacia-loader` (assets), `tracing`.
-- Optional: `acacia-animation-core` (with `animation2d` or `animation3d`);
-  `acacia-animation2d`; `acacia-animation3d`, `acacia-curve`,
-  `acacia-value` and `glam` with `animation3d`.
+- Optional: `acacia-animation-core`, `acacia-curve`, `acacia-value` (with
+  `animation2d` or `animation3d`); `acacia-animation2d`; `acacia-animation3d`
+  and `glam` with `animation3d`.
 - Dependents: `acacia-runtime`, `acacia-behavior-editor`.
 
 ## Features

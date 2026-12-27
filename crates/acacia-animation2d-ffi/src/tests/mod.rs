@@ -374,5 +374,6 @@ fn deferred_writes_check_immediately_and_read_through_overlay() {
     clear_commands();
 }
 
+mod graph;
 mod owned;
 mod skeletal;

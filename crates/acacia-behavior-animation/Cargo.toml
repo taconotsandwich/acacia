@@ -6,7 +6,7 @@ license = "MIT"
 publish = false
 
 [features]
-animation2d = ["dep:acacia-animation-core", "dep:acacia-animation2d"]
+animation2d = ["dep:acacia-animation-core", "dep:acacia-animation2d", "dep:acacia-curve", "dep:acacia-value"]
 animation3d = ["dep:acacia-animation-core", "dep:acacia-animation3d", "dep:acacia-curve", "dep:acacia-value", "dep:glam"]
 graph-authoring = ["acacia-behavior/graph-authoring"]
 

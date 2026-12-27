@@ -897,3 +897,240 @@ params = [
     { name = "owns_root_motion", type = "*mut u8" },
 ]
 doc = "Read the current 2D ragdoll phase, blend weight, and root-motion ownership."
+
+# ---------------------------------------------------------------------------
+# Animator2D graph, parameters, state channels, and montages
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_animator2d_set_graph"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind an AnimationGraph2D by asset id to the entity's Animator2D and reset its runtime graph state."
+
+[[functions]]
+name = "acacia_animator2d_graph"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Write the asset id of the AnimationGraph2D bound to the entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_set_float"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Set a float 2D animation graph parameter by name."
+
+[[functions]]
+name = "acacia_animator2d_set_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "u8" },
+]
+doc = "Set a bool 2D animation graph parameter by name (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_animator2d_set_int"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "i32" },
+]
+doc = "Set an int 2D animation graph parameter by name."
+
+[[functions]]
+name = "acacia_animator2d_set_trigger"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Fire a trigger 2D animation graph parameter by name."
+
+[[functions]]
+name = "acacia_animator2d_parameter_kind"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read how the 2D graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3."
+
+[[functions]]
+name = "acacia_animator2d_get_float"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read a float 2D animation graph parameter by name."
+
+[[functions]]
+name = "acacia_animator2d_get_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read a bool 2D animation graph parameter by name (writes 0 or 1)."
+
+[[functions]]
+name = "acacia_animator2d_get_int"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut i32" },
+]
+doc = "Read an int 2D animation graph parameter by name."
+
+[[functions]]
+name = "acacia_animator2d_set_owned_float"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Override a float 2D animation parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator2d_set_owned_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "u8" },
+]
+doc = "Override a bool 2D animation parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator2d_set_owned_int"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "i32" },
+]
+doc = "Override an int 2D animation parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator2d_play_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "restart", type = "u8" },
+    { name = "sync", type = "u8" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a 2D graph playback channel node to show one of its states."
+
+[[functions]]
+name = "acacia_animator2d_then_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "predecessor", type = "PlaybackHandle" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "FfiEase" },
+    { name = "early_fade", type = "f32" },
+    { name = "sync", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a 2D graph state to follow a playback on the update its clip ends."
+
+[[functions]]
+name = "acacia_animator2d_seek_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "channel", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "normalized", type = "f32" },
+    { name = "events", type = "u8" },
+]
+doc = "Move the shown 2D graph state's clips to a normalized time."
+
+[[functions]]
+name = "acacia_animator2d_play_montage"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "montage_handle", type = "u64" },
+    { name = "speed", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "replacement", type = "u8" },
+    { name = "on_owner_exit", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play a Montage2D on the entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_play_montage_authored"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "montage_handle", type = "u64" },
+    { name = "speed", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play a Montage2D under its authored interruption policy on the entity's Animator2D."
+
+[[functions]]
+name = "acacia_animator2d_is_montage_active"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Check if a Montage2D holds the given slot (writes 0 or 1)."
+
+[[functions]]
+name = "acacia_animator2d_montage_jump"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "section_ptr", type = "*const u8" },
+    { name = "section_len", type = "i32" },
+]
+doc = "Jump to a named section within an active Montage2D."

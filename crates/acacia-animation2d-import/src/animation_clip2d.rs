@@ -4,10 +4,11 @@ mod timelines;
 
 use std::sync::Arc;
 
-use acacia_animation_core::TagPayload;
 use acacia_animation_core::engine::animation_tag_new;
+use acacia_animation_core::{SyncMarker, TagPayload};
 use acacia_animation2d::tracks::{
-    ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, MAX_CLIP_TAGS_2D, MAX_CLIP_TIMELINES_2D, StoredAnimationClip2D,
+    ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, MAX_CLIP_SYNC_MARKERS_2D, MAX_CLIP_TAGS_2D,
+    MAX_CLIP_TIMELINES_2D, StoredAnimationClip2D,
 };
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::{Asset, AssetId};
@@ -69,6 +70,15 @@ pub(crate) struct AnimationClip2DDocument {
     timelines: Vec<Timeline2DDocument>,
     #[serde(default)]
     tags: Vec<AnimationTag2DDocument>,
+    #[serde(default)]
+    sync_markers: Vec<SyncMarker2DDocument>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SyncMarker2DDocument {
+    name: String,
+    time: f32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -122,6 +132,15 @@ fn import_animation_clip2d(
             format!("tag count {} exceeds maximum {MAX_CLIP_TAGS_2D}", file.tags.len()),
         ));
     }
+    if file.sync_markers.len() > MAX_CLIP_SYNC_MARKERS_2D {
+        return Err(field_error(
+            "sync_markers",
+            format!(
+                "sync marker count {} exceeds maximum {MAX_CLIP_SYNC_MARKERS_2D}",
+                file.sync_markers.len()
+            ),
+        ));
+    }
 
     let mut timelines = Vec::with_capacity(file.timelines.len());
     for (idx, doc) in file.timelines.into_iter().enumerate() {
@@ -133,6 +152,25 @@ fn import_animation_clip2d(
         tags.push(build_tag(tag, &format!("tags[{idx}]"), file.duration)?);
     }
 
+    let mut sync_markers = Vec::with_capacity(file.sync_markers.len());
+    for (idx, marker) in file.sync_markers.into_iter().enumerate() {
+        let prefix = format!("sync_markers[{idx}]");
+        if marker.name.trim().is_empty() {
+            return Err(field_error(format!("{prefix}.name"), "must not be empty"));
+        }
+        let time = ensure_finite(marker.time, &format!("{prefix}.time"))?;
+        if time < 0.0 || time > file.duration + 1e-6 {
+            return Err(field_error(
+                format!("{prefix}.time"),
+                format!("must lie within 0..={}s", file.duration),
+            ));
+        }
+        sync_markers.push(SyncMarker {
+            name: marker.name,
+            time,
+        });
+    }
+
     let stored = StoredAnimationClip2D {
         version: ANIMATION_CLIP_2D_FORMAT_VERSION,
         name,
@@ -140,6 +178,7 @@ fn import_animation_clip2d(
         duration: file.duration,
         timelines,
         tags,
+        sync_markers,
     };
 
     acacia_animation2d::engine::clip_2d_from_stored(stored.clone())

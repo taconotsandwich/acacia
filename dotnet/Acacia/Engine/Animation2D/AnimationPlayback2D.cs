@@ -54,5 +54,15 @@ public readonly struct AnimationPlayback2D
     public AnimationPlayback2D ThenEmpty(AnimationFade fade = default, float delay = 0f) =>
         _animator?.ThenEmptyTrack(Handle, fade, delay) ?? default;
 
+    /// <summary>
+    /// Chain a 2D graph state onto the same playback channel after this playback ends.
+    /// </summary>
+    public AnimationPlayback2D Then(
+        AnimationState state,
+        AnimationFade fade = default,
+        float earlyFade = 0f,
+        AnimationSync sync = AnimationSync.None
+    ) => _animator?.Then(Handle, state, fade, earlyFade, sync) ?? default;
+
     public static implicit operator PlaybackHandle(AnimationPlayback2D playback) => playback.Handle;
 }

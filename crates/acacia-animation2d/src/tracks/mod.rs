@@ -2,7 +2,7 @@
 //! keyframe timelines, `.acaciadata` codecs/loaders, FFD deform state, and
 //! multi-track `TrackMixer2D` pose blending.
 
-mod blend;
+pub(crate) mod blend;
 mod blend_constraints;
 pub mod clip;
 pub mod codec;
@@ -16,8 +16,8 @@ mod mixer_eval;
 
 pub use clip::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, AnimationClip2D, AnimationClip2DValidationError, DeformKey2D, DeformTimeline2D,
-    IKConstraintKey2D, IKConstraintTimeline2D, MAX_CLIP_TAGS_2D, MAX_CLIP_TIMELINES_2D, PhysicsChannel2D,
-    PhysicsConstraintResetTimeline2D, PropertyId2D, SampledIK2D, SequenceKeyValue2D, SequenceMode2D,
+    IKConstraintKey2D, IKConstraintTimeline2D, MAX_CLIP_SYNC_MARKERS_2D, MAX_CLIP_TAGS_2D, MAX_CLIP_TIMELINES_2D,
+    PhysicsChannel2D, PhysicsConstraintResetTimeline2D, PropertyId2D, SampledIK2D, SequenceKeyValue2D, SequenceMode2D,
     SequenceTimeline2D, StoredAnimationClip2D, Timeline2D, evaluate_sequence_frame,
 };
 #[cfg(any(feature = "authoring", feature = "render"))]

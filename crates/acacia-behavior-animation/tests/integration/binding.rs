@@ -14,12 +14,30 @@ use super::tasks::{
     SET_INT, SET_VECTOR3,
 };
 #[cfg(feature = "animation2d")]
-use super::tasks::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, PLAY_TRACK_CLIP, play_sprite};
+use super::tasks::{
+    FIRE_TRIGGER_2D, OBSERVE_FINISHED, OBSERVE_FRAME, OBSERVE_MONTAGE_SLOT_2D, OBSERVE_TAG_2D, PLAY_MONTAGE_2D,
+    PLAY_SPRITE_CLIP, PLAY_STATE_2D, PLAY_TRACK_CLIP, QUEUE_STATE_2D, SET_BOOL_2D, SET_FLOAT_2D, SET_INT_2D,
+    play_sprite,
+};
 use super::tasks::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 
 const SHARED: [&str; 2] = [STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
 #[cfg(feature = "animation2d")]
-const SPRITE: [&str; 4] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, PLAY_TRACK_CLIP];
+const SPRITE: [&str; 13] = [
+    OBSERVE_FINISHED,
+    OBSERVE_FRAME,
+    PLAY_SPRITE_CLIP,
+    PLAY_TRACK_CLIP,
+    OBSERVE_MONTAGE_SLOT_2D,
+    OBSERVE_TAG_2D,
+    PLAY_MONTAGE_2D,
+    PLAY_STATE_2D,
+    QUEUE_STATE_2D,
+    SET_BOOL_2D,
+    SET_INT_2D,
+    SET_FLOAT_2D,
+    FIRE_TRIGGER_2D,
+];
 #[cfg(feature = "animation3d")]
 const POSE: [&str; 10] = [
     OBSERVE_MONTAGE_SLOT,

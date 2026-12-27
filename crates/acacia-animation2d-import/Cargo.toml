@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 acacia-animation-core = { path = "../acacia-animation-core" }
-acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data", "authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }

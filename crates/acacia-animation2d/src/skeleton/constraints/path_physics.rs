@@ -11,7 +11,7 @@ use super::{
     effective_parent_affine, refresh_bone_and_ancestors, world_angle_to_bone_local, world_point_to_bone_parent_local,
 };
 use crate::skeleton::asset::Skeleton2D;
-use crate::skeleton::attachment::{PathAttachment2D, ResolvedAttachment2D};
+use crate::skeleton::attachment::{PathAttachment2D, ResolvedAttachment2D, VertexVertices2D};
 use crate::skeleton::pose::SkeletonPose2D;
 use crate::skeleton::skin::{CustomSkinData2D, Skin2D};
 use crate::skeleton::types::{
@@ -197,13 +197,25 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
     let Some(att_name) = pose.slot(data.target_slot).and_then(|s| s.attachment.as_deref()) else {
         return;
     };
+    let ffd = ffd_lookup.and_then(|f| f(data.target_slot, att_name));
     let Some(ResolvedAttachment2D::Path(path_att)) =
         pose.resolve_slot_attachment(skeleton, data.target_slot, skin, custom_skin)
     else {
         return;
     };
 
-    let ffd = ffd_lookup.and_then(|f| f(data.target_slot, att_name));
+    match &path_att.vertices {
+        VertexVertices2D::Local(_) => pose.ensure_bone_chain_evaluated(skeleton, slot_data.bone, chain_scratch),
+        VertexVertices2D::Weighted { influences, .. } => {
+            for v in 0..influences.vertex_count() {
+                if let Some(slice) = influences.vertex(v) {
+                    for inf in slice {
+                        pose.ensure_bone_chain_evaluated(skeleton, inf.joint, chain_scratch);
+                    }
+                }
+            }
+        }
+    }
     if !pose.deform_vertices(slot_data.bone, &path_att.vertices, ffd, scratch_vertices) {
         return;
     }

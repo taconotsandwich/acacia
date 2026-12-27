@@ -652,6 +652,22 @@ impl TrackMixer2D {
         notifications
     }
 
+    /// Layers active imperative tracks onto an already-evaluated pose (such as
+    /// one produced by [`crate::graph::AnimationGraph2D`]) without resetting
+    /// `pose`, `deform_state`, or `constraint_state` overrides.
+    #[cfg(feature = "render")]
+    pub(crate) fn step_layer_onto_without_constraints<'a>(
+        &mut self,
+        skeleton: &Skeleton2D,
+        pose: &mut SkeletonPose2D,
+        deform_state: &mut DeformState2D,
+        constraint_state: &mut SkeletonConstraintState2D,
+        ctx: &TrackMixerApplyContext2D<'a>,
+        resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
+    ) -> Vec<TrackTagNotification2D> {
+        self.step_onto_inner(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip, false)
+    }
+
     fn step_onto_without_constraints<'a>(
         &mut self,
         skeleton: &Skeleton2D,
@@ -661,14 +677,30 @@ impl TrackMixer2D {
         ctx: &TrackMixerApplyContext2D<'a>,
         resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
     ) -> Vec<TrackTagNotification2D> {
+        self.step_onto_inner(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_onto_inner<'a>(
+        &mut self,
+        skeleton: &Skeleton2D,
+        pose: &mut SkeletonPose2D,
+        deform_state: &mut DeformState2D,
+        constraint_state: &mut SkeletonConstraintState2D,
+        ctx: &TrackMixerApplyContext2D<'a>,
+        resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
+        reset_deform_and_constraints: bool,
+    ) -> Vec<TrackTagNotification2D> {
         let dt = if ctx.delta_seconds.is_finite() && ctx.delta_seconds > 0.0 {
             ctx.delta_seconds * self.speed
         } else {
             0.0
         };
 
-        deform_state.reset();
-        constraint_state.reset_overrides();
+        if reset_deform_and_constraints {
+            deform_state.reset();
+            constraint_state.reset_overrides();
+        }
         self.touched_scratch.clear();
 
         let mut notifications = Vec::new();

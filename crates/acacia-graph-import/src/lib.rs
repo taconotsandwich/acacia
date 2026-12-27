@@ -14,6 +14,7 @@ pub use acaciadata_graph::GraphImporter;
 /// Runtime package availability for Graph compiler domains.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GraphCompilerPackages {
+    pub animation2d: bool,
     pub animation3d: bool,
     pub audio: bool,
     pub behavior: bool,
@@ -28,6 +29,7 @@ pub fn register(registry: &mut impl ImporterRegistry, packages: GraphCompilerPac
 
 fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerRegistry {
     #[cfg(any(
+        feature = "animation2d",
         feature = "animation3d",
         feature = "audio",
         feature = "behavior",
@@ -36,6 +38,7 @@ fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerReg
     ))]
     {
         #[cfg(not(any(
+            feature = "animation2d",
             feature = "animation3d",
             feature = "audio",
             feature = "behavior",
@@ -50,6 +53,14 @@ fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerReg
             compilers
                 .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
                 .expect("the built-in Shader Graph compiler domain is unique and valid");
+        }
+        #[cfg(feature = "animation2d")]
+        if packages.animation2d {
+            compilers
+                .register(Arc::new(
+                    acacia_animation2d::graph::authoring::AnimationGraph2DCompiler::new(),
+                ))
+                .expect("the built-in 2D Animation Graph compiler domain is unique and valid");
         }
         #[cfg(feature = "animation3d")]
         if packages.animation3d {
@@ -74,6 +85,7 @@ fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerReg
         compilers
     }
     #[cfg(not(any(
+        feature = "animation2d",
         feature = "animation3d",
         feature = "audio",
         feature = "behavior",

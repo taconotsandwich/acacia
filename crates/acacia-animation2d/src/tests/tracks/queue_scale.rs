@@ -18,6 +18,7 @@ fn build_clip(name: &str, duration: f32, timelines: Vec<Timeline2D>) -> Animatio
         duration,
         timelines,
         tags: vec![],
+        sync_markers: Vec::new(),
     })
     .expect("valid test clip")
 }

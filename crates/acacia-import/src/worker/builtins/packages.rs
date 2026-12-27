@@ -177,6 +177,16 @@ fn register_graph_importers(registry: &mut impl ImporterRegistry, package_enable
         return;
     }
     let packages = acacia_graph_import::GraphCompilerPackages {
+        animation2d: {
+            #[cfg(feature = "acacia-animation2d")]
+            {
+                package_enabled(PACKAGE_ANIMATION2D)
+            }
+            #[cfg(not(feature = "acacia-animation2d"))]
+            {
+                false
+            }
+        },
         animation3d: {
             #[cfg(feature = "acacia-animation3d")]
             {

@@ -147,6 +147,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-gpu",
+ "acacia-graph",
  "acacia-image",
  "acacia-inspection",
  "acacia-light2d",
@@ -183,13 +184,21 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-editor",
  "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-graph",
  "acacia-inspection",
  "acacia-loader",
  "acacia-node",
+ "acacia-script-rs",
+ "acacia-timeline-editor",
+ "tempfile",
+ "toml",
+ "toml_edit",
  "uuid",
 ]
 
@@ -209,6 +218,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-value",
  "glam 0.34.2",
  "toml",
  "uuid",
@@ -3131,6 +3141,7 @@ dependencies = [
 name = "acacia-graph-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-asset",
  "acacia-audio",

@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::ComponentTypeId;
+use acacia_core::{AssetId, ComponentTypeId};
+use acacia_loader::Handle;
 use acacia_node::node_component::{field_error, with_entity_ref_rows, with_optional_entity_ref};
 use acacia_node::{
     DescriptorField, DescriptorFieldGroup, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError,
@@ -15,6 +16,8 @@ use acacia_node::{
 use glam::Vec2;
 
 use crate::animator::SpriteAnimator;
+use crate::graph::AnimationGraph2D;
+use crate::graph::eval::GraphInstance2D;
 use crate::physics_sync::{RagdollBoneEntry2D, RagdollMapping2D, SkeletonCollider};
 use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
 use crate::skeletal_animator::Animator2D;
@@ -235,6 +238,37 @@ impl DescriptorFieldGroup for RagdollBonesTable2D {
                 })
             })
             .collect()
+    }
+}
+
+/// Single-key `.node` adapter for [`Animator2D::graph_instance`], defaulting to
+/// an unbound nil handle when `"Graph"` is omitted.
+pub(crate) struct Animator2DGraphKey;
+
+impl DescriptorFieldGroup for Animator2DGraphKey {
+    type Value = GraphInstance2D;
+
+    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+        let asset_type = desc::DescriptorKey::new(<AnimationGraph2D as acacia_core::Asset>::TYPE_NAME)
+            .ok()
+            .map(desc::DescriptorRef::new);
+        vec![field_descriptor(
+            field,
+            display,
+            desc::FieldType::AssetRef { asset_type },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), value.graph.encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(GraphInstance2D::new(AssetId::NIL, 0));
+        };
+        let handle = Handle::<AnimationGraph2D>::decode_field(component, field, value)?;
+        Ok(GraphInstance2D::from_handle(handle, 0))
     }
 }
 

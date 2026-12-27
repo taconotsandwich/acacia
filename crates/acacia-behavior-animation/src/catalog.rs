@@ -2,18 +2,24 @@
 //! category and tooltip, the enum types its choice keys use, where its
 //! choices come from, and what it claims while it runs.
 
-#[cfg(feature = "animation3d")]
+#[cfg(any(feature = "animation2d", feature = "animation3d"))]
 use acacia_behavior::authoring::BehaviorTaskChoices;
 use acacia_behavior::authoring::BehaviorTaskClaim;
 use acacia_behavior::engine::NativeTaskType;
 
 #[cfg(feature = "animation3d")]
 use crate::parameter::{FIRE_TRIGGER, SET_BOOL, SET_FLOAT, SET_INT, SET_VECTOR3};
+#[cfg(feature = "animation2d")]
+use crate::parameter2d::{FIRE_TRIGGER_2D, SET_BOOL_2D, SET_FLOAT_2D, SET_INT_2D};
 use crate::playback::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 #[cfg(feature = "animation3d")]
 use crate::pose::{OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
 #[cfg(feature = "animation2d")]
 use crate::skeletal2d::PLAY_TRACK_CLIP;
+#[cfg(feature = "animation2d")]
+use crate::skeletal2d_graph::{
+    OBSERVE_MONTAGE_SLOT_2D, OBSERVE_TAG_2D, PLAY_MONTAGE_2D, PLAY_STATE_2D, QUEUE_STATE_2D,
+};
 #[cfg(feature = "animation2d")]
 use crate::sprite::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP};
 
@@ -29,6 +35,14 @@ const LOOP_MODE: &str = "acacia.animation.LoopMode";
 const SPRITE_REPLACEMENT: &str = "acacia.animation2d.SpriteReplacement";
 #[cfg(feature = "animation2d")]
 const TRACK_MIX_BLEND: &str = "acacia.animation2d.TrackMixBlend";
+#[cfg(feature = "animation2d")]
+const SLOT_REPLACEMENT_2D: &str = "acacia.animation2d.SlotReplacement";
+#[cfg(feature = "animation2d")]
+const RESTART_2D: &str = "acacia.animation2d.AnimationRestart";
+#[cfg(feature = "animation2d")]
+const SYNC_2D: &str = "acacia.animation2d.AnimationSync";
+#[cfg(feature = "animation2d")]
+const SCOPE_2D: &str = "acacia.animation2d.Animation2DParameterScope";
 #[cfg(feature = "animation3d")]
 const SLOT_REPLACEMENT: &str = "acacia.animation3d.SlotReplacement";
 #[cfg(feature = "animation3d")]
@@ -37,6 +51,26 @@ const RESTART: &str = "acacia.animation3d.AnimationRestart";
 const SYNC: &str = "acacia.animation3d.AnimationSync";
 #[cfg(feature = "animation3d")]
 const SCOPE: &str = "acacia.animation3d.PoseParameterScope";
+
+/// The domain whose editor reads the 2D graph tasks' choices from their assets.
+#[cfg(feature = "animation2d")]
+const GRAPH_2D_CHOICES: &str = "acacia.animation2d";
+
+#[cfg(feature = "animation2d")]
+fn graph_2d_choices(
+    source: &str,
+    from: &[&str],
+    filter: Option<&str>,
+    filter_from: Option<&str>,
+) -> BehaviorTaskChoices {
+    BehaviorTaskChoices {
+        domain: GRAPH_2D_CHOICES.to_string(),
+        source: source.to_string(),
+        from: from.iter().map(|field| field.to_string()).collect(),
+        filter: filter.map(str::to_string),
+        filter_from: filter_from.map(str::to_string),
+    }
+}
 
 /// The domain whose editor reads the pose tasks' choices from their assets.
 #[cfg(feature = "animation3d")]
@@ -115,6 +149,80 @@ pub(crate) fn listed(declared: NativeTaskType) -> NativeTaskType {
         .with_enum_type("OnExit", PLAYBACK_STOP)
         .with_claim("Track", held_until_finished("skeletal2d-track", &["Target"], false))
         .with_claim("Playback", playback_key()),
+        #[cfg(feature = "animation2d")]
+        SET_BOOL_2D => set_2d(
+            list(
+                declared,
+                "Set 2D Animation Bool",
+                "Sets a bool parameter on an Animator2D.",
+            ),
+            "bool",
+        ),
+        #[cfg(feature = "animation2d")]
+        SET_INT_2D => set_2d(
+            list(
+                declared,
+                "Set 2D Animation Int",
+                "Sets an int parameter on an Animator2D.",
+            ),
+            "int",
+        ),
+        #[cfg(feature = "animation2d")]
+        SET_FLOAT_2D => set_2d(
+            list(
+                declared,
+                "Set 2D Animation Float",
+                "Sets a float parameter on an Animator2D.",
+            ),
+            "float",
+        ),
+        #[cfg(feature = "animation2d")]
+        FIRE_TRIGGER_2D => list(
+            declared,
+            "Fire 2D Animation Trigger",
+            "Fires a trigger parameter on an Animator2D.",
+        )
+        .with_choices(
+            "Parameter",
+            graph_2d_choices("parameters", &["Graph"], Some("trigger"), None),
+        ),
+        #[cfg(feature = "animation2d")]
+        OBSERVE_MONTAGE_SLOT_2D => list(
+            declared,
+            "Observe 2D Montage Slot",
+            "Observes that a 2D montage holds a slot.",
+        )
+        .with_enum_type("Mode", OBSERVATION)
+        .with_choices("Slot", graph_2d_choices("slots", &["Graph", "Montage"], None, None)),
+        #[cfg(feature = "animation2d")]
+        OBSERVE_TAG_2D => list(
+            declared,
+            "Observe 2D Animation Tag",
+            "Observes that a 2D tag is active.",
+        )
+        .with_enum_type("Mode", OBSERVATION)
+        .with_choices("Tag", graph_2d_choices("tags", &["Graph", "Montage"], None, None)),
+        #[cfg(feature = "animation2d")]
+        PLAY_MONTAGE_2D => list(declared, "Play 2D Montage", "Plays a 2D montage on an Animator2D.")
+            .with_enum_type("Replacement", SLOT_REPLACEMENT_2D)
+            .with_enum_type("Completion", COMPLETION)
+            .with_enum_type("OnExit", PLAYBACK_STOP)
+            .with_claim("Montage", held_until_finished("montage2d", &["Target"], false))
+            .with_claim("Playback", playback_key()),
+        #[cfg(feature = "animation2d")]
+        PLAY_STATE_2D => state_2d(list(
+            declared,
+            "Play 2D Animation State",
+            "Plays a 2D graph state on an Animator2D.",
+        ))
+        .with_enum_type("Restart", RESTART_2D)
+        .with_claim("Channel", held_until_finished("skeletal2d-channel", &["Target"], false)),
+        #[cfg(feature = "animation2d")]
+        QUEUE_STATE_2D => state_2d(list(
+            declared,
+            "Queue 2D Animation State",
+            "Queues a 2D graph state after the one under a key.",
+        )),
         #[cfg(feature = "animation3d")]
         SET_BOOL => set(
             list(declared, "Set Pose Bool", "Sets a bool parameter on an Animator3D."),
@@ -189,6 +297,25 @@ pub(crate) fn listed(declared: NativeTaskType) -> NativeTaskType {
 /// `declared` under `name` in the animation category, with `tooltip`.
 fn list(declared: NativeTaskType, name: &str, tooltip: &str) -> NativeTaskType {
     declared.with_name(name).with_category(CATEGORY).with_tooltip(tooltip)
+}
+
+#[cfg(feature = "animation2d")]
+fn set_2d(declared: NativeTaskType, kind: &str) -> NativeTaskType {
+    declared.with_enum_type("Scope", SCOPE_2D).with_choices(
+        "Parameter",
+        graph_2d_choices("parameters", &["Graph"], Some(kind), None),
+    )
+}
+
+#[cfg(feature = "animation2d")]
+fn state_2d(declared: NativeTaskType) -> NativeTaskType {
+    declared
+        .with_enum_type("Sync", SYNC_2D)
+        .with_enum_type("Completion", COMPLETION)
+        .with_enum_type("OnExit", PLAYBACK_STOP)
+        .with_choices("Channel", graph_2d_choices("channels", &["Graph"], None, None))
+        .with_choices("State", graph_2d_choices("states", &["Graph"], None, Some("Channel")))
+        .with_claim("Playback", playback_key())
 }
 
 /// A set task's listing: its scope, and the parameters of `kind` its

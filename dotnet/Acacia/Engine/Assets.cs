@@ -157,6 +157,12 @@ public static partial class Assets
         RegisterAssetServerAsset<AnimationClip2DAsset>("acacia.animation2d.animationclip2d", static (id, handle) =>
             new AnimationClip2DAsset(id, handle)
         );
+        RegisterAssetServerAsset<AnimationGraph2DAsset>("acacia.animation2d.animationgraph", static (id, _) =>
+            new AnimationGraph2DAsset(id)
+        );
+        RegisterAssetServerAsset<Montage2DAsset>("acacia.animation2d.montage", static (id, handle) =>
+            new Montage2DAsset(id, handle)
+        );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
         RegisterCatalogType<Terrain2D.ShapeProfileAsset>("acacia.terrain.shapeprofile");

@@ -2,6 +2,7 @@
 
 mod animation_clip2d;
 pub mod mesh_baker;
+mod montage2d;
 mod skeleton2d;
 mod skin2d;
 mod skin_document;
@@ -19,4 +20,5 @@ pub fn register(registry: &mut impl ImporterRegistry) {
     registry.register_typed_data(skeleton2d::skeleton2d());
     registry.register_typed_data(skin2d::skin2d());
     registry.register_typed_data(animation_clip2d::animation_clip2d());
+    registry.register_typed_data(montage2d::montage_2d());
 }

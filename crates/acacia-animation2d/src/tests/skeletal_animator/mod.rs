@@ -157,6 +157,7 @@ fn make_translate_x_clip(
         duration,
         timelines: vec![Timeline2D::BoneTranslateX { bone: 0, curve }],
         tags,
+        sync_markers: Vec::new(),
     };
     let clip = AnimationClip2D::from_stored(stored).expect("valid clip");
     (id, loaded_handle(id, clip))
@@ -833,6 +834,7 @@ fn plugin_registers_all_2d_skeletal_and_bone_mask_loaders() {
         duration: 0.5,
         timelines: Vec::new(),
         tags: Vec::new(),
+        sync_markers: Vec::new(),
     })
     .expect("encode clip");
     let mask_bytes = typed_payload::encode(BoneMask::TYPE_NAME, &BoneMask::new(2)).expect("encode mask");
