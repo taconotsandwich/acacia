@@ -54,6 +54,13 @@ pub enum WebBuildError {
         stderr: String,
     },
 
+    #[error("compile web bridge object {} failed ({status}): {stderr}", path.display())]
+    CompileWebBridgeNonZeroExit {
+        path: PathBuf,
+        status: ExitStatus,
+        stderr: String,
+    },
+
     #[error("serialize browser publish receipt: {0}")]
     SerializeBrowserPublishReceipt(#[source] toml::ser::Error),
 

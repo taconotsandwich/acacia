@@ -20,6 +20,8 @@ impl Project {
                 "[project]\nname = \"web-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
             ),
             ("engine/Acacia.Engine.dll", "engine"),
+            ("bridge/acacia_web_bridge.o", "bridge-obj"),
+            ("bridge/acacia_web_bridge.lib.js", "bridge-lib-js"),
             ("assets/hero.acaciadata", "hero"),
             ("assets/hero.png", "hero"),
             ("assets/scripts/csharp/Game.csproj", "<Project />"),
@@ -57,7 +59,15 @@ impl Project {
             .map(|argument| (*argument).to_owned())
             .collect::<Vec<_>>();
         let engine = self.path("engine/Acacia.Engine.dll");
-        BrowserPublishReceipt::capture(&self.context, dotnet_sdk, &arguments, &[&engine]).unwrap()
+        let bridge_obj = self.path("bridge/acacia_web_bridge.o");
+        let bridge_js_lib = self.path("bridge/acacia_web_bridge.lib.js");
+        BrowserPublishReceipt::capture(
+            &self.context,
+            dotnet_sdk,
+            &arguments,
+            &[&engine, &bridge_obj, &bridge_js_lib],
+        )
+        .unwrap()
     }
 
     fn capture(&self) -> BrowserPublishReceipt {
@@ -89,8 +99,14 @@ fn an_input_msbuild_does_not_compare_changes_the_receipt() {
     assert_ne!(project.capture_with("10.0.405", &["-c", "Release"]), base);
 
     type Change = fn(&Project);
-    let changes: [(&str, Change); 14] = [
+    let changes: [(&str, Change); 16] = [
         ("engine", |project| project.write("engine/Acacia.Engine.dll", "other")),
+        ("bridge object", |project| {
+            project.write("bridge/acacia_web_bridge.o", "other-obj")
+        }),
+        ("bridge js library", |project| {
+            project.write("bridge/acacia_web_bridge.lib.js", "other-lib-js")
+        }),
         ("project", |project| {
             project.write("assets/scripts/csharp/Game.csproj", "<Project></Project>")
         }),

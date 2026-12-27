@@ -63,8 +63,8 @@ fn callback_descriptors_have_pointer_layouts_and_managed_pointer_fields() {
     let managed = crate::emit_csharp::emit_csharp_ffi_types(&model).remove(0).1;
     assert!(managed.contains("public IntPtr Process;"));
     assert!(managed.contains("public IntPtr Release;"));
-    let web = crate::emit_web_bridge::emitters::emit_web_bridge_c(&model);
-    assert!(web.contains("typedef uint32_t acacia_process_t;"));
+    let web = crate::emit_web_bridge::emitters::emit_web_bridge_rust(&model);
+    assert!(web.rust_source.contains("pub type AcaciaProcess = u32;"));
     assert!(
         ApiModel::load_str(
             r#"

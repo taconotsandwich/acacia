@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 | `emit_rust`, `emit_material` | Rust FFI types with inline compile-time `size_of` and `offset_of!` layout assertions, managed component enablement and the retain list; the PBR parameter structs for Rust; the built-in material field table and the property keys with their hashes and layout rows |
 | `emit_csharp` | C# FFI types (one `FfiTypes.g.cs` per declared namespace) and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
-| `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
+| `emit_web_bridge` | The browser bridge in `#![no_std]` Rust, Emscripten JS library and host JS (`emitters::emit_web_bridge_rust`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime`, `rust_parts` and the JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |
 | `emit_ui_properties` | UI property id declarations (`UIPropertyId.g.cs`) from `acacia-ui-style`; per-call `acacia_ui_*` P/Invokes and `FfiDomRect`/`FfiUIEvent` come from `api/ui.toml` |
 | `emit_editor_routes` | Managed editor route constants from `RouteId`s, each package route inside an `#if` of its packages |

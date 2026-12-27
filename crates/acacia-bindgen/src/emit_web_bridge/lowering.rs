@@ -5,14 +5,15 @@ use crate::schema::{FunctionDesc, ParamDesc, TypeKind, parse_fn_pointer};
 use crate::type_size::parse_fixed_array;
 
 use super::types::{
-    base_type, c_type, fixed_type_align, fixed_type_size, is_pointer, is_scalar_for_wasm, js_scalar_type,
-    single_field_struct_return, web_field_offsets,
+    base_type, fixed_type_align, fixed_type_size, is_pointer, is_scalar_for_wasm, js_scalar_type, rust_ident,
+    rust_type, single_field_struct_return, web_field_offsets,
 };
 
 #[derive(Debug)]
 pub(super) struct LoweredParam {
-    pub(super) c_ty: String,
-    pub(super) c_name: String,
+    pub(super) rust_ty: String,
+    pub(super) rust_name: String,
+    pub(super) js_name: String,
     pub(super) call_arg: String,
     pub(super) js: JsParamSpec,
 }
@@ -173,34 +174,39 @@ pub(super) fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<Lower
     let mut lowered = Vec::with_capacity(func.params.len());
     for (index, param) in func.params.iter().enumerate() {
         let js = lowered_js_param(model, func, index, param);
-        let (c_ty, c_name, call_arg) = if parse_fn_pointer(&param.ty).is_some() {
-            // EM_JS splits its parameter list at commas, so the pointer
-            // crosses as an address.
+        let ident = rust_ident(&param.name);
+        let (rust_ty, rust_name, js_name, call_arg) = if parse_fn_pointer(&param.ty).is_some() {
+            // Function pointers cross to the JS import as a raw table index.
             (
-                "uintptr_t".to_string(),
+                "usize".to_string(),
+                ident.clone(),
                 param.name.clone(),
-                format!("(uintptr_t){}", param.name),
+                format!("{ident}.map_or(0usize, |f| f as usize)"),
             )
         } else if is_pointer(&param.ty) {
-            (c_type(model, &param.ty), param.name.clone(), param.name.clone())
+            (rust_type(&param.ty), ident.clone(), param.name.clone(), ident)
         } else if let Some((_, field_name, field_ty)) = single_field_struct_return(model, &param.ty) {
+            let flattened = format!("{}_{}", param.name, field_name);
             (
-                c_type(model, field_ty),
-                format!("{}_{}", param.name, field_name),
-                format!("{}.{}", param.name, field_name),
+                rust_type(field_ty),
+                rust_ident(&flattened),
+                flattened,
+                format!("{ident}.{}", rust_ident(field_name)),
             )
         } else if is_scalar_for_wasm(model, &param.ty) {
-            (c_type(model, &param.ty), param.name.clone(), param.name.clone())
+            (rust_type(&param.ty), ident.clone(), param.name.clone(), ident)
         } else {
             (
-                format!("const {}*", c_type(model, &param.ty)),
+                format!("*const {}", rust_type(&param.ty)),
+                ident.clone(),
                 param.name.clone(),
-                format!("&{}", param.name),
+                format!("&{ident}"),
             )
         };
         lowered.push(LoweredParam {
-            c_ty,
-            c_name,
+            rust_ty,
+            rust_name,
+            js_name,
             call_arg,
             js,
         });

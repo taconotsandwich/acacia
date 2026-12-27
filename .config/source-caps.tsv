@@ -153,7 +153,7 @@ crates/acacia-bindgen/src/tests/emit_rust/mod.rs	-	4
 crates/acacia-bindgen/src/tests/emit_web_bridge/audio_options.rs	-	13
 crates/acacia-bindgen/src/tests/emit_web_bridge/audio_presets.rs	-	16
 crates/acacia-bindgen/src/tests/emit_web_bridge/audio_worker.rs	-	1
-crates/acacia-bindgen/src/tests/emit_web_bridge/emission.rs	-	6
+crates/acacia-bindgen/src/tests/emit_web_bridge/emission.rs	-	5
 crates/acacia-bindgen/src/tests/emit_web_bridge/inline_borrows.rs	-	5
 crates/acacia-bindgen/src/tests/emit_web_bridge/native_callbacks.rs	-	1
 crates/acacia-bindgen/src/tests/emit_web_bridge/single_outputs.rs	-	4

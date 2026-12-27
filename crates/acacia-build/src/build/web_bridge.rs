@@ -1,22 +1,33 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::sdk_prepare::write_if_different;
 use super::{BuildContext, BuildError};
 
-pub(super) fn write_web_bridge_artifacts(
-    ctx: &BuildContext,
-) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), BuildError> {
+pub(super) struct WebBridgeArtifacts {
+    pub(super) object_path: PathBuf,
+    pub(super) js_library_path: PathBuf,
+    pub(super) emcc_exports: Vec<String>,
+    pub(super) js_path: PathBuf,
+    pub(super) host_js_path: PathBuf,
+    pub(super) browser_exports_cs_path: PathBuf,
+}
+
+pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<WebBridgeArtifacts, BuildError> {
     let model = acacia_bindgen::ApiModel::load_workspace(&ctx.engine_source_root)?;
+    let rust_bridge = acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_rust(&model);
+    let threaded = ctx.uses_audio_worklet();
+    let emcc_exports = rust_bridge.emcc_exported_functions(threaded);
 
     let bridge_dir = ctx.paths.web_bridge_dir();
-    let c_path = bridge_dir.join("acacia_web_bridge.c");
+    let rs_path = bridge_dir.join("acacia_web_bridge.rs");
+    let object_path = bridge_dir.join("acacia_web_bridge.o");
+    let js_library_path = bridge_dir.join("acacia_web_bridge.lib.js");
     let js_path = bridge_dir.join("acacia_web_bridge.js");
     let host_js_path = bridge_dir.join("acacia_web_host.js");
     let browser_exports_cs_path = bridge_dir.join("AcaciaBrowserExports.g.cs");
-    write_if_different(
-        &c_path,
-        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_c(&model).as_bytes(),
-    )?;
+
+    write_if_different(&rs_path, rust_bridge.rust_source.as_bytes())?;
+    write_if_different(&js_library_path, rust_bridge.js_library.as_bytes())?;
     write_if_different(
         &js_path,
         acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_js(&model).as_bytes(),
@@ -26,7 +37,83 @@ pub(super) fn write_web_bridge_artifacts(
         &browser_exports_cs_path,
         emit_web_browser_exports_cs(ctx.test_host.is_some()).as_bytes(),
     )?;
-    Ok((c_path, js_path, host_js_path, browser_exports_cs_path))
+    compile_web_bridge_object(ctx, &rs_path, &object_path, threaded)?;
+
+    Ok(WebBridgeArtifacts {
+        object_path,
+        js_library_path,
+        emcc_exports,
+        js_path,
+        host_js_path,
+        browser_exports_cs_path,
+    })
+}
+
+fn compile_web_bridge_object(
+    ctx: &BuildContext,
+    source_path: &Path,
+    object_path: &Path,
+    threaded: bool,
+) -> Result<(), BuildError> {
+    let bridge_dir = object_path.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(bridge_dir)?;
+    let temp = tempfile::Builder::new()
+        .prefix("acacia_web_bridge-")
+        .suffix(".o")
+        .tempfile_in(bridge_dir)?;
+    let mut command = web_bridge_rustc_command(ctx, source_path, temp.path(), threaded)?;
+    let output = ctx.run_command(&mut command, "compile web bridge object")?;
+    if !output.status.success() {
+        return Err(crate::error::WebBuildError::CompileWebBridgeNonZeroExit {
+            path: source_path.to_path_buf(),
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
+    }
+
+    let object_bytes = std::fs::read(temp.path())?;
+    write_if_different(object_path, &object_bytes)?;
+    Ok(())
+}
+
+fn web_bridge_rustc_command(
+    ctx: &BuildContext,
+    source_path: &Path,
+    output_path: &Path,
+    threaded: bool,
+) -> Result<std::process::Command, BuildError> {
+    let mut command = std::process::Command::new("rustc");
+    command
+        .args([
+            "--crate-type=lib",
+            "--crate-name",
+            "acacia_web_bridge",
+            "--edition=2024",
+            "--target",
+            "wasm32-unknown-unknown",
+            "-C",
+            "opt-level=z",
+            "-C",
+            "panic=abort",
+            "-C",
+            "target-cpu=mvp",
+            "--emit=obj",
+            "--check-cfg",
+            "cfg(acacia_web_threads)",
+        ])
+        .arg("-o")
+        .arg(output_path)
+        .arg(source_path)
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTC_WORKSPACE_WRAPPER");
+    if threaded {
+        command.args(["--cfg", "acacia_web_threads"]);
+    }
+    acacia_engine_identity::toolchain::pin(&mut command, &ctx.engine_source_root)?;
+    Ok(command)
 }
 
 pub(super) fn emit_web_browser_exports_cs(project_tests: bool) -> String {
