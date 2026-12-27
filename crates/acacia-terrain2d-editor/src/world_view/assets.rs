@@ -7,7 +7,7 @@ use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, collect_world_view_asset_ids,
     preload_world_view_assets, single_world_view_asset_status,
 };
-use acacia_terrain::terrain2d::{ShapeProfile, Terrain2D};
+use acacia_terrain2d::{ShapeProfile, Terrain2D};
 
 /// Loads the shape profiles the world's Terrain2Ds name, and counts them
 /// until they load: all of them are missing while the world has no asset

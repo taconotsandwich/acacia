@@ -110,5 +110,5 @@ pub(crate) fn is_straight(spline: &Spline2D, segment: usize) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_outline/mod.rs"]
+#[path = "tests/terrain2d_outline/mod.rs"]
 mod tests;

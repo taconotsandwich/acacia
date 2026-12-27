@@ -4,7 +4,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite};
 
-use crate::terrain2d::{
+use crate::{
     ShapeAngleRange, ShapeFill, ShapePointStyle, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 

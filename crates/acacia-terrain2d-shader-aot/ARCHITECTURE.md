@@ -1,7 +1,7 @@
 # acacia-terrain2d-shader-aot
 
 The 2D terrain package's shader group for player and editor bakes: it
-hands `acacia-terrain`'s `SHAPE_SHADER_VARIANTS` to the offline shader
+hands `acacia-terrain2d`'s `SHAPE_SHADER_VARIANTS` to the offline shader
 compiler.
 
 Package: `acacia-terrain2d`. Zone: tooling.
@@ -29,12 +29,12 @@ Package: `acacia-terrain2d`. Zone: tooling.
 1. Selecting `acacia-terrain2d` on top of the 2D rendering packages adds
    exactly the `terrain2d` set and its four painter variants; an
    unrelated package selects nothing.
-2. The sets come from `acacia-terrain` built with `shader-authoring`, so
+2. The sets come from `acacia-terrain2d` built with `shader-authoring`, so
    the WGSL sources stay out of game builds of that crate.
 
 ## Dependencies
 
-- `acacia-terrain` (`shader-authoring`, `terrain2d`),
+- `acacia-terrain2d` (`shader-authoring`),
   `acacia-shader-groups`; `acacia-light2d` and `acacia-render2d` with
   `acacia-lighting2d`.
 - Dependents: `acacia-build`, `acacia-editor-shaders`.

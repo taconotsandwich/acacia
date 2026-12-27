@@ -5,7 +5,7 @@ use crate::routes::Terrain2DRoute;
 use crate::spline::{arg, finite, spline};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_spline::SplineData;
-use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D};
+use acacia_terrain2d::{ShapePointStyle, Terrain2D};
 use serde_json::{Value, json};
 
 pub(crate) fn answer(route: Terrain2DRoute, request: &EditorHostRequest) -> EditorHostResponse {
@@ -31,8 +31,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
                 return Err("Terrain2D needs one point style per spline point".into());
             }
             for style in &styles {
-                acacia_terrain::engine::terrain2d::validate_shape_point_style(style)
-                    .map_err(|error| error.to_string())?;
+                acacia_terrain2d::engine::validate_shape_point_style(style).map_err(|error| error.to_string())?;
             }
             let fraction = finite(request, "fraction")?;
             Ok(

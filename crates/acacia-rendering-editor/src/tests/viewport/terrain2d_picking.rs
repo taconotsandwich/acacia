@@ -1,4 +1,4 @@
-use acacia_terrain::terrain2d::{ShapeMeshCache, Terrain2D, rebuild_terrain_2d_mesh_system};
+use acacia_terrain2d::{ShapeMeshCache, Terrain2D, rebuild_terrain_2d_mesh_system};
 
 use super::canvas_picking::world_to_pixel;
 use super::*;

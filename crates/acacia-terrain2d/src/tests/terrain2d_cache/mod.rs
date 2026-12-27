@@ -6,7 +6,7 @@ use acacia_render2d::Sprite;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
-use crate::terrain2d::{ShapeAngleRange, ShapeFill, ShapePointStyle, TerrainError, TerrainPlugin2D};
+use crate::{ShapeAngleRange, ShapeFill, ShapePointStyle, TerrainError, TerrainPlugin2D};
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());

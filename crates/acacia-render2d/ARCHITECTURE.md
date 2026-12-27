@@ -108,7 +108,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
   optional `acacia-light2d`, `acacia-ui-paint`; `acacia-wgsl-minify` in
   `build.rs`.
 - Dependents: `acacia-runtime`, `acacia`, 2D packages (`acacia-animation2d`,
-  `acacia-particles2d`, `acacia-tilemap`, `acacia-terrain`, `acacia-tween`)
+  `acacia-particles2d`, `acacia-tilemap`, `acacia-terrain2d`, `acacia-tween`)
   and their `-ffi`, `-editor`, import and `-shader-aot` crates,
   `acacia-build`, `acacia-import-support`.
 

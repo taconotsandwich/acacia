@@ -7,7 +7,7 @@ use acacia_node::NodePlugin;
 use acacia_physics2d::{Collider2D, ColliderShape2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
-use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, TerrainPlugin2D};
+use acacia_terrain2d::{ShapePointStyle, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
 
 /// Gives `terrain` an open spline through `points`, each in the default style.

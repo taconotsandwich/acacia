@@ -77,6 +77,7 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-text = { path = "../acacia-text", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-tilemap-core = { path = "../acacia-tilemap-core", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
@@ -93,8 +94,8 @@ acacia-window-script = { path = "../acacia-window-script", optional = true }
 [features]
 acacia-terrain2d = [
     "acacia-rendering2d",
-    "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/render-2d",
+    "dep:acacia-terrain2d",
+    "acacia-terrain2d?/render-2d",
 ]
 profiler = [
     "std",
@@ -232,7 +233,7 @@ acacia-physics2d = [
     "dimension-2d",
     "acacia-animation-core?/physics",
     "acacia-tilemap?/physics-2d",
-    "acacia-terrain-runtime?/physics-2d",
+    "acacia-terrain2d?/physics-2d",
     "acacia-particles2d?/physics-2d",
     "acacia-navigation2d?/physics-2d",
 ]

@@ -6,7 +6,7 @@ use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
 };
-use acacia_terrain::terrain2d::{ShapeMeshCache, Terrain2D};
+use acacia_terrain2d::{ShapeMeshCache, Terrain2D};
 use glam::Vec2;
 
 use super::geometry::terrain2d_world_hit;

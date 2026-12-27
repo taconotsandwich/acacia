@@ -1,0 +1,61 @@
+[package]
+name = "acacia-terrain2d"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
+render-2d = [
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "dep:acacia-rhi",
+    "dep:acacia-shader",
+    "dep:bytemuck",
+    "acacia-render2d/render",
+]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
+physics-2d = ["dep:acacia-physics2d"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false, features = ["std"] }
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-image = { path = "../acacia-image", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std", "dimension-2d"] }
+bytemuck = { workspace = true, optional = true }
+earcutr = { version = "=0.5.0" }
+glam.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring", "development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d", "authoring"] }
+toml = { workspace = true, features = ["parse"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

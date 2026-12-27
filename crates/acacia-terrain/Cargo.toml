@@ -7,11 +7,6 @@ publish = false
 
 [features]
 default = []
-dimension-2d = [
-    "acacia-ecs?/dimension-2d",
-    "acacia-node?/dimension-2d",
-    "acacia-spline?/dimension-2d",
-]
 dimension-3d = [
     "acacia-ecs?/dimension-3d",
     "acacia-node?/dimension-3d",
@@ -53,40 +48,13 @@ render-3d = [
     "dep:bytemuck",
 ]
 shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
-# The 2D shape terrain (`terrain2d` module): control points, outline
-# geometry, the ShapeProfile asset and the fill, edge and corner mesh.
-# Independent of the 3D heightmap `terrain3d`, so a 2D-only build carries no
-# `dimension-3d` crate.
-terrain2d = [
-    "dimension-2d",
-    "dep:acacia-api-desc",
-    "dep:acacia-app",
-    "dep:acacia-core",
-    "dep:acacia-ecs",
-    "dep:acacia-loader",
-    "dep:acacia-node",
-    "dep:acacia-render2d",
-    "dep:acacia-spline",
-    "dep:earcutr",
-]
-render-2d = [
-    "terrain2d",
-    "dep:acacia-gpu",
-    "dep:acacia-rhi",
-    "dep:acacia-image",
-    "dep:acacia-render",
-    "dep:acacia-shader",
-    "dep:bytemuck",
-    "acacia-render2d/render",
-]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-rendering3d`
 # engine package (3D rendering, which terrain requires) does not drag in
 # `acacia-physics3d`; the `acacia-physics3d` engine package weakly re-enables
 # this feature when both 3D rendering and 3D physics are selected. Mirrors
-# the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
+# the `acacia-tilemap3d` crate's own `physics-3d = ["dep:acacia-physics3d"]`
 # gate.
-physics-2d = ["terrain2d", "dep:acacia-physics2d"]
 physics-3d = ["terrain3d", "dep:acacia-physics3d"]
 # The Rust script twins of the C# Terrain3D calls that reach the terrain's
 # tile children through a `ScriptCtx`; the facade `script` feature turns it on.
@@ -108,16 +76,12 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
-acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
-acacia-spline = { path = "../acacia-spline", default-features = false, features = ["std"], optional = true }
 bytemuck = { workspace = true, optional = true }
-earcutr = { version = "=0.5.0", optional = true }
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true

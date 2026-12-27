@@ -3,7 +3,7 @@ use acacia_core::{AssetId, Color};
 use acacia_ffi_abi::{IdIn, IdOut, In, Out, required};
 use acacia_loader::Handle;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
-use acacia_terrain::terrain2d::TerrainError;
+use acacia_terrain2d::TerrainError;
 
 use crate::access::{get_property, mutate};
 use crate::types::invalid;

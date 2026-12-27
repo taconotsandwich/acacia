@@ -236,14 +236,7 @@ fn point_edit(
     index: i32,
     point: In<'_, FfiSplinePoint2D>,
     style: In<'_, FfiShapePointStyle>,
-) -> Result<
-    (
-        usize,
-        acacia_spline::SplinePoint2D,
-        acacia_terrain::terrain2d::ShapePointStyle,
-    ),
-    StatusCode,
-> {
+) -> Result<(usize, acacia_spline::SplinePoint2D, acacia_terrain2d::ShapePointStyle), StatusCode> {
     let point = required(point).map_err(|err| report("point", err))?;
     let style = required(style).map_err(|err| report("style", err))?;
     let index = usize::try_from(index).map_err(|_| invalid("shape point index is out of range"))?;

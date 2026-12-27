@@ -369,7 +369,7 @@ the anti-aliasing and the composite, and at `AfterRendering` on the frame.
 
 Engine WGSL lives in `shaders/` (`common/`, `pbr/`, `light/`, `post/`,
 `sky/`, `vfx/`, `ui/`, ...) and in the `src/shaders/` folders of
-`acacia-render2d`, `acacia-terrain` and `acacia-tilemap`. Renderer crates
+`acacia-render2d`, `acacia-terrain`, `acacia-terrain2d` and `acacia-tilemap`. Renderer crates
 mirror what they embed into `OUT_DIR` from `build.rs` through
 `acacia-wgsl-minify`, which keeps line counts so naga's spans stay right,
 and `include_str!` the copies.

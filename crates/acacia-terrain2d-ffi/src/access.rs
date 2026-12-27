@@ -2,8 +2,8 @@ use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
-use acacia_terrain::engine::terrain2d::{apply_terrain_2d, check_terrain_2d};
-use acacia_terrain::terrain2d::{Terrain2D, TerrainError};
+use acacia_terrain2d::engine::{apply_terrain_2d, check_terrain_2d};
+use acacia_terrain2d::{Terrain2D, TerrainError};
 
 const OVERLAY: &str = "acacia.terrain.Terrain2D";
 const MISSING: &str = "entity has no Terrain2D";

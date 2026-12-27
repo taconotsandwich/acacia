@@ -150,7 +150,7 @@ fn engine_app() -> App {
     #[cfg(feature = "editor-package-acacia-tilemap")]
     app.add_plugin(TilemapPlugin2D);
     #[cfg(feature = "editor-package-acacia-terrain2d")]
-    app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
+    app.add_plugin(acacia_terrain2d::TerrainPlugin2D);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight /
     // ShadowCaster).
     #[cfg(feature = "editor-package-acacia-lighting2d")]

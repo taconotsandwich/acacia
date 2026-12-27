@@ -154,8 +154,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
 
     #[cfg(feature = "acacia-terrain2d")]
     {
-        app.world
-            .register_component::<acacia_terrain::terrain2d::Terrain2D>("Terrain2D");
+        app.world.register_component::<acacia_terrain2d::Terrain2D>("Terrain2D");
     }
 
     #[cfg(feature = "acacia-terrain3d")]

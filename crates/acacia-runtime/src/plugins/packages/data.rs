@@ -25,6 +25,6 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(any(feature = "acacia-terrain2d", feature = "internal-server-terrain2d"))]
     if config.has_package("acacia-terrain2d") {
-        app.add_plugin(acacia_terrain_runtime::terrain2d::TerrainPlugin2D);
+        app.add_plugin(acacia_terrain2d::TerrainPlugin2D);
     }
 }

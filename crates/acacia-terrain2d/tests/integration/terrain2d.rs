@@ -6,7 +6,7 @@ use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
-use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
+use acacia_terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -126,7 +126,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
     assert_eq!(actual.update_collider(), expected.update_collider());
     assert_eq!(actual.collider_detail(), expected.collider_detail());
     assert_eq!(actual.collider_offset(), expected.collider_offset());
-    acacia_terrain::engine::terrain2d::validate_terrain_2d(actual).expect("loaded terrain remains valid");
+    acacia_terrain2d::engine::validate_terrain_2d(actual).expect("loaded terrain remains valid");
 }
 
 #[test]

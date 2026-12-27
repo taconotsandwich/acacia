@@ -158,5 +158,5 @@ fn same_sprites(a: &HashMap<AssetId, Arc<Sprite>>, b: &HashMap<AssetId, Arc<Spri
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_cache/mod.rs"]
+#[path = "tests/terrain2d_cache/mod.rs"]
 mod tests;

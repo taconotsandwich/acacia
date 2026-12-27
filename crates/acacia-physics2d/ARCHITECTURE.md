@@ -119,7 +119,7 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-events`, `acacia-app` (settings), `acacia-node` and `acacia-api-desc` (descriptors), `acacia-binary`;
   `acacia-script-host` with `native-scripts`.
 - Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`, `acacia-navigation2d`, `acacia-particles2d`,
-  `acacia-tilemap`, `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
+  `acacia-tilemap`, `acacia-terrain2d`, `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
   `acacia-editor-manifest`.
 
 ## Features

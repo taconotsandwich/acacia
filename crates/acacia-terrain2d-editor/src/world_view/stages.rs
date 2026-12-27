@@ -6,8 +6,8 @@ const TERRAIN2D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-terrain2d",
     order: 33,
     apply: |app| {
-        app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
-        app.add_plugin(acacia_terrain::terrain2d::TerrainRenderPlugin2D);
+        app.add_plugin(acacia_terrain2d::TerrainPlugin2D);
+        app.add_plugin(acacia_terrain2d::TerrainRenderPlugin2D);
     },
 });
 

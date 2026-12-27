@@ -8,7 +8,7 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_render2d::{Sprite, SpriteAlphaEncoding, StoredAtlasEntry, StoredSprite, StoredTextureAtlas, TextureAtlas};
-use acacia_terrain::terrain2d::{
+use acacia_terrain2d::{
     SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePointStyle, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
     StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
@@ -178,15 +178,15 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         let profile = server.get_handle::<ShapeProfile>(profile_id).unwrap();
         let profile = profile.get().expect("canonical profile must be loaded");
         assert_eq!(
-            acacia_terrain::engine::terrain2d::shape_profile_fill(&profile).texture,
+            acacia_terrain2d::engine::shape_profile_fill(&profile).texture,
             Some(fill_image_id)
         );
         assert_eq!(
-            acacia_terrain::engine::terrain2d::shape_profile_fill(&profile).normal_map,
+            acacia_terrain2d::engine::shape_profile_fill(&profile).normal_map,
             Some(fill_normal_id)
         );
         assert_eq!(
-            acacia_terrain::engine::terrain2d::shape_profile_angle_ranges(&profile)[0].sprites[0].id(),
+            acacia_terrain2d::engine::shape_profile_angle_ranges(&profile)[0].sprites[0].id(),
             sprite_id
         );
 

@@ -11,7 +11,7 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_spline_ffi::FfiSplinePoint2D;
-use acacia_terrain::terrain2d::{
+use acacia_terrain2d::{
     ShapeFill, ShapeMeshCache, ShapePointStyle, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 use acacia_terrain2d_ffi::{
@@ -72,7 +72,7 @@ fn setup() -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(TerrainPlugin2D);
     let mut terrain = Terrain2D::default();
-    terrain.set_profile(ready(acacia_terrain::engine::terrain2d::new_shape_profile(
+    terrain.set_profile(ready(acacia_terrain2d::engine::new_shape_profile(
         ShapeFill {
             texture: Some(AssetId::new()),
             ..ShapeFill::default()

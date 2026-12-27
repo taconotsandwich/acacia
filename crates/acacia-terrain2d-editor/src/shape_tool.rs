@@ -4,7 +4,7 @@
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
 use acacia_spline::{Spline2D, SplinePoint2D};
-use acacia_terrain::terrain2d::{ShapePointStyle, TerrainError};
+use acacia_terrain2d::{ShapePointStyle, TerrainError};
 use serde::Deserialize;
 
 /// Failure interacting with the active 2D terrain shape tool.
@@ -61,8 +61,7 @@ impl Terrain2DShapeTool {
         Spline2D::default()
             .with_points(vec![point])
             .map_err(|error| Terrain2DShapeToolError::InvalidPoint(error.into()))?;
-        acacia_terrain::engine::terrain2d::validate_shape_point_style(&style)
-            .map_err(Terrain2DShapeToolError::InvalidPoint)?;
+        acacia_terrain2d::engine::validate_shape_point_style(&style).map_err(Terrain2DShapeToolError::InvalidPoint)?;
         self.context
             .invoke(
                 api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
