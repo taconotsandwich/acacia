@@ -221,12 +221,17 @@ dependencies = [
  "acacia-animation-core",
  "acacia-animation2d",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-import-core",
  "acacia-import-support",
  "acacia-import-test-support",
+ "acacia-value",
+ "earcutr",
+ "glam 0.34.2",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 

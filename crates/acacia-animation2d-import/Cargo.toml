@@ -9,10 +9,15 @@ publish = false
 acacia-animation-core = { path = "../acacia-animation-core" }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-import-support = { path = "../acacia-import-support", default-features = false, features = ["sprite"] }
+acacia-value = { path = "../acacia-value", default-features = false, features = ["std"] }
+earcutr = { version = "=0.5.0" }
+glam.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }

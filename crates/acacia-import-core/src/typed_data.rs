@@ -13,6 +13,9 @@ pub const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-cano
 
 pub const RESERVED_PACKAGE_TYPE_NAMES: &[(&str, &str)] = &[
     ("Graph", "acacia-graph"),
+    ("acacia.animation2d.animationclip2d", "acacia-animation2d"),
+    ("acacia.animation2d.skeleton2d", "acacia-animation2d"),
+    ("acacia.animation2d.skin2d", "acacia-animation2d"),
     ("acacia.animation2d.spriteanimationclip", "acacia-animation2d"),
     ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
     ("acacia.animation3d.montage", "acacia-animation3d"),
