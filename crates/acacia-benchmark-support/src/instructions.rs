@@ -33,12 +33,24 @@ impl Measurement for Instructions {
     }
 }
 
-/// The Valgrind client requests, linked from `callgrind.c`.
+/// The Valgrind Callgrind client requests, via `crabgrind`.
 #[cfg(all(target_os = "linux", feature = "callgrind"))]
 mod callgrind {
-    unsafe extern "C" {
-        fn acacia_callgrind_start();
-        fn acacia_callgrind_stop();
+    const _: () = assert!(
+        crabgrind::VALGRIND_AVAILABLE,
+        "acacia-benchmark-support/callgrind requires Valgrind headers on Linux"
+    );
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn acacia_callgrind_start() {
+        crabgrind::callgrind::start_instrumentation();
+        crabgrind::callgrind::zero_stats();
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn acacia_callgrind_stop() {
+        crabgrind::callgrind::stop_instrumentation();
+        crabgrind::callgrind::dump_stats(None);
     }
 
     pub(super) fn start() {
@@ -47,13 +59,11 @@ mod callgrind {
             *ENABLED.get_or_init(|| std::env::var_os("ACACIA_BENCH_CALLGRIND").is_some()),
             "CPU benchmarks require just bench run on the Linux instruction runner"
         );
-        // SAFETY: the shim issues argument-free Valgrind client requests only.
-        unsafe { acacia_callgrind_start() }
+        acacia_callgrind_start();
     }
 
     pub(super) fn stop() {
-        // SAFETY: the shim issues argument-free Valgrind client requests only.
-        unsafe { acacia_callgrind_stop() }
+        acacia_callgrind_stop();
     }
 }
 

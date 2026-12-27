@@ -263,21 +263,7 @@ fn build_target(
             }
             let library = destination.join("libacacia_callgrind.so");
             if target.runner == Runner::DotnetCallgrind && cfg!(target_os = "linux") {
-                let status = Command::new("cc")
-                    .current_dir(root)
-                    .args([
-                        "-shared",
-                        "-fPIC",
-                        "-O2",
-                        "crates/acacia-benchmark-support/src/callgrind.c",
-                        "-o",
-                    ])
-                    .arg(&library)
-                    .status()
-                    .map_err(|e| format!("{}: program cc: {e}", target.id))?;
-                if !status.success() {
-                    return Err(format!("{}: program cc cannot build managed Callgrind shim", target.id));
-                }
+                build_managed_callgrind_shim(root, &target.id, &library)?;
             }
             let mut environment = sample_environment(target, &sample_root)?;
             if target.runner == Runner::DotnetCallgrind {
@@ -514,6 +500,55 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
         copy_fixture(&entry.path(), &destination.join(entry.file_name()), exclude_builds)?;
     }
     Ok(())
+}
+
+fn build_managed_callgrind_shim(root: &Path, target_id: &str, destination: &Path) -> Result<(), String> {
+    let output = Command::new("cargo")
+        .current_dir(root)
+        .env("CARGO_INCREMENTAL", "0")
+        .args([
+            "rustc",
+            "--locked",
+            "--release",
+            "--message-format=json",
+            "-p",
+            "acacia-benchmark-support",
+            "--features",
+            "callgrind",
+            "--lib",
+            "--crate-type",
+            "cdylib",
+        ])
+        .output()
+        .map_err(|e| format!("{target_id}: program cargo: {e}"))?;
+    eprint!("{}", String::from_utf8_lossy(&output.stderr));
+    if !output.status.success() {
+        return Err(format!(
+            "{target_id}: program cargo rustc cannot build managed Callgrind shim: {}",
+            output.status
+        ));
+    }
+    let artifact = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(managed_callgrind_artifact)
+        .ok_or_else(|| format!("{target_id}: cargo rustc returned no managed Callgrind shim"))?;
+    fs::copy(&artifact, destination).map_err(|e| format!("{target_id}: copy {}: {e}", destination.display()))?;
+    Ok(())
+}
+
+fn managed_callgrind_artifact(message: Value) -> Option<String> {
+    if message["reason"] != "compiler-artifact"
+        || message["target"]["name"].as_str() != Some("acacia_benchmark_support")
+    {
+        return None;
+    }
+    message["filenames"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|path| path.ends_with(".so"))
+        .map(str::to_owned)
 }
 
 #[cfg(all(test, unix))]

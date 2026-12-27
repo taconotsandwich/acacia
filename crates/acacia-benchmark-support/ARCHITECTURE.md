@@ -53,10 +53,10 @@ Package: none. Zone: runtime.
 1. A measurement must belong to a case: with recording on,
    `record_measurement` panics when no `set_case` ran on the thread, and on
    a negative or non-finite value.
-2. The Callgrind shim (`src/callgrind.c`) needs Valgrind's client-request
-   header, so `build.rs` compiles it only with the `callgrind` feature on
-   Linux. Without it an `Instructions` measurement panics rather than
-   report a count it cannot take; with it, it also panics unless
+2. The Callgrind client requests use `crabgrind`, which needs Valgrind's
+   client-request headers, so the crate enables it only with the `callgrind`
+   feature on Linux. Without it an `Instructions` measurement panics rather
+   than report a count it cannot take; with it, it also panics unless
    `ACACIA_BENCH_CALLGRIND` says the process runs under the instruction
    runner.
 3. A sample that is not exactly what the target declared is an error, so a
@@ -66,7 +66,8 @@ Package: none. Zone: runtime.
 
 - `acacia-core` (`Fnv1a64`), `acacia-asset` (`ProjectImportStore`, with
   `authoring`), `acacia-audio-plugin-api`; `criterion`, `glam`, `toml`,
-  `serde_json`, `tempfile`, `thiserror`; `cc` at build time with `callgrind`.
+  `serde_json`, `tempfile`, `thiserror`; `crabgrind` on Linux with
+  `callgrind`.
 - Dependents: many engine crates as a dev-dependency for benches and tests
   (`acacia-ecs`, `acacia-net`, the audio crates, `acacia-test-runner`, ...),
   and optionally through
@@ -76,9 +77,11 @@ Package: none. Zone: runtime.
 
 ## Features
 
-- `callgrind`: compiles and links the Valgrind client-request shim.
-  `acacia-bench` adds `acacia-benchmark-support/callgrind` to every
-  instruction-count runner's build.
+- `callgrind`: enables `crabgrind` on Linux for Valgrind Callgrind client
+  requests and exports `acacia_callgrind_start` and `acacia_callgrind_stop`
+  for managed workloads. `acacia-bench` adds
+  `acacia-benchmark-support/callgrind` to every instruction-count runner's
+  build.
 
 ## Testing
 
