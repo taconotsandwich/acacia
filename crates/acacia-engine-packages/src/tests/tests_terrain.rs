@@ -37,6 +37,10 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
     );
 }
 
+/// A dedicated server built with C# scripts and 2D terrain takes only the
+/// sprite and atlas data (`acacia-render2d/asset-data`), which
+/// `Terrain2D.LocalBounds` needs to compute edge and corner extents, and links
+/// no drawing code or other render crate.
 #[test]
 fn dedicated_server_terrain2d_scripts_reach_terrain2d_without_render_crates() {
     let packages = ["acacia-script-cs", "acacia-terrain2d"];
@@ -46,8 +50,10 @@ fn dedicated_server_terrain2d_scripts_reach_terrain2d_without_render_crates() {
 
     let client_render = linked_crates(&client, &render_crates);
     assert!(
-        !client_render.is_empty(),
-        "the client graph links none of {render_crates:?}, so this test cannot see render crates"
+        client_render.contains("acacia-render")
+            && client_render.contains("acacia-render2d")
+            && linked_features(&client, "acacia-render2d").contains("render"),
+        "the client graph fails to show the 2D renderer and shared render stack: {client_render:?}"
     );
     assert!(client.contains_key("acacia-terrain2d-ffi"));
     assert!(linked_features(&client, "acacia-terrain2d").contains("render-2d"));
@@ -67,10 +73,18 @@ fn dedicated_server_terrain2d_scripts_reach_terrain2d_without_render_crates() {
         "a dedicated server runs the CPU-only 2D terrain runtime; acacia-terrain2d links {terrain2d:?}"
     );
     assert!(!server.contains_key("acacia-terrain"));
+    // Terrain2D builds its local bounds from ShapeProfile sprite frames, so a
+    // dedicated server links acacia-render2d's GPU-free asset-data slice and
+    // nothing else from any client-only package.
     assert_eq!(
         linked_crates(&server, &render_crates),
-        BTreeSet::new(),
-        "a dedicated server with 2D terrain scripts must link no render crate"
+        BTreeSet::from(["acacia-render2d"]),
+        "a dedicated server with 2D terrain scripts may link only acacia-render2d among client crates"
+    );
+    assert_eq!(
+        linked_features(&server, "acacia-render2d"),
+        BTreeSet::from(["asset-data".to_owned()]),
+        "a dedicated server with 2D terrain scripts must link only acacia-render2d's asset-data slice"
     );
 }
 
