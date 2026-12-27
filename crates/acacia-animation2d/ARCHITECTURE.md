@@ -59,8 +59,10 @@ Package: `acacia-animation2d`. Zone: runtime.
    all eight 2D animation components and their `.node` descriptors,
    `.acaciadata` loaders, `CustomSkinTable2D`, `AnimationTagEvent`,
    `CHECKPOINT_DOMAIN_2D`, `SpriteAnimatorTick`, `AnimEvaluate2D`, transform
-   target and socket propagation sets (`LateUpdate`, `FixedUpdate`,
-   `PreRender`), optional `physics-2d` collider and ragdoll sets around
+   target and socket propagation sets (`LateUpdate`, `FixedUpdate`, and
+   `PreRender` pinned after `PropagateTransforms` and before 2D shadow,
+   viewport, skeleton-frame, zone, world-text, UI and gizmo consumers),
+   optional `physics-2d` collider and ragdoll sets around
    `PhysicsSync2D`/`PhysicsStep2D`/`PhysicsWriteback2D`, and the
    effective-sprite contributor.
 2. `SkeletonRenderPlugin2D` registers `SKELETON2D_DRAW_CONTRIBUTOR` in
@@ -85,9 +87,12 @@ Package: `acacia-animation2d`. Zone: runtime.
 4. `sync_skeleton_shadow_caster_system`, `SocketAttachment2D`,
    `TransformAnimationTarget2D`, `SkeletonCollider` and `RagdollMapping2D`
    guard every component and resource write with equality checks (`write_if_changed`)
-   so idle frames leave ECS change ticks untouched. `SocketAttachment2D`
-   registers in `WorldPlacedComponents` and marks `Transform2D` changed on
-   removal; conflicting ragdoll body owners drive neither controller.
+   so idle frames leave ECS change ticks untouched. An active `SkeletonCollider`
+   statelessly owns `Collider2D` enablement (on with a polygon, off without,
+   and untouched when `SkeletonCollider` is disabled or removed).
+   `SocketAttachment2D` registers in `WorldPlacedComponents` and marks
+   `Transform2D` changed on removal; conflicting ragdoll body owners drive
+   neither controller.
 5. Inspection only reads; `SpriteAnimationPreview` runs in an isolated world.
 
 ## Dependencies

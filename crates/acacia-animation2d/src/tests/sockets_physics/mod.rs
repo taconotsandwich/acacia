@@ -543,3 +543,210 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
         .expect("Collider2D re-enabled");
     assert_eq!(col.get().filter(), custom_filter);
 }
+
+#[cfg(feature = "physics-2d")]
+#[test]
+fn skeleton_collider_reenables_after_component_disabled_and_enabled_while_off() {
+    use acacia_physics2d::Collider2D;
+
+    let mut app = setup_test_app();
+    let (_, skel_handle) = make_two_bone_skeleton_with_attachments();
+
+    let entity = app.world.spawn();
+    app.world.add_component(entity, Animator2D::new(skel_handle));
+    app.world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
+    );
+    app.world.add_component(entity, SkeletonCollider::new("hitbox"));
+    app.world.add_component(entity, Collider2D::default());
+
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_some());
+
+    app.world
+        .get_component_mut::<SkeletonCollider>(entity)
+        .unwrap()
+        .set_attachment_override("missing");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_none());
+
+    // Disabling SkeletonCollider while Collider2D is off relinquishes ownership
+    // without resurrecting a stale or default collider shape.
+    app.world.set_component_enabled::<SkeletonCollider>(entity, false);
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_none());
+
+    // Re-enabling SkeletonCollider with a valid shape must turn Collider2D back on.
+    app.world.set_component_enabled::<SkeletonCollider>(entity, true);
+    app.world
+        .get_component_mut::<SkeletonCollider>(entity)
+        .unwrap()
+        .set_attachment_override("box_b");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(
+        app.world.query_one::<&Collider2D, Active, ()>(entity).is_some(),
+        "Collider2D must re-enable after SkeletonCollider is toggled off and back on with a polygon"
+    );
+
+    // Removing SkeletonCollider while Collider2D is off also leaves Collider2D off.
+    app.world
+        .get_component_mut::<SkeletonCollider>(entity)
+        .unwrap()
+        .set_attachment_override("missing");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_none());
+    app.world.remove_component::<SkeletonCollider>(entity);
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(
+        app.world.query_one::<&Collider2D, Active, ()>(entity).is_none(),
+        "removing SkeletonCollider while off must not resurrect a stale Collider2D"
+    );
+}
+
+#[cfg(feature = "physics-2d")]
+#[test]
+fn skeleton_collider_reenables_after_node_deactivated_and_reactivated_while_off() {
+    use acacia_physics2d::Collider2D;
+
+    let mut app = setup_test_app();
+    let (_, skel_handle) = make_two_bone_skeleton_with_attachments();
+
+    let entity = app.world.spawn();
+    app.world.add_component(entity, Animator2D::new(skel_handle));
+    app.world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
+    );
+    app.world.add_component(entity, SkeletonCollider::new("hitbox"));
+    app.world.add_component(entity, Collider2D::default());
+
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_some());
+
+    app.world
+        .get_component_mut::<SkeletonCollider>(entity)
+        .unwrap()
+        .set_attachment_override("missing");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(entity).is_none());
+
+    app.world.set_active(entity, false);
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+
+    app.world.set_active(entity, true);
+    app.world
+        .get_component_mut::<SkeletonCollider>(entity)
+        .unwrap()
+        .set_attachment_override("box_b");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(
+        app.world.query_one::<&Collider2D, Active, ()>(entity).is_some(),
+        "pooled node reactivated with a bounding box must re-enable Collider2D"
+    );
+}
+
+#[cfg(feature = "physics-2d")]
+#[test]
+fn skeleton_collider_clone_created_while_source_collider_is_off_enables_with_polygon() {
+    use acacia_physics2d::{Collider2D, ColliderShape2D};
+
+    let mut app = setup_test_app();
+    let (_, skel_handle) = make_two_bone_skeleton_with_attachments();
+
+    let source = app.world.spawn();
+    app.world.add_component(source, Animator2D::new(skel_handle));
+    app.world.add_component(
+        source,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
+    );
+    app.world.add_component(
+        source,
+        SkeletonCollider::new("hitbox").with_attachment_override("missing"),
+    );
+    app.world.add_component(source, Collider2D::default());
+
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(source).is_none());
+
+    let cloned = app.world.clone_entity_recursive(source, None).expect("cloned entity");
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(cloned).is_none());
+
+    app.world
+        .get_component_mut::<SkeletonCollider>(cloned)
+        .unwrap()
+        .set_attachment_override("box_b");
+    tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
+
+    let cloned_col = app
+        .world
+        .query_one::<&Collider2D, Active, ()>(cloned)
+        .expect("cloned Collider2D must enable once its SkeletonCollider resolves a polygon");
+    assert_eq!(
+        cloned_col.get().shape(),
+        &ColliderShape2D::Polygon {
+            vertices: vec![Vec2::new(10.0, 0.0), Vec2::new(16.0, 0.0), Vec2::new(13.0, 4.0)],
+        }
+    );
+    assert!(app.world.query_one::<&Collider2D, Active, ()>(source).is_none());
+}
+
+#[test]
+fn prerender_pins_2d_targets_and_sockets_between_propagate_transforms_and_2d_consumers() {
+    use std::sync::{Arc, Mutex};
+
+    let order: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(Vec::new()));
+    let record = |label: &'static str| {
+        let log = Arc::clone(&order);
+        move |_world: &mut acacia_ecs::World| {
+            log.lock().unwrap().push(label);
+        }
+    };
+
+    let mut app = App::new();
+    // Register 2D consumers BEFORE AnimationPlugin2D and PropagateTransforms AFTER it,
+    // proving explicit set edges govern PreRender regardless of plugin install order.
+    app.add_exclusive_system_to_set(
+        acacia_ecs::Phase::PreRender,
+        "PrepareShadow2DFrame",
+        record("PrepareShadow2DFrame"),
+    );
+    app.add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "CollectGizmos", record("CollectGizmos"));
+    app.add_plugin(AnimationPlugin2D);
+    app.add_exclusive_system_to_set(
+        acacia_ecs::Phase::PreRender,
+        crate::sockets::SOCKET_CHILD_TRANSFORMS_2D_SET,
+        record("SocketChildTransforms2D"),
+    );
+    app.add_exclusive_system_to_set(
+        acacia_ecs::Phase::PreRender,
+        crate::transform_target::TRANSFORM_ANIMATION_TARGET_SOURCES_2D_SET,
+        record("TransformAnimationTargetSources2D"),
+    );
+    app.add_exclusive_system_to_set(
+        acacia_ecs::Phase::PreRender,
+        "PropagateTransforms",
+        record("PropagateTransforms"),
+    );
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+
+    let trace = order.lock().unwrap().clone();
+    let idx = |label: &str| trace.iter().position(|&item| item == label).unwrap();
+    assert!(
+        idx("PropagateTransforms") < idx("TransformAnimationTargetSources2D"),
+        "expected PropagateTransforms before TransformAnimationTargetSources2D, got {trace:?}"
+    );
+    assert!(
+        idx("TransformAnimationTargetSources2D") < idx("SocketChildTransforms2D"),
+        "expected TransformAnimationTargetSources2D before SocketChildTransforms2D, got {trace:?}"
+    );
+    assert!(
+        idx("SocketChildTransforms2D") < idx("PrepareShadow2DFrame"),
+        "expected SocketChildTransforms2D before PrepareShadow2DFrame, got {trace:?}"
+    );
+    assert!(
+        idx("SocketChildTransforms2D") < idx("CollectGizmos"),
+        "expected SocketChildTransforms2D before CollectGizmos, got {trace:?}"
+    );
+}

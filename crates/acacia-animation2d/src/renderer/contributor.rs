@@ -93,6 +93,15 @@ fn submit_skeleton_draw(
     pass.draw_indexed(draw.index_offset..end, draw.base_vertex, 0..1);
 }
 
+/// Schedule set name for initializing or refreshing 2D skeletal render pipelines.
+pub const PREPARE_SKELETON_RENDER_RESOURCES_2D_SET: &str = "PrepareSkeletonRenderResources2D";
+
+/// Schedule set name for CPU deformation and clipping of 2D skeletal batches.
+pub const PREPARE_SKELETON_FRAME_2D_SET: &str = "PrepareSkeletonFrame2D";
+
+/// Schedule set name for uploading 2D skeletal vertex/index buffers and textures.
+pub const UPLOAD_SKELETON_GPU_FRAME_2D_SET: &str = "UploadSkeletonGpuFrame2D";
+
 /// Render-side plugin registering [`SKELETON2D_DRAW_CONTRIBUTOR`], `Phase::PreRender`
 /// batching and GPU upload systems, and (with `lighting-2d`)
 /// [`crate::renderer::sync_skeleton_shadow_caster_system`] before `"PrepareShadow2DFrame"`.
@@ -138,8 +147,30 @@ impl Plugin for SkeletonRenderPlugin2D {
             );
         }
 
-        app.add_exclusive_system(Phase::PreRender, prepare_skeleton_render_resources_system);
-        app.add_exclusive_system(Phase::PreRender, prepare_skeleton_frame_system);
-        app.add_exclusive_system(Phase::PreRender, upload_skeleton_gpu_frame_system);
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            PREPARE_SKELETON_RENDER_RESOURCES_2D_SET,
+            prepare_skeleton_render_resources_system,
+        );
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            PREPARE_SKELETON_FRAME_2D_SET,
+            prepare_skeleton_frame_system,
+        );
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            UPLOAD_SKELETON_GPU_FRAME_2D_SET,
+            upload_skeleton_gpu_frame_system,
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            PREPARE_SKELETON_RENDER_RESOURCES_2D_SET,
+            PREPARE_SKELETON_FRAME_2D_SET,
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            PREPARE_SKELETON_FRAME_2D_SET,
+            UPLOAD_SKELETON_GPU_FRAME_2D_SET,
+        );
     }
 }

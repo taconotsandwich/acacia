@@ -24,7 +24,10 @@ use crate::animator::{SpriteAnimator, SpriteAnimatorFinishedEvent, sprite_animat
 use crate::loader::SpriteAnimationClipLoader;
 use crate::node_descriptors::register_animation_2d_node_descriptors;
 use crate::physics_sync::{RagdollMapping2D, SkeletonCollider};
-use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
+use crate::renderer::{
+    PREPARE_SKELETON_FRAME_2D_SET, PREPARE_SKELETON_RENDER_RESOURCES_2D_SET, SYNC_SKELETON_SHADOW_CASTER_2D_SET,
+    SkeletonRenderer, SkeletonShadowCaster,
+};
 use crate::skeletal_animator::{
     ANIM_EVALUATE_2D_SET, Animator2D, CHECKPOINT_DOMAIN_2D, animator_2d_evaluate_system, capture_2d,
 };
@@ -44,6 +47,10 @@ use crate::transform_target::{
 /// Id this crate registers its effective-sprite override under. Stable so a
 /// double-installed plugin replaces rather than duplicates.
 pub const SPRITE_ANIMATOR_OVERRIDE_ID: &str = "acacia-animation2d::SpriteAnimator";
+
+/// Schedule set name for propagating 2D transforms written by [`TransformAnimationTarget2D`]
+/// before 2D socket sources snapshot [`WorldTransform2D`].
+pub const ANIM_TRANSFORM_PROPAGATE_2D_SET: &str = "AnimationTransformPropagate2D";
 
 /// Marker preventing duplicate required-component / detachment-hook setup when
 /// `AnimationPlugin2D` is installed more than once.
@@ -160,7 +167,7 @@ fn install_skeletal_animator(app: &mut App) {
         "AnimationCheckpointCapture",
     );
 
-    install_targets_and_sockets(app, Phase::FixedUpdate, 8);
+    install_targets_and_sockets(app, Phase::FixedUpdate, 9);
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
         ANIM_EVALUATE_2D_SET,
@@ -169,7 +176,26 @@ fn install_skeletal_animator(app: &mut App) {
     app.schedule
         .configure_set_order(Phase::FixedUpdate, SOCKET_CHILD_TRANSFORMS_2D_SET, "PhysicsSync2D");
 
-    install_targets_and_sockets(app, Phase::PreRender, 13);
+    install_targets_and_sockets(app, Phase::PreRender, 15);
+    app.schedule.configure_set_order(
+        Phase::PreRender,
+        "PropagateTransforms",
+        TRANSFORM_ANIMATION_TARGET_SOURCES_2D_SET,
+    );
+    for consumer in [
+        SYNC_SKELETON_SHADOW_CASTER_2D_SET,
+        PREPARE_SKELETON_RENDER_RESOURCES_2D_SET,
+        PREPARE_SKELETON_FRAME_2D_SET,
+        "PrepareShadow2DFrame",
+        "PrepareLight2DViewport",
+        "PrepareZones",
+        "PrepareWorldText",
+        "UIPaint",
+        "CollectGizmos",
+    ] {
+        app.schedule
+            .configure_set_order(Phase::PreRender, SOCKET_CHILD_TRANSFORMS_2D_SET, consumer);
+    }
 
     #[cfg(feature = "physics-2d")]
     install_physics_2d(app);
@@ -190,23 +216,29 @@ fn install_targets_and_sockets(app: &mut App, phase: Phase, key_base: u64) {
         ExecutionPlacement::AnyWorker,
         apply_transform_animation_targets_2d,
     );
-    app.schedule.upsert_system(
+    app.schedule.upsert_exclusive_system(
         phase,
         skel_key(key_base + 2),
+        ANIM_TRANSFORM_PROPAGATE_2D_SET,
+        World::propagate_transforms_2d,
+    );
+    app.schedule.upsert_system(
+        phase,
+        skel_key(key_base + 3),
         SOCKET_ATTACHMENT_SOURCES_2D_SET,
         ExecutionPlacement::AnyWorker,
         collect_socket_attachment_2d_sources,
     );
     app.schedule.upsert_system(
         phase,
-        skel_key(key_base + 3),
+        skel_key(key_base + 4),
         SOCKET_ATTACHMENTS_2D_SET,
         ExecutionPlacement::AnyWorker,
         update_socket_attachments_2d,
     );
     app.schedule.upsert_system(
         phase,
-        skel_key(key_base + 4),
+        skel_key(key_base + 5),
         SOCKET_CHILD_TRANSFORMS_2D_SET,
         ExecutionPlacement::AnyWorker,
         propagate_socket_children_2d,
@@ -216,7 +248,8 @@ fn install_targets_and_sockets(app: &mut App, phase: Phase, key_base: u64) {
             TRANSFORM_ANIMATION_TARGET_SOURCES_2D_SET,
             TRANSFORM_ANIMATION_TARGETS_2D_SET,
         ),
-        (TRANSFORM_ANIMATION_TARGETS_2D_SET, SOCKET_ATTACHMENT_SOURCES_2D_SET),
+        (TRANSFORM_ANIMATION_TARGETS_2D_SET, ANIM_TRANSFORM_PROPAGATE_2D_SET),
+        (ANIM_TRANSFORM_PROPAGATE_2D_SET, SOCKET_ATTACHMENT_SOURCES_2D_SET),
         (SOCKET_ATTACHMENT_SOURCES_2D_SET, SOCKET_ATTACHMENTS_2D_SET),
         (SOCKET_ATTACHMENTS_2D_SET, SOCKET_CHILD_TRANSFORMS_2D_SET),
     ] {
@@ -245,7 +278,7 @@ fn install_physics_2d(app: &mut App) {
 
     app.schedule.upsert_exclusive_system(
         Phase::LateUpdate,
-        skel_key(18),
+        skel_key(21),
         SKELETON_COLLIDER_SYNC_2D_SET,
         skeleton_collider_sync_system,
     );
@@ -254,26 +287,26 @@ fn install_physics_2d(app: &mut App) {
 
     app.schedule.upsert_exclusive_system(
         Phase::FixedUpdate,
-        skel_key(19),
+        skel_key(22),
         SKELETON_COLLIDER_SYNC_2D_SET,
         skeleton_collider_sync_system,
     );
     app.schedule.upsert_exclusive_system(
         Phase::FixedUpdate,
-        skel_key(20),
+        skel_key(23),
         ANIM_RAGDOLL_PREPARE_2D_SET,
         animation_prepare_ragdolls_2d,
     );
     app.schedule.upsert_system(
         Phase::FixedUpdate,
-        skel_key(21),
+        skel_key(24),
         ANIM_PHYSICS_DRIVE_2D_SET,
         ExecutionPlacement::AnyWorker,
         animation_drive_physics_2d,
     );
     app.schedule.upsert_system(
         Phase::FixedUpdate,
-        skel_key(22),
+        skel_key(25),
         ANIM_PHYSICS_BLEND_2D_SET,
         ExecutionPlacement::AnyWorker,
         animation_blend_physics_2d,

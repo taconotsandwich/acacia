@@ -2,9 +2,6 @@
 //! sync system driven by [`crate::skeleton::BoundingBoxAttachment2D`] slots.
 
 #[cfg(feature = "physics-2d")]
-use std::collections::HashSet;
-
-#[cfg(feature = "physics-2d")]
 use acacia_core::AssetId;
 use acacia_core::Entity;
 #[cfg(feature = "physics-2d")]
@@ -121,13 +118,11 @@ impl SkeletonCollider {
     }
 }
 
-/// Reusable scratch buffers and disable tracking for [`skeleton_collider_sync_system`].
+/// Reusable scratch buffers for [`skeleton_collider_sync_system`].
 #[cfg(feature = "physics-2d")]
 #[derive(Default)]
 pub struct SkeletonColliderSyncCache {
     entries: Vec<(Entity, SkeletonCollider)>,
-    seen: HashSet<Entity>,
-    disabled_by_sync: HashSet<Entity>,
     vertices_scratch: Vec<Vec2>,
 }
 
@@ -137,9 +132,14 @@ impl Resource for SkeletonColliderSyncCache {}
 /// Deforms each active [`SkeletonCollider`]'s bounding-box slot polygon and
 /// writes [`Collider2D`] only when vertices or trigger mode actually changed.
 ///
-/// When the referenced slot has no active `BoundingBox` attachment, the
-/// entity's [`Collider2D`] is disabled in place (preserving authored material
-/// and collision filters) and re-enabled once a valid polygon returns.
+/// Ownership is stateless across ticks: an active [`SkeletonCollider`] owns the
+/// enabled state of its entity's [`Collider2D`], enabling it when a valid
+/// `BoundingBox` polygon resolves and disabling it in place (preserving authored
+/// material and collision filters) when none resolves. Disabling or removing
+/// [`SkeletonCollider`] relinquishes control and leaves [`Collider2D`] as it
+/// stands so no stale or default collider shape is resurrected; re-enabling the
+/// component, reactivating a pooled node, or cloning/restoring an entity while
+/// off immediately resumes ownership on the next active tick.
 #[cfg(feature = "physics-2d")]
 pub fn skeleton_collider_sync_system(world: &mut World) {
     sync_skeleton_colliders_impl(world);
@@ -151,62 +151,42 @@ fn sync_skeleton_colliders_impl(world: &mut World) {
     world.query_each::<&SkeletonCollider, Active, ()>(|_| {
         has_active = true;
     });
-    let has_disabled = world
-        .get_resource::<SkeletonColliderSyncCache>()
-        .is_some_and(|cache| !cache.disabled_by_sync.is_empty());
-    if !has_active && !has_disabled {
+    if !has_active {
         return;
     }
 
     if world.get_resource::<SkeletonColliderSyncCache>().is_none() {
         world.insert_resource(SkeletonColliderSyncCache::default());
     }
-    let (mut entries, mut seen, mut disabled_by_sync, mut vertices_scratch) = {
+    let (mut entries, mut vertices_scratch) = {
         let mut cache = world.resource_mut::<SkeletonColliderSyncCache>();
         (
             std::mem::take(&mut cache.entries),
-            std::mem::take(&mut cache.seen),
-            std::mem::take(&mut cache.disabled_by_sync),
             std::mem::take(&mut cache.vertices_scratch),
         )
     };
     entries.clear();
-    seen.clear();
 
     world.query_each::<(Entity, &SkeletonCollider), Active, ()>(|(entity, sc)| {
         entries.push((entity, sc.clone()));
-        seen.insert(entity);
     });
-    disabled_by_sync.retain(|entity| seen.contains(entity));
 
     for &(entity, ref sc) in &entries {
         vertices_scratch.clear();
-        let resolved = sample_bounding_box_vertices(world, entity, sc, &mut vertices_scratch);
-        if resolved {
-            apply_active_polygon(world, entity, sc.is_trigger, &vertices_scratch, &mut disabled_by_sync);
-        } else if world.get_component::<Collider2D>(entity).is_some()
-            && !disabled_by_sync.contains(&entity)
-            && world.set_component_enabled::<Collider2D>(entity, false)
-        {
-            disabled_by_sync.insert(entity);
+        if sample_bounding_box_vertices(world, entity, sc, &mut vertices_scratch) {
+            apply_active_polygon(world, entity, sc.is_trigger, &vertices_scratch);
+        } else {
+            world.set_component_enabled::<Collider2D>(entity, false);
         }
     }
 
     let mut cache = world.resource_mut::<SkeletonColliderSyncCache>();
     cache.entries = entries;
-    cache.seen = seen;
-    cache.disabled_by_sync = disabled_by_sync;
     cache.vertices_scratch = vertices_scratch;
 }
 
 #[cfg(feature = "physics-2d")]
-fn apply_active_polygon(
-    world: &mut World,
-    entity: Entity,
-    is_trigger: bool,
-    vertices: &[Vec2],
-    disabled_by_sync: &mut HashSet<Entity>,
-) {
+fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, vertices: &[Vec2]) {
     let existing = world.get_component::<Collider2D>(entity).map(|collider| {
         let same_shape = matches!(collider.shape(), ColliderShape2D::Polygon { vertices: cur } if cur == vertices);
         let same_trigger = collider.is_trigger() == is_trigger;
@@ -227,9 +207,7 @@ fn apply_active_polygon(
                     collider.set_is_trigger(is_trigger);
                 }
             }
-            if disabled_by_sync.remove(&entity) {
-                world.set_component_enabled::<Collider2D>(entity, true);
-            }
+            world.set_component_enabled::<Collider2D>(entity, true);
         }
         None => {
             world.register_component::<Collider2D>("Collider2D");
@@ -241,7 +219,6 @@ fn apply_active_polygon(
                     })
                     .with_is_trigger(is_trigger),
             );
-            disabled_by_sync.remove(&entity);
         }
     }
 }
