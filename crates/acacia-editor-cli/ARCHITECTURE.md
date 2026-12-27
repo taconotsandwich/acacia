@@ -40,8 +40,10 @@ Package: `acacia-editor`. Zone: tooling.
 ## Flow
 
 `acacia internal editor-host` calls `serve_headless`: it hosts a session on
-the project, answers on the socket it was given and stops when the session
-is asked to close or has had no client and no work for the idle timeout.
+the project, answers on the socket it was given and blocks in
+`SessionHandle::wait_until_stopped` until the board reports that a close
+request has settled or the session has had no client and no work for the
+idle timeout.
 
 ## Invariants and decisions
 

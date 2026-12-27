@@ -79,6 +79,15 @@ impl Fixture {
     }
 
     fn with_plugin(native: bool, editor: bool) -> Self {
+        Self::with_plugin_target(native, editor, None)
+    }
+
+    #[cfg(unix)]
+    fn with_linked_plugin(target: &std::path::Path) -> Self {
+        Self::with_plugin_target(true, false, Some(target))
+    }
+
+    fn with_plugin_target(native: bool, editor: bool, linked_target: Option<&std::path::Path>) -> Self {
         crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
@@ -93,13 +102,20 @@ impl Fixture {
         if native {
             let editor = if editor { ", editor = true" } else { "" };
             std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
-            std::fs::create_dir_all(root.join("gameplay/src")).unwrap();
-            std::fs::write(
-                root.join("gameplay/Cargo.toml"),
-                "[package]\nname = \"game\"\nversion = \"0.1.0\"\n",
-            )
-            .unwrap();
-            std::fs::write(root.join("gameplay/src/lib.rs"), "fn update() {}\n").unwrap();
+            if let Some(target) = linked_target {
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(target, root.join("gameplay")).unwrap();
+                #[cfg(not(unix))]
+                let _ = target;
+            } else {
+                std::fs::create_dir_all(root.join("gameplay/src")).unwrap();
+                std::fs::write(
+                    root.join("gameplay/Cargo.toml"),
+                    "[package]\nname = \"game\"\nversion = \"0.1.0\"\n",
+                )
+                .unwrap();
+                std::fs::write(root.join("gameplay/src/lib.rs"), "fn update() {}\n").unwrap();
+            }
         }
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("Refresh", root.to_str().unwrap(), "Loaded");
@@ -158,9 +174,10 @@ impl Fixture {
         let path = self.temp.path().join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, format!("saved {}\n", self.saves)).unwrap();
-        let file = std::fs::File::options().write(true).open(path).unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
         file.set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1000 + u64::from(self.saves)))
             .unwrap();
+        self.background.note_paths_for_test(&self.session.borrow(), &[path]);
     }
 
     fn tick(&mut self, elapsed: Duration) {
@@ -265,7 +282,180 @@ fn a_script_build_keeps_background_work_due_until_a_tick_took_its_result() {
 
     f.finish();
     come_to_rest(&mut f);
-    assert!(f.background.due(f.now).is_some_and(|due| due > f.now));
+    assert_eq!(f.background.due(f.now), None);
+}
+
+#[test]
+fn os_file_watch_wakes_idle_background_work_and_debounces_a_script_edit() {
+    use std::task::{Wake, Waker};
+    struct Signal(Mutex<std::sync::mpsc::Sender<()>>);
+    impl Wake for Signal {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.lock().unwrap().send(());
+        }
+    }
+    let mut f = Fixture::with_native(true);
+    let (tx, rx) = std::sync::mpsc::channel();
+    f.background.set_waker(Waker::from(Arc::new(Signal(Mutex::new(tx)))));
+    f.tick(Duration::ZERO);
+    come_to_rest(&mut f);
+    assert_eq!(f.background.due(f.now), None);
+    while rx.try_recv().is_ok() {}
+
+    let path = f.temp.path().join("gameplay/src/lib.rs");
+    std::fs::write(&path, "fn update() { let _ = 1; }\n").unwrap();
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(std::time::SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+
+    rx.recv_timeout(Duration::from_secs(10))
+        .expect("watcher must wake idle background work on script write");
+    f.tick(Duration::ZERO);
+    assert_eq!(f.builds(), 0, "first wake starts the debounce window");
+    assert_eq!(f.background.due(f.now), Some(f.now + QUIET));
+    f.tick(QUIET);
+    assert_eq!(f.builds(), 1);
+    f.finish();
+    come_to_rest(&mut f);
+    assert_eq!(f.background.due(f.now), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_edit_in_a_linked_plugin_folder_outside_the_project_makes_a_script_build_due() {
+    use std::task::{Wake, Waker};
+    struct Signal(Mutex<std::sync::mpsc::Sender<()>>);
+    impl Wake for Signal {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.lock().unwrap().send(());
+        }
+    }
+
+    let outside = tempfile::tempdir().unwrap();
+    let ext_plugin = outside.path().join("ext_plugin");
+    std::fs::create_dir_all(ext_plugin.join("src")).unwrap();
+    std::fs::write(
+        ext_plugin.join("Cargo.toml"),
+        "[package]\nname = \"game\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let lib_rs = ext_plugin.join("src/lib.rs");
+    std::fs::write(&lib_rs, "fn update() {}\n").unwrap();
+
+    let mut f = Fixture::with_linked_plugin(&ext_plugin);
+    let (tx, rx) = std::sync::mpsc::channel();
+    f.background.set_waker(Waker::from(Arc::new(Signal(Mutex::new(tx)))));
+    f.tick(Duration::ZERO);
+    come_to_rest(&mut f);
+    assert_eq!(f.background.due(f.now), None);
+    while rx.try_recv().is_ok() {}
+
+    std::fs::write(&lib_rs, "fn update() { let _ = 2; }\n").unwrap();
+    let file = std::fs::File::options().write(true).open(&lib_rs).unwrap();
+    file.set_modified(std::time::SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+
+    rx.recv_timeout(Duration::from_secs(10))
+        .expect("watcher must wake idle background work on linked plugin edit");
+    f.tick(Duration::ZERO);
+    assert_eq!(
+        f.background.due(f.now),
+        Some(f.now + QUIET),
+        "edit in linked plugin folder outside the project must make a script build due"
+    );
+    f.tick(QUIET);
+    assert_eq!(f.builds(), 1);
+    f.finish();
+    come_to_rest(&mut f);
+    assert_eq!(f.background.due(f.now), None);
+}
+
+#[test]
+fn a_refused_watch_leaves_a_fallback_tick_due_until_the_watch_is_in_place() {
+    use crate::project_files::{FileWatcher, normalize_watch_path};
+    use acacia_fs::watch::{
+        EventWatcher, WatchBatch,
+        notify::{self, RecursiveMode},
+    };
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Waker;
+
+    struct RefusingWatcher {
+        inner: EventWatcher,
+        blocked: std::path::PathBuf,
+        refuse: Arc<AtomicBool>,
+    }
+
+    impl FileWatcher for RefusingWatcher {
+        fn watch(&mut self, path: &std::path::Path, mode: RecursiveMode) -> notify::Result<()> {
+            if self.refuse.load(Ordering::SeqCst) && path == self.blocked {
+                return Err(notify::Error::generic("watch limit reached"));
+            }
+            self.inner.watch(path, mode)
+        }
+
+        fn unwatch(&mut self, path: &std::path::Path) -> notify::Result<()> {
+            self.inner.unwatch(path)
+        }
+
+        fn drain(&self) -> Vec<WatchBatch> {
+            self.inner.drain()
+        }
+
+        fn set_waker(&self, waker: Waker) {
+            self.inner.set_waker(waker);
+        }
+    }
+
+    let mut f = Fixture::with_native(true);
+    let blocked = normalize_watch_path(&f.temp.path().join("gameplay/src"));
+    let refuse = Arc::new(AtomicBool::new(true));
+    let watcher = RefusingWatcher {
+        inner: EventWatcher::new(Duration::from_millis(100)).unwrap(),
+        blocked,
+        refuse: refuse.clone(),
+    };
+    f.background
+        .set_project_file_watcher(&f.session.borrow(), Some(Box::new(watcher)));
+
+    f.tick(Duration::ZERO);
+    come_to_rest(&mut f);
+    let fallback = Duration::from_secs(5);
+    assert_eq!(
+        f.background.due(f.now),
+        Some(f.now + fallback),
+        "a refused watch must leave a 5 s fallback tick due"
+    );
+
+    let lib_rs = f.temp.path().join("gameplay/src/lib.rs");
+    std::fs::write(&lib_rs, "fn update() { let _ = 3; }\n").unwrap();
+    let file = std::fs::File::options().write(true).open(&lib_rs).unwrap();
+    file.set_modified(std::time::SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+
+    f.tick(fallback);
+    assert_eq!(
+        f.background.due(f.now),
+        Some(f.now + QUIET),
+        "fallback poll must notice an edit in the unwatched folder"
+    );
+    f.tick(QUIET);
+    assert_eq!(f.builds(), 1);
+    f.finish();
+    come_to_rest(&mut f);
+    let next_due = f
+        .background
+        .due(f.now)
+        .expect("missing watch must keep a fallback tick due");
+
+    refuse.store(false, Ordering::SeqCst);
+    f.tick(next_due.saturating_duration_since(f.now));
+    come_to_rest(&mut f);
+    assert_eq!(
+        f.background.due(f.now),
+        None,
+        "fallback due time must go away once the watch is in place"
+    );
 }
 
 #[test]

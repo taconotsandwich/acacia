@@ -58,9 +58,9 @@ impl SessionHandle {
     pub(super) fn answer_off_thread(&self, request: &EditorHostRequest) -> Option<EditorHostResponse> {
         let board = self.board.as_ref()?;
         let response = crate::agentic::answer_off_thread(board, &self.read().snapshot, request)?;
-        // The session thread hands a request to close to the frontend at its
-        // next tick.
-        if board.window_close_waits() {
+        // The session thread hands a window close request to the frontend and
+        // cancels any unfinished headless runs at its next tick.
+        if board.window_close_waits() || (board.closing() && board.jobs.has_unfinished()) {
             self.inbox.rouse();
         }
         Some(response)

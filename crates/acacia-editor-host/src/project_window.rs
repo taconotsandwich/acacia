@@ -1,9 +1,11 @@
 use std::cell::RefCell;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ExitStatus};
+use std::process::Child;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::task::Waker;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_editor::project::open_project_into_state;
 use acacia_editor::project::{RouteWorkerError, resolve_acacia_binary};
@@ -23,12 +25,20 @@ pub mod workflow;
 /// different project therefore has the launcher start another editor, through
 /// its route for that, which the `acacia` command line runs, instead of
 /// replacing the current session's world, render state, or action closures.
+#[derive(Debug, Default)]
+struct Starts {
+    active: usize,
+    finished: usize,
+    /// What went wrong with the starts that ended, for the console.
+    failures: Vec<String>,
+    waker: Option<Waker>,
+}
+
 #[derive(Debug)]
 pub struct ProjectWindowCoordinator {
     acacia: Result<PathBuf, RouteWorkerError>,
-    children: RefCell<Vec<StartingEditor>>,
-    /// What went wrong with the starts that ended, for the console.
-    failures: RefCell<Vec<String>>,
+    starts: Arc<Mutex<Starts>>,
+    waiters: Mutex<Vec<JoinHandle<()>>>,
     pub draft: RefCell<crate::new_project::NewProjectDraft>,
 }
 
@@ -48,9 +58,24 @@ impl ProjectWindowCoordinator {
     fn new(acacia: Result<PathBuf, RouteWorkerError>) -> Self {
         Self {
             acacia,
-            children: RefCell::new(Vec::new()),
-            failures: RefCell::new(Vec::new()),
+            starts: Arc::default(),
+            waiters: Mutex::new(Vec::new()),
             draft: RefCell::default(),
+        }
+    }
+
+    fn starts(&self) -> MutexGuard<'_, Starts> {
+        self.starts.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn set_waker(&self, waker: Waker) {
+        let ready = {
+            let mut starts = self.starts();
+            starts.waker = Some(waker.clone());
+            starts.finished > 0 || !starts.failures.is_empty()
+        };
+        if ready {
+            waker.wake();
         }
     }
 
@@ -106,49 +131,97 @@ impl ProjectWindowCoordinator {
     /// `acacia` that asks it to does not wait for it, and ends once that editor
     /// is ready.
     fn spawn_project_window(&self, project_root: &Path) -> std::io::Result<()> {
-        self.reap_finished();
-        let mut child = start_editor_command(self.acacia()?, project_root).spawn()?;
-        let last_line = child
-            .stderr
-            .take()
-            .map(|stderr| std::thread::spawn(move || last_line_of(stderr)));
-        let project = project_root.file_name().unwrap_or(project_root.as_os_str());
-        self.children.borrow_mut().push(StartingEditor {
-            project: project.to_string_lossy().into_owned(),
-            child,
-            ended: None,
-            last_line,
-        });
+        let _ = self.reap_finished();
+        let child = start_editor_command(self.acacia()?, project_root).spawn()?;
+        let project = project_root
+            .file_name()
+            .unwrap_or(project_root.as_os_str())
+            .to_string_lossy()
+            .into_owned();
+        self.watch_child(project, child);
         Ok(())
+    }
+
+    fn watch_child(&self, project: String, mut child: Child) {
+        let line_rx = child.stderr.take().map(|stderr| {
+            let (tx, rx) = mpsc::sync_channel(1);
+            std::thread::spawn(move || {
+                let _ = tx.send(last_line_of(stderr));
+            });
+            rx
+        });
+        self.starts().active += 1;
+        let starts = Arc::clone(&self.starts);
+        let waiter = std::thread::spawn(move || {
+            let status = child.wait();
+            let failure = match status {
+                Ok(status) if status.success() => None,
+                Ok(status) => {
+                    let said = line_rx
+                        .and_then(|rx| rx.recv_timeout(OUTPUT_GRACE).ok())
+                        .flatten()
+                        .unwrap_or_default();
+                    let reason = failure_reason(&said, api::LAUNCHER_EDITOR_START, status);
+                    Some(format!("Could not start an editor on {project}: {reason}"))
+                }
+                Err(error) => Some(format!("Could not start an editor on {project}: {error}")),
+            };
+            let wake = {
+                let mut starts = starts.lock().unwrap_or_else(PoisonError::into_inner);
+                starts.active = starts.active.saturating_sub(1);
+                starts.finished += 1;
+                if let Some(failure) = failure {
+                    starts.failures.push(failure);
+                }
+                starts.waker.clone()
+            };
+            if let Some(waker) = wake {
+                waker.wake();
+            }
+        });
+        self.waiters.lock().unwrap_or_else(PoisonError::into_inner).push(waiter);
     }
 
     /// Collect the starts that ended, and answer how many did. A start the
     /// launcher refused, or that failed, leaves what it said for
     /// [`Self::take_start_failures`].
     pub fn reap_finished(&self) -> usize {
-        reap_finished_children(&mut self.children.borrow_mut(), &mut self.failures.borrow_mut())
+        let mut waiters = self.waiters.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut still_running = Vec::with_capacity(waiters.len());
+        for waiter in waiters.drain(..) {
+            if waiter.is_finished() {
+                let _ = waiter.join();
+            } else {
+                still_running.push(waiter);
+            }
+        }
+        *waiters = still_running;
+        drop(waiters);
+        std::mem::take(&mut self.starts().finished)
     }
 
-    /// Whether a start of another editor has not been seen to its end.
-    pub(crate) fn starting(&self) -> bool {
-        !self.children.borrow().is_empty()
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    fn active_count(&self) -> usize {
+        self.starts().active
+    }
+
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    fn wait_for_children(&self) {
+        let waiters: Vec<_> = self
+            .waiters
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .drain(..)
+            .collect();
+        for waiter in waiters {
+            let _ = waiter.join();
+        }
     }
 
     /// What the starts that ended unwell said, once, each with the project's name.
     pub fn take_start_failures(&self) -> Vec<String> {
-        std::mem::take(&mut self.failures.borrow_mut())
+        std::mem::take(&mut self.starts().failures)
     }
-}
-
-/// An `acacia` that starts an editor, and the last line it prints on standard
-/// error, read as it goes so that no pipe fills.
-#[derive(Debug)]
-struct StartingEditor {
-    project: String,
-    child: Child,
-    /// How it ended, and when this saw that.
-    ended: Option<(ExitStatus, Instant)>,
-    last_line: Option<JoinHandle<Option<String>>>,
 }
 
 fn last_line_of(stderr: impl std::io::Read) -> Option<String> {
@@ -159,43 +232,13 @@ fn last_line_of(stderr: impl std::io::Read) -> Option<String> {
 
 impl Drop for ProjectWindowCoordinator {
     fn drop(&mut self) {
-        reap_finished_children(self.children.get_mut(), self.failures.get_mut());
+        let _ = self.reap_finished();
     }
 }
 
 /// How long after its end a start waits for the rest of what it printed. A
 /// process it left running can hold its pipe open for good.
 const OUTPUT_GRACE: Duration = Duration::from_secs(2);
-
-fn reap_finished_children(children: &mut Vec<StartingEditor>, failures: &mut Vec<String>) -> usize {
-    let mut reaped = 0;
-    children.retain_mut(|starting| {
-        let status = match starting.ended {
-            Some((status, _)) => status,
-            None => match starting.child.try_wait() {
-                Ok(Some(status)) => {
-                    starting.ended = Some((status, Instant::now()));
-                    status
-                }
-                Ok(None) | Err(_) => return true,
-            },
-        };
-        let waited = starting.ended.map_or(Duration::ZERO, |(_, at)| at.elapsed());
-        let read = starting.last_line.as_ref().is_none_or(JoinHandle::is_finished);
-        if !status.success() && !read && waited < OUTPUT_GRACE {
-            return true;
-        }
-        reaped += 1;
-        if !status.success() {
-            let said = starting.last_line.take_if(|reader| reader.is_finished());
-            let said = said.and_then(|reader| reader.join().ok().flatten()).unwrap_or_default();
-            let reason = failure_reason(&said, api::LAUNCHER_EDITOR_START, status);
-            failures.push(format!("Could not start an editor on {}: {reason}", starting.project));
-        }
-        false
-    });
-    reaped
-}
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/project_window/mod.rs"]

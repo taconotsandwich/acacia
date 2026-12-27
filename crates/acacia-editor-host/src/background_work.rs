@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use acacia_console::LogCollectorReceiver;
 use acacia_editor::session::{
@@ -20,12 +20,11 @@ use crate::lighting_bakes::LightingBakeJobs;
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;
 use crate::navigation_bakes::NavigationBakes;
+use crate::project_files::{DirtyProjectFiles, ProjectFilesWatcher};
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use crate::thumbnails::ThumbnailCache;
 use crate::world_view::WorldView;
-
-const FILE_REREAD_INTERVAL: Duration = Duration::from_millis(400);
 
 /// The earlier of two times work is due at, where `None` is never.
 pub(crate) fn sooner(first: Option<Instant>, second: Option<Instant>) -> Option<Instant> {
@@ -35,17 +34,43 @@ pub(crate) fn sooner(first: Option<Instant>, second: Option<Instant>) -> Option<
     }
 }
 
+#[derive(PartialEq, Eq)]
+struct LightingScanInputs {
+    project_path: String,
+    lighting_profile: Option<String>,
+    show_texel_density: bool,
+    inspector_target_id: String,
+    world_revision: u64,
+    assets_revision: u64,
+}
+
+impl LightingScanInputs {
+    fn of(session: &EditorSession) -> Self {
+        Self {
+            project_path: session.project_path().to_owned(),
+            lighting_profile: session.presentation().lighting_profile.clone(),
+            show_texel_density: session.presentation().show_texel_density,
+            inspector_target_id: session.inspector_target_id(),
+            world_revision: session.world_revision(),
+            assets_revision: session.assets_revision(),
+        }
+    }
+}
+
 struct BackgroundWorkState {
     logs: LogService,
     builds: BuildService,
     lighting: Option<Box<dyn LightingBakeJobs>>,
     navigation: NavigationBakes,
     import_watcher: Option<ImportWatcher>,
+    project_files: ProjectFilesWatcher,
+    pending_dirty_files: DirtyProjectFiles,
     script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
     /// The revision of the asset list `imported_asset_actions` last compared.
     tracked_assets_revision: u64,
-    last_file_reread: Instant,
+    tracked_project_path: String,
+    lighting_inputs: Option<LightingScanInputs>,
     model_thumbnails: ModelThumbnails,
     project_windows: Rc<ProjectWindowCoordinator>,
 }
@@ -53,20 +78,17 @@ struct BackgroundWorkState {
 impl BackgroundWorkState {
     /// When this work next needs a tick that nothing wakes the session for:
     /// at once while a worker is under way or a job waits for a tick to move
-    /// it, else when a file it follows is next read. A log entry and a
-    /// settled change under the assets wake the session themselves, and a
-    /// lighting bake under way reports its job in the hints of every tick.
+    /// it, else at any pending debounce deadline. Logs, file watches and
+    /// async launcher completions wake the session themselves, and `None`
+    /// means the coordinator is at rest.
     fn due(&self, now: Instant) -> Option<Instant> {
-        let waiting = self.builds.has_work()
-            || self.navigation.has_work()
-            || self.import_watcher.as_ref().is_some_and(ImportWatcher::has_work)
-            || self.project_windows.starting();
+        let waiting = self.builds.has_work() || self.navigation.has_work();
         if waiting {
             return Some(now);
         }
-        let reread = self.last_file_reread + FILE_REREAD_INTERVAL;
-        let files = reread.min(self.script_refresh.due(now));
-        sooner(Some(files), self.model_thumbnails.due(now))
+        let imports = self.import_watcher.as_ref().and_then(|watcher| watcher.due(now));
+        let files = sooner(self.project_files.due(now), self.script_refresh.due(now));
+        sooner(sooner(imports, files), self.model_thumbnails.due(now))
     }
 }
 
@@ -99,10 +121,13 @@ impl BackgroundWorkCoordinator {
                 lighting: crate::lighting_bakes::create(),
                 navigation: NavigationBakes::default(),
                 import_watcher: build_import_watcher(session),
+                project_files: ProjectFilesWatcher::new(session),
+                pending_dirty_files: DirtyProjectFiles::initial(),
                 script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
                 tracked_assets_revision: session.assets_revision(),
-                last_file_reread: Instant::now(),
+                tracked_project_path: session.project_path().to_owned(),
+                lighting_inputs: None,
                 model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
                 project_windows,
             })),
@@ -444,15 +469,47 @@ impl BackgroundWorkCoordinator {
         vec![EditorRefreshHint::Console]
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_project_file_watcher(
+        &self,
+        session: &EditorSession,
+        watcher: Option<Box<dyn crate::project_files::FileWatcher>>,
+    ) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            state.script_refresh = ScriptRefresh::new(session);
+            state.project_files.set_watcher(watcher, session);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn note_paths_for_test(&self, session: &EditorSession, paths: &[std::path::PathBuf]) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            let classified = state
+                .project_files
+                .classify_for_test(session, &state.script_refresh, paths);
+            state.pending_dirty_files.merge(classified);
+            if state.pending_dirty_files.manifest
+                && let Some(watcher) = state.import_watcher.as_mut()
+            {
+                watcher.note_manifest_changed();
+            }
+            if state.pending_dirty_files.scripts || state.pending_dirty_files.manifest {
+                state.script_refresh.mark_dirty();
+            }
+        }
+    }
+
     /// Wake `waker` for what reaches this work from other threads with
-    /// nothing under way to wait for: a log entry, and a change under the
-    /// assets once it has settled.
+    /// nothing under way to wait for: a log entry, and settled filesystem
+    /// changes under the project, script roots or recent projects.
     pub(crate) fn set_waker(&self, waker: std::task::Waker) {
         let mut owner = self.state.borrow_mut();
         let Some(state) = owner.as_mut() else {
             return;
         };
         state.logs.set_waker(waker.clone());
+        state.project_files.set_waker(waker.clone());
+        state.project_windows.set_waker(waker.clone());
         if let Some(watcher) = state.import_watcher.as_mut() {
             watcher.set_waker(waker);
         }
@@ -481,16 +538,30 @@ impl BackgroundWorkCoordinator {
         if state.logs.drain_into(session, 256) > 0 {
             update.refresh_hints.push(EditorRefreshHint::Console);
         }
+        let mut lighting_ticked = false;
         if let Some(lighting) = state.lighting.as_mut() {
-            extend_hints(&mut update.refresh_hints, &lighting.tick(session, render));
+            let hints = lighting.tick(session, render);
+            lighting_ticked = !hints.is_empty();
+            extend_hints(&mut update.refresh_hints, &hints);
         }
         if state.navigation.tick(session) {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Jobs]);
         }
         update.builds = state.builds.poll(session);
         update.is_building = state.builds.is_building();
-        state.script_refresh.observe(session, now);
-        update.auto_script_build_due = state.script_refresh.ready(now);
+        let mut dirty = std::mem::take(&mut state.pending_dirty_files);
+        if state.tracked_project_path != session.project_path() {
+            state.tracked_project_path = session.project_path().to_owned();
+            dirty.mark_all();
+            state.model_thumbnails.mark_dirty();
+        }
+        let watched = state.project_files.drain(session, &state.script_refresh, now);
+        dirty.merge(watched);
+        if dirty.manifest
+            && let Some(watcher) = state.import_watcher.as_mut()
+        {
+            watcher.note_manifest_changed();
+        }
         // An imported output the editor, its views or the running game
         // failed to load is imported again from source, once per object;
         // whatever showed it takes the new import as it takes any.
@@ -507,6 +578,20 @@ impl BackgroundWorkCoordinator {
             .as_mut()
             .map(|watcher| watcher.tick(session))
             .unwrap_or_default();
+        if !imports.observed_paths.is_empty() || imports.rescan {
+            let from_assets = state.project_files.absorb_asset_updates(
+                session,
+                &state.script_refresh,
+                &imports.observed_paths,
+                imports.rescan,
+            );
+            dirty.merge(from_assets);
+        }
+        if dirty.scripts || dirty.manifest {
+            state.script_refresh.mark_dirty();
+        }
+        state.script_refresh.observe(session, now);
+        update.auto_script_build_due = state.script_refresh.ready(now);
         extend_hints(&mut update.refresh_hints, &imports.refresh_hints);
         // The package editors a project runs follow the packages it enables,
         // so the extensions load again for the new set.
@@ -523,27 +608,34 @@ impl BackgroundWorkCoordinator {
         if assets_revision != state.tracked_assets_revision {
             asset_changes.extend(state.imported_asset_actions.update(session.assets()));
             state.tracked_assets_revision = assets_revision;
+            state.model_thumbnails.mark_dirty();
         }
-        let scan_due = now.saturating_duration_since(state.last_file_reread) >= FILE_REREAD_INTERVAL;
-        if scan_due {
-            state.last_file_reread = now;
-        }
-        if scan_due && let Some(lighting) = state.lighting.as_mut() {
-            extend_hints(&mut update.refresh_hints, &lighting.scan_profile(session, render));
-        }
-        // Another window rewriting the recents reports itself nowhere, so
-        // their file is checked every `FILE_REREAD_INTERVAL`: a metadata
-        // read, and a read of the file only once that moved.
-        if scan_due && session.reread_recent_projects() {
+        let (launcher_recents, launcher_console) = session.take_launcher_updates();
+        if launcher_recents {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
-        // Another editor rewriting the player settings or the plans of the
-        // project is checked the same way.
-        if scan_due && session.reread_player_settings() {
+        if launcher_console {
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
+        }
+        if dirty.recents && session.reread_recent_projects() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
-        if scan_due && session.reread_play_plans() {
+        if dirty.player_settings && session.reread_player_settings() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
+        }
+        if dirty.manifest && session.reread_play_plans() {
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
+        }
+        let current_lighting = LightingScanInputs::of(session);
+        let scan_lighting = dirty.lighting_profile
+            || lighting_ticked
+            || render.frames_asked_since_drive()
+            || state.lighting_inputs.as_ref() != Some(&current_lighting);
+        if scan_lighting {
+            state.lighting_inputs = Some(current_lighting);
+            if let Some(lighting) = state.lighting.as_mut() {
+                extend_hints(&mut update.refresh_hints, &lighting.scan_profile(session, render));
+            }
         }
         if !asset_changes.is_empty() {
             let changed = asset_changes.changed_ids();

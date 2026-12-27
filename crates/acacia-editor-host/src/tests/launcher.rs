@@ -346,3 +346,40 @@ fn a_route_that_does_not_finish_is_ended_at_its_deadline() {
     assert_eq!(error.kind, EditorHostErrorKind::Project);
     assert!(error.message.contains("did not finish"), "{}", error.message);
 }
+
+#[cfg(unix)]
+#[test]
+fn cli_launcher_wakes_its_waker_when_a_read_or_forgetting_failure_finishes() {
+    use std::sync::mpsc;
+    use std::task::{Wake, Waker};
+    struct Signal(Mutex<mpsc::Sender<()>>);
+    impl Wake for Signal {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.lock().unwrap().send(());
+        }
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let forest = temp.path().join("forest");
+    std::fs::create_dir(&forest).unwrap();
+    let listed = serde_json::json!([{"path": forest.display().to_string(), "name": "forest"}]);
+    let launcher = cli_launcher(
+        temp.path(),
+        &format!(
+            "case \"$2\" in {}) echo '{listed}';; {}) echo 'error: locked' >&2; exit 1;; esac",
+            api::LAUNCHER_PROJECTS_LIST,
+            api::LAUNCHER_PROJECTS_CLEAR_RECENT
+        ),
+    );
+    let (tx, rx) = mpsc::channel();
+    launcher.set_waker(Waker::from(Arc::new(Signal(Mutex::new(tx)))));
+
+    launcher.request_recent_projects();
+    rx.recv_timeout(Duration::from_secs(10))
+        .expect("read completion must wake the session");
+    assert_eq!(launcher.take_recent_projects().unwrap().len(), 1);
+
+    launcher.forget_recent_projects(false);
+    rx.recv_timeout(Duration::from_secs(10))
+        .expect("forget failure must wake the session");
+    assert_eq!(launcher.take_forget_error().unwrap().message, "locked");
+}

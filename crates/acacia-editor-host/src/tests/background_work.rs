@@ -3,6 +3,7 @@ use crate::launcher::tests::launcher_in;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_support::world_view::TestWorldView;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
+use std::time::Duration;
 
 #[path = "background_work/build_imports.rs"]
 mod build_imports;
@@ -41,16 +42,13 @@ fn idle_background_work_builds_no_snapshot() {
     let thumbnails = ThumbnailCache::new(|image| image);
     let start = Instant::now();
 
-    // Each tick is due for the file rereads; the first one also refills
-    // the thumbnail queue.
-    for reread in 1..=3 {
-        let idle = background.tick(
-            &mut session,
-            &render,
-            &thumbnails,
-            start + FILE_REREAD_INTERVAL * reread,
-        );
+    // The first tick reads initial file facts and refills the thumbnail
+    // queue; later ticks at rest do nothing and schedule no timer.
+    for step in 1..=3 {
+        let at = start + std::time::Duration::from_millis(400) * step;
+        let idle = background.tick(&mut session, &render, &thumbnails, at);
         assert!(idle.refresh_hints.is_empty());
+        assert_eq!(background.due(at), None);
     }
 
     assert_eq!(

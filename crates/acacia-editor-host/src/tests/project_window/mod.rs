@@ -44,12 +44,7 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
         .spawn()
         .expect("spawn child fixture");
     let coordinator = ProjectWindowCoordinator::new(Ok(PathBuf::from("unused")));
-    coordinator.children.borrow_mut().push(StartingEditor {
-        project: "fixture".into(),
-        child,
-        ended: None,
-        last_line: None,
-    });
+    coordinator.watch_child("fixture".into(), child);
 
     let deadline = Instant::now() + Duration::from_secs(2);
     while !ready_path.is_file() && Instant::now() < deadline {
@@ -57,7 +52,7 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
     }
     assert!(ready_path.is_file(), "child fixture did not become ready");
     assert_eq!(coordinator.reap_finished(), 0);
-    assert_eq!(coordinator.children.borrow().len(), 1);
+    assert_eq!(coordinator.active_count(), 1);
 
     std::fs::write(&release_path, []).expect("release child fixture");
     let deadline = Instant::now() + Duration::from_secs(2);
@@ -67,7 +62,7 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(reaped, 1);
-    assert!(coordinator.children.borrow().is_empty());
+    assert_eq!(coordinator.active_count(), 0);
 }
 
 #[test]
@@ -129,9 +124,7 @@ fn logging_acacia(folder: &Path, more: &str) -> (PathBuf, PathBuf) {
 
 /// Wait for the `acacia` processes the coordinator started to end.
 fn finish_children(coordinator: &ProjectWindowCoordinator) {
-    for starting in coordinator.children.borrow_mut().iter_mut() {
-        starting.child.wait().unwrap();
-    }
+    coordinator.wait_for_children();
 }
 
 #[cfg(unix)]
@@ -186,7 +179,7 @@ fn a_project_the_launcher_refuses_to_create_is_not_opened() {
         1,
         "no editor started"
     );
-    assert!(coordinator.children.borrow().is_empty());
+    assert_eq!(coordinator.active_count(), 0);
 }
 
 #[cfg(unix)]
@@ -217,7 +210,7 @@ fn a_start_the_launcher_refuses_reaches_the_console_with_the_project_name() {
         failures,
         ["Could not start an editor on forest: The editor package is missing."]
     );
-    assert!(coordinator.children.borrow().is_empty());
+    assert_eq!(coordinator.active_count(), 0);
 }
 
 #[test]
@@ -297,4 +290,83 @@ fn open_recent_handles_missing_and_valid_projects_according_to_directory_status(
             .iter()
             .any(|entry| entry.message.contains("Project is already open."))
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_child_editor_start_wakes_an_idle_session_with_no_timer_due() {
+    use crate::background_work::BackgroundWorkCoordinator;
+    use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
+    use crate::test_support::world_view::TestWorldView;
+    use crate::thumbnails::ThumbnailCache;
+    use acacia_console::LogCollector;
+    use std::rc::Rc;
+    use std::sync::{Arc, Mutex, mpsc};
+    use std::task::{Wake, Waker};
+
+    struct Signal(Mutex<mpsc::Sender<()>>);
+    impl Wake for Signal {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.lock().unwrap().send(());
+        }
+    }
+
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (acacia, _) = logging_acacia(
+        temp.path(),
+        &format!(
+            "case \"$2\" in {}) sleep 0.1; echo 'error: The editor package is missing.' >&2; exit 1;; esac",
+            api::LAUNCHER_EDITOR_START
+        ),
+    );
+    let coordinator = Rc::new(ProjectWindowCoordinator::new(Ok(acacia)));
+    let mut session = isolated_session(&temp);
+    let (_sender, receiver) = LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        receiver,
+        Some(Box::new(TestWorldView::new(1, 1))),
+        &session,
+        Rc::clone(&coordinator),
+    );
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    let thumbnails = ThumbnailCache::new(|image| image);
+    let (tx, rx) = mpsc::channel();
+    background.set_waker(Waker::from(Arc::new(Signal(Mutex::new(tx)))));
+
+    let now = Instant::now();
+    background.tick(&mut session, &render, &thumbnails, now);
+    assert_eq!(background.due(now), None);
+    while rx.try_recv().is_ok() {}
+
+    coordinator
+        .create(&temp.path().join("forest"), "sample-core")
+        .expect("created and started");
+    assert_eq!(
+        background.due(Instant::now()),
+        None,
+        "a starting child editor must not keep a polling tick due"
+    );
+
+    rx.recv_timeout(Duration::from_secs(3))
+        .expect("ended child editor must wake the idle session");
+    let now = Instant::now();
+    background.tick(&mut session, &render, &thumbnails, now);
+    assert_eq!(background.due(now), None);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| { entry.message == "Could not start an editor on forest: The editor package is missing." }),
+        "{:?}",
+        session.snapshot().console_entries
+    );
+    background.shutdown();
 }

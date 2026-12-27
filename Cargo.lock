@@ -2361,6 +2361,7 @@ dependencies = [
  "acacia-editor-theme",
  "acacia-engine-packages",
  "acacia-events",
+ "acacia-fs",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-import",

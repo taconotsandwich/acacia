@@ -17,15 +17,18 @@ impl ImportWatcher {
         self.held_retries.retain(claimed);
     }
 
-    pub(super) fn drain_fs_events(&mut self, session: &mut EditorSession) {
+    pub(super) fn drain_fs_events(&mut self, session: &mut EditorSession) -> (Vec<String>, bool) {
         let changes = settled_changes(&self.watch_root, self.watcher.drain());
-        if changes.rescan {
+        let rescan = changes.rescan;
+        if rescan {
             self.reconciliation.request();
         }
         for error in changes.errors {
             self.report_watch_error(session, &error);
         }
+        let observed = changes.paths.iter().map(|(path, _)| path.clone()).collect();
         self.absorb_paths(changes.paths);
+        (observed, rescan)
     }
 
     fn absorb_paths(&mut self, paths: Vec<(String, EventState)>) {

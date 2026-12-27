@@ -98,18 +98,13 @@ fn the_sooner_of_two_times_is_the_earlier_one_and_never_is_no_time() {
 }
 
 #[test]
-fn idle_background_work_is_next_due_when_it_rereads_a_file() {
+fn idle_background_work_at_rest_has_no_tick_due() {
     let mut idle = Idle::new();
     let start = Instant::now();
 
     idle.tick(start);
-    let due = idle
-        .background
-        .due(start)
-        .expect("live background work keeps its timers");
 
-    assert!(due > start, "nothing is under way");
-    assert!(due <= start + FILE_REREAD_INTERVAL);
+    assert_eq!(idle.background.due(start), None);
 }
 
 #[test]
@@ -161,16 +156,13 @@ fn a_navmesh_bake_keeps_background_work_due_until_it_has_ended() {
         assert!(Instant::now() < deadline, "the bake did not end");
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert!(idle.background.due(start).is_some_and(|due| due > start));
+    assert_eq!(idle.background.due(start), None);
 }
 
 #[test]
 fn an_import_under_way_keeps_background_work_due_until_it_has_ended() {
     let fixture = Fixture::new();
-    let at_rest = || {
-        let now = Instant::now();
-        fixture.background.due(now).is_some_and(|due| due > now)
-    };
+    let at_rest = || fixture.background.due(Instant::now()).is_none();
     fixture.tick();
     fixture.until(at_rest);
 

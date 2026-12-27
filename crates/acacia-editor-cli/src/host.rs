@@ -74,14 +74,7 @@ pub fn serve_headless(project: &Path, socket: &Path, idle_timeout: Option<Durati
     let thread = start(Some(project))?;
     let handle = thread.handle();
     let control = handle.start_control(socket.to_owned())?;
-    let idle_out = |limit: Duration| handle.idle_for().is_some_and(|idle| idle >= limit);
-    while !handle
-        .with_services(|services| services.stop_requested())
-        .unwrap_or(true)
-        && !idle_timeout.is_some_and(idle_out)
-    {
-        std::thread::park_timeout(Duration::from_millis(100));
-    }
+    handle.wait_until_stopped(idle_timeout);
     drop(control);
     thread.stop().map_err(EditorCliError::StopSession)
 }

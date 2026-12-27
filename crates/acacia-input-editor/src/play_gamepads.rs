@@ -22,6 +22,9 @@ pub struct PlayGamepads {
     /// The buttons down and the axes off rest on each pad, so a pad that
     /// disconnects lets go of them in the game too.
     held: BTreeMap<u32, BTreeMap<String, PlayGamepadValue>>,
+    /// Whether Play was active on the previous look, so inputs buffered while
+    /// the editor rested outside Play are dropped when Play starts.
+    playing: Option<bool>,
 }
 
 impl PlayGamepads {
@@ -32,6 +35,7 @@ impl PlayGamepads {
             controls: ControlPathInterner::new(),
             text: Vec::new(),
             held: BTreeMap::new(),
+            playing: None,
         }
     }
 
@@ -53,6 +57,12 @@ impl PlayInputPump for PlayGamepads {
         self.provider.poll(&mut self.events, &mut self.text, &mut self.controls);
         self.text.clear();
         let playing = session.play_session_state().is_active();
+        let previous = self.playing.replace(playing);
+        if !playing || previous == Some(false) {
+            self.events.clear();
+            self.held.clear();
+            return;
+        }
         for event in self.events.drain(..) {
             let Some(control) = self
                 .controls

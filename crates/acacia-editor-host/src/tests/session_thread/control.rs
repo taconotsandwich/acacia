@@ -223,3 +223,73 @@ fn the_socket_frames_real_editor_commands_and_malformed_lines() {
     assert_eq!(call("not json")["error"]["kind"], "InvalidArguments");
     drop(guard);
 }
+
+#[test]
+fn closing_a_headless_session_at_rest_wakes_wait_until_stopped_without_polling() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("editor.sock");
+    let thread =
+        SessionThread::spawn_services(|| EditorServices::headless(EditorSession::new()).map_err(Into::into)).unwrap();
+    let handle = thread.handle();
+    handle.run_frames(Duration::from_millis(20), Waker::noop().clone());
+    handle.with_session(|_| ()).unwrap();
+    let server = handle.start_control(path.clone()).unwrap();
+
+    std::thread::sleep(Duration::from_millis(80));
+    let settled_version = handle.version();
+
+    let (done_tx, done_rx) = mpsc::channel();
+    let waiter = std::thread::spawn({
+        let handle = handle.clone();
+        move || {
+            handle.wait_until_stopped(None);
+            let _ = done_tx.send(());
+        }
+    });
+
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(done_rx.try_recv().is_err(), "waiter exited before close");
+    assert_eq!(
+        handle.version(),
+        settled_version,
+        "waiting to stop must not poll or publish on the session thread"
+    );
+
+    let mut stream = UnixStream::connect(&path).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let closed = exchange(
+        &mut stream,
+        acacia_editor_protocol::agentic::request(
+            api::AGENTIC_RUN,
+            serde_json::json!({ "operation": api::EDITOR_SESSION_CLOSE }),
+        )
+        .unwrap(),
+    );
+    assert!(closed.is_success(), "{closed:?}");
+
+    done_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("close over the socket must wake wait_until_stopped");
+    drop(server);
+    waiter.join().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn wait_until_stopped_honors_idle_timeout_without_polling_the_session_thread() {
+    crate::initialize_editor_registry();
+    let thread =
+        SessionThread::spawn_services(|| EditorServices::headless(EditorSession::new()).map_err(Into::into)).unwrap();
+    let handle = thread.handle();
+    handle.run_frames(Duration::from_millis(20), Waker::noop().clone());
+    handle.with_session(|_| ()).unwrap();
+    std::thread::sleep(Duration::from_millis(60));
+    let settled_version = handle.version();
+
+    let started = std::time::Instant::now();
+    handle.wait_until_stopped(Some(Duration::from_millis(80)));
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert_eq!(handle.version(), settled_version);
+    thread.stop().unwrap();
+}

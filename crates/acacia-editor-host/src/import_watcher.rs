@@ -9,6 +9,10 @@ use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Weak, atomic::AtomicBool};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+const MANIFEST_RETRY_DELAY: Duration = Duration::from_millis(200);
+const MAX_MANIFEST_RETRIES: u8 = 5;
 
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
@@ -43,7 +47,7 @@ mod reconciliation;
 mod settled;
 use pending::*;
 mod filesystem;
-mod script_refresh;
+pub(crate) mod script_refresh;
 pub(crate) use script_refresh::ScriptRefresh;
 mod terminal;
 use terminal::{
@@ -86,6 +90,9 @@ pub struct ImportWatcher {
     worker_threads: Vec<JoinHandle<()>>,
     build_handoff: Option<Weak<AtomicBool>>,
     handoff_changes: ImportedAssetChanges,
+    manifest_dirty: bool,
+    manifest_retry_at: Option<Instant>,
+    manifest_retries: u8,
 }
 
 impl ImportWatcher {
@@ -126,12 +133,35 @@ impl ImportWatcher {
             worker_threads: Vec::new(),
             build_handoff: None,
             handoff_changes: ImportedAssetChanges::default(),
+            manifest_dirty: false,
+            manifest_retry_at: None,
+            manifest_retries: 0,
         })
+    }
+
+    pub(crate) fn note_manifest_changed(&mut self) {
+        self.manifest_dirty = true;
+        self.manifest_retry_at = None;
+        self.manifest_retries = 0;
+    }
+
+    pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
+        if self.has_work() {
+            return Some(now);
+        }
+        if self.manifest_dirty {
+            return Some(self.manifest_retry_at.unwrap_or(now));
+        }
+        None
     }
 
     /// Drive one tick: absorb events, resolve completed workers, and spawn the
     /// next batch when the slot is free.
     pub fn tick(&mut self, session: &mut EditorSession) -> ImportWatchUpdate {
+        self.tick_at(session, Instant::now())
+    }
+
+    pub(crate) fn tick_at(&mut self, session: &mut EditorSession, now: Instant) -> ImportWatchUpdate {
         reap_finished_threads(&mut self.worker_threads);
         let mut changes = std::mem::take(&mut self.handoff_changes);
         changes.extend(self.drain_worker_messages(session));
@@ -139,11 +169,11 @@ impl ImportWatcher {
             return ImportWatchUpdate {
                 changes,
                 refresh_hints: std::mem::take(&mut self.refresh_hints),
-                packages_changed: false,
+                ..ImportWatchUpdate::default()
             };
         }
-        let packages_changed = self.refresh_package_importers(session);
-        self.drain_fs_events(session);
+        let packages_changed = self.refresh_package_importers(session, now);
+        let (observed_paths, rescan) = self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
         let busy =
@@ -161,21 +191,44 @@ impl ImportWatcher {
             changes,
             refresh_hints: std::mem::take(&mut self.refresh_hints),
             packages_changed,
+            observed_paths,
+            rescan,
         }
     }
 
     /// Follow an edited `acacia.toml`: reload the importers it names, and
-    /// say whether the engine packages it enables changed. A manifest that
-    /// cannot be read moved nothing and is read again on the next tick.
-    fn refresh_package_importers(&mut self, session: &mut EditorSession) -> bool {
-        if self.in_flight.is_some() || self.dependency_index_retry_in_flight {
+    /// say whether the engine packages it enables changed. A check skipped
+    /// during an import stays owed, and a manifest that cannot be read yet
+    /// schedules a bounded retry.
+    fn refresh_package_importers(&mut self, session: &mut EditorSession, now: Instant) -> bool {
+        if !self.manifest_dirty
+            || self.in_flight.is_some()
+            || self.dependency_index_retry_in_flight
+            || self.manifest_retry_at.is_some_and(|retry_at| now < retry_at)
+        {
             return false;
         }
+        self.manifest_retry_at = None;
         let change = match package_manifest_change(&self.project_dir, &mut self.package_manifest) {
-            Ok(Some(change)) => change,
-            Ok(None) => return false,
+            Ok(Some(change)) => {
+                self.manifest_dirty = false;
+                self.manifest_retries = 0;
+                change
+            }
+            Ok(None) => {
+                self.manifest_dirty = false;
+                self.manifest_retries = 0;
+                return false;
+            }
             Err(error) => {
                 eprintln!("acacia-editor-host: auto-import importer reload failed: {error}");
+                if self.manifest_retries < MAX_MANIFEST_RETRIES {
+                    self.manifest_retries += 1;
+                    self.manifest_retry_at = Some(now + MANIFEST_RETRY_DELAY);
+                } else {
+                    self.manifest_dirty = false;
+                    self.manifest_retries = 0;
+                }
                 return false;
             }
         };
@@ -521,6 +574,9 @@ impl ImportWatcher {
         cancel_and_join_threads(&mut self.in_flight, &mut self.worker_threads);
         self.requested_imports.clear();
         self.dependency_index_retry_in_flight = false;
+        self.manifest_dirty = false;
+        self.manifest_retry_at = None;
+        self.manifest_retries = 0;
     }
 }
 
@@ -556,6 +612,8 @@ pub struct ImportWatchUpdate {
     pub refresh_hints: Vec<EditorRefreshHint>,
     /// The engine packages `acacia.toml` enables changed this tick.
     pub packages_changed: bool,
+    pub(crate) observed_paths: Vec<String>,
+    pub(crate) rescan: bool,
 }
 
 fn record_console(session: &mut EditorSession, hints: &mut Vec<EditorRefreshHint>, entry: ConsoleEntry) {

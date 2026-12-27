@@ -22,6 +22,7 @@ pub mod play_builds;
 pub mod play_input;
 pub mod play_presentation;
 pub mod play_runtime;
+pub(crate) mod project_files;
 pub mod project_init;
 pub mod project_packages;
 pub mod project_window;

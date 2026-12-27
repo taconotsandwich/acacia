@@ -1,12 +1,21 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use acacia_editor::session::EditorSession;
 use acacia_project::{manifest::NativePluginSource, native_plugins::TARGET_TRIPLE};
 
-const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ScriptWatchRoots {
+    pub(crate) managed_enabled: bool,
+    pub(crate) managed_roots: Vec<PathBuf>,
+    pub(crate) native_crate_roots: Vec<PathBuf>,
+    pub(crate) native_manifest_dirs: Vec<PathBuf>,
+    pub(crate) native_library_files: Vec<PathBuf>,
+    pub(crate) non_pruned_dirs: BTreeSet<PathBuf>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SourceStamp {
@@ -18,7 +27,7 @@ struct SourceStamp {
 pub(crate) struct ScriptRefresh {
     project: PathBuf,
     sources: BTreeMap<PathBuf, SourceStamp>,
-    scanned_at: Option<Instant>,
+    dirty: bool,
     changed_at: Option<Instant>,
     native_changed: bool,
 }
@@ -33,10 +42,14 @@ impl ScriptRefresh {
         Self {
             sources,
             project,
-            scanned_at: None,
+            dirty: false,
             changed_at: outdated.then(Instant::now),
             native_changed: outdated,
         }
+    }
+
+    pub(crate) fn mark_dirty(&mut self) {
+        self.dirty = true;
     }
 
     pub(crate) fn observe(&mut self, session: &EditorSession, now: Instant) {
@@ -48,13 +61,9 @@ impl ScriptRefresh {
             self.changed_at = None;
             self.native_changed = false;
         }
-        if self
-            .scanned_at
-            .is_some_and(|last| now.saturating_duration_since(last) < SCAN_INTERVAL)
-        {
+        if !std::mem::take(&mut self.dirty) {
             return;
         }
-        self.scanned_at = Some(now);
         let Some(sources) = script_sources(&self.project) else {
             return;
         };
@@ -67,9 +76,12 @@ impl ScriptRefresh {
         }
     }
 
-    /// When the sources are next read for changes.
-    pub(crate) fn due(&self, now: Instant) -> Instant {
-        self.scanned_at.map_or(now, |last| last + SCAN_INTERVAL)
+    /// When a debounced script change or pending dirty rescan next needs a tick.
+    pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
+        if self.dirty {
+            return Some(now);
+        }
+        self.changed_at.map(|last| last + SAVE_DEBOUNCE)
     }
 
     pub(crate) fn ready(&self, now: Instant) -> bool {
@@ -81,6 +93,7 @@ impl ScriptRefresh {
         if self.project != Path::new(session.project_path()) {
             *self = Self::new(session);
         }
+        self.dirty = false;
         let enabled = session.script_auto_refresh_enabled();
         let mut native_changed = enabled && self.native_changed;
         if let Some(sources) = script_sources(Path::new(session.project_path())) {
@@ -97,6 +110,17 @@ impl ScriptRefresh {
 
     pub(crate) fn native_build_failed(&mut self) {
         self.native_changed = true;
+    }
+
+    pub(crate) fn has_tracked_under(&self, canonical_or_raw: &Path, raw_project: &Path, norm_project: &Path) -> bool {
+        self.sources.keys().any(|source| {
+            source.starts_with(canonical_or_raw)
+                || crate::project_files::normalize_watch_path(source).starts_with(canonical_or_raw)
+                || source
+                    .strip_prefix(raw_project)
+                    .ok()
+                    .is_some_and(|rel| norm_project.join(rel).starts_with(canonical_or_raw))
+        })
     }
 }
 
@@ -231,6 +255,109 @@ fn note_native_source(sources: &mut BTreeMap<PathBuf, SourceStamp>, path: &Path)
     }
 }
 
+pub(crate) fn is_pruned_script_dir_name(name: &str) -> bool {
+    name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches")
+}
+
+pub(crate) fn has_pruned_relative_component(rel: &Path) -> bool {
+    rel.components()
+        .any(|component| component.as_os_str().to_str().is_some_and(is_pruned_script_dir_name))
+}
+
+pub(crate) fn is_native_script_or_manifest(path: &Path) -> bool {
+    is_native_source(path) || is_cargo_manifest(path)
+}
+
+pub(crate) fn is_cargo_manifest_file(path: &Path) -> bool {
+    is_cargo_manifest(path)
+}
+
+pub(crate) fn script_watch_roots(project: &Path, normalize: impl Fn(&Path) -> PathBuf) -> ScriptWatchRoots {
+    let mut roots = ScriptWatchRoots::default();
+    if project.as_os_str().is_empty() {
+        return roots;
+    }
+    let Ok(manifest) = acacia_project::manifest::ProjectManifest::load(project) else {
+        return roots;
+    };
+    let managed = manifest
+        .resolve_engine_packages()
+        .is_ok_and(|packages| packages.contains("acacia-script-cs"));
+    roots.managed_enabled = managed;
+    if managed {
+        let mut projects = Vec::new();
+        walk(&project.join("assets"), &mut |path| {
+            if path.extension().is_some_and(|extension| extension == "csproj") {
+                projects.push(path.to_path_buf());
+            }
+        });
+        let mut managed_roots = vec![project.join("assets/scripts/csharp")];
+        managed_roots.extend(projects.iter().filter_map(|path| path.parent().map(Path::to_path_buf)));
+        for dir in &managed_roots {
+            collect_non_pruned_dirs(dir, &normalize, &mut roots.non_pruned_dirs);
+        }
+        roots.managed_roots = managed_roots.into_iter().map(|dir| normalize(&dir)).collect();
+        roots.managed_roots.sort();
+        roots.managed_roots.dedup();
+    }
+    let rust_scripts = manifest
+        .resolve_engine_packages()
+        .is_ok_and(|packages| packages.contains("acacia-script-rs"));
+    for path in manifest
+        .native_plugins
+        .values()
+        .filter(|plugin| rust_scripts || plugin.editor)
+        .filter_map(|plugin| plugin.crate_path())
+    {
+        let root = project.join(path);
+        collect_non_pruned_dirs(&root, &normalize, &mut roots.non_pruned_dirs);
+        roots.native_crate_roots.push(normalize(&root));
+        let mut ancestor = root.parent();
+        while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project)) {
+            roots.native_manifest_dirs.push(normalize(directory));
+            ancestor = directory.parent();
+        }
+    }
+    roots.native_crate_roots.sort();
+    roots.native_crate_roots.dedup();
+    roots.native_manifest_dirs.sort();
+    roots.native_manifest_dirs.dedup();
+    for plugin in manifest.native_plugins.values().filter(|plugin| plugin.editor) {
+        if let NativePluginSource::Library(libraries) = &plugin.source
+            && let Some(library) = libraries.get(TARGET_TRIPLE)
+        {
+            roots
+                .native_library_files
+                .push(normalize(&project.join(library.replace('\\', "/"))));
+        }
+    }
+    roots.native_library_files.sort();
+    roots.native_library_files.dedup();
+    roots
+}
+
+fn collect_non_pruned_dirs(root: &Path, normalize: &impl Fn(&Path) -> PathBuf, out: &mut BTreeSet<PathBuf>) {
+    if !root.is_dir() {
+        return;
+    }
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        out.insert(normalize(&directory));
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if name.to_str().is_some_and(is_pruned_script_dir_name) {
+                continue;
+            }
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                pending.push(entry.path());
+            }
+        }
+    }
+}
+
 fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
@@ -239,10 +366,7 @@ fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
         };
         for entry in entries.flatten() {
             let name = entry.file_name();
-            if name
-                .to_str()
-                .is_some_and(|name| name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches"))
-            {
+            if name.to_str().is_some_and(is_pruned_script_dir_name) {
                 continue;
             }
             let Ok(kind) = entry.file_type() else {

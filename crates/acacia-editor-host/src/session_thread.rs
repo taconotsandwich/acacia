@@ -234,6 +234,39 @@ impl SessionHandle {
         Some(self.board.as_ref()?.idle_for(&self.read().snapshot))
     }
 
+    /// Block the calling thread until this headless session has been asked to
+    /// close and settled its unfinished runs, the session thread has stopped,
+    /// or `idle_timeout` has elapsed with no client request and no active work.
+    pub fn wait_until_stopped(&self, idle_timeout: Option<Duration>) {
+        struct UnparkThread(std::thread::Thread);
+        impl Wake for UnparkThread {
+            fn wake(self: Arc<Self>) {
+                self.0.unpark();
+            }
+
+            fn wake_by_ref(self: &Arc<Self>) {
+                self.0.unpark();
+            }
+        }
+        let Some(board) = self.board.as_ref() else {
+            return;
+        };
+        let waker = Waker::from(Arc::new(UnparkThread(std::thread::current())));
+        board.set_host_waker(waker);
+        while !board.stop_requested() {
+            match idle_timeout {
+                None => std::thread::park(),
+                Some(limit) => {
+                    let idle = board.idle_for(&self.read().snapshot);
+                    if idle >= limit {
+                        break;
+                    }
+                    std::thread::park_timeout(limit.saturating_sub(idle));
+                }
+            }
+        }
+    }
+
     /// Run `job` against the session on its thread and bring its value back.
     ///
     /// [`Self::dispatch`] answers one request; this answers one *operation*. A
@@ -530,6 +563,15 @@ fn serve<F>(
         services.agentic_board.sample(&snapshots.read());
         services.agentic_board.clone()
     });
+    struct StopGuard(Option<Arc<crate::agentic::Board>>);
+    impl Drop for StopGuard {
+        fn drop(&mut self) {
+            if let Some(board) = &self.0 {
+                board.mark_stopped();
+            }
+        }
+    }
+    let _stop_guard = StopGuard(board.clone());
     if ready.send(Ok((snapshots.clone(), board))).is_err() {
         return;
     }
