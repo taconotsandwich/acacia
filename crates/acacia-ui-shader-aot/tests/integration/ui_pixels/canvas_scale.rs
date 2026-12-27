@@ -348,3 +348,90 @@ fn integer_scaled_canvas_draws_exact_whole_pixel_blocks_across_fractional_viewpo
         }
     }
 }
+
+fn render_integer_scaled_gradient_and_shadow(gpu: &GpuDevice) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document(
+        "integer-scale-gradient-shadow.html",
+        r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#grad {
+    position: absolute; left: 4px; top: 8px; width: 2px; height: 2px;
+    background-image: linear-gradient(to right, rgb(0, 0, 255), rgb(0, 0, 255));
+    box-shadow: 4px 0 0 rgb(255, 255, 0);
+}
+</style></head><body><div id="grad"></div></body></html>"#,
+        &manifest,
+    )
+    .unwrap();
+    let document = Handle::<NodeAsset>::new(acacia_core::AssetId::new());
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(&document, compiled));
+    let mut world = World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_reference_resolution([20.0, 20.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::Expand)
+            .with_integer_scale(true)
+            .with_depth_test(false),
+    );
+    ui_canvas_sync_system(&mut world);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
+    render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+        world.insert_resource(WindowState {
+            width: SIZE,
+            height: SIZE,
+            scale_factor: 1.0,
+            ..Default::default()
+        });
+        world.insert_resource(entries);
+    })
+}
+
+#[test]
+fn integer_scaled_gradient_and_unblurred_shadow_draw_exact_whole_pixel_blocks() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let pixels = render_integer_scaled_gradient_and_shadow(&gpu);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let expected = if (12..18).contains(&x) && (24..30).contains(&y) {
+                [0, 0, 255, 255]
+            } else if (24..30).contains(&x) && (24..30).contains(&y) {
+                [255, 255, 0, 255]
+            } else {
+                [0, 0, 0, 255]
+            };
+            assert_pixel(&pixels, [x, y], expected, 1);
+        }
+    }
+}
