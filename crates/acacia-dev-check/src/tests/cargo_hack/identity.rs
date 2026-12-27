@@ -232,32 +232,3 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         assert!(error.contains("identity capture stopped by supervisor"), "{error}");
     }
 }
-
-#[test]
-fn native_compiler_inputs_keep_their_bytes_in_the_snapshot() {
-    let root = real_checkout();
-    assert!(
-        root.join("vendor/xatlas/.acacia-source").is_file(),
-        "the vendored xatlas inputs are missing; `just check` and `just prove` run `just vendor-ready` first"
-    );
-    let copies = tempfile::tempdir().unwrap();
-    let snapshot = SourceSnapshot::prepare(root, copies.path(), 1, Command::output).unwrap();
-    // The receipt is regenerated text; native compiler inputs must retain
-    // their bytes regardless of the host's line endings.
-    let receipt = |base: &Path| {
-        fs::read_to_string(base.join("vendor/xatlas/.acacia-source"))
-            .unwrap()
-            .lines()
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(receipt(root), receipt(&snapshot.source));
-    for relative in ["LICENSE", "source/xatlas/xatlas.h", "source/xatlas/xatlas.cpp"] {
-        assert_eq!(
-            fs::read(root.join("vendor/xatlas").join(relative)).unwrap(),
-            fs::read(snapshot.source.join("vendor/xatlas").join(relative)).unwrap(),
-            "prepared native input must be copied exactly: {relative}"
-        );
-    }
-    assert!(!snapshot.source.join("vendor/.repos").exists());
-}

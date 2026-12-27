@@ -87,7 +87,6 @@ impl SourceSnapshot {
         )
         .map_err(|error| error.to_string())?;
         refresh_source(&caller, &snapshot.source, &paths)?;
-        snapshot.prepare_native_sources(&caller, &mut run)?;
         // Export the caller's Git identity before Cargo sees sources without
         // .git. Generic fixture workspaces have no engine identity package.
         // Without .git the identity build script would watch this snapshot's
@@ -152,36 +151,6 @@ impl SourceSnapshot {
                 .trim()
                 .to_owned(),
         );
-        Ok(())
-    }
-
-    fn prepare_native_sources(
-        &self,
-        root: &Path,
-        run: &mut impl FnMut(&mut Command) -> io::Result<Output>,
-    ) -> Result<(), String> {
-        let cache = root.join("vendor");
-        if !self.source.join("crates/acacia-xatlas/Cargo.toml").is_file() {
-            return Ok(());
-        }
-        // Export pinned native inputs into this lane's source copy using
-        // the canonical offline preparer; never share mutable source files.
-        // acacia-acl builds against acl and rtm, acacia-xatlas against xatlas.
-        let mut command = Command::new("cmake");
-        command
-            .args(["-DACACIA_VENDOR_OFFLINE=ON", "-DACACIA_VENDOR_SOURCES=acl;rtm;xatlas"])
-            .arg(format!("-DACACIA_VENDOR_CACHE_ROOT={}", cache.display()))
-            .arg("-P")
-            .arg(self.source.join(".config/vendor/sources.cmake"))
-            .current_dir(&self.source);
-        let output = run(&mut command).map_err(|error| format!("prepare disposable native sources: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "prepare disposable native sources: {}: {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr)
-            ));
-        }
         Ok(())
     }
 
