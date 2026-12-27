@@ -13,10 +13,21 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
     [Range(0.0f, 90.0f)]
     private float _isometricAngle = 45.0f;
 
+    [SerializeField]
+    [InspectorName("Pixels Per Unit")]
+    [InspectorOrder(1)]
+    private float _pixelsPerUnit = 100.0f;
+
     public float IsometricAngle
     {
         get => _isometricAngle;
         set => _isometricAngle = value;
+    }
+
+    public float PixelsPerUnit
+    {
+        get => _pixelsPerUnit;
+        set => _pixelsPerUnit = value;
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
@@ -36,16 +47,27 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
                 )
             );
         }
+
+        if (!float.IsFinite(_pixelsPerUnit) || _pixelsPerUnit <= 0.0f)
+        {
+            diagnostics.Add(
+                new AcaciaRenderPipelineDiagnostic(
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    "ACRP111",
+                    $"Renderer pixels_per_unit must be finite and greater than 0; got {_pixelsPerUnit}."
+                )
+            );
+        }
     }
 
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["settings"] = RendererSettings(_isometricAngle);
+        config["settings"] = RendererSettings(_isometricAngle, _pixelsPerUnit);
     }
 
     /// <summary>The 2D camera kind's renderer settings, as the native renderer config holds them.</summary>
-    private static Dictionary<string, object> RendererSettings(float isometricAngle) =>
-        new(StringComparer.Ordinal) { ["isometric_angle"] = isometricAngle };
+    private static Dictionary<string, object> RendererSettings(float isometricAngle, float pixelsPerUnit) =>
+        new(StringComparer.Ordinal) { ["isometric_angle"] = isometricAngle, ["pixels_per_unit"] = pixelsPerUnit };
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
     {
@@ -53,7 +75,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRenderer2DAsset),
-            ["settings"] = RendererSettings(renderer.IsometricAngle),
+            ["settings"] = RendererSettings(renderer.IsometricAngle, renderer.PixelsPerUnit),
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);

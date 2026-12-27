@@ -35,7 +35,10 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaRenderer2DAsset" => Some(renderer_schema(
             type_header,
             "AcaciaRenderer2DAsset",
-            vec![defaulted("isometric_angle", FieldType::F32, toml::Value::Float(45.0))],
+            vec![
+                defaulted("isometric_angle", FieldType::F32, toml::Value::Float(45.0)),
+                defaulted("pixels_per_unit", FieldType::F32, toml::Value::Float(100.0)),
+            ],
         )),
         "AcaciaShadowFeatureAsset" => Some(feature_schema(
             type_header,

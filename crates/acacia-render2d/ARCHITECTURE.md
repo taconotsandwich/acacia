@@ -137,9 +137,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Entry points
 
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
-  `InterleavedCamera2DPlugin`, added by `acacia-runtime` for
-  `acacia-rendering2d`; `register_authored_feature_constructors`;
-  `apply_sort_settings` and `cull_2d_entities` on `CameraRenderers`.
+  `InterleavedCamera2DPlugin` (`acacia-runtime`);
+  `register_authored_feature_constructors`, `apply_sort_settings`
+  (`isometric_angle`, `pixels_per_unit`), `cull_2d_entities`.
 - `script`: re-exports `Camera2D`, `PixelScalingMode`, `PixelFramingMode`,
   `PixelSnapMode`, `PixelUpscaleFilter`, `ParallaxLayer`,
   `ParallaxLayerError`, `PivotMode`, `SortingGroup`, `Sprite`,

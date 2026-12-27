@@ -292,32 +292,56 @@ pub fn sprite_sort_key(
 }
 
 /// The schema of a 2D renderer's settings: the angle of its isometric
-/// projection, in degrees from the x axis.
+/// projection, in degrees from the x axis, and the project-wide pixels per
+/// world unit.
 pub(crate) fn renderer_settings_schema() -> SettingSchema {
     SettingSchema::new(
         "AcaciaRenderer2DAsset".to_owned(),
-        vec![f32_field("isometric_angle", 45.0, Some(0.0), Some(90.0))],
+        vec![
+            f32_field("isometric_angle", 45.0, Some(0.0), Some(90.0)),
+            f32_field(
+                "pixels_per_unit",
+                crate::units::DEFAULT_PIXELS_PER_UNIT,
+                Some(f32::MIN_POSITIVE),
+                None,
+            ),
+        ],
     )
     .expect("2D renderer settings schema")
 }
 
-/// Apply the sort settings of `config`, a 2D renderer: the isometric
-/// projection of the angle it sets. A renderer that sets none leaves the
-/// world's projection as it is.
+/// Apply the 2D renderer settings of `config`: the isometric projection angle
+/// and project-wide `PixelsPerUnit` it sets. Settings left unset keep the
+/// world's existing resources unchanged.
 pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
     let settings = settings_block(&std::sync::Arc::new(renderer_settings_schema()), &config.settings);
-    let angle = settings.and_then(|settings| {
-        let set = settings.get("isometric_angle").is_ok_and(|value| value.overrides);
-        Ok(if set {
-            Some(setting_f32(&settings, "isometric_angle")?)
-        } else {
-            None
-        })
-    });
-    match angle {
-        Ok(Some(angle)) => world.insert_resource(IsometricProjection::from_angle_degrees(angle)),
-        Ok(None) => {}
-        Err(error) => tracing::error!("2D renderer sort settings: {error}"),
+    let settings = match settings {
+        Ok(settings) => settings,
+        Err(error) => {
+            tracing::error!("2D renderer sort settings: {error}");
+            return;
+        }
+    };
+    if settings.get("isometric_angle").is_ok_and(|value| value.overrides) {
+        match setting_f32(&settings, "isometric_angle") {
+            Ok(angle) => world.insert_resource(IsometricProjection::from_angle_degrees(angle)),
+            Err(error) => tracing::error!("2D renderer sort settings: {error}"),
+        }
+    }
+    if settings.get("pixels_per_unit").is_ok_and(|value| value.overrides) {
+        match setting_f32(&settings, "pixels_per_unit") {
+            Ok(ppu) if ppu.is_finite() && ppu > 0.0 => {
+                let next = crate::units::PixelsPerUnit(ppu);
+                if world
+                    .get_resource::<crate::units::PixelsPerUnit>()
+                    .is_none_or(|current| *current != next)
+                {
+                    world.insert_resource(next);
+                }
+            }
+            Ok(ppu) => tracing::error!("2D renderer sort settings: invalid pixels_per_unit {ppu}"),
+            Err(error) => tracing::error!("2D renderer sort settings: {error}"),
+        }
     }
 }
 

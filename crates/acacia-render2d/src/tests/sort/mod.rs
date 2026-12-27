@@ -129,3 +129,35 @@ fn a_2d_renderer_applies_the_isometric_angle_it_sets_and_only_a_valid_one() {
         );
     }
 }
+
+#[test]
+fn a_2d_renderer_applies_the_pixels_per_unit_it_sets_and_only_a_positive_one() {
+    use crate::units::PixelsPerUnit;
+    use acacia_binary::{Table, Value};
+    let config = |settings: Table| AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        rendering_path: None,
+        settings,
+        features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
+    };
+    let ppu = |value: f64| Table::from([("pixels_per_unit".to_owned(), Value::Float(value))]);
+    let mut world = World::new();
+
+    apply_sort_settings(&mut world, &config(Table::new()));
+    assert!(world.get_resource::<PixelsPerUnit>().is_none());
+
+    apply_sort_settings(&mut world, &config(ppu(16.0)));
+    assert_eq!(
+        world.get_resource::<PixelsPerUnit>().map(|r| *r),
+        Some(PixelsPerUnit(16.0))
+    );
+
+    for refused in [ppu(0.0), ppu(-16.0), ppu(f64::NAN), ppu(f64::INFINITY)] {
+        apply_sort_settings(&mut world, &config(refused));
+        assert_eq!(
+            world.get_resource::<PixelsPerUnit>().map(|r| *r),
+            Some(PixelsPerUnit(16.0))
+        );
+    }
+}
