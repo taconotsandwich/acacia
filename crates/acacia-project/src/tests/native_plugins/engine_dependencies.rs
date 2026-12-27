@@ -460,19 +460,23 @@ fn a_module_behind_more_than_one_facade_feature_names_them_all() {
 }
 
 #[test]
-fn a_crate_with_a_module_per_dimension_names_each() {
-    let (project, manifest) = project(
-        "runtime",
-        ", importers = false",
-        "",
-        &[("game", "[dependencies]\nacacia-tilemap = { path = \"x\" }\n")],
-    );
-    let (_, _, _, replacement) = refusal(&project, &manifest);
-    assert_eq!(
-        replacement,
-        "the public part of it is in `acacia::tilemap2d` (feature `acacia-tilemap`), \
-         `acacia::tilemap3d` (feature `acacia-tilemap3d`)"
-    );
+fn tilemap_crates_each_name_their_dimension_module() {
+    for (dependency, expected) in [
+        (
+            "acacia-tilemap",
+            "the public part of it is in `acacia::tilemap2d` (feature `acacia-tilemap`)",
+        ),
+        (
+            "acacia-tilemap3d",
+            "the public part of it is in `acacia::tilemap3d` (feature `acacia-tilemap3d`)",
+        ),
+    ] {
+        let body = format!("[dependencies]\n{dependency} = {{ path = \"x\" }}\n");
+        let (project, manifest) = project("runtime", ", importers = false", "", &[("game", &body)]);
+        let (_, _, refused, replacement) = refusal(&project, &manifest);
+        assert_eq!(refused, dependency);
+        assert_eq!(replacement, expected);
+    }
 }
 
 #[test]
