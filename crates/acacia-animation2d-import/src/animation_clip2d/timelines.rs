@@ -245,11 +245,12 @@ fn sequence_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Se
 }
 
 fn physics_channel<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<PhysicsChannel2D, D::Error> {
-    use PhysicsChannel2D::{Damping, Gravity, Inertia, Mix, Strength, Wind};
+    use PhysicsChannel2D::{Damping, Gravity, Inertia, Mass, Mix, Strength, Wind};
     let variants: &[Variant<PhysicsChannel2D>] = &[
         ("Inertia", Inertia as i64, Inertia),
         ("Strength", Strength as i64, Strength),
         ("Damping", Damping as i64, Damping),
+        ("Mass", Mass as i64, Mass),
         ("Wind", Wind as i64, Wind),
         ("Gravity", Gravity as i64, Gravity),
         ("Mix", Mix as i64, Mix),

@@ -95,6 +95,7 @@ pub struct PhysicsConstraintOverride2D {
     pub inertia: f32,
     pub strength: f32,
     pub damping: f32,
+    pub mass_inverse: f32,
     pub wind: f32,
     pub gravity: f32,
     pub mix: f32,
@@ -106,6 +107,7 @@ impl PhysicsConstraintOverride2D {
             inertia: data.inertia,
             strength: data.strength,
             damping: data.damping,
+            mass_inverse: data.mass_inverse,
             wind: data.wind,
             gravity: data.gravity,
             mix: data.mix,
@@ -124,6 +126,7 @@ pub struct SkeletonConstraintState2D {
     pub physics_states: Vec<PhysicsConstraintState2D>,
     path_vertices_scratch: Vec<Vec2>,
     bone_lengths_scratch: Vec<f32>,
+    path_samples_scratch: Vec<path_physics::PathBoneSample2D>,
     ancestor_chain_scratch: Vec<u16>,
     solved_bone_mask: Vec<bool>,
 }
@@ -139,6 +142,7 @@ impl SkeletonConstraintState2D {
             physics_states: Vec::new(),
             path_vertices_scratch: Vec::new(),
             bone_lengths_scratch: Vec::new(),
+            path_samples_scratch: Vec::new(),
             ancestor_chain_scratch: Vec::new(),
             solved_bone_mask: Vec::new(),
         }
@@ -153,6 +157,7 @@ impl SkeletonConstraintState2D {
             physics_states: vec![PhysicsConstraintState2D::default(); skeleton.physics_constraints().len()],
             path_vertices_scratch: Vec::new(),
             bone_lengths_scratch: Vec::new(),
+            path_samples_scratch: Vec::new(),
             ancestor_chain_scratch: Vec::new(),
             solved_bone_mask: vec![false; skeleton.bones().len()],
         }
@@ -274,6 +279,7 @@ pub fn evaluate_pose_with_constraints<'a>(
                     ctx.ffd_lookup,
                     &mut state.path_vertices_scratch,
                     &mut state.bone_lengths_scratch,
+                    &mut state.path_samples_scratch,
                     &mut state.ancestor_chain_scratch,
                     &mut state.solved_bone_mask,
                 );

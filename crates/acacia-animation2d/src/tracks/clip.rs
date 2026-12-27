@@ -131,6 +131,7 @@ pub enum PhysicsChannel2D {
     Wind = 3,
     Gravity = 4,
     Mix = 5,
+    Mass = 6,
 }
 
 /// One keyframe of a [`SequenceTimeline2D`].

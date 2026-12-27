@@ -654,3 +654,135 @@ fn animation_clip_2d_round_trips_through_typed_payload_codec_and_loader_tracks_s
         assert!(ctx_nil.dependencies.is_empty());
     }
 }
+
+#[test]
+fn physics_mass_and_global_wind_timelines_scale_acceleration_and_respect_wind_global() {
+    use std::collections::HashMap;
+
+    use crate::skeleton::{SkeletonConstraintState2D, SkeletonPose2D};
+    use crate::tracks::{DeformState2D, TrackMixer2D, TrackMixerApplyContext2D, TrackPlayOptions2D};
+
+    let make_phys = |name: &str, bone: u16, wind_global: bool| PhysicsConstraintData2D {
+        name: name.to_owned(),
+        order: 0,
+        skin_required: false,
+        bone,
+        inertia: 0.0,
+        strength: 0.0,
+        damping: 0.0,
+        mass_inverse: 1.0,
+        wind: 0.0,
+        gravity: 0.0,
+        mix: 1.0,
+        limit: 1000.0,
+        x: 1.0,
+        y: 0.0,
+        rotate: 0.0,
+        scale_x: 0.0,
+        shear_x: 0.0,
+        tx_global: true,
+        ty_global: false,
+        rotate_global: false,
+        scale_x_global: false,
+        shear_x_global: false,
+        wind_global,
+        gravity_global: false,
+        mix_global: false,
+    };
+
+    let skel = Skeleton2D::from_stored(StoredSkeleton2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "phys_mass_rig".to_owned(),
+        bones: vec![
+            BoneData2D {
+                name: "root".to_owned(),
+                parent: None,
+                length: 0.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "cape".to_owned(),
+                parent: Some(0),
+                length: 10.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "bench".to_owned(),
+                parent: Some(0),
+                length: 10.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+        ],
+        slots: vec![],
+        default_skin: StoredSkin2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "default".to_owned(),
+            skeleton: asset_id(50),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![],
+        },
+        ik_constraints: vec![],
+        transform_constraints: vec![],
+        path_constraints: vec![],
+        physics_constraints: vec![make_phys("cape_phys", 1, true), make_phys("bench_phys", 2, false)],
+        named_skins: vec![],
+        named_clips: vec![],
+    })
+    .unwrap();
+
+    let clip_id = asset_id(51);
+    let clip = AnimationClip2D::from_stored(StoredAnimationClip2D {
+        version: ANIMATION_CLIP_2D_FORMAT_VERSION,
+        name: "gust".to_owned(),
+        skeleton: asset_id(50),
+        duration: 1.0,
+        timelines: vec![
+            Timeline2D::PhysicsConstraint {
+                constraint: None,
+                channel: PhysicsChannel2D::Wind,
+                curve: Curve2D::new(vec![Keyframe2D::linear(0.0, [20.0])]).unwrap(),
+            },
+            Timeline2D::PhysicsConstraint {
+                constraint: Some(0),
+                channel: PhysicsChannel2D::Mass,
+                curve: Curve2D::new(vec![Keyframe2D::linear(0.0, [0.25])]).unwrap(),
+            },
+        ],
+        tags: vec![],
+    })
+    .unwrap();
+    let clips = HashMap::from([(clip_id, clip)]);
+
+    let mut mixer = TrackMixer2D::new();
+    mixer.set_animation(0, clip_id, TrackPlayOptions2D::default()).unwrap();
+    let mut pose = SkeletonPose2D::new(&skel);
+    let mut deform = DeformState2D::new();
+    let mut cstate = SkeletonConstraintState2D::new(&skel);
+    mixer.step_and_apply(
+        &skel,
+        &mut pose,
+        &mut deform,
+        &mut cstate,
+        &TrackMixerApplyContext2D {
+            delta_seconds: 0.1,
+            ..TrackMixerApplyContext2D::default()
+        },
+        |id| clips.get(&id),
+    );
+
+    // `mass = 0.25` -> `mass_inverse = 4.0`; over dt = 0.1 with wind = 20, strength = 0, damping = 0:
+    // accel = 20 * 4 = 80 -> vel = 8 -> offset = 0.5 * 8 * 0.1 = 0.4 (vs 0.1 if mass_inverse stayed 1.0!).
+    assert_close(cstate.physics_states[0].translation_offset().x, 0.4, 1e-4);
+    // `bench_phys` has `wind_global = false`, so the global (`constraint: None`) wind timeline must not move it!
+    assert_close(cstate.physics_states[1].translation_offset().x, 0.0, 1e-6);
+}
