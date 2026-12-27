@@ -37,9 +37,9 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkin2D`, `CustomSkinTable2D`, `BonePose2D`, typed slot/constraint indices, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D` (with `SyncMarker`s), timelines, `DeformState2D`, `TrackPlayOptions`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
 | `graph`, `montage` | `AnimationGraph2D` (`AG2D` binary codec v0, Kahn sort, state ownership layout, 9 node kinds including 1D/2D blend spaces with sync groups, `PlaybackChannel`, `MontageSlot`, hot-reload `transfer_state_2d`, and `graph-authoring` `AnimationGraph2DSchema` / `AnimationGraph2DCompiler`); `Montage2D`, `Montage2DLoader`, `Montage2DSource`, `MontageInstance2D` |
 | `skeletal_animator` | `Animator2D`, `Animator2DError`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), graph + montage + track layering, parameter overrides, `PlaybackTable` lifecycle, persistent slot/bone/constraint overrides, `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore, and (`native-scripts`) `CallAccess`/`ScriptCtx` world calls |
-| `renderer`, `shaders` | `SkeletonRenderer`, `SkeletonRenderPlugin2D` (`SKELETON2D_DRAW_CONTRIBUTOR`), 4-mode `SlotBlendMode` + `LIT` MRT pipelines, `SkeletonShadowCaster`; `skeleton2d.wgsl` variant sets |
+| `renderer`, `shaders` | `SkeletonRenderer`, `SkeletonRenderPlugin2D` (`SKELETON2D_DRAW_CONTRIBUTOR`), deformed-triangle picking/guide helpers, 4-mode `SlotBlendMode` + `LIT` MRT pipelines, `SkeletonShadowCaster`; `skeleton2d.wgsl` variant sets |
 | `sockets`, `transform_target`, `physics_sync` | `SocketAttachment2D` (`WorldPlacedComponents` + child propagation), `TransformAnimationTarget2D`, `SkeletonCollider`, `RagdollMapping2D` |
-| `inspection`, `engine`, `script` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview`; engine-internal asset/handle wrappers and `check_*`/`apply_*` writes (`engine`, `engine_skeletal`, `engine_graph`); opt-in `script` re-exports |
+| `inspection`, `engine`, `script` | `SpriteInspectionProvider` (`acacia.animation2d`), `Animator2DInspectionProvider` (`acacia.animation2d.skeletal`), `SpriteAnimationPreview`; engine-internal asset/handle wrappers and `check_*`/`apply_*` writes (`engine`, `engine_skeletal`, `engine_graph`); opt-in `script` re-exports |
 
 ## Key types
 
@@ -128,12 +128,14 @@ Package: `acacia-animation2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules (`animator`, `engine`, `skeleton`, `tracks`,
-  `graph`, `skeletal_animator`, `renderer`, `sockets_physics`);
-  `tests/integration/main.rs` drives `collect_sprites`.
+  `graph`, `skeletal_animator`, `renderer`, `sockets_physics`, `inspection`);
+  `tests/integration/main.rs` drives `collect_sprites`; `benches/skeletal_eval.rs`
+  (`animation2d-skeletal` in `benchmarks.toml`) counts skeletal evaluation
+  instructions.
 - Steps: `breadth.acacia-animation2d`, `animation.playback.*`,
   `animation.assets.*`, and `animation.inspection.*`.
 
 ## Entry points
 
 - `AnimationPlugin2D`, `SkeletonRenderPlugin2D`, `SpriteInspectionProvider`,
-  `SpriteAnimationPreview`, and `script`.
+  `Animator2DInspectionProvider`, `SpriteAnimationPreview`, and `script`.

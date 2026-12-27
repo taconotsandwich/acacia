@@ -570,6 +570,8 @@ editor-package-acacia-animation2d = [
     "acacia-editor-manifest/editor-package-acacia-animation2d",
     "acacia-import/acacia-animation2d",
     "acacia-editor-shaders/acacia-animation2d",
+    "acacia-animation2d-editor/host",
+    "acacia-animation2d-editor/shell",
     "acacia-animation2d-editor/world-view",
     "acacia-animation3d-editor?/animation2d",
     "acacia-behavior-editor?/animation2d",

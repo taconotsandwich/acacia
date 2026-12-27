@@ -40,16 +40,24 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 out,
             } => {
                 let w = alpha_param.map_or(*alpha, |idx| self.params.float(idx)).clamp(0.0, 1.0);
-                let pose_a = self.arena.slot(*a).clone();
-                let pose_b = self.arena.slot(*b).clone();
-                blend_pose_slots(
-                    self.ctx.skeleton,
-                    &pose_a,
-                    &pose_b,
-                    w,
-                    mask.as_ref(),
-                    self.arena.slot_mut(*out),
-                );
+                self.arena
+                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                {
+                    let (slots, scratch) = (&self.arena.slots, &mut self.arena.scratch_slots);
+                    scratch[0].copy_from(&slots[usize::from(*a)]);
+                    scratch[1].copy_from(&slots[usize::from(*b)]);
+                }
+                {
+                    let (slots, scratch) = (&mut self.arena.slots, &self.arena.scratch_slots);
+                    blend_pose_slots(
+                        self.ctx.skeleton,
+                        &scratch[0],
+                        &scratch[1],
+                        w,
+                        mask.as_ref(),
+                        &mut slots[usize::from(*out)],
+                    );
+                }
                 let beneath = if mask.is_some() { 1.0 } else { 1.0 - w };
                 let clips = combine_weighted_sampled_clips(
                     &[
@@ -69,16 +77,24 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 out,
             } => {
                 let w = alpha_param.map_or(*alpha, |idx| self.params.float(idx)).clamp(0.0, 1.0);
-                let pose_base = self.arena.slot(*base).clone();
-                let pose_add = self.arena.slot(*additive).clone();
-                additive_pose_slots(
-                    self.ctx.skeleton,
-                    &pose_base,
-                    &pose_add,
-                    w,
-                    mask.as_ref(),
-                    self.arena.slot_mut(*out),
-                );
+                self.arena
+                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                {
+                    let (slots, scratch) = (&self.arena.slots, &mut self.arena.scratch_slots);
+                    scratch[0].copy_from(&slots[usize::from(*base)]);
+                    scratch[1].copy_from(&slots[usize::from(*additive)]);
+                }
+                {
+                    let (slots, scratch) = (&mut self.arena.slots, &self.arena.scratch_slots);
+                    additive_pose_slots(
+                        self.ctx.skeleton,
+                        &scratch[0],
+                        &scratch[1],
+                        w,
+                        mask.as_ref(),
+                        &mut slots[usize::from(*out)],
+                    );
+                }
                 let clips = combine_weighted_sampled_clips(
                     &[
                         (get_slot_sampled_clips(&self.slot_sampled_clips, *base), 1.0),
@@ -131,7 +147,8 @@ impl Evaluation2D<'_, '_, '_, '_> {
         let prev = read_f32(self.state, cursor_offset);
         let next = prev + self.ctx.delta_time * speed;
         write_f32(self.state, cursor_offset, next);
-        sample_clip_2d(
+        let (out_slot, touched) = self.arena.slot_and_touched_mut(out);
+        sample_clip_2d_with_scratch(
             self.ctx.skeleton,
             &clip,
             prev,
@@ -139,7 +156,8 @@ impl Evaluation2D<'_, '_, '_, '_> {
             loop_mode,
             self.ctx.skin,
             self.ctx.custom_skin,
-            self.arena.slot_mut(out),
+            touched,
+            out_slot,
         );
         Some(SampledClipRange2D {
             clip_id,
@@ -254,13 +272,27 @@ impl Evaluation2D<'_, '_, '_, '_> {
             (offset, prev, next, clip, time)
         });
 
-        let mut poses: Vec<(PoseSlot2D, f32)> = Vec::with_capacity(weighted.len());
-        let mut ranges: Vec<(Vec<SampledClipRange2D>, f32)> = Vec::with_capacity(weighted.len());
+        let entry_count = weighted.len();
+        if entry_count == 0 {
+            self.arena
+                .slot_mut(out)
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+            set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
+            return;
+        }
+        self.arena
+            .ensure_scratch_slots(entry_count + 1, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+        self.arena.scratch_weights.clear();
+        let mut ranges: Vec<(Vec<SampledClipRange2D>, f32)> = Vec::with_capacity(entry_count);
 
-        for &(clip_id, loop_mode, offset, weight) in weighted {
-            let mut slot = PoseSlot2D::from_rest_pose(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+        for (slot_idx, &(clip_id, loop_mode, offset, weight)) in weighted.iter().enumerate() {
+            self.arena.scratch_weights.push(weight);
             let Some(clip) = resolve_clip_2d(self.ctx.asset_server, clip_id) else {
-                poses.push((slot, weight));
+                self.arena.scratch_slots[slot_idx].reset_to_rest(
+                    self.ctx.skeleton,
+                    self.ctx.skin,
+                    self.ctx.custom_skin,
+                );
                 continue;
             };
             let (prev, next) = match (&leader_info, sync) {
@@ -276,16 +308,20 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 }
             };
             write_f32(self.state, offset, next);
-            sample_clip_2d(
-                self.ctx.skeleton,
-                &clip,
-                prev,
-                next,
-                loop_mode,
-                self.ctx.skin,
-                self.ctx.custom_skin,
-                &mut slot,
-            );
+            {
+                let (scratch_slots, touched) = (&mut self.arena.scratch_slots, &mut self.arena.touched_scratch);
+                sample_clip_2d_with_scratch(
+                    self.ctx.skeleton,
+                    &clip,
+                    prev,
+                    next,
+                    loop_mode,
+                    self.ctx.skin,
+                    self.ctx.custom_skin,
+                    touched,
+                    &mut scratch_slots[slot_idx],
+                );
+            }
             ranges.push((
                 vec![SampledClipRange2D {
                     clip_id,
@@ -296,17 +332,23 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 }],
                 weight,
             ));
-            poses.push((slot, weight));
         }
 
-        if poses.is_empty() {
-            self.arena
-                .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
-            set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
-            return;
+        {
+            let (slots, scratch_slots, scratch_weights) = (
+                &mut self.arena.slots,
+                &mut self.arena.scratch_slots,
+                &self.arena.scratch_weights,
+            );
+            let (entry_poses, tail) = scratch_slots.split_at_mut(entry_count);
+            weighted_blend_scratch_slots(
+                self.ctx.skeleton,
+                entry_poses,
+                scratch_weights,
+                &mut tail[0],
+                &mut slots[usize::from(out)],
+            );
         }
-        weighted_blend_slots(self.ctx.skeleton, &poses, self.arena.slot_mut(out));
         let combined = combine_weighted_sampled_clips(&ranges, normalize_ranges || sync.is_some());
         set_slot_sampled_clips(&mut self.slot_sampled_clips, out, combined);
     }
@@ -330,26 +372,37 @@ impl Evaluation2D<'_, '_, '_, '_> {
             let Some(clip) = resolve_clip_2d(self.ctx.asset_server, sample.clip_id) else {
                 continue;
             };
-            let mut montage_pose = PoseSlot2D::from_rest_pose(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
-            sample_clip_2d(
-                self.ctx.skeleton,
-                &clip,
-                sample.previous_cursor,
-                sample.cursor,
-                LoopMode::Once,
-                self.ctx.skin,
-                self.ctx.custom_skin,
-                &mut montage_pose,
-            );
-            let source_pose = self.arena.slot(out).clone();
-            blend_pose_slots(
-                self.ctx.skeleton,
-                &source_pose,
-                &montage_pose,
-                sample.weight,
-                mask,
-                self.arena.slot_mut(out),
-            );
+            self.arena
+                .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+            {
+                let (scratch_slots, touched) = (&mut self.arena.scratch_slots, &mut self.arena.touched_scratch);
+                sample_clip_2d_with_scratch(
+                    self.ctx.skeleton,
+                    &clip,
+                    sample.previous_cursor,
+                    sample.cursor,
+                    LoopMode::Once,
+                    self.ctx.skin,
+                    self.ctx.custom_skin,
+                    touched,
+                    &mut scratch_slots[0],
+                );
+            }
+            {
+                let (slots, scratch_slots) = (&self.arena.slots, &mut self.arena.scratch_slots);
+                scratch_slots[1].copy_from(&slots[usize::from(out)]);
+            }
+            {
+                let (slots, scratch_slots) = (&mut self.arena.slots, &self.arena.scratch_slots);
+                blend_pose_slots(
+                    self.ctx.skeleton,
+                    &scratch_slots[1],
+                    &scratch_slots[0],
+                    sample.weight,
+                    mask,
+                    &mut slots[usize::from(out)],
+                );
+            }
             let beneath = if mask.is_some() { 1.0 } else { 1.0 - sample.weight };
             let montage_clip = vec![SampledClipRange2D {
                 clip_id: sample.clip_id,

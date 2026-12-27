@@ -23,6 +23,7 @@ pub fn initialize_editor_registry() {
     test,
     unix,
     feature = "editor-package-acacia-graph",
+    feature = "editor-package-acacia-animation2d",
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-terrain2d",
     feature = "editor-package-acacia-tilemap3d",

@@ -18,8 +18,8 @@ use super::node::{
     PLAYBACK_CHANNEL_STATE_BYTES_2D, State2D,
 };
 use super::pose_ops::{
-    PoseArena2D, PoseSlot2D, additive_pose_slots, blend_pose_slots, sample_clip_2d, weighted_blend_slots,
-    wrap_clip_time_2d,
+    PoseArena2D, PoseSlot2D, additive_pose_slots, blend_pose_slots, sample_clip_2d_with_scratch,
+    weighted_blend_scratch_slots, wrap_clip_time_2d,
 };
 
 mod nodes;
@@ -80,12 +80,16 @@ pub struct GraphRuntimeState2D {
     pub(crate) playback_channels: HashMap<u32, PlayChannel2D>,
     pub(crate) playback_outcomes: Vec<PlaybackOutcome2D>,
     pub(crate) silence_tags: bool,
+    pub(crate) pose_arena_scratch: PoseArena2D,
+    pub(crate) active_montages_scratch: HashMap<String, Vec<ActiveMontageSample2D>>,
 }
 
 impl GraphRuntimeState2D {
     pub fn clear(&mut self) {
         self.channel_fade_poses.clear();
         self.silence_tags = false;
+        self.pose_arena_scratch.clear();
+        self.active_montages_scratch.clear();
     }
 
     pub(crate) fn reset_node(&mut self, node: &GraphNode2D) {

@@ -130,6 +130,8 @@ fn clear_lost_skeleton_state(anim: &mut Animator2D) {
     anim.pose = SkeletonPose2D::empty();
     anim.constraint_state = SkeletonConstraintState2D::empty();
     anim.deform_state.reset();
+    anim.graph_instance.runtime.pose_arena_scratch.clear();
+    anim.graph_instance.runtime.active_montages_scratch.clear();
     anim.bound_skeleton_ptr = 0;
     anim.resolved_clip_refs = 0;
     anim.pose_dirty = false;
@@ -312,6 +314,7 @@ fn evaluate_entity(
         anim.pose = SkeletonPose2D::new(&skeleton_arc);
         anim.constraint_state = SkeletonConstraintState2D::new(&skeleton_arc);
         anim.deform_state.reset();
+        anim.graph_instance.runtime.pose_arena_scratch.clear();
         anim.bound_skeleton_ptr = skel_ptr;
     }
     anim.bound_skin_ptr = skin_ptr;
@@ -470,13 +473,18 @@ fn evaluate_loaded_graph_and_montages(
     } else {
         0.0
     };
-    let mut active_montage_samples: HashMap<String, Vec<ActiveMontageSample2D>> = HashMap::new();
+    let mut active_montage_samples = std::mem::take(&mut anim.graph_instance.runtime.active_montages_scratch);
+    active_montage_samples.clear();
     anim.advance_montages(
         scaled_dt,
         |montage_id| resolve_montage_state(server, montage_id),
         &mut active_montage_samples,
     );
-    let mut arena = PoseArena2D::new(
+    let mut arena = std::mem::replace(
+        &mut anim.graph_instance.runtime.pose_arena_scratch,
+        PoseArena2D::empty(),
+    );
+    arena.prepare(
         usize::from(graph.max_concurrent_poses()).max(1),
         skeleton_arc,
         ctx.skin,
@@ -503,19 +511,29 @@ fn evaluate_loaded_graph_and_montages(
     let mut graph_evaluated = false;
     if let Some(out_slot) = eval_result.output_slot {
         let slot = arena.slot(out_slot);
-        anim.pose = slot.pose.clone();
+        anim.pose.copy_from(&slot.pose);
         anim.pose.set_flip(anim.flip_x, anim.flip_y);
-        anim.deform_state = slot.deform.clone();
-        anim.constraint_state.ik_overrides = slot.constraints.ik_overrides.clone();
-        anim.constraint_state.transform_overrides = slot.constraints.transform_overrides.clone();
-        anim.constraint_state.path_overrides = slot.constraints.path_overrides.clone();
-        anim.constraint_state.physics_overrides = slot.constraints.physics_overrides.clone();
+        anim.deform_state.copy_from(&slot.deform);
+        anim.constraint_state
+            .ik_overrides
+            .clone_from(&slot.constraints.ik_overrides);
+        anim.constraint_state
+            .transform_overrides
+            .clone_from(&slot.constraints.transform_overrides);
+        anim.constraint_state
+            .path_overrides
+            .clone_from(&slot.constraints.path_overrides);
+        anim.constraint_state
+            .physics_overrides
+            .clone_from(&slot.constraints.physics_overrides);
         graph_evaluated = true;
     }
 
     if !anim.graph_instance.runtime.silence_tags {
         collect_graph_and_montage_tags(anim, &eval_result.sampled_clips, &active_montage_samples, server);
     }
+    anim.graph_instance.runtime.pose_arena_scratch = arena;
+    anim.graph_instance.runtime.active_montages_scratch = active_montage_samples;
     graph_evaluated
 }
 

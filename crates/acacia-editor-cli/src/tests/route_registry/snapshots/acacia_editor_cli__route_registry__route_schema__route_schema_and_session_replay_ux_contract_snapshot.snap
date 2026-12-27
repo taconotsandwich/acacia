@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 266,
-  "registeredRouteCount": 266,
+  "describedRouteCount": 280,
+  "registeredRouteCount": 280,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -3783,6 +3783,573 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.AddBone",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "parent",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "length",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "position",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "rotation",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.ReparentBone",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "parent",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.SetBoneSetup",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "position",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "rotation",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "scale",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "shear",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "length",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "inherit",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.UpsertConstraint",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "constraint",
+          "required": true,
+          "type": "object"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.PaintWeightStroke",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "attachment",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "samples",
+          "required": true,
+          "type": "list<object>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.SetClipKeyCurve",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "timelineIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "keyIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "curve",
+          "required": true,
+          "type": "any"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.SetClipChannelKeys",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "timelineIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "channelIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "keys",
+          "required": true,
+          "type": "list<object>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.EditFfdDeform",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "attachment",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "keyTime",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "name": "vertexIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "delta",
+          "required": true,
+          "type": "list<number>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.ConfigureAuthoringTool",
+      "arguments": [
+        {
+          "name": "openedAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "nodeId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "skeletonAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "skinAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "clipAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "selectedBone",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "clearSelectedBone",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "slot",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "attachment",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "vertexIndex",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "brushRadius",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "brushStrength",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "pixelsPerUnit",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "showMeshWireframe",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "timelineIndex",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "channelIndex",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "scrubTime",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "inspector",
+        "viewport"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.CloseAuthoringTool",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "inspector",
+        "viewport"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.StartSpriteMeshBake",
+      "arguments": [
+        {
+          "name": "skinAssetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "attachment",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "spriteSource",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "alphaThreshold",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "simplifyTolerance",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "interiorGridSpacing",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "pixelsPerUnit",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "maxInfluences",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.PollSpriteMeshBake",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.ScrubClipPreview",
+      "arguments": [
+        {
+          "name": "clipAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "time",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "inspector",
+        "viewport"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.InspectAuthoringState",
+      "arguments": [
+        {
+          "name": "sinceRevision",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "object: current 2D skeleton authoring tool state",
       "scope": "session"
     },
     {

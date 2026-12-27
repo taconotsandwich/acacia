@@ -448,3 +448,230 @@ fn a_record_this_editor_cannot_read_is_reported() {
             .is_some()
     );
 }
+
+#[cfg(all(feature = "graph", feature = "animation2d"))]
+#[test]
+fn a_reading_of_a_game_gathers_2d_skeletal_animators_and_navigates_2d_graph_nodes() {
+    use acacia_animation_core::{AnimationParameterKind, LoopMode};
+    use acacia_animation2d::graph::authoring::{
+        ANIMATION_GRAPH_2D_DOMAIN_VERSION, AnimationGraph2DDescriptorKeys as Keys2D, animation_graph_2d_domain,
+        compile_authored_animation_graph_2d,
+    };
+    use acacia_animation2d::inspection::{
+        ANIMATION2D_SKELETAL_INSPECTION_DOMAIN, ANIMATOR2D_INSPECTION_PAYLOAD, ActiveNodeInspection2D,
+        Animator2DInspection, ChannelInspection2D, DeformSlotInspection2D, MontageInspection2D, ParameterInspection2D,
+        TrackEntryInspection2D,
+    };
+    use acacia_animation2d::tracks::TrackMixBlend;
+    use acacia_core::{PortCapacity, PortDirection};
+    use acacia_graph::{
+        EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
+        GraphSourceDocument, GraphValue, OpaqueTable, PortId, PropertyMap, descriptor,
+    };
+    use acacia_value::Value;
+
+    let InspectedPlay {
+        mut project,
+        game,
+        source,
+        ..
+    } = playing();
+
+    // Build a minimal authored 2D animation graph (`PlayClip -> Output`) and register its source asset.
+    let skel_2d = AssetId::new();
+    let clip_2d = AssetId::new();
+    let play_node_id = NodeId::new();
+    let play_out_port = PortId::new();
+    let out_node_id = NodeId::new();
+    let out_in_port = PortId::new();
+
+    let mut play_props = PropertyMap::new();
+    play_props.insert(
+        key(Keys2D::PROPERTY_CLIP),
+        GraphValue::Asset(GraphAssetValue {
+            asset: clip_2d,
+            expected: None,
+        }),
+    );
+    let mut graph_doc_2d = GraphDocument::new(
+        GraphId::new(),
+        animation_graph_2d_domain(),
+        ANIMATION_GRAPH_2D_DOMAIN_VERSION,
+    );
+    graph_doc_2d.settings.insert(
+        key(Keys2D::PROPERTY_SKELETON),
+        GraphValue::Asset(GraphAssetValue {
+            asset: skel_2d,
+            expected: None,
+        }),
+    );
+    graph_doc_2d.nodes = vec![
+        GraphNode {
+            id: play_node_id,
+            kind: descriptor(Keys2D::NODE_PLAY_CLIP).unwrap(),
+            kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
+            position: [0.0, 0.0],
+            authored_size: None,
+            parent: None,
+            order: None,
+            properties: play_props,
+            ports: vec![GraphPort {
+                id: play_out_port,
+                definition: descriptor(Keys2D::PORT_PLAY_CLIP_POSE).unwrap(),
+                direction: PortDirection::Output,
+                data_type: descriptor(Keys2D::TYPE_POSE).unwrap(),
+                capacity: PortCapacity::Multi,
+                default_value: None,
+                order: 0,
+                extensions: OpaqueTable::new(),
+            }],
+            extensions: OpaqueTable::new(),
+        },
+        GraphNode {
+            id: out_node_id,
+            kind: descriptor(Keys2D::NODE_OUTPUT).unwrap(),
+            kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
+            position: [240.0, 0.0],
+            authored_size: None,
+            parent: None,
+            order: None,
+            properties: PropertyMap::new(),
+            ports: vec![GraphPort {
+                id: out_in_port,
+                definition: descriptor(Keys2D::PORT_OUTPUT_INPUT).unwrap(),
+                direction: PortDirection::Input,
+                data_type: descriptor(Keys2D::TYPE_POSE).unwrap(),
+                capacity: PortCapacity::Single,
+                default_value: None,
+                order: 0,
+                extensions: OpaqueTable::new(),
+            }],
+            extensions: OpaqueTable::new(),
+        },
+    ];
+    graph_doc_2d.edges = vec![GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor(Keys2D::EDGE_POSE).unwrap(),
+        from: GraphEndpoint {
+            node: play_node_id,
+            port: Some(play_out_port),
+        },
+        to: GraphEndpoint {
+            node: out_node_id,
+            port: Some(out_in_port),
+        },
+        order: None,
+        properties: PropertyMap::new(),
+        extensions: OpaqueTable::new(),
+    }];
+    let compiled_2d = compile_authored_animation_graph_2d(&graph_doc_2d).expect("compile 2D graph");
+    let rev_2d = acacia_animation2d::engine::graph_2d_revision(&compiled_2d.graph).expect("2D graph revision");
+    let runtime_play_node = (0..64u32)
+        .find(|&n| compiled_2d.source_node(n) == Some(play_node_id))
+        .expect("compiled source node id for play_clip");
+
+    let source_doc_2d = GraphSourceDocument::from_graph(graph_doc_2d).unwrap();
+    let graph_2d_bytes = source_doc_2d.source_bytes();
+    project
+        .session
+        .edit_context()
+        .project(|svc, state| {
+            acacia_editor::project::create_unimported_project_asset(
+                svc,
+                state,
+                "assets/graphs/hero_2d.acaciadata",
+                graph_2d_bytes,
+            )
+        })
+        .unwrap();
+    let graph_2d_asset_id: AssetId = project
+        .session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|a| a.path == "assets/graphs/hero_2d.acaciadata")
+        .unwrap()
+        .id
+        .parse()
+        .unwrap();
+
+    let hero_2d_entity = Uuid::new_v4();
+    let montage_id = AssetId::new();
+    let skel_2d_inspection = Animator2DInspection {
+        graph: graph_2d_asset_id,
+        graph_revision: Some(rev_2d),
+        speed: 1.0,
+        playbacks: vec![row(clip_2d, Some(runtime_play_node))],
+        tracks: vec![TrackEntryInspection2D {
+            track: 0,
+            clip: Some(clip_2d),
+            handle: PlaybackHandle::INVALID,
+            mix_blend: TrackMixBlend::Replace,
+            alpha: 1.0,
+            effective_weight: 1.0,
+            cursor: 0.4,
+            loop_mode: LoopMode::Loop,
+            mixing_from_count: 0,
+        }],
+        active_deforms: vec![DeformSlotInspection2D {
+            slot: 0,
+            attachment: "cape".into(),
+            vertex_count: 4,
+        }],
+        montages: vec![MontageInspection2D {
+            slot: "UpperBody".into(),
+            handle: PlaybackHandle::INVALID,
+            montage: montage_id,
+            weight: 0.8,
+        }],
+        outgoing: Vec::new(),
+        channels: vec![ChannelInspection2D {
+            channel: 1,
+            source_node: Some(runtime_play_node),
+            state: 0,
+            state_name: "Run".into(),
+            states: vec!["Run".into()],
+            normalized_time: Some(0.4),
+        }],
+        transitions: Vec::new(),
+        active_nodes: vec![ActiveNodeInspection2D {
+            source_node: runtime_play_node,
+            kind: "Clip".into(),
+        }],
+        parameters: vec![ParameterInspection2D {
+            name: "move_x".into(),
+            kind: AnimationParameterKind::Float,
+            value: Value::from_f32(1.0),
+        }],
+    };
+
+    game.lock().unwrap().answers = vec![(
+        ANIMATION2D_SKELETAL_INSPECTION_DOMAIN,
+        vec![
+            record(
+                hero_2d_entity,
+                acacia_binary::typed_payload::encode(ANIMATOR2D_INSPECTION_PAYLOAD, &skel_2d_inspection).unwrap(),
+            ),
+            history_record(&[history_entry(7, hero_2d_entity)]),
+        ],
+    )];
+
+    let reading = project
+        .session
+        .inspect_animation(source)
+        .expect("inspect 2D skeletal domain");
+    assert_eq!(reading.animators.len(), 1);
+    assert_eq!(reading.animators[0].entity, hero_2d_entity);
+    assert_eq!(reading.animators[0].inspection.graph, graph_2d_asset_id);
+    assert_eq!(reading.animators[0].inspection.graph_revision, Some(rev_2d));
+    assert_eq!(reading.animators[0].inspection.blending.montages.len(), 1);
+    assert_eq!(reading.animators[0].inspection.pose_graph.parameters.len(), 1);
+    assert_eq!(reading.history.len(), 1);
+
+    let target = reading.animators[0]
+        .inspection
+        .row_target(&reading.animators[0].inspection.playbacks[0])
+        .expect("2D graph node target");
+    assert_eq!(project.session.navigate_animation_entry(source, target), Ok(()));
+    assert_eq!(project.selected_elements(), [GraphElementId::Node(play_node_id)]);
+}

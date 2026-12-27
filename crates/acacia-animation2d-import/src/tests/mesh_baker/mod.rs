@@ -189,3 +189,94 @@ fn auto_bone_weights_rejects_empty_bones_and_zero_max_influences() {
         Err(MeshBakeError::InvalidMaxInfluences { value: 0 })
     ));
 }
+
+#[test]
+fn bakes_2048x2048_sprite_silhouette_within_interactive_budget() {
+    let width = 2048u32;
+    let height = 2048u32;
+    let mut rgba = vec![0u8; (width * height * 4) as usize];
+    // Draw a 2048x2048 character silhouette plus 25,000 interior 1-pixel alpha
+    // cutouts (simulating noisy painted alpha inside a large 2K sprite), which
+    // creates >25,000 marching-squares loops (~104,000 contour points).
+    for y in 128..1920u32 {
+        for x in 512..1536u32 {
+            let idx = ((y * width + x) * 4) as usize;
+            rgba[idx..idx + 4].copy_from_slice(&[240, 200, 180, 255]);
+        }
+    }
+    let mut holes = 0u32;
+    for y in (160..1880u32).step_by(5) {
+        for x in (540..1500u32).step_by(12) {
+            if holes < 25_000 {
+                let idx = ((y * width + x) * 4) as usize;
+                rgba[idx + 3] = 0;
+                holes += 1;
+            }
+        }
+    }
+    let opts = SpriteMeshBakeOptions {
+        alpha_threshold: 16,
+        simplify_tolerance: 2.0,
+        outline_padding: 1.0,
+        interior_grid_spacing: 96.0,
+        pixels_per_unit: 100.0,
+        pivot: Vec2::splat(0.5),
+        max_vertices: 512,
+    };
+    let start = std::time::Instant::now();
+    let mesh = bake_sprite_mesh(&rgba, width, height, &opts).expect("2048x2048 sprite must bake");
+    let elapsed = start.elapsed();
+    println!(
+        "2048x2048 sprite mesh bake elapsed: {:.2} ms (verts={}, indices={})",
+        elapsed.as_secs_f64() * 1000.0,
+        mesh.vertices.len(),
+        mesh.indices.len()
+    );
+    assert!(mesh.vertices.len() >= 4 && mesh.vertices.len() <= 512);
+    assert!(
+        elapsed.as_millis() < 250,
+        "expected 2048x2048 sprite mesh bake < 250 ms, took {:.2} ms",
+        elapsed.as_secs_f64() * 1000.0
+    );
+}
+
+#[test]
+fn rejects_oversized_dimensions_and_excessive_contour_points() {
+    let oversized_w = MAX_MESH_BAKE_DIMENSION + 1;
+    let err = bake_sprite_mesh(&[], oversized_w, 16, &SpriteMeshBakeOptions::default()).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            MeshBakeError::ImageTooLarge {
+                width,
+                height: 16,
+                max_dimension: MAX_MESH_BAKE_DIMENSION,
+            } if width == oversized_w
+        ),
+        "expected ImageTooLarge, got {err:?}"
+    );
+
+    // 512x512 1px checkerboard has 131,072 solid pixels -> 524,288 boundary
+    // segments (> MAX_CONTOUR_POINTS_2D = 262,144).
+    let w = 512u32;
+    let h = 512u32;
+    let mut checker = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            if ((x + y) & 1) == 0 {
+                checker[((y * w + x) * 4 + 3) as usize] = 255;
+            }
+        }
+    }
+    let err = bake_sprite_mesh(&checker, w, h, &SpriteMeshBakeOptions::default()).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            MeshBakeError::TooManyContourPoints {
+                limit: MAX_CONTOUR_POINTS_2D,
+                ..
+            }
+        ),
+        "expected TooManyContourPoints, got {err:?}"
+    );
+}

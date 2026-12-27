@@ -353,6 +353,10 @@ impl Plugin for AnimationPlugin2D {
             &mut app.world,
             InspectionProviderFactory(crate::inspection::sprite_inspection_provider),
         );
+        register_provider(
+            &mut app.world,
+            InspectionProviderFactory(crate::inspection::animator_2d_inspection_provider),
+        );
     }
 }
 

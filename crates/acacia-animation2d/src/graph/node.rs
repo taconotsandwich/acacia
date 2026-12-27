@@ -125,6 +125,27 @@ impl AnimationGraph2D {
     pub(crate) fn max_concurrent_poses(&self) -> u8 {
         self.max_concurrent_poses
     }
+
+    /// Deterministic fingerprint of everything evaluation reads from this graph
+    /// (`state_metadata` editor positions excluded), so two compiles of the same
+    /// authored revision agree and any evaluation change differs.
+    pub(crate) fn revision(&self) -> Option<u64> {
+        let identity_tuple = (
+            &self.skeleton_id,
+            &self.nodes,
+            &self.parameter_layout,
+            &self.clip_references,
+            self.max_concurrent_poses,
+            self.state_size,
+        );
+        let bytes = acacia_binary::typed_payload::encode("acacia.animation2d.graph.identity", &identity_tuple).ok()?;
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for &byte in &bytes {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        Some(hash)
+    }
 }
 
 /// Debug and hot-reload metadata for one compiled node in [`AnimationGraph2D`].

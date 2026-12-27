@@ -1,33 +1,107 @@
-//! The clips the World View's 2D animators play, counted until they load.
+//! Sprite and skeletal 2D animation assets the World View preloads and counts
+//! until they finish loading.
 
+use std::collections::HashSet;
+
+use acacia_animation2d::skeleton::{Skeleton2D, Skin2D};
+use acacia_animation2d::tracks::AnimationClip2D;
+use acacia_animation2d::{AnimationGraph2D, Montage2D, SpriteAnimationClip, SpriteAnimator};
+use acacia_core::AssetId;
 use acacia_ecs::World;
-
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, collect_world_view_asset_ids,
-    preload_world_view_assets, single_world_view_asset_status,
+    preload_world_view_assets,
 };
+use acacia_loader::AssetServer;
+use acacia_render2d::Sprite;
 
-/// Loads the clips the world's SpriteAnimators play, and counts them until they
-/// load.
+/// Preloads and counts `SpriteAnimator` flipbook clips together with
+/// `Animator2D` skeletons, skins, skeletal clips, graphs, montages, and their
+/// referenced slot sprites.
 struct AnimationClipAssets;
+
+fn collect_skeletal_sprite_dependencies(
+    world: &World,
+    skeleton_ids: &[AssetId],
+    skin_ids: &[AssetId],
+) -> HashSet<AssetId> {
+    let mut sprite_ids = HashSet::new();
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return sprite_ids;
+    };
+    for &skel_id in skeleton_ids {
+        if let Some(skel) = server.get_handle::<Skeleton2D>(skel_id).and_then(|h| h.get()) {
+            for &sp in acacia_animation2d::engine::skeleton_sprite_dependencies(&skel) {
+                if sp != AssetId::NIL {
+                    sprite_ids.insert(sp);
+                }
+            }
+        }
+    }
+    for &skin_id in skin_ids {
+        if let Some(skin) = server.get_handle::<Skin2D>(skin_id).and_then(|h| h.get()) {
+            for &sp in acacia_animation2d::engine::skin_sprite_dependencies(&skin) {
+                if sp != AssetId::NIL {
+                    sprite_ids.insert(sp);
+                }
+            }
+        }
+    }
+    sprite_ids
+}
 
 impl WorldViewExtension for AnimationClipAssets {
     fn preload_assets(&self, world: &World) {
-        preload_world_view_assets::<acacia_animation2d::SpriteAnimationClip>(
+        preload_world_view_assets::<SpriteAnimationClip>(
             world,
-            collect_world_view_asset_ids::<acacia_animation2d::SpriteAnimator>(world, |animator| {
+            collect_world_view_asset_ids::<SpriteAnimator>(world, |animator| {
                 acacia_animation2d::engine::animator_animation(animator).id()
             }),
         );
+
+        let (skeletons, skins, clips, graphs, montages) =
+            acacia_animation2d::engine::collect_animator_2d_asset_ids(world);
+        preload_world_view_assets::<Skeleton2D>(world, skeletons.iter().copied());
+        preload_world_view_assets::<Skin2D>(world, skins.iter().copied());
+        preload_world_view_assets::<AnimationClip2D>(world, clips);
+        preload_world_view_assets::<AnimationGraph2D>(world, graphs);
+        preload_world_view_assets::<Montage2D>(world, montages);
+        let sprite_deps = collect_skeletal_sprite_dependencies(world, &skeletons, &skins);
+        preload_world_view_assets::<Sprite>(world, sprite_deps);
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
-        single_world_view_asset_status::<acacia_animation2d::SpriteAnimator, acacia_animation2d::SpriteAnimationClip>(
-            world,
-            |animator| acacia_animation2d::engine::animator_animation(animator).id(),
-            |status, count| status.anim_clips = count,
-        )
+        let sprite_clips = collect_world_view_asset_ids::<SpriteAnimator>(world, |animator| {
+            acacia_animation2d::engine::animator_animation(animator).id()
+        });
+        let (skeletons, skins, clips, graphs, montages) =
+            acacia_animation2d::engine::collect_animator_2d_asset_ids(world);
+        let skel_set: HashSet<AssetId> = skeletons.iter().copied().collect();
+        let skin_set: HashSet<AssetId> = skins.iter().copied().collect();
+        let clip_set: HashSet<AssetId> = clips.into_iter().collect();
+        let graph_set: HashSet<AssetId> = graphs.into_iter().collect();
+        let montage_set: HashSet<AssetId> = montages.into_iter().collect();
+        let sprite_deps = collect_skeletal_sprite_dependencies(world, &skeletons, &skins);
+
+        let mut status = WorldViewAssetStatus {
+            sprites: sprite_deps.len(),
+            anim_clips: sprite_clips.len()
+                + skel_set.len()
+                + skin_set.len()
+                + clip_set.len()
+                + graph_set.len()
+                + montage_set.len(),
+            ..WorldViewAssetStatus::default()
+        };
+        status.count_handles_or_missing::<SpriteAnimationClip>(world, &sprite_clips);
+        status.count_handles_or_missing::<Skeleton2D>(world, &skel_set);
+        status.count_handles_or_missing::<Skin2D>(world, &skin_set);
+        status.count_handles_or_missing::<AnimationClip2D>(world, &clip_set);
+        status.count_handles_or_missing::<AnimationGraph2D>(world, &graph_set);
+        status.count_handles_or_missing::<Montage2D>(world, &montage_set);
+        status.count_handles_or_missing::<Sprite>(world, &sprite_deps);
+        status
     }
 
     fn startup_stats(&self, world: &World, stats: &mut ViewportDebugStats) {

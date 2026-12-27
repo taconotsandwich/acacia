@@ -97,16 +97,22 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 # host asset table its clips resolve through, and `authoring` the TOML catalog
 # that files them.
 acacia-animation2d = { path = ".", features = ["native-scripts"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring", "assets"] }
 # The declared-access tests declare their scripts with `#[script]`.
 acacia-script-rs = { path = "../acacia-script-rs" }
+criterion.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 
 [[test]]
 name = "integration"
 required-features = ["render"]
+
+[[bench]]
+name = "skeletal_eval"
+harness = false
 
 [lints]
 workspace = true

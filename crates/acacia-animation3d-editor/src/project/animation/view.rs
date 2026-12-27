@@ -8,6 +8,16 @@ use acacia_editor::state::{
 mod sprite_view;
 use sprite_view::{selected_sprite_animation_clip_view, sprite_animation_clip_inspector_fields};
 
+#[cfg(feature = "animation2d")]
+#[path = "skeletal2d_view.rs"]
+mod skeletal2d_view;
+#[cfg(feature = "animation2d")]
+use skeletal2d_view::{
+    animation_clip2d_inspector_fields, selected_animation_clip2d_view, selected_skeletal_2d_node_view,
+};
+
+#[cfg(feature = "animation2d")]
+use super::super::ANIMATION_CLIP_2D_DATA_TYPE;
 use super::super::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
 use acacia_editor::project::{
     key_value_text, open_project_dir_from_state, read_data_document, timeline_number, timeline_number_f64, trim_float,
@@ -22,6 +32,8 @@ pub(in crate::project) fn animation_clip_inspector_fields(
     };
     match type_header.as_str() {
         SPRITE_ANIMATION_CLIP_DATA_TYPE => sprite_animation_clip_inspector_fields(&table),
+        #[cfg(feature = "animation2d")]
+        ANIMATION_CLIP_2D_DATA_TYPE => animation_clip2d_inspector_fields(&table),
         ANIMATION_CLIP_3D_DATA_TYPE => animation_clip3d_inspector_fields(&table),
         _ => Vec::new(),
     }
@@ -295,8 +307,10 @@ fn selected_animation_asset_view(
     assets: &[AssetEntry],
     project_dir: &Path,
 ) -> Option<AnimationPanelView> {
-    selected_sprite_animation_clip_view(asset, assets, project_dir)
-        .or_else(|| selected_animation_clip3d_view(asset, project_dir))
+    let view = selected_sprite_animation_clip_view(asset, assets, project_dir);
+    #[cfg(feature = "animation2d")]
+    let view = view.or_else(|| selected_animation_clip2d_view(asset, project_dir));
+    view.or_else(|| selected_animation_clip3d_view(asset, project_dir))
 }
 
 fn node_label(node: &Node) -> String {
@@ -373,8 +387,11 @@ fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Opti
 /// bound `SpriteAnimationClip` in node context.
 pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPanelView> {
     let project_dir = open_project_dir_from_state(state).ok()?;
-    state
+    let view = state
         .selected_asset()
         .and_then(|asset| selected_animation_asset_view(asset, state.assets(), &project_dir))
-        .or_else(|| selected_animation_node_view(state, &project_dir))
+        .or_else(|| selected_animation_node_view(state, &project_dir));
+    #[cfg(feature = "animation2d")]
+    let view = view.or_else(|| selected_skeletal_2d_node_view(state, &project_dir));
+    view
 }
