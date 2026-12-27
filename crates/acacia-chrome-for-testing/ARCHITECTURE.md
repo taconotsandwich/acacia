@@ -9,7 +9,7 @@ Package: none. Zone: tooling.
 ## Responsibilities
 
 - Owns the pin lookup, the path variable and the launch flags every caller
-  passes. Installs nothing and searches nothing: `just vendor tools`
+  passes. Installs nothing and searches nothing: `just vendor`
   fetches the pinned build into the local folder the worktrees share,
   `acacia_local_env` in `.config/just/local-env` exports the variable, and
   the Fedora image sets it in `containers/fedora/Containerfile`.

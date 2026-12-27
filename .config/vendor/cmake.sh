@@ -44,7 +44,7 @@ elif [ -e "$destination" ] || [ -L "$destination" ]; then
     exit 1
 fi
 if [ "$check" = --check ]; then
-    printf 'cmake %s: missing or stale in %s; run `just vendor tools`\n' "$version" "$base" >&2
+    printf 'cmake %s: missing or stale in %s; run `just vendor`\n' "$version" "$base" >&2
     exit 1
 fi
 

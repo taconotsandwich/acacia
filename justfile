@@ -7,26 +7,14 @@ host-tiers := "any any-dev-only-host host dev-only-host macos linux windows net 
 # Cross tiers: steps whose tests cross-build inside them; the test tools always skip these.
 cross-tiers := "web no-std android"
 
-# Fetch commit-verified C++ Git tags into vendor/ and pinned .NET SDK, Chrome for Testing, Node and jq into the local/ shared by worktrees; sources or tools picks one.
+# Fetch pinned tools (.NET SDK, Chrome for Testing, Node, jq, FFmpeg, ...) into the local/ shared by worktrees.
 [group("build")]
 vendor *args:
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} vendor "$0" "$@"; done
     cmake=$(/bin/sh {{ quote(justfile_directory() / ".config/vendor/cmake.sh") }} {{ quote(justfile_directory()) }})
-    what=all
-    case "${1-}" in sources | tools) what=$1; shift ;; esac
-    case "$what" in all | sources) "$cmake" "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }} ;; esac
-    case "$what" in all | tools) "$cmake" "$@" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }} ;; esac
-
-# Fetch the vendored sources only when they are missing or no longer match their pins.
-[private]
-vendor-ready:
-    #!/bin/sh
-    set -eu
-    cmake=$(/bin/sh {{ quote(justfile_directory() / ".config/vendor/cmake.sh") }} {{ quote(justfile_directory()) }})
-    sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
-    "$cmake" -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec "$cmake" -P "$sources"
+    exec "$cmake" "$@" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }}
 
 # Fetch the named local/ tools only when they are missing or no longer match their pins.
 [private]
@@ -67,7 +55,7 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks at core.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
+check *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
     "libclang" "clang" "nasm" "qemu" "android-sdk-root" "temurin" "gradle" "android-gradle-plugin")
     #!/usr/bin/env bash
     set -eu
@@ -134,7 +122,7 @@ bench *args: (local-ready "valgrind" "libclang" "nasm")
 
 # Build a development bundle, core unless one is named; install/reinstall/uninstall manage the app, dev the slots.
 [group("build")]
-bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
+bundle *args: (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done

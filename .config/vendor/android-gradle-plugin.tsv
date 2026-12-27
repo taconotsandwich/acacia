@@ -2,7 +2,7 @@
 # Gradle plugin acacia-build names, its plugin classpath and the aapt2 it runs.
 # Each row names the repository that serves the file (google for Google's Maven
 # repository, central for Maven Central), its path there and its SHA-256.
-# `just vendor tools` lays them out as one Maven repository, the
+# `just vendor` lays them out as one Maven repository, the
 # android-gradle-plugin local tool, which the Gradle home's init script makes
 # the only repository of a build.
 google	androidx/databinding/databinding-common/9.5.1/databinding-common-9.5.1.jar	82816382a2a9dec4f0ab17c79cef08a9e4fe4b97d896ac20d7f215b6dd788b18

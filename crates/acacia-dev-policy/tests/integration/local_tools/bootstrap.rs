@@ -136,7 +136,7 @@ fn cmake_check_names_the_missing_linux_pin_and_creates_nothing() {
         let stderr = stderr(&output);
         let missing = format!("cmake 4.0.0: missing or stale in {}", bootstrap.slashed("local"));
         assert!(stderr.contains(&missing), "{stderr}");
-        assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
+        assert!(stderr.contains("run `just vendor`"), "{stderr}");
         assert!(!bootstrap.path("local").exists());
     }
 }

@@ -95,7 +95,7 @@ Optional, each needed only by the recipe it serves:
 Then, from the repository root:
 
 ```sh
-just vendor          # fetch the pinned C++ sources into vendor/ and the pinned tools (.NET SDK, ...) into local/
+just vendor          # fetch the pinned tools (.NET SDK, ...) into local/
 just bundle          # build a development bundle of the tools
 just check           # run the fast checks
 just docs serve      # build and serve the API site locally

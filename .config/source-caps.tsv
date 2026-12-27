@@ -749,7 +749,7 @@ crates/acacia-video/src/workloads/resources.rs	-	5
 crates/acacia-water/src/tests/gpu_cascades.rs	-	1
 crates/acacia-winit/src/event_loop/web.rs	-	1
 crates/acacia-world-view-integration/tests/integration/world_view_rendering3d_animation3d/world_loading_canonical_fragment_tests_animation.rs	-	2
-justfile	-	15
+justfile	-	12
 shaders/clouds/history.wgsl	-	3
 shaders/decal/codec.wgsl	-	1
 shaders/light/contact_shadows.wgsl	-	1
