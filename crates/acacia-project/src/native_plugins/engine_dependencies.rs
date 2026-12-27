@@ -294,12 +294,10 @@ fn module_paths(modules: &[&FacadeModule], package_features: &[&str]) -> String 
 
 /// One facade module that holds a crate's script API, with the features of
 /// the `#[cfg]`s that turn it on. At the top level that is one
-/// `pub use <crate>::script as <module>;`, one `pub use <crate>::script::<module>;`
-/// for a crate whose script module holds a submodule per dimension, or one
-/// `pub use <crate> as <module>;` for a crate the facade exposes whole. Inside
-/// a module the facade declares, each `pub use <crate>::script::...` puts the
-/// crate in that module, under its own `#[cfg]` and those of the modules
-/// around it.
+/// `pub use <crate>::script as <module>;`, or `pub use <crate>::script;` for
+/// the module named `script`. Inside a module the facade declares, each
+/// `pub use <crate>::script::...` puts the crate in that module, under its own
+/// `#[cfg]` and those of the modules around it.
 struct FacadeModule {
     /// The package the module's crate is, the facade's renames resolved.
     crate_name: String,
@@ -391,25 +389,12 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
 }
 
 /// The crate and module name of one top-level `pub use` of the facade that
-/// re-exports a crate's script module or a crate whole.
+/// re-exports a crate's script module.
 fn top_level_module(line: &str, is_ident: impl Fn(&str) -> bool) -> Option<(&str, String)> {
-    line.strip_prefix("pub use ")
-        .and_then(|rest| rest.strip_suffix(';'))
-        .and_then(|rest| {
-            let (path, alias) = match rest.split_once(" as ") {
-                Some((path, alias)) => (path, Some(alias)),
-                None => (rest, None),
-            };
-            let (crate_ident, name) = match (path.split_once("::script"), alias) {
-                (Some((crate_ident, "")), alias) => (crate_ident, alias.unwrap_or("script")),
-                (Some((crate_ident, submodule)), alias) => {
-                    (crate_ident, alias.unwrap_or(submodule.strip_prefix("::")?))
-                }
-                (None, Some(alias)) => (path, alias),
-                (None, None) => return None,
-            };
-            (is_ident(crate_ident) && is_ident(name)).then(|| (crate_ident, name.to_owned()))
-        })
+    let path = line.strip_prefix("pub use ")?.strip_suffix(';')?;
+    let (path, name) = path.split_once(" as ").unwrap_or((path, "script"));
+    let crate_ident = path.strip_suffix("::script")?;
+    (is_ident(crate_ident) && is_ident(name)).then(|| (crate_ident, name.to_owned()))
 }
 
 #[cfg(test)]
