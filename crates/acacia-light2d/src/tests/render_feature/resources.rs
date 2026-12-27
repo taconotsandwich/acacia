@@ -592,3 +592,65 @@ fn banded_falloff_and_world_locked_bayer_dither_survive_camera_pan() {
         }
     }
 }
+
+fn bayer4x4_centered(cx: i32, cy: i32) -> f32 {
+    const BAYER: [f32; 16] = [
+        0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0,
+    ];
+    let x = (cx as u32) & 3;
+    let y = (cy as u32) & 3;
+    (BAYER[(y * 4 + x) as usize] + 0.5) / 16.0 - 0.5
+}
+
+#[test]
+fn odd_viewport_un_snapped_dither_matches_exact_bayer_pattern_at_camera_zero() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let size = 33u32;
+    let half = size as f32 * 0.5;
+    let half_i = (size / 2) as i32;
+    let viewport = LightViewport2D {
+        world_rect: [-half, -half, half, half],
+        cam_uniform: [0.0, 0.0, half, half],
+        pixel_grid: [0.0, 0.0, 0.0, 1.0],
+        ..Default::default()
+    };
+    let radius = 10_000.0;
+    for (label, light_pos, intensity) in [
+        ("half-band checkerboard", glam::Vec2::new(0.0, -5000.0), 10_000.0),
+        ("peak-cell phase", glam::Vec2::new(0.0, -9375.0), 20_000.0),
+    ] {
+        let light = crate::PointLight2D::default()
+            .with_intensity(intensity)
+            .and_then(|l| l.with_radius(radius))
+            .and_then(|l| l.with_falloff(1.0))
+            .and_then(|l| l.with_falloff_bands(1).with_dither(1.0))
+            .unwrap();
+        let pixels = render_light2d_pass(&gpu, size, size, FLAT_NORMAL_F16, viewport, light_pos, light);
+
+        let mut mismatches = Vec::new();
+        for py in 0..size {
+            for px in 0..size {
+                let cx = px as i32 - half_i;
+                let cy = half_i - py as i32;
+                let dist = (light_pos - glam::Vec2::new(cx as f32, cy as f32)).length();
+                let att = (1.0 - dist / radius).clamp(0.0, 1.0);
+                let expected_lit = (att + 0.5 + bayer4x4_centered(cx, cy)).floor() >= 1.0;
+                let red = rgba_at(&pixels, size, px, py)[0];
+                let got_lit = red >= 128;
+                if got_lit != expected_lit {
+                    mismatches.push((px, py, cx, cy, red, expected_lit));
+                }
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "odd {size}x{size} unsnapped dither ({label}) mismatched exact Bayer cells on '{}': \
+             {} mismatches, first few: {:?}",
+            gpu.adapter_info().name,
+            mismatches.len(),
+            &mismatches[..mismatches.len().min(8)],
+        );
+    }
+}

@@ -112,7 +112,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let dither_step = view_2d.pixel_grid.w;
     var dither_cell: vec2<i32>;
     if (dither_step > 0.0) {
-        dither_cell = vec2<i32>(floor(frag_world / dither_step));
+        // Add a 1/64-step bias (matching camera snap) so texel centres on whole
+        // steps in odd unsnapped views do not flip between cells on f32 noise.
+        dither_cell = vec2<i32>(floor(frag_world / dither_step + vec2<f32>(1.0 / 64.0)));
     } else {
         dither_cell = vec2<i32>(floor(in.position.xy));
     }
