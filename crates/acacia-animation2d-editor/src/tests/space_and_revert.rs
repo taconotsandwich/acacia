@@ -23,9 +23,8 @@ use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Affine2, Vec2, Vec3};
 
 use super::*;
-use crate::world_view::{
-    SkeletonAuthoringTarget2D, SkeletonPicking2D, SkeletonStrokeMode2D, SkeletonViewportOverlayState2D,
-};
+use crate::overlay_state::{SkeletonAuthoringTarget2D, SkeletonStrokeMode2D, SkeletonViewportOverlayState2D};
+use crate::world_view::SkeletonPicking2D;
 
 /// Orthographic 2D projection mapping world `[-200, 300] x [-200, 300]` onto `500 x 500` px (`1 px = 1 world unit`).
 struct WideOrtho2DProj;

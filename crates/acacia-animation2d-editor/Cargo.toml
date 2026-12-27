@@ -47,8 +47,11 @@ world-view = [
 shell = [
     "host",
     "world-view",
+    "dep:acacia-editor-build",
     "dep:acacia-editor-host",
     "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-ui-api",
 ]
 # 2D Animation Graph schema provider and choice lookup for the graph editor.
 graph = [
@@ -89,6 +92,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 glam = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -96,6 +100,9 @@ serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 toml_edit = { workspace = true, optional = true }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [dev-dependencies]
 acacia-animation-core = { path = "../acacia-animation-core" }
@@ -111,6 +118,9 @@ acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "std"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 tempfile.workspace = true
 uuid.workspace = true
 

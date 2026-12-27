@@ -825,7 +825,8 @@ pub(crate) fn upsert_deform_vertex_delta(
                 && existing_vc != vc_i64
             {
                 return Err(invalid_edit(format!(
-                    "existing deform timeline vertex_count {existing_vc} does not match attachment bind_entry_count {bind_entry_count}"
+                    "existing deform timeline vertex_count {existing_vc} does not match \
+                     attachment bind_entry_count {bind_entry_count}"
                 )));
             }
             idx

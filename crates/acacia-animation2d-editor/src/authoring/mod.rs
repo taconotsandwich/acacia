@@ -1,12 +1,13 @@
 //! Transactional 2D skeletal rig, constraint, mesh-baking, weight-painting,
-//! and FFD deform authoring operations committed through [`EditorSession`]'s
-//! journaled `AssetDocument` history.
+//! FFD deform, curve-channel, and interactive session authoring operations
+//! committed through [`EditorSession`]'s journaled `AssetDocument` history.
 
 pub mod async_bake;
 pub mod clip_keys;
 pub mod gestures;
 pub(crate) mod imported;
 pub mod rig;
+pub mod session_tool;
 pub mod skin_weights;
 
 use acacia_editor::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure};
@@ -15,15 +16,22 @@ use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
-#[cfg(feature = "shell")]
-pub use async_bake::submit_skin_mesh_bake;
 pub use async_bake::{
-    MeshBakeJobOutcome2D, MeshBakeJobRequest2D, MeshBakeResultSlot2D, MeshBakeWorker2D, shared_mesh_bake_worker,
+    MeshBakeJobOutcome2D, MeshBakeJobRequest2D, MeshBakeWorker2D, SpriteMeshBakeSpec2D, poll_skin_mesh_bake,
+    shared_mesh_bake_worker, submit_skin_mesh_bake,
 };
-pub use clip_keys::{AuthoredKeyCurve2D, SkeletalClipPreview2D, set_clip_2d_key_curve};
+pub use clip_keys::{
+    AuthoredKeyCurve2D, ChannelKeyEdit2D, ClipChannelDescriptor2D, ScalarSpanCurve2D, SkeletalClipPreview2D,
+    inspect_clip_2d_channels, set_clip_2d_channel_keys, set_clip_2d_key_curve,
+};
 pub use rig::{
     BoneSetupPatch2D, ConstraintAuthoringSpec2D, add_skeleton_2d_bone, reparent_skeleton_2d_bone,
     set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
+};
+pub use session_tool::{
+    AuthoringToolMode2D, InspectedAttachment2D, InspectedBone2D, SkeletonAuthoringConfigPatch2D,
+    SkeletonAuthoringSession2D, close_skeleton_authoring_tool_2d, configure_skeleton_authoring_tool_2d,
+    inspect_skeleton_authoring_state_2d, scrub_skeletal_clip_preview_2d,
 };
 pub use skin_weights::{
     WeightStrokeDab2D, apply_baked_mesh_to_skin_2d, apply_ffd_vertex_stroke_to_clip_2d,
@@ -106,3 +114,6 @@ mod space_and_revert_tests;
 #[cfg(test)]
 #[path = "../tests/picking_and_authoring.rs"]
 mod tests;
+#[cfg(all(test, feature = "shell"))]
+#[path = "../tests/user_tools.rs"]
+mod user_tool_tests;

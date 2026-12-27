@@ -232,7 +232,8 @@ pub(crate) fn reject_if_deform_layout_changed(
     }
     if let Some((path, id)) = conflicting_clip {
         return Err(invalid_edit(format!(
-            "cannot change vertex influence layout of ({slot}, '{attachment_name}') while AnimationClip2D '{path}' ({id}) has a deform timeline for it"
+            "cannot change vertex influence layout of ({slot}, '{attachment_name}') \
+             while AnimationClip2D '{path}' ({id}) has a deform timeline for it"
         )));
     }
     Ok(())

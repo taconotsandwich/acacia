@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::{Wake, Waker};
 
 use acacia_animation2d::skeleton::{
     Attachment2D, BoneData2D, BoneInheritMode, BonePose2D, ClippingAttachment2D, MeshAttachment2D,
@@ -20,7 +18,9 @@ use glam::{Affine2, Vec2, Vec3};
 
 use super::*;
 #[cfg(feature = "world-view")]
-use crate::world_view::{SkeletonPicking2D, SkeletonStrokeMode2D, SkeletonViewportOverlayState2D};
+use crate::overlay_state::{SkeletonStrokeMode2D, SkeletonViewportOverlayState2D};
+#[cfg(feature = "world-view")]
+use crate::world_view::SkeletonPicking2D;
 
 fn build_test_skeleton_with_clipped_triangle() -> Skeleton2D {
     acacia_animation2d::engine::skeleton_from_stored(StoredSkeleton2D {
@@ -538,20 +538,7 @@ duration = 1.0
 }
 
 #[test]
-fn async_mesh_baker_runs_off_thread_wakes_caller_and_commits_single_undo_step() {
-    struct CountWake {
-        wakes: AtomicUsize,
-        notify: std::sync::Condvar,
-        done: std::sync::Mutex<bool>,
-    }
-    impl Wake for CountWake {
-        fn wake(self: Arc<Self>) {
-            self.wakes.fetch_add(1, Ordering::SeqCst);
-            *self.done.lock().unwrap() = true;
-            self.notify.notify_all();
-        }
-    }
-
+fn async_mesh_baker_runs_off_thread_and_commits_single_undo_step() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");
@@ -590,14 +577,10 @@ name = \"hero_skin\"
         }
     }
 
-    let counter = Arc::new(CountWake {
-        wakes: AtomicUsize::new(0),
-        notify: std::sync::Condvar::new(),
-        done: std::sync::Mutex::new(false),
-    });
+    let (tx, rx) = std::sync::mpsc::channel();
     let worker = MeshBakeWorker2D::spawn_bounded();
-    let slot = worker
-        .enqueue_into_slot(
+    worker
+        .enqueue(
             MeshBakeJobRequest2D {
                 skin_asset_id: skin_id.clone(),
                 slot: 0,
@@ -611,6 +594,7 @@ name = \"hero_skin\"
                     interior_grid_spacing: 8.0,
                     ..SpriteMeshBakeOptions::default()
                 },
+                slot_bone_affine: Affine2::IDENTITY,
                 bones: vec![
                     BoneSegment2D {
                         bone_index: 0,
@@ -628,27 +612,14 @@ name = \"hero_skin\"
                 bone_world_affines: vec![Affine2::IDENTITY, Affine2::from_translation(Vec2::new(0.0, 0.25))],
                 max_influences: 2,
             },
-            Waker::from(Arc::clone(&counter)),
+            move |outcome| {
+                let _ = tx.send(outcome);
+            },
         )
         .expect("enqueue off-thread bake");
 
-    {
-        let mut guard = counter.done.lock().unwrap();
-        while !*guard {
-            let (next_guard, timeout) = counter
-                .notify
-                .wait_timeout(guard, std::time::Duration::from_secs(5))
-                .unwrap();
-            guard = next_guard;
-            assert!(!timeout.timed_out(), "background mesh baker must wake waker");
-        }
-    }
-    assert_eq!(counter.wakes.load(Ordering::SeqCst), 1);
-
-    let outcome = slot
-        .lock()
-        .unwrap()
-        .take()
+    let outcome = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
         .expect("completed bake result")
         .expect("valid off-thread bake");
     assert!(
@@ -675,19 +646,31 @@ name = \"hero_skin\"
     );
 }
 
-#[cfg(feature = "shell")]
 #[test]
-fn submit_skin_mesh_bake_commits_onto_session_thread_without_blocking_it() {
-    use acacia_editor_host::session_thread::SessionThread;
-
+fn submit_and_poll_skin_mesh_bake_commits_off_thread_onto_session_with_single_undo() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");
+    let skel_toml = "\
+type = \"acacia.animation2d.skeleton2d\"
+schema = \"acacia.skeleton_2d\"
+version = 0
+name = \"threaded_rig\"
+
+[[bones]]
+name = \"root\"
+length = 10.0
+
+[[slots]]
+name = \"quad_slot\"
+bone = 0
+";
     let skin_toml = "\
 type = \"acacia.animation2d.skin2d\"
 schema = \"acacia.skin_2d\"
 version = 0
 name = \"threaded_skin\"
+skeleton = \"project://assets/rigs/threaded_rig.acaciadata\"
 ";
     let mut session = open_test_animation2d_session(&root);
     let png = tiny_test_png();
@@ -695,6 +678,7 @@ name = \"threaded_skin\"
         .edit_context()
         .project::<(), EditorProjectError>(|svc, state| {
             create_unimported_project_asset(svc, state, "assets/quad.png", &png)?;
+            create_unimported_project_asset(svc, state, "assets/rigs/threaded_rig.acaciadata", skel_toml.as_bytes())?;
             create_unimported_project_asset(
                 svc,
                 state,
@@ -702,6 +686,7 @@ name = \"threaded_skin\"
                 skin_toml.as_bytes(),
             )?;
             import_project_asset(svc, state, "assets/quad.png", true)?;
+            import_project_asset(svc, state, "assets/rigs/threaded_rig.acaciadata", true)?;
             import_project_asset(svc, state, "assets/skins/threaded_skin.acaciadata", true)?;
             Ok(())
         })
@@ -715,53 +700,41 @@ name = \"threaded_skin\"
         .id
         .clone();
 
-    let thread = SessionThread::spawn(move || session).expect("spawn session thread");
-    let handle = thread.handle().clone();
-    let observed = handle.observe_commands();
-
-    let mut rgba = vec![0u8; 24 * 24 * 4];
-    for y in 4..20u32 {
-        for x in 4..20u32 {
-            rgba[((y * 24 + x) * 4 + 3) as usize] = 255;
-        }
-    }
-
-    submit_skin_mesh_bake(
-        &handle,
-        MeshBakeJobRequest2D {
+    let queued = submit_skin_mesh_bake(
+        &mut session,
+        &SpriteMeshBakeSpec2D {
             skin_asset_id: skin_id,
             slot: 0,
             attachment_name: "quad".into(),
-            sprite_ref: "assets/quad.png".into(),
-            rgba,
-            width: 24,
-            height: 24,
+            sprite_source: "assets/quad.png".into(),
             options: SpriteMeshBakeOptions {
                 pixels_per_unit: 16.0,
                 interior_grid_spacing: 8.0,
                 ..SpriteMeshBakeOptions::default()
             },
-            bones: vec![BoneSegment2D {
-                bone_index: 0,
-                start: Vec2::new(0.0, -0.5),
-                end: Vec2::new(0.0, 0.5),
-                radius: 1.0,
-            }],
-            bone_world_affines: vec![Affine2::IDENTITY],
             max_influences: 1,
         },
-    )
-    .expect("submit async mesh bake");
+    );
+    assert!(queued.is_success(), "expected bake enqueue success: {queued:?}");
 
-    let cmd_result = observed
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("async mesh bake must wake session thread and deliver command result");
-    assert!(cmd_result.is_success(), "expected bake commit success: {cmd_result:?}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut committed = false;
+    while std::time::Instant::now() < deadline {
+        let poll = poll_skin_mesh_bake(&mut session);
+        if poll.is_success() {
+            committed = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    assert!(
+        committed,
+        "async mesh bake must finish and commit through poll_skin_mesh_bake"
+    );
     let disk = std::fs::read_to_string(root.join("assets/skins/threaded_skin.acaciadata")).unwrap();
     assert!(disk.contains("kind = \"mesh\""));
 
-    let undo_res = handle.command(|s| s.undo()).expect("session thread running");
-    assert!(undo_res.is_success());
+    assert!(session.undo().is_success());
     assert_eq!(
         std::fs::read_to_string(root.join("assets/skins/threaded_skin.acaciadata")).unwrap(),
         skin_toml

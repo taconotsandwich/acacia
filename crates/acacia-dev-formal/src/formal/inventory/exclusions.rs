@@ -53,6 +53,18 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-animation2d-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-animation2d-editor build script compiles the 2D Skeleton Authoring ",
+            "window HTML into embedded OUT_DIR assets when shell is enabled; it has no ",
+            "independent Cargo target selector and only this implementation target is ",
+            "excluded from target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-animation3d-editor",
         target: "build-script-build",
         target_kind: "custom-build",

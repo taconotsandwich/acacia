@@ -1,16 +1,22 @@
 //! Headless and in-process `PackageRouteHandler` for `acacia-animation2d`
 //! authoring routes.
 
+use acacia_animation2d_import::SpriteMeshBakeOptions;
 use acacia_editor::host::command_response;
 use acacia_editor::host::package_routes::{PackageRouteHandler, no_query};
 use acacia_editor::host::route_args::{f32_arg, integer_arg, optional_string_arg, string_arg};
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
+};
 
 use crate::authoring::{
-    AuthoredKeyCurve2D, BoneSetupPatch2D, ConstraintAuthoringSpec2D, WeightStrokeDab2D, add_skeleton_2d_bone,
-    apply_ffd_vertex_stroke_to_clip_2d, paint_skin_2d_weight_stroke, reparent_skeleton_2d_bone, set_clip_2d_key_curve,
-    set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
+    AuthoredKeyCurve2D, AuthoringToolMode2D, BoneSetupPatch2D, ChannelKeyEdit2D, ConstraintAuthoringSpec2D,
+    SkeletonAuthoringConfigPatch2D, SpriteMeshBakeSpec2D, WeightStrokeDab2D, add_skeleton_2d_bone,
+    apply_ffd_vertex_stroke_to_clip_2d, close_skeleton_authoring_tool_2d, configure_skeleton_authoring_tool_2d,
+    inspect_skeleton_authoring_state_2d, paint_skin_2d_weight_stroke, poll_skin_mesh_bake, reparent_skeleton_2d_bone,
+    scrub_skeletal_clip_preview_2d, set_clip_2d_channel_keys, set_clip_2d_key_curve, set_skeleton_2d_bone_setup,
+    submit_skin_mesh_bake, upsert_skeleton_2d_constraint,
 };
 use crate::routes::Animation2DRoute;
 
@@ -22,6 +28,24 @@ const HANDLER: PackageRouteHandler = PackageRouteHandler {
 
 fn invalid(message: impl Into<String>) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.into())
+}
+
+fn optional_bool_arg(request: &EditorHostRequest, name: &str) -> Result<Option<bool>, EditorHostResponse> {
+    match request.arguments.get(name) {
+        None | Some(EditorHostValue::Null) => Ok(None),
+        Some(EditorHostValue::Bool(v)) => Ok(Some(*v)),
+        Some(_) => Err(invalid(format!(
+            "Route '{}' expects '{name}' as a boolean.",
+            request.api
+        ))),
+    }
+}
+
+fn optional_usize_arg(request: &EditorHostRequest, name: &str) -> Result<Option<usize>, EditorHostResponse> {
+    if !request.arguments.contains_key(name) {
+        return Ok(None);
+    }
+    integer_arg::<usize>(request, name).map(Some)
 }
 
 fn optional_vec2_arg(request: &EditorHostRequest, name: &str) -> Result<Option<[f32; 2]>, EditorHostResponse> {
@@ -172,6 +196,21 @@ fn dispatch_set_clip_key_curve(
     ))
 }
 
+fn dispatch_set_clip_channel_keys(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let asset_id = string_arg(request, "assetId")?;
+    let timeline_index = integer_arg::<usize>(request, "timelineIndex")?;
+    let channel_index = integer_arg::<usize>(request, "channelIndex")?;
+    let json = json_arg(request, "keys")?;
+    let keys = ChannelKeyEdit2D::parse_list(&json).map_err(invalid)?;
+    Ok(command_response(
+        set_clip_2d_channel_keys(session, &asset_id, timeline_index, channel_index, &keys),
+        None,
+    ))
+}
+
 fn dispatch_edit_ffd_deform(
     session: &mut EditorSession,
     request: &EditorHostRequest,
@@ -196,6 +235,92 @@ fn dispatch_edit_ffd_deform(
     ))
 }
 
+fn dispatch_configure_authoring_tool(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let mode = match optional_string_arg(request, "mode") {
+        Some(raw) => Some(AuthoringToolMode2D::from_name(&raw).map_err(invalid)?),
+        None => None,
+    };
+    let clear_bone = optional_bool_arg(request, "clearSelectedBone")?.unwrap_or(false);
+    let selected_bone = if clear_bone {
+        Some(None)
+    } else {
+        optional_u16_arg(request, "selectedBone")?.map(Some)
+    };
+    let patch = SkeletonAuthoringConfigPatch2D {
+        mode,
+        node_id: optional_string_arg(request, "nodeId"),
+        skeleton_asset_id: optional_string_arg(request, "skeletonAssetId"),
+        skin_asset_id: optional_string_arg(request, "skinAssetId"),
+        clip_asset_id: optional_string_arg(request, "clipAssetId"),
+        selected_bone,
+        slot: optional_u16_arg(request, "slot")?,
+        attachment: optional_string_arg(request, "attachment"),
+        vertex_index: optional_u16_arg(request, "vertexIndex")?,
+        brush_radius: optional_f32_arg(request, "brushRadius")?,
+        brush_strength: optional_f32_arg(request, "brushStrength")?,
+        pixels_per_unit: optional_f32_arg(request, "pixelsPerUnit")?,
+        show_mesh_wireframe: optional_bool_arg(request, "showMeshWireframe")?,
+        timeline_index: optional_usize_arg(request, "timelineIndex")?,
+        channel_index: optional_usize_arg(request, "channelIndex")?,
+        scrub_time: optional_f32_arg(request, "scrubTime")?,
+    };
+    Ok(command_response(
+        configure_skeleton_authoring_tool_2d(session, patch),
+        None,
+    ))
+}
+
+fn dispatch_start_sprite_mesh_bake(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let skin_asset_id = string_arg(request, "skinAssetId")?;
+    let slot = integer_arg::<u16>(request, "slot")?;
+    let attachment_name = string_arg(request, "attachment")?;
+    let sprite_source = string_arg(request, "spriteSource")?;
+    let defaults = SpriteMeshBakeOptions::default();
+    let alpha_threshold = if request.arguments.contains_key("alphaThreshold") {
+        integer_arg::<u8>(request, "alphaThreshold")?
+    } else {
+        defaults.alpha_threshold
+    };
+    let simplify_tolerance = optional_f32_arg(request, "simplifyTolerance")?.unwrap_or(defaults.simplify_tolerance);
+    let interior_grid_spacing =
+        optional_f32_arg(request, "interiorGridSpacing")?.unwrap_or(defaults.interior_grid_spacing);
+    let pixels_per_unit = optional_f32_arg(request, "pixelsPerUnit")?.unwrap_or(defaults.pixels_per_unit);
+    let max_influences = optional_usize_arg(request, "maxInfluences")?.unwrap_or(2);
+    let spec = SpriteMeshBakeSpec2D {
+        skin_asset_id,
+        slot,
+        attachment_name,
+        sprite_source,
+        options: SpriteMeshBakeOptions {
+            alpha_threshold,
+            simplify_tolerance,
+            interior_grid_spacing,
+            pixels_per_unit,
+            ..defaults
+        },
+        max_influences,
+    };
+    Ok(command_response(submit_skin_mesh_bake(session, &spec), None))
+}
+
+fn dispatch_scrub_clip_preview(
+    session: &mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<EditorHostResponse, EditorHostResponse> {
+    let clip_id = optional_string_arg(request, "clipAssetId");
+    let time = f32_arg(request, None, "time")?;
+    Ok(command_response(
+        scrub_skeletal_clip_preview_2d(session, clip_id.as_deref(), time),
+        None,
+    ))
+}
+
 fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(op) = Animation2DRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
@@ -210,7 +335,16 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         Animation2DRoute::UpsertConstraint => dispatch_upsert_constraint(session, request),
         Animation2DRoute::PaintWeightStroke => dispatch_paint_weight_stroke(session, request),
         Animation2DRoute::SetClipKeyCurve => dispatch_set_clip_key_curve(session, request),
+        Animation2DRoute::SetClipChannelKeys => dispatch_set_clip_channel_keys(session, request),
         Animation2DRoute::EditFfdDeform => dispatch_edit_ffd_deform(session, request),
+        Animation2DRoute::ConfigureAuthoringTool => dispatch_configure_authoring_tool(session, request),
+        Animation2DRoute::CloseAuthoringTool => Ok(command_response(close_skeleton_authoring_tool_2d(session), None)),
+        Animation2DRoute::StartSpriteMeshBake => dispatch_start_sprite_mesh_bake(session, request),
+        Animation2DRoute::PollSpriteMeshBake => Ok(command_response(poll_skin_mesh_bake(session), None)),
+        Animation2DRoute::ScrubClipPreview => dispatch_scrub_clip_preview(session, request),
+        Animation2DRoute::InspectAuthoringState => Ok(EditorHostResponse::success(Some(EditorHostValue::from_json(
+            inspect_skeleton_authoring_state_2d(session),
+        )))),
     };
     match result {
         Ok(resp) | Err(resp) => resp,

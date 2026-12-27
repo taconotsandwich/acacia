@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.anim2d-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.anim2d-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.anim2d-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.anim2d-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.anim2d-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.anim2d-error {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--danger, #e06c75);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.anim2d-field {
+  width: 156px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.anim2d-field-sm {
+  width: 72px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.curve-handle {
+  position: absolute;
+  left: calc(var(--x, 0) * 1px + var(--handle, 0) * 0.5px);
+  top: calc(var(--y, 0) * 1px + var(--handle, 0) * 0.5px);
+  width: calc(var(--handle, 0) * 1px);
+  height: calc(var(--handle, 0) * 1px);
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+  border-radius: 50%;
+  background-color: var(--accent);
+}
+.curve-handle.selected {
+  background-color: var(--accent-gold);
+}
+.curve-handle.curve-insert {
+  width: calc(var(--handle, 0) * 1px - 2px);
+  height: calc(var(--handle, 0) * 1px - 2px);
+  margin-left: 1px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background-color: var(--text-3);
+}
+.curve-key {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+#anim2d-curve-surface {
+  position: relative;
+  width: calc(var(--plot-w, 0) * 1px + var(--handle, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px + var(--handle, 0) * 1px);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+#anim2d-curve-surface > svg {
+  position: absolute;
+  left: calc(var(--handle, 0) * 0.5px);
+  top: calc(var(--handle, 0) * 0.5px);
+  width: calc(var(--plot-w, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px);
+  pointer-events: none;
+}
+#anim2d-curve-line {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+    </style>
+  </head>
+  <body>
+    <div id="anim2d-authoring" class="anim2d-shell">
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Viewport Tools and Guides</span></div>
+        <div class="subpanel-body anim2d-part">
+          <div class="anim2d-row">
+            <label class="anim2d-label">Skeleton</label>
+            <div class="field field-sm anim2d-field"><input id="tool-skeleton" acacia-bind-value="tool-skeleton" /></div>
+            <label class="anim2d-label">Skin</label>
+            <div class="field field-sm anim2d-field"><input id="tool-skin" acacia-bind-value="tool-skin" /></div>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Clip</label>
+            <div class="field field-sm anim2d-field"><input id="tool-clip" acacia-bind-value="tool-clip" /></div>
+            <label class="anim2d-label">Node</label>
+            <div class="field field-sm anim2d-field"><input id="tool-node" acacia-bind-value="tool-node" /></div>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Bone</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-bone" acacia-bind-value="tool-bone" /></div>
+            <button id="tool-bone-prev" class="btn btn-sm" acacia-focusable="false">Prev</button>
+            <button id="tool-bone-next" class="btn btn-sm" acacia-focusable="false">Next</button>
+            <label id="tool-bone-label" class="chip" acacia-bind-text="tool-bone-label"></label>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Slot</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-slot" acacia-bind-value="tool-slot" /></div>
+            <label class="anim2d-label">Attachment</label>
+            <div class="field field-sm anim2d-field"><input id="tool-attachment" acacia-bind-value="tool-attachment" /></div>
+            <button id="tool-attachment-next" class="btn btn-sm" acacia-focusable="false">Next Mesh</button>
+            <label class="anim2d-label">Vertex</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-vertex" acacia-bind-value="tool-vertex" /></div>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Brush Radius</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-brush-radius" acacia-bind-value="tool-brush-radius" /></div>
+            <label class="anim2d-label">Strength</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-brush-strength" acacia-bind-value="tool-brush-strength" /></div>
+            <label class="anim2d-label">Key Time</label>
+            <div class="field field-sm anim2d-field-sm"><input id="tool-key-time" acacia-bind-value="tool-key-time" /></div>
+            <button id="tool-wireframe" class="btn btn-sm" acacia-focusable="false" acacia-bind-text="tool-wireframe-label"></button>
+          </div>
+          <div class="anim2d-row">
+            <button id="tool-mode-inspect" class="btn btn-sm" acacia-focusable="false">Inspect</button>
+            <button id="tool-mode-bone" class="btn btn-sm" acacia-focusable="false">Bone Move</button>
+            <button id="tool-mode-weight" class="btn btn-sm" acacia-focusable="false">Weight Brush</button>
+            <button id="tool-mode-ffd" class="btn btn-sm" acacia-focusable="false">FFD Vertex</button>
+            <button id="tool-apply" class="btn btn-sm btn-primary" acacia-focusable="false">Apply</button>
+            <button id="tool-close" class="btn btn-sm btn-ghost" acacia-focusable="false">Close Tool</button>
+          </div>
+          <label id="tool-status" class="anim2d-note" acacia-bind-text="tool-status"></label>
+        </div>
+      </div>
+
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Sprite Mesh Baker</span></div>
+        <div class="subpanel-body anim2d-part">
+          <div class="anim2d-row">
+            <label class="anim2d-label">Sprite</label>
+            <div class="field field-sm anim2d-field"><input id="bake-sprite" acacia-bind-value="bake-sprite" /></div>
+            <label class="anim2d-label">Alpha</label>
+            <div class="field field-sm anim2d-field-sm"><input id="bake-alpha" acacia-bind-value="bake-alpha" /></div>
+            <label class="anim2d-label">Simplify</label>
+            <div class="field field-sm anim2d-field-sm"><input id="bake-epsilon" acacia-bind-value="bake-epsilon" /></div>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Grid</label>
+            <div class="field field-sm anim2d-field-sm"><input id="bake-spacing" acacia-bind-value="bake-spacing" /></div>
+            <label class="anim2d-label">PPU</label>
+            <div class="field field-sm anim2d-field-sm"><input id="bake-ppu" acacia-bind-value="bake-ppu" /></div>
+            <label class="anim2d-label">Influences</label>
+            <div class="field field-sm anim2d-field-sm"><input id="bake-influences" acacia-bind-value="bake-influences" /></div>
+            <button id="bake-run" class="btn btn-sm btn-primary" acacia-focusable="false">Bake Sprite Mesh</button>
+          </div>
+          <label id="bake-status" class="anim2d-note" acacia-bind-text="bake-status"></label>
+          <label id="bake-error" class="anim2d-error" acacia-bind-text="bake-error"></label>
+        </div>
+      </div>
+
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Clip Curves and Scrub Preview</span></div>
+        <div class="subpanel-body anim2d-part">
+          <div class="anim2d-row">
+            <button id="curve-timeline-prev" class="btn btn-sm" acacia-focusable="false">Prev Lane</button>
+            <button id="curve-timeline-next" class="btn btn-sm" acacia-focusable="false">Next Lane</button>
+            <button id="curve-channel-prev" class="btn btn-sm" acacia-focusable="false">Prev Ch</button>
+            <button id="curve-channel-next" class="btn btn-sm" acacia-focusable="false">Next Ch</button>
+            <label id="curve-channel-label" class="chip" acacia-bind-text="curve-channel-label"></label>
+          </div>
+          <div class="anim2d-row">
+            <button id="curve-mode-linear" class="btn btn-sm" acacia-focusable="false">Linear</button>
+            <button id="curve-mode-stepped" class="btn btn-sm" acacia-focusable="false">Stepped</button>
+            <button id="curve-mode-bezier" class="btn btn-sm" acacia-focusable="false">Bezier</button>
+            <button id="anim2d-curve-zoom-in" class="btn btn-sm btn-ghost" acacia-focusable="false">In</button>
+            <button id="anim2d-curve-zoom-out" class="btn btn-sm btn-ghost" acacia-focusable="false">Out</button>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">cx1</label>
+            <div class="field field-sm anim2d-field-sm"><input id="curve-cx1" acacia-bind-value="curve-cx1" /></div>
+            <label class="anim2d-label">cy1</label>
+            <div class="field field-sm anim2d-field-sm"><input id="curve-cy1" acacia-bind-value="curve-cy1" /></div>
+            <label class="anim2d-label">cx2</label>
+            <div class="field field-sm anim2d-field-sm"><input id="curve-cx2" acacia-bind-value="curve-cx2" /></div>
+            <label class="anim2d-label">cy2</label>
+            <div class="field field-sm anim2d-field-sm"><input id="curve-cy2" acacia-bind-value="curve-cy2" /></div>
+            <button id="curve-apply-handles" class="btn btn-sm btn-primary" acacia-focusable="false">Set Handles</button>
+          </div>
+          <label id="anim2d-curve-readout" class="anim2d-note mono" acacia-bind-text="anim2d-curve-readout"></label>
+          <div id="anim2d-curve-surface" tabindex="0" style="--handle: 0; --plot-w: 0; --plot-h: 0" acacia-bind-style="--handle: anim2d-curve-handle; --plot-w: anim2d-curve-plot-w; --plot-h: anim2d-curve-plot-h">
+            <svg><path id="anim2d-curve-line" stroke-width="2" acacia-bind-d="anim2d-curve-line"></path></svg>
+            <button id="anim2d-curve-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-0-x; --y: anim2d-curve-insert-0-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-1-x; --y: anim2d-curve-insert-1-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-2" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-2-x; --y: anim2d-curve-insert-2-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-3" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-3-x; --y: anim2d-curve-insert-3-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-4" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-4-x; --y: anim2d-curve-insert-4-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-5" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-5-x; --y: anim2d-curve-insert-5-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-insert-6" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-insert-6-x; --y: anim2d-curve-insert-6-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-0" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-0-x; --y: anim2d-curve-point-0-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-1" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-1-x; --y: anim2d-curve-point-1-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-2" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-2-x; --y: anim2d-curve-point-2-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-3" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-3-x; --y: anim2d-curve-point-3-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-4" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-4-x; --y: anim2d-curve-point-4-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-5" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-5-x; --y: anim2d-curve-point-5-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-6" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-6-x; --y: anim2d-curve-point-6-y" acacia-focusable="false"></button>
+            <button id="anim2d-curve-point-7" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: anim2d-curve-point-7-x; --y: anim2d-curve-point-7-y" acacia-focusable="false"></button>
+          </div>
+          <div class="anim2d-row">
+            <label class="anim2d-label">Scrub (s)</label>
+            <div class="field field-sm anim2d-field-sm"><input id="preview-time" acacia-bind-value="preview-time" /></div>
+            <button id="preview-step-back" class="btn btn-sm" acacia-focusable="false">-1f</button>
+            <button id="preview-step-forward" class="btn btn-sm" acacia-focusable="false">+1f</button>
+            <button id="preview-scrub" class="btn btn-sm btn-primary" acacia-focusable="false">Scrub Preview</button>
+          </div>
+          <label id="preview-readout" class="anim2d-note mono" acacia-bind-text="preview-readout"></label>
+        </div>
+      </div>
+      <div id="anim2d-curve-cancel" class="curve-key" command="--anim2d-curve-cancel" aria-keyshortcuts="Escape"></div>
+      <div id="anim2d-curve-delete" class="curve-key" command="--anim2d-curve-delete" aria-keyshortcuts="Delete"></div>
+    </div>
+  </body>
+</html>

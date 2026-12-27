@@ -8,10 +8,14 @@ pub mod curve_domain;
 mod graph;
 #[cfg(feature = "host")]
 mod host;
+#[cfg(any(feature = "host", feature = "world-view"))]
+pub mod overlay_state;
 #[cfg(feature = "routes")]
 pub mod routes;
 #[cfg(feature = "timeline")]
 mod timeline;
+#[cfg(feature = "shell")]
+pub mod window;
 #[cfg(feature = "world-view")]
 pub mod world_view;
 

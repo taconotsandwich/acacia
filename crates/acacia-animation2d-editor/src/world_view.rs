@@ -6,10 +6,7 @@ mod assets;
 pub mod picking;
 mod stages;
 
-pub use picking::{
-    SkeletonAuthoringTarget2D, SkeletonPicking2D, SkeletonStrokeMode2D, SkeletonViewportOverlayState2D,
-    SkeletonWeightStrokeSample2D,
-};
+pub use picking::SkeletonPicking2D;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     assets::register(registry);

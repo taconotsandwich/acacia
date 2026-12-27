@@ -16,6 +16,10 @@ use acacia_editor_host::world_view::extensions::{
 use glam::{Affine2, Vec2, Vec3};
 use serde_json::json;
 
+use crate::overlay_state::{
+    SkeletonAuthoringTarget2D, SkeletonStrokeMode2D, SkeletonViewportOverlayState2D, SkeletonWeightStrokeSample2D,
+};
+
 pub const PACKAGE: &str = "acacia-animation2d";
 
 const BONE_LINE_WIDTH_PX: f32 = 2.0;
@@ -24,67 +28,6 @@ const JOINT_DISC_DIAMETER_PX: f32 = 7.0;
 const SELECTED_RING_DIAMETER_PX: f32 = 12.0;
 const SELECTED_RING_WIDTH_PX: f32 = 2.0;
 const WEIGHT_DISC_DIAMETER_PX: f32 = 6.0;
-
-/// Active 2D skeletal authoring handle anchored to the World View move gizmo.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SkeletonAuthoringTarget2D {
-    BoneSetup {
-        node_id: String,
-        skeleton_asset_id: String,
-        bone_index: u16,
-        world_pos: Vec2,
-    },
-    FfdVertex {
-        clip_asset_id: String,
-        slot: u16,
-        attachment: String,
-        key_time: f32,
-        vertex_index: u16,
-        base_world_pos: Vec2,
-        world_pos: Vec2,
-    },
-}
-
-/// Interactive viewport stroke mode coalescing pointer drags into one undo step
-/// emitted only on [`WorldViewPointerPhase::Release`].
-#[derive(Clone, Debug, PartialEq)]
-pub enum SkeletonStrokeMode2D {
-    WeightBrush {
-        skin_asset_id: String,
-        slot: u16,
-        attachment: String,
-        bone_index: u16,
-        radius: f32,
-        strength: f32,
-    },
-    FfdDrag {
-        clip_asset_id: String,
-        slot: u16,
-        attachment: String,
-        key_time: f32,
-        vertex_index: u16,
-        start_screen: Vec2,
-        pixels_per_unit: f32,
-    },
-}
-
-/// One brush dab recorded in memory during an active weight-painting drag.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SkeletonWeightStrokeSample2D {
-    pub position: Vec2,
-    pub radius: f32,
-    pub strength: f32,
-}
-
-/// Optional authoring overlay state published on [`EditorPanelSnapshot::extensions`]
-/// or configured directly on [`SkeletonPicking2D`].
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SkeletonViewportOverlayState2D {
-    pub selected_bone: Option<u16>,
-    pub show_mesh_wireframe: bool,
-    pub gizmo_target: Option<SkeletonAuthoringTarget2D>,
-    pub stroke_mode: Option<SkeletonStrokeMode2D>,
-}
 
 #[derive(Clone, Debug)]
 enum ActiveStroke2D {
@@ -121,7 +64,8 @@ impl SkeletonPicking2D {
         Self::default()
     }
 
-    pub fn set_overlay_state(&mut self, overlay: SkeletonViewportOverlayState2D) {
+    #[cfg(test)]
+    pub(crate) fn set_overlay_state(&mut self, overlay: SkeletonViewportOverlayState2D) {
         self.overlay = overlay;
     }
 
@@ -129,7 +73,8 @@ impl SkeletonPicking2D {
         &self.overlay
     }
 
-    pub fn has_active_stroke(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn has_active_stroke(&self) -> bool {
         self.active_stroke.is_some()
     }
 
@@ -167,9 +112,11 @@ impl WorldViewExtension for SkeletonPicking2D {
         _entity_to_node: &HashMap<Entity, String>,
         snapshot: &EditorPanelSnapshot,
     ) {
-        if let Some(overlay) = snapshot.extensions.get::<SkeletonViewportOverlayState2D>() {
-            self.overlay = overlay.clone();
-        }
+        self.overlay = snapshot
+            .extensions
+            .get::<SkeletonViewportOverlayState2D>()
+            .cloned()
+            .unwrap_or_default();
     }
 
     fn gizmo_anchor(&self, context: &WorldViewContext<'_>) -> Option<WorldViewGizmoAnchor> {

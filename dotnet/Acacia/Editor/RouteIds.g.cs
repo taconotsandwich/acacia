@@ -229,7 +229,14 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_ANIMATION2D_UPSERT_CONSTRAINT = "Acacia.Editor.Session.Animation2D.UpsertConstraint";
     internal const string EDITOR_SESSION_ANIMATION2D_PAINT_WEIGHT_STROKE = "Acacia.Editor.Session.Animation2D.PaintWeightStroke";
     internal const string EDITOR_SESSION_ANIMATION2D_SET_CLIP_KEY_CURVE = "Acacia.Editor.Session.Animation2D.SetClipKeyCurve";
+    internal const string EDITOR_SESSION_ANIMATION2D_SET_CLIP_CHANNEL_KEYS = "Acacia.Editor.Session.Animation2D.SetClipChannelKeys";
     internal const string EDITOR_SESSION_ANIMATION2D_EDIT_FFD_DEFORM = "Acacia.Editor.Session.Animation2D.EditFfdDeform";
+    internal const string EDITOR_SESSION_ANIMATION2D_CONFIGURE_AUTHORING_TOOL = "Acacia.Editor.Session.Animation2D.ConfigureAuthoringTool";
+    internal const string EDITOR_SESSION_ANIMATION2D_CLOSE_AUTHORING_TOOL = "Acacia.Editor.Session.Animation2D.CloseAuthoringTool";
+    internal const string EDITOR_SESSION_ANIMATION2D_START_SPRITE_MESH_BAKE = "Acacia.Editor.Session.Animation2D.StartSpriteMeshBake";
+    internal const string EDITOR_SESSION_ANIMATION2D_POLL_SPRITE_MESH_BAKE = "Acacia.Editor.Session.Animation2D.PollSpriteMeshBake";
+    internal const string EDITOR_SESSION_ANIMATION2D_SCRUB_CLIP_PREVIEW = "Acacia.Editor.Session.Animation2D.ScrubClipPreview";
+    internal const string EDITOR_SESSION_ANIMATION2D_INSPECT_AUTHORING_STATE = "Acacia.Editor.Session.Animation2D.InspectAuthoringState";
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
     internal const string EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Session.Graph.CreateFromTemplate";

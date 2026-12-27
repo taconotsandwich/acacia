@@ -16,14 +16,13 @@ pub enum Bezier2DSpanMode {
     Bezier([f32; 4]),
 }
 
-const DEFAULT_INTERPOLATIONS: [Bezier2DSpanMode; 2] = [Bezier2DSpanMode::Linear, Bezier2DSpanMode::Stepped];
-
-/// [`CurveDomain`] driving [`acacia_editor_rs::curve::CurveEditor`] for one
-/// scalar channel of an `AnimationClip2D` timeline.
-#[derive(Clone, Debug)]
+/// [`CurveDomain`] driving [`acacia_editor_rs::CurveEditor`] for one scalar
+/// channel of an `AnimationClip2D` timeline.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bezier2DCurveDomain {
     time_axis: CurveAxis,
     value_axis: CurveAxis,
+    interpolations: Vec<Bezier2DSpanMode>,
 }
 
 impl Bezier2DCurveDomain {
@@ -42,6 +41,22 @@ impl Bezier2DCurveDomain {
         Self {
             time_axis: CurveAxis::new([0.0, max_t], "s"),
             value_axis: CurveAxis::new([low, high], value_unit),
+            interpolations: vec![Bezier2DSpanMode::Linear, Bezier2DSpanMode::Stepped],
+        }
+    }
+
+    /// Registers `modes` so [`CurveEditor`] accepts every active cubic Bezier
+    /// span `[cx1, cy1, cx2, cy2]` alongside `Linear` and `Stepped`.
+    pub fn with_span_modes(mut self, modes: impl IntoIterator<Item = Bezier2DSpanMode>) -> Self {
+        for mode in modes {
+            self.register_span_mode(mode);
+        }
+        self
+    }
+
+    pub fn register_span_mode(&mut self, mode: Bezier2DSpanMode) {
+        if !self.interpolations.contains(&mode) {
+            self.interpolations.push(mode);
         }
     }
 
@@ -78,7 +93,7 @@ impl CurveDomain for Bezier2DCurveDomain {
     }
 
     fn interpolations(&self) -> &[Self::Interpolation] {
-        &DEFAULT_INTERPOLATIONS
+        &self.interpolations
     }
 
     fn min_points(&self) -> usize {
