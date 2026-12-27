@@ -69,6 +69,7 @@ fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
     manifest.push_str("\n# edited by hand\n");
     std::fs::write(&manifest_path, manifest).expect("edit manifest");
     written_ago(&manifest_path, Duration::from_secs(30));
+    watcher.note_manifest_changed();
     assert_eq!(
         reads_over_idle_ticks(&mut watcher, &mut session),
         1,
@@ -94,6 +95,7 @@ fn a_manifest_that_fails_to_reload_tells_the_session_once() {
     manifest.push_str("\n[assets.labels]\nwalking = [\"not-a-uuid\"]\n");
     std::fs::write(&manifest_path, manifest).expect("edit manifest");
     written_ago(&manifest_path, Duration::from_secs(30));
+    watcher.note_manifest_changed();
 
     let update = watcher.tick(&mut session);
     assert!(
@@ -190,4 +192,87 @@ fn package_manifest_change_reports_a_changed_package_set_only() {
         "the fixed manifest enables what the last good one did"
     );
     assert!(packages_changed(&manifest("fixed", "")));
+}
+
+#[test]
+fn a_manifest_change_during_an_import_reloads_after_the_import_with_no_timer_due() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let root = project.path().join("during-import");
+    EditorSession::create_project(&root, None).expect("create project");
+    let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
+    let manifest_path = root.join("acacia.toml");
+    written_ago(&manifest_path, Duration::from_secs(60));
+    let mut watcher = build_import_watcher(&session).expect("watch the project");
+    settle(&mut watcher, &mut session);
+    assert_eq!(watcher.due(Instant::now()), None);
+    assert!(session.snapshot().asset_importers.is_ok());
+
+    std::fs::write(root.join("assets/late.txt"), b"hello").expect("write asset");
+    let release = watcher.hold_test_import(&mut session, "assets/late.txt");
+
+    let mut manifest = std::fs::read_to_string(&manifest_path).expect("read manifest");
+    manifest.push_str("\n[assets.labels]\nwalking = [\"not-a-uuid\"]\n");
+    std::fs::write(&manifest_path, manifest).expect("edit manifest during import");
+    written_ago(&manifest_path, Duration::from_secs(30));
+    watcher.note_manifest_changed();
+
+    watcher.tick(&mut session);
+    assert!(
+        session.snapshot().asset_importers.is_ok(),
+        "manifest reload waits while an import batch is in flight"
+    );
+
+    release.send(()).expect("release held import");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while watcher.due(Instant::now()).is_some() {
+        assert!(Instant::now() < deadline, "watcher did not settle after import");
+        watcher.tick(&mut session);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+
+    assert_eq!(watcher.due(Instant::now()), None);
+    assert!(
+        session.snapshot().asset_importers.is_err(),
+        "manifest edit skipped during import must reload once the import finishes"
+    );
+    watcher.shutdown();
+}
+
+#[test]
+fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let root = project.path().join("unreadable");
+    EditorSession::create_project(&root, None).expect("create project");
+    let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
+    let manifest_path = root.join("acacia.toml");
+    written_ago(&manifest_path, Duration::from_secs(60));
+    let original = std::fs::read_to_string(&manifest_path).expect("read manifest");
+    let mut watcher = build_import_watcher(&session).expect("watch the project");
+    settle(&mut watcher, &mut session);
+    let start = Instant::now();
+    assert_eq!(watcher.due(start), None);
+
+    std::fs::remove_file(&manifest_path).expect("simulate transient unreadable manifest mid-replace");
+    watcher.note_manifest_changed();
+    watcher.tick_at(&mut session, start);
+
+    let retry = watcher
+        .due(start)
+        .expect("unreadable acacia.toml must keep a retry timer due");
+    assert!(retry > start);
+
+    std::fs::write(
+        &manifest_path,
+        format!("{original}\n[assets.labels]\nwalking = [\"not-a-uuid\"]\n"),
+    )
+    .expect("finish replacing manifest");
+    written_ago(&manifest_path, Duration::from_secs(30));
+
+    let update = watcher.tick_at(&mut session, retry);
+    assert!(update.refresh_hints.contains(&EditorRefreshHint::Assets));
+    assert!(session.snapshot().asset_importers.is_err());
+    assert_eq!(watcher.due(retry), None);
+    watcher.shutdown();
 }

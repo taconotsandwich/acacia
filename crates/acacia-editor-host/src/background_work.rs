@@ -82,14 +82,13 @@ impl BackgroundWorkState {
     /// async launcher completions wake the session themselves, and `None`
     /// means the coordinator is at rest.
     fn due(&self, now: Instant) -> Option<Instant> {
-        let waiting = self.builds.has_work()
-            || self.navigation.has_work()
-            || self.import_watcher.as_ref().is_some_and(ImportWatcher::has_work);
+        let waiting = self.builds.has_work() || self.navigation.has_work();
         if waiting {
             return Some(now);
         }
+        let imports = self.import_watcher.as_ref().and_then(|watcher| watcher.due(now));
         let files = sooner(self.project_files.due(now), self.script_refresh.due(now));
-        sooner(files, self.model_thumbnails.due(now))
+        sooner(sooner(imports, files), self.model_thumbnails.due(now))
     }
 }
 
@@ -489,6 +488,11 @@ impl BackgroundWorkCoordinator {
                 .project_files
                 .classify_for_test(session, &state.script_refresh, paths);
             state.pending_dirty_files.merge(classified);
+            if state.pending_dirty_files.manifest
+                && let Some(watcher) = state.import_watcher.as_mut()
+            {
+                watcher.note_manifest_changed();
+            }
             if state.pending_dirty_files.scripts || state.pending_dirty_files.manifest {
                 state.script_refresh.mark_dirty();
             }
@@ -553,6 +557,11 @@ impl BackgroundWorkCoordinator {
         }
         let watched = state.project_files.drain(session, &state.script_refresh, now);
         dirty.merge(watched);
+        if dirty.manifest
+            && let Some(watcher) = state.import_watcher.as_mut()
+        {
+            watcher.note_manifest_changed();
+        }
         // An imported output the editor, its views or the running game
         // failed to load is imported again from source, once per object;
         // whatever showed it takes the new import as it takes any.
