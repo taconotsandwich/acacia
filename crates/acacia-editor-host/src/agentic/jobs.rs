@@ -357,6 +357,7 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
         .iter()
         .filter_map(|(key, run)| (!run.terminal()).then_some(*key))
         .collect();
+    let had_runs = !keys.is_empty();
     let mut shown = false;
     // At most one batch step per job per tick, with no session/registry borrow
     // held across user callbacks. Awaiting a tool never blocks the owner loop.
@@ -395,6 +396,12 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
     if shown || !forgotten.is_empty() {
         forget(services, forgotten);
         services.session().borrow_mut().publish_snapshot();
+    }
+    if had_runs {
+        services.agentic_board.touch();
+    }
+    if services.stop_requested() {
+        services.agentic_board.wake_host();
     }
 }
 

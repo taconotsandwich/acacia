@@ -44,10 +44,15 @@ pub(crate) struct Board {
     headless: AtomicBool,
     /// Someone asked for the editor to close.
     close_requested: AtomicBool,
+    /// The session thread has stopped serving.
+    stopped: AtomicBool,
+    /// Whether the last sampled snapshot or job board had active work.
+    busy: AtomicBool,
     /// The runs and the events of the session.
     pub(crate) jobs: JobBoard,
     samples: Mutex<Samples>,
     last_request: Mutex<Option<Instant>>,
+    host_waker: Mutex<Option<std::task::Waker>>,
 }
 
 /// The builds, imports and bakes under way. A run with other steps does not count
@@ -70,13 +75,42 @@ impl Board {
     }
 
     pub(super) fn request_close(&self) {
-        self.close_requested.store(true, Ordering::Relaxed);
+        self.close_requested.store(true, Ordering::SeqCst);
+        if self.stop_requested() {
+            self.wake_host();
+        }
     }
 
     /// Whether this headless editor was asked to close. Nobody is there to ask
     /// about it, so it takes no more work from then on.
     pub(crate) fn closing(&self) -> bool {
-        self.headless() && self.close_requested.load(Ordering::Relaxed)
+        self.headless() && self.close_requested.load(Ordering::SeqCst)
+    }
+
+    /// Whether a headless host waiting for this session to finish should stop.
+    pub(crate) fn stop_requested(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst) || (self.closing() && !self.jobs.has_unfinished())
+    }
+
+    pub(crate) fn mark_stopped(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        self.wake_host();
+    }
+
+    pub(crate) fn set_host_waker(&self, waker: std::task::Waker) {
+        {
+            *self.host_waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker.clone());
+        }
+        if self.stop_requested() {
+            waker.wake();
+        }
+    }
+
+    pub(crate) fn wake_host(&self) {
+        let waker = self.host_waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
     }
 
     /// Whether a request for the editor's window to close waits to be taken.
@@ -97,6 +131,11 @@ impl Board {
     /// answer the revision the world is at. A look at the publish it last saw
     /// compares nothing: that snapshot is the one the events were told from.
     pub(crate) fn sample(&self, published: &PublishedSnapshot) -> u64 {
+        let now_busy = active_jobs(&published.snapshot) > 0 || self.jobs.has_unfinished();
+        let was_busy = self.busy.swap(now_busy, Ordering::Relaxed);
+        if now_busy || was_busy {
+            self.touch();
+        }
         let mut samples = self.samples();
         if samples.version != published.version {
             samples.version = published.version;

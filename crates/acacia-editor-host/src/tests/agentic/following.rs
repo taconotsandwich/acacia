@@ -396,11 +396,20 @@ fn closing_a_headless_editor_settles_followed_jobs_before_it_stops() {
     assert_eq!(closed["status"], "succeeded", "{closed}");
     assert_eq!(closed["result"]["value"], json!({"closing":true}), "{closed}");
     gate.cancelled.recv_timeout(WAIT).unwrap();
-    let deadline = Instant::now() + WAIT;
-    while gate.owner.handle().with_services(|services| services.stop_requested()) != Some(true) {
-        assert!(Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    let (done_tx, done_rx) = mpsc::channel();
+    let waiter = std::thread::spawn({
+        let handle = gate.owner.handle();
+        move || {
+            handle.wait_until_stopped(None);
+            let _ = done_tx.send(());
+        }
+    });
+    done_rx.recv_timeout(WAIT).unwrap();
+    waiter.join().unwrap();
+    assert_eq!(
+        gate.owner.handle().with_services(|services| services.stop_requested()),
+        Some(true)
+    );
     assert_eq!(gate.job(&id)["status"], "cancelled");
     gate.owner.stop().unwrap();
 }
