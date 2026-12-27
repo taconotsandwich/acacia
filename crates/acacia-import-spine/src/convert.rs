@@ -517,7 +517,13 @@ fn convert_attachment(
                 (skin_name.to_owned(), slot, name.to_owned()),
                 converted_verts.bind_entry_count(),
             );
-            let scaled_lengths = lengths.iter().map(|&l| l * scale).collect();
+            let knot_count = vertices.vertex_count() / 3;
+            let seg_count = if *closed {
+                knot_count
+            } else {
+                knot_count.saturating_sub(1)
+            };
+            let scaled_lengths = lengths.iter().take(seg_count).map(|&l| l * scale).collect();
             Ok(Attachment2D::Path(PathAttachment2D {
                 vertices: converted_verts,
                 lengths: scaled_lengths,
@@ -761,10 +767,15 @@ fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertic
                 let mut pairs: Vec<(SkinInfluence, Vec2)> = list
                     .iter()
                     .map(|w| {
+                        let weight = if (-0.05..0.0).contains(&w.weight) {
+                            0.0
+                        } else {
+                            w.weight
+                        };
                         (
                             SkinInfluence {
                                 joint: w.bone as u16,
-                                weight: w.weight,
+                                weight,
                             },
                             Vec2::new(w.x * scale, w.y * scale),
                         )

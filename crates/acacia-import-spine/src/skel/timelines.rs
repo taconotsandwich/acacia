@@ -1,23 +1,26 @@
 //! Spine 4.2 `.skel` binary animation timeline deserialization.
 
 use acacia_animation2d::skeleton::MAX_ATTACHMENT_VERTICES_2D;
-use acacia_animation2d::tracks::MAX_CLIP_TIMELINES_2D;
+use acacia_animation2d::tracks::{MAX_CLIP_TIMELINES_2D, PhysicsChannel2D, SequenceMode2D};
 
 use crate::model::{
     SpineAnimation, SpineCurveKey, SpineCurveSegment, SpineDeformKey, SpineDrawOrderKey, SpineEventData, SpineEventKey,
-    SpineFormatError, SpineIKKey, SpineSkin, SpineTimeline,
+    SpineFormatError, SpineIKKey, SpineSequenceKey, SpineSkin, SpineTimeline,
 };
 
-use super::{BinaryReader, MAX_ANIMATIONS, decode_inherit_mode};
+use super::{BinaryReader, MAX_ANIMATIONS};
 
 const MAX_KEYFRAMES: usize = 65_536;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn read_animations(
     reader: &mut BinaryReader<'_>,
     bone_count: usize,
     slot_count: usize,
     ik_count: usize,
     tf_count: usize,
+    path_count: usize,
+    phys_count: usize,
     skins: &[SpineSkin],
     events: &[SpineEventData],
 ) -> Result<Vec<SpineAnimation>, SpineFormatError> {
@@ -31,8 +34,8 @@ pub(super) fn read_animations(
         read_bone_timelines(reader, bone_count, &mut timelines)?;
         read_ik_timelines(reader, ik_count, &mut timelines)?;
         read_transform_timelines(reader, tf_count, &mut timelines)?;
-        read_path_timelines(reader)?;
-        read_physics_timelines(reader)?;
+        read_path_timelines(reader, path_count, &mut timelines)?;
+        read_physics_timelines(reader, phys_count, &mut timelines)?;
         read_attachment_timelines(reader, skins, slot_count, &mut timelines)?;
         read_draw_order_timeline(reader, slot_count, &mut timelines)?;
         let anim_events = read_event_timeline(reader, events)?;
@@ -73,9 +76,9 @@ fn read_slot_timelines(
                     out.push(SpineTimeline::SlotRgba { slot, keys });
                 }
                 2 => {
-                    let _beziers = reader.read_count("slot.rgb.beziers", MAX_KEYFRAMES * 3)?;
-                    let keys = read_color_curve(reader, frame_count, 3, |r| Ok(r.read_rgb("slot.rgb")?.to_vec()))?;
-                    out.push(SpineTimeline::SlotRgb { slot, keys });
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "slot rgb timelines",
+                    });
                 }
                 3 => {
                     let _beziers = reader.read_count("slot.rgba2.beziers", MAX_KEYFRAMES * 7)?;
@@ -87,20 +90,14 @@ fn read_slot_timelines(
                     out.push(SpineTimeline::SlotRgba2 { slot, keys });
                 }
                 4 => {
-                    let _beziers = reader.read_count("slot.rgb2.beziers", MAX_KEYFRAMES * 6)?;
-                    let keys = read_color_curve(reader, frame_count, 6, |r| {
-                        let l = r.read_rgb("slot.rgb2.light")?;
-                        let d = r.read_rgb("slot.rgb2.dark")?;
-                        Ok(vec![l[0], l[1], l[2], d[0], d[1], d[2]])
-                    })?;
-                    out.push(SpineTimeline::SlotRgb2 { slot, keys });
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "slot rgb2 timelines",
+                    });
                 }
                 5 => {
-                    let _beziers = reader.read_count("slot.alpha.beziers", MAX_KEYFRAMES)?;
-                    let keys = read_color_curve(reader, frame_count, 1, |r| {
-                        Ok(vec![r.read_u8("slot.alpha")? as f32 / 255.0])
-                    })?;
-                    out.push(SpineTimeline::SlotAlpha { slot, keys });
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "slot alpha timelines",
+                    });
                 }
                 other => {
                     return Err(SpineFormatError::InvalidDiscriminant {
@@ -126,18 +123,36 @@ fn read_bone_timelines(
         for _ in 0..t_count {
             let kind = reader.read_u8("anim.bone.timeline_type")?;
             let frame_count = reader.read_count("anim.bone.frames", MAX_KEYFRAMES)?;
-            if kind == 10 {
-                let mut keys = Vec::with_capacity(frame_count);
-                for _ in 0..frame_count {
-                    let time = reader.read_f32_be("bone.inherit.time")?;
-                    let mode = decode_inherit_mode(reader.read_u8("bone.inherit.mode")?)?;
-                    keys.push((time, mode));
+            match kind {
+                5 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "bone scalex timelines",
+                    });
                 }
-                out.push(SpineTimeline::BoneInherit { bone, keys });
-                continue;
+                6 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "bone scaley timelines",
+                    });
+                }
+                8 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "bone shearx timelines",
+                    });
+                }
+                9 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "bone sheary timelines",
+                    });
+                }
+                10 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "bone inherit timelines",
+                    });
+                }
+                _ => {}
             }
             let channels = match kind {
-                0 | 2 | 3 | 5 | 6 | 8 | 9 => 1,
+                0 | 2 | 3 => 1,
                 1 | 4 | 7 => 2,
                 other => {
                     return Err(SpineFormatError::InvalidDiscriminant {
@@ -154,11 +169,7 @@ fn read_bone_timelines(
                 2 => SpineTimeline::BoneTranslateX { bone, keys },
                 3 => SpineTimeline::BoneTranslateY { bone, keys },
                 4 => SpineTimeline::BoneScale { bone, keys },
-                5 => SpineTimeline::BoneScaleX { bone, keys },
-                6 => SpineTimeline::BoneScaleY { bone, keys },
-                7 => SpineTimeline::BoneShear { bone, keys },
-                8 => SpineTimeline::BoneShearX { bone, keys },
-                _ => SpineTimeline::BoneShearY { bone, keys },
+                _ => SpineTimeline::BoneShear { bone, keys },
             };
             out.push(tl);
         }
@@ -245,22 +256,106 @@ fn read_transform_timelines(
     Ok(())
 }
 
-fn read_path_timelines(reader: &mut BinaryReader<'_>) -> Result<(), SpineFormatError> {
-    let count = reader.read_count("anim.path", MAX_CLIP_TIMELINES_2D)?;
-    if count > 0 {
-        return Err(SpineFormatError::UnverifiedBinaryFeature {
-            feature: "path constraint timelines",
-        });
+fn read_path_timelines(
+    reader: &mut BinaryReader<'_>,
+    path_count: usize,
+    out: &mut Vec<SpineTimeline>,
+) -> Result<(), SpineFormatError> {
+    let count = reader.read_count("anim.path", path_count)?;
+    for _ in 0..count {
+        let constraint = reader.read_index("anim.path.constraint", path_count)?;
+        let t_count = reader.read_count("anim.path.timelines", MAX_CLIP_TIMELINES_2D)?;
+        for _ in 0..t_count {
+            let kind = reader.read_u8("anim.path.timeline_type")?;
+            let frame_count = reader.read_count("anim.path.frames", MAX_KEYFRAMES)?;
+            match kind {
+                0 => {
+                    let _beziers = reader.read_count("anim.path.beziers", MAX_KEYFRAMES)?;
+                    let keys = read_float_curve(reader, frame_count, 1)?;
+                    out.push(SpineTimeline::PathPosition { constraint, keys });
+                }
+                1 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "path spacing timelines",
+                    });
+                }
+                2 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "path mix timelines",
+                    });
+                }
+                other => {
+                    return Err(SpineFormatError::InvalidDiscriminant {
+                        kind: "PathTimelineType",
+                        value: u32::from(other),
+                    });
+                }
+            }
+        }
     }
     Ok(())
 }
 
-fn read_physics_timelines(reader: &mut BinaryReader<'_>) -> Result<(), SpineFormatError> {
-    let count = reader.read_count("anim.physics", MAX_CLIP_TIMELINES_2D)?;
-    if count > 0 {
-        return Err(SpineFormatError::UnverifiedBinaryFeature {
-            feature: "physics constraint timelines",
-        });
+fn read_physics_timelines(
+    reader: &mut BinaryReader<'_>,
+    phys_count: usize,
+    out: &mut Vec<SpineTimeline>,
+) -> Result<(), SpineFormatError> {
+    let count = reader.read_count("anim.physics", phys_count + 1)?;
+    for _ in 0..count {
+        let raw_idx = reader.read_index("anim.physics.constraint", phys_count + 1)?;
+        let constraint = if raw_idx == 0 { None } else { Some(raw_idx - 1) };
+        let t_count = reader.read_count("anim.physics.timelines", MAX_CLIP_TIMELINES_2D)?;
+        for _ in 0..t_count {
+            let kind = reader.read_u8("anim.physics.timeline_type")?;
+            let frame_count = reader.read_count("anim.physics.frames", MAX_KEYFRAMES)?;
+            match kind {
+                0 | 1 | 2 | 4 | 5 => {
+                    let channel = match kind {
+                        0 => PhysicsChannel2D::Inertia,
+                        1 => PhysicsChannel2D::Strength,
+                        2 => PhysicsChannel2D::Damping,
+                        4 => PhysicsChannel2D::Mass,
+                        _ => PhysicsChannel2D::Wind,
+                    };
+                    let _beziers = reader.read_count("anim.physics.beziers", MAX_KEYFRAMES)?;
+                    let keys = read_float_curve(reader, frame_count, 1)?;
+                    out.push(SpineTimeline::Physics {
+                        constraint,
+                        channel,
+                        keys,
+                    });
+                }
+                8 => {
+                    let mut times = Vec::with_capacity(frame_count);
+                    for _ in 0..frame_count {
+                        times.push(reader.read_f32_be("physics.reset.time")?);
+                    }
+                    out.push(SpineTimeline::PhysicsReset { constraint, times });
+                }
+                3 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "physics timeline kind 3",
+                    });
+                }
+                6 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "physics gravity timelines",
+                    });
+                }
+                7 => {
+                    return Err(SpineFormatError::UnverifiedBinaryFeature {
+                        feature: "physics mix timelines",
+                    });
+                }
+                other => {
+                    return Err(SpineFormatError::InvalidDiscriminant {
+                        kind: "PhysicsTimelineType",
+                        value: u32::from(other),
+                    });
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -318,8 +413,38 @@ fn read_attachment_timelines(
                         });
                     }
                     1 => {
-                        return Err(SpineFormatError::UnverifiedBinaryFeature {
-                            feature: "sequence timelines",
+                        let mut keys = Vec::with_capacity(frame_count);
+                        for _ in 0..frame_count {
+                            let time = reader.read_f32_be("sequence.time")?;
+                            let raw = reader.read_i32_be("sequence.mode_index")?;
+                            if raw < 0 {
+                                return Err(SpineFormatError::InvalidGeometry {
+                                    context: "sequence.index",
+                                    detail: "negative sequence frame index".to_owned(),
+                                });
+                            }
+                            let raw_u32 = raw as u32;
+                            let mode = decode_sequence_mode(raw_u32 & 0xF)?;
+                            let index = raw_u32 >> 4;
+                            let delay = reader.read_f32_be("sequence.delay")?;
+                            if delay < 0.0 {
+                                return Err(SpineFormatError::InvalidGeometry {
+                                    context: "sequence.delay",
+                                    detail: "sequence key delay must be >= 0".to_owned(),
+                                });
+                            }
+                            keys.push(SpineSequenceKey {
+                                time,
+                                mode,
+                                index,
+                                delay,
+                            });
+                        }
+                        out.push(SpineTimeline::Sequence {
+                            skin: skin_name.clone(),
+                            slot,
+                            attachment,
+                            keys,
                         });
                     }
                     other => {
@@ -333,6 +458,22 @@ fn read_attachment_timelines(
         }
     }
     Ok(())
+}
+
+fn decode_sequence_mode(raw: u32) -> Result<SequenceMode2D, SpineFormatError> {
+    match raw {
+        0 => Ok(SequenceMode2D::Hold),
+        1 => Ok(SequenceMode2D::Once),
+        2 => Ok(SequenceMode2D::Loop),
+        3 => Ok(SequenceMode2D::PingPong),
+        4 => Ok(SequenceMode2D::OnceReverse),
+        5 => Ok(SequenceMode2D::LoopReverse),
+        6 => Ok(SequenceMode2D::PingPongReverse),
+        other => Err(SpineFormatError::InvalidDiscriminant {
+            kind: "SequenceMode2D",
+            value: other,
+        }),
+    }
 }
 
 fn read_draw_order_timeline(

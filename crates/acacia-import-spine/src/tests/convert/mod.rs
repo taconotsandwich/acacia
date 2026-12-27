@@ -396,3 +396,100 @@ flame02
         Err(SpineConvertError::InconsistentSequenceRegions { .. })
     ));
 }
+
+#[test]
+fn clamps_small_negative_weight_rounding_overshoot_while_rejecting_large_negatives() {
+    let make_json = |w0: f32, w1: f32| {
+        format!(
+            r#"{{
+              "skeleton": {{ "spine": "4.2.22" }},
+              "bones": [{{ "name": "root" }}, {{ "name": "head", "parent": "root" }}],
+              "slots": [{{ "name": "s", "bone": "root", "attachment": "m" }}],
+              "skins": [{{
+                "name": "default",
+                "attachments": {{
+                  "s": {{
+                    "m": {{
+                      "type": "mesh",
+                      "uvs": [0, 0, 1, 0, 0, 1],
+                      "vertices": [
+                        2, 0, 1.0, 2.0, {w0}, 1, 3.0, 4.0, {w1},
+                        1, 0, 10.0, 0.0, 1.0,
+                        1, 0, 0.0, 10.0, 1.0
+                      ],
+                      "triangles": [0, 1, 2],
+                      "hull": 3
+                    }}
+                  }}
+                }}
+              }}],
+              "animations": {{
+                "flex": {{
+                  "attachments": {{
+                    "default": {{
+                      "s": {{
+                        "m": {{
+                          "deform": [{{ "time": 0.0, "offset": 2, "vertices": [0.5, -0.5] }}]
+                        }}
+                      }}
+                    }}
+                  }}
+                }}
+              }}
+            }}"#
+        )
+    };
+
+    let sprite = AssetId::new();
+    let clip_ids = BTreeMap::from([("flex".to_owned(), AssetId::new())]);
+    let empty_skins = BTreeMap::new();
+    let resolve = |_: &str| Some(sprite);
+    let ctx = SpineConvertContext {
+        skeleton_name: "head".to_owned(),
+        skeleton_id: AssetId::new(),
+        scale: 1.0,
+        skin_ids: &empty_skins,
+        clip_ids: &clip_ids,
+        resolve_sprite: &resolve,
+    };
+
+    let small_rounding = parse_spine_json(&make_json(1.00135, -0.00135)).unwrap();
+    let converted = convert_spine_data(&small_rounding, None, &ctx).expect("tiny negative rounding overshoot converts");
+    let Attachment2D::Mesh(mesh) = &converted.skeleton.default_skin.entries[0].attachment else {
+        panic!("expected Mesh attachment");
+    };
+    assert_eq!(mesh.vertices.bind_entry_count(), 4);
+
+    let large_negative = parse_spine_json(&make_json(1.25, -0.25)).unwrap();
+    assert!(matches!(
+        convert_spine_data(&large_negative, None, &ctx),
+        Err(SpineConvertError::SkinInfluence { .. })
+    ));
+
+    // Open Spine 4.2 path attachments export `knot_count` (`vertexCount / 3`) lengths
+    // including the reserved closing-segment slot; conversion trims open paths to `knot_count - 1`.
+    let open_path_json = r#"{
+      "skeleton": { "spine": "4.2.22" },
+      "bones": [{ "name": "root" }],
+      "slots": [{ "name": "p", "bone": "root", "attachment": "chain" }],
+      "skins": [{
+        "name": "default",
+        "attachments": {
+          "p": {
+            "chain": {
+              "type": "path", "closed": false, "constantSpeed": true,
+              "vertexCount": 9,
+              "vertices": [-5, 0, 0, 0, 5, 0, 15, 0, 20, 0, 25, 0, 35, 0, 40, 0, 45, 0],
+              "lengths": [20.0, 40.0, 80.0]
+            }
+          }
+        }
+      }]
+    }"#;
+    let open_path_data = parse_spine_json(open_path_json).unwrap();
+    let converted_path = convert_spine_data(&open_path_data, None, &ctx).expect("open Spine 4.2 path converts");
+    let Attachment2D::Path(path_att) = &converted_path.skeleton.default_skin.entries[0].attachment else {
+        panic!("expected Path attachment");
+    };
+    assert_eq!(path_att.lengths, vec![20.0, 40.0]);
+}
