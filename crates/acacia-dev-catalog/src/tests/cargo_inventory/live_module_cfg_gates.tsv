@@ -12,6 +12,7 @@ acacia-behavior-animation	integration	playback	+animation2d
 acacia-behavior-animation	integration	pose	+animation3d
 acacia-behavior-animation	integration	pose_scene	+animation3d
 acacia-behavior-animation	integration	rust_brain	+animation2d
+acacia-behavior-animation	integration	skeletal2d	+animation2d
 acacia-behavior-animation	integration	sprite	+animation2d
 acacia-behavior-animation	integration	sprite_clip	+animation2d
 acacia-behavior-animation	integration	sprite_scene	+animation2d
