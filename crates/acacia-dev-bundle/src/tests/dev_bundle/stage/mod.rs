@@ -392,7 +392,7 @@ fn the_engine_source_snapshot_is_stamped_with_the_captured_identity() {
         std::fs::read_to_string(engine.join("samples/sample-minimal/acacia.toml")).unwrap(),
         "sample\n"
     );
-    assert!(engine.join("vendor/acl/version.h").is_file());
+    assert!(!engine.join("vendor").exists());
 }
 
 #[test]
@@ -410,13 +410,15 @@ fn a_source_that_is_not_the_captured_identity_fails_staging() {
 }
 
 #[test]
-fn a_checkout_without_vendor_fails_staging() {
+fn a_checkout_without_vendor_stages_the_engine_source() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let identity = engine_checkout(root);
     std::fs::remove_dir_all(root.join("vendor")).unwrap();
-    let error = stage_cli(root, &identity).unwrap_err();
-    assert!(matches!(error, BundleError::EngineSnapshot(_)), "{error}");
+    let bundle_dir = stage_cli(root, &identity).unwrap();
+    let engine = Bundle::prefix(bundle_dir).engine_source_dir();
+    assert!(engine.join("Cargo.toml").is_file());
+    assert!(!engine.join("vendor").exists());
 }
 
 #[test]
@@ -458,7 +460,6 @@ fn the_engine_source_snapshot_resolves_with_cargo_metadata_locked() {
         .filter(|path| !path.is_empty())
         .map(|path| String::from_utf8(path.to_vec()).unwrap())
         .collect();
-    expected.push("vendor/acl/version.h".into());
     expected.push(ENGINE_IDENTITY_FILE.into());
     expected.sort();
     let staged: Vec<String> = acacia_project::native_plugins::engine_snapshot::inventory(&engine)

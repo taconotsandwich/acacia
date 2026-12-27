@@ -88,5 +88,5 @@ fn the_subcommand_aggregates_missing_tools_and_always_checks_rustc_and_just() {
         ["rustc", "just", "dotnet", "node"]
     );
     assert!(failures[2]["reason"].as_str().unwrap().contains("global.json"));
-    assert!(failures[2]["fix"].as_str().unwrap().contains("run `just vendor tools`"));
+    assert!(failures[2]["fix"].as_str().unwrap().contains("run `just vendor`"));
 }

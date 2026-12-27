@@ -479,7 +479,7 @@ fn check_only_names_the_missing_tool_and_creates_nothing() {
     assert_eq!(output.status.code(), Some(1));
     let stderr = message(&output);
     assert!(stderr.contains("dotnet 1.0.0: missing or stale in"), "{stderr}");
-    assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
+    assert!(stderr.contains("run `just vendor`"), "{stderr}");
     assert!(!fixture.path("local").exists());
 }
 

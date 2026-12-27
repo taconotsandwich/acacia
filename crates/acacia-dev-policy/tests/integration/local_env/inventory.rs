@@ -17,13 +17,7 @@ const CMAKE_NAMES: &[&str] = &[
     "ACACIA_LOCAL_KEEP_ARCHIVE",
     "ACACIA_LOCAL_MIRROR",
     "ACACIA_LOCAL_TOOLS",
-    "ACACIA_NATIVE_SOURCE_NAMES",
     "ACACIA_ROOT",
-    "ACACIA_VENDOR_CACHE_ROOT",
-    "ACACIA_VENDOR_CHECK_ONLY",
-    "ACACIA_VENDOR_OFFLINE",
-    "ACACIA_VENDOR_ROOT",
-    "ACACIA_VENDOR_SOURCES",
 ];
 // Docker build arguments and protocol output markers, never environment.
 const OTHER_NAMES: &[&str] = &[

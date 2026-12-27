@@ -22,7 +22,7 @@ fn write(root: &Path, relative: &str) {
 }
 
 /// A committed checkout: `tracked` are committed, `untracked` are not, and
-/// `vendor/acl/includes/acl/version.h` is the ignored `vendor/` of a worktree.
+/// `vendor/untracked/header.h` is an ignored `vendor/` directory in a worktree.
 pub(crate) fn checkout(root: &Path, tracked: &[&str], untracked: &[&str]) {
     git(root, &["init", "--ref-format=files"]);
     git(root, &["config", "user.name", "Engine snapshot test"]);
@@ -43,7 +43,7 @@ pub(crate) fn checkout(root: &Path, tracked: &[&str], untracked: &[&str]) {
     for relative in untracked {
         write(root, relative);
     }
-    write(root, "vendor/acl/includes/acl/version.h");
+    write(root, "vendor/untracked/header.h");
 }
 
 #[test]
@@ -83,23 +83,22 @@ fn untracked_files_and_build_outputs_are_not_retained() {
 }
 
 #[test]
-fn vendor_is_retained_without_download_caches() {
+fn untracked_vendor_is_not_retained() {
     let source = tempfile::tempdir().unwrap();
     checkout(source.path(), &["Cargo.toml"], &[]);
     for relative in [
-        "vendor/.repos/acl.git/objects/cache",
+        "vendor/.repos/fixture.git/objects/cache",
         "vendor/.staging/temporary",
-        "vendor/acl/.git/HEAD",
+        "vendor/untracked/.git/HEAD",
     ] {
         write(source.path(), relative);
     }
     let destination = tempfile::tempdir().unwrap();
     let engine = destination.path().join("engine");
-    retain(source.path(), &engine).unwrap();
-    assert!(engine.join("vendor/acl/includes/acl/version.h").is_file());
-    for relative in ["vendor/.repos", "vendor/.staging", "vendor/acl/.git"] {
-        assert!(!engine.join(relative).exists(), "retained cache {relative}");
-    }
+    let retained = retain(source.path(), &engine).unwrap();
+    assert!(!engine.join("vendor").exists());
+    assert!(!retained.files.keys().any(|path| path.starts_with(Path::new("vendor"))));
+    assert!(engine.join("Cargo.toml").is_file());
 }
 
 #[test]
@@ -126,14 +125,17 @@ fn a_deleted_tracked_file_fails_the_inventory() {
 }
 
 #[test]
-fn a_checkout_without_vendor_fails_the_inventory() {
+fn a_checkout_without_vendor_is_retained() {
     let source = tempfile::tempdir().unwrap();
     checkout(source.path(), &["Cargo.toml"], &[]);
     fs::remove_dir_all(source.path().join("vendor")).unwrap();
-    assert!(matches!(
-        inventory(source.path()),
-        Err(EngineSnapshotError::MissingVendor { .. })
-    ));
+    let files = inventory(source.path()).unwrap();
+    assert!(files.contains_key(Path::new("Cargo.toml")));
+    let destination = tempfile::tempdir().unwrap();
+    let engine = destination.path().join("engine");
+    retain(source.path(), &engine).unwrap();
+    assert!(engine.join("Cargo.toml").is_file());
+    assert!(!engine.join("vendor").exists());
 }
 
 #[test]

@@ -27,11 +27,11 @@ fn failed_environment_probes_use_the_toolchain_diagnostics() {
 }
 
 #[test]
-fn missing_non_rust_tools_point_at_vendor_tools() {
+fn missing_non_rust_tools_point_at_vendor() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let pins = ToolchainPins::load(&root).unwrap();
     for need in ["dotnet", "chrome-for-testing", "node"] {
-        assert!(fix(need, &pins).starts_with("run `just vendor tools`"), "{need}");
+        assert!(fix(need, &pins).starts_with("run `just vendor`"), "{need}");
     }
     assert!(fix("cargo-nextest", &pins).starts_with("cargo install"));
 }

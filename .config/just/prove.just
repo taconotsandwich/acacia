@@ -1,6 +1,6 @@
 # Run kani and miri as verifier steps; mutants accepts diff, package, render and sweep scopes; each runs at core unless a profile is named.
 [group("quality")]
-prove +args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
+prove +args: (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
     "libclang" "nasm")
     #!/bin/sh
     set -eu

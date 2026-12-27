@@ -9,10 +9,6 @@ use std::{
 use acacia_asset::hash_file;
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 
-/// The names under `vendor/` that hold download caches and repository
-/// metadata, not sources.
-const VENDOR_CACHE_NAMES: [&str; 5] = [".git", ".repos", ".staging", ".lock", ".cache"];
-
 #[derive(Debug, thiserror::Error)]
 pub enum EngineSnapshotError {
     #[error("{0}")]
@@ -31,8 +27,6 @@ pub enum EngineSnapshotError {
     GitLsFiles { status: ExitStatus, stderr: String },
     #[error("tracked engine source file is missing: {}", path.display())]
     MissingTrackedFile { path: PathBuf },
-    #[error("the engine source has no vendor/ directory: {}", path.display())]
-    MissingVendor { path: PathBuf },
     #[error("engine source symlink escapes the source root: {}", path.display())]
     SymlinkEscapes { path: PathBuf },
     #[error("engine source contains a symlink cycle")]
@@ -56,7 +50,7 @@ pub struct RetainedSource {
 }
 
 /// Copies the engine source at `root` into the new directory `destination`:
-/// every file Git tracks, with its working-tree content, and `vendor/`.
+/// every file Git tracks, with its working-tree content.
 /// Every copied file is checked against the digest taken before the copy, and
 /// the source and its identity must be unchanged afterwards. The stamp is the
 /// caller's to write.
@@ -85,9 +79,8 @@ pub fn retain(root: &Path, destination: &Path) -> Result<RetainedSource, EngineS
 }
 
 /// The digest of each file of the engine source at `root`. In a Git checkout
-/// that is every tracked file, which must all exist, and `vendor/`, which
-/// must exist; a tree without `.git`, such as a retained copy, is every file
-/// in it.
+/// that is every tracked file, which must all exist; a tree without `.git`,
+/// such as a retained copy, is every file in it.
 pub fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, EngineSnapshotError> {
     let root = root.canonicalize()?;
     let mut paths = BTreeSet::new();
@@ -96,16 +89,10 @@ pub fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, EngineSnapsho
             if !root.join(&relative).exists() {
                 return Err(EngineSnapshotError::MissingTrackedFile { path: relative });
             }
-            collect(&root, &relative, &mut paths, &mut BTreeSet::new(), false)?;
+            collect(&root, &relative, &mut paths, &mut BTreeSet::new())?;
         }
-        if !root.join("vendor").is_dir() {
-            return Err(EngineSnapshotError::MissingVendor {
-                path: root.join("vendor"),
-            });
-        }
-        collect(&root, Path::new("vendor"), &mut paths, &mut BTreeSet::new(), true)?;
     } else {
-        collect(&root, Path::new(""), &mut paths, &mut BTreeSet::new(), false)?;
+        collect(&root, Path::new(""), &mut paths, &mut BTreeSet::new())?;
     }
     paths
         .into_iter()
@@ -152,15 +139,7 @@ fn collect(
     relative: &Path,
     paths: &mut BTreeSet<PathBuf>,
     ancestors: &mut BTreeSet<PathBuf>,
-    skip_vendor_caches: bool,
 ) -> Result<(), EngineSnapshotError> {
-    if skip_vendor_caches
-        && relative
-            .components()
-            .any(|part| VENDOR_CACHE_NAMES.iter().any(|name| part.as_os_str() == *name))
-    {
-        return Ok(());
-    }
     let path = root.join(relative);
     let canonical = path.canonicalize()?;
     if !canonical.starts_with(root) {
@@ -176,13 +155,7 @@ fn collect(
         }
         for entry in fs::read_dir(path)? {
             let entry = entry?;
-            collect(
-                root,
-                &relative.join(entry.file_name()),
-                paths,
-                ancestors,
-                skip_vendor_caches,
-            )?;
+            collect(root, &relative.join(entry.file_name()), paths, ancestors)?;
         }
         ancestors.remove(&canonical);
     } else {

@@ -14,9 +14,9 @@ fn fixture(root: &Path) {
         ],
     );
     for relative in [
-        "vendor/.repos/acl.git/objects/cache",
+        "vendor/.repos/fixture.git/objects/cache",
         "vendor/.staging/temporary",
-        "vendor/acl/.git/HEAD",
+        "vendor/untracked/.git/HEAD",
     ] {
         let path = root.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -57,10 +57,7 @@ fn retained_host_remains_valid_after_the_original_source_is_removed() {
         fs::read_to_string(destination.path().join("engine/assets/engine.atl")).unwrap(),
         "assets/engine.atl"
     );
-    assert_eq!(
-        fs::read_to_string(destination.path().join("engine/vendor/acl/includes/acl/version.h")).unwrap(),
-        "vendor/acl/includes/acl/version.h"
-    );
+    assert!(!destination.path().join("engine/vendor").exists());
 }
 
 #[test]
@@ -89,9 +86,7 @@ fn retained_source_excludes_build_worktree_and_repository_caches() {
         "target",
         "worktree",
         "crates/x/caches",
-        "vendor/.repos",
-        "vendor/.staging",
-        "vendor/acl/.git",
+        "vendor",
         ".cache",
         ".codegraph",
     ] {

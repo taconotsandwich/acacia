@@ -35,10 +35,6 @@ host-tiers := "any host"
 cross-tiers := "web no-std"
 
 [private]
-vendor-ready:
-    @true
-
-[private]
 local-ready +tools:
     @true
 
