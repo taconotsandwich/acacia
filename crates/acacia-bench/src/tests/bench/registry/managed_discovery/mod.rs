@@ -72,6 +72,50 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
 }
 
 #[test]
+fn checkout_root_local_directory_is_ignored_but_nested_local_directories_are_not() {
+    let root = tempfile::tempdir().unwrap();
+    let registered_directory = root.path().join("dotnet/Registered");
+    fs::create_dir_all(&registered_directory).unwrap();
+    let registered_project = registered_directory.join("Registered.csproj");
+    fs::write(
+        &registered_project,
+        r#"<Project><PackageReference Include="BenchmarkDotNet" /></Project>"#,
+    )
+    .unwrap();
+    fs::write(
+        registered_directory.join("Registered.cs"),
+        benchmark_source("RegisteredBenchmarks", "core.registered"),
+    )
+    .unwrap();
+    let projects = BTreeSet::from([registered_project]);
+    let contracts = vec![contract("registered", "RegisteredBenchmarks", "core.registered")];
+
+    let root_local = root.path().join("local/tools/nested");
+    fs::create_dir_all(&root_local).unwrap();
+    fs::write(
+        root_local.join("Fetched.csproj"),
+        r#"<Project><PackageReference Include="BenchmarkDotNet" /></Project>"#,
+    )
+    .unwrap();
+    fs::write(
+        root_local.join("Fetched.cs"),
+        benchmark_source("FetchedBenchmarks", "core.fetched"),
+    )
+    .unwrap();
+    validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
+
+    let nested_local = registered_directory.join("local");
+    fs::create_dir_all(&nested_local).unwrap();
+    fs::write(
+        nested_local.join("LocalBench.cs"),
+        benchmark_source("LocalBenchmarks", "core.local"),
+    )
+    .unwrap();
+    let error = validate_managed_discovery(root.path(), &projects, &contracts).unwrap_err();
+    assert!(error.contains("LocalBenchmarks"), "{error}");
+}
+
+#[test]
 fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
