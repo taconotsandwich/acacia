@@ -54,9 +54,13 @@ Package: `acacia-animation2d`. Zone: tooling.
 1. `pick_2d` shares `acacia-animation2d`'s deformed attachment geometry,
    `SkeletonClipper2D` polygon clipping, and `separator_slots` painter sort
    key so viewport clicks match rendered pixels.
-2. Weight-brush and FFD drags preview in memory during `Drag`, discard on
-   `Cancel`, and emit one gesture on `Release`, recording one undo step per
-   stroke.
+2. Weight-brush, bone-setup, and FFD drags preview in memory during `Drag`,
+   discard on `Cancel`, and emit one gesture on `Release`, recording one undo
+   step per stroke with `OnImportFailure::RevertAndReimport`. Bone drags solve
+   in parent-bone-local setup space, weight dabs and added bind positions
+   preserve setup-pose positions across node and bone transforms, FFD writes
+   per-influence bone-local deltas sampled in ascending timestamp order, and
+   layout changes conflicting with existing `deform` timelines are refused.
 3. `MeshBakeWorker2D` runs `bake_sprite_mesh` on a bounded background worker,
    wakes callers outside locks, and commits results through
    `SessionHandle::command` so contour baking never blocks the session thread.

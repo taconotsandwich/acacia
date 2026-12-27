@@ -3,12 +3,13 @@
 
 use acacia_editor::package::ViewportGestureProvider;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use glam::Vec2;
+use glam::{Affine2, Vec2};
 use serde_json::Value as Json;
 
 use super::{
-    BoneSetupPatch2D, WeightStrokeDab2D, apply_ffd_vertex_stroke_to_clip_2d, paint_skin_2d_weight_stroke,
-    set_skeleton_2d_bone_setup,
+    BoneSetupPatch2D, WeightStrokeDab2D, apply_ffd_vertex_stroke_to_clip_2d_with_transform,
+    paint_skin_2d_weight_stroke_with_transform, set_skeleton_2d_bone_setup,
+    set_skeleton_2d_bone_setup_from_skeleton_space,
 };
 
 pub const PACKAGE: &str = "acacia-animation2d";
@@ -32,6 +33,29 @@ fn parse_vec2(payload: &Json, key: &str) -> Option<[f32; 2]> {
     (x.is_finite() && y.is_finite()).then_some([x, y])
 }
 
+fn parse_optional_affine2(payload: &Json, key: &str) -> Result<Affine2, &'static str> {
+    let Some(val) = payload.get(key) else {
+        return Ok(Affine2::IDENTITY);
+    };
+    let arr = val
+        .as_array()
+        .filter(|a| a.len() == 6)
+        .ok_or("node_affine must be a 6-element [m00, m01, m10, m11, tx, ty] array")?;
+    let mut cols = [0.0_f32; 6];
+    for (idx, item) in arr.iter().enumerate() {
+        let v = item.as_f64().ok_or("node_affine elements must be finite numbers")? as f32;
+        if !v.is_finite() {
+            return Err("node_affine elements must be finite numbers");
+        }
+        cols[idx] = v;
+    }
+    let aff = Affine2::from_cols_array(&cols);
+    if aff.matrix2.determinant().abs() <= 1e-8 {
+        return Err("node_affine 2D matrix is singular");
+    }
+    Ok(aff)
+}
+
 pub fn apply_viewport_gesture(session: &mut EditorSession, payload: &Json) -> EditorCommandResult {
     let Some(kind) = payload.get("gesture").and_then(Json::as_str) else {
         return rejected("The viewport sent a 2D skeletal gesture without a gesture kind.");
@@ -48,6 +72,14 @@ pub fn apply_viewport_gesture(session: &mut EditorSession, payload: &Json) -> Ed
             else {
                 return rejected("Invalid bone_index in bone gesture.");
             };
+            if let Some(skel_xy) = parse_vec2(payload, "skeleton_position") {
+                return set_skeleton_2d_bone_setup_from_skeleton_space(
+                    session,
+                    asset_id,
+                    bone_index,
+                    Vec2::from_array(skel_xy),
+                );
+            }
             let Some(position) = parse_vec2(payload, "position") else {
                 return rejected("Invalid finite position in bone gesture.");
             };
@@ -85,7 +117,19 @@ pub fn apply_viewport_gesture(session: &mut EditorSession, payload: &Json) -> Ed
                 Ok(d) => d,
                 Err(msg) => return rejected(msg),
             };
-            paint_skin_2d_weight_stroke(session, asset_id, slot, attachment, bone_index, &dabs)
+            let node_affine = match parse_optional_affine2(payload, "node_affine") {
+                Ok(a) => a,
+                Err(msg) => return rejected(msg),
+            };
+            paint_skin_2d_weight_stroke_with_transform(
+                session,
+                asset_id,
+                slot,
+                attachment,
+                bone_index,
+                &dabs,
+                node_affine,
+            )
         }
         "ffd_vertex_stroke" => {
             let Some(clip_asset_id) = payload.get("clip_asset_id").and_then(Json::as_str) else {
@@ -114,7 +158,11 @@ pub fn apply_viewport_gesture(session: &mut EditorSession, payload: &Json) -> Ed
             let Some([dx, dy]) = parse_vec2(payload, "delta") else {
                 return rejected("Invalid delta in FFD vertex gesture.");
             };
-            apply_ffd_vertex_stroke_to_clip_2d(
+            let node_affine = match parse_optional_affine2(payload, "node_affine") {
+                Ok(a) => a,
+                Err(msg) => return rejected(msg),
+            };
+            apply_ffd_vertex_stroke_to_clip_2d_with_transform(
                 session,
                 clip_asset_id,
                 slot,
@@ -122,6 +170,7 @@ pub fn apply_viewport_gesture(session: &mut EditorSession, payload: &Json) -> Ed
                 key_time,
                 vertex_index,
                 Vec2::new(dx, dy),
+                node_affine,
             )
         }
         other => rejected(format!("Unknown 2D skeletal viewport gesture '{other}'.")),

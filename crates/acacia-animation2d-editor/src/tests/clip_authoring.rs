@@ -6,7 +6,7 @@ use acacia_animation2d::skeleton::{
 };
 use acacia_animation2d::tracks::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, Curve2D, CurveSegment2D, DeformKey2D, DeformTimeline2D, Keyframe2D,
-    StoredAnimationClip2D, Timeline2D, evaluate_bezier_2d,
+    StoredAnimationClip2D, Timeline2D,
 };
 use acacia_core::{AssetId, Color, NodePose2D};
 use acacia_editor::project::create_unimported_project_asset;
@@ -29,6 +29,7 @@ fn open_test_session(root: &std::path::Path) -> EditorSession {
 #[test]
 fn bezier_2d_curve_domain_matches_runtime_sampling_and_clamps_handles() {
     use crate::curve_domain::{Bezier2DCurveDomain, Bezier2DSpanMode};
+    use acacia_animation2d::tracks::evaluate_bezier_2d;
     use acacia_editor_rs::{CurveDomain, CurvePoint};
 
     let domain = Bezier2DCurveDomain::new(2.0, [-10.0, 10.0], "deg");

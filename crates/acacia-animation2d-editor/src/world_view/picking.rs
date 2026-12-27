@@ -13,7 +13,7 @@ use acacia_editor_host::world_view::extensions::{
     WorldViewGizmoPhase, WorldViewGuidePainter, WorldViewPickOrder, WorldViewPointer, WorldViewPointerOutcome,
     WorldViewPointerPhase, WorldViewSurface,
 };
-use glam::{Vec2, Vec3};
+use glam::{Affine2, Vec2, Vec3};
 use serde_json::json;
 
 pub const PACKAGE: &str = "acacia-animation2d";
@@ -222,14 +222,14 @@ impl WorldViewExtension for SkeletonPicking2D {
                         bone_index,
                         ..
                     } => {
-                        let local_xy = node_world_to_local_2d(context, &node_id, world_xy);
+                        let skel_xy = node_world_to_local_2d(context, &node_id, world_xy);
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
                                 "gesture": "set_bone_setup_position",
                                 "skeleton_asset_id": skeleton_asset_id,
                                 "bone_index": bone_index,
-                                "position": [local_xy.x, local_xy.y],
+                                "skeleton_position": [skel_xy.x, skel_xy.y],
                             }),
                         })
                     }
@@ -243,6 +243,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                         ..
                     } => {
                         let delta = world_xy - base_world_pos;
+                        let node_aff = active_node_world_affine_2d(context, None);
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -253,6 +254,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 "key_time": key_time,
                                 "vertex_index": vertex_index,
                                 "delta": [delta.x, delta.y],
+                                "node_affine": node_aff.to_cols_array(),
                             }),
                         })
                     }
@@ -376,6 +378,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 })
                             })
                             .collect();
+                        let node_aff = active_node_world_affine_2d(context, None);
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -385,6 +388,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 "attachment": attachment,
                                 "bone_index": bone_index,
                                 "samples": encoded_samples,
+                                "node_affine": node_aff.to_cols_array(),
                             }),
                         })
                     }
@@ -399,8 +403,16 @@ impl WorldViewExtension for SkeletonPicking2D {
                         ..
                     } => {
                         let end_screen = Vec2::from_array(pointer.position);
-                        let dx = (end_screen.x - start_screen.x) / pixels_per_unit;
-                        let dy = -(end_screen.y - start_screen.y) / pixels_per_unit;
+                        let delta = if context.projection.rect_2d().is_some() {
+                            Self::screen_to_world_2d(context, pointer.position)
+                                - Self::screen_to_world_2d(context, start_screen.to_array())
+                        } else {
+                            Vec2::new(
+                                (end_screen.x - start_screen.x) / pixels_per_unit,
+                                -(end_screen.y - start_screen.y) / pixels_per_unit,
+                            )
+                        };
+                        let node_aff = active_node_world_affine_2d(context, None);
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -410,7 +422,8 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 "attachment": attachment,
                                 "key_time": key_time,
                                 "vertex_index": vertex_index,
-                                "delta": [dx, dy],
+                                "delta": [delta.x, delta.y],
+                                "node_affine": node_aff.to_cols_array(),
                             }),
                         })
                     }
@@ -491,18 +504,26 @@ impl WorldViewExtension for SkeletonPicking2D {
     }
 }
 
-fn node_world_to_local_2d(context: &WorldViewContext<'_>, node_id: &str, world_xy: Vec2) -> Vec2 {
-    for (&entity, mapped_id) in context.entity_to_node {
-        if mapped_id == node_id
-            && let Some(wt) = context.world.get_component::<WorldTransform2D>(entity)
-        {
-            let aff = wt.affine();
-            if aff.matrix2.determinant().abs() > 1e-8 {
-                return aff.inverse().transform_point2(world_xy);
+fn active_node_world_affine_2d(context: &WorldViewContext<'_>, explicit_node_id: Option<&str>) -> Affine2 {
+    let target = explicit_node_id.or_else(|| context.selection.first().map(String::as_str));
+    if let Some(target_id) = target {
+        for (&entity, mapped_id) in context.entity_to_node {
+            if mapped_id == target_id
+                && let Some(wt) = context.world.get_component::<WorldTransform2D>(entity)
+            {
+                let aff = wt.affine();
+                if aff.is_finite() && aff.matrix2.determinant().abs() > 1e-8 {
+                    return aff;
+                }
             }
         }
     }
-    world_xy
+    Affine2::IDENTITY
+}
+
+fn node_world_to_local_2d(context: &WorldViewContext<'_>, node_id: &str, world_xy: Vec2) -> Vec2 {
+    let aff = active_node_world_affine_2d(context, Some(node_id));
+    aff.inverse().transform_point2(world_xy)
 }
 
 fn rgba_u8(rgba: [f32; 4]) -> [u8; 4] {

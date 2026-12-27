@@ -5,6 +5,7 @@
 pub mod async_bake;
 pub mod clip_keys;
 pub mod gestures;
+pub(crate) mod imported;
 pub mod rig;
 pub mod skin_weights;
 
@@ -25,7 +26,9 @@ pub use rig::{
     set_skeleton_2d_bone_setup, upsert_skeleton_2d_constraint,
 };
 pub use skin_weights::{
-    WeightStrokeDab2D, apply_baked_mesh_to_skin_2d, apply_ffd_vertex_stroke_to_clip_2d, paint_skin_2d_weight_stroke,
+    WeightStrokeDab2D, apply_baked_mesh_to_skin_2d, apply_ffd_vertex_stroke_to_clip_2d,
+    apply_ffd_vertex_stroke_to_clip_2d_with_transform, paint_skin_2d_weight_stroke,
+    paint_skin_2d_weight_stroke_with_transform, set_skeleton_2d_bone_setup_from_skeleton_space,
 };
 
 pub(crate) const SKELETON_2D_TYPE: &str = "acacia.animation2d.skeleton2d";
@@ -53,15 +56,22 @@ pub(crate) fn rewrite_toml_asset_journaled(
     if !allowed_types.iter().any(|&allowed| allowed == header) {
         return Err(not_editable());
     }
-    document.rewrite(service, state, &label, "animation2d", OnImportFailure::Keep, |before| {
-        let text = std::str::from_utf8(before).map_err(|_| not_editable())?;
-        let mut parsed = text
-            .parse::<toml_edit::DocumentMut>()
-            .map_err(|err| invalid_edit(format!("existing {header} document is not valid TOML: {err}")))?;
-        mutate(&header, &mut parsed)?;
-        let after = parsed.to_string().into_bytes();
-        Ok((after != before).then_some(after))
-    })
+    document.rewrite(
+        service,
+        state,
+        &label,
+        "animation2d",
+        OnImportFailure::RevertAndReimport,
+        |before| {
+            let text = std::str::from_utf8(before).map_err(|_| not_editable())?;
+            let mut parsed = text
+                .parse::<toml_edit::DocumentMut>()
+                .map_err(|err| invalid_edit(format!("existing {header} document is not valid TOML: {err}")))?;
+            mutate(&header, &mut parsed)?;
+            let after = parsed.to_string().into_bytes();
+            Ok((after != before).then_some(after))
+        },
+    )
 }
 
 pub(crate) fn commit_authoring_operation(
@@ -90,6 +100,9 @@ pub(crate) fn commit_authoring_operation(
 #[cfg(test)]
 #[path = "../tests/clip_authoring.rs"]
 mod clip_authoring_tests;
+#[cfg(all(test, feature = "world-view"))]
+#[path = "../tests/space_and_revert.rs"]
+mod space_and_revert_tests;
 #[cfg(test)]
 #[path = "../tests/picking_and_authoring.rs"]
 mod tests;

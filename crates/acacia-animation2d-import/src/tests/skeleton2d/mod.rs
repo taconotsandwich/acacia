@@ -452,3 +452,27 @@ vertices = [
     assert_eq!(bind_positions[0], glam::Vec2::new(9.0, 8.0));
     assert_eq!(bind_positions[1], glam::Vec2::new(1.0, 2.0));
 }
+
+#[test]
+fn omitted_bone_setup_defaults_scale_to_one() {
+    let toml_text = r#"
+type = "acacia.animation2d.skeleton2d"
+schema = "acacia.skeleton_2d"
+name = "minimal"
+
+[[bones]]
+name = "root"
+length = 10.0
+
+[[bones]]
+name = "child"
+parent = 0
+length = 8.0
+"#;
+    let (result, _dir) = run_import(toml_text, &[]).unwrap();
+    let bytes = std::fs::read(&result.outputs[0].output_path).unwrap();
+    let decoded = decode_skeleton_2d(&bytes).unwrap();
+    for bone in acacia_animation2d::engine::skeleton_bones(&decoded) {
+        assert_eq!(bone.setup.trs.scale, glam::Vec2::ONE);
+    }
+}

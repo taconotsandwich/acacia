@@ -30,6 +30,17 @@ pub(crate) struct BonePoseDocument {
     pub shear: [f32; 2],
 }
 
+impl BonePoseDocument {
+    pub(crate) const fn identity() -> Self {
+        Self {
+            position: [0.0, 0.0],
+            rotation: 0.0,
+            scale: [1.0, 1.0],
+            shear: [0.0, 0.0],
+        }
+    }
+}
+
 fn default_scale_one() -> [f32; 2] {
     [1.0, 1.0]
 }

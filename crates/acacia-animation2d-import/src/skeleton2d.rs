@@ -101,7 +101,7 @@ struct BoneDocument {
     parent: Option<u16>,
     #[serde(default)]
     length: f32,
-    #[serde(default)]
+    #[serde(default = "BonePoseDocument::identity")]
     setup: BonePoseDocument,
     #[serde(default, deserialize_with = "bone_inherit_mode")]
     inherit: BoneInheritMode,

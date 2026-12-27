@@ -13,7 +13,7 @@ use acacia_animation2d_import::{BoneSegment2D, SpriteMeshBakeOptions};
 use acacia_app::{App, SortOrder};
 use acacia_core::{AssetId, Color, Entity, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D};
-use acacia_editor::project::create_unimported_project_asset;
+use acacia_editor::project::{EditorProjectError, create_unimported_project_asset, import_project_asset};
 use acacia_editor::session::EditorSession;
 use acacia_loader::Handle;
 use glam::{Affine2, Vec2, Vec3};
@@ -155,6 +155,14 @@ fn deformed_triangle_picking_respects_clipping_masks_triangle_gaps_and_sort_orde
     );
 }
 
+fn tiny_test_png() -> Vec<u8> {
+    let img = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 255, 255, 255]));
+    let mut out = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
 fn open_test_animation2d_session(root: &std::path::Path) -> EditorSession {
     std::fs::create_dir_all(root).unwrap();
     std::fs::write(
@@ -278,18 +286,38 @@ fn weight_brush_and_ffd_strokes_record_one_undo_step_per_stroke_and_zero_on_canc
     let root = temp.path().join("project");
     let mut session = open_test_animation2d_session(&root);
 
+    let skel_toml = "\
+type = \"acacia.animation2d.skeleton2d\"
+schema = \"acacia.skeleton_2d\"
+version = 0
+name = \"hero\"
+
+[[bones]]
+name = \"root\"
+length = 10.0
+
+[[bones]]
+name = \"spine\"
+parent = 0
+length = 10.0
+
+[[slots]]
+name = \"torso_slot\"
+bone = 0
+";
     let skin_toml = "\
 type = \"acacia.animation2d.skin2d\"
 schema = \"acacia.skin_2d\"
 version = 0
 name = \"armor\"
+skeleton = \"project://assets/rigs/hero.acaciadata\"
 
 [[entries]]
 slot = 0
 name = \"chest\"
 [entries.attachment]
 kind = \"mesh\"
-sprite = \"assets/chest.png\"
+sprite = \"project://assets/chest.png\"
 uvs = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
 indices = [0, 1, 2]
 hull_vertex_count = 3
@@ -302,13 +330,22 @@ type = \"acacia.animation2d.animationclip2d\"
 schema = \"acacia.animation_clip_2d\"
 version = 0
 name = \"bend\"
+skeleton = \"project://assets/rigs/hero.acaciadata\"
 duration = 1.0
 ";
+    let png = tiny_test_png();
     session
         .edit_context()
-        .project(|svc, state| {
+        .project::<(), EditorProjectError>(|svc, state| {
+            create_unimported_project_asset(svc, state, "assets/chest.png", &png)?;
+            create_unimported_project_asset(svc, state, "assets/rigs/hero.acaciadata", skel_toml.as_bytes())?;
             create_unimported_project_asset(svc, state, "assets/skins/armor.acaciadata", skin_toml.as_bytes())?;
-            create_unimported_project_asset(svc, state, "assets/clips/bend.acaciadata", clip_toml.as_bytes())
+            create_unimported_project_asset(svc, state, "assets/clips/bend.acaciadata", clip_toml.as_bytes())?;
+            import_project_asset(svc, state, "assets/chest.png", true)?;
+            import_project_asset(svc, state, "assets/rigs/hero.acaciadata", true)?;
+            import_project_asset(svc, state, "assets/skins/armor.acaciadata", true)?;
+            import_project_asset(svc, state, "assets/clips/bend.acaciadata", true)?;
+            Ok(())
         })
         .unwrap();
     let snapshot = session.snapshot();
@@ -428,7 +465,8 @@ duration = 1.0
         panic!("expected single coalesced weight gesture on pointer Release");
     };
     assert_eq!(weight_gesture.payload["samples"].as_array().unwrap().len(), 5);
-    assert!(gestures::apply_viewport_gesture(&mut session, &weight_gesture.payload).is_success());
+    let w_res = gestures::apply_viewport_gesture(&mut session, &weight_gesture.payload);
+    assert!(w_res.is_success(), "weight gesture failed: {w_res:?}");
 
     let painted_skin = std::fs::read_to_string(root.join("assets/skins/armor.acaciadata")).unwrap();
     assert!(painted_skin.contains("weighted"));
@@ -525,10 +563,15 @@ schema = \"acacia.skin_2d\"
 version = 0
 name = \"hero_skin\"
 ";
+    let png = tiny_test_png();
     session
         .edit_context()
-        .project(|svc, state| {
-            create_unimported_project_asset(svc, state, "assets/skins/hero_skin.acaciadata", skin_toml.as_bytes())
+        .project::<(), EditorProjectError>(|svc, state| {
+            create_unimported_project_asset(svc, state, "assets/torso.png", &png)?;
+            create_unimported_project_asset(svc, state, "assets/skins/hero_skin.acaciadata", skin_toml.as_bytes())?;
+            import_project_asset(svc, state, "assets/torso.png", true)?;
+            import_project_asset(svc, state, "assets/skins/hero_skin.acaciadata", true)?;
+            Ok(())
         })
         .unwrap();
     let skin_id = session
@@ -647,15 +690,20 @@ version = 0
 name = \"threaded_skin\"
 ";
     let mut session = open_test_animation2d_session(&root);
+    let png = tiny_test_png();
     session
         .edit_context()
-        .project(|svc, state| {
+        .project::<(), EditorProjectError>(|svc, state| {
+            create_unimported_project_asset(svc, state, "assets/quad.png", &png)?;
             create_unimported_project_asset(
                 svc,
                 state,
                 "assets/skins/threaded_skin.acaciadata",
                 skin_toml.as_bytes(),
-            )
+            )?;
+            import_project_asset(svc, state, "assets/quad.png", true)?;
+            import_project_asset(svc, state, "assets/skins/threaded_skin.acaciadata", true)?;
+            Ok(())
         })
         .unwrap();
     let skin_id = session
