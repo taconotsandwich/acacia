@@ -84,8 +84,7 @@ impl BackgroundWorkState {
     fn due(&self, now: Instant) -> Option<Instant> {
         let waiting = self.builds.has_work()
             || self.navigation.has_work()
-            || self.import_watcher.as_ref().is_some_and(ImportWatcher::has_work)
-            || self.project_windows.starting();
+            || self.import_watcher.as_ref().is_some_and(ImportWatcher::has_work);
         if waiting {
             return Some(now);
         }
@@ -506,6 +505,7 @@ impl BackgroundWorkCoordinator {
         };
         state.logs.set_waker(waker.clone());
         state.project_files.set_waker(waker.clone());
+        state.project_windows.set_waker(waker.clone());
         if let Some(watcher) = state.import_watcher.as_mut() {
             watcher.set_waker(waker);
         }
