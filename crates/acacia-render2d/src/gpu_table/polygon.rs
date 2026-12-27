@@ -11,10 +11,12 @@ use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize
 use crate::polygon_mesh::polygon_flip_transform;
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, sprite_size_world};
 use crate::renderer::{SpriteFilterMode, SpriteRenderer};
+use crate::sorting_group::{SORTING_GROUP_W1_TAG, sort_depth_bits};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_patches::effective_filter_mode;
 
-use super::{SORT_MODE_ISO, SORT_MODE_YSORT, SpriteCullParams};
+use super::groups::GroupedSlotAssignment;
+use super::{SORT_MODE_ISO, SORT_MODE_YSORT, SpriteCullParams, encode_slice_boundary_key};
 
 /// Persistent CPU record for one parallax copy of a polygon-mesh sprite.
 #[derive(Clone, Debug)]
@@ -36,6 +38,7 @@ pub(crate) struct PolygonSpriteRecord {
     pub sort_mode: u32,
     pub sort_pos: Vec2,
     pub translucent: bool,
+    pub sorting_group: Option<(u32, u32)>,
     pub visible: bool,
     pub atlas_ready: bool,
     pub bounds_affine: ([f32; 3], [f32; 3]),
@@ -48,7 +51,7 @@ pub(crate) struct PolygonSpriteRecord {
 /// sprite graphics pass and `world_sprite_motion`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PreparedPolygonDraw {
-    pub sort_key: u128,
+    pub boundary_key: [u32; 4],
     pub entity_tie: (u32, u32),
     pub copy_idx: u32,
     pub sprite_id: AssetId,
@@ -65,12 +68,14 @@ pub(crate) struct PreparedPolygonDraw {
 pub(crate) fn build_polygon_sprite_record(
     entity: Entity,
     copy_coord: [i32; 2],
+    copy_cursor: u32,
     sprite_handle: Handle<Sprite>,
     renderer: &SpriteRenderer,
     transform: &WorldTransform2D,
     parallax: Vec2,
     layer_mask: u32,
     sort_mode: u32,
+    group: Option<GroupedSlotAssignment>,
     sprite: &Sprite,
     atlas: &TextureAtlas,
     atlas_id: AssetId,
@@ -108,7 +113,27 @@ pub(crate) fn build_polygon_sprite_record(
         fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
     };
     let previous = previous.unwrap_or(instance);
-    let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+    let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, translucent, sorting_group) = match group {
+        Some(g) => (
+            g.root_group.sort_layer,
+            g.root_group.sort_order,
+            g.root_sort_mode,
+            g.root_sort_pos,
+            true,
+            Some((
+                g.group_rank,
+                g.base_intra_rank.saturating_add(copy_cursor).min(u32::MAX - 1),
+            )),
+        ),
+        None => (
+            renderer.sort_layer,
+            renderer.sort_order,
+            sort_mode,
+            transform.position(),
+            renderer.color.a < 1.0 - f32::EPSILON,
+            None,
+        ),
+    };
 
     #[cfg(not(feature = "lighting-2d"))]
     let _ = normal_index;
@@ -125,11 +150,12 @@ pub(crate) fn build_polygon_sprite_record(
         filter_override: renderer.filter_mode(),
         effective_filter: effective_filter_mode(renderer, atlas),
         layer_mask,
-        sort_layer: renderer.sort_layer,
-        sort_order: renderer.sort_order,
-        sort_mode,
-        sort_pos: transform.position(),
+        sort_layer: eff_layer,
+        sort_order: eff_order,
+        sort_mode: eff_sort_mode,
+        sort_pos: eff_sort_pos,
         translucent,
+        sorting_group,
         visible: renderer.is_visible(),
         atlas_ready,
         bounds_affine: (r0, r1),
@@ -166,16 +192,29 @@ pub(crate) fn cull_and_sort_polygon_records<'a>(
                 SORT_MODE_ISO => -(rec.sort_pos.x * params.iso_axis_x + rec.sort_pos.y * params.iso_axis_y),
                 _ => 0.0,
             };
-            let sort_key = acacia_render::sort_key::encode(
-                rec.sort_layer,
-                rec.translucent,
-                rec.sort_order,
-                depth,
-                rec.atlas_index,
-                0,
-            );
+            let boundary_key = match rec.sorting_group {
+                Some((group_rank, intra_rank)) => {
+                    let depth_bits = sort_depth_bits(depth);
+                    let w0 = (u32::from(rec.sort_layer.index()) << 24)
+                        | (u32::from(acacia_render::sort_key::bias_order(rec.sort_order)) << 8)
+                        | (depth_bits >> 24);
+                    let w1 = ((depth_bits & 0x00FF_FFFF) << 8) | SORTING_GROUP_W1_TAG;
+                    [w0, w1, group_rank, intra_rank]
+                }
+                None => {
+                    let sort_key = acacia_render::sort_key::encode(
+                        rec.sort_layer,
+                        rec.translucent,
+                        rec.sort_order,
+                        depth,
+                        rec.atlas_index,
+                        0,
+                    );
+                    encode_slice_boundary_key(sort_key)
+                }
+            };
             out.push(PreparedPolygonDraw {
-                sort_key,
+                boundary_key,
                 entity_tie: (rec.entity.generation().min(0x7FFF), rec.entity.index()),
                 copy_idx: copy_idx as u32,
                 sprite_id: rec.sprite_id,
@@ -189,6 +228,6 @@ pub(crate) fn cull_and_sort_polygon_records<'a>(
             });
         }
     }
-    out.sort_unstable_by_key(|d| (d.sort_key, d.entity_tie, d.copy_idx));
+    out.sort_unstable_by_key(|d| (d.boundary_key, d.entity_tie, d.copy_idx));
     out
 }

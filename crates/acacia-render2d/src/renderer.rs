@@ -13,6 +13,7 @@ use acacia_loader::Handle;
 use glam::Vec2;
 
 use crate::sprite_asset::Sprite;
+use crate::sprite_mask::SpriteMaskInteraction;
 
 /// Bit constants for [`SpriteRendererFlags`].
 pub const FLAG_VISIBLE: u8 = 0b0000_0001;
@@ -186,12 +187,14 @@ pub struct SpriteRenderer {
     /// [`SpriteDrawMode::Tiled`]. Stored and round-tripped in `Simple` mode.
     pub(crate) size: Vec2,
     pub(crate) filter_mode: SpriteFilterMode,
+    pub(crate) mask_interaction: SpriteMaskInteraction,
 }
 
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
     /// no fill, asset-baked pivot, sort layer 0 / sort order 0, `Simple` draw
-    /// mode, unit target size `(1, 1)`, and `Atlas` filter mode.
+    /// mode, unit target size `(1, 1)`, `Atlas` filter mode, and `None` mask
+    /// interaction.
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
@@ -204,6 +207,7 @@ impl SpriteRenderer {
             draw_mode: SpriteDrawMode::Simple,
             size: Vec2::ONE,
             filter_mode: SpriteFilterMode::Atlas,
+            mask_interaction: SpriteMaskInteraction::None,
         }
     }
 
@@ -372,6 +376,21 @@ impl SpriteRenderer {
 
     pub fn with_filter_mode(mut self, mode: SpriteFilterMode) -> Self {
         self.set_filter_mode(mode);
+        self
+    }
+
+    #[inline]
+    pub const fn mask_interaction(&self) -> SpriteMaskInteraction {
+        self.mask_interaction
+    }
+
+    pub fn set_mask_interaction(&mut self, interaction: SpriteMaskInteraction) {
+        crate::engine::apply_set_mask_interaction(self, interaction);
+    }
+
+    #[inline]
+    pub const fn with_mask_interaction(mut self, interaction: SpriteMaskInteraction) -> Self {
+        self.mask_interaction = interaction;
         self
     }
 }

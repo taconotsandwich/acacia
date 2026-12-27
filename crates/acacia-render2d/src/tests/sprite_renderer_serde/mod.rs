@@ -20,7 +20,8 @@ fn descriptor_round_trips() {
         .with_draw_mode(SpriteDrawMode::Tiled)
         .with_size(Vec2::new(3.5, 2.25))
         .expect("valid size")
-        .with_filter_mode(SpriteFilterMode::Linear);
+        .with_filter_mode(SpriteFilterMode::Linear)
+        .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask);
     world.add_component(e, r);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -42,6 +43,7 @@ fn descriptor_round_trips() {
     assert_eq!(r2.draw_mode(), SpriteDrawMode::Tiled);
     assert_eq!(r2.size(), Vec2::new(3.5, 2.25));
     assert_eq!(r2.filter_mode(), SpriteFilterMode::Linear);
+    assert_eq!(r2.mask_interaction(), SpriteMaskInteraction::VisibleInsideMask);
 }
 
 #[test]
@@ -60,6 +62,7 @@ fn missing_new_keys_default_and_invalid_values_error() {
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
     assert_eq!(r.size(), Vec2::ONE);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+    assert_eq!(r.mask_interaction(), SpriteMaskInteraction::None);
     drop(r);
 
     // Invalid DrawMode string.
@@ -76,6 +79,17 @@ fn missing_new_keys_default_and_invalid_values_error() {
     bad_filter.insert("FilterMode".into(), acacia_binary::Value::String("Trilinear".into()));
     assert!(matches!(
         (d.deserialize_fn)(&mut world, e_bad, &acacia_binary::Value::Table(bad_filter)),
+        Err(NodeError::ComponentDeserialize { .. })
+    ));
+
+    // Invalid MaskInteraction string.
+    let mut bad_mask = acacia_binary::Table::new();
+    bad_mask.insert(
+        "MaskInteraction".into(),
+        acacia_binary::Value::String("HalfMasked".into()),
+    );
+    assert!(matches!(
+        (d.deserialize_fn)(&mut world, e_bad, &acacia_binary::Value::Table(bad_mask)),
         Err(NodeError::ComponentDeserialize { .. })
     ));
 
@@ -104,6 +118,7 @@ fn missing_new_keys_default_and_invalid_values_error() {
     assert_eq!(table.get("SizeX").and_then(|v| v.as_float()), Some(1.0));
     assert_eq!(table.get("SizeY").and_then(|v| v.as_float()), Some(1.0));
     assert_eq!(table.get("FilterMode").and_then(|v| v.as_str()), Some("Atlas"));
+    assert_eq!(table.get("MaskInteraction").and_then(|v| v.as_str()), Some("None"));
 }
 
 /// The editor's reference picker clears the sprite to the empty string, which

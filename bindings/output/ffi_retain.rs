@@ -3374,6 +3374,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_skinned_mesh_renderer_set_skin_influences();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_skinned_mesh_renderer_set_skin_matrices();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sorting_group_get_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sorting_group_get_sort_order();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sorting_group_set_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sorting_group_set_sort_order();
         fn acacia_spline2d_closest_point();
         #[cfg(feature = "dimension-2d")]
         fn acacia_spline2d_get();
@@ -3429,6 +3437,36 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_atlas_id();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_alpha_cutoff();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_back_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_back_sort_order();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_front_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_front_sort_order();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_is_custom_range_active();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_get_sprite();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_last_error();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_alpha_cutoff();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_back_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_back_sort_order();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_front_sort_layer();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_front_sort_order();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_is_custom_range_active();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_mask_set_sprite();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_pixels_per_unit();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_add();
@@ -3444,6 +3482,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sprite_renderer_get_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_flip_y();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_get_mask_interaction();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_size();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3470,6 +3510,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sprite_renderer_set_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_flip_y();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_set_mask_interaction();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_size();
         #[cfg(feature = "acacia-rendering2d")]
@@ -7801,6 +7843,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skinned_mesh_renderer_set_skin_influences as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_matrices as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sorting_group_get_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sorting_group_get_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sorting_group_set_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sorting_group_set_sort_order as *const () as usize);
     black_box(acacia_spline2d_closest_point as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_spline2d_get as *const () as usize);
@@ -7856,6 +7906,36 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_atlas_id as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_alpha_cutoff as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_back_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_back_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_front_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_front_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_is_custom_range_active as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_get_sprite as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_alpha_cutoff as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_back_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_back_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_front_sort_layer as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_front_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_is_custom_range_active as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_mask_set_sprite as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_pixels_per_unit as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_add as *const () as usize);
@@ -7871,6 +7951,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sprite_renderer_get_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_get_mask_interaction as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_size as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -7897,6 +7979,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sprite_renderer_set_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_set_mask_interaction as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_size as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

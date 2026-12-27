@@ -7217,6 +7217,8 @@ acacia-render2d	Acacia.Engine	enum	PixelSnapMode			script
 acacia-render2d	Acacia.Engine	enum	PixelUpscaleFilter			script
 acacia-render2d	Acacia.Engine	enum	SpriteDrawMode			script
 acacia-render2d	Acacia.Engine	enum	SpriteFilterMode			script
+acacia-render2d	Acacia.Engine	enum	SpriteMaskError			script
+acacia-render2d	Acacia.Engine	enum	SpriteMaskInteraction			script
 acacia-render2d	Acacia.Engine	enum	SpriteRendererError			script
 acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	clear_mode	self	script
@@ -7276,6 +7278,13 @@ acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_autoscroll	self|fallible
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_clock	self|fallible	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_repeat_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	ParallaxLayer	with_scroll_factor	self|fallible	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	new	assoc	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	set_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	set_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	with_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SortingGroup	with_sort_order	self	script
 acacia-render2d	Acacia.Engine	method	Sprite	atlas	self	script
 acacia-render2d	Acacia.Engine	method	Sprite	border	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Sprite	filter	self	script
@@ -7291,6 +7300,30 @@ acacia-render2d	Acacia.Engine	method	SpriteDrawMode	as_str	self	script
 acacia-render2d	Acacia.Engine	method	SpriteDrawMode	from_name	assoc|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteFilterMode	as_str	self	script
 acacia-render2d	Acacia.Engine	method	SpriteFilterMode	from_name	assoc|fallible	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	alpha_cutoff	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	back_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	back_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	front_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	front_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	is_custom_range_active	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	new	assoc	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_alpha_cutoff	self|fallible	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_back_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_back_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_front_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_front_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_is_custom_range_active	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	set_sprite	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	sprite	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_alpha_cutoff	self|fallible	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_back_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_back_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_front_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_front_sort_order	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_is_custom_range_active	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMask	with_sprite	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMaskInteraction	as_str	self	script
+acacia-render2d	Acacia.Engine	method	SpriteMaskInteraction	from_name	assoc|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	color	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	draw_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	fill	self	script
@@ -7298,6 +7331,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_y	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	is_visible	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	mask_interaction	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	new	assoc	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot_mode	self	script
@@ -7307,6 +7341,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_y	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_mask_interaction	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sort_layer	self	script
@@ -7322,6 +7357,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_draw_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_flip	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_mask_interaction	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_sort_layer	self	script
@@ -7334,7 +7370,9 @@ acacia-render2d	Acacia.Engine	method	TextureAtlas	width	self	script
 acacia-render2d	Acacia.Engine	struct	Camera2D			script
 acacia-render2d	Acacia.Engine	struct	ParallaxLayer			script
 acacia-render2d	Acacia.Engine	struct	PixelsPerUnit			script
+acacia-render2d	Acacia.Engine	struct	SortingGroup			script
 acacia-render2d	Acacia.Engine	struct	Sprite			script
+acacia-render2d	Acacia.Engine	struct	SpriteMask			script
 acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
 acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
 acacia-render2d	Acacia.Engine	variant	ParallaxLayerError	AutoscrollOutOfRange	unit	script
@@ -7362,6 +7400,10 @@ acacia-render2d	Acacia.Engine	variant	SpriteDrawMode	Tiled	unit	script
 acacia-render2d	Acacia.Engine	variant	SpriteFilterMode	Atlas	unit	script
 acacia-render2d	Acacia.Engine	variant	SpriteFilterMode	Linear	unit	script
 acacia-render2d	Acacia.Engine	variant	SpriteFilterMode	Nearest	unit	script
+acacia-render2d	Acacia.Engine	variant	SpriteMaskError	AlphaCutoffOutOfRange	unit	script
+acacia-render2d	Acacia.Engine	variant	SpriteMaskInteraction	None	unit	script
+acacia-render2d	Acacia.Engine	variant	SpriteMaskInteraction	VisibleInsideMask	unit	script
+acacia-render2d	Acacia.Engine	variant	SpriteMaskInteraction	VisibleOutsideMask	unit	script
 acacia-render2d	Acacia.Engine	variant	SpriteRendererError	InvalidSize	unit	script
 acacia-render3d	Acacia.Engine	const		ALBEDO_TEXTURE	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
 acacia-render3d	Acacia.Engine	const		ALPHA_CUTOFF	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script

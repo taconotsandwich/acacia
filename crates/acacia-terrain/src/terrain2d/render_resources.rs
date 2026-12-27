@@ -9,7 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
-use acacia_render2d::RenderPassTarget2D;
+use acacia_render2d::{RenderPassTarget2D, SpriteMaskInteraction};
 use acacia_rhi::{
     AddressMode, BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, SamplerDescriptor, TextureDimension,
     TextureFormat, TextureUsages,
@@ -18,7 +18,7 @@ use acacia_shader::{ShaderLibrary, TargetPipelines};
 
 use super::render_pipeline;
 
-type Target = (TextureFormat, u32, bool);
+type Target = (TextureFormat, u32, bool, Option<TextureFormat>, SpriteMaskInteraction);
 
 pub(super) struct ShapeRenderResources {
     pub view_layout: BindGroupLayout,
@@ -106,7 +106,13 @@ impl ShapeRenderResources {
     ) -> Option<RenderPipeline> {
         let mut pipelines = self.pipelines.lock().unwrap_or_else(|error| error.into_inner());
         pipelines.get_or_build(
-            (target.color_format, target.sample_count, target.lit),
+            (
+                target.color_format,
+                target.sample_count,
+                target.lit,
+                target.stencil_format,
+                target.mask_interaction,
+            ),
             || {
                 render_pipeline::pipeline(
                     gpu,

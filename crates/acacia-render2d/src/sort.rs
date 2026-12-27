@@ -274,6 +274,9 @@ pub fn sprite_sort_key(
     atlas: &TextureAtlas,
     atlas_index: u32,
 ) -> u128 {
+    if let Some(grouped) = crate::sorting_group::grouped_sprite_sort_key_u128(world, entity, renderer, position) {
+        return grouped;
+    }
     let translucent = matches!(
         atlas.alpha_mode,
         SpriteAlphaEncoding::Premultiplied | SpriteAlphaEncoding::Straight

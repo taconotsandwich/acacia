@@ -990,3 +990,5 @@ fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
 
 mod filter_mode;
 mod pixel_perfect;
+mod sorting_group;
+mod sprite_mask;

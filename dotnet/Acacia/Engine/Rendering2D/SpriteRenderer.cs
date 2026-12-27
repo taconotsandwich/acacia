@@ -184,6 +184,24 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
+    /// <summary>How this sprite interacts with active <see cref="SpriteMask"/> stencil regions.</summary>
+    public unsafe SpriteMaskInteraction MaskInteraction
+    {
+        get
+        {
+            byte raw;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_mask_interaction(Entity, (nint)(&raw)));
+            var interaction = (SpriteMaskInteraction)raw;
+            EnumGuards.ThrowIfUndefined(interaction, nameof(MaskInteraction));
+            return interaction;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_mask_interaction(Entity, (byte)value));
+        }
+    }
+
     /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>
     /// <remarks>
     /// Setting this writes through to the underlying ECS component via FFI.

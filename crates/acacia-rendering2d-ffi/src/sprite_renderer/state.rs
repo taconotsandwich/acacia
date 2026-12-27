@@ -85,6 +85,9 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
         if let Some(filter_mode) = pending.filter_mode {
             engine::apply_set_filter_mode(&mut renderer, filter_mode);
         }
+        if let Some(mask_interaction) = pending.mask_interaction {
+            renderer.set_mask_interaction(mask_interaction);
+        }
     }
     Ok(renderer)
 }

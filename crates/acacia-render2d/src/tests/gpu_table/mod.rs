@@ -124,8 +124,13 @@ fn encode_slice_boundary_key_unpacks_exact_u128_fields() {
     let b = encode_slice_boundary_key(key);
     assert_eq!(b[0], ((key >> 64) & 0xFFFF_FFFF) as u32);
     assert_eq!(b[1], ((key >> 32) & 0xFFFF_FFFF) as u32);
-    assert_eq!(b[2], ((key >> 15) & 0x1_FFFF) as u32);
-    assert_eq!(b[3], 0x7FFF);
+    assert_eq!(b[2], ((((key >> 15) & 0x1_FFFF) as u32) << 15) | 0x7FFF);
+    assert_eq!(b[3], u32::MAX);
+
+    let untagged = acacia_render::sort_key::encode(SortLayer::new(5), false, SortOrder::new(-12), -42.5, 0x12_3456, 0);
+    let b0 = encode_slice_boundary_key(untagged);
+    assert_eq!(b0[2], (((untagged >> 15) & 0x1_FFFF) as u32) << 15);
+    assert_eq!(b0[3], 0);
 }
 
 #[test]

@@ -2,6 +2,7 @@ use super::super::sprite_batch::{cull_and_sort_table_records, fallback_entry_mat
 use super::*;
 use crate::gpu_cull::build_slice_schedule;
 use crate::gpu_table::SpriteCullParams;
+use crate::render_feature::cull_pass::build_cull_params;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::FilterMode;
 use glam::Vec2;
@@ -265,11 +266,11 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
 
     let sorted = cull_and_sort_table_records(&records, &params);
     assert_eq!(sorted.len(), 4);
-    assert_eq!(sorted[0].entity_tie, (0, 4));
-    assert_eq!(sorted[1].entity_tie, (0, 5));
+    assert_eq!((sorted[0].sort_words[2] & 0x7FFF, sorted[0].sort_words[3]), (0, 4));
+    assert_eq!((sorted[1].sort_words[2] & 0x7FFF, sorted[1].sort_words[3]), (0, 5));
     // Both clamped to gen 0x7FFF, broken by entity_index 6 < 9.
-    assert_eq!(sorted[2].entity_tie, (0x7FFF, 6));
-    assert_eq!(sorted[3].entity_tie, (0x7FFF, 9));
+    assert_eq!((sorted[2].sort_words[2] & 0x7FFF, sorted[2].sort_words[3]), (0x7FFF, 6));
+    assert_eq!((sorted[3].sort_words[2] & 0x7FFF, sorted[3].sort_words[3]), (0x7FFF, 9));
     assert_eq!(sorted[0].previous.affine2_row0[2], -1.0);
 
     // Batch matching ignores normal_index when unlit and enforces it when lit,
@@ -390,6 +391,6 @@ fn cull_and_sort_table_records_iso_projects_y_by_axis() {
 
     let sorted = cull_and_sort_table_records(&records, &params);
     assert_eq!(sorted.len(), 2);
-    assert_eq!(sorted[0].entity_tie, (0, 1));
-    assert_eq!(sorted[1].entity_tie, (0, 2));
+    assert_eq!((sorted[0].sort_words[2] & 0x7FFF, sorted[0].sort_words[3]), (0, 1));
+    assert_eq!((sorted[1].sort_words[2] & 0x7FFF, sorted[1].sort_words[3]), (0, 2));
 }

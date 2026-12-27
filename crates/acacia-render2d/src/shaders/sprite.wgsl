@@ -113,6 +113,20 @@ fn fs_clear() -> @location(0) vec4<f32> {
     return vec4<f32>(1.0);
 }
 
+@fragment
+fn fs_mask(in: VertexOutput) -> @location(0) vec4<f32> {
+#ifdef BINDLESS
+    let sampled = sprite_texel_at(in.atlas_index, in.filter_linear, in.uv, in.region_min, in.region_max);
+#else
+    let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
+#endif
+    let cutoff = in.tint.r + in.tint.g / 255.0;
+    if (sampled.a <= 0.0 || sampled.a < cutoff) {
+        discard;
+    }
+    return vec4<f32>(0.0);
+}
+
 @vertex
 fn vs_main(in: VertexInput, @builtin(instance_index) instance_index: u32) -> VertexOutput {
     return sprite_vertex(in, instance_index);

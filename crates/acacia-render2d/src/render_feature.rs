@@ -36,7 +36,10 @@ use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
 use crate::renderer::{SpriteDrawMode, SpriteRenderer};
-use crate::sort::sprite_sort_key;
+use crate::sort::{IsometricProjection, sprite_sort_key};
+use crate::sorting_group::{
+    IntraLevelKey, SortingGroupIndex, active_sorting_group_chain, intra_group_key, world_has_sorting_groups,
+};
 use crate::sprite_asset::{Sprite, TextureAtlas};
 use crate::sprite_patches::{
     SpritePatch, build_sprite_patches, compose_patch_affine, effective_filter_mode, effective_sprite_size_world,
@@ -288,8 +291,30 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
     }
 
-    let mut sprites_with_entity: Vec<(Entity, usize, usize, CollectedSprite)> =
-        Vec::with_capacity(visible_copies.len());
+    let has_groups = world_has_sorting_groups(world);
+    let group_index = if has_groups {
+        Some(SortingGroupIndex::build(world, any_previous, alpha))
+    } else {
+        None
+    };
+    let iso_axis = if has_groups {
+        world
+            .get_resource::<IsometricProjection>()
+            .map(|proj| proj.axis)
+            .unwrap_or(Vec2::ONE)
+    } else {
+        Vec2::ONE
+    };
+
+    struct CollectedSpriteEntry {
+        outer_words: [u32; 4],
+        intra_levels: Vec<IntraLevelKey>,
+        entity: Entity,
+        copy_idx: usize,
+        patch_idx: usize,
+        sprite: CollectedSprite,
+    }
+    let mut sprites_with_entity: Vec<CollectedSpriteEntry> = Vec::with_capacity(visible_copies.len());
     let mut patches = Vec::new();
     for (entity, copy_idx, copy_offset, effective_sprite) in visible_copies {
         let Some(row) = world.query_one::<(&SpriteRenderer, &WorldTransform2D), Active, ()>(entity) else {
@@ -309,7 +334,34 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         };
         let effective_position = visual.position() + copy_offset;
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
-        let sort_key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
+        let (outer_words, intra_levels, sort_key) = if let Some(ref index) = group_index
+            && !index.is_empty()
+            && let chain = active_sorting_group_chain(world, entity)
+            && let Some(&(root_entity, _)) = chain.first()
+            && let Some(root) = index.get_root(root_entity)
+        {
+            let words = root.boundary_words(iso_axis, 0);
+            let levels = intra_group_key(
+                world,
+                &chain,
+                entity,
+                renderer,
+                visual.position(),
+                iso_axis,
+                any_previous.then_some(alpha),
+            );
+            let key = (u128::from(words[0]) << 64) | (u128::from(words[1]) << 32) | u128::from(root.group_rank);
+            (words, levels, key)
+        } else {
+            let key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
+            let words = [
+                ((key >> 64) & 0xFFFF_FFFF) as u32,
+                ((key >> 32) & 0xFFFF_FFFF) as u32,
+                ((((key >> 15) & 0x1_FFFF) as u32) << 15) | entity.generation().min(0x7FFF),
+                entity.index(),
+            ];
+            (words, Vec::new(), key)
+        };
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(sprite.atlas.id())));
@@ -325,11 +377,13 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 &atlas,
                 atlas_index,
             );
-            sprites_with_entity.push((
+            sprites_with_entity.push(CollectedSpriteEntry {
+                outer_words,
+                intra_levels,
                 entity,
                 copy_idx,
-                0,
-                CollectedSprite {
+                patch_idx: 0,
+                sprite: CollectedSprite {
                     entity,
                     sort_key,
                     instance,
@@ -340,7 +394,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                     normal_map: sprite.normal_map.clone(),
                     normal_texture: None,
                 },
-            ));
+            });
         } else {
             build_sprite_patches(
                 &sprite,
@@ -367,11 +421,13 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 {
                     continue;
                 }
-                sprites_with_entity.push((
+                sprites_with_entity.push(CollectedSpriteEntry {
+                    outer_words,
+                    intra_levels: intra_levels.clone(),
                     entity,
                     copy_idx,
                     patch_idx,
-                    CollectedSprite {
+                    sprite: CollectedSprite {
                         entity,
                         sort_key,
                         instance,
@@ -382,15 +438,22 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                         normal_map: sprite.normal_map.clone(),
                         normal_texture: None,
                     },
-                ));
+                });
             }
         }
     }
 
-    sprites_with_entity.sort_unstable_by_key(|(e, copy_idx, patch_idx, s)| (s.sort_key, *e, *copy_idx, *patch_idx));
+    sprites_with_entity.sort_unstable_by(|a, b| {
+        a.outer_words
+            .cmp(&b.outer_words)
+            .then_with(|| a.intra_levels.cmp(&b.intra_levels))
+            .then_with(|| a.entity.cmp(&b.entity))
+            .then_with(|| a.copy_idx.cmp(&b.copy_idx))
+            .then_with(|| a.patch_idx.cmp(&b.patch_idx))
+    });
     output
         .sprites
-        .extend(sprites_with_entity.into_iter().map(|(_, _, _, s)| s));
+        .extend(sprites_with_entity.into_iter().map(|entry| entry.sprite));
     output
 }
 

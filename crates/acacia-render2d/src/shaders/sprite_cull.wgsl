@@ -20,6 +20,8 @@ const ALPHA_STRAIGHT_BIT: u32 = 27u;
 const FLAG_VISIBLE: u32 = 1u << 28u;
 const FLAG_ATLAS_READY: u32 = 1u << 29u;
 const FILTER_LINEAR_BIT: u32 = 30u;
+const FLAG_IN_SORTING_GROUP: u32 = 1u << 31u;
+const SORTING_GROUP_W1_TAG: u32 = 0xFEu;
 
 // Must match `SpriteCullParams` in `gpu_table.rs`.
 struct SpriteCullParams {
@@ -184,9 +186,18 @@ fn cs_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
     let atlas_index = (rec.flags_atlas >> 8u) & 0x00FFFFFFu;
 
     let w0 = (layer << 24u) | (order_biased << 8u) | (depth_bits >> 24u);
-    let w1 = ((depth_bits & 0x00FFFFFFu) << 8u) | (translucent << 7u) | ((atlas_index >> 17u) & 0x7Fu);
-    let w2 = ((atlas_index & 0x1FFFFu) << 15u) | min(rec.entity_gen, 0x7FFFu);
-    let w3 = rec.entity_index;
+    var w1: u32;
+    var w2: u32;
+    var w3: u32;
+    if ((rec.sort_meta & FLAG_IN_SORTING_GROUP) != 0u) {
+        w1 = ((depth_bits & 0x00FFFFFFu) << 8u) | SORTING_GROUP_W1_TAG;
+        w2 = rec.entity_gen;
+        w3 = rec.entity_index;
+    } else {
+        w1 = ((depth_bits & 0x00FFFFFFu) << 8u) | (translucent << 7u) | ((atlas_index >> 17u) & 0x7Fu);
+        w2 = ((atlas_index & 0x1FFFFu) << 15u) | min(rec.entity_gen, 0x7FFFu);
+        w3 = rec.entity_index;
+    }
 
     let out_idx = atomicAdd(&counters[0], 1u);
     if (out_idx >= params.sort_capacity) {
@@ -254,7 +265,7 @@ fn cs_pack_meta(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 // Whether sorted sprite entry `idx` sorts strictly before `boundary`
-// (`boundary = [w0, w1, atlas_lo, tag]`).
+// (`boundary = [w0, w1, w2, w3]`).
 fn entry_before_boundary(idx: u32, boundary: vec4<u32>) -> bool {
     let base = idx * SORT_ENTRY_WORDS;
     let w0 = sort_entries[base + 0u];
@@ -265,13 +276,12 @@ fn entry_before_boundary(idx: u32, boundary: vec4<u32>) -> bool {
     if (w1 != boundary.y) {
         return w1 < boundary.y;
     }
-    let atlas_lo = sort_entries[base + 2u] >> 15u;
-    if (atlas_lo != boundary.z) {
-        return atlas_lo < boundary.z;
+    let w2 = sort_entries[base + 2u];
+    if (w2 != boundary.z) {
+        return w2 < boundary.z;
     }
-    // Sprite tag is always 0: if the boundary carries a non-zero tag (such as
-    // world UI), the sprite sorts strictly before it.
-    return boundary.w != 0u;
+    let w3 = sort_entries[base + 3u];
+    return w3 < boundary.w;
 }
 
 fn lower_bound(count: u32, boundary: vec4<u32>) -> u32 {

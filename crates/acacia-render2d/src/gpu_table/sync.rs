@@ -1,15 +1,17 @@
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::engine::{PreviousPoseReader2D, has_any_previous_pose_2d, world_interpolation_alpha};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::{ComponentHook, World};
-use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
+use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, Parent, RenderLayers};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use bytemuck::cast_slice;
+use glam::Vec2;
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::atlas_upload::SpriteAtlasTextures;
@@ -17,8 +19,13 @@ use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::frame_prep::SpriteNormalMapBindings;
 use crate::parallax::ParallaxOffset;
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricSort, YSort};
+use crate::sort::{IsometricProjection, IsometricSort, YSort};
+use crate::sorting_group::{
+    SortingGroup, SortingGroupIndex, root_sorting_group_for, snapshot_active_sorting_groups, world_has_sorting_groups,
+};
+use crate::sprite_mask::register_sprite_mask_atlases;
 
+use super::groups::compute_group_assignments;
 use super::{GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable, coalesce_dirty_ranges, next_table_capacity};
 
 impl SpriteGpuTable {
@@ -163,6 +170,13 @@ impl SpriteGpuTable {
             }
         }
 
+        // 6b. Register atlases referenced by active SpriteMasks (zero-cost
+        // when no SpriteMask archetype exists).
+        register_sprite_mask_atlases(world, atlas_index);
+
+        // 6c. SortingGroup resolution with zero-cost fast path when absent.
+        self.sync_sorting_groups(world, any_previous, visual_alpha);
+
         // 7. Rebuild records for all dirty entities.
         let dirty_entities = std::mem::take(&mut self.dirty_entities);
         if !dirty_entities.is_empty() {
@@ -280,6 +294,101 @@ impl SpriteGpuTable {
             ComponentTypeId::of::<IsometricSort>(),
             push(&self.removed_aux, "sprite_table_remove_iso"),
         );
+    }
+
+    fn ensure_sorting_group_hooks(&mut self, world: &mut World) {
+        if self.group_hooks_installed {
+            return;
+        }
+        self.group_hooks_installed = true;
+        let mark = |flag: &Arc<std::sync::atomic::AtomicBool>, label: &'static str| ComponentHook {
+            label,
+            callback: {
+                let flag = Arc::clone(flag);
+                Arc::new(move |_world, _entity| {
+                    flag.store(true, Ordering::Release);
+                })
+            },
+        };
+        world.on_remove(
+            ComponentTypeId::of::<SortingGroup>(),
+            mark(&self.group_topology_removed, "sprite_table_remove_sorting_group"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<Parent>(),
+            mark(&self.group_topology_removed, "sprite_table_remove_parent"),
+        );
+    }
+
+    fn sync_sorting_groups(&mut self, world: &mut World, any_previous: bool, visual_alpha: f32) {
+        let has_groups = world_has_sorting_groups(world);
+        if !has_groups && !self.had_sorting_groups {
+            return;
+        }
+        if !has_groups {
+            let previous: Vec<Entity> = self.group_assignments.keys().copied().collect();
+            self.group_assignments.clear();
+            self.last_group_snapshot.clear();
+            self.sorting_group_index = SortingGroupIndex::default();
+            self.had_sorting_groups = false;
+            for entity in previous {
+                self.queue_dirty_entity(entity);
+            }
+            return;
+        }
+
+        self.ensure_sorting_group_hooks(world);
+        let topology_removed = self.group_topology_removed.swap(false, Ordering::AcqRel);
+        let mut parent_changed = false;
+        world.query_each_tracked::<Entity, Active, Added<Parent>>(&mut self.added_parent, |_| parent_changed = true);
+        world.query_each_tracked::<Entity, Active, Changed<Parent>>(&mut self.changed_parent, |_| {
+            parent_changed = true;
+        });
+
+        let snapshot = snapshot_active_sorting_groups(world, any_previous, visual_alpha);
+        let iso_axis = world
+            .get_resource::<IsometricProjection>()
+            .map(|proj| proj.axis)
+            .unwrap_or(Vec2::ONE);
+        let iso_axis_bits = [iso_axis.x.to_bits(), iso_axis.y.to_bits()];
+
+        let any_dirty_in_group = self.dirty_entities.iter().any(|&entity| {
+            self.group_assignments.contains_key(&entity) || root_sorting_group_for(world, entity).is_some()
+        });
+
+        let needs_rebuild = !self.had_sorting_groups
+            || topology_removed
+            || parent_changed
+            || snapshot != self.last_group_snapshot
+            || iso_axis_bits != self.last_group_iso_axis
+            || any_dirty_in_group;
+        if !needs_rebuild {
+            return;
+        }
+
+        let new_index = SortingGroupIndex::build(world, any_previous, visual_alpha);
+        let new_assignments = compute_group_assignments(world, &new_index, any_previous, visual_alpha);
+
+        let mut changed_members = Vec::new();
+        for (&entity, old) in &self.group_assignments {
+            match new_assignments.get(&entity) {
+                Some(new) if old.bits_eq(new) => {}
+                _ => changed_members.push(entity),
+            }
+        }
+        for &entity in new_assignments.keys() {
+            if !self.group_assignments.contains_key(&entity) {
+                changed_members.push(entity);
+            }
+        }
+        self.sorting_group_index = new_index;
+        self.group_assignments = new_assignments;
+        self.last_group_snapshot = snapshot;
+        self.last_group_iso_axis = iso_axis_bits;
+        self.had_sorting_groups = true;
+        for entity in changed_members {
+            self.queue_dirty_entity(entity);
+        }
     }
 
     fn ensure_previous_pose_hooks(&mut self, world: &mut World) {

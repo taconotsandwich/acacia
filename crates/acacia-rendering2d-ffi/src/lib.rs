@@ -3,7 +3,9 @@ mod component_probe;
 pub mod overlays;
 pub mod parallax_layer;
 mod registration;
+pub mod sorting_group;
 pub mod sprite;
+pub mod sprite_mask;
 pub mod sprite_renderer;
 
 pub use registration::register;
@@ -17,19 +19,33 @@ use parallax_layer::{
     acacia_parallax_layer_last_error, acacia_parallax_layer_remove, acacia_parallax_layer_set,
     acacia_parallax_layer_set_clock,
 };
+use sorting_group::{
+    acacia_sorting_group_get_sort_layer, acacia_sorting_group_get_sort_order, acacia_sorting_group_set_sort_layer,
+    acacia_sorting_group_set_sort_order,
+};
 use sprite::{
     acacia_sprite_atlas_id, acacia_sprite_pixels_per_unit, acacia_texture_atlas_image_id,
     acacia_texture_atlas_sprite_count, acacia_texture_atlas_sprite_id_at, acacia_texture_atlas_sprite_id_for_name,
     acacia_texture_atlas_sprite_name_at,
 };
+use sprite_mask::{
+    acacia_sprite_mask_get_alpha_cutoff, acacia_sprite_mask_get_back_sort_layer,
+    acacia_sprite_mask_get_back_sort_order, acacia_sprite_mask_get_front_sort_layer,
+    acacia_sprite_mask_get_front_sort_order, acacia_sprite_mask_get_is_custom_range_active,
+    acacia_sprite_mask_get_sprite, acacia_sprite_mask_last_error, acacia_sprite_mask_set_alpha_cutoff,
+    acacia_sprite_mask_set_back_sort_layer, acacia_sprite_mask_set_back_sort_order,
+    acacia_sprite_mask_set_front_sort_layer, acacia_sprite_mask_set_front_sort_order,
+    acacia_sprite_mask_set_is_custom_range_active, acacia_sprite_mask_set_sprite,
+};
 use sprite_renderer::{
     acacia_sprite_renderer_add, acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_draw_mode,
     acacia_sprite_renderer_get_fill, acacia_sprite_renderer_get_filter_mode, acacia_sprite_renderer_get_flip_x,
-    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_size, acacia_sprite_renderer_get_sort_layer,
-    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_get_visible,
-    acacia_sprite_renderer_last_error, acacia_sprite_renderer_remove, acacia_sprite_renderer_set_color,
-    acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_fill, acacia_sprite_renderer_set_filter_mode,
-    acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_size,
+    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_mask_interaction, acacia_sprite_renderer_get_size,
+    acacia_sprite_renderer_get_sort_layer, acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite,
+    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_last_error, acacia_sprite_renderer_remove,
+    acacia_sprite_renderer_set_color, acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_fill,
+    acacia_sprite_renderer_set_filter_mode, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
+    acacia_sprite_renderer_set_mask_interaction, acacia_sprite_renderer_set_size,
     acacia_sprite_renderer_set_sort_layer, acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_sprite,
     acacia_sprite_renderer_set_visible,
 };
@@ -49,6 +65,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_parallax_layer_get_clock,
         acacia_parallax_layer_set_clock,
         acacia_parallax_layer_last_error,
+        acacia_sorting_group_get_sort_layer,
+        acacia_sorting_group_set_sort_layer,
+        acacia_sorting_group_get_sort_order,
+        acacia_sorting_group_set_sort_order,
         acacia_texture_atlas_sprite_count,
         acacia_texture_atlas_sprite_name_at,
         acacia_texture_atlas_sprite_id_at,
@@ -56,6 +76,21 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_texture_atlas_image_id,
         acacia_sprite_atlas_id,
         acacia_sprite_pixels_per_unit,
+        acacia_sprite_mask_get_sprite,
+        acacia_sprite_mask_set_sprite,
+        acacia_sprite_mask_get_alpha_cutoff,
+        acacia_sprite_mask_set_alpha_cutoff,
+        acacia_sprite_mask_get_is_custom_range_active,
+        acacia_sprite_mask_set_is_custom_range_active,
+        acacia_sprite_mask_get_front_sort_layer,
+        acacia_sprite_mask_set_front_sort_layer,
+        acacia_sprite_mask_get_front_sort_order,
+        acacia_sprite_mask_set_front_sort_order,
+        acacia_sprite_mask_get_back_sort_layer,
+        acacia_sprite_mask_set_back_sort_layer,
+        acacia_sprite_mask_get_back_sort_order,
+        acacia_sprite_mask_set_back_sort_order,
+        acacia_sprite_mask_last_error,
         acacia_sprite_renderer_add,
         acacia_sprite_renderer_remove,
         acacia_sprite_renderer_get_color,
@@ -64,6 +99,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_sprite_renderer_get_filter_mode,
         acacia_sprite_renderer_get_flip_x,
         acacia_sprite_renderer_get_flip_y,
+        acacia_sprite_renderer_get_mask_interaction,
         acacia_sprite_renderer_get_size,
         acacia_sprite_renderer_get_sort_layer,
         acacia_sprite_renderer_get_sort_order,
@@ -76,6 +112,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_sprite_renderer_set_filter_mode,
         acacia_sprite_renderer_set_flip_x,
         acacia_sprite_renderer_set_flip_y,
+        acacia_sprite_renderer_set_mask_interaction,
         acacia_sprite_renderer_set_size,
         acacia_sprite_renderer_set_sort_layer,
         acacia_sprite_renderer_set_sort_order,

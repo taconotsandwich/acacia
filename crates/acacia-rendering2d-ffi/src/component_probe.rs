@@ -27,6 +27,8 @@ pub(crate) fn exists(
                 .map(|pending| pending.layer.is_some())
                 .unwrap_or_else(|| world.get_component::<acacia_render2d::ParallaxLayer>(entity).is_some())
         }),
+        88 => component_exists!(88, world, entity, acacia_render2d::SortingGroup),
+        89 => component_exists!(89, world, entity, acacia_render2d::SpriteMask),
         _ => None,
     }
 }

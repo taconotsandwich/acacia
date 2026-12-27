@@ -329,6 +329,8 @@ fn pipeline_blend_states_cover_all_four_slot_blend_modes_and_lit_defines() {
         sample_count: 1,
         space: SpriteTargetSpace::Display,
         lit: false,
+        stencil_format: None,
+        mask_interaction: acacia_render2d::SpriteMaskInteraction::None,
     };
     let unlit_defs = skeleton_shader_defines(unlit_non_srgb, true);
     assert!(unlit_defs.contains("PREMULTIPLIED_ALPHA"));

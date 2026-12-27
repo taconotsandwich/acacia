@@ -1,0 +1,131 @@
+[[functions]]
+name = "acacia_sprite_mask_get_sprite"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Read the current Sprite asset id from an entity's SpriteMask component."
+
+[[functions]]
+name = "acacia_sprite_mask_set_sprite"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Replace the Sprite handle on an entity's SpriteMask component; 16 zero bytes clears to empty."
+
+[[functions]]
+name = "acacia_sprite_mask_get_alpha_cutoff"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut f32" },
+]
+doc = "Read the SpriteMask alpha cutoff threshold in 0.0..=1.0."
+
+[[functions]]
+name = "acacia_sprite_mask_set_alpha_cutoff"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+doc = "Validate and set the SpriteMask alpha cutoff threshold in 0.0..=1.0."
+
+[[functions]]
+name = "acacia_sprite_mask_get_is_custom_range_active"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Read whether custom front/back sort range scoping is enabled on the SpriteMask."
+
+[[functions]]
+name = "acacia_sprite_mask_set_is_custom_range_active"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Enable or disable custom front/back sort range scoping on the SpriteMask."
+
+[[functions]]
+name = "acacia_sprite_mask_get_front_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Read the SpriteMask custom-range front sort layer index."
+
+[[functions]]
+name = "acacia_sprite_mask_set_front_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Set the SpriteMask custom-range front sort layer index."
+
+[[functions]]
+name = "acacia_sprite_mask_get_front_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i16" },
+]
+doc = "Read the SpriteMask custom-range front sort order."
+
+[[functions]]
+name = "acacia_sprite_mask_set_front_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i16" },
+]
+doc = "Set the SpriteMask custom-range front sort order."
+
+[[functions]]
+name = "acacia_sprite_mask_get_back_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Read the SpriteMask custom-range back sort layer index."
+
+[[functions]]
+name = "acacia_sprite_mask_set_back_sort_layer"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Set the SpriteMask custom-range back sort layer index."
+
+[[functions]]
+name = "acacia_sprite_mask_get_back_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i16" },
+]
+doc = "Read the SpriteMask custom-range back sort order."
+
+[[functions]]
+name = "acacia_sprite_mask_set_back_sort_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i16" },
+]
+doc = "Set the SpriteMask custom-range back sort order."
+
+[[functions]]
+name = "acacia_sprite_mask_last_error"
+returns = "u8"
+params = []
+doc = "Return the SpriteMaskError ordinal from the most recent failed SpriteMask write on this thread, or 255 when none."

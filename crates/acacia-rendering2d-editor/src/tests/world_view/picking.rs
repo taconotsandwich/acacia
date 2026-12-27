@@ -135,3 +135,69 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
         "sprite_corners must frame the Tiled sprite's drawn (20, 3) box"
     );
 }
+
+#[test]
+fn sorting_group_controls_2d_picking_order() {
+    use acacia_app::SortOrder;
+    use acacia_ecs::Parent;
+    use acacia_render2d::SortingGroup;
+
+    let mut world = World::new();
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SortingGroup>("SortingGroup");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Parent>("Parent");
+    let sprite = make_loaded_sprite(16.0, None);
+
+    // Ungrouped foreground sprite at order 2.
+    let fg = world.spawn();
+    world.insert(
+        fg,
+        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(2)),
+    );
+    world.insert(fg, Transform2D::identity().to_world());
+
+    // SortingGroup at order 1 with two overlapping children (orders 10 and 100).
+    let group = world.spawn();
+    world.insert(group, SortingGroup::new().with_sort_order(SortOrder::new(1)));
+    world.insert(group, Transform2D::identity().to_world());
+
+    let child_low = world.spawn();
+    world.insert(child_low, Parent(group));
+    world.insert(
+        child_low,
+        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(10)),
+    );
+    world.insert(child_low, Transform2D::identity().to_world());
+
+    let child_high = world.spawn();
+    world.insert(child_high, Parent(group));
+    world.insert(
+        child_high,
+        SpriteRenderer::new(sprite).with_sort_order(SortOrder::new(100)),
+    );
+    world.insert(child_high, Transform2D::identity().to_world());
+
+    let mut entity_to_node = HashMap::new();
+    entity_to_node.insert(fg, "fg".to_string());
+    entity_to_node.insert(child_low, "child-low".to_string());
+    entity_to_node.insert(child_high, "child-high".to_string());
+
+    // Group order 1 sorts behind ungrouped order 2 even though child_high has order 100.
+    assert_eq!(sprite_at_in(&world, &entity_to_node, Vec2::ZERO), Some(fg));
+
+    // Move group to order 5: now group beats fg, and child_high beats child_low within the group.
+    world
+        .get_component_mut::<SortingGroup>(group)
+        .unwrap()
+        .set_sort_order(SortOrder::new(5));
+    assert_eq!(sprite_at_in(&world, &entity_to_node, Vec2::ZERO), Some(child_high));
+
+    // Lower group back to order 1, then disable SortingGroup: child_high is now ungrouped (order 100) and wins.
+    world
+        .get_component_mut::<SortingGroup>(group)
+        .unwrap()
+        .set_sort_order(SortOrder::new(1));
+    world.set_component_enabled::<SortingGroup>(group, false);
+    assert_eq!(sprite_at_in(&world, &entity_to_node, Vec2::ZERO), Some(child_high));
+}

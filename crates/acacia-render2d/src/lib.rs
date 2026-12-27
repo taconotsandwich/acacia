@@ -65,7 +65,15 @@ pub mod serde_helpers;
 pub mod sort;
 #[cfg(feature = "render")]
 pub mod sort_serde;
+#[cfg(feature = "render")]
+pub mod sorting_group;
+#[cfg(feature = "render")]
+pub mod sorting_group_serde;
 pub mod sprite_asset;
+#[cfg(feature = "render")]
+pub mod sprite_mask;
+#[cfg(feature = "render")]
+pub mod sprite_mask_serde;
 #[cfg(feature = "render")]
 pub(crate) mod sprite_patches;
 #[cfg(feature = "render")]
@@ -113,10 +121,10 @@ pub use pipeline::shader_variants::{
 };
 #[cfg(feature = "render")]
 pub use pipeline::{
-    SPRITE_NORMAL_FORMAT, SpritePipelineDescriptor, SpriteQuadVertex, SpriteTargetSpace, UNIT_QUAD_INDICES,
-    UNIT_QUAD_VERTICES, ViewUniform, atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader,
-    compile_sprite_shader, create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
-    view_bind_group_layout,
+    SPRITE_NORMAL_FORMAT, SPRITE_STENCIL_FORMAT, SpritePipelineDescriptor, SpriteQuadVertex, SpriteTargetSpace,
+    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, ViewUniform, atlas_bind_group_layout, blend_state_for,
+    compile_sprite_lit_shader, compile_sprite_shader, create_sprite_fill_pipeline, create_sprite_pipeline,
+    normal_bind_group_layout, sprite_stencil_depth_state, view_bind_group_layout,
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
@@ -146,10 +154,14 @@ pub use sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, ParallaxLayerError, YSort, apply_sort_settings, sort_depth,
     sprite_sort_key,
 };
+#[cfg(feature = "render")]
+pub use sorting_group::SortingGroup;
 pub use sprite_asset::{
     AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
     StoredTextureAtlas, TextureAtlas,
 };
+#[cfg(feature = "render")]
+pub use sprite_mask::{SpriteMask, SpriteMaskError, SpriteMaskInteraction};
 #[cfg(feature = "render")]
 pub use sprite_patches::MAX_TILED_SPRITE_QUADS;
 #[cfg(feature = "ui-integration")]

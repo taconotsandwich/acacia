@@ -393,6 +393,8 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-render2d/src/tests/gpu/filter_mode.rs", &["gpu.render2d-resources"]),
     ("crates/acacia-render2d/src/tests/gpu/mod.rs", &["gpu.render2d-resources"]),
     ("crates/acacia-render2d/src/tests/gpu/pixel_perfect.rs", &["gpu.render2d-resources"]),
+    ("crates/acacia-render2d/src/tests/gpu/sorting_group.rs", &["gpu.render2d-resources"]),
+    ("crates/acacia-render2d/src/tests/gpu/sprite_mask.rs", &["gpu.render2d-resources"]),
     ("crates/acacia-render3d/src/tests/gpu_cull/mod.rs", &["gpu.render3d-resources"]),
     ("crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs", &["gpu.render3d-mesh-lightmap-uv"]),
     ("crates/acacia-render3d/src/tests/instance_table/mod.rs", &["gpu.render3d-resources"]),

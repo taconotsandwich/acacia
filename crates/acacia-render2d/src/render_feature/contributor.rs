@@ -5,17 +5,28 @@ use acacia_rhi::TextureFormat;
 
 use crate::camera_selection::RenderCamera2D;
 use crate::pipeline::SpriteTargetSpace;
+use crate::sprite_mask::SpriteMaskInteraction;
 
 /// One draw submitted by a package that extends the shared 2D painter stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderDraw2D {
     pub sort_key: u128,
     pub item_index: usize,
+    pub mask_interaction: SpriteMaskInteraction,
 }
 
 impl RenderDraw2D {
     pub const fn new(sort_key: u128, item_index: usize) -> Self {
-        Self { sort_key, item_index }
+        Self {
+            sort_key,
+            item_index,
+            mask_interaction: SpriteMaskInteraction::None,
+        }
+    }
+
+    pub const fn with_mask_interaction(mut self, mask_interaction: SpriteMaskInteraction) -> Self {
+        self.mask_interaction = mask_interaction;
+        self
     }
 }
 
@@ -31,6 +42,11 @@ pub struct RenderPassTarget2D {
     pub space: SpriteTargetSpace,
     /// The pass also writes the sprite normal target 2D lighting reads.
     pub lit: bool,
+    /// Depth-stencil attachment format when the sprite pass activates stencil
+    /// masking (`None` when stencil is inactive).
+    pub stencil_format: Option<TextureFormat>,
+    /// Stencil test requested by the contributed [`RenderDraw2D`].
+    pub mask_interaction: SpriteMaskInteraction,
 }
 
 pub type CollectRenderDraws2D = fn(&World, &mut Vec<RenderDraw2D>);

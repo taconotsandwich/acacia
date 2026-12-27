@@ -1,8 +1,9 @@
 # acacia-render2d
 
 The 2D renderer: `Camera2D`, sprite and atlas assets, `SpriteRenderer`
-(simple, 9-slice, tiled, polygon mesh, and per-renderer filter overrides),
-sort markers, and the painter-ordered pass (`AcaciaSpritesFeature`).
+(simple, 9-slice, tiled, polygon mesh, mask interaction, and filter
+overrides), `SortingGroup`, `SpriteMask`, sort markers, and the
+painter-ordered pass (`AcaciaSpritesFeature`).
 
 Package: `acacia-rendering2d`. Zone: runtime.
 
@@ -11,106 +12,105 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Owns the 2D data surface (`asset-data`): `Sprite`, `TextureAtlas`,
   `SpriteMesh`, their stored forms and loaders, and `PixelsPerUnit`.
 - Owns the 2D components: `Camera2D`, `SpriteRenderer` (`SpriteDrawMode`,
-  `SpriteFilterMode`, `SpriteRendererError`), `YSort`, `IsometricSort`,
-  `ParallaxLayer` (`ParallaxLayerError`), `ParallaxOffset` and runtime
-  `ParallaxPhase`, with their node descriptors.
+  `SpriteFilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`),
+  `SortingGroup`, `SpriteMask` (`SpriteMaskError`), `YSort`,
+  `IsometricSort`, `ParallaxLayer` (`ParallaxLayerError`), `ParallaxOffset`
+  and runtime `ParallaxPhase`, with their node descriptors.
 - Maintains a persistent GPU sprite table (`SpriteGpuTable`) from ECS
-  changes (including 9-slice/tiled patch slots and persistent polygon
-  mesh records), culls, sorts and packs quad sprites on the GPU
-  (`sprite_cull.wgsl` + `KeyedSort`), and draws them via indirect slices
-  interleaved with cached polygon `SpriteMesh` draws in `acacia::sprites`.
-- Draws world sprites seen by a 3D camera in `acacia::world_sprites`,
-  with their motion vectors (`world_sprite_motion`).
-- Renders one job per active `Camera2D`, alone or among `Camera3D` jobs.
-- With `lighting-2d`, draws lit sprites into colour and normal targets
-  for `acacia-light2d` and feeds it the camera's world viewport.
+  changes (9-slice/tiled slots, polygon/masked records, `SortingGroup`
+  ranks), culls, sorts and packs quads on GPU (`sprite_cull.wgsl` +
+  `KeyedSort`), and interleaves slices with polygon/masked sprites and
+  8-bit stencil passes; also draws 3D-camera world sprites and `Camera2D`
+  jobs (with `lighting-2d`, into colour and normal targets).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in that loads an atlas's texture without pixels in a world without presentation |
-| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (virtual resolution, framing, upscale filter, smooth subpixel camera with capture-cropped visible projections, and pixel snapping), screen and world conversions, `ExclusiveCamera2D`, `Render2DView`, framed `CameraViewportProviders` |
-| `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, `SpriteDrawMode`, `SpriteFilterMode`, `SpriteRendererError`, sort markers and `sprite_sort_key`, `ParallaxLayer` repeat/autoscroll and `ParallaxOffset`, `VisibilityBitset2D` |
-| `sprite_patches`, `polygon_mesh` | 9-slice and `Tiled` (`MAX_TILED_SPRITE_QUADS`) sub-quad decomposition, effective filter/size helpers; `SpriteMesh` validation, vertex conversion and `AssetId`-keyed `SpritePolygonMeshCache` |
+| `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in atlas texture without pixels when headless |
+| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (virtual resolution, framing, upscale filter, smooth subpixel camera, pixel snapping), screen/world conversions, `ExclusiveCamera2D`, `Render2DView`, `CameraViewportProviders` |
+| `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `sorting_group`, `sorting_group_serde`, `sprite_mask`, `sprite_mask_serde`, `parallax`, `visibility` | `SpriteRenderer`, `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`, `SortingGroup`, `SpriteMask`, `SpriteMaskError`, sort markers/`sprite_sort_key`, `ParallaxLayer`/`ParallaxOffset`, `VisibilityBitset2D` |
+| `sprite_patches`, `polygon_mesh` | 9-slice/`Tiled` (`MAX_TILED_SPRITE_QUADS`) sub-quad decomposition, effective filter/size helpers; `SpriteMesh` validation and `AssetId`-keyed `SpritePolygonMeshCache` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
-| `render_feature` | `collect_sprites`, `cull_2d_entities`; `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `cull_pass`, `sprite_batch` (indirect slices, polygon submission, CPU fallback), `contributor` (`RenderDrawRegistry2D`), `motion`, `world_lighting` |
-| `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`, `sync`, `slots`, `polygon`) with incremental ECS sync, retained extra slots and polygon records; `SpriteGpuCuller`, slice schedule and bindless/polygon draw buffers |
+| `render_feature` | `collect_sprites`, `cull_2d_entities`; `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `cull_pass`, `sprite_batch` (indirect slices, polygon/masked/mask-op submission, CPU fallback), `contributor` (`RenderDrawRegistry2D`), `motion`, `world_lighting` |
+| `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`, `sync`, `slots`, `polygon`, `masked`, `groups`); `SpriteGpuCuller`, `special_buffers`, slice schedule and bindless/polygon/masked draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
-| `pipeline`, `render_resources` | Sprite shaders (`src/shaders/`), AOT variants (`pipeline::shader_variants`), `SpriteRenderResources` (nearest/linear samplers, bind-group caches, `pipelines`) |
+| `pipeline`, `render_resources` | Sprite shaders (`src/shaders/`), `SPRITE_STENCIL_FORMAT`, `sprite_stencil_depth_state`, AOT variants (`pipeline::shader_variants`), `SpriteRenderResources` (`pipelines`, `stencil_pipelines`) |
 | `camera_jobs`, `plugin`, `render_plugin` | `Camera2D` render jobs; `SpritePlugin`, `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine asset builders, `effective_sprite_size_world`, state accessors and `check_*`/`apply_*` writes |
 
 ## Key types
 
-- `AcaciaSpritesFeature` and `AcaciaWorldSpritesFeature`: painter passes
-  for 2D views and 3D-camera world sprites.
+- `AcaciaSpritesFeature` and `AcaciaWorldSpritesFeature`: painter passes.
 - `SpriteGpuTable` and `GpuSpriteRecord`: persistent 112-byte quad table
-  plus persistent polygon sprite records updated incrementally from ECS
-  changes, removal hooks and `PreviousPoseReader2D` interpolation.
+  plus polygon/masked records synced from ECS changes and `PreviousPoseReader2D`.
 - `SpritePolygonMeshCache`: `AssetId`-keyed GPU vertex/index cache for
   polygon `SpriteMesh` assets, invalidated on `AssetEvent` and swept of
   unused entries so steady-state frames allocate no mesh buffers.
 - `SpriteGpuCuller`: GPU compute scratch buffers (`cs_clear`, `cs_cull`,
   `KeyedSort`, `cs_pack`, `cs_pack_meta`, `cs_build_slices`) producing
-  `sorted_instances`, indirect slice args and reusable polygon instances.
-- `CollectedFrame` and `CollectedSprite`: on-demand CPU snapshot from
-  `collect_sprites` for editor stats, picking and tests.
-- `SpriteInstance`: 48-byte per-instance vertex record.
-- `RenderDrawRegistry2D`, `RenderDraw2D`, `RenderCamera2D`.
+  `sorted_instances`, indirect slices and reusable special draw buffers.
+- `SortingGroup`, `SpriteMask`, `SpriteMaskInteraction`, `SpriteMaskError`,
+  `CollectedFrame`, `CollectedSprite`, `SpriteInstance`,
+  `RenderDrawRegistry2D`, `RenderDraw2D`, `RenderPassTarget2D`, `RenderCamera2D`.
 
 ## Flow
 
 1. `PreRender` builds `SpriteRenderResources`, uploads the view uniform
-   and atlas textures, updates `ParallaxOffset`, incrementally syncs
-   changed sprites into `SpriteGpuTable` and updates `SpritePolygonMeshCache`.
+   and atlas textures (including `SpriteMask` atlases), updates
+   `ParallaxOffset`, incrementally syncs `SpriteGpuTable` and updates
+   `SpritePolygonMeshCache`.
 2. `Camera2DJobsPlugin` or `InterleavedCamera2DPlugin` registers
    `Camera2D` jobs with `CameraRenderers`; output prep updates the view
    without walking unchanged entities.
-3. `AcaciaSpritesFeature` schedules `sprite_cull` (`sprite_world_cull`
-   for 3D views) to cull, sort, pack and slice quad sprites on the GPU,
-   then interleaves indirect slices with polygon sprites, contributors,
-   world text and world UI in one pass (falling back to CPU batches).
+3. `AcaciaSpritesFeature` runs `sprite_cull` (`sprite_world_cull` for 3D)
+   to cull, sort, pack and slice quad sprites on the GPU, attaches
+   `SPRITE_STENCIL_FORMAT` cleared to `0` when any mask or masked draw is
+   active, and interleaves indirect slices with mask ops, masked sprites,
+   polygon sprites, contributors, world text and world UI.
 
 ## Invariants and decisions
 
-1. One pass paints the 2D scene: contributors and polygon sprites
-   interleave with quad slices in exact `sort_key` order; tied
-   contributors and polygon sprites draw before tied quad slices.
-2. `sprite_sort_key`, `sprite_cull.wgsl` and polygon sorting share
-   `acacia-render`'s `sort_key` ordering (layer, order, `sort_depth`,
-   translucent, atlas, entity tie-break).
-3. `SpriteAtlasIndex` assigns UUID-ordered atlas indices and
+1. One pass paints the 2D scene: contributors, polygon sprites, masked
+   sprites and stencil mask ops interleave with quad slices in exact
+   4-word `sort_key` order; at ties, mask `Increment` runs before draws
+   and mask `Decrement` runs after.
+2. When no `SortingGroup` exists in `World`, `SpriteGpuTable`,
+   `collect_sprites` and `sprite_sort_key` take a zero-cost fast path with
+   zero `Parent` walks; when present, grouped sprites use `w1[7:0] = 0xFE`,
+   `w2 = group_rank`, `w3 = intra_rank` so groups sort atomically and
+   never interleave across atlases.
+3. Stencil activates on `Camera2D` views only when an active `SpriteMask`
+   or masked draw is visible (detaching interleaved world UI/text so
+   depth-stencil states stay compatible); mask `fs_mask` discards below
+   `alpha_cutoff` with `IncrementClamp`/`DecrementClamp` ref-counting.
+4. `SpriteAtlasIndex` assigns UUID-ordered atlas indices and
    `SpriteNormalIndex` assigns dense normal slots (slot 0 = default
    neutral normal), keeping persistent table slots valid across culls.
-4. Every compute entry point in `sprite_cull.wgsl` binds at most four
+5. Every compute entry point in `sprite_cull.wgsl` binds at most four
    storage buffers per stage (downlevel hardware limit).
-5. `SpriteGpuTable` tracks per-slot `SpriteFilterMode` overrides (skipping
-   count map updates when a slot's visibility, layer mask, atlas and
-   effective filter do not change); non-bindless views with mixed filter
-   modes fall back to per-batch sampler binding.
-6. Polygon `SpriteMesh` flips mirror signed scale and pivot around the
+6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode` overrides;
+   non-bindless views with mixed filters fall back to per-batch samplers.
+7. Polygon `SpriteMesh` flips mirror signed scale and pivot around the
    entity anchor so silhouette and UVs mirror together with one cached
    mesh buffer per `AssetId`.
-7. First camera on a target clears all of it; display targets hold
+8. First camera on a target clears all of it; display targets hold
    encoded colour while `hdr` holds scene-referred light.
-8. Animation overrides sprites via `EffectiveSpriteRegistry`; this crate
+9. Animation overrides sprites via `EffectiveSpriteRegistry`; this crate
    depends on `acacia-light2d`, never the reverse.
-9. Non-default pipelines queue variants via `PipelineBatch` and cache
-   only ready bundles or final failures.
+10. Non-default pipelines queue variants via `PipelineBatch` and cache
+    only ready bundles or final failures.
 
 ## Dependencies
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`,
-  `acacia-image`, `acacia-zone`, `acacia-ecs`, `acacia-app`,
-  `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-core`;
-  optional `acacia-light2d`, `acacia-ui-paint`; `acacia-wgsl-minify` in
-  `build.rs`.
+  `acacia-image`, `acacia-zone`, `acacia-ecs`, `acacia-app`, `acacia-node`,
+  `acacia-loader`, `acacia-binary`, `acacia-core`; optional `acacia-light2d`,
+  `acacia-ui-paint`; `acacia-wgsl-minify` in `build.rs`.
 - Dependents: `acacia-runtime`, `acacia`, 2D packages (`acacia-animation2d`,
   `acacia-particles2d`, `acacia-tilemap`, `acacia-terrain`, `acacia-tween`)
-  and their `-ffi`, `-editor`, import and `-shader-aot` crates,
-  `acacia-build`, `acacia-import-support`.
+  and their `-ffi`/`-editor`/import/`-shader-aot` crates, `acacia-build`.
 
 ## Features
 
@@ -122,12 +122,13 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, including `sprite_patches`,
-  `polygon_mesh` and `src/tests/gpu/` (GPU culler, table upload, filter
-  overrides, 9-slice, tiled, polygon mesh, fallback batching, motion,
-  pixel snapping, pipeline cache). `tests/integration/`:
-  `pipeline_registration`, `light2d_mrt` (`lighting-2d`), `shader_parse`
-  (`shader-authoring`).
+- `src/tests/` mirrors the modules, including `sorting_group`,
+  `sorting_group_serde`, `sprite_mask_serde`, `sprite_patches`,
+  `polygon_mesh` and `src/tests/gpu/` (`sprite_mask` stencil/sorting
+  groups, GPU culler, table upload, filter overrides, 9-slice, tiled,
+  polygon mesh, fallback batching, motion, pixel snapping, pipeline cache).
+  `tests/integration/`: `pipeline_registration`, `light2d_mrt`
+  (`lighting-2d`), `shader_parse` (`shader-authoring`).
 - `benches/sprite_prep.rs` (`shader-authoring`, `render2d-sprite-prep`).
 - Steps: `breadth.acacia-render2d`, `breadth.acacia-render2d.lighting`,
   `breadth.acacia-render2d.shader`, `breadth.acacia-render2d.ui-integration`,
@@ -136,10 +137,12 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Entry points
 
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
-  `InterleavedCamera2DPlugin`, added by `acacia-runtime` for the
-  `acacia-rendering2d` package (`CameraRenderers` baseline hooks reconcile sprite targets and `world_sprites` at assembly); `register_authored_feature_constructors`; `apply_sort_settings` and `cull_2d_entities` on `CameraRenderers`.
+  `InterleavedCamera2DPlugin`, added by `acacia-runtime` for
+  `acacia-rendering2d`; `register_authored_feature_constructors`;
+  `apply_sort_settings` and `cull_2d_entities` on `CameraRenderers`.
 - `script`: re-exports `Camera2D`, `PixelScalingMode`, `PixelFramingMode`,
   `PixelSnapMode`, `PixelUpscaleFilter`, `ParallaxLayer`,
-  `ParallaxLayerError`, `PivotMode`, `Sprite`, `SpriteDrawMode`,
-  `SpriteFilterMode`, `SpriteRenderer`, `SpriteRendererError`,
+  `ParallaxLayerError`, `PivotMode`, `SortingGroup`, `Sprite`,
+  `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMask`, `SpriteMaskError`,
+  `SpriteMaskInteraction`, `SpriteRenderer`, `SpriteRendererError`,
   `FLAG_VISIBLE`, `PixelsPerUnit`, `TextureAtlas`.

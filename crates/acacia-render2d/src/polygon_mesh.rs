@@ -134,12 +134,20 @@ impl SpritePolygonMeshCache {
                 }
             }
         }
-        if !table.has_polygon_records() {
+        let has_mask_polys = crate::sprite_mask::world_has_sprite_masks(world);
+        if !table.has_polygon_records() && !has_mask_polys {
             self.meshes.clear();
             return Ok(());
         }
 
-        let live_handles = table.collect_polygon_sprite_handles();
+        let mut live_handles = table.collect_polygon_sprite_handles();
+        if has_mask_polys {
+            crate::sprite_mask::collect_mask_polygon_handles(world, &mut live_handles);
+        }
+        if live_handles.is_empty() {
+            self.meshes.clear();
+            return Ok(());
+        }
         let live_ids: HashSet<AssetId> = live_handles.keys().copied().collect();
         self.meshes.retain(|id, _| live_ids.contains(id));
 

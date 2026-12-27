@@ -77,6 +77,8 @@ internal enum ManagedComponentKind : uint
     AudioPortal = 85,
     CameraRenderOverrides = 86,
     ParallaxLayer = 87,
+    SortingGroup = 88,
+    SpriteMask = 89,
 }
 
 internal enum NativeComponentCategory : uint
@@ -303,6 +305,12 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterNativeKind<global::Acacia.Engine.Rendering2D.ParallaxLayer>(ManagedComponentKind.ParallaxLayer);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+        RegisterNativeKind<global::Acacia.Engine.Rendering2D.SortingGroup>(ManagedComponentKind.SortingGroup);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+        RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteMask>(ManagedComponentKind.SpriteMask);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -543,6 +551,12 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
             ManagedComponentKind.ParallaxLayer => new global::Acacia.Engine.Rendering2D.ParallaxLayer(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            ManagedComponentKind.SortingGroup => new global::Acacia.Engine.Rendering2D.SortingGroup(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            ManagedComponentKind.SpriteMask => new global::Acacia.Engine.Rendering2D.SpriteMask(entity),
 #endif
             _ => null,
         };

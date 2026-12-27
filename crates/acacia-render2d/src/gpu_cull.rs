@@ -1,6 +1,8 @@
 //! GPU sprite culling, bitonic sorting (`KeyedSort`), instance packing, and
 //! slice indirect-draw argument generation.
 
+mod special_buffers;
+
 use std::sync::{Mutex, PoisonError};
 
 use acacia_ecs::Resource;
@@ -18,10 +20,15 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 use bytemuck::{bytes_of, cast_slice};
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
-use crate::gpu_table::{DrawIndexedIndirectArgs, PreparedPolygonDraw, SpriteCullParams, encode_slice_boundary_key};
+#[cfg(test)]
+use crate::gpu_table::encode_slice_boundary_key;
+use crate::gpu_table::{DrawIndexedIndirectArgs, PreparedMaskedSpriteDraw, PreparedPolygonDraw, SpriteCullParams};
 use crate::instance::SpriteInstance;
 use crate::pipeline::compile_sprite_cull_shader;
 use crate::render_resources::SpriteRenderResources;
+use crate::sprite_mask::{MaskStencilOp, PreparedSpriteMaskDraw, SpriteMaskInteraction};
+
+use special_buffers::InstanceSliceBuffer;
 
 const WORKGROUP_SIZE: u32 = 64;
 const SORT_KEY_WORDS: u32 = 4;
@@ -135,23 +142,33 @@ impl SliceSchedule {
     }
 }
 
-/// Partition sorted non-sprite draw keys into distinct boundary groups so
-/// `cs_build_slices` produces `K + 1` indirect sprite slices interleaved
-/// between them in exact sort-key order.
-pub(crate) fn build_slice_schedule(sorted_non_sprite_keys: &[u128]) -> SliceSchedule {
+/// Partition sorted non-sprite 4-word boundary keys into distinct boundary
+/// groups so `cs_build_slices` produces `K + 1` indirect sprite slices
+/// interleaved between them in exact sort-key order.
+pub(crate) fn build_slice_schedule_from_boundaries(sorted_boundaries: &[[u32; 4]]) -> SliceSchedule {
     let mut schedule = SliceSchedule::default();
     let mut i = 0usize;
-    while i < sorted_non_sprite_keys.len() {
-        let boundary = encode_slice_boundary_key(sorted_non_sprite_keys[i]);
+    while i < sorted_boundaries.len() {
+        let boundary = sorted_boundaries[i];
         let start = i;
         i += 1;
-        while i < sorted_non_sprite_keys.len() && encode_slice_boundary_key(sorted_non_sprite_keys[i]) == boundary {
+        while i < sorted_boundaries.len() && sorted_boundaries[i] == boundary {
             i += 1;
         }
         schedule.boundary_keys.push(boundary);
         schedule.non_sprite_groups.push(start..i);
     }
     schedule
+}
+
+/// Partition sorted non-sprite `u128` draw keys into distinct boundary groups.
+#[cfg(test)]
+pub(crate) fn build_slice_schedule(sorted_non_sprite_keys: &[u128]) -> SliceSchedule {
+    let boundaries: Vec<[u32; 4]> = sorted_non_sprite_keys
+        .iter()
+        .map(|&key| encode_slice_boundary_key(key))
+        .collect();
+    build_slice_schedule_from_boundaries(&boundaries)
 }
 
 /// Non-sprite draw interleaved with GPU-sorted sprite slices inside the 2D
@@ -161,17 +178,40 @@ pub(crate) enum NonSpriteDrawKind {
     Contributor {
         contributor_index: usize,
         item_index: usize,
+        mask_interaction: SpriteMaskInteraction,
     },
     #[cfg(feature = "ui-integration")]
     WorldUI(usize),
     WorldText(usize),
     PolygonSprite(usize),
+    MaskedSprite(usize),
+    MaskOp {
+        mask_index: usize,
+        op: MaskStencilOp,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct NonSpriteDraw {
-    pub sort_key: u128,
+    pub boundary_key: [u32; 4],
     pub kind: NonSpriteDrawKind,
+}
+
+impl NonSpriteDraw {
+    #[inline]
+    pub(crate) fn kind_tie_rank(&self) -> u8 {
+        match self.kind {
+            NonSpriteDrawKind::MaskOp {
+                op: MaskStencilOp::Increment,
+                ..
+            } => 0,
+            NonSpriteDrawKind::MaskOp {
+                op: MaskStencilOp::Decrement,
+                ..
+            } => 2,
+            _ => 1,
+        }
+    }
 }
 
 /// View-local state produced by the `sprite_cull` compute pass and consumed by
@@ -185,6 +225,8 @@ pub(crate) struct PreparedGpuView {
     pub schedule: SliceSchedule,
     pub non_sprite_draws: Vec<NonSpriteDraw>,
     pub polygon_draws: Vec<PreparedPolygonDraw>,
+    pub masked_draws: Vec<PreparedMaskedSpriteDraw>,
+    pub mask_draws: Vec<PreparedSpriteMaskDraw>,
 }
 
 /// Compute pipelines and bind-group layouts for GPU sprite culling, sorting,
@@ -349,6 +391,8 @@ pub(crate) struct SpriteGpuCuller {
     polygon_instances_capacity: usize,
     polygon_instances_snapshot: acacia_gpu::UploadSnapshot,
     polygon_scratch: Vec<SpriteInstance>,
+    masked_instances: InstanceSliceBuffer,
+    mask_instances: InstanceSliceBuffer,
 
     last_view: PreparedGpuView,
 }
@@ -422,6 +466,41 @@ impl SpriteGpuCuller {
             .write_if_changed(gpu, buffer, 0, cast_slice(&self.polygon_scratch))?;
         let half_bytes = (cap * std::mem::size_of::<SpriteInstance>()) as u64;
         Ok(Some((buffer.clone(), half_bytes)))
+    }
+
+    pub(crate) fn ensure_masked_instances_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+        draws: &[PreparedMaskedSpriteDraw],
+    ) -> Result<Option<(Buffer, u64)>, GpuError> {
+        if draws.is_empty() {
+            return Ok(None);
+        }
+        if self.device != Some(gpu.id()) {
+            *self = Self::default();
+            self.device = Some(gpu.id());
+        }
+        self.masked_instances.upload_instances(
+            gpu,
+            "acacia.render2d.masked_instances",
+            draws.iter().map(|d| d.instance),
+        )
+    }
+
+    pub(crate) fn ensure_mask_instances_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+        draws: &[PreparedSpriteMaskDraw],
+    ) -> Result<Option<(Buffer, u64)>, GpuError> {
+        if draws.is_empty() {
+            return Ok(None);
+        }
+        if self.device != Some(gpu.id()) {
+            *self = Self::default();
+            self.device = Some(gpu.id());
+        }
+        self.mask_instances
+            .upload_instances(gpu, "acacia.render2d.mask_instances", draws.iter().map(|d| d.instance))
     }
 
     /// Ensure buffers exist for `sprite_count` and `slice_count`, upload view

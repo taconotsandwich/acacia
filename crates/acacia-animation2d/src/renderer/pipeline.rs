@@ -199,7 +199,10 @@ pub fn create_skeleton_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: None,
+        depth_stencil: acacia_render2d::sprite_stencil_depth_state(
+            key.target.stencil_format,
+            key.target.mask_interaction,
+        ),
         multisample: MultisampleState {
             count: key.target.sample_count,
             mask: !0,

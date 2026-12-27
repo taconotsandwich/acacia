@@ -11,11 +11,16 @@ use crate::camera_selection::Render2DView;
 use crate::camera2d::pixel_perfect::output_is_capture;
 use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, render_viewport_rect_for_output};
 use crate::gpu_cull::{
-    NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule, can_use_bindless,
-    can_use_gpu_indirect,
+    NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule_from_boundaries,
+    can_use_bindless, can_use_gpu_indirect,
 };
-use crate::gpu_table::{PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable};
+use crate::gpu_table::{
+    PreparedMaskedSpriteDraw, PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable, encode_slice_boundary_key,
+};
 use crate::sort::IsometricProjection;
+use crate::sprite_mask::{
+    PreparedSpriteMaskDraw, ScheduledMaskOp, SpriteMaskInteraction, collect_visible_sprite_masks,
+};
 
 use super::contributor::RenderDrawRegistry2D;
 
@@ -67,12 +72,56 @@ pub(crate) fn build_cull_params(
     }
 }
 
+pub(crate) fn has_masked_contributor_draw(world: &World) -> bool {
+    let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() else {
+        return false;
+    };
+    let mut contributed = Vec::new();
+    for contributor in registry.iter() {
+        contributed.clear();
+        contributor.collect(world, &mut contributed);
+        if contributed
+            .iter()
+            .any(|draw| draw.mask_interaction != SpriteMaskInteraction::None)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+pub(crate) fn collect_view_masks(
+    world: &World,
+    params: &SpriteCullParams,
+    table: Option<&SpriteGpuTable>,
+) -> (Vec<PreparedSpriteMaskDraw>, Vec<ScheduledMaskOp>) {
+    let Some(atlas_index) = world.get_resource::<SpriteAtlasIndex>() else {
+        return (Vec::new(), Vec::new());
+    };
+    if let Some(group_index) = table.and_then(|t| t.sorting_group_index()) {
+        return collect_visible_sprite_masks(world, params, &atlas_index, Some(group_index));
+    }
+    if crate::sorting_group::world_has_sorting_groups(world) {
+        let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
+        let alpha = if any_previous {
+            acacia_ecs::engine::world_interpolation_alpha(world)
+        } else {
+            1.0
+        };
+        let temp = crate::sorting_group::SortingGroupIndex::build(world, any_previous, alpha);
+        return collect_visible_sprite_masks(world, params, &atlas_index, Some(&temp));
+    }
+    collect_visible_sprite_masks(world, params, &atlas_index, None)
+}
+
 pub(crate) fn collect_non_sprite_draws(
     world: &World,
     contributes: bool,
     world_ui_keys: &[u128],
     world_text_keys: &[u128],
     polygon_draws: &[PreparedPolygonDraw],
+    masked_draws: &[PreparedMaskedSpriteDraw],
+    mask_ops: &[ScheduledMaskOp],
 ) -> Vec<NonSpriteDraw> {
     let mut ordered = Vec::new();
     let mut contributed = Vec::new();
@@ -81,24 +130,40 @@ pub(crate) fn collect_non_sprite_draws(
             contributed.clear();
             contributor.collect(world, &mut contributed);
             ordered.extend(contributed.iter().map(|draw| NonSpriteDraw {
-                sort_key: draw.sort_key,
+                boundary_key: encode_slice_boundary_key(draw.sort_key),
                 kind: NonSpriteDrawKind::Contributor {
                     contributor_index,
                     item_index: draw.item_index,
+                    mask_interaction: draw.mask_interaction,
                 },
             }));
         }
     }
     for (poly_index, poly) in polygon_draws.iter().enumerate() {
         ordered.push(NonSpriteDraw {
-            sort_key: poly.sort_key,
+            boundary_key: poly.boundary_key,
             kind: NonSpriteDrawKind::PolygonSprite(poly_index),
+        });
+    }
+    for (masked_index, masked) in masked_draws.iter().enumerate() {
+        ordered.push(NonSpriteDraw {
+            boundary_key: masked.boundary_key,
+            kind: NonSpriteDrawKind::MaskedSprite(masked_index),
+        });
+    }
+    for &op in mask_ops {
+        ordered.push(NonSpriteDraw {
+            boundary_key: op.boundary_key,
+            kind: NonSpriteDrawKind::MaskOp {
+                mask_index: op.mask_index,
+                op: op.op,
+            },
         });
     }
     #[cfg(feature = "ui-integration")]
     for (ui_index, &sort_key) in world_ui_keys.iter().enumerate() {
         ordered.push(NonSpriteDraw {
-            sort_key,
+            boundary_key: encode_slice_boundary_key(sort_key),
             kind: NonSpriteDrawKind::WorldUI(ui_index),
         });
     }
@@ -106,12 +171,14 @@ pub(crate) fn collect_non_sprite_draws(
     let _ = world_ui_keys;
     for (text_index, &sort_key) in world_text_keys.iter().enumerate() {
         ordered.push(NonSpriteDraw {
-            sort_key,
+            boundary_key: encode_slice_boundary_key(sort_key),
             kind: NonSpriteDrawKind::WorldText(text_index),
         });
     }
-    // Stable sort preserves contributor registration order and polygon tie-break order.
-    ordered.sort_by_key(|draw| draw.sort_key);
+    // Stable sort preserves contributor registration order and polygon/masked
+    // tie-break order while ensuring MaskOp(Increment) runs before tied draws
+    // and MaskOp(Decrement) runs after them.
+    ordered.sort_by_key(|draw| (draw.boundary_key, draw.kind_tie_rank()));
     ordered
 }
 
@@ -163,6 +230,7 @@ pub(crate) fn add_sprite_cull_pass(
     cull_ready_name: &'static str,
     active_view: Render2DView,
     lit_any: bool,
+    use_sprite_stencil: bool,
     interleaved_keys: (Vec<u128>, Vec<u128>),
 ) {
     let (ui_keys_for_cull, text_keys_for_cull) = interleaved_keys;
@@ -188,6 +256,12 @@ pub(crate) fn add_sprite_cull_pass(
                 sprite_resources.supports_first_instance,
             );
             let polygon_draws = table.cull_and_sort_polygons(&params);
+            let masked_draws = table.cull_and_sort_masked(&params);
+            let (mask_draws, mask_ops) = if use_sprite_stencil {
+                collect_view_masks(world, &params, Some(&table))
+            } else {
+                (Vec::new(), Vec::new())
+            };
             let contributes = matches!(active_view, Render2DView::Camera2D(_));
             let non_sprite_draws = collect_non_sprite_draws(
                 world,
@@ -195,9 +269,11 @@ pub(crate) fn add_sprite_cull_pass(
                 &ui_keys_for_cull,
                 &text_keys_for_cull,
                 &polygon_draws,
+                &masked_draws,
+                &mask_ops,
             );
-            let keys: Vec<u128> = non_sprite_draws.iter().map(|d| d.sort_key).collect();
-            let schedule = build_slice_schedule(&keys);
+            let boundaries: Vec<[u32; 4]> = non_sprite_draws.iter().map(|d| d.boundary_key).collect();
+            let schedule = build_slice_schedule_from_boundaries(&boundaries);
 
             let atlas_count = world
                 .get_resource::<SpriteAtlasIndex>()
@@ -250,7 +326,124 @@ pub(crate) fn add_sprite_cull_pass(
                 schedule,
                 non_sprite_draws,
                 polygon_draws,
+                masked_draws,
+                mask_draws,
             });
         });
     });
+}
+
+/// Resolved per-pass special sprite and non-sprite draw lists.
+pub(crate) struct ResolvedPassDraws {
+    pub(crate) polygon_draws: Vec<PreparedPolygonDraw>,
+    pub(crate) masked_draws: Vec<PreparedMaskedSpriteDraw>,
+    pub(crate) mask_draws: Vec<PreparedSpriteMaskDraw>,
+    pub(crate) non_sprite_draws: Vec<NonSpriteDraw>,
+}
+
+/// Resolve the pass's special draw lists from the prepared GPU view (when the
+/// cull pass ran) or directly from `SpriteGpuTable` and active `SpriteMask`s.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn resolve_pass_draws(
+    world: &World,
+    view: Render2DView,
+    gpu_view: Option<&PreparedGpuView>,
+    has_polygon_sprites: bool,
+    has_masked_sprites: bool,
+    use_sprite_stencil: bool,
+    world_ui_keys: &[u128],
+    world_text_keys: &[u128],
+) -> ResolvedPassDraws {
+    if let Some(v) = gpu_view {
+        return ResolvedPassDraws {
+            polygon_draws: v.polygon_draws.clone(),
+            masked_draws: v.masked_draws.clone(),
+            mask_draws: v.mask_draws.clone(),
+            non_sprite_draws: v.non_sprite_draws.clone(),
+        };
+    }
+    let table = world.get_resource::<SpriteGpuTable>();
+    let params = build_cull_params(world, view, 0, false);
+    let polygon_draws = if has_polygon_sprites {
+        table
+            .as_deref()
+            .map(|t| t.cull_and_sort_polygons(&params))
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let masked_draws = if has_masked_sprites {
+        table
+            .as_deref()
+            .map(|t| t.cull_and_sort_masked(&params))
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let (mask_draws, mask_ops) = if use_sprite_stencil {
+        collect_view_masks(world, &params, table.as_deref())
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    if (!polygon_draws.is_empty() || !masked_draws.is_empty())
+        && let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>()
+    {
+        culler_res.lock().set_prepared_view(PreparedGpuView {
+            params,
+            polygon_draws: polygon_draws.clone(),
+            masked_draws: masked_draws.clone(),
+            mask_draws: mask_draws.clone(),
+            ..Default::default()
+        });
+    }
+    let non_sprite_draws = collect_non_sprite_draws(
+        world,
+        matches!(view, Render2DView::Camera2D(_)),
+        world_ui_keys,
+        world_text_keys,
+        &polygon_draws,
+        &masked_draws,
+        &mask_ops,
+    );
+    ResolvedPassDraws {
+        polygon_draws,
+        masked_draws,
+        mask_draws,
+        non_sprite_draws,
+    }
+}
+
+pub(crate) type SpecialInstanceBuffers = (
+    Option<(acacia_gpu::api::Buffer, u64)>,
+    Option<(acacia_gpu::api::Buffer, u64)>,
+    Option<(acacia_gpu::api::Buffer, u64)>,
+);
+
+/// Upload reusable GPU instance buffers for polygon sprites, masked sprites,
+/// and stencil mask draws when any of those draw lists are non-empty.
+pub(crate) fn ensure_special_instance_buffers(
+    world: &World,
+    gpu: &acacia_gpu::GpuDevice,
+    draws: &ResolvedPassDraws,
+) -> SpecialInstanceBuffers {
+    if draws.polygon_draws.is_empty() && draws.masked_draws.is_empty() && draws.mask_draws.is_empty() {
+        return (None, None, None);
+    }
+    let Some(culler_res) = world.get_resource::<SpriteGpuCullerResource>() else {
+        return (None, None, None);
+    };
+    let mut guard = culler_res.lock();
+    let poly_buf = guard
+        .ensure_polygon_instances_buffer(gpu, &draws.polygon_draws)
+        .ok()
+        .flatten();
+    let masked_buf = guard
+        .ensure_masked_instances_buffer(gpu, &draws.masked_draws)
+        .ok()
+        .flatten();
+    let mask_buf = guard
+        .ensure_mask_instances_buffer(gpu, &draws.mask_draws)
+        .ok()
+        .flatten();
+    (poly_buf, masked_buf, mask_buf)
 }

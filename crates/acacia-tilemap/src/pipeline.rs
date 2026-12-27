@@ -21,7 +21,9 @@ use acacia_gpu::api::{
     RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render2d::{RenderPassTarget2D, SPRITE_NORMAL_FORMAT, SpriteTargetSpace};
+use acacia_render2d::{
+    RenderPassTarget2D, SPRITE_NORMAL_FORMAT, SpriteMaskInteraction, SpriteTargetSpace, sprite_stencil_depth_state,
+};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
     BlendState, BufferBindingType, ColorTargetState, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology,
@@ -131,6 +133,10 @@ pub struct TilemapPipelineDescriptor {
     pub sample_count: u32,
     /// The pass also writes the sprite normal target 2D lighting reads.
     pub lit: bool,
+    /// Depth-stencil attachment format when the sprite pass activates stencil.
+    pub stencil_format: Option<TextureFormat>,
+    /// Stencil test for this tilemap draw when `stencil_format` is `Some`.
+    pub mask_interaction: SpriteMaskInteraction,
 }
 
 /// Build the tilemap render pipeline. `view_bgl` and `atlas_bgl` come from
@@ -182,7 +188,7 @@ pub fn create_tilemap_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: None,
+        depth_stencil: sprite_stencil_depth_state(desc.stencil_format, desc.mask_interaction),
         multisample: MultisampleState {
             count: desc.sample_count,
             mask: !0,
