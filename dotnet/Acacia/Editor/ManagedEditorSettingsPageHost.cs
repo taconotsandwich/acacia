@@ -10,6 +10,7 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorSettingsPageHost
 {
+    private readonly Action _onWrite;
     private readonly Dictionary<string, Func<SettingsPage>> _factories = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SettingsPage> _pages = new(StringComparer.Ordinal);
     private ShownPage? _shown;
@@ -17,8 +18,9 @@ internal sealed class ManagedEditorSettingsPageHost
     /// <summary>
     /// The pages of <paramref name="entries"/>; the first one declared under a path is the one shown.
     /// </summary>
-    internal ManagedEditorSettingsPageHost(IEnumerable<SettingsPageEntry> entries)
+    internal ManagedEditorSettingsPageHost(IEnumerable<SettingsPageEntry> entries, Action onWrite)
     {
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         foreach (var entry in entries)
         {
             _factories.TryAdd(entry.Descriptor.Path, entry.Create);
@@ -73,9 +75,20 @@ internal sealed class ManagedEditorSettingsPageHost
     /// canvas raised since the last call. A canvas mounted for an earlier
     /// showing is ignored.
     /// </summary>
-    internal void Present(ulong instance, ulong canvas, IReadOnlyList<WireUIEvent>? events = null)
+    internal void Present(ulong instance, ulong canvas, IReadOnlyList<WireUIEvent>? events, ulong documentInstance)
     {
-        if (_shown is not { } entry || entry.Instance != instance)
+        if (_shown is not { } entry)
+        {
+            return;
+        }
+
+        if (instance == 0)
+        {
+            entry.Session.Unmount();
+            return;
+        }
+
+        if (entry.Instance != instance)
         {
             return;
         }
@@ -84,7 +97,8 @@ internal sealed class ManagedEditorSettingsPageHost
             canvas,
             events,
             EditorSurfaceSession.Owner($"Acacia editor settings page '{entry.Path}'", entry.Page.GetType()),
-            () => ReferenceEquals(_shown, entry)
+            () => ReferenceEquals(_shown, entry),
+            documentInstance
         );
     }
 
@@ -99,7 +113,7 @@ internal sealed class ManagedEditorSettingsPageHost
                 _pages[path] = page;
             }
 
-            var entry = new ShownPage(path, page);
+            var entry = new ShownPage(path, page, _onWrite);
             page.BuildGui(entry.Gui);
             _shown = entry;
         }
@@ -146,11 +160,20 @@ internal sealed class ManagedEditorSettingsPageHost
 
     private sealed class ShownPage
     {
-        public ShownPage(string path, SettingsPage page)
+        public ShownPage(string path, SettingsPage page, Action onWrite)
         {
             Path = path;
             Page = page;
-            Session = new EditorSurfaceSession(new EditorGui(() => Repaints++));
+            Session = new EditorSurfaceSession(
+                new EditorGui(
+                    () =>
+                    {
+                        Repaints++;
+                        onWrite();
+                    },
+                    onWrite
+                )
+            );
         }
 
         public string Path { get; }

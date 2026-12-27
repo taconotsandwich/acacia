@@ -3,9 +3,11 @@
 
 use std::ops::Range;
 
+use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
+use acacia_editor::session::ComponentEditorSection;
 use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
 use acacia_ui_api::{UICommandError, UITextRange};
 use acacia_ui_mount::dom::log_refused_write;
@@ -56,20 +58,58 @@ pub(super) fn to_text_range(range: &UITextRange) -> (Range<usize>, &str) {
 }
 
 /// Apply typed DOM writes recorded on the editor session thread to `world`
-/// before its next UI layout pass. One the document refuses is logged and
-/// leaves the others to land.
+/// before its next UI layout pass. One the document refuses is logged with its
+/// owning surface when known and leaves the others to land.
 pub fn apply_editor_dom_ops(world: &mut World, ops: &[EditorDomOp]) {
     for op in ops {
         let canvas = wire_to_entity(op.canvas());
         let element = op.element().map(wire_to_entity);
         let target = element.unwrap_or(Entity::PLACEHOLDER);
-        let applied = resolve_canvas(world, canvas, target)
+        let resolved = resolve_canvas(world, canvas, target);
+        let owner_canvas = resolved.unwrap_or(canvas);
+        let applied = resolved
             .map_err(ReplayError::from)
             .and_then(|canvas| apply_one(world, canvas, target, op));
         if let Err(error) = applied {
-            log_refused_write(world, &operation_name(op), canvas, element, error);
+            let owner = canvas_owner(world, owner_canvas);
+            log_refused_write(
+                world,
+                owner.as_deref(),
+                &operation_name(op),
+                owner_canvas,
+                element,
+                error,
+            );
         }
     }
+}
+
+/// The editor surface that owns `canvas` in the main thread's canvas maps.
+fn canvas_owner(world: &World, canvas: Entity) -> Option<String> {
+    if let Some(windows) = world.get_resource::<EditorWindowCanvases>()
+        && let Some((id, _)) = windows.0.iter().find(|(_, entry)| **entry == canvas)
+    {
+        if ComponentEditorSection::is_section_id(id) {
+            return Some(format!("inspector GUI '{id}'"));
+        }
+        return Some(format!("editor window '{id}'"));
+    }
+    if let Some(overlays) = world.get_resource::<EditorOverlayCanvases>()
+        && let Some((viewport, id)) = overlays.0.iter().find_map(|(viewport, map)| {
+            map.iter()
+                .find(|(_, entry)| **entry == canvas)
+                .map(|(id, _)| (viewport, id))
+        })
+    {
+        return Some(format!("editor overlay '{id}' in viewport '{viewport}'"));
+    }
+    if let Some(settings) = world.get_resource::<EditorSettingsPageCanvas>()
+        && let Some((instance, entry)) = settings.0
+        && entry == canvas
+    {
+        return Some(format!("editor settings page {instance}"));
+    }
+    None
 }
 
 /// The name `op` has on the wire.

@@ -534,16 +534,26 @@ pub(crate) fn forward_placements(world: &mut World) {
     else {
         return;
     };
-    if let Some(session) = world.get_resource::<SessionHandle>().as_deref() {
-        session.pass_on_presentation(Box::new(forward));
+    let Some(session) = world.get_resource::<SessionHandle>().as_deref().cloned() else {
+        return;
+    };
+    if forward.mounts_changed() {
+        let MountedCanvases {
+            windows,
+            overlays,
+            settings_page,
+        } = MountedCanvases::of(world);
+        session.present_mounts(Box::new(forward), windows, overlays, settings_page);
+        return;
     }
+    session.pass_on_presentation(Box::new(forward));
 }
 
 /// The canvases editor code presents on, each with a document mounted on it.
 ///
 /// The shell makes a canvas in `EarlyUpdate` and its document mounts in
-/// `LateUpdate`. Editor code fills a surface once, when it is handed the
-/// canvas, so a canvas without a document waits for the frame after its mount.
+/// `LateUpdate`; `forward_placements` presents mount changes once layout
+/// settles so editor code never sees an unmounted canvas.
 #[derive(Default)]
 struct MountedCanvases {
     windows: BTreeMap<String, Entity>,
@@ -606,11 +616,15 @@ pub fn forward_presentation(world: &mut World) {
     let Some(session) = world.get_resource::<SessionHandle>().as_deref().cloned() else {
         return;
     };
+    let mounts_changed = forward.as_ref().is_some_and(EditorDomForward::mounts_changed);
     let raises_nothing = canvases.is_empty()
         && overlays.is_empty()
         && settings_page.is_none()
         && forward.as_ref().is_none_or(|forward| forward.events().is_empty());
     match forward {
+        Some(forward) if raises_nothing && mounts_changed => {
+            session.present_mounts(Box::new(forward), canvases, overlays, settings_page);
+        }
         Some(forward) if raises_nothing => session.pass_on_presentation(Box::new(forward)),
         forward => {
             if let Some(ops) = session.present(

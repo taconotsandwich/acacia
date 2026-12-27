@@ -168,7 +168,7 @@ internal sealed class EditorSessionContext : SynchronizationContext
     /// <summary>
     /// What one <see cref="Tick"/> did and left behind.
     /// </summary>
-    /// <param name="Ran">How many items ran.</param>
+    /// <param name="Ran">How many delayed calls and posted items ran (update handlers are not counted).</param>
     /// <param name="UpdatesSubscribed">
     /// An update handler is added, so the next tick has work to run.
     /// </param>
@@ -194,7 +194,7 @@ internal sealed class EditorSessionContext : SynchronizationContext
         foreach (var (handler, name) in updates)
             RunNamed(name, handler);
         var ready = _ready.Count;
-        var ran = delayed.Count + updates.Length + Pump();
+        var ran = delayed.Count + Pump();
         return new(ran, _updates.Count > 0, ready > PumpBound);
     }
 

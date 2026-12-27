@@ -25,7 +25,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
     {
         _gui = content;
         _gui.Load("package://acacia-tilemap3d/Palette.html");
-        _gui.Presented += OnPresented;
+        _gui.Mounted += OnMounted;
         _gui.OnAction("tile-search", action =>
         {
             if (action is InputEvent { Value: UIValue.Text text })
@@ -34,7 +34,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
                 return;
             Refresh();
             if (_mounted && content.Document.GetElementById("tiles") is { } tiles)
-                tiles.ScrollOffset = Vector2.Zero;
+                tiles.SetScrollOffset(Vector2.Zero);
         });
         _gui.OnAction("tile", Select);
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
@@ -61,7 +61,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
 
     internal bool IsMounted => _mounted;
 
-    internal void OnPresented()
+    internal void OnMounted(EditorDocument _)
     {
         _mounted = true;
         Refresh();
@@ -92,7 +92,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
     private void Refresh()
     {
         _gui?.RequestRepaint();
-        if (!_mounted || _gui is null || !_gui.IsPresented)
+        if (!_mounted || _gui is null || !_gui.IsMounted)
             return;
         var brush = Tilemap3DBrush.Current;
         var rows = Filter(Tilemap3DPaintTool.Active?.Tiles ?? [], _search)
@@ -109,13 +109,13 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
         var doc = _gui.Document;
         doc.ReplaceCollection(UICollectionId.FromName("tiles"), rows);
         if (doc.GetElementById("floor-level") is { } floor)
-            floor.ValueAsNumber = brush.FloorLevel;
+            floor.SetValueAsNumber(brush.FloorLevel);
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
             if (doc.GetElementById("mode-" + mode.ToString().ToLowerInvariant()) is { } button)
-                button.ClassList.Toggle("selected", brush.Mode == mode);
+                button.ClassList.Set("selected", brush.Mode == mode);
         foreach (var axis in new[] { CellAxis.PositiveX, CellAxis.PositiveY, CellAxis.PositiveZ })
             if (doc.GetElementById("floor-" + axis) is { } button)
-                button.ClassList.Toggle("selected", brush.FloorAxis == axis);
+                button.ClassList.Set("selected", brush.FloorAxis == axis);
     }
 
     private static UICollectionField Field(string name, UIValue value) =>
@@ -126,7 +126,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
         Tilemap3DBrush.Current.Changed -= Refresh;
         Tilemap3DPaintTool.ContentChanged -= Refresh;
         if (_gui is not null)
-            _gui.Presented -= OnPresented;
+            _gui.Mounted -= OnMounted;
         _gui = null;
         _mounted = false;
     }

@@ -4,14 +4,21 @@ using Acacia.Engine;
 using Acacia.Engine.Input;
 using Acacia.Engine.UI;
 
-[EditorWindow("fixture.presentation-probe", Title = "Probe", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple)]
+[EditorWindow(
+    "fixture.presentation-probe",
+    Title = "Probe",
+    Category = "Tools",
+    Dock = DockArea.Right,
+    Instances = EditorWindowInstances.Multiple
+)]
 public sealed class PresentationProbeWindow : EditorWindow
 {
     private static readonly UICollectionId Rows = UICollectionId.FromName("rows");
 
     private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
     private static UICollectionKey Key(string value) => new(UICollectionKeyKind.Text, 0, value);
-    private static UICollectionField Label(string value) => new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
+    private static UICollectionField Label(string value) =>
+        new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
     private static UICollectionRecord Row(UICollectionKey key, string value) => new(key, [Label(value)]);
 
     protected override void CreateGui(EditorGui gui)
@@ -25,22 +32,22 @@ public sealed class PresentationProbeWindow : EditorWindow
             var gain = ui.GetElementById("probe-gain")!;
             var mute = ui.GetElementById("probe-mute")!;
             var status = ui.GetElementById("probe-status")!;
-            var took = ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
-            took &= note.ClassList.Add("tall");
-            took &= note.SetState("armed", true);
-            took &= ui.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
-            took &= ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
-            took &= ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
-            took &= ui.ApplyCollectionDiff(Rows, [
+            ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
+            note.ClassList.Add("tall");
+            note.SetState("armed", true);
+            ui.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
+            ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
+            ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
+            ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Insert(Row(Key("inserted"), "row inserted"), Key(1)),
                 UICollectionChange.Update(Key(2), [Label("row 2 updated")]),
                 UICollectionChange.Move(Key(3)),
                 UICollectionChange.Remove(Key(1)),
             ]);
-            gain.ValueAsNumber = 0.25;
-            mute.Checked = true;
-            mute.Enabled = false;
-            if (took) status.TextContent = "applied";
+            gain.SetValueAsNumber(0.25);
+            mute.SetChecked(true);
+            mute.SetEnabled(false);
+            status.SetTextContent("applied");
         });
         gui.OnAction("probe-restore", action =>
         {
@@ -51,7 +58,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
             note.ClassList.Remove("tall");
             note.SetState("armed", false);
-            gain.Hidden = true;
+            gain.SetHidden(true);
             ui.ApplyCollectionDiff(Rows, [UICollectionChange.Clear()]);
         });
         gui.OnAction("probe-refused", action =>
@@ -65,7 +72,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             }
             catch (System.ArgumentException)
             {
-                status.TextContent = "refused";
+                status.SetTextContent("refused");
             }
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [

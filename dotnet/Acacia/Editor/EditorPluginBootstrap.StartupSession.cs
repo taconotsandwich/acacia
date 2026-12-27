@@ -46,22 +46,34 @@ internal static partial class EditorPluginBootstrap
         private ManagedGraphExtensionHost _graphs = ManagedGraphExtensionHost.Empty;
         private Assembly[] _assemblies = Array.Empty<Assembly>();
         private readonly TimeSpan _cancelGrace;
+        private readonly unsafe delegate* unmanaged[Cdecl]<ulong, void> _refresh;
+        private readonly ulong _session;
         private bool _started;
+        private volatile bool _notifyWrites;
 
         private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
             _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
+            _refresh = _startupRefresh;
+            _session = _startupSessionToken;
             _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             _projectIdentity = paths.State?.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
-                context: new EditorSessionContext(_startupWake, _startupWakeSession)
+                NotifyManagedWrite,
+                context: new EditorSessionContext(_startupWake, _startupSessionToken)
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
             Routes = new RouteRegistry(Array.Empty<RouteEntry>(), _host.Context);
+        }
+
+        private unsafe void NotifyManagedWrite()
+        {
+            if (_notifyWrites && _refresh is not null)
+                _refresh(_session);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
@@ -77,7 +89,7 @@ internal static partial class EditorPluginBootstrap
 
         /// <summary>The settings pages this session declares and the one Project Settings shows.</summary>
         internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } =
-            new(Array.Empty<SettingsPageEntry>());
+            new(Array.Empty<SettingsPageEntry>(), () => { });
 
         internal EditorToolHost Tools { get; } = new();
 
@@ -154,7 +166,10 @@ internal static partial class EditorPluginBootstrap
                     session._windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
                     session._gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
                     session._settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
-                    session.SettingsPages = new ManagedEditorSettingsPageHost(session._settingsPages);
+                    session.SettingsPages = new ManagedEditorSettingsPageHost(
+                        session._settingsPages,
+                        session.NotifyManagedWrite
+                    );
                     session._toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
                     session.Routes = new RouteRegistry(
                         tables.SelectMany(source => source.Table.Routes),
@@ -177,7 +192,8 @@ internal static partial class EditorPluginBootstrap
                         assembly.GetName().Name ?? assembly.FullName ?? string.Empty;
                     session.ComponentEditors = ComponentEditorRegistry.Create(
                         tables.Select(source => (source.Level, Name(source.Assembly), source.Table.ComponentEditors)),
-                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers))
+                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers)),
+                        session.NotifyManagedWrite
                     );
                     session.Declarations = CreateDeclarations(
                         session._assemblies,
@@ -236,6 +252,7 @@ internal static partial class EditorPluginBootstrap
                 }
 
                 _host.Windows.CompleteInitialization();
+                _notifyWrites = true;
 
                 Declarations = CreateDeclarations(
                     _assemblies,
@@ -291,6 +308,7 @@ internal static partial class EditorPluginBootstrap
 
         private IReadOnlyList<EditorWindowState> Retire(bool capture, Action<string> warn)
         {
+            _notifyWrites = false;
             if (_bridge is null)
             {
                 return Array.Empty<EditorWindowState>();
@@ -358,7 +376,7 @@ internal static partial class EditorPluginBootstrap
                 _windowTypes = Array.Empty<EditorWindowEntry>();
                 _gizmos = Array.Empty<GizmoDrawerEntry>();
                 _settingsPages = Array.Empty<SettingsPageEntry>();
-                SettingsPages = new ManagedEditorSettingsPageHost(_settingsPages);
+                SettingsPages = new ManagedEditorSettingsPageHost(_settingsPages, () => { });
                 _toolEntries = Array.Empty<EditorToolEntry>();
                 _validators = Array.Empty<EditorMenuValidatorEntry>();
                 _windowShortcuts = Array.Empty<EditorShortcutEntry>();
@@ -526,11 +544,12 @@ internal static partial class EditorPluginBootstrap
         /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>
         internal void Present(
             IReadOnlyDictionary<string, ulong> canvases,
-            IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+            IReadOnlyDictionary<string, WireUIEvent[]>? events,
+            IReadOnlyDictionary<string, ulong> instances
         )
         {
-            _host.Windows.Present(canvases, events);
-            ComponentEditors.Present(canvases, events);
+            _host.Windows.Present(canvases, events, instances);
+            ComponentEditors.Present(canvases, events, instances);
         }
 
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>

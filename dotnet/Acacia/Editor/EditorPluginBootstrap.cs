@@ -341,10 +341,11 @@ internal static partial class EditorPluginBootstrap
     /// <summary>
     /// Run the loaded session's due work, once per session tick on the thread
     /// that owns the session: the calls its editor code delayed, its update
-    /// handlers and what it awaited and has resumed. Returns how many items
-    /// ran, shifted left by two, with bit 0 set while an update handler is
-    /// added and bit 1 set when more posted work was ready than one tick
-    /// runs; 0 when no session is loaded, and a negative code on failure.
+    /// handlers and what it awaited and has resumed. Returns how many delayed
+    /// calls and posted items ran (update handlers are not counted), shifted
+    /// left by two, with bit 0 set while an update handler is added and bit 1
+    /// set when more posted work was ready than one tick runs; 0 when no
+    /// session is loaded, and a negative code on failure.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
     public static int TickStartupSession()

@@ -66,7 +66,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void ComponentEditorRegistry_RefusesASectionThatDoesNotListItsNodeFirst()
     {
-        var registry = ComponentEditorRegistry.Create([], []);
+        var registry = ComponentEditorRegistry.Create([], [], () => { });
         foreach (var nodes in new[] { new[] { "b", "a" }, Array.Empty<string>() })
         {
             var error = Assert.Throws<ArgumentException>(() =>

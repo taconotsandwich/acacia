@@ -11,8 +11,12 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorOverlayHost
 {
+    private readonly Action _onWrite;
     private readonly SortedDictionary<string, OverlayRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> _viewports = new(StringComparer.Ordinal);
+
+    internal ManagedEditorOverlayHost(Action onWrite) =>
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -58,7 +62,7 @@ internal sealed class ManagedEditorOverlayHost
                 var overlay = registration.Factory()
                     ?? throw new InvalidOperationException("its factory returned null");
                 overlay.Create(new Viewport(new ViewportId(viewport)));
-                entry = new LiveOverlay(id, overlay);
+                entry = new LiveOverlay(id, overlay, _onWrite);
                 overlay.BuildPanelContent(entry.Gui);
                 live.Add(entry);
             }
@@ -167,26 +171,38 @@ internal sealed class ManagedEditorOverlayHost
     /// </summary>
     internal void Present(
         IReadOnlyDictionary<string, Dictionary<string, ulong>> canvases,
-        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+        IReadOnlyDictionary<string, WireUIEvent[]>? events,
+        IReadOnlyDictionary<string, ulong> instances
     )
     {
-        foreach (var (viewport, overlays) in canvases)
+        ArgumentNullException.ThrowIfNull(canvases);
+        ArgumentNullException.ThrowIfNull(instances);
+        foreach (var (viewport, live) in _viewports.ToArray())
         {
-            foreach (var (id, canvas) in overlays)
+            canvases.TryGetValue(viewport, out var viewportCanvases);
+            foreach (var entry in live.ToArray())
             {
-                var entry = Find(viewport, id);
-                if (entry is null)
+                if (!ReferenceEquals(Find(viewport, entry.Id), entry))
                     continue;
+                if (viewportCanvases is null || !viewportCanvases.TryGetValue(entry.Id, out var canvas))
+                {
+                    entry.Session.Unmount();
+                    continue;
+                }
+                string key = canvas.ToString(CultureInfo.InvariantCulture);
                 WireUIEvent[]? canvasEvents = null;
-                events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
+                events?.TryGetValue(key, out canvasEvents);
+                ulong documentInstance = 0;
+                instances.TryGetValue(key, out documentInstance);
                 entry.Session.PresentAndDispatch(
                     canvas,
                     canvasEvents,
                     EditorSurfaceSession.Owner(
-                        $"Acacia editor overlay '{id}' in viewport '{viewport}'",
+                        $"Acacia editor overlay '{entry.Id}' in viewport '{viewport}'",
                         entry.Overlay.GetType()
                     ),
-                    () => ReferenceEquals(Find(viewport, id), entry)
+                    () => ReferenceEquals(Find(viewport, entry.Id), entry),
+                    documentInstance
                 );
             }
         }
@@ -205,17 +221,28 @@ internal sealed class ManagedEditorOverlayHost
         {
             throw new ArgumentException($"An editor overlay is already registered with id '{descriptor.Id}'.");
         }
+
+        _onWrite();
     }
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);
 
     private sealed class LiveOverlay
     {
-        public LiveOverlay(string id, EditorOverlay overlay)
+        public LiveOverlay(string id, EditorOverlay overlay, Action onWrite)
         {
             Id = id;
             Overlay = overlay;
-            Session = new EditorSurfaceSession(new EditorGui(() => Repaints++));
+            Session = new EditorSurfaceSession(
+                new EditorGui(
+                    () =>
+                    {
+                        Repaints++;
+                        onWrite();
+                    },
+                    onWrite
+                )
+            );
         }
 
         public string Id { get; }

@@ -47,7 +47,8 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
                         new("single", "Single", () => new SliderTestDrawer()),
                     ]
                 ),
-            }
+            },
+            () => { }
         );
 
         Assert.Equal(

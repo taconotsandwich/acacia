@@ -13,7 +13,7 @@ internal static class EditorApi
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
     internal static IDisposable InstallNativeHost(IEditorHostTransport transport) =>
-        InstallBridge(new EditorHostBridge(new NativeEditorHost(transport)));
+        InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { })));
 
     /// <summary>The host of the installed bridge, whose managers take the editor code's registrations.</summary>
     internal static NativeEditorHost NativeHost =>

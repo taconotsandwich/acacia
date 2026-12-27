@@ -1,4 +1,41 @@
-use crate::presentation::{EditorDomOp, PresentationPayload};
+use crate::presentation::{EditorDomForward, EditorDomOp, PresentationPayload, SessionPresentation};
+
+fn present_surfaces(
+    state: &super::SessionState,
+    presentation: &SessionPresentation,
+    forward: Option<PresentationPayload>,
+    canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
+    overlays: &OverlayCanvasMap,
+    settings_page: Option<(u64, acacia_core::Entity)>,
+) {
+    let mounts_changed = forward
+        .as_deref()
+        .and_then(|payload| payload.downcast_ref::<EditorDomForward>())
+        .is_some_and(EditorDomForward::mounts_changed);
+    if let Some(forward) = forward {
+        presentation.receive(forward);
+    }
+    let Some(services) = state.services() else {
+        return;
+    };
+    if (!canvases.is_empty() || mounts_changed)
+        && let Err(error) = services.present_extension_windows(canvases)
+    {
+        tracing::error!(%error, "editor window presentation failed");
+    }
+    if (!overlays.is_empty() || mounts_changed)
+        && let Err(error) = services.present_extension_overlays(overlays)
+    {
+        tracing::error!(%error, "editor overlay presentation failed");
+    }
+    if let Some((instance, canvas)) = settings_page {
+        if let Err(error) = services.present_extension_settings(instance, canvas) {
+            tracing::error!(%error, "editor settings page presentation failed");
+        }
+    } else if mounts_changed && let Err(error) = services.unmount_extension_settings() {
+        tracing::error!(%error, "editor settings page presentation failed");
+    }
+}
 
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
@@ -18,27 +55,7 @@ impl super::SessionHandle {
         let feed = self.feed.clone();
         self.run_state(move |state| {
             if let Some(presentation) = state.presentation() {
-                if let Some(forward) = forward {
-                    presentation.receive(forward);
-                }
-                if !canvases.is_empty()
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_windows(&canvases)
-                {
-                    tracing::error!(%error, "editor window presentation failed");
-                }
-                if !overlays.is_empty()
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_overlays(&overlays)
-                {
-                    tracing::error!(%error, "editor overlay presentation failed");
-                }
-                if let Some((instance, canvas)) = settings_page
-                    && let Some(services) = state.services()
-                    && let Err(error) = services.present_extension_settings(instance, canvas)
-                {
-                    tracing::error!(%error, "editor settings page presentation failed");
-                }
+                present_surfaces(state, presentation, forward, &canvases, &overlays, settings_page);
                 let mut batches = feed.take_presentation();
                 batches.extend(presentation.take());
                 let _ = taken.send(batches);
@@ -46,6 +63,24 @@ impl super::SessionHandle {
             acacia_editor_protocol::EditorHostResponse::success(None)
         });
         took.try_recv().ok()
+    }
+
+    /// Hand the session thread a mount change without waiting on the main
+    /// thread, presenting the mounted surfaces right after `receive` so no
+    /// editor code runs between the new document landing and `Present`.
+    pub fn present_mounts(
+        &self,
+        forward: PresentationPayload,
+        canvases: std::collections::BTreeMap<String, acacia_core::Entity>,
+        overlays: OverlayCanvasMap,
+        settings_page: Option<(u64, acacia_core::Entity)>,
+    ) {
+        let _ = self.queue_state(move |state| {
+            if let Some(presentation) = state.presentation() {
+                present_surfaces(state, presentation, Some(forward), &canvases, &overlays, settings_page);
+            }
+            acacia_editor_protocol::EditorHostResponse::success(None)
+        });
     }
 
     /// Hand the session thread a delivery that raises nothing there, without

@@ -455,3 +455,199 @@ fn window_opens_the_asset_it_declares(backend: Backend) {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+const REMOUNT_FIRST: &str = concat!(
+    r#"<!DOCTYPE html><html><body style="display:flex;flex-direction:column;width:100%;height:100%">"#,
+    r#"<button id="remount-swap" style="width:120px;height:32px">Swap</button>"#,
+    r#"<label id="first-label">first</label>"#,
+    r#"</body></html>"#,
+);
+
+const REMOUNT_SECOND: &str = concat!(
+    r#"<!DOCTYPE html><html><body style="display:flex;flex-direction:column;width:100%;height:100%">"#,
+    r#"<label id="remount-result">pending</label>"#,
+    r#"</body></html>"#,
+);
+
+const REMOUNT_WINDOW: &str = r#"
+using System;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+using Acacia.Engine.UI;
+
+[EditorWindow("fixture.remount-probe", Title = "Remount", Category = "Tools", Dock = DockArea.Right)]
+public sealed class RemountProbeWindow : EditorWindow
+{
+    private int _mounts;
+    private EditorDocument? _firstDoc;
+    private UIDocumentInstanceId _firstInstance;
+    private EditorElement? _firstLabel;
+
+    protected override void CreateGui(EditorGui gui)
+    {
+        gui.Load("assets/editor/First.html");
+        gui.Mounted += doc =>
+        {
+            _mounts++;
+            if (_mounts == 1)
+            {
+                _firstDoc = doc;
+                _firstInstance = doc.DocumentInstance;
+                _firstLabel = doc.GetElementById("first-label");
+                return;
+            }
+            var sameCanvas = doc.Canvas == _firstDoc!.Canvas;
+            var newInstance = doc.DocumentInstance != _firstInstance && doc.DocumentInstance.Value != 0;
+            var staleIsMountedFalse = !_firstDoc.IsMounted;
+            var staleInstanceKept = _firstDoc.DocumentInstance == _firstInstance;
+            var lookupFailed = ThrowsRemounted(() => _firstDoc.GetElementById("first-label"));
+            var readFailed = ThrowsRemounted(() => _firstLabel!.GetBoundingClientRect());
+            var writeFailed = ThrowsRemounted(() => _firstLabel!.SetTextContent("stale"));
+            var classFailed = ThrowsRemounted(() => _firstLabel!.ClassList.Add("stale"));
+            var styleFailed = ThrowsRemounted(() => _firstLabel!.Style.SetProperty("color", "red"));
+            var ok = sameCanvas && newInstance && staleIsMountedFalse && staleInstanceKept
+                && lookupFailed && readFailed && writeFailed && classFailed && styleFailed;
+            doc.GetElementById("remount-result")?.SetTextContent(ok ? $"mounts:{_mounts}" : $"bad:{_mounts}");
+        };
+        gui.OnAction("remount-swap", action =>
+        {
+            if (action.EventType != "click") return;
+            gui.Load("assets/editor/Second.html");
+            gui.RequestRepaint();
+        });
+    }
+
+    private static bool ThrowsRemounted(Action action)
+    {
+        try
+        {
+            action();
+            return false;
+        }
+        catch (InvalidOperationException error)
+        {
+            return error.Message.Contains("remounted", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+}
+"#;
+
+#[test]
+fn managed_window_remounted_document_and_element_throw_on_same_canvas_swap() {
+    let _turn = managed_session_turn();
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"remount\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-ui\"]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();
+    std::fs::write(project.path().join("assets/editor/First.html"), REMOUNT_FIRST).unwrap();
+    std::fs::write(project.path().join("assets/editor/Second.html"), REMOUNT_SECOND).unwrap();
+    let worker = std::path::PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("the editor UI recipe supplies the fixture worker"),
+    );
+    let imports = acacia_import::ProjectImportService::open_with_worker(
+        project.path(),
+        acacia_asset::RuntimeRole::Client,
+        &acacia_asset::ImportTarget::editor(),
+        &worker,
+    )
+    .unwrap();
+    imports.import_all().unwrap();
+    imports.shutdown().unwrap();
+
+    let build = tempfile::tempdir().unwrap();
+    let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
+    let assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        build.path(),
+        &[("RemountWindow.cs", REMOUNT_WINDOW)],
+    );
+    let (mut app, thread, entity) = service_fixture_with(session);
+    thread
+        .handle()
+        .with_services(move |services| {
+            services
+                .reload_extensions(Some(&assembly))
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        })
+        .unwrap()
+        .unwrap();
+    run_until_idle(&mut app);
+
+    let window_id = "fixture.remount-probe";
+    let declarations = thread
+        .handle()
+        .with_services(move |services| {
+            services.dock().borrow_mut().open_or_select_panel(window_id);
+            services.sync_extension_windows();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let frame = editor_dock.frames.get_mut(&0).unwrap();
+    let leaf = frame
+        .leaves
+        .iter_mut()
+        .find(|leaf| leaf.selected_panel == "viewport")
+        .unwrap();
+    leaf.selected_panel = window_id.into();
+    leaf.selected_panel_known = false;
+    drop(editor_dock);
+    run_until_idle(&mut app);
+    window_focus(&mut app, true);
+    run_until_idle(&mut app);
+
+    let (canvas, swap_btn) = {
+        let store = app.world.resource::<UIDocumentStore>();
+        store
+            .iter()
+            .find_map(|(canvas, document)| {
+                (*canvas != entity)
+                    .then(|| {
+                        document
+                            .element_handle(&app.world, "remount-swap")
+                            .map(|el| (*canvas, el))
+                    })
+                    .flatten()
+            })
+            .expect("First.html mounted on window canvas")
+    };
+    let rect = {
+        let store = app.world.resource::<UIDocumentStore>();
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(canvas).unwrap(), swap_btn).unwrap()
+    };
+    let center = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
+    pointer_frame(&mut app, center, true);
+    pointer_frame(&mut app, center, false);
+    run_until_idle(&mut app);
+
+    let declarations = thread
+        .handle()
+        .with_services(|services| EditorDeclarationSnapshot::from_services(services))
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
+
+    let text = {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(canvas).expect("same canvas still mounted");
+        let result = document
+            .element_handle(&app.world, "remount-result")
+            .expect("Second.html mounted on the same canvas");
+        acacia_ui_mount::presentation_text(&app.world, document, result).unwrap()
+    };
+    assert_eq!(
+        text, "mounts:2",
+        "replacing a window's document on the same canvas must fire Mounted twice total and reject stale handles"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

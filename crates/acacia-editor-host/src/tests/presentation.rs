@@ -61,6 +61,7 @@ fn forwarder_and_proxy_track_mount_metadata_withdraw_and_remount() {
 
     forwarder.present(canvas);
     let delivery = forwarder.forward(&world).expect("present triggers delivery");
+    assert!(delivery.mounts_changed(), "initial mount reports mounts_changed");
     proxy.receive(delivery);
 
     assert!(proxy.presents(canvas));
@@ -78,6 +79,7 @@ fn forwarder_and_proxy_track_mount_metadata_withdraw_and_remount() {
 
     forwarder.withdraw(canvas);
     let withdrawn = forwarder.forward(&world).expect("withdraw triggers delivery");
+    assert!(withdrawn.mounts_changed(), "withdraw reports mounts_changed");
     proxy.receive(withdrawn);
     assert!(!proxy.presents(canvas));
     assert!(!proxy.is_mounted(canvas));
@@ -712,4 +714,76 @@ fn a_write_refused_at_replay_is_logged_and_leaves_the_others_to_land() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(presentation_text(&world, state, note).unwrap(), "updated");
+}
+
+#[test]
+fn a_write_refused_at_replay_reports_its_surface_owner() {
+    use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
+
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let c_bits = entity_to_u64(canvas);
+    let note = entity_to_u64(proxy.get_element_by_id(canvas, "note").unwrap());
+    let refused_op = || EditorDomOp::SetChecked {
+        canvas: c_bits,
+        element: note,
+        value: true,
+    };
+
+    world.insert_resource(EditorWindowCanvases([("fixture.palette".into(), canvas)].into()));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor window 'fixture.palette'"),
+        "window owner must be named in replay refusal: {messages:?}"
+    );
+
+    for inspector_id in [
+        "component-editor:a|script://GameAssembly/Game.Turret",
+        "field-drawer:a|script://GameAssembly/Game.Turret|Range",
+    ] {
+        world.insert_resource(EditorWindowCanvases([(inspector_id.into(), canvas)].into()));
+        assert_eq!(proxy.record(refused_op()), Ok(()));
+        let messages = logged(LogLevel::Error, || {
+            apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+        });
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(
+            messages[0].contains(&format!("inspector GUI '{inspector_id}'")),
+            "inspector GUI owner must be named in replay refusal: {messages:?}"
+        );
+        assert!(
+            !messages[0].contains("editor window"),
+            "inspector GUI must not be reported as an editor window: {messages:?}"
+        );
+    }
+
+    world.insert_resource(EditorWindowCanvases::default());
+    world.insert_resource(EditorOverlayCanvases(
+        [("world".into(), [("fixture.stats".into(), canvas)].into())].into(),
+    ));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor overlay 'fixture.stats' in viewport 'world'"),
+        "overlay owner must be named in replay refusal: {messages:?}"
+    );
+
+    world.insert_resource(EditorOverlayCanvases::default());
+    world.insert_resource(EditorSettingsPageCanvas(Some((4, canvas))));
+    assert_eq!(proxy.record(refused_op()), Ok(()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("editor settings page 4"),
+        "settings page owner must be named in replay refusal: {messages:?}"
+    );
 }

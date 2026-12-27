@@ -18,7 +18,7 @@ public sealed class TurretEditor : ComponentEditor<Turret>
         gui.OnAction("turret-fire", action =>
         {
             if (action.EventType == "click" && gui.Document.GetElementById("turret-status") is { } status)
-                status.TextContent = "fired";
+                status.SetTextContent("fired");
         });
     }
 }

@@ -280,7 +280,6 @@ crates/acacia-editor-app/tests/editor_ui/game_input_scaled.rs	-	1
 crates/acacia-editor-app/tests/editor_ui/inspector_instance_scripts.rs	-	1
 crates/acacia-editor-app/tests/editor_ui/managed_windows.rs	-	1
 crates/acacia-editor-app/tests/editor_ui/managed_windows/palette_window.cs	-	1
-crates/acacia-editor-app/tests/editor_ui/presentation_helpers/probe_window.cs	-	3
 crates/acacia-editor-app/tests/editor_ui/settings.rs	-	1
 crates/acacia-editor-app/tests/editor_ui/transport.rs	-	1
 crates/acacia-editor-app/tests/editor_ui/tree_drag.rs	-	1

@@ -42,19 +42,27 @@ internal static partial class EditorPluginBootstrap
     private static unsafe delegate* unmanaged[Cdecl]<ulong, void> _startupWake;
 
     [ThreadStatic]
-    private static ulong _startupWakeSession;
+    private static unsafe delegate* unmanaged[Cdecl]<ulong, void> _startupRefresh;
+
+    [ThreadStatic]
+    private static ulong _startupSessionToken;
 
     /// <summary>
-    /// Bind the call that has the host tick the session thread
-    /// <paramref name="session"/> names. The session this thread loads next
-    /// makes it, from any thread, each time its code queues work for the
-    /// session's next tick, so the host need not tick to look for some.
+    /// Bind the calls that wake and mark the session thread <paramref name="session"/>
+    /// names. The session this thread loads next calls <paramref name="wake"/>
+    /// when its code queues work for the next tick, and <paramref name="refresh"/>
+    /// when a write C# serves itself changes managed editor state.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupWake))]
-    public static unsafe void BindStartupWake(delegate* unmanaged[Cdecl]<ulong, void> wake, ulong session)
+    public static unsafe void BindStartupWake(
+        delegate* unmanaged[Cdecl]<ulong, void> wake,
+        delegate* unmanaged[Cdecl]<ulong, void> refresh,
+        ulong session
+    )
     {
         _startupWake = wake;
-        _startupWakeSession = session;
+        _startupRefresh = refresh;
+        _startupSessionToken = session;
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]

@@ -19,7 +19,7 @@ public sealed class EditorReportTests
     public void A_failing_action_handler_is_reported_with_its_window_and_the_batch_still_runs()
     {
         const ulong canvas = (1UL << 32) | 7UL;
-        var host = new NativeEditorHost(new NullTransport());
+        var host = new NativeEditorHost(new NullTransport(), () => { });
         using var reports = new EditorReportCapture();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -39,7 +39,8 @@ public sealed class EditorReportTests
                         new WireUIEvent(1, 2, []),
                         Click(canvas, "next", sequence: 3),
                     ],
-                }
+                },
+                new Dictionary<string, ulong> { [canvas.ToString(CultureInfo.InvariantCulture)] = 1 }
             );
 
             Assert.Equal(new[] { "after:apply", "next" }, window.Handled);
@@ -59,6 +60,37 @@ public sealed class EditorReportTests
             },
             unread => Assert.StartsWith($"{owner} could not read UI event 2 of frame 1: ", unread)
         );
+    }
+
+    [Fact]
+    public void A_failing_mounted_handler_is_reported_with_its_owner_and_later_handlers_still_run()
+    {
+        const ulong canvas = (1UL << 32) | 9UL;
+        var gui = new EditorGui(() => { }, () => { });
+        var session = new EditorSurfaceSession(gui);
+        EditorDocument? seen = null;
+        gui.Mounted += _ => ThrowFromExtension("the mounted handler cannot run");
+        gui.Mounted += doc => seen = doc;
+
+        using var reports = new EditorReportCapture();
+        Assert.False(gui.IsMounted);
+        session.PresentAndDispatch(
+            canvas,
+            events: null,
+            "Acacia editor window 'test.mounted'",
+            () => true,
+            documentInstance: 1
+        );
+
+        Assert.True(gui.IsMounted);
+        Assert.NotNull(seen);
+        Assert.Equal(new Acacia.Engine.Entity(canvas), seen!.Canvas);
+        Assert.Equal(new UIDocumentInstanceId(1), seen.DocumentInstance);
+        Assert.Same(seen, gui.Document);
+        var error = Assert.Single(reports.Errors);
+        Assert.StartsWith("Acacia editor window 'test.mounted' failed to handle Mounted: ", error);
+        Assert.Contains("the mounted handler cannot run", error);
+        Assert.Contains(nameof(ThrowFromExtension), error);
     }
 
     [Fact]
@@ -204,7 +236,7 @@ public sealed class EditorReportTests
     public void A_failing_command_is_reported_with_its_stack_and_fails_with_its_message()
     {
         const string id = "acacia.tests.failing-command";
-        var host = new NativeEditorHost(new NullTransport());
+        var host = new NativeEditorHost(new NullTransport(), () => { });
         using var reports = new EditorReportCapture();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {

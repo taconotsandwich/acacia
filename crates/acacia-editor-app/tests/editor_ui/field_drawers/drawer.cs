@@ -27,7 +27,7 @@ public sealed class RangeDrawer : FieldDrawer
             if (action.EventType != "click") return;
             field.SetValue(PropertyValue.Float(max));
             if (field.GetValue().FloatValue != max) throw new InvalidOperationException("Rust field did not change");
-            if (gui.Document.GetElementById("turret-status") is { } status) status.TextContent = "fired";
+            if (gui.Document.GetElementById("turret-status") is { } status) status.SetTextContent("fired");
         });
     }
 }

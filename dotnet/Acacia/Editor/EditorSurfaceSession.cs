@@ -12,6 +12,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
     internal ulong Instance { get; } = (ulong)Interlocked.Increment(ref _nextInstance);
     internal EditorGui Gui { get; } = gui;
     internal ulong Canvas { get; private set; }
+    internal ulong DocumentInstance { get; private set; }
 
     /// <summary>
     /// Names a surface in its reports: <paramref name="surface"/>, and the extension type that declared it.
@@ -24,6 +25,17 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         return $"{surface} ({declaredBy.FullName ?? declaredBy.Name} in extension '{extension}')";
     }
 
+    /// <summary>Unmounts this surface when its canvas or document is no longer mounted.</summary>
+    internal void Unmount()
+    {
+        if (Canvas != 0 || DocumentInstance != 0)
+        {
+            Canvas = 0;
+            DocumentInstance = 0;
+            Gui.Unmount();
+        }
+    }
+
     /// <summary>
     /// Binds the surface to <paramref name="canvas"/> and runs its handlers for <paramref name="events"/> while
     /// <paramref name="isCurrent"/> holds. Binding, reading an event and each handler fail on their own: the failure
@@ -33,20 +45,19 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
         ulong canvas,
         IReadOnlyList<WireUIEvent>? events,
         string owner,
-        Func<bool> isCurrent
+        Func<bool> isCurrent,
+        ulong documentInstance
     )
     {
-        if (Canvas != canvas)
+        if (documentInstance == 0)
+        {
+            Unmount();
+        }
+        else if (Canvas != canvas || DocumentInstance != documentInstance)
         {
             Canvas = canvas;
-            try
-            {
-                Gui.Present(new Document(new Acacia.Engine.Entity(canvas)));
-            }
-            catch (Exception error)
-            {
-                EditorReports.Error($"{owner} failed to present: {error}");
-            }
+            DocumentInstance = documentInstance;
+            Gui.Present(new Acacia.Engine.Entity(canvas), new UIDocumentInstanceId(documentInstance), owner);
         }
 
         if (events is null)

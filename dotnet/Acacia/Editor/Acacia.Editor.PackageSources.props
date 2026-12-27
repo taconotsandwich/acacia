@@ -210,7 +210,11 @@
     <Compile Include="SettingsPageEntry.cs" />
     <Compile Include="ComponentEditorEntry.cs" />
     <Compile Include="FieldDrawerEntry.cs" />
+    <Compile Include="EditorClassList.cs" />
+    <Compile Include="EditorDocument.cs" />
+    <Compile Include="EditorElement.cs" />
     <Compile Include="EditorGui.cs" />
+    <Compile Include="EditorStyleDeclaration.cs" />
     <Compile Include="EditorSurfaceSession.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
     <Compile Include="EditorPluginBootstrap.Declarations.cs" />

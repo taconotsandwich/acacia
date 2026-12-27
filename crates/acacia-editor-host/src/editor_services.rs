@@ -257,10 +257,24 @@ impl EditorServices {
         &self.session
     }
 
+    /// Drain the session-level refresh flag set by writes C# editor code served
+    /// itself. When set, marks menu state and managed surfaces due for refresh.
+    pub(crate) fn take_managed_refresh(&self) -> bool {
+        if crate::managed_editor::live_host::take_managed_refresh() {
+            self.editor_events.invalidate_menu_state();
+            self.window_refresh_due.set(true);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Tell the loaded editor code what changed since it last heard. Call
     /// with no session borrow held and the live host entered.
     pub fn deliver_editor_events(self: &Rc<Self>) {
+        self.take_managed_refresh();
         self.deliver_pending_editor_events();
+        self.take_managed_refresh();
         if self.window_refresh_due.take() {
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error.to_string());

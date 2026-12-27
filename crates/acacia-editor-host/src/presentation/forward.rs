@@ -76,6 +76,7 @@ impl PresentedDocument {
 #[derive(Clone, Debug)]
 pub struct EditorDomForward {
     canvases: Option<Vec<PresentedCanvas>>,
+    mounts_changed: bool,
     events: Vec<ForwardedUIEvent>,
 }
 
@@ -83,6 +84,11 @@ impl EditorDomForward {
     /// The UI events this delivery carries, oldest first.
     pub fn events(&self) -> &[ForwardedUIEvent] {
         &self.events
+    }
+
+    /// Whether any presented canvas gained, lost or switched its mounted document.
+    pub fn mounts_changed(&self) -> bool {
+        self.mounts_changed
     }
 
     pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, Vec<ForwardedUIEvent>) {
@@ -121,28 +127,35 @@ impl EditorDomForwarder {
     /// Build the delivery that brings the proxy up to date with `world`, or
     /// `None` when nothing changed and no new UI events arrived.
     pub fn forward(&mut self, world: &World) -> Option<EditorDomForward> {
-        let canvases = self.canvases(world);
+        let (canvases, mounts_changed) = self.canvases(world);
         let events = match world.resources().borrow::<EngineEventQueue>() {
             Some(queue) => self.events(&queue),
             None => Vec::new(),
         };
-        (canvases.is_some() || !events.is_empty()).then_some(EditorDomForward { canvases, events })
+        (canvases.is_some() || !events.is_empty()).then_some(EditorDomForward {
+            canvases,
+            mounts_changed,
+            events,
+        })
     }
 
     /// Build the delivery of the canvases and element positions alone, or
     /// `None` when none changed. UI events wait for [`Self::forward`].
     pub fn forward_canvases(&mut self, world: &World) -> Option<EditorDomForward> {
-        self.canvases(world).map(|canvases| EditorDomForward {
+        let (canvases, mounts_changed) = self.canvases(world);
+        canvases.map(|canvases| EditorDomForward {
             canvases: Some(canvases),
+            mounts_changed,
             events: Vec::new(),
         })
     }
 
-    /// The presented canvases, or `None` while they are what was sent last.
+    /// The presented canvases, or `None` while they are what was sent last,
+    /// together with whether any canvas's mounted document instance changed.
     ///
     /// Only a canvas whose mark differs is read, and what it reads is sent
     /// only when it differs from what the session thread already holds.
-    fn canvases(&mut self, world: &World) -> Option<Vec<PresentedCanvas>> {
+    fn canvases(&mut self, world: &World) -> (Option<Vec<PresentedCanvas>>, bool) {
         let store = world.resources().borrow::<UIDocumentStore>();
         let mounted = |canvas| store.as_deref().and_then(|store| store.get(canvas));
         let marks: Vec<_> = self
@@ -156,7 +169,7 @@ impl EditorDomForwarder {
             })
             .collect();
         if self.sent.is_some() && self.marks == marks {
-            return None;
+            return (None, false);
         }
         let sent = self.sent.as_deref();
         let mut changed = sent.is_none_or(|sent| {
@@ -164,6 +177,10 @@ impl EditorDomForwarder {
                 .iter()
                 .map(|presented| presented.canvas)
                 .eq(marks.iter().map(|&(canvas, _)| canvas))
+        });
+        let mut mounts_changed = sent.is_some_and(|sent| {
+            sent.iter()
+                .any(|presented| presented.document.is_some() && !marks.iter().any(|&(c, _)| c == presented.canvas))
         });
         let canvases: Vec<_> = marks
             .iter()
@@ -174,19 +191,20 @@ impl EditorDomForwarder {
                 {
                     return before.clone();
                 }
-                let sent = before.and_then(|presented| presented.document.as_ref());
-                let document = mounted(canvas).map(|state| PresentedDocument::of(world, state, sent));
-                changed |= sent != document.as_ref();
+                let sent_doc = before.and_then(|presented| presented.document.as_ref());
+                let document = mounted(canvas).map(|state| PresentedDocument::of(world, state, sent_doc));
+                changed |= sent_doc != document.as_ref();
+                mounts_changed |= sent_doc.map(|doc| doc.instance) != document.as_ref().map(|doc| doc.instance);
                 PresentedCanvas { canvas, document }
             })
             .collect();
         drop(store);
         self.marks = marks;
         if !changed {
-            return None;
+            return (None, false);
         }
         self.sent = Some(canvases.clone());
-        Some(canvases)
+        (Some(canvases), mounts_changed)
     }
 
     fn events(&mut self, queue: &EngineEventQueue) -> Vec<ForwardedUIEvent> {

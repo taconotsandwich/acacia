@@ -73,7 +73,7 @@ public sealed class Tilemap3DToolTests
         fixture.Activate();
         Assert.Equal("Ramp", Assert.Single(Tilemap3DPaletteOverlay.Filter(fixture.Tool.Tiles, "rAm")).Name);
         var overlay = new Tilemap3DPaletteOverlay();
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
@@ -109,11 +109,11 @@ public sealed class Tilemap3DToolTests
     public void PaletteOverlayKeepsMountedStateOnPresentAndClearsOnDestroy()
     {
         var overlay = new Tilemap3DPaletteOverlay();
-        var gui = new EditorGui(() => { });
+        var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.False(overlay.IsMounted);
-        overlay.OnPresented();
+        gui.Present(default, new UIDocumentInstanceId(1), nameof(Tilemap3DPaletteOverlay));
         Assert.True(overlay.IsMounted);
         overlay.Destroy();
         Assert.False(overlay.IsMounted);

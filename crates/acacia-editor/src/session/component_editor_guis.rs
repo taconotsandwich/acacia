@@ -39,13 +39,24 @@ pub struct DrawnField {
     pub arguments: serde_json::Value,
 }
 
+const COMPONENT_EDITOR_ID_PREFIX: &str = "component-editor:";
+const FIELD_DRAWER_ID_PREFIX: &str = "field-drawer:";
+
 impl ComponentEditorSection {
     /// What names the section's GUI to the editor code and the frontend.
     pub fn id(&self) -> String {
         match &self.field {
-            None => format!("component-editor:{}|{}", self.node_id, self.component_type),
-            Some(field) => format!("field-drawer:{}|{}|{}", self.node_id, self.component_type, field.path),
+            None => format!("{COMPONENT_EDITOR_ID_PREFIX}{}|{}", self.node_id, self.component_type),
+            Some(field) => format!(
+                "{FIELD_DRAWER_ID_PREFIX}{}|{}|{}",
+                self.node_id, self.component_type, field.path
+            ),
         }
+    }
+
+    /// Whether `id` names a component editor or field drawer section.
+    pub fn is_section_id(id: &str) -> bool {
+        id.starts_with(COMPONENT_EDITOR_ID_PREFIX) || id.starts_with(FIELD_DRAWER_ID_PREFIX)
     }
 }
 
@@ -168,3 +179,7 @@ impl EditorSession {
         self.extensions.component_editors_mut().set_guis(guis);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/session/component_editor_guis.rs"]
+mod tests;

@@ -26,7 +26,7 @@ public sealed class AcmePage : SettingsPage
                 return;
             SetValue("grid/size", "32");
             if (gui.Document.GetElementById("acme-size") is { } size)
-                size.TextContent = GetValue("grid/size");
+                size.SetTextContent(GetValue("grid/size"));
         });
     }
 

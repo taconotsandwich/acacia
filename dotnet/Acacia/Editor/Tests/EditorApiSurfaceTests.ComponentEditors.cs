@@ -284,7 +284,8 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Package, "PackageTwo", [Entry("c", "PackageTwoC")]),
                 (ComponentEditorLevel.Project, "Project", [Entry("c", "ProjectC")]),
             },
-            []
+            [],
+            () => { }
         );
         Assert.Equal(
             new[]
@@ -304,7 +305,8 @@ public sealed partial class EditorApiSurfaceTests
                     (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
                     (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
                 },
-                []
+                [],
+                () => { }
             )
         );
         Assert.Equal(

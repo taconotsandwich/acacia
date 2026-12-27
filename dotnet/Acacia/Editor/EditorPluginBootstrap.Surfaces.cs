@@ -32,32 +32,57 @@ internal static partial class EditorPluginBootstrap
             );
         });
 
-    private sealed record PresentWindowsRequest(
-        [property: JsonPropertyName("canvases")] Dictionary<string, ulong> Canvases,
-        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+    internal sealed record PresentWindowsRequest(
+        [property: JsonRequired, JsonPropertyName("canvases")] Dictionary<string, ulong> Canvases,
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events,
+        [property: JsonRequired, JsonPropertyName("instances")] Dictionary<string, ulong> Instances
     );
 
-    private sealed record PresentOverlaysRequest(
-        [property: JsonPropertyName("canvases")] Dictionary<string, Dictionary<string, ulong>> Canvases,
-        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+    internal sealed record PresentOverlaysRequest(
+        [property: JsonRequired, JsonPropertyName("canvases")] Dictionary<string, Dictionary<string, ulong>> Canvases,
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events,
+        [property: JsonRequired, JsonPropertyName("instances")] Dictionary<string, ulong> Instances
     );
 
-    private sealed record PresentSettingsPageRequest(
-        [property: JsonPropertyName("instance")] ulong Instance,
-        [property: JsonPropertyName("canvas")] ulong Canvas,
-        [property: JsonPropertyName("events")] WireUIEvent[]? Events
+    internal sealed record PresentSettingsPageRequest(
+        [property: JsonRequired, JsonPropertyName("instance")] ulong Instance,
+        [property: JsonRequired, JsonPropertyName("canvas")] ulong Canvas,
+        [property: JsonPropertyName("events")] WireUIEvent[]? Events,
+        [property: JsonRequired, JsonPropertyName("documentInstance")] ulong DocumentInstance
     );
+
+    internal static PresentWindowsRequest DecodePresentWindows(string json)
+    {
+        var request = JsonSerializer.Deserialize<PresentWindowsRequest>(json, JsonOptions)
+            ?? throw new ArgumentException("Window presentation payload must be an object.");
+        if (request.Canvases is null)
+            throw new ArgumentException("Window canvases must be an object.");
+        if (request.Instances is null)
+            throw new ArgumentException("Window document instances must be an object.");
+        return request;
+    }
+
+    internal static PresentOverlaysRequest DecodePresentOverlays(string json)
+    {
+        var request = JsonSerializer.Deserialize<PresentOverlaysRequest>(json, JsonOptions)
+            ?? throw new ArgumentException("Overlay presentation payload must be an object.");
+        if (request.Canvases is null)
+            throw new ArgumentException("Overlay canvases must be an object.");
+        if (request.Instances is null)
+            throw new ArgumentException("Overlay document instances must be an object.");
+        return request;
+    }
+
+    internal static PresentSettingsPageRequest DecodePresentSettingsPage(string json) =>
+        JsonSerializer.Deserialize<PresentSettingsPageRequest>(json, JsonOptions)
+        ?? throw new ArgumentException("Settings page presentation payload must be an object.");
 
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
     public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
-            var request = JsonSerializer.Deserialize<PresentWindowsRequest>(json, JsonOptions)
-                ?? throw new ArgumentException("Window presentation payload must be an object.");
-            _startupSession!.Present(
-                request.Canvases ?? throw new ArgumentException("Window canvases must be an object."),
-                request.Events
-            );
+            var request = DecodePresentWindows(json);
+            _startupSession!.Present(request.Canvases, request.Events, request.Instances);
         });
 
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
@@ -76,12 +101,8 @@ internal static partial class EditorPluginBootstrap
     public static unsafe int PresentStartupOverlays(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
-            var request = JsonSerializer.Deserialize<PresentOverlaysRequest>(json, JsonOptions)
-                ?? throw new ArgumentException("Overlay presentation payload must be an object.");
-            _startupSession!.Overlays.Present(
-                request.Canvases ?? throw new ArgumentException("Overlay canvases must be an object."),
-                request.Events
-            );
+            var request = DecodePresentOverlays(json);
+            _startupSession!.Overlays.Present(request.Canvases, request.Events, request.Instances);
         });
 
     /// <summary>Show the settings page declared under the path, or none for an empty path.</summary>
@@ -92,14 +113,19 @@ internal static partial class EditorPluginBootstrap
         );
 
     /// <summary>
-    /// Present the shown settings page on <c>{instance, canvas, events}</c>, the canvas mounted for that showing.
+    /// Present the shown settings page on <c>{instance, canvas, events, documentInstance}</c>, the canvas mounted for
+    /// that showing.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupSettingsPage))]
     public static unsafe int PresentStartupSettingsPage(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
-            var request = JsonSerializer.Deserialize<PresentSettingsPageRequest>(json, JsonOptions)
-                ?? throw new ArgumentException("Settings page presentation payload must be an object.");
-            _startupSession!.SettingsPages.Present(request.Instance, request.Canvas, request.Events);
+            var request = DecodePresentSettingsPage(json);
+            _startupSession!.SettingsPages.Present(
+                request.Instance,
+                request.Canvas,
+                request.Events,
+                request.DocumentInstance
+            );
         });
 }

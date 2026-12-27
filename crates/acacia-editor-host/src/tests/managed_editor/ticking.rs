@@ -57,7 +57,11 @@ fn a_tick_says_whether_an_update_handler_is_subscribed_and_work_is_still_due() {
     assert_eq!(tick_session().unwrap(), ticked(false, false, false), "nothing to run");
 
     execute_command("menu:Fixture/Subscribe").unwrap();
-    assert_eq!(tick_session().unwrap(), ticked(true, true, false), "the handler ran");
+    assert_eq!(
+        tick_session().unwrap(),
+        ticked(false, true, false),
+        "an update handler alone does not count in ran"
+    );
     execute_command("menu:Fixture/Unsubscribe").unwrap();
     assert_eq!(
         tick_session().unwrap(),
@@ -117,6 +121,51 @@ fn code_that_queues_work_for_a_tick_wakes_the_thread_that_loaded_it() {
     tick_session().unwrap();
     tick_session().unwrap();
     assert_eq!(wakes.count(), loaded + 101, "a tick that runs them queues nothing");
+
+    shutdown_startup_session().unwrap();
+}
+
+const REFRESH_WRITE_SOURCE: &str = r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+[EditorWindow("fixture.refresh-window", Title = "Refresh Window")]
+public sealed class RefreshWindow : EditorWindow
+{
+    internal static RefreshWindow? Current;
+    public override void OnEnable() => Current = this;
+
+    [MenuItem("Fixture/RepaintWindow")]
+    private static void RepaintWindow() => Current?.Repaint();
+}
+"#;
+
+#[test]
+fn csharp_served_write_sets_refresh_flag_and_wakes_the_session_thread() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let wakes = std::sync::Arc::new(Wakes::default());
+    live_host::set_session_waker(std::task::Waker::from(wakes.clone()));
+    let fixture = tempfile::tempdir().unwrap();
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), REFRESH_WRITE_SOURCE);
+    CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+
+    open_window("fixture.refresh-window").unwrap();
+    let _ = live_host::take_managed_refresh();
+    let before = wakes.count();
+
+    execute_command("menu:Fixture/RepaintWindow").unwrap();
+    assert!(
+        live_host::take_managed_refresh(),
+        "window.Repaint sets the session refresh flag"
+    );
+    assert!(!live_host::take_managed_refresh(), "taking the refresh flag clears it");
+    assert_eq!(
+        wakes.count(),
+        before + 1,
+        "window.Repaint wakes the sleeping session thread"
+    );
 
     shutdown_startup_session().unwrap();
 }

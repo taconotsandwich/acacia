@@ -12,8 +12,8 @@ namespace Acacia.Editor.Inspection;
 /// </summary>
 public sealed class InspectorGui : EditorGui
 {
-    internal InspectorGui(IReadOnlyList<NodeRef> nodes)
-        : base(EditorApplication.RepaintAll)
+    internal InspectorGui(IReadOnlyList<NodeRef> nodes, Action onWrite)
+        : base(EditorApplication.RepaintAll, onWrite)
     {
         Node = nodes[0];
         Nodes = nodes;
