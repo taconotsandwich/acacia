@@ -25,13 +25,24 @@ const DET_EPSILON: f32 = 1e-6;
 const AXIS_EPSILON_SQ: f32 = 1e-8;
 
 /// Authored driving mode of a [`RagdollMapping2D`].
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum RagdollMode2D {
     /// Kinematic physics bodies follow animated bone world poses.
     #[default]
-    Animated,
+    Animated = 0,
     /// Dynamic physics bodies simulate freely and drive mapped bones.
-    Ragdoll,
+    Ragdoll = 1,
+}
+
+impl RagdollMode2D {
+    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Animated),
+            1 => Some(Self::Ragdoll),
+            _ => None,
+        }
+    }
 }
 
 impl DescriptorField for RagdollMode2D {
@@ -318,7 +329,7 @@ impl RagdollMapping2D {
     }
 
     /// Begins blending into ragdoll simulation over `duration` seconds.
-    pub fn enter_ragdoll(&mut self, duration: f32) -> bool {
+    pub(crate) fn enter_ragdoll(&mut self, duration: f32) -> bool {
         if !duration.is_finite() || duration < 0.0 {
             return false;
         }
@@ -328,7 +339,7 @@ impl RagdollMapping2D {
     }
 
     /// Begins blending back to animated poses over `duration` seconds.
-    pub fn recover_to_animated(&mut self, duration: f32) -> bool {
+    pub(crate) fn recover_to_animated(&mut self, duration: f32) -> bool {
         if !duration.is_finite() || duration < 0.0 {
             return false;
         }
@@ -387,11 +398,12 @@ impl RagdollMapping2D {
         self.control.weight()
     }
 
-    pub fn state(&self) -> RagdollState {
+    pub(crate) fn state(&self) -> RagdollState {
         self.control.state()
     }
 
-    pub fn control(&self) -> RagdollControl2D {
+    #[cfg(feature = "physics-2d")]
+    pub(crate) fn control(&self) -> RagdollControl2D {
         self.control
     }
 
@@ -414,7 +426,7 @@ impl RagdollMapping2D {
     }
 
     /// Validates all bone names, body references, uniqueness, weights, and optional recovery root.
-    pub fn validate(&self, skeleton: &Skeleton2D) -> Result<(), RagdollError2D> {
+    pub(crate) fn validate(&self, skeleton: &Skeleton2D) -> Result<(), RagdollError2D> {
         if self.bones.is_empty() {
             return Err(RagdollError2D::EmptyMapping);
         }

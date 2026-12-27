@@ -14,12 +14,12 @@ use super::tasks::{
     SET_INT, SET_VECTOR3,
 };
 #[cfg(feature = "animation2d")]
-use super::tasks::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, play_sprite};
+use super::tasks::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, PLAY_TRACK_CLIP, play_sprite};
 use super::tasks::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 
 const SHARED: [&str; 2] = [STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
 #[cfg(feature = "animation2d")]
-const SPRITE: [&str; 3] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP];
+const SPRITE: [&str; 4] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, PLAY_TRACK_CLIP];
 #[cfg(feature = "animation3d")]
 const POSE: [&str; 10] = [
     OBSERVE_MONTAGE_SLOT,

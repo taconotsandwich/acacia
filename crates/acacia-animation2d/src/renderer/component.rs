@@ -160,7 +160,7 @@ impl Default for SkeletonRenderer {
 }
 
 impl SkeletonRenderer {
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             color: Color::WHITE,
             dark_color: None,

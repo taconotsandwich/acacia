@@ -226,7 +226,7 @@ fn auto_play_loading_clip_starts_at_zero_when_loaded() {
 
     let entity = app.world.spawn();
     let mut anim = Animator2D::new(skel_handle);
-    anim.set_clip(auto_clip.clone());
+    anim.set_clip_handle(auto_clip.clone());
     anim.set_loop_mode(LoopMode::Once);
     anim.set_auto_play(true);
     app.world.add_component(entity, anim);
@@ -330,8 +330,8 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
 
     let entity = app.world.spawn();
     let mut anim = Animator2D::new(skel_handle);
-    anim.set_skin(skin_a);
-    anim.set_clip(clip_a.clone());
+    anim.set_skin_handle(skin_a);
+    anim.set_clip_handle(clip_a.clone());
     anim.set_loop_mode(LoopMode::Once);
     anim.set_auto_play(false);
     anim.set_speed(1.25);
@@ -339,7 +339,7 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
     anim.set_clock("game");
     anim.set_flip_x(false);
     anim.set_flip_y(true);
-    let _ = anim.play_track(0, clip_a, TrackPlayOptions2D::default().with_loop_mode(LoopMode::Once));
+    let _ = anim.play_track_handle(0, clip_a, TrackPlayOptions2D::default().with_loop_mode(LoopMode::Once));
     app.world.add_component(entity, anim);
 
     tick_update(&mut app, 0.15);
@@ -363,8 +363,8 @@ fn checkpoint_restores_skin_clip_loop_auto_play_update_mode_clock_and_enable_bit
     // Mutate every script-changeable field and disable the Animator2D component.
     {
         let mut a = app.world.get_component_mut::<Animator2D>(entity).unwrap();
-        a.set_skin(skin_b);
-        a.set_clip(clip_b);
+        a.set_skin_handle(skin_b);
+        a.set_clip_handle(clip_b);
         a.set_loop_mode(LoopMode::PingPong);
         a.set_auto_play(true);
         a.set_speed(0.5);

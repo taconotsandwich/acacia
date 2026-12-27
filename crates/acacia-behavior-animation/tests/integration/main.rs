@@ -23,6 +23,8 @@ mod pose_scene;
 #[cfg(feature = "animation2d")]
 mod rust_brain;
 #[cfg(feature = "animation2d")]
+mod skeletal2d;
+#[cfg(feature = "animation2d")]
 mod sprite;
 #[cfg(feature = "animation2d")]
 #[path = "../../src/tests/sprite_clip.rs"]

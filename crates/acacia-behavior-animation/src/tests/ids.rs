@@ -6,11 +6,13 @@ use crate::playback::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 #[cfg(feature = "animation3d")]
 use crate::pose::{OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
 #[cfg(feature = "animation2d")]
+use crate::skeletal2d::PLAY_TRACK_CLIP;
+#[cfg(feature = "animation2d")]
 use crate::sprite::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP};
 
 const SHARED: [&str; 2] = [STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
 #[cfg(feature = "animation2d")]
-const SPRITE: [&str; 3] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP];
+const ANIMATION_2D: [&str; 4] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP, PLAY_TRACK_CLIP];
 #[cfg(feature = "animation3d")]
 const POSE: [&str; 10] = [
     OBSERVE_MONTAGE_SLOT,
@@ -37,11 +39,12 @@ fn the_shared_task_ids_are_stable() {
 #[test]
 fn the_sprite_task_ids_are_stable() {
     assert_eq!(
-        SPRITE,
+        ANIMATION_2D,
         [
             "acacia.animation2d.observe-finished",
             "acacia.animation2d.observe-frame",
             "acacia.animation2d.play-sprite-clip",
+            "acacia.animation2d.play-track-clip",
         ]
     );
 }

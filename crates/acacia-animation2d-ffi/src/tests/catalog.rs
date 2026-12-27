@@ -10,6 +10,9 @@ use acacia_scripting_ffi::ffi::asset::acacia_asset_type_compatible_ref;
 fn every_request_id_is_the_id_its_rust_type_declares() {
     crate::register();
     assert_requestable::<acacia_animation2d::SpriteAnimationClip>();
+    assert_requestable::<acacia_animation2d::skeleton::Skeleton2D>();
+    assert_requestable::<acacia_animation2d::skeleton::Skin2D>();
+    assert_requestable::<acacia_animation2d::tracks::AnimationClip2D>();
 }
 
 fn assert_requestable<T: Asset>() {

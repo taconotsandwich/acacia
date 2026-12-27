@@ -171,6 +171,18 @@ impl SkeletonConstraintState2D {
         }
     }
 
+    pub fn translate_physics(&mut self, delta: Vec2) {
+        for state in &mut self.physics_states {
+            state.translate(delta);
+        }
+    }
+
+    pub fn rotate_physics(&mut self, origin: Vec2, radians: f32) {
+        for state in &mut self.physics_states {
+            state.rotate(origin, radians);
+        }
+    }
+
     pub fn capture_physics_snapshot(&self) -> Vec<PhysicsConstraintState2D> {
         self.physics_states.clone()
     }

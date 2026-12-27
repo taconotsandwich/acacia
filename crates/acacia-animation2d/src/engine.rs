@@ -207,6 +207,52 @@ pub fn apply_resume(animator: &mut SpriteAnimator) {
     animator.resume();
 }
 
+pub use crate::engine_skeletal::{
+    HAS_PHYSICS_2D, bone_pose_2d_is_finite, bone_pose_2d_to_affine, clip_2d_duration, clip_2d_from_stored,
+    clip_2d_handle, clip_2d_name, clip_2d_skeleton_id, skeleton_bone_count, skeleton_bone_index, skeleton_bones,
+    skeleton_default_skin, skeleton_from_stored, skeleton_handle, skeleton_ik_constraint_index, skeleton_name,
+    skeleton_named_clip, skeleton_named_skin, skeleton_path_constraint_index, skeleton_physics_constraint_index,
+    skeleton_slot_count, skeleton_slot_index, skeleton_slots, skeleton_sprite_dependencies,
+    skeleton_transform_constraint_index, skin_entries, skin_from_stored, skin_handle, skin_name, skin_skeleton_id,
+    skin_sprite_dependencies, track_mix_blend_from_raw,
+};
+#[cfg(feature = "render")]
+pub use crate::engine_skeletal::{
+    animator_2d_bind_custom_skin, animator_2d_bone_count, animator_2d_bone_index, animator_2d_bone_local_pose,
+    animator_2d_bone_world_pose, animator_2d_clip, animator_2d_clock_id, animator_2d_custom_skin,
+    animator_2d_hit_test_bounding_box, animator_2d_is_tag_active_named, animator_2d_issue_playback,
+    animator_2d_loop_mode, animator_2d_new, animator_2d_play_track_owned_as, animator_2d_playbacks, animator_2d_pose,
+    animator_2d_pose_mut, animator_2d_sample_point_attachment, animator_2d_set_clip, animator_2d_set_custom_skin,
+    animator_2d_set_empty_track, animator_2d_set_loop_mode, animator_2d_set_skeleton, animator_2d_set_skin,
+    animator_2d_skeleton, animator_2d_skin, animator_2d_slot_count, animator_2d_slot_index,
+    animator_2d_then_empty_track_as, animator_2d_then_track_owned_as, apply_animator_2d_auto_play,
+    apply_animator_2d_bone_local_override, apply_animator_2d_clock, apply_animator_2d_flip_x, apply_animator_2d_flip_y,
+    apply_animator_2d_ik_mix, apply_animator_2d_mix, apply_animator_2d_path_constraint_mix,
+    apply_animator_2d_path_constraint_position, apply_animator_2d_physics_constraint_mix,
+    apply_animator_2d_physics_rotate, apply_animator_2d_physics_translate, apply_animator_2d_reset_physics,
+    apply_animator_2d_seek_track, apply_animator_2d_slot_attachment, apply_animator_2d_speed,
+    apply_animator_2d_track_alpha, apply_animator_2d_track_speed, apply_animator_2d_transform_constraint_mix,
+    apply_animator_2d_update_mode, apply_ragdoll_2d_transition, apply_ragdoll_mapping_2d_blend_duration,
+    apply_ragdoll_mapping_2d_bones, apply_ragdoll_mapping_2d_mode, apply_ragdoll_mapping_2d_recovery_root_bone,
+    apply_skeleton_collider_attachment_override, apply_skeleton_collider_is_trigger, apply_skeleton_collider_slot_name,
+    apply_skeleton_collider_source, apply_skeleton_renderer_color, apply_skeleton_renderer_dark_color,
+    apply_skeleton_renderer_fill, apply_skeleton_renderer_premultiplied_alpha, apply_skeleton_renderer_separator_slots,
+    apply_skeleton_renderer_slot_tint, apply_skeleton_renderer_sort_layer, apply_skeleton_renderer_sort_order,
+    apply_skeleton_renderer_texture_override, apply_skeleton_renderer_visible,
+    apply_skeleton_shadow_caster_source_slot, apply_socket_attachment_2d_bone_name,
+    apply_socket_attachment_2d_local_offset, apply_socket_attachment_2d_offset_position,
+    apply_socket_attachment_2d_offset_rotation, apply_socket_attachment_2d_offset_scale,
+    apply_socket_attachment_2d_slot_name, apply_socket_attachment_2d_source,
+    apply_transform_animation_target_2d_bone_index, apply_transform_animation_target_2d_import_scale,
+    check_animator_2d_bone_index, check_animator_2d_bone_pose, check_animator_2d_constraint_index,
+    check_animator_2d_fade, check_animator_2d_ik_params, check_animator_2d_slot_index, check_animator_2d_speed,
+    check_animator_2d_speed_err, check_animator_2d_track, check_animator_2d_unit_vec2, check_animator_2d_unit_weight,
+    check_finite_f32, check_finite_vec2, check_node_pose_2d, check_non_negative_finite_f32, check_optional_unit_color,
+    check_ragdoll_2d_animator, check_ragdoll_2d_transition, check_ragdoll_bone_weight,
+    check_skeleton_renderer_separator_slots, check_skeleton_renderer_slot_tint, check_track_play_options,
+    check_unit_color, ragdoll_2d_state, ragdoll_mapping_2d_validate, ragdoll_mode_2d_from_raw,
+};
+
 #[cfg(test)]
 #[path = "tests/engine.rs"]
 mod tests;

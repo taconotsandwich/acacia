@@ -85,7 +85,8 @@ impl Default for SocketAttachment2D {
 
 impl SocketAttachment2D {
     /// Creates a socket attached to `bone_name` on the nearest ancestor [`Animator2D`].
-    pub fn bone(bone_name: impl Into<String>) -> Self {
+    #[cfg(test)]
+    pub(crate) fn bone(bone_name: impl Into<String>) -> Self {
         Self {
             bone_name: bone_name.into(),
             ..Self::default()
@@ -93,7 +94,8 @@ impl SocketAttachment2D {
     }
 
     /// Creates a socket attached to the active `Point` attachment on `slot_name`.
-    pub fn point_slot(slot_name: impl Into<String>) -> Self {
+    #[cfg(test)]
+    pub(crate) fn point_slot(slot_name: impl Into<String>) -> Self {
         Self {
             slot_name: slot_name.into(),
             ..Self::default()
@@ -563,7 +565,7 @@ fn compute_socket_world_transform(
             &animator.skeleton,
             slot_idx,
             animator.skin.as_deref(),
-            custom_skin,
+            custom_skin.as_deref(),
         )?;
         let ResolvedAttachment2D::Point(point) = attachment else {
             return None;

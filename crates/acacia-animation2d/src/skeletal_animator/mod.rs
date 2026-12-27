@@ -4,10 +4,13 @@
 
 pub mod checkpoints;
 pub mod component;
+mod overrides;
+#[cfg(feature = "native-scripts")]
+mod script_world;
 pub mod systems;
 
 pub use checkpoints::{AnimatorSnapshot2D, CHECKPOINT_DOMAIN_2D, capture_2d};
-pub use component::Animator2D;
+pub use component::{Animator2D, Animator2DError};
 pub use systems::{ANIM_EVALUATE_2D_SET, animator_2d_evaluate_system};
 
 #[cfg(test)]

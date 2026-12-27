@@ -39,12 +39,12 @@ const MAX_ANCESTOR_WALK: usize = 64;
 #[component(enableable)]
 pub struct TransformAnimationTarget2D {
     #[node_component(rename = "BoneIndex")]
-    pub bone_index: u16,
+    bone_index: u16,
     #[node_component(
         rename = "ImportScale",
         group = crate::node_descriptors::ImportScaleKey
     )]
-    pub import_scale: f32,
+    import_scale: f32,
 }
 
 impl Default for TransformAnimationTarget2D {
@@ -57,11 +57,42 @@ impl Default for TransformAnimationTarget2D {
 }
 
 impl TransformAnimationTarget2D {
-    pub const fn new(bone_index: u16, import_scale: f32) -> Self {
+    #[cfg(test)]
+    pub(crate) const fn new(bone_index: u16, import_scale: f32) -> Self {
         Self {
             bone_index,
             import_scale,
         }
+    }
+
+    pub const fn bone_index(&self) -> u16 {
+        self.bone_index
+    }
+
+    pub fn set_bone_index(&mut self, bone_index: u16) {
+        self.bone_index = bone_index;
+    }
+
+    #[must_use]
+    pub const fn with_bone_index(mut self, bone_index: u16) -> Self {
+        self.bone_index = bone_index;
+        self
+    }
+
+    pub const fn import_scale(&self) -> f32 {
+        self.import_scale
+    }
+
+    pub fn set_import_scale(&mut self, import_scale: f32) {
+        if import_scale.is_finite() {
+            self.import_scale = import_scale;
+        }
+    }
+
+    #[must_use]
+    pub fn with_import_scale(mut self, import_scale: f32) -> Self {
+        self.set_import_scale(import_scale);
+        self
     }
 }
 

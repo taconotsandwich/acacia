@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 #[cfg(feature = "animation2d")]
-use acacia_animation2d::SpriteAnimator;
+use acacia_animation2d::{Animator2D, SpriteAnimator};
 #[cfg(feature = "animation3d")]
 use acacia_animation3d::Animator3D;
 use acacia_behavior::LayerStatus;
@@ -162,6 +162,8 @@ pub(crate) fn read_stop(reader: &BehaviorTaskConfigReader<'_>, field: &str) -> P
 pub(crate) enum Domain {
     #[cfg(feature = "animation2d")]
     Sprite,
+    #[cfg(feature = "animation2d")]
+    Skeletal2D,
     #[cfg(feature = "animation3d")]
     Pose,
 }
@@ -186,6 +188,12 @@ impl TaskPlayback {
                 .map_or(PlaybackResult::TargetLost, |animator| {
                     animator.query_playback(self.handle).result
                 }),
+            #[cfg(feature = "animation2d")]
+            Domain::Skeletal2D => world
+                .component::<Animator2D>(self.entity)
+                .map_or(PlaybackResult::TargetLost, |animator| {
+                    animator.query_playback(self.handle).result
+                }),
             #[cfg(feature = "animation3d")]
             Domain::Pose => world
                 .component::<Animator3D>(self.entity)
@@ -195,13 +203,21 @@ impl TaskPlayback {
         }
     }
 
-    /// Why a playback that reads `TargetLost` failed: a sprite animator
-    /// still there lost its clip.
+    /// Why a playback that reads `TargetLost` failed: an animator still there
+    /// lost its clip.
     fn lost(&self, world: &TaskWorld<'_>) -> TaskFailure {
         match self.domain {
             #[cfg(feature = "animation2d")]
             Domain::Sprite => {
                 if world.component::<SpriteAnimator>(self.entity).is_some() {
+                    TaskFailure::MissingAsset
+                } else {
+                    TaskFailure::PlaybackEnded
+                }
+            }
+            #[cfg(feature = "animation2d")]
+            Domain::Skeletal2D => {
+                if world.component::<Animator2D>(self.entity).is_some() {
                     TaskFailure::MissingAsset
                 } else {
                     TaskFailure::PlaybackEnded
@@ -224,6 +240,10 @@ impl TaskPlayback {
                 let _ = stop;
                 world.write::<SpriteAnimator>(self.entity, move |animator| animator.stop_playback(handle));
             }
+            #[cfg(feature = "animation2d")]
+            Domain::Skeletal2D => {
+                world.write::<Animator2D>(self.entity, move |animator| animator.stop_playback(handle, stop));
+            }
             #[cfg(feature = "animation3d")]
             Domain::Pose => {
                 world.write::<Animator3D>(self.entity, move |animator| animator.stop_playback(handle, stop));
@@ -242,6 +262,14 @@ impl TaskPlayback {
                     animator.release_playback(handle);
                 } else {
                     animator.release_owner(owner);
+                }
+            }),
+            #[cfg(feature = "animation2d")]
+            Domain::Skeletal2D => world.write::<Animator2D>(self.entity, move |animator| {
+                if owner == PlaybackOwner::NONE {
+                    animator.release_playback(handle);
+                } else {
+                    animator.release_owner(owner, PlaybackStop::Immediate);
                 }
             }),
             #[cfg(feature = "animation3d")]
@@ -521,7 +549,7 @@ pub(crate) fn target_field() -> BehaviorTaskField {
 /// Declares that a task writes every animator this build has.
 pub(crate) fn writes_animators(declared: NativeTaskType) -> NativeTaskType {
     #[cfg(feature = "animation2d")]
-    let declared = declared.with_write::<SpriteAnimator>();
+    let declared = declared.with_write::<SpriteAnimator>().with_write::<Animator2D>();
     #[cfg(feature = "animation3d")]
     let declared = declared.with_write::<Animator3D>();
     declared

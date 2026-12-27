@@ -14,6 +14,8 @@ mod playback;
 #[cfg(feature = "animation3d")]
 mod pose;
 #[cfg(feature = "animation2d")]
+mod skeletal2d;
+#[cfg(feature = "animation2d")]
 mod sprite;
 
 use acacia_app::{App, Plugin};
@@ -31,6 +33,8 @@ const TASK_GROUPS: &[(&[&str], Declare)] = &[
     }),
     #[cfg(feature = "animation2d")]
     (&["acacia-animation2d"], || sprite::task_types().into()),
+    #[cfg(feature = "animation2d")]
+    (&["acacia-animation2d"], || skeletal2d::task_types().into()),
     #[cfg(feature = "animation3d")]
     (&["acacia-animation3d"], || pose::task_types().into()),
     #[cfg(feature = "animation3d")]

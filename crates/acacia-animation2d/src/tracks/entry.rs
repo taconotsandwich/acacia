@@ -32,6 +32,80 @@ pub enum TrackMixBlend {
     Add = 3,
 }
 
+impl TrackMixBlend {
+    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Setup),
+            1 => Some(Self::First),
+            2 => Some(Self::Replace),
+            3 => Some(Self::Add),
+            _ => None,
+        }
+    }
+}
+
+/// Script-facing options for playing or chaining an [`super::AnimationClip2D`]
+/// on a track of an [`crate::skeletal_animator::Animator2D`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrackPlayOptions {
+    pub looped: bool,
+    pub fade: AnimationFade,
+    pub mix_blend: TrackMixBlend,
+    pub alpha: f32,
+    pub speed: f32,
+    pub hold_previous: bool,
+    pub shortest_rotation: bool,
+    pub event_threshold: f32,
+    pub attachment_threshold: f32,
+    pub draw_order_threshold: f32,
+    pub owner: PlaybackOwner,
+}
+
+impl Default for TrackPlayOptions {
+    fn default() -> Self {
+        Self {
+            looped: false,
+            fade: AnimationFade::default(),
+            mix_blend: TrackMixBlend::Replace,
+            alpha: 1.0,
+            speed: 1.0,
+            hold_previous: false,
+            shortest_rotation: true,
+            event_threshold: 0.0,
+            attachment_threshold: 0.0,
+            draw_order_threshold: 0.0,
+            owner: PlaybackOwner::NONE,
+        }
+    }
+}
+
+impl TrackPlayOptions {
+    #[cfg(any(test, feature = "render"))]
+    pub(crate) fn to_internal(self) -> TrackPlayOptions2D {
+        let fade = if self.fade == AnimationFade::default() {
+            None
+        } else {
+            Some(self.fade)
+        };
+        TrackPlayOptions2D {
+            loop_mode: if self.looped { LoopMode::Loop } else { LoopMode::Once },
+            fade,
+            mix_blend: self.mix_blend,
+            alpha: self.alpha,
+            time_scale: self.speed,
+            reverse: false,
+            shortest_rotation: self.shortest_rotation,
+            hold_previous: self.hold_previous,
+            event_threshold: self.event_threshold,
+            mix_attachment_threshold: self.attachment_threshold,
+            mix_draw_order_threshold: self.draw_order_threshold,
+            bone_mask: None,
+            owner: self.owner,
+            playback: PlaybackHandle::INVALID,
+        }
+    }
+}
+
 /// Configuration for playing or queueing a clip or empty fade-out on a [`super::TrackMixer2D`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrackPlayOptions2D {

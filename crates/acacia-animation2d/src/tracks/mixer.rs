@@ -319,12 +319,40 @@ impl TrackMixer2D {
         Ok(())
     }
 
+    /// Returns the track index currently holding `handle` (either as its active
+    /// entry or in its follow-on queue), or `None` if not present.
+    pub fn track_for_playback(&self, handle: PlaybackHandle) -> Option<usize> {
+        if !handle.is_valid() {
+            return None;
+        }
+        for (track_idx, slot) in self.tracks.iter().enumerate() {
+            if slot.current.as_ref().is_some_and(|entry| entry.playback == handle)
+                || slot.queue.iter().any(|queued| queued.playback == handle)
+            {
+                return Some(track_idx);
+            }
+        }
+        None
+    }
+
     /// Appends an `<empty>` fade-out entry to `track`'s follow-on queue.
     pub fn queue_empty_animation(
         &mut self,
         track: usize,
         fade: AnimationFade,
         delay: Option<f32>,
+    ) -> Result<(), TrackMixerError2D> {
+        self.queue_empty_animation_owned(track, fade, delay, PlaybackOwner::default(), PlaybackHandle::INVALID)
+    }
+
+    /// Appends a tracked `<empty>` fade-out entry to `track`'s follow-on queue.
+    pub fn queue_empty_animation_owned(
+        &mut self,
+        track: usize,
+        fade: AnimationFade,
+        delay: Option<f32>,
+        owner: PlaybackOwner,
+        playback: PlaybackHandle,
     ) -> Result<(), TrackMixerError2D> {
         validate_animation_fade(fade)?;
         if let Some(d) = delay
@@ -335,7 +363,10 @@ impl TrackMixer2D {
             ));
         }
         self.ensure_track_slot(track)?;
-        let options = TrackPlayOptions2D::default().with_fade(fade);
+        let options = TrackPlayOptions2D::default()
+            .with_fade(fade)
+            .with_owner(owner)
+            .with_playback(playback);
         if self.tracks[track].current.is_none() {
             self.install_entry_on_slot(track, None, options, PlaybackResult::Interrupted);
             return Ok(());
@@ -557,6 +588,25 @@ impl TrackMixer2D {
 
     /// Resets `pose`, `deform_state`, and `constraint_state` overrides to `skeleton`'s
     /// setup state, advances all tracks by `ctx.delta_seconds * self.speed`, blends tracks
+    /// in ascending order, and returns emitted tag notifications without evaluating
+    /// world transforms/constraints yet (so callers can apply persistent script overrides
+    /// before calling [`evaluate_pose_with_constraints`]).
+    pub fn step_without_constraints<'a>(
+        &mut self,
+        skeleton: &Skeleton2D,
+        pose: &mut SkeletonPose2D,
+        deform_state: &mut DeformState2D,
+        constraint_state: &mut SkeletonConstraintState2D,
+        ctx: &TrackMixerApplyContext2D<'a>,
+        resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
+    ) -> Vec<TrackTagNotification2D> {
+        pose.reset_to_setup_pose(skeleton);
+        pose.refresh_skin_activity(skeleton, ctx.skin, ctx.custom_skin);
+        self.step_onto_without_constraints(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip)
+    }
+
+    /// Resets `pose`, `deform_state`, and `constraint_state` overrides to `skeleton`'s
+    /// setup state, advances all tracks by `ctx.delta_seconds * self.speed`, blends tracks
     /// in ascending order, evaluates world transforms + constraints (with live FFD lookup),
     /// and returns emitted tag notifications.
     pub fn step_and_apply<'a>(
@@ -577,6 +627,32 @@ impl TrackMixer2D {
     /// so caller-authored procedural bone poses are preserved beneath `TrackMixBlend::Replace`
     /// and `TrackMixBlend::Add` tracks.
     pub fn step_and_apply_onto<'a>(
+        &mut self,
+        skeleton: &Skeleton2D,
+        pose: &mut SkeletonPose2D,
+        deform_state: &mut DeformState2D,
+        constraint_state: &mut SkeletonConstraintState2D,
+        ctx: &TrackMixerApplyContext2D<'a>,
+        resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
+    ) -> Vec<TrackTagNotification2D> {
+        let notifications =
+            self.step_onto_without_constraints(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip);
+        let ffd_lookup = |slot: u16, attachment: &str| deform_state.offsets(slot, attachment);
+        let constraint_ctx = SkeletonConstraintContext2D {
+            skin: ctx.skin,
+            custom_skin: ctx.custom_skin,
+            delta_seconds: if ctx.delta_seconds.is_finite() && ctx.delta_seconds > 0.0 {
+                ctx.delta_seconds
+            } else {
+                0.0
+            },
+            ffd_lookup: Some(&ffd_lookup),
+        };
+        evaluate_pose_with_constraints(skeleton, pose, constraint_state, &constraint_ctx);
+        notifications
+    }
+
+    fn step_onto_without_constraints<'a>(
         &mut self,
         skeleton: &Skeleton2D,
         pose: &mut SkeletonPose2D,
@@ -632,19 +708,6 @@ impl TrackMixer2D {
                 self.tracks[track_idx].current = Some(current);
             }
         }
-
-        let ffd_lookup = |slot: u16, attachment: &str| deform_state.offsets(slot, attachment);
-        let constraint_ctx = SkeletonConstraintContext2D {
-            skin: ctx.skin,
-            custom_skin: ctx.custom_skin,
-            delta_seconds: if ctx.delta_seconds.is_finite() && ctx.delta_seconds > 0.0 {
-                ctx.delta_seconds
-            } else {
-                0.0
-            },
-            ffd_lookup: Some(&ffd_lookup),
-        };
-        evaluate_pose_with_constraints(skeleton, pose, constraint_state, &constraint_ctx);
 
         notifications
     }

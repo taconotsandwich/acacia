@@ -6,6 +6,7 @@ pub mod attachment;
 pub mod clipping;
 pub mod codec;
 pub mod constraints;
+pub mod custom_skin;
 #[cfg(feature = "render")]
 pub mod loader;
 pub mod pose;
@@ -27,19 +28,21 @@ pub use constraints::{
     evaluate_pose_with_constraints, solve_ik_constraint_2d, solve_path_constraint_2d, solve_physics_constraint_2d,
     solve_transform_constraint_2d,
 };
+pub use custom_skin::{CustomSkin2D, CustomSkin2DError};
 #[cfg(feature = "render")]
 pub use loader::{Skeleton2DLoader, Skin2DLoader};
 pub use pose::{SkeletonPose2D, SlotState2D, compute_bone_world_affine, effective_slot_color};
 pub use skin::{
-    CustomSkinData2D, CustomSkinHandle2D, CustomSkinTable2D, ResolvedSkinEntry2D, SkeletonCounts2D, Skin2D,
-    StoredSkin2D, StoredSkinEntry2D,
+    CustomSkinData2D, CustomSkinHandle2D, CustomSkinOwnerRef2D, CustomSkinPin2D, CustomSkinTable2D,
+    ResolvedSkinEntry2D, SkeletonCounts2D, Skin2D, StoredSkin2D, StoredSkinEntry2D,
 };
 pub use types::{
-    BoneData2D, BoneInheritMode, BonePose2D, IKConstraintData2D, MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D,
-    MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_BONES_2D, MAX_CLIPPING_VERTICES_2D, MAX_CONSTRAINTS_2D,
-    MAX_NAMED_SUBASSETS_2D, MAX_SEQUENCE_FRAMES_2D, MAX_SKIN_ENTRIES_2D, MAX_SKINS_2D, MAX_SLOTS_2D,
-    PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode, PhysicsConstraintData2D,
-    SKELETON2D_FORMAT_VERSION, SkeletonValidationError, SlotBlendMode, SlotData2D, TransformConstraintData2D,
+    BoneData2D, BoneInheritMode, BonePose2D, IKConstraintData2D, IKConstraintIndex, MAX_ATTACHMENT_INDICES_2D,
+    MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_BONES_2D, MAX_CLIPPING_VERTICES_2D,
+    MAX_CONSTRAINTS_2D, MAX_NAMED_SUBASSETS_2D, MAX_SEQUENCE_FRAMES_2D, MAX_SKIN_ENTRIES_2D, MAX_SKINS_2D,
+    MAX_SLOTS_2D, PathConstraintData2D, PathConstraintIndex, PathPositionMode, PathRotateMode, PathSpacingMode,
+    PhysicsConstraintData2D, PhysicsConstraintIndex, SKELETON2D_FORMAT_VERSION, SkeletonValidationError, SlotBlendMode,
+    SlotData2D, SlotIndex, TransformConstraintData2D, TransformConstraintIndex,
 };
 
 #[cfg(test)]

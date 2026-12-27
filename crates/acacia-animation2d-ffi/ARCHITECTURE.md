@@ -1,54 +1,75 @@
 # acacia-animation2d-ffi
 
-The C ABI that C# scripts use for sprite animation: `extern "C"` exports
-over the `SpriteAnimator` component of `acacia-animation2d`.
+The C ABI that C# scripts use for 2D animation: `extern "C"` exports over
+`SpriteAnimator`, `Animator2D`, `SkeletonRenderer`, `SkeletonShadowCaster`,
+`SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and
+`RagdollMapping2D` from `acacia-animation2d`.
 
 Package: `acacia-animation2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports direct playback (play, pause, resume, seek, speed, clock), the
-  `just_finished`, `current_frame`, `is_playing`, `time` and `progress`
-  reads, and owned playback with handles that read their result. Holds no
-  animation of its own.
+- Exports direct and owned playback for `SpriteAnimator` and multi-track
+  skeletal playback, bone queries, checkpoints, and 2D ragdoll control for
+  `Animator2D`.
+- Exports checked read/write C ABI accessors for `SkeletonRenderer`,
+  `SkeletonShadowCaster`, `SocketAttachment2D`,
+  `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D`.
+- Registers `SpriteAnimationClip`, `Skeleton2D`, `Skin2D`, and
+  `AnimationClip2D` as requestable catalog asset types and probes managed
+  component IDs 36 and 90..=96. Holds no animation logic of its own.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `playback`, `queries` | Direct playback writes (via `checked_write` and `push_world_command` with read-through overlay) and reads; `play` resolves the clip with `acacia_animation2d::engine::clip_handle` over the world's `AssetServer` and inserts a `SpriteAnimator` if the entity has none |
-| `owned` | `acacia_sprite_animator_play_owned`, `stop_playback`, `query_playback`, `release_playback`, `release_playback_owner` |
-| `commands` | `Animation2dCommand`, the deferred form of owned playback writes, applied in `src/commands/apply.rs` |
-| `registration` | `register`: the command handler, the `SpriteAnimator` component probe and the export table |
+| `playback`, `queries`, `owned` | `SpriteAnimator` direct writes (`checked_write`), reads, and owned `PlaybackHandle` lifecycle |
+| `assets2d`, `custom_skin2d` | Loaded `AnimationClip2D`/`Skeleton2D` asset queries and runtime `CustomSkin2D` lifecycle over `CustomSkinTable2D` |
+| `animator2d`, `animator2d_tracks`, `animator2d_pose` | `Animator2D` properties, asset/skin bindings, multi-track playback/chaining/tuning, slot/bone/constraint overrides, point/bounding-box queries, checkpoints, and 2D ragdoll transitions |
+| `skeleton_renderer` | `SkeletonRenderer` color, dark tint, fill, sort layer/order, visibility, premultiplied alpha, `TextureRef` override, per-slot tints, and separator slots |
+| `components2d` | `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D` reads and checked writes |
+| `ffi_helpers` | Shared UTF-8, bool-byte, and asset-UUID boundary codecs |
+| `commands` | `Animation2dCommand`, deferred owned playback, track, and ragdoll commands applied in `src/commands/apply.rs` |
+| `registration` | `register`: command handler, 2D animation asset type registrations, component probe (36, 90..=96), and export retention |
 
 ## Key types
 
-- `Animation2dCommand`: one variant per deferred write.
+- `Animation2dCommand`: one variant per deferred sprite or skeletal write.
 
 ## Invariants and decisions
 
-1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
-   table in `src/lib.rs`.
-2. Direct playback writes during script dispatch validate immediately,
-   update the `SpriteAnimator` overlay so same-frame reads observe them, and
-   defer through `push_world_command`; owned playback writes defer as
-   `Animation2dCommand`. Applying skips an entity that died meanwhile.
-3. An owned play writes its handle at once, deferred or not, so it needs
-   an existing `SpriteAnimator` to issue from; a refused request still gets a
-   handle whose result reads `Rejected`.
-4. A target that is gone reads `TargetLost` and a handle with nothing
-   behind it reads `Unknown`; neither is an error status.
+1. Every `#[unsafe(no_mangle)]` export is wrapped in `acacia_ffi_abi::guard`
+   and listed in `domain_ffi_exports!` in `src/lib.rs`.
+2. Component property writes validate immediately through `checked_write`,
+   updating the script overlay on deferred paths so same-frame reads observe
+   them, and never discarding validation errors.
+3. Owned playback calls write an immediately valid `PlaybackHandle` on both
+   immediate and deferred paths; a gone target reads `TargetLost` and an
+   unknown handle reads `Unknown`.
+4. `acacia_animator2d_ragdoll_transition` checks `engine::HAS_PHYSICS_2D` so
+   builds without `acacia-physics2d` refuse with `MissingRequiredComponent`.
+5. `CustomSkin2D` FFI ids come from a process-unique `SyncHandleTable` of
+   `CustomSkinOwnerRef2D` (`Weak` world store + slot handle): operations on a
+   dropped world answer `NotReady` (`WorldDropped`), cross-world handles fail
+   with `InvalidArgument`, `acacia_custom_skin2d_finalize` works from any GC
+   finalizer thread without a bound world and retains entries pinned by a
+   bound `Animator2D` or checkpoint, and `acacia_custom_skin2d_release`
+   (`Dispose`) removes the entry immediately.
 
 ## Dependencies
 
-- `acacia-animation2d` (`render`), `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`.
-  Dependents: `acacia-runtime`, `acacia-animation3d-ffi` (`test-fixtures`).
+- `acacia-animation2d` (`render`), `acacia-animation-core`,
+  `acacia-animation-ffi`, `acacia-app`, `acacia-curve`, `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-loader`, `acacia-core`, `glam`, `uuid`.
+- Dependents: `acacia-runtime`, `acacia-animation3d-ffi` (`test-fixtures`).
 
 ## Testing
 
-- `src/tests/mod.rs` (direct playback), `src/tests/owned.rs` (owned
-  playback), `src/tests/catalog.rs` (the clip's asset type is requestable).
+- `src/tests/mod.rs` (direct sprite playback), `src/tests/owned.rs` (owned
+  sprite playback), `src/tests/catalog.rs` (all four 2D animation asset
+  types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
+  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle).
 - Steps: `breadth.acacia-animation2d-ffi`;
   `animation.identity.invalidated-handle.sprite`,
   `animation.native-managed.owner-gone.sprite-release` and
@@ -58,6 +79,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 ## Entry points
 
 - The C exports declared in `crates/acacia-bindgen/api/sprite_animator.toml`,
-  kept linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
+  `animation2d_skeleton.toml`, and `animation2d_components.toml`, kept linked
+  by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
 - `register`, called by `acacia-runtime` from
   `crates/acacia-runtime/src/package_ffi.rs`.

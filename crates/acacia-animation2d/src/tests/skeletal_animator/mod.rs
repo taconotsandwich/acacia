@@ -215,8 +215,8 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
     let skin_id = AssetId::new();
     let clip_id = AssetId::new();
     let mut authored = Animator2D::new(Handle::new(skel_id));
-    authored.set_skin(Handle::new(skin_id));
-    authored.set_clip(Handle::new(clip_id));
+    authored.set_skin_handle(Handle::new(skin_id));
+    authored.set_clip_handle(Handle::new(clip_id));
     authored.set_loop_mode(LoopMode::PingPong);
     authored.set_auto_play(false);
     authored.set_speed(1.75);
@@ -224,7 +224,7 @@ fn node_descriptor_round_trips_authored_fields_and_rejects_invalid_speed() {
     authored.set_clock("cutscene");
     authored.set_flip_x(true);
     authored.set_flip_y(true);
-    let _ = authored.play_track(1, Handle::new(clip_id), TrackPlayOptions2D::default());
+    let _ = authored.play_track_handle(1, Handle::new(clip_id), TrackPlayOptions2D::default());
 
     let e_src = world.spawn();
     world.add_component(e_src, authored);
@@ -277,21 +277,21 @@ fn frame_and_fixed_clocks_advance_only_matching_animators_and_rendering_never_ti
 
     let frame_entity = app.world.spawn();
     let mut frame_anim = Animator2D::new(skel_handle.clone());
-    frame_anim.set_clip(clip_handle.clone());
+    frame_anim.set_clip_handle(clip_handle.clone());
     frame_anim.set_loop_mode(LoopMode::Once);
     frame_anim.set_update_mode(AnimationUpdateMode::Frame);
     app.world.add_component(frame_entity, frame_anim);
 
     let fixed_entity = app.world.spawn();
     let mut fixed_anim = Animator2D::new(skel_handle.clone());
-    fixed_anim.set_clip(clip_handle.clone());
+    fixed_anim.set_clip_handle(clip_handle.clone());
     fixed_anim.set_loop_mode(LoopMode::Once);
     fixed_anim.set_update_mode(AnimationUpdateMode::Fixed);
     app.world.add_component(fixed_entity, fixed_anim);
 
     let paused_entity = app.world.spawn();
     let mut paused_anim = Animator2D::new(skel_handle);
-    paused_anim.set_clip(clip_handle);
+    paused_anim.set_clip_handle(clip_handle);
     paused_anim.set_auto_play(false);
     app.world.add_component(paused_entity, paused_anim);
 
@@ -609,7 +609,7 @@ fn tag_events_dispatch_to_ecs_events_and_engine_queue_including_track_clear_exit
 
     let entity = app.world.spawn();
     let mut anim = Animator2D::new(skel_handle);
-    anim.set_clip(clip_handle);
+    anim.set_clip_handle(clip_handle);
     anim.set_loop_mode(LoopMode::Once);
     app.world.add_component(entity, anim);
 
@@ -619,7 +619,7 @@ fn tag_events_dispatch_to_ecs_events_and_engine_queue_including_track_clear_exit
         app.world
             .get_component::<Animator2D>(entity)
             .unwrap()
-            .is_tag_active("charge")
+            .is_tag_active_named("charge")
     );
     let ecs_events = read_tag_events(&mut app.world);
     assert_eq!(ecs_events.len(), 3);
@@ -669,7 +669,7 @@ fn tag_events_dispatch_to_ecs_events_and_engine_queue_including_track_clear_exit
         !app.world
             .get_component::<Animator2D>(entity)
             .unwrap()
-            .is_tag_active("charge")
+            .is_tag_active_named("charge")
     );
     let exit_events = read_tag_events(&mut app.world);
     assert_eq!(exit_events.len(), 1);
@@ -773,7 +773,7 @@ fn checkpoint_domain_2d_captures_and_restores_pose_tracks_physics_and_rejects_sk
     app.world
         .get_component_mut::<Animator2D>(entity)
         .unwrap()
-        .set_skeleton(other_skel);
+        .set_skeleton_handle(other_skel);
     checkpoint
         .request_restore()
         .expect("queue restore against swapped skeleton");
@@ -882,7 +882,7 @@ fn plugin_and_sprite_inspection_recorder_coexist_in_late_update() {
     let (_, skel_clip) = make_translate_x_clip(skel_id, 1.0, 50.0, Vec::new());
     let skel_entity = app.world.spawn();
     let mut skel_anim = Animator2D::new(skel_handle);
-    skel_anim.set_clip(skel_clip);
+    skel_anim.set_clip_handle(skel_clip);
     app.world.add_component(skel_entity, skel_anim);
 
     tick_update(&mut app, 0.2);
@@ -909,3 +909,5 @@ fn plugin_and_sprite_inspection_recorder_coexist_in_late_update() {
 }
 
 mod loading_and_checkpoints;
+#[cfg(feature = "native-scripts")]
+mod script_api;
