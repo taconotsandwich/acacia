@@ -10,6 +10,7 @@ use crate::clip::acl_curve::{
     AclCurveBacking, AclCurveValue, AclKeys, CURVE_FORMAT, CURVE_MAGIC, CurveCompressionError, CurveKeys, CurvePayload,
     compress_curve, serde_curve,
 };
+use crate::clip::acl_keyframes::Keyframes;
 
 #[derive(Serialize, Deserialize)]
 struct WrappedCurve<T: AclCurveValue>(#[serde(with = "serde_curve")] Curve<T>);
@@ -171,7 +172,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
         version: CURVE_FORMAT,
         keys: CurveKeys::Acl(AclKeys {
             times: vec![0.0, 1.0],
-            values: acacia_acl::Keyframes::encode(&[[0.0; 4], [1.0; 4]], 1, 0.0).unwrap(),
+            values: Keyframes::encode(&[[0.0; 4], [1.0; 4]], 1, 0.0).unwrap(),
         }),
         interpolation: CurveInterpolation::Linear,
         pre_extrapolation: CurveExtrapolation::Clamp,
@@ -216,7 +217,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
                 keys.times.push(2.0);
             }
             2 => {
-                keys.values = acacia_acl::Keyframes::encode(&[[0.0; 4]; 2], 3, 0.0).unwrap();
+                keys.values = Keyframes::encode(&[[0.0; 4]; 2], 3, 0.0).unwrap();
             }
             3 => keys.times[1] = -1.0,
             4 => keys.times[1] = keys.times[0],
@@ -232,7 +233,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
         version: CURVE_FORMAT,
         keys: CurveKeys::Acl(AclKeys {
             times: vec![0.0],
-            values: acacia_acl::Keyframes::encode(&[[0.0; 4]], 4, 0.0).unwrap(),
+            values: Keyframes::encode(&[[0.0; 4]], 4, 0.0).unwrap(),
         }),
         interpolation: CurveInterpolation::Linear,
         pre_extrapolation: CurveExtrapolation::Clamp,

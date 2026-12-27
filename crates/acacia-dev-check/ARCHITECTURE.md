@@ -42,9 +42,9 @@ Package: none. Zone: dev.
 ## Flow
 
 1. `feature-check cargo hack ...`: check the cargo-hack pin, claim a lane
-   (`ACACIA_CHECK_JOBS`), refresh the copy from `git ls-files`, prepare
-   vendored native sources, capture the engine identity, refuse package paths
-   outside the copy, run cargo-hack, and require a subset lockfile.
+   (`ACACIA_CHECK_JOBS`), refresh the copy from `git ls-files`, capture the
+   engine identity, refuse package paths outside the copy, run cargo-hack,
+   and require a subset lockfile.
 2. `mutants <scope>`: resolve the engine profile, probe
    `probe::gpu-adapter-any`, plan host-tier steps and probe the memory cap;
    `package`/`diff` run each package's steps and producers as its held

@@ -10,7 +10,7 @@ default = []
 benchmarks = ["authoring"]
 authoring = [
     "runtime",
-    "acacia-acl/authoring",
+    "gidgee/alloc",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-loader/authoring",
@@ -47,7 +47,6 @@ physics = ["dep:acacia-physics3d", "acacia-animation-core?/physics"]
 native-scripts = ["runtime", "dep:acacia-script-host"]
 
 [dependencies]
-acacia-acl = { path = "../acacia-acl" }
 acacia-animation-core = { path = "../acacia-animation-core", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -68,6 +67,7 @@ acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-value = { path = "../acacia-value" }
+gidgee = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
@@ -78,7 +78,6 @@ xxhash-rust = { workspace = true }
 [dev-dependencies]
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-acl = { path = "../acacia-acl", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
@@ -90,6 +89,7 @@ acacia-script-host = { path = "../acacia-script-host", features = ["test-harness
 # The declared-access tests declare their scripts with `#[script]`.
 acacia-script-rs = { path = "../acacia-script-rs" }
 proptest = { workspace = true }
+gidgee = { workspace = true, features = ["alloc"] }
 toml = { workspace = true }
 
 [lints]

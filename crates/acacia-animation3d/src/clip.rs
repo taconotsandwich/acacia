@@ -12,10 +12,12 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
 pub(crate) mod acl_curve;
+mod acl_keyframes;
 mod compression;
 pub mod streaming;
 mod tracks;
 pub use acl_curve::CurveCompressionError;
+pub use acl_keyframes::AclCodecError;
 pub use compression::{
     ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression, RootMotionErrorBounds,
     TransformErrorBounds,

@@ -7,6 +7,8 @@ use glam::{Quat, Vec3};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use super::acl_keyframes::{AclCodecError, Keyframes};
+
 pub(crate) const CURVE_MAGIC: u32 = 0x4355_5256;
 pub(crate) const CURVE_FORMAT: u16 = 0;
 
@@ -19,7 +21,7 @@ pub enum CurveCompressionError {
     #[error("compress from the lossless source, not an already compressed curve")]
     AlreadyCompressed,
     #[error("ACL encoding failed: {0}")]
-    Codec(#[from] acacia_acl::Error),
+    Codec(#[from] AclCodecError),
 }
 
 mod sealed {
@@ -123,7 +125,7 @@ impl AclCurveValue for Quat {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct AclKeys {
     pub(crate) times: Vec<f32>,
-    pub(crate) values: acacia_acl::Keyframes,
+    pub(crate) values: Keyframes,
 }
 
 impl AclKeys {
@@ -257,7 +259,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
     for precision in [initial, initial * 0.125, 0.0] {
         let packed = AclKeys {
             times: source.iter().map(|key| key.time).collect(),
-            values: acacia_acl::Keyframes::encode(&values, T::COMPONENTS, precision)?,
+            values: Keyframes::encode(&values, T::COMPONENTS, precision)?,
         };
         if packed.values.as_bytes().len() + 16 >= T::COMPONENTS * 4 * source.len() {
             return Ok(curve.clone());
@@ -317,7 +319,7 @@ pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: 
         .collect();
     let packed = AclKeys {
         times: backing.keys.times[first..last].to_vec(),
-        values: acacia_acl::Keyframes::encode(&values, T::COMPONENTS, 0.0).map_err(|error| error.to_string())?,
+        values: Keyframes::encode(&values, T::COMPONENTS, 0.0).map_err(|error| error.to_string())?,
     };
     Ok(acacia_curve::engine::curve_from_compressed(
         Arc::new(AclCurveBacking::new(packed)),

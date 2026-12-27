@@ -307,12 +307,14 @@ fn snapshots_include_intent_to_add_files_and_refresh_tracked_deletions() {
             .success()
     );
     write(root.path(), "untracked.rs", "not a snapshot input\n");
+    write(root.path(), "vendor/.repos/pack", "not a snapshot input\n");
     let first = snapshot(&root);
     assert_eq!(
         fs::read_to_string(first.source.join("subject/src/new.rs")).unwrap(),
         "pub fn added() {}\n"
     );
     assert!(!first.source.join("untracked.rs").exists());
+    assert!(!first.source.join("vendor/.repos").exists());
     assert!(!first.source.join(".git").exists());
     let source = first.source.clone();
     drop(first);
@@ -322,6 +324,7 @@ fn snapshots_include_intent_to_add_files_and_refresh_tracked_deletions() {
     assert_eq!(second.source, source);
     assert!(!second.source.join("subject/src/new.rs").exists());
     assert!(!second.source.join("untracked.rs").exists());
+    assert!(!second.source.join("vendor/.repos").exists());
 }
 
 #[test]

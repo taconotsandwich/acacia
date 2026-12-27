@@ -144,7 +144,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-world-view-integration"
         | "acacia-zone-editor" => Ok(false),
         "acacia"
-        | "acacia-acl"
         | "acacia-animation-core"
         | "acacia-animation-ffi"
         | "acacia-animation2d"

@@ -31,7 +31,7 @@ Ignored by Git; `local/` and `worktree/` live only in the main checkout:
 
 | Path | Holds |
 |---|---|
-| `vendor/` | C++ sources at pinned, commit-verified tags (`just vendor sources`): ACL and RTM for `acacia-acl` |
+| `vendor/` | C++ sources at pinned, commit-verified tags (`just vendor sources`) |
 | `local/` | Tools pinned in `.config/dev-tools.toml` (`just vendor tools`: .NET SDK, Chrome for Testing, Node, jq, FFmpeg, ...) an optional `local/check.env` with the machine's check settings, and an optional `local/sysroot` with devel files the host cannot install, shared by worktrees |
 | `worktree/` | One worktree per branch |
 | `target/` | Cargo output; `target/acacia-dev/` holds check logs and evidence |
