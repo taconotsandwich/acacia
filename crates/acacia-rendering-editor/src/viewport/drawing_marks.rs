@@ -31,7 +31,10 @@ $test_visibility enum Mark {
         points: [[f32; 2]; 3],
         color: [u8; 4],
     },
-    Grid2d(Rect),
+    Grid2d {
+        rect: Rect,
+        pixels_per_unit: Option<f32>,
+    },
     /// Show the frame beneath through this rect, removing what was drawn
     /// there before.
     Uncover([u32; 4]),
@@ -89,8 +92,8 @@ impl OverlayMarks {
                 Mark::Triangle { points, color } => {
                     fill_triangle(frame, self.width, self.height, points, color)
                 }
-                Mark::Grid2d(rect) => {
-                    draw_editor_2d_grid(frame, self.width, self.height, rect, self.scale_factor)
+                Mark::Grid2d { rect, pixels_per_unit } => {
+                    draw_editor_2d_grid(frame, self.width, self.height, rect, self.scale_factor, pixels_per_unit)
                 }
                 Mark::Uncover(rect) => match beneath {
                     Some(beneath) => {
@@ -164,8 +167,8 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-    $test_visibility fn grid_2d(&mut self, rect: Rect) {
-        self.marks.push(Mark::Grid2d(rect));
+    $test_visibility fn grid_2d(&mut self, rect: Rect, pixels_per_unit: Option<f32>) {
+        self.marks.push(Mark::Grid2d { rect, pixels_per_unit });
     }
 
     #[doc(hidden)]

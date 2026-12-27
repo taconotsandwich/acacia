@@ -5,13 +5,14 @@ use super::GameViewError;
 pub enum GameViewScale {
     #[default]
     Fit,
+    IntegerFit,
     Pixels(f32),
 }
 
 impl GameViewScale {
     pub fn validate(self) -> Result<(), GameViewError> {
         match self {
-            Self::Fit => Ok(()),
+            Self::Fit | Self::IntegerFit => Ok(()),
             Self::Pixels(value) if value.is_finite() && value > 0.0 && value <= 5.0 => Ok(()),
             _ => Err(GameViewError::InvalidScale),
         }
@@ -33,9 +34,14 @@ impl GameViewTransform {
         (panel[0] / buffer.0.max(1) as f32).min(panel[1] / buffer.1.max(1) as f32)
     }
 
+    pub fn integer_fit(panel: [f32; 2], buffer: (u32, u32)) -> f32 {
+        Self::fit(panel, buffer).floor().max(1.0)
+    }
+
     pub fn new(panel: [f32; 2], buffer: (u32, u32), scale: GameViewScale, pan: [f32; 2]) -> Self {
         let factor = match scale {
             GameViewScale::Fit => Self::fit(panel, buffer),
+            GameViewScale::IntegerFit => Self::integer_fit(panel, buffer),
             GameViewScale::Pixels(value) => value,
         };
         let buffer = [buffer.0.max(1) as f32, buffer.1.max(1) as f32];

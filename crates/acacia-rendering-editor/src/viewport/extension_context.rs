@@ -55,6 +55,7 @@ impl ViewportRenderer {
     /// Show the extensions what the host published: the snapshot's package
     /// views, read against this view's world.
     pub fn sync_extension_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot) {
+        self.set_pixel_snap_2d(snapshot.presentation.pixel_snap_2d);
         for extension in &mut self.extensions {
             extension.sync_snapshot(&mut self.app.world, &self.entity_to_node, snapshot);
         }

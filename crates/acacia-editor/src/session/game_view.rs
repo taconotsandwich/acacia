@@ -61,7 +61,7 @@ impl EditorSession {
     pub fn set_game_view_scale(&mut self, scale: GameViewScale) -> Result<(), GameViewError> {
         scale.validate()?;
         self.presentation.game_view.scale = scale;
-        if scale == GameViewScale::Fit {
+        if matches!(scale, GameViewScale::Fit | GameViewScale::IntegerFit) {
             self.presentation.game_view.pan = [0.0; 2];
         }
         self.save_game_view_settings();

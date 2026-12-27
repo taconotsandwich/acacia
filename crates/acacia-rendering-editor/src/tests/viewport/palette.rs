@@ -127,6 +127,7 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
         200,
         Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
         1.0,
+        None,
     );
     let grid_pixel = |x: usize, y: usize| {
         let at = (y * 200 + x) * 4;
@@ -144,6 +145,38 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
         grid_pixel(10, 100),
         over_nothing(with_alpha(palette.axis_x, GRID_AXIS_ALPHA))
     );
+
+    // Zoomed-in 1/PPU pixel grid uses only theme tokens too.
+    let mut pixel_grid = vec![0_u8; 160 * 160 * 4];
+    draw_editor_2d_grid(
+        &mut pixel_grid,
+        160,
+        160,
+        Rect::from_min_max(Vec2::splat(-1.0), Vec2::splat(1.0)),
+        1.0,
+        Some(8.0),
+    );
+    let allowed = HashSet::from([
+        [0, 0, 0, 0],
+        over_nothing(with_alpha(palette.text, GRID_MINOR_ALPHA)),
+        over_nothing(with_alpha(
+            palette.text,
+            acacia_editor_theme::viewport::GRID_2D_MAJOR_ALPHA,
+        )),
+        over_nothing(with_alpha(palette.axis_x, GRID_AXIS_ALPHA)),
+        over_nothing(with_alpha(palette.axis_y, GRID_AXIS_ALPHA)),
+    ]);
+    // Sample vertical lines on row y = 5 (no horizontal grid line at y = 5 since lines are every 10px).
+    for x in 0..160 {
+        let at = (5 * 160 + x) * 4;
+        let px = [
+            pixel_grid[at],
+            pixel_grid[at + 1],
+            pixel_grid[at + 2],
+            pixel_grid[at + 3],
+        ];
+        assert!(allowed.contains(&px), "unexpected pixel-grid color at x={x}: {px:?}");
+    }
 
     // The 2D gizmo the CPU draws while the GPU is not ready.
     assert_eq!(

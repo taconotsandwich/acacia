@@ -293,3 +293,104 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn sprite_preview_drag_edits_border_and_pivot_undoably() {
+    use acacia_editor_host::sprite_preview::parse_sprite_preview_guides;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("sprite-preview");
+    let root_for_thread = root.clone();
+    let thread = SessionThread::spawn(move || {
+        crate::initialize_editor_registry();
+        EditorSession::create_project(&root_for_thread, None).unwrap();
+        let manifest_path = root_for_thread.join("acacia.toml");
+        let mut manifest = std::fs::read_to_string(&manifest_path)
+            .unwrap()
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        manifest["engine"]["packages"]["enabled"]
+            .as_array_mut()
+            .unwrap()
+            .push("acacia-rendering");
+        std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+
+        let tex_dir = root_for_thread.join("assets/textures");
+        std::fs::create_dir_all(&tex_dir).unwrap();
+        let img = image::RgbaImage::from_pixel(64, 64, image::Rgba([80, 120, 180, 255]));
+        img.save(tex_dir.join("panel.png")).unwrap();
+
+        let (_, mut session) = acacia_editor_host::project_init::open_project(&root_for_thread).unwrap();
+        let asset_id = session
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/textures/panel.png")
+            .expect("imported png asset")
+            .id
+            .clone();
+        let kind_result = session.set_asset_field(&asset_id, "/asset_kind", "sprite");
+        assert!(kind_result.is_success(), "{kind_result:?}");
+        assert!(session.select_asset(&asset_id).is_success());
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    show(&mut app, "viewport", "asset-preview");
+
+    let input_rect = {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let handle = document.element_handle(&app.world, "asset-preview-input").unwrap();
+        acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap()
+    };
+    let rw = input_rect.width.get();
+    let rh = input_rect.height.get();
+    let fit = (rw / 64.0).min(rh / 64.0);
+    let drawn = 64.0 * fit;
+    let ox = input_rect.x + (rw - drawn) / 2.0;
+    let oy = input_rect.y + (rh - drawn) / 2.0;
+
+    let read_guides = || {
+        let snap = thread.handle().read().snapshot;
+        let asset = snap
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/textures/panel.png")
+            .unwrap();
+        parse_sprite_preview_guides(asset).expect("sprite preview guides")
+    };
+    assert_eq!(read_guides().border, [0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(read_guides().pivot, [0.5, 0.5]);
+
+    // Drag left 9-slice border inward from 0 px to 12 px.
+    let border_start = [ox + 1.0, oy + drawn * 0.25];
+    let border_end = [ox + 12.0 * fit, oy + drawn * 0.25];
+    pointer_frame(&mut app, border_start, true);
+    pointer_frame(&mut app, border_end, true);
+    pointer_frame(&mut app, border_end, false);
+    run_until_idle(&mut app);
+    assert_eq!(read_guides().border, [12.0, 0.0, 0.0, 0.0]);
+
+    assert!(thread.handle().command(|s| s.undo()).unwrap().is_success());
+    run_until_idle(&mut app);
+    assert_eq!(read_guides().border, [0.0, 0.0, 0.0, 0.0]);
+
+    // Drag pivot from center (0.5, 0.5) to top-left quadrant (0.25, 0.75).
+    let pivot_start = [ox + drawn * 0.5, oy + drawn * 0.5];
+    let pivot_end = [ox + drawn * 0.25, oy + drawn * 0.25];
+    pointer_frame(&mut app, pivot_start, true);
+    pointer_frame(&mut app, pivot_end, true);
+    pointer_frame(&mut app, pivot_end, false);
+    run_until_idle(&mut app);
+    let moved_pivot = read_guides().pivot;
+    assert!((moved_pivot[0] - 0.25).abs() < 0.02, "pivot={moved_pivot:?}");
+    assert!((moved_pivot[1] - 0.75).abs() < 0.02, "pivot={moved_pivot:?}");
+
+    assert!(thread.handle().command(|s| s.undo()).unwrap().is_success());
+    run_until_idle(&mut app);
+    assert_eq!(read_guides().pivot, [0.5, 0.5]);
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

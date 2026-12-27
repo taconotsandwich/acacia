@@ -47,6 +47,10 @@ pub trait WorldView2d {
     fn select_composition(&self, world: &mut World, enabled: bool) -> bool;
     /// Whether the world holds 2D content the view should open on.
     fn has_surface(&self, world: &World) -> bool;
+    /// The world's pixels per world unit, when the 2D view defines one.
+    fn pixels_per_unit(&self, _world: &World) -> Option<f32> {
+        None
+    }
     fn position(&self) -> Vec2;
     fn world_height(&self) -> Option<f32>;
 }

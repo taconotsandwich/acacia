@@ -118,10 +118,13 @@ pub fn selected_static_image_preview_asset(snapshot: &EditorPanelSnapshot) -> Op
 }
 
 pub fn static_image_preview_key(asset: &AssetEntry) -> ViewportPreviewKey {
+    let sprite_guides =
+        crate::sprite_preview::parse_sprite_preview_guides(asset).map_or_else(String::new, |guides| guides.signature());
     ViewportPreviewKey::StaticImage {
         asset_id: asset.id.clone(),
         source_path: asset.path.clone(),
         import_action_sha256: asset.import_action_sha256.clone(),
+        sprite_guides,
     }
 }
 

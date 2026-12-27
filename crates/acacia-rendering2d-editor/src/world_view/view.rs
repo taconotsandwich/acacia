@@ -1,17 +1,22 @@
 //! The editor's 2D camera: the World View's 2D view over the z = 0 plane,
 //! seeded from the camera a player would draw through.
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, Resource};
 use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
 use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_node::NodeComponent;
 use acacia_render::ScreenSize;
-use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelsPerUnit, SpriteRenderer};
+use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelScalingMode, PixelsPerUnit, SpriteRenderer};
 use glam::{Vec2, Vec3};
 
 /// The zoom the editor's 2D camera shows a world with no 2D camera at.
 const FALLBACK_ZOOM: f32 = 1.0;
+
+/// Identifies the editor's own hidden 2D camera entity in the World View world
+/// so 2D guide extensions ignore it.
+pub(super) struct Editor2dCameraEntity(pub(super) Entity);
+impl Resource for Editor2dCameraEntity {}
 
 struct Editor2dView {
     camera: Entity,
@@ -24,7 +29,7 @@ fn screen(size: [u32; 2]) -> ScreenSize {
     ScreenSize::new(size[0], size[1])
 }
 
-fn pixels_per_unit(world: &World) -> PixelsPerUnit {
+pub(super) fn pixels_per_unit(world: &World) -> PixelsPerUnit {
     world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -32,7 +37,7 @@ fn pixels_per_unit(world: &World) -> PixelsPerUnit {
 }
 
 /// Where 2D camera `entity` stands: its world position, else its local one.
-fn camera_position(world: &World, entity: Entity) -> Vec2 {
+pub(super) fn camera_position(world: &World, entity: Entity) -> Vec2 {
     world
         .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position())
@@ -42,6 +47,34 @@ fn camera_position(world: &World, entity: Entity) -> Vec2 {
                 .map(|transform| transform.local_position())
         })
         .unwrap_or(Vec2::ZERO)
+}
+
+/// Virtual reference resolution rectangle in world space for a non-`Free`
+/// [`Camera2D`], centered on the camera's effective center. Returns `None` for
+/// [`PixelScalingMode::Free`].
+pub(super) fn camera_2d_virtual_reference_rect(
+    camera: &Camera2D,
+    position: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Option<Rect> {
+    if camera.scaling_mode() == PixelScalingMode::Free {
+        return None;
+    }
+    let outer = acacia_render2d::viewport_rect(camera, position, screen, ppu);
+    let center = (outer.min() + outer.max()) * 0.5;
+    let ppu_val = ppu.0.abs().max(f32::EPSILON);
+    let zoom = camera.zoom().abs().max(f32::EPSILON);
+    let reference = camera.reference_resolution();
+    let size = Vec2::new(
+        reference.x.max(1) as f32 / (ppu_val * zoom),
+        reference.y.max(1) as f32 / (ppu_val * zoom),
+    );
+    Some(Rect::from_center_size(center, size))
+}
+
+fn rects_approx_eq(a: Rect, b: Rect) -> bool {
+    (a.min() - b.min()).abs().max_element() <= 1e-4 && (a.max() - b.max()).abs().max_element() <= 1e-4
 }
 
 impl Editor2dView {
@@ -256,8 +289,13 @@ impl WorldView2d for Editor2dView {
                 return;
             }
             let position = camera_position(world, entity);
-            let rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-            guides.push((entity, rect));
+            let outer_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
+            guides.push((entity, outer_rect));
+            if let Some(ref_rect) = camera_2d_virtual_reference_rect(camera, position, &screen, &ppu)
+                && !rects_approx_eq(outer_rect, ref_rect)
+            {
+                guides.push((entity, ref_rect));
+            }
         });
         guides
     }
@@ -273,6 +311,10 @@ impl WorldView2d for Editor2dView {
         });
         world.for_each_instance::<SpriteRenderer>(IncludeInactive, |_, _| found = true);
         found
+    }
+
+    fn pixels_per_unit(&self, world: &World) -> Option<f32> {
+        Some(Self::scale(world))
     }
 
     fn position(&self) -> Vec2 {
@@ -295,6 +337,7 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
     );
     app.world.add_component(camera, WorldTransform2D::identity());
     app.world.set_component_enabled::<Camera2D>(camera, false);
+    app.world.insert_resource(Editor2dCameraEntity(camera));
     Box::new(Editor2dView {
         camera,
         position: Vec2::ZERO,

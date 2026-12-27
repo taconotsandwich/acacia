@@ -186,6 +186,148 @@ fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> RgbaImage {
     RgbaImage::from_pixel(edge, edge, image::Rgba(rgba))
 }
 
+fn import_field(key: &str, value: &str) -> acacia_editor::state::InspectorField {
+    let mut field = acacia_editor::state::InspectorField::new("Import", key, value);
+    field.field_key = key.to_string();
+    field.editable = true;
+    field
+}
+
+#[test]
+fn sprite_asset_preview_paints_nine_slice_borders_and_pivot_using_raw_cache() {
+    crate::initialize_editor_registry();
+    let project = unique_temp_dir();
+    let dir = project.join("assets").join("sprites");
+    std::fs::create_dir_all(&dir).unwrap();
+    let img = RgbaImage::from_pixel(64, 48, image::Rgba([16, 20, 24, 255]));
+    img.save(dir.join("panel.png")).unwrap();
+
+    let dims = crate::sprite_preview::image_preview_dimensions(project.to_str().unwrap(), "assets/sprites/panel.png");
+    assert_eq!(dims, Some((64, 48)));
+
+    let cache = ThumbnailCache::new(std::convert::identity);
+    let mut asset = AssetEntry::new(
+        "sprite-1",
+        "panel.png",
+        "acacia.render2d.sprite",
+        "assets/sprites/panel.png",
+    )
+    .with_import_action_sha256("fp1");
+    asset.inspector_fields = vec![
+        import_field("/asset_kind", "sprite"),
+        import_field("/sprite/border", "[10.0, 6.0, 12.0, 8.0]"),
+        import_field("/sprite/pivot", "[0.5, 0.25]"),
+    ];
+
+    let preview = cache.image_preview_for(&asset, project.to_str().unwrap()).unwrap();
+    assert_eq!(preview.dimensions(), (64, 48));
+    // Border lines painted at x=10, x=64-12=52, y=8, y=48-6=42; interior stays raw.
+    assert_eq!(*preview.get_pixel(2, 2), image::Rgba([16, 20, 24, 255]));
+    assert_ne!(*preview.get_pixel(10, 20), image::Rgba([16, 20, 24, 255]));
+    assert_ne!(*preview.get_pixel(52, 20), image::Rgba([16, 20, 24, 255]));
+    assert_ne!(*preview.get_pixel(25, 8), image::Rgba([16, 20, 24, 255]));
+    assert_ne!(*preview.get_pixel(25, 42), image::Rgba([16, 20, 24, 255]));
+    // Pivot crosshair at (0.5 * 64, (1.0 - 0.25) * 48) = (32, 36).
+    assert_eq!(
+        *preview.get_pixel(32, 36),
+        image::Rgba(acacia_editor_theme::viewport::rgba_u8(acacia_editor_theme::ACCENT))
+    );
+
+    // Removing the source file proves changing borders reuses last_raw_preview without re-decoding
+    // and replaces sprite-1's older preview signature instead of retaining both.
+    std::fs::remove_file(dir.join("panel.png")).unwrap();
+    asset.inspector_fields = vec![
+        import_field("/asset_kind", "sprite"),
+        import_field("/sprite/border", "[4.0, 4.0, 4.0, 4.0]"),
+        import_field("/sprite/pivot", "[0.25, 0.75]"),
+    ];
+    let updated = cache.image_preview_for(&asset, project.to_str().unwrap()).unwrap();
+    assert_eq!(
+        cache.previews.borrow().len(),
+        1,
+        "updating a sprite's guide signature must drop its older cached preview"
+    );
+    assert_eq!(
+        *updated.get_pixel(10, 20),
+        image::Rgba([16, 20, 24, 255]),
+        "old border line must not linger on the raw cached image"
+    );
+    assert_ne!(*updated.get_pixel(4, 20), image::Rgba([16, 20, 24, 255]));
+    assert_eq!(
+        *updated.get_pixel(16, 12),
+        image::Rgba(acacia_editor_theme::viewport::rgba_u8(acacia_editor_theme::ACCENT))
+    );
+
+    // Non-sprite texture with the same asset id replaces the sprite-guided preview in place.
+    let mut texture = AssetEntry::new(
+        "sprite-1",
+        "panel.png",
+        "acacia.image.texture",
+        "assets/sprites/panel.png",
+    )
+    .with_import_action_sha256("fp1");
+    texture.inspector_fields = vec![import_field("/asset_kind", "texture")];
+    let raw_tex = cache.image_preview_for(&texture, project.to_str().unwrap()).unwrap();
+    assert_eq!(cache.previews.borrow().len(), 1);
+    assert_eq!(*raw_tex.get_pixel(4, 20), image::Rgba([16, 20, 24, 255]));
+    assert_eq!(*raw_tex.get_pixel(16, 12), image::Rgba([16, 20, 24, 255]));
+
+    // Previewing a second asset replaces last_raw_preview so only the asset shown last stays kept.
+    let second_img = RgbaImage::from_pixel(32, 32, image::Rgba([40, 50, 60, 255]));
+    second_img.save(dir.join("second.png")).unwrap();
+    let second_asset = AssetEntry::new(
+        "sprite-2",
+        "second.png",
+        "acacia.render2d.sprite",
+        "assets/sprites/second.png",
+    )
+    .with_import_action_sha256("fp2");
+    let _ = cache
+        .image_preview_for(&second_asset, project.to_str().unwrap())
+        .unwrap();
+    assert_eq!(
+        cache
+            .last_raw_preview
+            .borrow()
+            .as_ref()
+            .map(|raw| raw.asset_id.as_str()),
+        Some("sprite-2"),
+        "only the asset shown last keeps a raw decoded copy"
+    );
+
+    std::fs::remove_dir_all(&project).ok();
+}
+
+#[test]
+fn paint_sprite_preview_guides_scales_borders_onto_shrunk_preview_canvas() {
+    let bg = image::Rgba([16, 20, 24, 255]);
+    // 8000x4000 source shrunk 40x onto a 200x100 preview canvas (scale = 0.025).
+    let mut canvas = RgbaImage::from_pixel(200, 100, bg);
+    let guides = crate::sprite_preview::SpritePreviewGuides {
+        border: [800.0, 400.0, 1200.0, 600.0],
+        pivot: [0.25, 0.5],
+    };
+    crate::sprite_preview::paint_sprite_preview_guides(&mut canvas, (8000, 4000), guides);
+
+    // Scaled lines: left = 800 * 0.025 = 20, right = 200 - 1200 * 0.025 = 170,
+    // top = 600 * 0.025 = 15, bottom = 100 - 400 * 0.025 = 90.
+    assert_ne!(*canvas.get_pixel(20, 40), bg, "scaled left border at x=20");
+    assert_ne!(*canvas.get_pixel(170, 40), bg, "scaled right border at x=170");
+    assert_ne!(*canvas.get_pixel(100, 15), bg, "scaled top border at y=15");
+    assert_ne!(*canvas.get_pixel(100, 90), bg, "scaled bottom border at y=90");
+    assert_eq!(*canvas.get_pixel(199, 40), bg, "unscaled border must not clamp to edge");
+    assert_eq!(
+        *canvas.get_pixel(0, 40),
+        bg,
+        "unscaled right border must not clamp to 0"
+    );
+    assert_eq!(
+        *canvas.get_pixel(50, 50),
+        image::Rgba(acacia_editor_theme::viewport::rgba_u8(acacia_editor_theme::ACCENT)),
+        "pivot crosshair lands at (0.25 * 200, 0.5 * 100) = (50, 50)"
+    );
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(STRIPES);
 }

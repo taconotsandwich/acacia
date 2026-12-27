@@ -10,6 +10,7 @@ pub enum ViewportPreviewKey {
         asset_id: String,
         source_path: String,
         import_action_sha256: String,
+        sprite_guides: String,
     },
     NodeAsset {
         asset_id: String,

@@ -5052,6 +5052,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-editor-theme",
  "acacia-gpu",
  "acacia-loader",
  "acacia-node",
@@ -5061,6 +5062,7 @@ dependencies = [
  "acacia-tween",
  "acacia-tweening-editor",
  "glam 0.34.2",
+ "serde_json",
  "uuid",
 ]
 

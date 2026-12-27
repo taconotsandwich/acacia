@@ -108,7 +108,11 @@ impl ViewportRenderer {
             return marks;
         }
         if let Some(rect) = self.editor_2d_view_rect() {
-            marks.grid_2d(rect);
+            let ppu = self
+                .view_2d
+                .as_ref()
+                .and_then(|view| view.pixels_per_unit(&self.app.world));
+            marks.grid_2d(rect, ppu);
         }
         if let Some((_, rect)) = self.screen_camera_authoring_preview_rect() {
             marks.uncover(rect);

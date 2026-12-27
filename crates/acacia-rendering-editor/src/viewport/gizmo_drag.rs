@@ -190,6 +190,7 @@ pub(super) struct GizmoDrag {
     part: TransformGizmoPart,
     basis: (Vec3, Vec3, Vec3),
     snap: GizmoSnapSpec,
+    pixel_grid_snap_2d: bool,
     axis_dir: Vec3,
     plane_normal: Vec3,
     view_forward: Vec3,
@@ -238,6 +239,7 @@ impl GizmoDrag {
             part,
             basis,
             snap,
+            pixel_grid_snap_2d: false,
             axis_dir,
             plane_normal,
             view_forward,
@@ -250,6 +252,11 @@ impl GizmoDrag {
             gizmo_scale,
             last_delta_angle: Cell::new(0.0),
         })
+    }
+
+    pub(super) fn with_pixel_grid_snap_2d(mut self, enabled: bool) -> Self {
+        self.pixel_grid_snap_2d = enabled;
+        self
     }
 
     pub(super) fn start_pose(&self) -> NodePose3D {
@@ -269,10 +276,18 @@ impl GizmoDrag {
             ) => {
                 let cur = camera.project_onto_axis(x, y, self.origin, self.axis_dir);
                 let mut moved = (cur - self.start_axis_point).dot(self.axis_dir);
-                if self.snap.enabled {
+                if self.snap.enabled && !self.pixel_grid_snap_2d {
                     moved = snap_scalar(moved, self.snap.move_step);
                 }
                 result.position += self.axis_dir * moved;
+                if self.pixel_grid_snap_2d && self.snap.enabled {
+                    if self.axis_dir.x.abs() > 1e-6 {
+                        result.position.x = snap_scalar(result.position.x, self.snap.move_step);
+                    }
+                    if self.axis_dir.y.abs() > 1e-6 {
+                        result.position.y = snap_scalar(result.position.y, self.snap.move_step);
+                    }
+                }
             }
             (GizmoTool::Scale | GizmoTool::Universal, TransformGizmoPart::Uniform) => {
                 let start_pt = self.start_plane_point?;
@@ -297,14 +312,20 @@ impl GizmoDrag {
                 let start_pt = self.start_plane_point?;
                 let cur = camera.project_onto_plane(x, y, self.origin, self.plane_normal)?;
                 let mut delta = cur - start_pt;
-                if self.snap.enabled {
-                    let (u, v) = plane_tangents(self.part, self.basis, self.view_forward);
-                    let du = snap_scalar(delta.dot(u), self.snap.move_step);
-                    let dv = snap_scalar(delta.dot(v), self.snap.move_step);
-                    let normal_off = self.plane_normal * delta.dot(self.plane_normal);
-                    delta = u * du + v * dv + normal_off;
+                if self.pixel_grid_snap_2d && self.snap.enabled {
+                    result.position += delta;
+                    result.position.x = snap_scalar(result.position.x, self.snap.move_step);
+                    result.position.y = snap_scalar(result.position.y, self.snap.move_step);
+                } else {
+                    if self.snap.enabled {
+                        let (u, v) = plane_tangents(self.part, self.basis, self.view_forward);
+                        let du = snap_scalar(delta.dot(u), self.snap.move_step);
+                        let dv = snap_scalar(delta.dot(v), self.snap.move_step);
+                        let normal_off = self.plane_normal * delta.dot(self.plane_normal);
+                        delta = u * du + v * dv + normal_off;
+                    }
+                    result.position += delta;
                 }
-                result.position += delta;
             }
             (GizmoTool::Scale, TransformGizmoPart::AxisX | TransformGizmoPart::AxisY | TransformGizmoPart::AxisZ) => {
                 let cur = camera.project_onto_axis(x, y, self.origin, self.axis_dir);

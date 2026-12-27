@@ -37,6 +37,13 @@ fn fit(snapshot: &EditorPanelSnapshot, stage: [f32; 3]) -> f32 {
     )
 }
 
+fn integer_fit(snapshot: &EditorPanelSnapshot, stage: [f32; 3]) -> f32 {
+    GameViewTransform::integer_fit(
+        [stage[0] * stage[2], stage[1] * stage[2]],
+        render_size(&snapshot.presentation.game_view, snapshot.player_window_size, stage),
+    )
+}
+
 impl ScaleControl {
     pub fn handle(
         &mut self,
@@ -57,13 +64,33 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
+            ("game-scale-integer", "command") => {
+                return Some(
+                    session
+                        .with_session(|session| {
+                            let next = match session.snapshot().presentation.game_view.scale {
+                                GameViewScale::IntegerFit => GameViewScale::Fit,
+                                _ => GameViewScale::IntegerFit,
+                            };
+                            session.set_game_view_scale(next).map_err(ShellActionError::GameView)
+                        })
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
+                );
+            }
             ("game-scale", "input") if event.subject() == UIPropertyId::VALUE.value() => {
                 let fraction = ui_event::number(event)? as f32;
-                let minimum = fit(&session.read().snapshot, stage?).min(5.0);
+                let snapshot = session.read().snapshot;
+                let minimum = fit(&snapshot, stage?).min(5.0);
                 let scale = if fraction <= 0.0 {
                     GameViewScale::Fit
                 } else {
-                    GameViewScale::Pixels(minimum + (5.0 - minimum) * fraction)
+                    let raw = minimum + (5.0 - minimum) * fraction;
+                    let value = if snapshot.presentation.game_view.scale == GameViewScale::IntegerFit {
+                        raw.round().clamp(1.0, 5.0)
+                    } else {
+                        raw
+                    };
+                    GameViewScale::Pixels(value)
                 };
                 return Some(
                     session
@@ -111,8 +138,16 @@ impl ScaleControl {
     pub fn publish(&self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot, stage: Option<[f32; 3]>) {
         let scale = snapshot.presentation.game_view.scale;
         let minimum = stage.map_or(1.0, |stage| fit(snapshot, stage)).min(5.0);
+        let integer_factor = stage.map_or(1.0, |stage| integer_fit(snapshot, stage));
         let fraction = match scale {
             GameViewScale::Fit => 0.0,
+            GameViewScale::IntegerFit => {
+                if minimum < 5.0 {
+                    ((integer_factor - minimum) / (5.0 - minimum)).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                }
+            }
             GameViewScale::Pixels(value) => {
                 if minimum < 5.0 {
                     ((value - minimum) / (5.0 - minimum)).clamp(0.0, 1.0)
@@ -124,9 +159,19 @@ impl ScaleControl {
         number(doc, "game-scale", f64::from(fraction));
         text(
             doc,
+            "game-scale-integer",
+            if scale == GameViewScale::IntegerFit {
+                "active"
+            } else {
+                ""
+            },
+        );
+        text(
+            doc,
             "game-scale-label",
             &match scale {
                 GameViewScale::Fit => "Fit".into(),
+                GameViewScale::IntegerFit => format!("{integer_factor:.0}x"),
                 GameViewScale::Pixels(value) => format!("{value:.2}x"),
             },
         );

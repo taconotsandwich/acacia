@@ -69,7 +69,11 @@ fn place_sprite(
 /// canonical table / catalog. Returns `None` when the sprite is not loaded —
 /// invisible content must not pick, and the caller skips an unloaded atlas
 /// for the same reason.
-fn resolve_pick_sprite(world: &World, entity: Entity, sprite_renderer: &SpriteRenderer) -> Option<Arc<Sprite>> {
+pub(super) fn resolve_pick_sprite(
+    world: &World,
+    entity: Entity,
+    sprite_renderer: &SpriteRenderer,
+) -> Option<Arc<Sprite>> {
     #[cfg(not(feature = "animation2d"))]
     let _ = entity;
     #[cfg(feature = "animation2d")]

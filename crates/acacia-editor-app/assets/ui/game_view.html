@@ -10,6 +10,8 @@
 .game-combo.picker-open .tooltip { visibility: hidden; }
 .game-toolbar .game-scale { width: 84px; height: 22px; flex-shrink: 0; }
 .game-toolbar .game-scale-label { width: 42px; height: 22px; padding: 0; font-size: 11px; }
+.game-toolbar #game-scale-integer { width: 32px; height: 22px; flex-shrink: 0; padding: 0; font-size: 11px; }
+.game-toolbar #game-scale-integer.active { background-color: var(--bg-selected); color: var(--text); }
 .game-separator { align-self: center; width: 1px; height: 14px; flex-shrink: 0; background-color: var(--border-subtle); }
 #game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: var(--text-2); font-size: 11px; pointer-events: none; }
 .game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
@@ -66,6 +68,7 @@
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" command="--game-profile" acacia-focusable="false" interestfor="game-profile-tip"><label id="game-profile-value" acacia-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose Game View preview profile" id="game-profile-tip"></editor-tooltip></button>
       <button id="game-scale-fit" class="flat-button game-scale-label" command="--game-scale-fit" acacia-focusable="false" aria-label="Fit Game View" interestfor="game-scale-fit-tip"><label acacia-bind-text="game-scale-label"></label><editor-tooltip text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan." id="game-scale-fit-tip"></editor-tooltip></button>
+      <button id="game-scale-integer" class="flat-button" command="--game-scale-integer" acacia-bind-class="game-scale-integer" acacia-focusable="false" aria-label="Integer pixel scale" interestfor="game-scale-integer-tip">1:1<editor-tooltip text="Lock Game View to whole-number physical pixel multiples" id="game-scale-integer-tip"></editor-tooltip></button>
       <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" step="any" acacia-bind-value="game-scale" aria-label="Game View scale"></div>
       <div class="game-separator"></div>
       <label class="flat-toggle-wrap" interestfor="game-stats-tip"><input id="game-stats" type="checkbox" class="flat-toggle" acacia-bind-checked="game-stats" acacia-focusable="false" aria-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><editor-tooltip text="Show camera stats" id="game-stats-tip"></editor-tooltip></label>
