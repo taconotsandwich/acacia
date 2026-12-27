@@ -31,17 +31,17 @@ pub(crate) enum TaskFailure {
     /// The key holds no playback.
     NoPlayback,
     /// The key holds a playback of another kind.
-    #[cfg(feature = "animation3d")]
+    #[cfg(any(feature = "animation2d", feature = "animation3d"))]
     IncompatiblePlayback,
     /// A running task holds the key's playback.
     PlaybackHeldByTask,
     /// The playback ended without completing.
     PlaybackEnded,
     /// The graph declares no parameter of the name.
-    #[cfg(feature = "animation3d")]
+    #[cfg(any(feature = "animation2d", feature = "animation3d"))]
     UnknownParameter,
     /// The parameter is of another kind.
-    #[cfg(feature = "animation3d")]
+    #[cfg(any(feature = "animation2d", feature = "animation3d"))]
     IncompatibleParameter,
     /// The node's configuration is one the animator refuses.
     InvalidConfiguration,

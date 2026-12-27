@@ -285,6 +285,11 @@ pub fn animator_2d_is_montage_active(animator: &Animator2D, slot: &str) -> bool 
 }
 
 #[cfg(feature = "render")]
+pub fn animator_2d_is_tag_active(animator: &Animator2D, name: &str) -> bool {
+    animator.is_tag_active_named(name)
+}
+
+#[cfg(feature = "render")]
 pub fn animator_2d_active_montage_id(animator: &Animator2D, handle: PlaybackHandle) -> Option<AssetId> {
     animator.active_montage_id(handle)
 }

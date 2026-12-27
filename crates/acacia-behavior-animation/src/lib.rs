@@ -9,12 +9,16 @@
 mod catalog;
 #[cfg(feature = "animation3d")]
 mod parameter;
+#[cfg(feature = "animation2d")]
+mod parameter2d;
 #[cfg(any(feature = "animation2d", feature = "animation3d"))]
 mod playback;
 #[cfg(feature = "animation3d")]
 mod pose;
 #[cfg(feature = "animation2d")]
 mod skeletal2d;
+#[cfg(feature = "animation2d")]
+mod skeletal2d_graph;
 #[cfg(feature = "animation2d")]
 mod sprite;
 
@@ -35,6 +39,10 @@ const TASK_GROUPS: &[(&[&str], Declare)] = &[
     (&["acacia-animation2d"], || sprite::task_types().into()),
     #[cfg(feature = "animation2d")]
     (&["acacia-animation2d"], || skeletal2d::task_types().into()),
+    #[cfg(feature = "animation2d")]
+    (&["acacia-animation2d"], || skeletal2d_graph::task_types().into()),
+    #[cfg(feature = "animation2d")]
+    (&["acacia-animation2d"], || parameter2d::task_types().into()),
     #[cfg(feature = "animation3d")]
     (&["acacia-animation3d"], || pose::task_types().into()),
     #[cfg(feature = "animation3d")]

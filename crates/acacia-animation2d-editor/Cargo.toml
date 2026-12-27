@@ -5,21 +5,51 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+# The editor attributes expand to acacia-script-rs paths in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [features]
 runtime = ["dep:acacia-editor-runtime"]
 # What the package adds to the World View: its plugin, and the clips the
 # World View's 2D animators play, counted until they load.
 world-view = ["dep:acacia-app", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-editor-host", "dep:acacia-loader"]
+# 2D Animation Graph schema provider and choice lookup for the graph editor.
+graph = [
+    "acacia-animation2d/graph-authoring",
+    "dep:acacia-editor-rs",
+    "acacia-editor-rs/graph",
+    "dep:acacia-graph",
+    "dep:acacia-script-rs",
+    "dep:toml",
+]
+# 2D skeletal timeline track descriptors for the scene timeline editor.
+timeline = [
+    "dep:acacia-binary",
+    "dep:acacia-editor",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-timeline-editor",
+    "dep:toml_edit",
+]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }
 acacia-app = { path = "../acacia-app", optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
+toml_edit = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-animation-core = { path = "../acacia-animation-core" }
@@ -30,6 +60,7 @@ acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = 
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "std"] }
+tempfile.workspace = true
 uuid.workspace = true
 
 [[test]]

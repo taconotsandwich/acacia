@@ -59,15 +59,16 @@ Package: `acacia-graph`. Zone: tooling.
 - `acacia-graph`, `acacia-import-core`, `acacia-asset` (`authoring`),
   `acacia-core`.
 - Optional compilers, each with its `graph-authoring` feature:
-  `acacia-shader` (`rendering`), `acacia-animation3d` (`animation3d`),
-  `acacia-audio-source-graph` (`audio`), `acacia-behavior` (`behavior`).
+  `acacia-shader` (`rendering`), `acacia-animation2d` (`animation2d`),
+  `acacia-animation3d` (`animation3d`), `acacia-audio-source-graph` (`audio`),
+  `acacia-behavior` (`behavior`).
 - Dependent: `acacia-import`, which turns on each compiler feature with
   its package.
 
 ## Features
 
-- `rendering`, `animation3d`, `audio`, `behavior`: link that domain's
-  compiler.
+- `rendering`, `animation2d`, `animation3d`, `audio`, `behavior`: link that
+  domain's compiler.
 - `import-worker-fixtures`: the fixture domains, turned on by
   `acacia-import`'s `import-worker-fixtures`.
 - `test-audio`: integration-test-only feature enabling `audio`,
