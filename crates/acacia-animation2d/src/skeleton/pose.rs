@@ -124,6 +124,9 @@ pub struct SkeletonPose2D {
     path_active: Vec<bool>,
     physics_active: Vec<bool>,
     world_affines: Vec<Affine2>,
+    bone_eval_seq: Vec<u32>,
+    eval_seq: u32,
+    eval_pass_base: u32,
     slots: Vec<SlotState2D>,
     draw_order: Vec<u16>,
     flip_x: bool,
@@ -144,6 +147,9 @@ impl SkeletonPose2D {
             path_active: Vec::new(),
             physics_active: Vec::new(),
             world_affines: Vec::new(),
+            bone_eval_seq: Vec::new(),
+            eval_seq: 0,
+            eval_pass_base: 0,
             slots: Vec::new(),
             draw_order: Vec::new(),
             flip_x: false,
@@ -182,6 +188,9 @@ impl SkeletonPose2D {
             path_active: vec![true; skeleton.path_constraints().len()],
             physics_active: vec![true; skeleton.physics_constraints().len()],
             world_affines: vec![Affine2::IDENTITY; bone_count],
+            bone_eval_seq: vec![0; bone_count],
+            eval_seq: 0,
+            eval_pass_base: 0,
             slots,
             draw_order,
             flip_x: false,
@@ -414,6 +423,13 @@ impl SkeletonPose2D {
         {
             self.eval_counts[idx] += 1;
         }
+        self.eval_seq = self.eval_seq.wrapping_add(1);
+        if self.eval_seq == 0 {
+            self.bone_eval_seq.fill(0);
+            self.eval_pass_base = 0;
+            self.eval_seq = 1;
+        }
+        self.bone_eval_seq[idx] = self.eval_seq;
         let parent_affine = skeleton.bones()[idx]
             .parent
             .and_then(|p| self.world_affines.get(usize::from(p)).copied());
@@ -424,6 +440,37 @@ impl SkeletonPose2D {
             self.flip_x,
             self.flip_y,
         );
+    }
+
+    /// Evaluates `bone_index` and any active ancestor whose world transform has
+    /// not yet been evaluated in the current [`Self::evaluate_world_transforms_with`]
+    /// pass or is older than its parent's latest constraint update.
+    pub(crate) fn ensure_bone_chain_evaluated(
+        &mut self,
+        skeleton: &Skeleton2D,
+        bone_index: u16,
+        chain_scratch: &mut Vec<u16>,
+    ) {
+        let bones = skeleton.bones();
+        if usize::from(bone_index) >= bones.len() || usize::from(bone_index) >= self.bone_eval_seq.len() {
+            return;
+        }
+        chain_scratch.clear();
+        let mut cur = Some(bone_index);
+        while let Some(b) = cur {
+            chain_scratch.push(b);
+            cur = bones.get(usize::from(b)).and_then(|d| d.parent);
+        }
+        let mut parent_seq = self.eval_pass_base;
+        for &b in chain_scratch.iter().rev() {
+            let idx = usize::from(b);
+            if self.bone_active[idx]
+                && (self.bone_eval_seq[idx] <= self.eval_pass_base || self.bone_eval_seq[idx] < parent_seq)
+            {
+                self.evaluate_single_bone(skeleton, b);
+            }
+            parent_seq = self.bone_eval_seq[idx].max(parent_seq);
+        }
     }
 
     #[cfg(test)]
@@ -458,6 +505,12 @@ impl SkeletonPose2D {
         if skeleton.bones().len() != self.local_poses.len() {
             return;
         }
+        let headroom = (skeleton.bones().len() as u32).saturating_mul(16).max(64);
+        if self.eval_seq > u32::MAX - headroom {
+            self.bone_eval_seq.fill(0);
+            self.eval_seq = 0;
+        }
+        self.eval_pass_base = self.eval_seq;
         for &op in skeleton.update_plan() {
             match op {
                 UpdateOp2D::BoneRange { start, end } => self.evaluate_bone_range(skeleton, start, end),
