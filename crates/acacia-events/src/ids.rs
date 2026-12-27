@@ -125,6 +125,9 @@ impl EventId {
     pub const APP_SUSPENDED: Self = Self(EventBlock::CORE + 3);
     pub const APP_RESUMED: Self = Self(EventBlock::CORE + 4);
     pub const APP_LOW_MEMORY: Self = Self(EventBlock::CORE + 5);
+    /// The monitors the platform reports changed; `u64_aux` carries the
+    /// generation of the new list.
+    pub const MONITORS_CHANGED: Self = Self(EventBlock::CORE + 6);
 
     // ------------------------------------------------------------------
     // 0x0100..=0x01FF: Input

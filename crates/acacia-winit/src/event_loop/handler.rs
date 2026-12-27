@@ -59,6 +59,9 @@ impl AcaciaApp {
             return;
         }
 
+        // The monitors are listed before the window opens, so what the app
+        // asked of them while it was set up finds them.
+        self.refresh_monitors(event_loop);
         let config = self.player_config();
         let (title, theme) = self
             .app
@@ -177,6 +180,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 state.desktop_origin = origin;
                 state.pixels_per_inch = density;
             });
+        }
+        // A move, a resize and a new scale are how a platform says a window
+        // changed monitor or mode, so that is when its answer is read.
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            self.read_window_display(id);
         }
 
         match event {
@@ -566,6 +577,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        self.poll_monitors(_event_loop);
         #[cfg(all(target_os = "linux", feature = "wayland"))]
         if let Some(labels) = &mut self.key_labels {
             labels.about_to_wait(&self.input_queue);

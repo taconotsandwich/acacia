@@ -2198,9 +2198,14 @@
     <Compile Include="Window/CursorIcon.cs" />
     <Compile Include="Window/CursorLockMode.cs" />
     <Compile Include="Window/CursorMode.cs" />
+    <Compile Include="Window/MonitorInfo.cs" />
+    <Compile Include="Window/Monitors.cs" />
+    <Compile Include="Window/MonitorsChangedEvent.cs" />
     <Compile Include="Window/PresentMode.cs" />
+    <Compile Include="Window/VideoMode.cs" />
     <Compile Include="Window/Window.cs" />
     <Compile Include="Window/Window.Clipboard.cs" />
+    <Compile Include="Window/Window.Monitor.cs" />
     <Compile Include="Window/WindowDescriptor.cs" />
     <Compile Include="Window/WindowId.cs" />
     <Compile Include="Window/WindowSize.cs" />

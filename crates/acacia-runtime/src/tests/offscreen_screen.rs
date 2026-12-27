@@ -302,6 +302,100 @@ fn offscreen_player_disables_custom_cursor_images() {
     );
 }
 
+/// What the game's window reads of its monitor, as `(monitor, mode, video
+/// mode)` in its own state and in the window list.
+fn held_display(app: &App) -> [(Option<String>, acacia_app::WindowMode, Option<acacia_window::VideoMode>); 2] {
+    let state = app.world.resource::<WindowState>();
+    let windows = app.world.resource::<Windows>();
+    let listed = windows.get(PRIMARY_WINDOW_ID).expect("the primary window is listed");
+    [
+        (state.monitor.clone(), state.fullscreen, state.video_mode),
+        (listed.monitor.clone(), listed.fullscreen, listed.video_mode),
+    ]
+}
+
+/// A saved display choice applied before the player runs is taken as a
+/// windowed player takes it, and the window then reads what came of it. Once
+/// the player has said it has no monitors, asking for one is refused.
+#[test]
+fn offscreen_player_has_no_monitors_and_refuses_what_is_asked_of_one() {
+    use acacia_app::WindowMode;
+    use acacia_window::engine::write_window;
+    use acacia_window::{Monitors, VideoMode, WindowError};
+
+    let id = PRIMARY_WINDOW_ID;
+    let mode = VideoMode {
+        width: 1920,
+        height: 1080,
+        refresh_rate_millihertz: 60_000,
+    };
+    let to_monitor = || WindowCommand::SetMonitor {
+        id,
+        name: "DP-1".to_string(),
+    };
+    let exclusive = WindowCommand::SetFullscreen {
+        id,
+        mode: WindowMode::Exclusive,
+    };
+    let settled = || (None, WindowMode::Borderless, None);
+
+    for asked in [
+        vec![to_monitor(), WindowCommand::SetVideoMode { id, mode }],
+        vec![exclusive.clone()],
+    ] {
+        let mut app = offscreen_player();
+        assert!(app.world.get_resource::<Monitors>().is_none());
+        for command in asked {
+            write_window(&mut app.world, command).expect("no list is there to refuse by");
+        }
+        assert_eq!(app.world.resource::<WindowState>().fullscreen, WindowMode::Exclusive);
+
+        app.update();
+        assert_eq!(held_display(&app), [settled(), settled()]);
+        assert_eq!(app.world.resource::<WindowCommands>().queue, Vec::new());
+        {
+            let monitors = app.world.resource::<Monitors>();
+            assert_eq!((monitors.generation(), monitors.list().len()), (1, 0));
+        }
+
+        assert_eq!(
+            write_window(&mut app.world, to_monitor()),
+            Err(WindowError::UnknownMonitor("DP-1".to_string()))
+        );
+        assert_eq!(
+            write_window(&mut app.world, WindowCommand::SetVideoMode { id, mode }),
+            Err(WindowError::UnsupportedExclusiveFullscreen)
+        );
+        assert_eq!(
+            write_window(&mut app.world, exclusive.clone()),
+            Err(WindowError::UnsupportedExclusiveFullscreen)
+        );
+        app.update();
+        assert_eq!(app.world.resource::<Monitors>().generation(), 1);
+        assert_eq!(held_display(&app), [settled(), settled()]);
+    }
+}
+
+/// A window the game leaves borderless stays so: only what was asked of a
+/// monitor is settled.
+#[test]
+fn offscreen_player_keeps_the_mode_of_a_window_that_asked_nothing_of_a_monitor() {
+    use acacia_app::WindowMode;
+
+    let mut app = offscreen_player();
+    app.world
+        .resource_mut::<WindowCommands>()
+        .queue
+        .push(WindowCommand::SetFullscreen {
+            id: PRIMARY_WINDOW_ID,
+            mode: WindowMode::Borderless,
+        });
+    app.world.resource_mut::<WindowState>().monitor = Some("held".to_string());
+
+    app.update();
+    assert_eq!(app.world.resource::<WindowState>().monitor.as_deref(), Some("held"));
+}
+
 /// The game reads the window its project describes, on the screen its host
 /// presents on.
 #[test]

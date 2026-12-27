@@ -120,6 +120,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::APP_SUSPENDED, End, S::Bool, Kind::CoreLifecycle),
         row(Id::APP_RESUMED, Start, S::Bool, Kind::CoreLifecycle),
         row(Id::APP_LOW_MEMORY, Start, S::Bool, Kind::CoreLifecycle),
+        row(Id::MONITORS_CHANGED, Update, S::Bool, Kind::CoreLifecycle),
         // 0x0100..=0x01FF: Input
         row(Id::INPUT_ACTION, Start, S::List, Kind::InputAction),
         row(Id::INPUT_ACTION, Update, S::List, Kind::InputAction),

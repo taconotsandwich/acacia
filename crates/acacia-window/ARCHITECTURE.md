@@ -36,11 +36,12 @@ Package: `acacia-window`. Zone: runtime.
 | `close`, `preparation`, `system_preferences` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows; `SystemPreferences`, the reader's system-wide text scale and reduced motion as the backend reads them (`None`: not reported) |
 | `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor; the opening size is owed until the window has it or is resized, since a window manager that maximizes late ignores a size asked for before |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
+| `monitors`, `monitor_writes` | `Monitors`: the `MonitorInfo` list a backend reports through `report_monitors`, each with the `VideoMode`s it can switch to; `MonitorsChangedEvent`, sent with the engine event `MONITORS_CHANGED` when the list changes. `monitor_writes`: what `check_window_command` asks of the list for `SetMonitor`, `SetVideoMode` and exclusive `SetFullscreen`, which before the first report is nothing, so a choice made while the startup world attaches is queued for the backend to settle; and the request as `WindowState` records it until the backend writes what the platform did |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `validate_window_descriptor_pointer` and the `player` and `logical_sizes` items; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `report_monitors`, `validate_window_descriptor_pointer`, `player` and `logical_sizes`; `script`: opt-in script API re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `CursorIcon`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode` |
 
 ## Key types
 
@@ -116,7 +117,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
   `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
   `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
-  `raw-window-handle`, `thiserror`, `web-time`; optional `acacia-input` and `rfd`.
+  `acacia-events`, `raw-window-handle`, `thiserror`, `web-time`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,
@@ -146,5 +147,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Entry points
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
-- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, and `acacia-input-core`'s `CursorIcon`.
+- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`); `script` re-exports `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `acacia-input-core`'s `CursorIcon`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode`.

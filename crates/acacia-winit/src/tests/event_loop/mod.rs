@@ -31,8 +31,10 @@ use super::{
     requested_exit_code,
 };
 
+mod display;
 mod frame_timing;
 mod monitor;
+mod monitors;
 mod pointer_conventions;
 mod system_preferences;
 mod wheel_and_leave;

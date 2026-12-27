@@ -154,6 +154,14 @@ fn event_access_registry_resolves_all_registered_domains() {
         .expect("ApplicationFocusEvent must resolve");
     assert_eq!(focus.type_id(), TypeId::of::<acacia_app::app::ApplicationFocusEvent>());
 
+    #[cfg(feature = "acacia-window")]
+    assert_eq!(
+        events
+            .resolve("MonitorsChangedEvent")
+            .map(|monitors| monitors.type_id()),
+        Some(TypeId::of::<acacia_window::MonitorsChangedEvent>())
+    );
+
     #[cfg(feature = "acacia-physics2d")]
     for (name, id, size, align) in [
         (

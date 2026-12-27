@@ -1,0 +1,106 @@
+[[types]]
+name = "MonitorInfo"
+kind = "struct"
+csharp_name = "FfiMonitorInfo"
+generate_ffi = true
+rust_module = "window"
+package = "acacia-window"
+fields = [
+    { name = "scale_factor", type = "f64" },
+    { name = "position_x", type = "i32" },
+    { name = "position_y", type = "i32" },
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+    { name = "refresh_rate_millihertz", type = "i32" },
+    { name = "video_mode_count", type = "i32" },
+    { name = "has_position", type = "u8" },
+    { name = "is_primary", type = "u8" },
+]
+doc = "One monitor of the list, but for its name and video modes. position_x and position_y hold a value only when has_position is 1; refresh_rate_millihertz is 0 when the platform does not report one."
+
+[[functions]]
+name = "acacia_window_monitors_get_generation"
+returns = "StatusCode"
+params = [
+    { name = "out_generation", type = "*mut u64" },
+]
+doc = "Write the generation of the monitor list: 0 until the window backend first reports, then one more with each change."
+
+[[functions]]
+name = "acacia_window_monitors_count"
+returns = "i32"
+params = []
+doc = "Return how many monitors the list has, or -1 on FFI error."
+
+[[functions]]
+name = "acacia_window_monitors_get"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "i32" },
+    { name = "out_info", type = "*mut MonitorInfo", web_single_value = true },
+]
+doc = "Write what the list says of the monitor at an index, but for its name and video modes."
+
+[[functions]]
+name = "acacia_window_monitors_get_name"
+returns = "i32"
+params = [
+    { name = "index", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Get the name of the monitor at an index. Returns bytes written, or negative required length when the buffer is too small, or i32::MIN when the index is past the last monitor."
+
+[[functions]]
+name = "acacia_window_monitors_get_video_mode"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "i32" },
+    { name = "mode_index", type = "i32" },
+    { name = "out_width", type = "*mut i32" },
+    { name = "out_height", type = "*mut i32" },
+    { name = "out_refresh_rate_millihertz", type = "*mut i32" },
+]
+doc = "Write a video mode of the monitor at an index, smallest first: its size in physical pixels and its refresh rate in millihertz."
+
+[[functions]]
+name = "acacia_window_get_monitor_by_id"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Get the name of the monitor a runtime window is on. Returns bytes written, or negative required length when the buffer is too small, or 0 where the platform does not say, or i32::MIN when the window is unknown."
+
+[[functions]]
+name = "acacia_window_set_monitor_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Move a runtime window to the monitor the list names in UTF-8 bytes."
+
+[[functions]]
+name = "acacia_window_get_video_mode_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_width", type = "*mut i32" },
+    { name = "out_height", type = "*mut i32" },
+    { name = "out_refresh_rate_millihertz", type = "*mut i32" },
+]
+doc = "Write the video mode a runtime window holds its monitor in and return 1, return 0 when it is not in exclusive fullscreen, or 255 when the window is unknown or an output is null."
+
+[[functions]]
+name = "acacia_window_set_video_mode_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+    { name = "refresh_rate_millihertz", type = "i32" },
+]
+doc = "Put a runtime window in exclusive fullscreen, holding its monitor in a video mode of a size in physical pixels and a refresh rate in millihertz."

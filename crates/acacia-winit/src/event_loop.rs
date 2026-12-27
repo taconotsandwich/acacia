@@ -3,6 +3,7 @@ mod accessibility;
 mod acquisition;
 mod app_state;
 mod clipboard;
+mod display;
 mod frame;
 mod frame_timing;
 mod handler;
@@ -18,6 +19,7 @@ mod key_labels;
 mod lifecycle;
 mod menu;
 mod monitor;
+mod monitors;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
@@ -280,6 +282,8 @@ struct AcaciaApp {
     /// Where the platform keeps its double-click limits, and the limits it
     /// stated when the app last started, resumed or gained focus.
     pointer_conventions: pointer_conventions::PointerConventions,
+    /// The monitors last reported to the window model.
+    monitors: monitors::ListedMonitors,
 }
 
 #[cfg(test)]

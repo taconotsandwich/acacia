@@ -17,6 +17,8 @@ mod file_dialog;
 mod input;
 mod logical_sizes;
 mod menu;
+mod monitor_writes;
+mod monitors;
 mod native;
 mod player;
 mod preparation;
@@ -56,6 +58,7 @@ pub use menu::{
     WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
     WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
 };
+pub use monitors::{MonitorInfo, Monitors, MonitorsChangedEvent, VideoMode};
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use system_preferences::SystemPreferences;
@@ -371,6 +374,12 @@ pub struct WindowState {
     pub close_requested: bool,
     pub resized: bool,
     pub fullscreen: WindowMode,
+    /// The name [`Monitors`] lists the window's monitor under, or `None`
+    /// where the platform does not say or has not said yet.
+    pub monitor: Option<String>,
+    /// The video mode the window holds its monitor in while it is in
+    /// exclusive fullscreen, and `None` in every other mode.
+    pub video_mode: Option<VideoMode>,
     pub resizable: bool,
     pub transparent: bool,
     pub decorations: bool,
@@ -434,6 +443,8 @@ impl Default for WindowState {
             close_requested: false,
             resized: false,
             fullscreen: WindowMode::Windowed,
+            monitor: None,
+            video_mode: None,
             resizable: true,
             transparent: false,
             decorations: true,

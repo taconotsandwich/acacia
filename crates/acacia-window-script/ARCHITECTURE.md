@@ -32,6 +32,7 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `window` | `Window`: lookup, creation, getters and setters |
 | `src/window/clipboard.rs` | `Window`'s clipboard reads and writes |
+| `window::monitor` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode` |
 | `cursor` | `Cursor`: the pointer's shape |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -46,8 +47,9 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Flow
 
-1. A setter checks its command against `Windows` and `PointerCapabilities`.
-   A refused write changes nothing.
+1. A setter checks its command against `Windows` and `PointerCapabilities`,
+   and one that asks something of a monitor against `Monitors`. A refused
+   write changes nothing.
 2. The write applies to the window's state, so the rest of the frame
    reads it: for the main window to `WindowState`, then copied into its
    `Windows` entry with `sync_primary_state`; for another window to its
@@ -86,11 +88,16 @@ Package: `acacia-window`. Zone: runtime.
    `WindowCommands` before it begins the request on the frames, so no
    request waits on a frame without its command in the queue. A refused
    call begins nothing.
+7. Only `set_monitor`, `set_video_mode` and `set_mode` to exclusive
+   fullscreen read `Monitors`, so a script that asks nothing of a monitor
+   declares no access to it. Without `Monitors`, or before a backend
+   reports, the request is queued for the backend to settle.
 
 ## Dependencies
 
-- `acacia-window` for the window resources, `WindowCommand`,
-  `WindowDescriptor`, `WindowError` and the `engine` checks and applies;
+- `acacia-window` for the window resources, `Monitors`, `VideoMode`,
+  `WindowCommand`, `WindowDescriptor`, `WindowError` and the `engine`
+  checks and applies;
   `acacia-app` for `WindowMode` and `PresentMode`; `acacia-core` for
   `CursorLockMode` and `Task`; `acacia-script-host` (`std`) for
   `ScriptCtx`; `acacia-input` under `input`, for `Input` and the cursor
@@ -104,8 +111,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/window.rs` runs each call in a `ScriptHarness` with the
-  window resources inserted, and without them;
+- `src/tests/window.rs` and `src/tests/window_monitor.rs` run each call in
+  a `ScriptHarness` with the window resources inserted, and without them;
   `src/tests/window/clipboard.rs` does so for the clipboard calls, and
   answers their requests as a backend does.
 - `src/tests/cursor.rs` sets shapes in a world without an `Input`, and

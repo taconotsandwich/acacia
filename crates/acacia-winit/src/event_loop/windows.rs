@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use acacia_app::ColorSpace;
 #[cfg(target_arch = "wasm32")]
 use acacia_app::WebCanvasResizePolicy;
-use acacia_app::{ColorSpace, WindowMode};
 use acacia_core::CursorLockMode;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha};
@@ -21,7 +21,7 @@ use winit::dpi::PhysicalSize;
 use winit::event_loop::ActiveEventLoop;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{Fullscreen, Theme, Window, WindowLevel};
+use winit::window::{Theme, Window, WindowLevel};
 
 use super::app_state::sync_application_focus;
 #[cfg(target_os = "ios")]
@@ -72,10 +72,7 @@ impl AcaciaApp {
             return false;
         }
 
-        let fullscreen = match descriptor.fullscreen {
-            WindowMode::Borderless => Some(Fullscreen::Borderless(None)),
-            _ => None,
-        };
+        let fullscreen = self.opening_fullscreen(event_loop, descriptor.fullscreen);
         #[cfg(target_arch = "wasm32")]
         let config = self.player_config();
 
@@ -99,7 +96,7 @@ impl AcaciaApp {
             } else {
                 WindowLevel::Normal
             })
-            .with_fullscreen(fullscreen)
+            .with_fullscreen(fullscreen.clone())
             .with_theme(winit_theme(descriptor.theme));
 
         #[cfg(target_os = "macos")]
@@ -264,6 +261,9 @@ impl AcaciaApp {
             .resource_mut::<acacia_window::NativeWindowHandles>()
             .insert(id, window.clone());
         let resolved_theme = resolved_window_theme(&window, descriptor.theme);
+        // The mode the window was opened in, which is the one asked for
+        // unless the platform has no exclusive fullscreen.
+        let (mode, video_mode, monitor) = self.display_of(&window, fullscreen);
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
@@ -273,7 +273,9 @@ impl AcaciaApp {
             state.maximized = maximized;
             state.pixels_per_inch = pixels_per_inch;
             state.title = descriptor.title.clone();
-            state.fullscreen = descriptor.fullscreen;
+            state.fullscreen = mode;
+            state.video_mode = video_mode;
+            state.monitor.clone_from(&monitor);
             state.resizable = descriptor.resizable;
             state.transparent = descriptor.transparent;
             state.decorations = descriptor.decorations;

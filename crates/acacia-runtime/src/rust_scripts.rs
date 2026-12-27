@@ -512,7 +512,8 @@ mod wiring {
         resources.register::<acacia_input::Input>();
         // What a Rust script's `Window` reads and writes: the window list, the
         // main window's state, each window's input this frame, the queue the
-        // backend drains, and what the pointer can do.
+        // backend drains, what the pointer can do, and the monitors a window
+        // can be moved to.
         #[cfg(feature = "acacia-window")]
         {
             resources.register::<acacia_window::Windows>();
@@ -520,6 +521,7 @@ mod wiring {
             resources.register::<acacia_window::WindowInputFrames>();
             resources.register::<acacia_window::WindowCommands>();
             resources.register::<acacia_window::PointerCapabilities>();
+            resources.register::<acacia_window::Monitors>();
         }
         // The reader's UI text scale and reduced motion, which a game's
         // options menu reads and sets.
@@ -605,6 +607,8 @@ mod wiring {
                 events.register::<acacia_input::InputRebindFinished>();
             }
         }
+        #[cfg(feature = "acacia-window")]
+        events.register::<acacia_window::MonitorsChangedEvent>();
         #[cfg(feature = "acacia-audio")]
         {
             events.register::<acacia_audio::AudioConcurrencyDecision>();

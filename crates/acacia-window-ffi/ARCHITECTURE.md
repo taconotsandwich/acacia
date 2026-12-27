@@ -13,6 +13,8 @@ Package: `acacia-window`. Zone: runtime.
 - Exports clipboard reads and writes as operations behind handles: each
   keeps the `acacia_core::Task` the engine returns until C# takes its
   result.
+- Exports the monitor list a backend reported into `Monitors`, one
+  monitor and one video mode at a time by index.
 
 ## Layout
 
@@ -22,12 +24,14 @@ Package: `acacia-window`. Zone: runtime.
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
 | `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, attention, close |
 | `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, which begin an exchange, and `acacia_window_clipboard_async_is_complete`, `_take` and `_dispose` over the handle table |
+| `monitors` | `acacia_window_monitors_get_generation`, `_count`, `_get`, `_get_name` and `_get_video_mode` over `Monitors`; a window's monitor and video mode: `acacia_window_get_monitor_by_id`, `_set_monitor_by_id`, `_get_video_mode_by_id`, `_set_video_mode_by_id` |
 | `test_fixtures` | With `test-fixtures`: `acacia_test_window_backend_install` and `acacia_test_window_backend_serve_clipboard`, a stand-in backend that answers the queued clipboard commands from a clipboard of its own |
-| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
+| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`, `FfiMonitorInfo`), written by `acacia-bindgen` from `window.toml` and `window_monitors.toml` in `crates/acacia-bindgen/api/` |
 
 ## Key types
 
 - `FfiWindowDescriptor`: what `acacia_window_create` takes;
+  `FfiMonitorInfo`: what `acacia_window_monitors_get` writes;
   `DOMAIN_FFI_EXPORTS`: the `acacia-window-ffi` export table.
 
 ## Invariants and decisions
@@ -62,6 +66,15 @@ Package: `acacia-window`. Zone: runtime.
    waiting on. A failed exchange returns `NotReady`, or `InvalidHandle`
    for a closed window; a take of a pending one returns `InvalidArgument`
    and keeps it.
+10. A world no backend has reported to lists no monitors at generation 0.
+    A monitor or video mode the list does not have returns
+    `InvalidArgument`; what the platform cannot do, moving a windowed
+    window where monitors have no position or exclusive fullscreen where
+    they list no video modes, returns `Unsupported`. Before the first
+    report neither is refused: the request is queued for the backend.
+11. Sizes and refresh rates cross as `i32`, as a window's size does. A
+    monitor without a refresh rate writes 0, and a window on a monitor the
+    platform does not name writes an empty name, since no monitor has one.
 
 ## Dependencies
 
@@ -85,7 +98,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Entry points
 
-- The C exports, called from `dotnet/Acacia/Engine/Window/Window.cs` and
-  `Window.Clipboard.cs` and kept
+- The C exports, called from `Window.cs`, `Window.Clipboard.cs`,
+  `Window.Monitor.cs` and `Monitors.cs` in `dotnet/Acacia/Engine/Window/`
+  and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
   `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

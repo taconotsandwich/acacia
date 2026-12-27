@@ -33,7 +33,7 @@ fn world() -> World {
 }
 
 fn checked(command: WindowCommand) -> CheckedWindowCommand {
-    check_window_command(&Windows::default(), every_pointer_capability(), command).unwrap()
+    check_window_command(&Windows::default(), every_pointer_capability(), None, command).unwrap()
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn a_write_is_checked_before_the_window_is_looked_up() {
     let capabilities = every_pointer_capability();
     let gone = WindowId(9);
 
-    let check = |command| check_window_command(&windows, capabilities, command).map(|checked| checked.id());
+    let check = |command| check_window_command(&windows, capabilities, None, command).map(|checked| checked.id());
 
     assert_eq!(
         check(WindowCommand::SetTitle {
@@ -86,18 +86,32 @@ fn a_cursor_write_is_checked_against_the_pointer_but_a_grab_is_left_to_the_platf
     let none = PointerCapabilities::default();
     let id = PRIMARY_WINDOW_ID;
 
-    let refused = check_window_command(&windows, none, WindowCommand::SetCursorVisible { id, visible: false });
+    let refused = check_window_command(
+        &windows,
+        none,
+        None,
+        WindowCommand::SetCursorVisible { id, visible: false },
+    );
     assert_eq!(
         refused.map(|checked| checked.id()),
         Err(WindowError::UnsupportedPointer(
             "pointer operation Visibility(false) is not supported by this window backend".to_string()
         ))
     );
-    assert!(check_window_command(&windows, none, WindowCommand::SetCursorVisible { id, visible: true }).is_ok());
     assert!(
         check_window_command(
             &windows,
             none,
+            None,
+            WindowCommand::SetCursorVisible { id, visible: true }
+        )
+        .is_ok()
+    );
+    assert!(
+        check_window_command(
+            &windows,
+            none,
+            None,
             WindowCommand::SetCursorGrab {
                 id,
                 mode: CursorLockMode::Locked
