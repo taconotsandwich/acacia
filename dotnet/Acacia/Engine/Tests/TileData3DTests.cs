@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// The managed <see cref="TileData3D"/> codec over the native tilemap FFI.
 /// The byte layout, the edit rules and the raycast walk are covered in Rust
-/// by <c>crates/acacia-tilemap/src/tests/tilemap3d/</c>.
+/// by <c>crates/acacia-tilemap3d/src/tests/tilemap3d/</c>.
 /// </summary>
 public class TileData3DTests
 {
