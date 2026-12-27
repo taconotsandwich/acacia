@@ -1,16 +1,22 @@
 //! Native sprite-to-mesh silhouette contour extraction, constrained Delaunay
 //! triangulation, and smooth inverse-distance bone auto-weighting.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use acacia_animation2d::skeleton::{
     MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D,
 };
 use acacia_core::{SkinInfluence, SkinInfluences};
 use glam::{Affine2, Vec2};
 
+#[path = "mesh_baker/cdt.rs"]
+mod cdt;
+use cdt::triangulate_island_cdt;
+
 /// Minimum non-zero `interior_grid_spacing` in pixels accepted by [`bake_sprite_mesh`].
 pub const MIN_INTERIOR_GRID_SPACING: f32 = 0.5;
+/// Maximum sprite width or height in pixels accepted by [`bake_sprite_mesh`].
+pub const MAX_MESH_BAKE_DIMENSION: u32 = 4_096;
+/// Maximum raw marching-squares boundary segments accepted before aborting a noisy bake.
+pub const MAX_CONTOUR_POINTS_2D: usize = 262_144;
 
 /// Configuration for [`bake_sprite_mesh`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,6 +75,12 @@ pub struct BoneSegment2D {
 pub enum MeshBakeError {
     #[error("sprite dimensions must be non-zero, got {width}x{height}")]
     ZeroDimensions { width: u32, height: u32 },
+    #[error("sprite dimensions {width}x{height} exceed maximum {max_dimension}x{max_dimension}")]
+    ImageTooLarge {
+        width: u32,
+        height: u32,
+        max_dimension: u32,
+    },
     #[error("RGBA buffer length {actual} does not match {width}x{height}x4 = {expected}")]
     BufferLengthMismatch {
         actual: usize,
@@ -80,6 +92,8 @@ pub enum MeshBakeError {
     InvalidOption { field: &'static str, reason: &'static str },
     #[error("no opaque pixels found above alpha threshold {threshold}")]
     EmptySilhouette { threshold: u8 },
+    #[error("sprite silhouette contour segment count {count} exceeds limit {limit}")]
+    TooManyContourPoints { count: usize, limit: usize },
     #[error("baked mesh vertex count {count} exceeds limit {limit}")]
     TooManyVertices { count: usize, limit: usize },
     #[error("polygon triangulation produced an invalid or empty mesh: {reason}")]
@@ -108,18 +122,23 @@ pub fn bake_sprite_mesh(
     options: &SpriteMeshBakeOptions,
 ) -> Result<BakedSpriteMesh2D, MeshBakeError> {
     validate_bake_inputs(rgba, width, height, options)?;
-    let max_verts = options.max_vertices.min(MAX_ATTACHMENT_VERTICES_2D);
+    let max_verts = options
+        .max_vertices
+        .min(MAX_ATTACHMENT_VERTICES_2D)
+        .min(usize::from(u16::MAX));
 
-    let loops = extract_marching_squares_contours(rgba, width, height, options.alpha_threshold);
+    let loops = extract_marching_squares_contours(rgba, width, height, options.alpha_threshold)?;
     if loops.is_empty() {
         return Err(MeshBakeError::EmptySilhouette {
             threshold: options.alpha_threshold,
         });
     }
 
-    let mut outer_loops: Vec<Vec<Vec2>> = Vec::new();
+    let mut outer_loops: Vec<ContourLoop> = Vec::new();
     for raw_loop in loops {
-        if signed_area(&raw_loop).abs() < 0.25 {
+        // Marching-squares emits positive signed area for exterior opaque
+        // boundaries and negative signed area for interior alpha-0 holes.
+        if signed_area(&raw_loop) < 0.25 {
             continue;
         }
         let mut simplified = simplify_closed_rdp(&raw_loop, options.simplify_tolerance);
@@ -132,8 +151,9 @@ pub fn bake_sprite_mesh(
         if options.outline_padding > 0.0 {
             simplified = expand_contour_outward(&simplified, options.outline_padding, width as f32, height as f32);
         }
-        if signed_area(&simplified).abs() >= 0.25 {
-            outer_loops.push(simplified);
+        let area = signed_area(&simplified).abs();
+        if area >= 0.25 {
+            outer_loops.push(ContourLoop::new(simplified, area));
         }
     }
 
@@ -142,24 +162,26 @@ pub fn bake_sprite_mesh(
             .ok_or(MeshBakeError::EmptySilhouette {
                 threshold: options.alpha_threshold,
             })?;
-        outer_loops.push(fallback);
+        let area = signed_area(&fallback).abs();
+        outer_loops.push(ContourLoop::new(fallback, area));
     }
 
-    // Drop contours nested inside another outer contour so only exterior island
-    // boundaries are triangulated independently.
-    let top_level = filter_outer_islands(outer_loops);
+    let top_level = filter_outer_islands(outer_loops, width as f32, height as f32);
+    let total_hull_vertices: usize = top_level.iter().map(Vec::len).sum();
+    if total_hull_vertices > max_verts {
+        return Err(MeshBakeError::TooManyVertices {
+            count: total_hull_vertices,
+            limit: max_verts,
+        });
+    }
 
     type TriangulatedIsland = (Vec<Vec2>, Vec<Vec2>, Vec<[usize; 3]>);
 
-    let mut all_hull_pixels: Vec<Vec2> = Vec::new();
+    let mut all_hull_pixels: Vec<Vec2> = Vec::with_capacity(total_hull_vertices);
     let mut all_interior_pixels: Vec<Vec2> = Vec::new();
     let mut island_meshes: Vec<TriangulatedIsland> = Vec::with_capacity(top_level.len());
 
-    let mut remaining_budget = max_verts;
-    for contour in &top_level {
-        remaining_budget = remaining_budget.saturating_sub(contour.len());
-    }
-
+    let mut remaining_budget = max_verts - total_hull_vertices;
     for contour in top_level {
         let interior = if options.interior_grid_spacing > 0.0 && remaining_budget > 0 {
             let pts = sample_interior_steiner_points(&contour, options.interior_grid_spacing, remaining_budget);
@@ -172,8 +194,6 @@ pub fn bake_sprite_mesh(
         island_meshes.push((contour, kept_interior, tris));
     }
 
-    // Place all boundary hull vertices first, followed by interior vertices,
-    // so `hull_vertex_count` covers the exact prefix of boundary vertices.
     let mut hull_offsets = Vec::with_capacity(island_meshes.len());
     for (contour, _, _) in &island_meshes {
         hull_offsets.push(all_hull_pixels.len());
@@ -188,10 +208,10 @@ pub fn bake_sprite_mesh(
     }
 
     let total_vertices = hull_count + all_interior_pixels.len();
-    if total_vertices > max_verts || total_vertices > usize::from(u16::MAX) {
+    if total_vertices > max_verts {
         return Err(MeshBakeError::TooManyVertices {
             count: total_vertices,
-            limit: max_verts.min(usize::from(u16::MAX)),
+            limit: max_verts,
         });
     }
 
@@ -284,8 +304,6 @@ pub fn compute_auto_bone_weights(
                 seg_len.max(1.0) * 0.5
             };
             let normalized_dist = dist / sigma;
-            // Inverse-square kernel concentrates weight smoothly near the
-            // closest bone while remaining strictly positive for distant points.
             let raw_weight = 1.0 / (normalized_dist * normalized_dist + 1e-4);
             scored.push((bone.bone_index, raw_weight));
         }
@@ -341,6 +359,13 @@ fn validate_bake_inputs(
 ) -> Result<(), MeshBakeError> {
     if width == 0 || height == 0 {
         return Err(MeshBakeError::ZeroDimensions { width, height });
+    }
+    if width > MAX_MESH_BAKE_DIMENSION || height > MAX_MESH_BAKE_DIMENSION {
+        return Err(MeshBakeError::ImageTooLarge {
+            width,
+            height,
+            max_dimension: MAX_MESH_BAKE_DIMENSION,
+        });
     }
     let expected = (width as usize)
         .checked_mul(height as usize)
@@ -405,35 +430,60 @@ fn validate_bake_inputs(
     Ok(())
 }
 
-/// Directed grid edge coordinates doubled (`* 2`) so edge midpoints stay exact
-/// integer pairs during contour chaining.
-type GridPoint2 = (i32, i32);
+#[inline]
+fn pack_grid_point(x: i32, y: i32) -> u32 {
+    ((y as u32) << 16) | ((x as u32) & 0xFFFF)
+}
 
-fn extract_marching_squares_contours(rgba: &[u8], width: u32, height: u32, threshold: u8) -> Vec<Vec<Vec2>> {
-    let w = width as i32;
-    let h = height as i32;
+#[inline]
+fn unpack_grid_point(packed: u32) -> Vec2 {
+    let x = (packed & 0xFFFF) as u16 as f32 * 0.5;
+    let y = (packed >> 16) as u16 as f32 * 0.5;
+    Vec2::new(x, y)
+}
+
+fn extract_marching_squares_contours(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    threshold: u8,
+) -> Result<Vec<Vec<Vec2>>, MeshBakeError> {
+    let w = width as usize;
+    let h = height as usize;
+
+    // Flat directed edge list `(from_packed, to_packed)` avoids per-vertex heap
+    // allocations and eliminates quadratic scanning of drained map entries.
+    let mut edges: Vec<(u32, u32)> = Vec::new();
+    let mut push_seg = |a: (i32, i32), b: (i32, i32)| -> Result<(), MeshBakeError> {
+        if edges.len() >= MAX_CONTOUR_POINTS_2D {
+            return Err(MeshBakeError::TooManyContourPoints {
+                count: edges.len() + 1,
+                limit: MAX_CONTOUR_POINTS_2D,
+            });
+        }
+        edges.push((pack_grid_point(a.0, a.1), pack_grid_point(b.0, b.1)));
+        Ok(())
+    };
+
     let is_solid = |x: i32, y: i32| -> bool {
-        if x < 0 || y < 0 || x >= w || y >= h {
+        if x < 0 || y < 0 || (x as usize) >= w || (y as usize) >= h {
             return false;
         }
-        let idx = ((y as usize) * (width as usize) + (x as usize)) * 4 + 3;
-        rgba[idx] >= threshold
+        rgba[((y as usize) * w + (x as usize)) * 4 + 3] >= threshold
     };
 
-    // Build directed boundary segments around solid pixel centers on a 1-pixel
-    // padded grid so contours touching image edges always form closed loops.
-    let mut next_edge: BTreeMap<GridPoint2, Vec<GridPoint2>> = BTreeMap::new();
-    let mut add_seg = |a: GridPoint2, b: GridPoint2| {
-        next_edge.entry(a).or_default().push(b);
-    };
-
-    for cy in -1..h {
-        for cx in -1..w {
-            let tl = is_solid(cx, cy);
-            let tr = is_solid(cx + 1, cy);
-            let br = is_solid(cx + 1, cy + 1);
-            let bl = is_solid(cx, cy + 1);
-            let mask = (u8::from(tl) << 3) | (u8::from(tr) << 2) | (u8::from(br) << 1) | u8::from(bl);
+    let h_i32 = height as i32;
+    let w_i32 = width as i32;
+    for cy in -1..h_i32 {
+        let row_solid = |x: i32, y: i32| is_solid(x, y);
+        let mut tl = false;
+        let mut bl = false;
+        for cx in -1..w_i32 {
+            let tr = row_solid(cx + 1, cy);
+            let br = row_solid(cx + 1, cy + 1);
+            let mask = (u8::from(tl) << 3) | (u8::from(tr) << 2) | (u8::from(br) << 1) | (u8::from(bl));
+            tl = tr;
+            bl = br;
             if mask == 0 || mask == 15 {
                 continue;
             }
@@ -444,53 +494,68 @@ fn extract_marching_squares_contours(rgba: &[u8], width: u32, height: u32, thres
             let bottom = (x2, y2 + 1);
             let left = (x2 - 1, y2);
             match mask {
-                1 => add_seg(left, bottom),
-                2 => add_seg(bottom, right),
-                3 => add_seg(left, right),
-                4 => add_seg(right, top),
+                1 => push_seg(left, bottom)?,
+                2 => push_seg(bottom, right)?,
+                3 => push_seg(left, right)?,
+                4 => push_seg(right, top)?,
                 5 => {
-                    add_seg(left, top);
-                    add_seg(right, bottom);
+                    push_seg(left, top)?;
+                    push_seg(right, bottom)?;
                 }
-                6 => add_seg(bottom, top),
-                7 => add_seg(left, top),
-                8 => add_seg(top, left),
-                9 => add_seg(top, bottom),
+                6 => push_seg(bottom, top)?,
+                7 => push_seg(left, top)?,
+                8 => push_seg(top, left)?,
+                9 => push_seg(top, bottom)?,
                 10 => {
-                    add_seg(top, right);
-                    add_seg(bottom, left);
+                    push_seg(top, right)?;
+                    push_seg(bottom, left)?;
                 }
-                11 => add_seg(top, right),
-                12 => add_seg(right, left),
-                13 => add_seg(right, bottom),
-                14 => add_seg(bottom, left),
+                11 => push_seg(top, right)?,
+                12 => push_seg(right, left)?,
+                13 => push_seg(right, bottom)?,
+                14 => push_seg(bottom, left)?,
                 _ => {}
             }
         }
     }
 
+    if edges.is_empty() {
+        return Ok(Vec::new());
+    }
+    edges.sort_unstable();
+
+    let mut used = vec![false; edges.len()];
     let mut loops = Vec::new();
-    while let Some((&start, _)) = next_edge.iter().find(|(_, targets)| !targets.is_empty()) {
-        let mut loop_pts = Vec::new();
-        let mut cur = start;
-        loop {
-            loop_pts.push(Vec2::new(cur.0 as f32 * 0.5, cur.1 as f32 * 0.5));
-            let Some(targets) = next_edge.get_mut(&cur) else {
-                break;
-            };
-            let Some(next) = targets.pop() else {
-                break;
-            };
-            cur = next;
-            if cur == start {
-                break;
+    for start_idx in 0..edges.len() {
+        if used[start_idx] {
+            continue;
+        }
+        used[start_idx] = true;
+        let start = edges[start_idx].0;
+        let mut cur = edges[start_idx].1;
+        let mut loop_pts = vec![unpack_grid_point(start)];
+        while cur != start {
+            loop_pts.push(unpack_grid_point(cur));
+            let base = edges.partition_point(|&(from, _)| from < cur);
+            let mut next_edge_idx = None;
+            let mut scan = base;
+            while scan < edges.len() && edges[scan].0 == cur {
+                if !used[scan] {
+                    next_edge_idx = Some(scan);
+                }
+                scan += 1;
             }
+            let Some(chosen) = next_edge_idx else {
+                break;
+            };
+            used[chosen] = true;
+            cur = edges[chosen].1;
         }
         if loop_pts.len() >= 3 {
             loops.push(loop_pts);
         }
     }
-    loops
+    Ok(loops)
 }
 
 fn signed_area(poly: &[Vec2]) -> f32 {
@@ -506,42 +571,61 @@ fn signed_area(poly: &[Vec2]) -> f32 {
     (acc * 0.5) as f32
 }
 
-fn simplify_closed_rdp(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
-    if points.len() <= 3 || tolerance <= 0.0 {
-        return remove_collinear_duplicates(points);
+fn collapse_collinear_closed(points: &[Vec2]) -> Vec<Vec2> {
+    let dedup = remove_collinear_duplicates(points);
+    let n = dedup.len();
+    if n <= 3 {
+        return dedup;
     }
-    let mut best_a = 0usize;
-    let mut best_b = points.len() / 2;
-    let mut max_d2 = -1.0_f32;
-    for (i, &p) in points.iter().enumerate() {
-        let d2 = p.distance_squared(points[0]);
-        if d2 > max_d2 {
-            max_d2 = d2;
-            best_a = i;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let prev = dedup[(i + n - 1) % n];
+        let curr = dedup[i];
+        let next = dedup[(i + 1) % n];
+        let d1 = curr - prev;
+        let d2 = next - curr;
+        if d1.perp_dot(d2).abs() > 1e-5 || d1.dot(d2) <= 0.0 {
+            out.push(curr);
         }
     }
-    max_d2 = -1.0;
-    for (i, &p) in points.iter().enumerate() {
-        let d2 = p.distance_squared(points[best_a]);
-        if d2 > max_d2 {
-            max_d2 = d2;
-            best_b = i;
-        }
-    }
-    if best_a == best_b {
-        return remove_collinear_duplicates(points);
-    }
-    let (i0, i1) = if best_a < best_b {
-        (best_a, best_b)
-    } else {
-        (best_b, best_a)
-    };
-    let half1: Vec<Vec2> = points[i0..=i1].to_vec();
-    let mut half2: Vec<Vec2> = points[i1..].to_vec();
-    half2.extend_from_slice(&points[..=i0]);
+    if out.len() >= 3 { out } else { dedup }
+}
 
-    let s1 = rdp_open(&half1, tolerance);
-    let s2 = rdp_open(&half2, tolerance);
+fn simplify_closed_rdp(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
+    let reduced = collapse_collinear_closed(points);
+    if reduced.len() <= 3 || tolerance <= 0.0 {
+        return reduced;
+    }
+    let mut min_idx = 0usize;
+    let mut max_idx = 0usize;
+    let mut min_key = (reduced[0].x, reduced[0].y);
+    let mut max_key = min_key;
+    for (i, &p) in reduced.iter().enumerate().skip(1) {
+        let key = (p.x, p.y);
+        if key < min_key {
+            min_key = key;
+            min_idx = i;
+        }
+        if key > max_key {
+            max_key = key;
+            max_idx = i;
+        }
+    }
+    if min_idx == max_idx {
+        return reduced;
+    }
+    let (i0, i1) = if min_idx < max_idx {
+        (min_idx, max_idx)
+    } else {
+        (max_idx, min_idx)
+    };
+    let half1: Vec<Vec2> = reduced[i0..=i1].to_vec();
+    let mut half2: Vec<Vec2> = Vec::with_capacity(reduced.len() - (i1 - i0) + 1);
+    half2.extend_from_slice(&reduced[i1..]);
+    half2.extend_from_slice(&reduced[..=i0]);
+
+    let s1 = rdp_open_iterative(&half1, tolerance);
+    let s2 = rdp_open_iterative(&half2, tolerance);
 
     let mut combined = Vec::with_capacity(s1.len() + s2.len());
     combined.extend_from_slice(&s1[..s1.len().saturating_sub(1)]);
@@ -549,30 +633,41 @@ fn simplify_closed_rdp(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
     remove_collinear_duplicates(&combined)
 }
 
-fn rdp_open(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
-    if points.len() <= 2 {
+fn rdp_open_iterative(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
+    let n = points.len();
+    if n <= 2 {
         return points.to_vec();
     }
-    let start = points[0];
-    let end = points[points.len() - 1];
-    let mut max_dist = 0.0_f32;
-    let mut max_idx = 0usize;
-    for (i, &p) in points.iter().enumerate().take(points.len() - 1).skip(1) {
-        let dist = point_to_segment_distance(p, start, end);
-        if dist > max_dist {
-            max_dist = dist;
-            max_idx = i;
+    let mut keep = vec![false; n];
+    keep[0] = true;
+    keep[n - 1] = true;
+    let mut stack = vec![(0usize, n - 1)];
+    while let Some((first, last)) = stack.pop() {
+        if last <= first + 1 {
+            continue;
+        }
+        let start = points[first];
+        let end = points[last];
+        let mut max_dist = 0.0_f32;
+        let mut max_idx = first;
+        for (i, &p) in points.iter().enumerate().take(last).skip(first + 1) {
+            let dist = point_to_segment_distance(p, start, end);
+            if dist > max_dist {
+                max_dist = dist;
+                max_idx = i;
+            }
+        }
+        if max_dist > tolerance {
+            keep[max_idx] = true;
+            stack.push((first, max_idx));
+            stack.push((max_idx, last));
         }
     }
-    if max_dist > tolerance {
-        let mut left = rdp_open(&points[..=max_idx], tolerance);
-        let right = rdp_open(&points[max_idx..], tolerance);
-        left.pop();
-        left.extend_from_slice(&right);
-        left
-    } else {
-        vec![start, end]
-    }
+    points
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, &p)| keep[idx].then_some(p))
+        .collect()
 }
 
 fn remove_collinear_duplicates(points: &[Vec2]) -> Vec<Vec2> {
@@ -597,8 +692,6 @@ fn expand_contour_outward(poly: &[Vec2], padding: f32, width: f32, height: f32) 
         let next = poly[(i + 1) % n];
         let e1 = (curr - prev).normalize_or_zero();
         let e2 = (next - curr).normalize_or_zero();
-        // For CCW winding in pixel coordinates (signed_area > 0), the outward
-        // normal of edge (dx, dy) is (dy, -dx).
         let n1 = Vec2::new(e1.y, -e1.x);
         let n2 = Vec2::new(e2.y, -e2.x);
         let miter = n1 + n2;
@@ -648,18 +741,76 @@ fn fallback_opaque_bbox_loop(rgba: &[u8], width: u32, height: u32, threshold: u8
     ])
 }
 
-fn filter_outer_islands(loops: Vec<Vec<Vec2>>) -> Vec<Vec<Vec2>> {
-    let mut kept = Vec::new();
-    for (i, candidate) in loops.iter().enumerate() {
-        let probe = candidate[0];
-        let nested = loops.iter().enumerate().any(|(j, other)| {
-            j != i && signed_area(other).abs() > signed_area(candidate).abs() && point_in_polygon(probe, other)
-        });
-        if !nested {
-            kept.push(candidate.clone());
+struct ContourLoop {
+    points: Vec<Vec2>,
+    abs_area: f32,
+    min: Vec2,
+    max: Vec2,
+}
+
+impl ContourLoop {
+    fn new(points: Vec<Vec2>, abs_area: f32) -> Self {
+        let mut min = Vec2::splat(f32::INFINITY);
+        let mut max = Vec2::splat(f32::NEG_INFINITY);
+        for &p in &points {
+            min = min.min(p);
+            max = max.max(p);
+        }
+        Self {
+            points,
+            abs_area,
+            min,
+            max,
         }
     }
-    kept
+}
+
+/// Drops contours nested inside a strictly larger outer contour using a 32x32
+/// uniform spatial grid over kept outer islands.
+fn filter_outer_islands(mut loops: Vec<ContourLoop>, width: f32, height: f32) -> Vec<Vec<Vec2>> {
+    const GRID_DIM: usize = 32;
+    if loops.len() <= 1 {
+        return loops.into_iter().map(|l| l.points).collect();
+    }
+    loops.sort_by(|a, b| b.abs_area.total_cmp(&a.abs_area));
+
+    let inv_cell_x = (GRID_DIM as f32) / width.max(1.0);
+    let inv_cell_y = (GRID_DIM as f32) / height.max(1.0);
+    let cell_of = |x: f32, y: f32| -> (usize, usize) {
+        let cx = ((x * inv_cell_x).floor() as isize).clamp(0, GRID_DIM as isize - 1) as usize;
+        let cy = ((y * inv_cell_y).floor() as isize).clamp(0, GRID_DIM as isize - 1) as usize;
+        (cx, cy)
+    };
+
+    let mut grid: Vec<Vec<usize>> = vec![Vec::new(); GRID_DIM * GRID_DIM];
+    let mut kept: Vec<ContourLoop> = Vec::new();
+
+    for candidate in loops {
+        let probe = candidate.points[0];
+        let (gx, gy) = cell_of(probe.x, probe.y);
+        let nested = grid[gy * GRID_DIM + gx].iter().any(|&idx| {
+            let other = &kept[idx];
+            other.abs_area > candidate.abs_area
+                && probe.x >= other.min.x
+                && probe.x <= other.max.x
+                && probe.y >= other.min.y
+                && probe.y <= other.max.y
+                && point_in_polygon(probe, &other.points)
+        });
+        if !nested {
+            let idx = kept.len();
+            let (x0, y0) = cell_of(candidate.min.x, candidate.min.y);
+            let (x1, y1) = cell_of(candidate.max.x, candidate.max.y);
+            for cy in y0..=y1 {
+                for cx in x0..=x1 {
+                    grid[cy * GRID_DIM + cx].push(idx);
+                }
+            }
+            kept.push(candidate);
+        }
+    }
+
+    kept.into_iter().map(|l| l.points).collect()
 }
 
 fn point_in_polygon(point: Vec2, poly: &[Vec2]) -> bool {
@@ -725,144 +876,6 @@ fn min_edge_distance(point: Vec2, poly: &[Vec2]) -> f32 {
         best = best.min(d);
     }
     best
-}
-
-fn triangulate_island_cdt(contour: &[Vec2], interior: &[Vec2]) -> Result<(Vec<Vec2>, Vec<[usize; 3]>), MeshBakeError> {
-    let mut flat = Vec::with_capacity(contour.len() * 2);
-    for p in contour {
-        flat.push(f64::from(p.x));
-        flat.push(f64::from(p.y));
-    }
-    let raw_indices = earcutr::earcut(&flat, &[], 2).map_err(|err| MeshBakeError::Triangulation {
-        reason: err.to_string(),
-    })?;
-    if raw_indices.is_empty() || !raw_indices.len().is_multiple_of(3) {
-        return Err(MeshBakeError::Triangulation {
-            reason: "earcut returned no valid triangles".to_owned(),
-        });
-    }
-
-    let mut points: Vec<Vec2> = Vec::with_capacity(contour.len() + interior.len());
-    points.extend_from_slice(contour);
-    let mut kept_interior: Vec<Vec2> = Vec::with_capacity(interior.len());
-    let mut tris: Vec<[usize; 3]> = raw_indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|&[a, b, c]| ensure_ccw_tri(&points, [a, b, c]))
-        .collect();
-
-    for &pt in interior {
-        let new_idx = points.len();
-        if let Some(tri_idx) = find_containing_triangle(&points, &tris, pt) {
-            points.push(pt);
-            kept_interior.push(pt);
-            let [a, b, c] = tris[tri_idx];
-            tris[tri_idx] = ensure_ccw_tri(&points, [a, b, new_idx]);
-            tris.push(ensure_ccw_tri(&points, [b, c, new_idx]));
-            tris.push(ensure_ccw_tri(&points, [c, a, new_idx]));
-        }
-    }
-
-    let mut constrained = BTreeSet::new();
-    for i in 0..contour.len() {
-        let a = i;
-        let b = (i + 1) % contour.len();
-        constrained.insert(canonical_edge(a, b));
-    }
-    lawson_delaunay_flip(&points, &mut tris, &constrained);
-    Ok((kept_interior, tris))
-}
-
-fn canonical_edge(a: usize, b: usize) -> (usize, usize) {
-    if a < b { (a, b) } else { (b, a) }
-}
-
-fn orient2d(a: Vec2, b: Vec2, c: Vec2) -> f64 {
-    let ax = f64::from(a.x);
-    let ay = f64::from(a.y);
-    let bx = f64::from(b.x);
-    let by = f64::from(b.y);
-    let cx = f64::from(c.x);
-    let cy = f64::from(c.y);
-    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-}
-
-fn ensure_ccw_tri(points: &[Vec2], tri: [usize; 3]) -> [usize; 3] {
-    if orient2d(points[tri[0]], points[tri[1]], points[tri[2]]) < 0.0 {
-        [tri[0], tri[2], tri[1]]
-    } else {
-        tri
-    }
-}
-
-fn find_containing_triangle(points: &[Vec2], tris: &[[usize; 3]], pt: Vec2) -> Option<usize> {
-    for (idx, &[a, b, c]) in tris.iter().enumerate() {
-        let o1 = orient2d(points[a], points[b], pt);
-        let o2 = orient2d(points[b], points[c], pt);
-        let o3 = orient2d(points[c], points[a], pt);
-        if o1 >= -1e-6 && o2 >= -1e-6 && o3 >= -1e-6 {
-            return Some(idx);
-        }
-    }
-    None
-}
-
-fn in_circumcircle(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
-    let ax = f64::from(a.x) - f64::from(d.x);
-    let ay = f64::from(a.y) - f64::from(d.y);
-    let bx = f64::from(b.x) - f64::from(d.x);
-    let by = f64::from(b.y) - f64::from(d.y);
-    let cx = f64::from(c.x) - f64::from(d.x);
-    let cy = f64::from(c.y) - f64::from(d.y);
-    let a2 = ax * ax + ay * ay;
-    let b2 = bx * bx + by * by;
-    let c2 = cx * cx + cy * cy;
-    let det = a2 * (bx * cy - by * cx) - b2 * (ax * cy - ay * cx) + c2 * (ax * by - ay * bx);
-    det > 1e-6
-}
-
-fn lawson_delaunay_flip(points: &[Vec2], tris: &mut [[usize; 3]], constrained: &BTreeSet<(usize, usize)>) {
-    let max_passes = tris.len().saturating_mul(8).max(64);
-    for _ in 0..max_passes {
-        let mut edge_map: BTreeMap<(usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
-        for (t_idx, &[a, b, c]) in tris.iter().enumerate() {
-            edge_map.entry(canonical_edge(a, b)).or_default().push((t_idx, c));
-            edge_map.entry(canonical_edge(b, c)).or_default().push((t_idx, a));
-            edge_map.entry(canonical_edge(c, a)).or_default().push((t_idx, b));
-        }
-
-        let mut flipped = false;
-        for (edge, owners) in edge_map {
-            if constrained.contains(&edge) || owners.len() != 2 {
-                continue;
-            }
-            let (t0, opp0) = owners[0];
-            let (t1, opp1) = owners[1];
-            let (u, v) = edge;
-            // Ensure `(u, v, opp0)` is CCW before testing circumcircle.
-            let (e0, e1) = if orient2d(points[u], points[v], points[opp0]) > 0.0 {
-                (u, v)
-            } else {
-                (v, u)
-            };
-            // Quad `(e0, opp1, e1, opp0)` must be strictly convex to flip.
-            if orient2d(points[opp0], points[opp1], points[e1]) <= 1e-6
-                || orient2d(points[opp1], points[opp0], points[e0]) <= 1e-6
-            {
-                continue;
-            }
-            if in_circumcircle(points[e0], points[e1], points[opp0], points[opp1]) {
-                tris[t0] = ensure_ccw_tri(points, [opp0, e0, opp1]);
-                tris[t1] = ensure_ccw_tri(points, [opp0, opp1, e1]);
-                flipped = true;
-                break;
-            }
-        }
-        if !flipped {
-            break;
-        }
-    }
 }
 
 fn point_to_segment_distance(point: Vec2, start: Vec2, end: Vec2) -> f32 {

@@ -29,7 +29,7 @@ Package: `acacia-animation2d`. Zone: tooling.
 | `skin2d` | `Skin2DDocument` (schema `acacia.skin_2d`) importer |
 | `animation_clip2d`, `animation_clip2d/timelines` | `AnimationClip2DDocument` (schema `acacia.animation_clip_2d`) importer and timeline validators |
 | `montage2d` | `Montage2DImporter` (`acacia.animation2d.montage`) compiling `Montage2DSource` against imported `AnimationClip2D` dependencies |
-| `mesh_baker` | Marching-squares contour extraction, CDT mesh baking, bone weights |
+| `mesh_baker`, `mesh_baker/cdt` | Marching-squares contour extraction, CDT mesh baking, bone weights |
 
 ## Key types
 
@@ -55,10 +55,11 @@ Package: `acacia-animation2d`. Zone: tooling.
    `clip_2d_from_stored`) and encode with `acacia_binary::typed_payload::encode`,
    matching their loaders byte for byte; `Montage2D` validates section ranges
    against decoded `AnimationClip2D` dependency durations.
-5. `bake_sprite_mesh` rejects grid spacing below `MIN_INTERIOR_GRID_SPACING`
-   and emits boundary hull vertices first, Y-up CCW indices, and finite
-   `[0..1]` UVs; `compute_auto_bone_weights` produces normalized
-   strongest-first `SkinInfluences`.
+5. `bake_sprite_mesh` enforces `MAX_MESH_BAKE_DIMENSION`,
+   `MAX_CONTOUR_POINTS_2D`, and `MIN_INTERIOR_GRID_SPACING`, filters islands in
+   linear spatial-grid passes, and emits boundary hull vertices first, Y-up CCW
+   indices, and finite `[0..1]` UVs; `compute_auto_bone_weights` produces
+   normalized strongest-first `SkinInfluences`.
 
 ## Dependencies
 

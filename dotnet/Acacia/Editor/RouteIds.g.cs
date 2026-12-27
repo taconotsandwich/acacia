@@ -222,6 +222,13 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_ANIMATION_INTERRUPT_PREVIEW = "Acacia.Editor.Session.Animation.InterruptPreview";
     internal const string EDITOR_SESSION_ANIMATION_CLOSE_PREVIEW = "Acacia.Editor.Session.Animation.ClosePreview";
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    internal const string EDITOR_SESSION_ANIMATION2D_ADD_BONE = "Acacia.Editor.Session.Animation2D.AddBone";
+    internal const string EDITOR_SESSION_ANIMATION2D_REPARENT_BONE = "Acacia.Editor.Session.Animation2D.ReparentBone";
+    internal const string EDITOR_SESSION_ANIMATION2D_SET_BONE_SETUP = "Acacia.Editor.Session.Animation2D.SetBoneSetup";
+    internal const string EDITOR_SESSION_ANIMATION2D_UPSERT_CONSTRAINT = "Acacia.Editor.Session.Animation2D.UpsertConstraint";
+    internal const string EDITOR_SESSION_ANIMATION2D_PAINT_WEIGHT_STROKE = "Acacia.Editor.Session.Animation2D.PaintWeightStroke";
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
     internal const string EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Session.Graph.CreateFromTemplate";
     internal const string EDITOR_SESSION_GRAPH_OPEN = "Acacia.Editor.Session.Graph.Open";

@@ -11,8 +11,8 @@ mod sprite_animation_clip;
 use acacia_import_core::ImporterRegistry;
 
 pub use mesh_baker::{
-    BakedSpriteMesh2D, BoneSegment2D, MeshBakeError, SpriteMeshBakeOptions, bake_sprite_mesh,
-    compute_auto_bone_weights, compute_bind_positions,
+    BakedSpriteMesh2D, BoneSegment2D, MAX_CONTOUR_POINTS_2D, MAX_MESH_BAKE_DIMENSION, MIN_INTERIOR_GRID_SPACING,
+    MeshBakeError, SpriteMeshBakeOptions, bake_sprite_mesh, compute_auto_bone_weights, compute_bind_positions,
 };
 
 pub fn register(registry: &mut impl ImporterRegistry) {

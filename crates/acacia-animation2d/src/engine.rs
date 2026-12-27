@@ -254,6 +254,12 @@ pub use crate::engine_skeletal::{
 };
 
 #[cfg(feature = "render")]
+pub use crate::renderer::{
+    Animator2DAssetIdBuckets, SkeletonBoneGuide2D, SkeletonGuideGeometry2D, collect_animator_2d_asset_ids,
+    collect_skeleton_2d_guides, pick_skeleton_2d_at,
+};
+
+#[cfg(feature = "render")]
 pub use crate::engine_graph::{
     animator_2d_active_montage_id, animator_2d_bool_named, animator_2d_float_named, animator_2d_int_named,
     animator_2d_is_graph_pending, animator_2d_is_montage_active, animator_2d_is_tag_active,

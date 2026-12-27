@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 266,
-  "registeredRouteCount": 266,
+  "describedRouteCount": 271,
+  "registeredRouteCount": 271,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -3783,6 +3783,216 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.AddBone",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "parent",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "length",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "position",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "rotation",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.ReparentBone",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "parent",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.SetBoneSetup",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "position",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "rotation",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "scale",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "shear",
+          "required": false,
+          "type": "list<number>"
+        },
+        {
+          "name": "length",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "inherit",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.UpsertConstraint",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "constraint",
+          "required": true,
+          "type": "object"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation2D.PaintWeightStroke",
+      "arguments": [
+        {
+          "name": "assetId",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "attachment",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "boneIndex",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "samples",
+          "required": true,
+          "type": "list<object>"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "assets",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-animation2d"
+      ],
+      "result": "command result",
       "scope": "session"
     },
     {

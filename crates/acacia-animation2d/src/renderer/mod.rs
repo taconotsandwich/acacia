@@ -5,9 +5,15 @@
 pub mod batch;
 pub mod component;
 pub mod contributor;
+pub mod picking;
 pub mod pipeline;
 pub mod resources;
 pub mod shadow;
+
+pub use picking::{
+    Animator2DAssetIdBuckets, SkeletonBoneGuide2D, SkeletonGuideGeometry2D, collect_animator_2d_asset_ids,
+    collect_skeleton_2d_guides, pick_skeleton_2d_at,
+};
 
 pub use batch::{
     SkeletonBatchScratch2D, SkeletonDrawCall2D, SkeletonPreparedFrame2D, SkeletonTextureBinding2D, SkeletonVertex2D,

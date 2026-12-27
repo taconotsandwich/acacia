@@ -24,8 +24,8 @@ use crate::skeleton::{
 };
 use crate::tracks::DeformState2D;
 
-const REGION_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
-const REGION_LOCAL_UVS: [Vec2; 4] = [
+pub(super) const REGION_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
+pub(super) const REGION_LOCAL_UVS: [Vec2; 4] = [
     Vec2::new(0.0, 1.0),
     Vec2::new(1.0, 1.0),
     Vec2::new(1.0, 0.0),
@@ -343,21 +343,21 @@ fn attachment_intersects_viewport(points: &[Vec2], viewport: Option<Rect>) -> bo
 }
 
 #[derive(Default)]
-struct DeferredClipState {
-    has_pending_clip: bool,
-    pending_end_slot: Option<u16>,
-    culled_end_slot: Option<u16>,
+pub(super) struct DeferredClipState {
+    pub(super) has_pending_clip: bool,
+    pub(super) pending_end_slot: Option<u16>,
+    pub(super) culled_end_slot: Option<u16>,
 }
 
 impl DeferredClipState {
-    fn reset(&mut self, clipper: &mut SkeletonClipper2D) {
+    pub(super) fn reset(&mut self, clipper: &mut SkeletonClipper2D) {
         clipper.end_clip();
         self.has_pending_clip = false;
         self.pending_end_slot = None;
         self.culled_end_slot = None;
     }
 
-    fn activate_if_pending(&mut self, scratch: &mut SkeletonBatchScratch2D) {
+    pub(super) fn activate_if_pending(&mut self, scratch: &mut SkeletonBatchScratch2D) {
         if self.has_pending_clip {
             let _ = scratch
                 .clipper
@@ -366,7 +366,7 @@ impl DeferredClipState {
         }
     }
 
-    fn finish_slot(&mut self, slot_idx: u16, clipper: &mut SkeletonClipper2D) {
+    pub(super) fn finish_slot(&mut self, slot_idx: u16, clipper: &mut SkeletonClipper2D) {
         clipper.finish_slot(slot_idx);
         if self.has_pending_clip && self.pending_end_slot == Some(slot_idx) {
             self.has_pending_clip = false;
@@ -674,7 +674,7 @@ fn remap_uvs_into(local_uvs: &[Vec2], region_bounds: [f32; 4], out: &mut Vec<Vec
     }
 }
 
-fn compute_effective_tints(
+pub(super) fn compute_effective_tints(
     renderer: &SkeletonRenderer,
     slot_index: u16,
     slot_color: Color,

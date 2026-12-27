@@ -3,6 +3,8 @@
 // their package's editor feature, so their routes and Play presets reach its
 // registry.
 pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "editor-package-acacia-animation2d")]
+    acacia_animation2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-animation3d")]
     acacia_animation3d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-graph")]
