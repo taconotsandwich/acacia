@@ -69,8 +69,8 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             spot_angles: [
                 light.falloff,
                 shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
-                0.0,
-                0.0,
+                light.falloff_bands as f32,
+                light.dither,
             ],
         });
     });

@@ -71,6 +71,8 @@ fn lights_round_trip_through_their_own_exports() {
             intensity: 4.0,
             radius: 10.0,
             falloff: 2.0,
+            dither: 0.75,
+            falloff_bands: 4,
         };
         let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
@@ -102,7 +104,10 @@ fn lights_round_trip_through_their_own_exports() {
         assert_eq!(directional(entity.into()), directional_data);
         assert_eq!(ambient(entity.into()), ambient_data);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<PointLight2D>(entity).unwrap().falloff(), 2.0);
+            let point_light = world.get_component::<PointLight2D>(entity).unwrap();
+            assert_eq!(point_light.falloff(), 2.0);
+            assert_eq!(point_light.falloff_bands(), 4);
+            assert_eq!(point_light.dither(), 0.75);
             assert_eq!(
                 world.get_component::<DirectionalLight2D>(entity).unwrap().direction(),
                 Vec2::new(0.0, -1.0)
@@ -150,6 +155,34 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                     ..point_data
                 },
                 "2D point light falloff must be finite and positive",
+            ),
+            (
+                FfiPointLight2D {
+                    dither: -0.1,
+                    ..point_data
+                },
+                "2D point light dither must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    dither: 1.1,
+                    ..point_data
+                },
+                "2D point light dither must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    dither: f32::NAN,
+                    ..point_data
+                },
+                "2D point light dither must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    dither: f32::INFINITY,
+                    ..point_data
+                },
+                "2D point light dither must be finite and in 0..=1",
             ),
         ] {
             assert_eq!(
@@ -229,6 +262,8 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             intensity: 3.0,
             radius: 4.0,
             falloff: 2.0,
+            dither: 0.5,
+            falloff_bands: 3,
         };
         enter_deferred();
         begin_script_overlay();
@@ -244,6 +279,8 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             let applied = world.get_component::<PointLight2D>(entity).unwrap();
             assert_eq!(applied.intensity(), written.intensity);
             assert_eq!(applied.radius(), written.radius);
+            assert_eq!(applied.falloff_bands(), written.falloff_bands);
+            assert_eq!(applied.dither(), written.dither);
         });
     })
     .expect("no world is bound");

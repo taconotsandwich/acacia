@@ -24,7 +24,9 @@ fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, Light2DError> {
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
         .with_radius(data.radius)?
-        .with_falloff(data.falloff)
+        .with_falloff(data.falloff)?
+        .with_falloff_bands(data.falloff_bands)
+        .with_dither(data.dither)
 }
 
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
@@ -36,6 +38,8 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         intensity: light.intensity(),
         radius: light.radius(),
         falloff: light.falloff(),
+        dither: light.dither(),
+        falloff_bands: light.falloff_bands(),
     }
 }
 

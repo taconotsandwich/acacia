@@ -33,6 +33,15 @@ pub struct PointLight2D {
     /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
     #[node_component(rename = "Falloff", default = 1.0)]
     pub(crate) falloff: f32,
+    /// Discrete attenuation band count: 0 = continuous smooth falloff,
+    /// >= 1 = quantized into N discrete bands.
+    #[serde(default)]
+    #[node_component(rename = "FalloffBands", default = 0)]
+    pub(crate) falloff_bands: u32,
+    /// Ordered 4x4 Bayer dithering strength across band transitions (0..=1).
+    #[serde(default)]
+    #[node_component(rename = "Dither", default = 0.0)]
+    pub(crate) dither: f32,
 }
 
 impl Default for PointLight2D {
@@ -42,6 +51,8 @@ impl Default for PointLight2D {
             intensity: 1.0,
             radius: 5.0,
             falloff: 1.0,
+            falloff_bands: 0,
+            dither: 0.0,
         }
     }
 }
@@ -114,6 +125,41 @@ impl PointLight2D {
     /// This light with the given falloff.
     pub fn with_falloff(mut self, falloff: f32) -> Result<Self, Light2DError> {
         self.set_falloff(falloff)?;
+        Ok(self)
+    }
+
+    pub fn falloff_bands(&self) -> u32 {
+        self.falloff_bands
+    }
+
+    /// Set the number of discrete attenuation bands (0 = continuous falloff).
+    pub fn set_falloff_bands(&mut self, falloff_bands: u32) {
+        let falloff_bands = engine::check_set_point_light_2d_falloff_bands(self, falloff_bands);
+        engine::apply_set_point_light_2d_falloff_bands(self, falloff_bands);
+    }
+
+    /// This light with the given discrete attenuation band count.
+    #[must_use]
+    pub fn with_falloff_bands(mut self, falloff_bands: u32) -> Self {
+        self.set_falloff_bands(falloff_bands);
+        self
+    }
+
+    pub fn dither(&self) -> f32 {
+        self.dither
+    }
+
+    /// Set the 4x4 ordered dithering strength across band transitions. Refuses
+    /// a value outside 0 to 1 or non-finite.
+    pub fn set_dither(&mut self, dither: f32) -> Result<(), Light2DError> {
+        let dither = engine::check_set_point_light_2d_dither(self, dither)?;
+        engine::apply_set_point_light_2d_dither(self, dither);
+        Ok(())
+    }
+
+    /// This light with the given 4x4 ordered dithering strength.
+    pub fn with_dither(mut self, dither: f32) -> Result<Self, Light2DError> {
+        self.set_dither(dither)?;
         Ok(self)
     }
 }
@@ -352,6 +398,13 @@ pub struct LightViewport2D {
     /// Exact pixel rectangle of the camera's active viewport when integer
     /// letterboxing or framing resolves pixel bounds directly.
     pub viewport_pixels: Option<acacia_render::CameraViewportPixels>,
+    /// World art-pixel grid parameters: `[origin_x, origin_y, snap_step, dither_step]`.
+    ///
+    /// When `snap_step > 0.0`, the lighting pass quantizes fragment world
+    /// positions to art-pixel centers spaced by `snap_step` from
+    /// `(origin_x, origin_y)`. When `dither_step > 0.0`, ordered dithering
+    /// anchors its cells to `floor(frag_world / dither_step)`.
+    pub pixel_grid: [f32; 4],
 }
 
 impl LightViewport2D {

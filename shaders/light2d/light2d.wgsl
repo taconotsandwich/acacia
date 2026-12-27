@@ -9,7 +9,7 @@
 //   group(0) binding(2) — sprite_normal texture (sampled)
 //   group(0) binding(3) — shadow_map_2d texture (256 × 16, R32Float, sampled via textureLoad)
 //   group(1) binding(0) — LightBuffer2D storage buffer (read-only)
-//   group(2) binding(0) — LightViewUniform (cam_uniform for world-pos reconstruction)
+//   group(2) binding(0) — LightViewUniform (cam_uniform, background, pixel_grid)
 //
 // Types inlined here; must stay in sync with `GpuLight2D` in
 // `crates/acacia-light2d/src/light_buffer.rs`.
@@ -37,16 +37,19 @@
 
 @group(1) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
 
-// Group 2: per-frame camera viewport uniform for world-position reconstruction.
+// Group 2: per-frame camera viewport uniform for world-position reconstruction,
+// clearing background, and world art-pixel grid snapping/dithering.
 //
 // `cam_uniform` = [cam_x, cam_y, half_w, half_h] in world units. The
 // fragment shader uses this to convert each fragment's screen-space UV back
 // into a world-space position for point-light distance calculations:
 //   world_x = cam_x + (uv.x * 2 - 1) * half_w
 //   world_y = cam_y + (1 - uv.y * 2) * half_h
+// `pixel_grid` = [origin_x, origin_y, snap_step, dither_step].
 struct LightViewUniform {
     cam_uniform: vec4<f32>,
     background: vec4<f32>,
+    pixel_grid: vec4<f32>,
 };
 @group(2) @binding(0) var<uniform> view_2d: LightViewUniform;
 
@@ -88,14 +91,32 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     }
 
     // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
-    // view-space normal directly. Re-normalize to absorb any minor precision
-    // loss across the attachment + sampler.
+    // view-space normal directly. Re-normalize with a zero-length guard so
+    // passes that leave attachment 1 as (0, 0, 0, 0) fall back to flat (0, 0, 1).
     let normal_sample = textureSample(sprite_normal_texture, sprite_color_sampler, in.uv);
-    let view_normal = normalize(normal_sample.xyz);
+    let normal_len_sq = dot(normal_sample.xyz, normal_sample.xyz);
+    let view_normal = select(
+        vec3<f32>(0.0, 0.0, 1.0),
+        normal_sample.xyz * inverseSqrt(max(normal_len_sq, 1e-8)),
+        normal_len_sq > 1e-8,
+    );
 
-    let frag_world = view_2d.cam_uniform.xy + vec2<f32>(
+    let raw_frag_world = view_2d.cam_uniform.xy + vec2<f32>(
         in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * view_2d.cam_uniform.zw;
-    let lit = evaluate_light_2d(sprite.rgb, view_normal, frag_world);
+    let snap_step = view_2d.pixel_grid.z;
+    var frag_world = raw_frag_world;
+    if (snap_step > 0.0) {
+        let grid_cell = floor((raw_frag_world - view_2d.pixel_grid.xy) / snap_step);
+        frag_world = view_2d.pixel_grid.xy + (grid_cell + vec2<f32>(0.5, 0.5)) * snap_step;
+    }
+    let dither_step = view_2d.pixel_grid.w;
+    var dither_cell: vec2<i32>;
+    if (dither_step > 0.0) {
+        dither_cell = vec2<i32>(floor(frag_world / dither_step));
+    } else {
+        dither_cell = vec2<i32>(floor(in.position.xy));
+    }
+    let lit = evaluate_light_2d(sprite.rgb, view_normal, frag_world, dither_cell);
 
     return over_background(vec4<f32>(lit, sprite.a));
 }

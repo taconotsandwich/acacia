@@ -89,6 +89,30 @@ public sealed partial class PointLight2D : Component2D
         }
     }
 
+    /// <summary>Discrete attenuation band count: 0 for continuous falloff, or 1+ for quantized bands.</summary>
+    public uint FalloffBands
+    {
+        get => ReadData().FalloffBands;
+        set
+        {
+            var data = ReadData();
+            data.FalloffBands = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Ordered 4x4 Bayer dithering strength across falloff band transitions (0..=1).</summary>
+    public float Dither
+    {
+        get => ReadData().Dither;
+        set
+        {
+            var data = ReadData();
+            data.Dither = value;
+            WriteData(data);
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

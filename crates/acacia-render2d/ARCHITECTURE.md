@@ -23,7 +23,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
   with their motion vectors (`world_sprite_motion`).
 - Renders one job per active `Camera2D`, alone or among `Camera3D` jobs.
 - With `lighting-2d`, draws lit sprites into colour and normal targets
-  for `acacia-light2d` and feeds it the camera's world viewport.
+  for `acacia-light2d` and feeds it the camera's world viewport and
+  art-pixel grid (`LightViewport2D::pixel_grid`).
 
 ## Layout
 
@@ -39,7 +40,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders (`src/shaders/`), AOT variants (`pipeline::shader_variants`), `SpriteRenderResources` (nearest/linear samplers, bind-group caches, `pipelines`) |
 | `camera_jobs`, `plugin`, `render_plugin` | `Camera2D` render jobs; `SpritePlugin`, `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
-| `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
+| `light2d_viewport`, `ui_integration` | `LightViewport2D` world rect and `pixel_grid` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine asset builders, `effective_sprite_size_world`, state accessors and `check_*`/`apply_*` writes |
 
 ## Key types

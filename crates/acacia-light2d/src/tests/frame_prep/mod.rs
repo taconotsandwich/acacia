@@ -40,6 +40,8 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
             .and_then(|light| light.with_intensity(3.0))
             .and_then(|light| light.with_radius(6.0))
             .and_then(|light| light.with_falloff(1.5))
+            .map(|light| light.with_falloff_bands(4))
+            .and_then(|light| light.with_dither(0.75))
             .unwrap(),
     );
     visible_lights(&world, None).try_into().expect("one record per light")
@@ -80,8 +82,8 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(point.position_range, [3.0, 4.0, 0.0, 6.0]);
     assert_eq!(
         point.spot_angles,
-        [1.5, -1.0, 0.0, 0.0],
-        "a light without a shadow slot"
+        [1.5, -1.0, 4.0, 0.75],
+        "point light packs falloff, shadow slot, falloff_bands, and dither"
     );
 }
 

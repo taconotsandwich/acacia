@@ -14,4 +14,6 @@ pub enum Light2DError {
     FalloffOutOfRange,
     #[error("2D directional light direction must be finite and not zero")]
     DirectionOutOfRange,
+    #[error("2D point light dither must be finite and in 0..=1")]
+    DitherOutOfRange,
 }

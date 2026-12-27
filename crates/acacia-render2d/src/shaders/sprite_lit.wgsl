@@ -160,7 +160,8 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 #endif
 #endif
 #ifdef FORWARD_LIGHTING
-    let lit = evaluate_light_2d(rgb, view_normal, in.world_position);
+    let dither_cell = vec2<i32>(floor(in.clip_position.xy));
+    let lit = evaluate_light_2d(rgb, view_normal, in.world_position, dither_cell);
     return vec4<f32>(lit, sampled.a * tint_linear.a);
 #else
     var out: FragmentOutput;

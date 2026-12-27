@@ -14,6 +14,7 @@ variants = [
     "RadiusOutOfRange",
     "FalloffOutOfRange",
     "DirectionOutOfRange",
+    "DitherOutOfRange",
 ]
 
 [[types]]
@@ -29,6 +30,8 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "falloff", type = "f32" },
+    { name = "dither", type = "f32" },
+    { name = "falloff_bands", type = "u32" },
 ]
 
 [[types]]

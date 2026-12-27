@@ -36,7 +36,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `FfiPointLight2D`, `FfiDirectionalLight2D`, `FfiAmbientLight`: one
   record per light, of sRGB colour, intensity and the light's own
-  fields. Generated, as is the managed copy.
+  fields (including `dither` and `falloff_bands` on point lights).
+  Generated, as is the managed copy.
 - `Lighting2dCommand`: a caster write buffered during a deferred script
   callback.
 

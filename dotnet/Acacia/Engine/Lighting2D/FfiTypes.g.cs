@@ -12,6 +12,7 @@ public enum Light2DError : byte
     RadiusOutOfRange = 2,
     FalloffOutOfRange = 3,
     DirectionOutOfRange = 4,
+    DitherOutOfRange = 5,
 }
 
 #endif

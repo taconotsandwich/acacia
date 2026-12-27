@@ -9,9 +9,10 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the components `PointLight2D` (radius and falloff),
-  `DirectionalLight2D`, `AmbientLight` and `ShadowCaster` (a closed
-  polygon in local space), with their node descriptors.
+- Owns the components `PointLight2D` (radius, falloff, discrete
+  `falloff_bands`, and 4x4 ordered `dither`), `DirectionalLight2D`,
+  `AmbientLight` and `ShadowCaster` (a closed polygon in local space),
+  with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.
@@ -42,16 +43,19 @@ Package: `acacia-lighting2d`. Zone: runtime.
   GPU resources when a `GpuDevice` exists, adds the light pass to
   `AcaciaRenderer` and `CameraSourceKind::Camera2D`, and registers a
   baseline hook on `CameraRenderers` to reconcile its target at assembly.
-- `LightViewport2D`: the camera's world rectangle, normalized viewport
-  and exact active pixel rectangle, used to cull point lights and to
-  rebuild world positions in the shader.
-- `GpuLight2D`: the 64-byte light record; the point light's falloff and
-  shadow slot ride in `spot_angles`.
+- `LightViewport2D`: the camera's world rectangle, normalized viewport,
+  exact active pixel rectangle, and `pixel_grid` (`[origin_x, origin_y,
+  snap_step, dither_step]`), used to cull point lights, rebuild and
+  quantize world positions, and anchor 4x4 ordered dithering in the shader.
+- `GpuLight2D`: the 64-byte light record; the point light's falloff,
+  shadow slot, `falloff_bands`, and `dither` ride in `spot_angles`.
 - `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
-  `sprite_normal` and `shadow_map_2d` and writes its target, `ldr` when
-  the pipeline has `acacia::composite` or `acacia::tonemap`, else the
-  frame output (lighting into `light2d_virtual` and upscaling via
-  `acacia-render`'s filter pass when virtual extents or `source_uv` apply).
+  `sprite_normal` (falling back to `(0, 0, 1)` on zero-length normals),
+  and `shadow_map_2d`, uploads the 48-byte `LightViewUniform`, and writes
+  its target, `ldr` when the pipeline has `acacia::composite` or
+  `acacia::tonemap`, else the frame output (lighting into `light2d_virtual`
+  and upscaling via `acacia-render`'s filter pass when virtual extents or
+  `source_uv` apply).
 - `AcaciaShadowRenderFeature2D` (`acacia::light2d::shadow`): writes
   `SHADOW_MAP_2D_NAME`, an `R32Float` texture of `SHADOW_ANGLE_SAMPLES`
   angles by `SHADOW_LIGHT_SLOTS` lights holding the nearest occluder
@@ -90,11 +94,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
    resource or device makes a pass warn and skip, never panic.
 6. Descriptor keys stay in the `acacia.render2d.*` namespace, since
    authored node files carry them.
-7. A field's rule has one copy, its `check_set_*` in `engine`, whose value
-   `apply_set_*` writes. The `set_*` and `with_*` of the light run the
-   pair and return `Light2DError`; the C ABI and Rust scripts write
-   through them. A refused write changes nothing. A light read from a
-   file meets no rule. Nothing in `engine` adds a component.
+7. Each checked field's rule has one copy, its `check_set_*` in `engine`,
+   whose value `apply_set_*` writes. Its `set_*` and `with_*` on the
+   light run the pair and return `Light2DError`; the C ABI and Rust
+   scripts write through them. A refused write changes nothing. A light
+   read from a file meets no rule. Nothing in `engine` adds a component.
 8. Light colors are encoded in sRGB: `color()` and `set_color` move the
    channels of a `Color` as they are and leave its alpha out, and
    `prepare_lights_2d` decodes them to the linear light the shaders sum.

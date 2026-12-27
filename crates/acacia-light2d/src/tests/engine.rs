@@ -66,6 +66,25 @@ fn a_point_light_needs_a_positive_radius_and_falloff() {
 }
 
 #[test]
+fn a_point_light_validates_dither_and_sets_falloff_bands() {
+    let start = PointLight2D::default();
+    assert_eq!((start.falloff_bands(), start.dither()), (0, 0.0));
+    for bad in [-0.1, 1.1, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        refuses(&start, Light2DError::DitherOutOfRange, |light| light.set_dither(bad));
+    }
+    let mut light = start.clone();
+    light.set_falloff_bands(4);
+    light.set_dither(0.75).unwrap();
+    assert_eq!((light.falloff_bands(), light.dither()), (4, 0.75));
+    light.set_dither(0.0).unwrap();
+    assert_eq!(light.dither(), 0.0);
+    light.set_dither(1.0).unwrap();
+    assert_eq!(light.dither(), 1.0);
+    let built = start.with_falloff_bands(4).with_dither(1.0).unwrap();
+    assert_eq!(built, light);
+}
+
+#[test]
 fn a_directional_light_needs_a_direction_it_can_normalize() {
     let start = DirectionalLight2D::default();
     for bad in [

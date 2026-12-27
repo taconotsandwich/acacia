@@ -17,7 +17,8 @@ const HEADER_SIZE: usize = 16;
 /// - `position_range`: xy = world position (point), z = 0, w = radius (0 for ambient/directional)
 /// - `direction_type`: xyz = normalized direction (directional), w = type (0 = ambient, 1 = directional, 2 = point)
 /// - `color_intensity`: xyz = color (linear RGB), w = intensity
-/// - `spot_angles`: `[falloff, shadow_slot_index, 0, 0]` for point lights, zero for ambient/directional
+/// - `spot_angles`: `[falloff, shadow_slot_index, falloff_bands, dither]` for point lights,
+///   zero for ambient/directional
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight2D {
