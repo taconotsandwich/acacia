@@ -149,10 +149,25 @@ fn screen_ray_project_onto_plane_and_handles_work_across_rotations_and_2d_radius
         0.1,
         200.0,
     );
-    let (_, center_dir) = cam.screen_ray(Vec2::new(400.0, 300.0));
+    let (center_origin, center_dir) = cam.screen_ray(Vec2::new(400.0, 300.0));
+    assert!(
+        center_origin.abs_diff_eq(Vec3::new(0.0, 0.0, 9.9), 1e-4),
+        "perspective ray starts on near plane 0.1 ahead of eye, got {center_origin:?}"
+    );
     assert!(center_dir.abs_diff_eq(-Vec3::Z, 1e-4));
     let (_, top_dir) = cam.screen_ray(Vec2::new(400.0, 0.0));
     assert!(top_dir.y > 0.1);
+    let ortho = GizmoCameraView::orthographic_2d(Vec2::ZERO, 10.0, Vec2::new(800.0, 600.0));
+    let (left_o, left_d) = ortho.screen_ray(Vec2::new(200.0, 300.0));
+    let (right_o, right_d) = ortho.screen_ray(Vec2::new(600.0, 300.0));
+    assert!(
+        left_d.abs_diff_eq(right_d, 1e-4) && left_d.abs_diff_eq(-Vec3::Z, 1e-4),
+        "2D rays share their direction: {left_d:?} vs {right_d:?}"
+    );
+    assert!(
+        right_o.x > left_o.x && left_o.y.abs() < 1e-4 && right_o.y.abs() < 1e-4,
+        "2D rays differ in origin: {left_o:?} vs {right_o:?}"
+    );
     assert!(
         cam.project_onto_plane(Vec2::new(400.0, 300.0), Vec3::ZERO, Vec3::Z)
             .unwrap()

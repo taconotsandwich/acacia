@@ -12,13 +12,11 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use super::ViewportRenderer;
-use acacia_editor_host::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
-};
+use acacia_editor_host::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
 use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewError};
-use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
 
 macro_rules! drive_world_view {
@@ -279,8 +277,8 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::extension_pointer(self, pointer) })
     }
 
-    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
-        drive_world_view!(self, { ViewportRenderer::set_extension_gizmos(self, lines, points) })
+    fn set_extension_gizmos(&mut self, shapes: Vec<GizmoShape>) {
+        drive_world_view!(self, { ViewportRenderer::set_extension_gizmos(self, shapes) })
     }
 
     fn set_follow_game_camera_effects(&mut self, enabled: bool) {
@@ -421,7 +419,7 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::zoom_view(self, delta) })
     }
 
-    fn extension_gizmos(&self) -> &[GizmoLine] {
+    fn extension_gizmos(&self) -> &[GizmoShape] {
         &self.extension_gizmos
     }
 

@@ -11,7 +11,7 @@ use acacia_node::NodeComponentRegistry;
 use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
-use super::drawing::{OverlayMarks, project_world_point_exact, world_point_to_screen_2d};
+use super::drawing::OverlayMarks;
 
 /// The side of the square a node's icon fills on screen, in logical pixels.
 pub(super) const ICON_PX: f32 = 24.0;
@@ -93,20 +93,9 @@ impl ViewportRenderer {
             .collect()
     }
 
-    /// Where the world point `position` lands in the view, in buffer pixels:
-    /// through the 2D view's rect, else the 3D view's projection.
+    /// Where the world point `position` lands in the view, in buffer pixels.
     pub(super) fn screen_position(&self, position: Vec3) -> Option<Vec2> {
-        if let Some(rect) = self.editor_2d_view_rect() {
-            let (x, y) = world_point_to_screen_2d(rect, position.truncate(), self.width, self.height)?;
-            return Some(Vec2::new(x as f32, y as f32));
-        }
-        project_world_point_exact(
-            position,
-            self.editor_view_projection_3d(),
-            self.width.max(1) as f32,
-            self.height.max(1) as f32,
-        )
-        .map(Vec2::from_array)
+        self.gizmo_camera_view().world_to_screen(position)
     }
 
     /// The icon under buffer pixel `(x, y)`: of those whose square holds the

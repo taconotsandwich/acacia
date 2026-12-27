@@ -6,7 +6,6 @@ use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
 use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_tween::{TweenClip, TweenTarget};
-use glam::Mat4;
 
 #[path = "editing.rs"]
 mod editing;
@@ -24,9 +23,6 @@ struct Flat;
 impl WorldViewProjection for Flat {
     fn rect_2d(&self) -> Option<[f32; 4]> {
         None
-    }
-    fn view_projection_3d(&self) -> Mat4 {
-        Mat4::IDENTITY
     }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         None
@@ -78,8 +74,8 @@ impl WorldViewGuidePainter for Recording {
         true
     }
     fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::WorldTransform2D, _: Vec2, _: [u8; 4]) {}
-    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: glam::Mat4, _: [u8; 4]) {}
-    fn segment_3d(&mut self, _: Vec3, _: Vec3, _: glam::Mat4, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: [u8; 4]) {}
+    fn segment_3d(&mut self, _: Vec3, _: Vec3, _: [u8; 4]) {}
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
         self.0.push(Paint::Line { from, to, width, color });

@@ -14,11 +14,10 @@ use super::GuideView;
 
 pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = guide.world;
-    let view = guide.view_proj;
     world.query_each::<(&ReflectionProbe, &WorldTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
         let color = guide.color(entity);
         let center = transform.position() + transform.rotation() * probe.center();
-        let mut segment = |from, to| painter.segment_3d(from, to, view, color);
+        let mut segment = |from, to| painter.segment_3d(from, to, color);
         match probe.influence() {
             ReflectionProbeInfluence::Box => {
                 geometry::wire_box(center, transform.rotation(), probe.size(), &mut segment)
@@ -47,7 +46,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         let color = guide.color(entity);
         let size = volume.size();
         geometry::wire_box(transform.position(), transform.rotation(), size, &mut |from, to| {
-            painter.segment_3d(from, to, view, color)
+            painter.segment_3d(from, to, color)
         });
         if !guide.selected(entity) {
             return;
@@ -67,7 +66,6 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                     painter.segment_3d(
                         transform.position() + transform.rotation() * from,
                         transform.position() + transform.rotation() * to,
-                        view,
                         color,
                     );
                 }
@@ -100,7 +98,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                 };
                 let radius = (volume.spacing() * 0.08).min(0.12);
                 for axis in Vec3::AXES {
-                    painter.segment_3d(center - axis * radius, center + axis * radius, view, color);
+                    painter.segment_3d(center - axis * radius, center + axis * radius, color);
                 }
             }
         }
@@ -110,7 +108,6 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
 
 fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = guide.world;
-    let view = guide.view_proj;
     let Some(settings) = world
         .get_resource::<crate::lighting::LightingGuideView>()
         .filter(|settings| settings.density)
@@ -161,7 +158,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     for triangle in triangles.iter().step_by(stride) {
         let points = triangle.map(|index| matrix.transform_point3(Vec3::from_array(positions[index as usize])));
         for (a, b) in [(0, 1), (1, 2), (2, 0)] {
-            painter.segment_3d(points[a], points[b], view, color);
+            painter.segment_3d(points[a], points[b], color);
         }
     }
 }

@@ -13,7 +13,7 @@ use acacia_gizmos::GizmoSnapSpec;
 use glam::Vec2;
 
 use super::*;
-use crate::viewport::drawing::{OverlayMarks, world_point_to_screen_2d};
+use crate::viewport::drawing::OverlayMarks;
 use crate::viewport::gizmo2d::{EDITOR_GIZMO_2D_LENGTH_PX, EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X};
 use crate::viewport::test_support::gizmo::node_at;
 use crate::viewport::test_support::install_test_view_3d;
@@ -238,13 +238,19 @@ fn a_locked_axis_of_the_anchored_gizmo_takes_no_press_and_no_drag_moves_along_it
 fn the_2d_view_draws_the_anchored_gizmo_at_the_anchor_in_move_mode() {
     let mut scene = scene(None);
     scene.renderer.set_gizmo_tool(GizmoTool::Rotate);
-    let rect = Rect::from_min_max(Vec2::splat(-8.0), Vec2::splat(8.0));
+    let rect = Rect::from_min_max(Vec2::new(-8.0, -6.0), Vec2::new(8.0, 6.0));
+    let camera = acacia_gizmos::GizmoCameraView::orthographic_2d(
+        rect.center(),
+        rect.height,
+        Vec2::new(WIDTH as f32, HEIGHT as f32),
+    );
     let pixel_at = |scene: &Scene, position: Vec3, offset: i32| {
         let mut marks = OverlayMarks::new(WIDTH, HEIGHT);
         scene.renderer.draw_2d_gizmo(&mut marks, rect);
         let mut frame = vec![0; (WIDTH * HEIGHT * 4) as usize];
         marks.paint(&mut frame, None);
-        let (x, y) = world_point_to_screen_2d(rect, position.truncate(), WIDTH, HEIGHT).unwrap();
+        let point = camera.world_to_screen(position).unwrap();
+        let (x, y) = (point.x.round() as i32, point.y.round() as i32);
         let at = ((y as u32 * WIDTH + (x + offset) as u32) * 4) as usize;
         [frame[at], frame[at + 1], frame[at + 2], frame[at + 3]]
     };

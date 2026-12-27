@@ -1,7 +1,6 @@
 //! The scene view picks, outlines and frames 2D and 3D nodes in either
 //! mode, through the camera it draws from.
 
-use super::super::drawing::project_world_point;
 #[cfg(feature = "rendering2d-test-support")]
 use super::canvas_picking::world_to_pixel;
 use super::*;
@@ -38,18 +37,15 @@ pub fn pick_at_world(r: &ViewportRenderer, world: Vec2) -> Option<String> {
 /// outline rings, through the camera the scene view draws its 3D world
 /// from.
 pub fn selection_outline(r: &ViewportRenderer) -> Option<(i32, i32, i32, i32)> {
-    let view_proj = r.editor_view_projection_3d();
+    let camera = r.gizmo_camera_view();
     r.selection_outline()
         .shapes
         .iter()
         .flat_map(|shape| shape.triangles.iter().flatten())
         .filter_map(|&corner| {
-            project_world_point(
-                Vec3::from_array(corner),
-                view_proj,
-                r.width.max(1) as f32,
-                r.height.max(1) as f32,
-            )
+            camera
+                .world_to_screen(Vec3::from_array(corner))
+                .map(|point| (point.x.round() as i32, point.y.round() as i32))
         })
         .fold(None, |bounds, (x, y)| {
             let (x0, y0, x1, y1) = bounds.unwrap_or((x, y, x, y));

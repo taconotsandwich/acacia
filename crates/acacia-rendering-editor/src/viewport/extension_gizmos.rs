@@ -1,43 +1,266 @@
-use acacia_editor_theme::viewport::SCRIPT_GIZMO_POINT_SIZE_PX;
-use glam::Vec3;
+use acacia_core::{Color, NodePose3D};
+use acacia_editor_protocol::viewport::GizmoShape;
+use acacia_editor_theme::viewport::{SCRIPT_GIZMO_POINT_SIZE_PX, rgba_f32};
+use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos3D};
+use glam::{Quat, Vec2, Vec3};
 
 use super::ViewportRenderer;
-use super::drawing::OverlayMarks;
-use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint};
+
+/// Default logical pixel size for deferred gizmo text labels.
+const GIZMO_LABEL_FONT_PX: f32 = 12.0;
 
 impl ViewportRenderer {
-    /// Replace the segments and points edit-mode gizmo drawers drew. They
-    /// show from the next frame this renderer presents.
-    pub fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
-        self.extension_gizmos = lines;
-        self.extension_gizmo_points = points;
+    /// Replace the shapes edit-mode gizmo drawers drew. They queue into
+    /// `Gizmos3D` on the next editor frame this renderer draws.
+    pub fn set_extension_gizmos(&mut self, shapes: Vec<GizmoShape>) {
+        self.extension_gizmos = shapes;
     }
 
-    /// Draw the gizmo drawers' segments and points through the camera the
-    /// scene view draws its 3D world from, under the selection outline.
-    pub(super) fn draw_extension_gizmos(&self, marks: &mut OverlayMarks) {
-        if self.extension_gizmos.is_empty() && self.extension_gizmo_points.is_empty() {
+    /// Queue the gizmo drawers' shapes into [`Gizmos3D`]: depth-tested
+    /// against the 3D world in the 3D view, or drawn on top in the 2D view.
+    /// Skipped during a frame override. Immediate draws clear after each frame.
+    pub(super) fn queue_extension_gizmos(&mut self) {
+        if self.extension_gizmos.is_empty() || self.frame_override.is_some() {
             return;
         }
-        let view_proj = self.editor_view_projection_3d();
-        for line in &self.extension_gizmos {
-            let from = self.project_to_screen(Vec3::from_array(line.from), view_proj);
-            let to = self.project_to_screen(Vec3::from_array(line.to), view_proj);
-            if let (Some(from), Some(to)) = (from, to) {
-                marks.line(from, to, line.rgba);
+        let depth_mode = if self.editor_2d_view_rect().is_some() {
+            GizmoDepthMode::Overlay
+        } else {
+            GizmoDepthMode::DepthTested
+        };
+        let scale = self.scale_factor as f32;
+        let axes_colors = self.palette().axes().map(|token| {
+            let [r, g, b, a] = rgba_f32(token);
+            Color::new(r, g, b, a)
+        });
+        let Self {
+            app, extension_gizmos, ..
+        } = self;
+        let Some(mut gizmos) = app.world.get_resource_mut::<Gizmos3D>() else {
+            return;
+        };
+        let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+        let mut scoped = scoped.with_depth_mode(depth_mode);
+        for shape in extension_gizmos.iter() {
+            match shape {
+                &GizmoShape::Line { from, to, color } => {
+                    scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color));
+                }
+                &GizmoShape::WireCube { center, size, color } => {
+                    scoped.wire_box(
+                        NodePose3D::new(Vec3::from_array(center), Quat::IDENTITY, Vec3::ONE),
+                        Vec3::from_array(size),
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::WireBox {
+                    center,
+                    rotation,
+                    size,
+                    color,
+                } => {
+                    scoped.wire_box(
+                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        Vec3::from_array(size),
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::Box {
+                    center,
+                    rotation,
+                    size,
+                    color,
+                } => {
+                    scoped.box_filled(
+                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        Vec3::from_array(size),
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::WireSphere { center, radius, color } => {
+                    scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color));
+                }
+                &GizmoShape::Sphere { center, radius, color } => {
+                    scoped.sphere_filled(Vec3::from_array(center), radius, color_of(color));
+                }
+                &GizmoShape::WireDisc {
+                    center,
+                    normal,
+                    radius,
+                    color,
+                } => {
+                    scoped.circle(
+                        Vec3::from_array(center),
+                        Vec3::from_array(normal),
+                        radius,
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::WireRect {
+                    center,
+                    rotation,
+                    size,
+                    color,
+                } => {
+                    let center = Vec3::from_array(center);
+                    let rotation = normalize_quat(rotation);
+                    let half = Vec2::from_array(size) * 0.5;
+                    let corners = [
+                        Vec3::new(-half.x, -half.y, 0.0),
+                        Vec3::new(half.x, -half.y, 0.0),
+                        Vec3::new(half.x, half.y, 0.0),
+                        Vec3::new(-half.x, half.y, 0.0),
+                    ]
+                    .map(|corner| center + rotation * corner);
+                    scoped.polyline(&corners, true, color_of(color));
+                }
+                &GizmoShape::Point { position, color } => {
+                    scoped.marker(
+                        Vec3::from_array(position),
+                        SCRIPT_GIZMO_POINT_SIZE_PX * scale,
+                        GizmoMarkerShape::Square,
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::Arrow {
+                    from,
+                    to,
+                    head_size,
+                    color,
+                } => {
+                    scoped.arrow(Vec3::from_array(from), Vec3::from_array(to), head_size, color_of(color));
+                }
+                &GizmoShape::Arc {
+                    center,
+                    normal,
+                    from_dir,
+                    radius,
+                    angle,
+                    color,
+                } => {
+                    scoped.arc(
+                        Vec3::from_array(center),
+                        Vec3::from_array(normal),
+                        Vec3::from_array(from_dir),
+                        radius,
+                        angle,
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::Capsule {
+                    center,
+                    rotation,
+                    radius,
+                    height,
+                    color,
+                } => {
+                    let half_cyl = (height * 0.5 - radius).max(0.0);
+                    scoped.capsule(
+                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        radius,
+                        half_cyl,
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::Cylinder {
+                    center,
+                    rotation,
+                    radius,
+                    height,
+                    color,
+                } => {
+                    scoped.cylinder(
+                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        radius,
+                        height * 0.5,
+                        color_of(color),
+                    );
+                }
+                &GizmoShape::Cone {
+                    tip,
+                    direction,
+                    radius,
+                    height,
+                    color,
+                } => {
+                    let angle_rad = 2.0 * (radius / height.max(1e-6)).atan();
+                    scoped.cone(
+                        Vec3::from_array(tip),
+                        Vec3::from_array(direction),
+                        height,
+                        angle_rad,
+                        color_of(color),
+                    );
+                }
+                GizmoShape::Polyline { points, closed, color } => {
+                    let world_points: Vec<Vec3> = points.iter().copied().map(Vec3::from_array).collect();
+                    scoped.polyline(&world_points, *closed, color_of(*color));
+                }
+                &GizmoShape::Cross { center, length, color } => {
+                    scoped.cross(Vec3::from_array(center), length, color_of(color));
+                }
+                &GizmoShape::Axes {
+                    origin,
+                    rotation,
+                    length,
+                } => {
+                    let origin = Vec3::from_array(origin);
+                    let rotation = normalize_quat(rotation);
+                    let head = (length * 0.18).max(0.05);
+                    for (axis, color) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().zip(axes_colors) {
+                        scoped.arrow(origin, origin + rotation * (axis * length), head, color);
+                    }
+                }
+                GizmoShape::Marker {
+                    position,
+                    size_px,
+                    shape,
+                    color,
+                } => {
+                    let Some(marker_shape) = marker_shape(shape) else {
+                        continue;
+                    };
+                    scoped.marker(
+                        Vec3::from_array(*position),
+                        *size_px * scale,
+                        marker_shape,
+                        color_of(*color),
+                    );
+                }
+                GizmoShape::Label { position, text, color } => {
+                    scoped.label(
+                        Vec3::from_array(*position),
+                        text.clone(),
+                        color_of(*color),
+                        GIZMO_LABEL_FONT_PX * scale,
+                    );
+                }
             }
         }
-        for point in &self.extension_gizmo_points {
-            let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj) else {
-                continue;
-            };
-            // A square `SCRIPT_GIZMO_POINT_SIZE_PX` logical pixels wide,
-            // centred on the point's pixel.
-            let half = SCRIPT_GIZMO_POINT_SIZE_PX * self.scale_factor as f32 * 0.5;
-            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
-            let [left, top, right, bottom] = [cx - half, cy - half, cx + half, cy + half];
-            marks.triangle([[left, top], [right, top], [right, bottom]], point.rgba);
-            marks.triangle([[left, top], [right, bottom], [left, bottom]], point.rgba);
-        }
+    }
+}
+
+fn color_of(rgba: [f32; 4]) -> Color {
+    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+}
+
+fn normalize_quat(rotation: [f32; 4]) -> Quat {
+    let q = Quat::from_array(rotation);
+    if q.length_squared() > 0.0 {
+        q.normalize()
+    } else {
+        Quat::IDENTITY
+    }
+}
+
+fn marker_shape(name: &str) -> Option<GizmoMarkerShape> {
+    match name {
+        "dot" | "circle" => Some(GizmoMarkerShape::Dot),
+        "ring" => Some(GizmoMarkerShape::Ring),
+        "diamond" => Some(GizmoMarkerShape::Diamond),
+        "cross" => Some(GizmoMarkerShape::Cross),
+        "square" => Some(GizmoMarkerShape::Square),
+        "squareOutline" => Some(GizmoMarkerShape::SquareOutline),
+        _ => None,
     }
 }

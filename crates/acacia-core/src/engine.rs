@@ -10,6 +10,10 @@ use crate::{
     TextureRef, TextureWrapMode,
 };
 
+/// Half-depth around the z = 0 plane covered by 2D orthographic views, so
+/// world z spans `[-VIEW_2D_DEPTH, VIEW_2D_DEPTH]`.
+pub const VIEW_2D_DEPTH: f32 = 1000.0;
+
 /// The asset types a typed asset reference may turn into a [`TextureRef`],
 /// and the kind each names. Only `acacia_image::Texture` (`Asset`) and
 /// acacia-render's `RenderTextureAsset` (`RenderAsset`) implement it; games

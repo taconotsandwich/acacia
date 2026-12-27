@@ -19,9 +19,9 @@ impl WorldViewGuidePainter for ScreenGuideRectangles {
 
     fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::WorldTransform2D, _: glam::Vec2, _: [u8; 4]) {}
 
-    fn rectangle_3d(&mut self, _: &acacia_ecs::WorldTransform3D, _: glam::Vec2, _: glam::Mat4, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &acacia_ecs::WorldTransform3D, _: glam::Vec2, _: [u8; 4]) {}
 
-    fn segment_3d(&mut self, _: glam::Vec3, _: glam::Vec3, _: glam::Mat4, _: [u8; 4]) {}
+    fn segment_3d(&mut self, _: glam::Vec3, _: glam::Vec3, _: [u8; 4]) {}
 
     fn screen_rectangle(&mut self, rect: [u32; 4], _: [u8; 4]) {
         self.0.push(rect);

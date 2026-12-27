@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint};
@@ -22,6 +23,27 @@ pub(super) struct ExtensionTool {
     operation_scope_depth: Option<usize>,
     /// What the active tool last drew.
     shapes: Vec<ToolShape>,
+    /// Validation errors already reported for this extension load.
+    reported: HashSet<String>,
+}
+
+impl ExtensionTool {
+    fn accept_shapes(&mut self, id: &str, shapes: Vec<ToolShape>) -> (Vec<ToolShape>, Vec<String>) {
+        let mut valid = Vec::with_capacity(shapes.len());
+        let mut errors = Vec::new();
+        for shape in shapes {
+            match shape.validate() {
+                Ok(()) => valid.push(shape),
+                Err(error) => {
+                    let message = format!("Editor tool '{id}' drew an invalid shape: {error}");
+                    if self.reported.insert(message.clone()) {
+                        errors.push(message);
+                    }
+                }
+            }
+        }
+        (valid, errors)
+    }
 }
 
 impl EditorServices {
@@ -170,8 +192,13 @@ impl EditorServices {
         };
         match drawn {
             Ok(shapes) => {
-                self.set_tool_shapes(shapes);
-                self.route_dispatches.get() != dispatches
+                let (valid, errors) = self.extension_tool.borrow_mut().accept_shapes(&id, shapes);
+                let reported_any = !errors.is_empty();
+                for error in errors {
+                    self.report_tool_error(error);
+                }
+                self.set_tool_shapes(valid);
+                reported_any || self.route_dispatches.get() != dispatches
             }
             Err(error) => {
                 self.tool_failed(&id, "OnDraw", &error);
@@ -236,3 +263,7 @@ impl EditorServices {
             .push_console_entry(ConsoleEntry::error(error, "toolbar"));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/editor_services/tools.rs"]
+mod tests;

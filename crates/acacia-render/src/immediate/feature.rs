@@ -76,28 +76,31 @@ pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) ->
 
     let mut out = GizmoPrimitiveBatch::default();
     if let Some(frame) = world.get_resource::<GizmoRenderFrame>() {
-        let src = match space {
-            RenderViewSpace::World2D => &frame.batch_2d,
-            RenderViewSpace::World3D => &frame.batch_3d,
+        let mut push_batch = |src: &GizmoPrimitiveBatch, include_all: bool| {
+            for seg in &src.segments {
+                if (seg.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(seg.style_flags) == 2)
+                {
+                    out.segments.push(*seg);
+                }
+            }
+            for marker in &src.markers {
+                if (marker.layer_mask & culling_mask) != 0
+                    && (include_all || unpack_depth_mode_tag(marker.style_flags) == 2)
+                {
+                    out.markers.push(*marker);
+                }
+            }
+            for tri in &src.triangles {
+                if (tri.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(tri.style_flags) == 2)
+                {
+                    out.triangles.push(*tri);
+                }
+            }
         };
-        let include_all = space == RenderViewSpace::World2D;
-        for seg in &src.segments {
-            if (seg.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(seg.style_flags) == 2) {
-                out.segments.push(*seg);
-            }
+        if space == RenderViewSpace::World2D {
+            push_batch(&frame.batch_2d, true);
         }
-        for marker in &src.markers {
-            if (marker.layer_mask & culling_mask) != 0
-                && (include_all || unpack_depth_mode_tag(marker.style_flags) == 2)
-            {
-                out.markers.push(*marker);
-            }
-        }
-        for tri in &src.triangles {
-            if (tri.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(tri.style_flags) == 2) {
-                out.triangles.push(*tri);
-            }
-        }
+        push_batch(&frame.batch_3d, false);
     }
 
     batch_has_primitives(&out).then_some(out)

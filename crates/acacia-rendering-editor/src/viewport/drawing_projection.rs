@@ -1,22 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::Rect;
-use glam::{Mat4, Vec2, Vec3};
-
-#[doc(hidden)]
-$test_visibility fn world_point_to_screen_2d(
-    rect: Rect,
-    point: Vec2,
-    width: u32,
-    height: u32,
-) -> Option<(i32, i32)> {
-    if width == 0 || height == 0 || rect.width <= f32::EPSILON || rect.height <= f32::EPSILON {
-        return None;
-    }
-    let x = ((point.x - rect.min().x) / rect.width * width as f32).round() as i32;
-    let y = ((rect.max().y - point.y) / rect.height * height as f32).round() as i32;
-    Some((x, y))
-}
 
 #[doc(hidden)]
 $test_visibility fn screen_rect_from_world_rect(
@@ -87,36 +71,6 @@ $test_visibility fn scale_screen_rect(
         (right - left) as u32,
         (bottom - top) as u32,
     ]
-}
-
-#[doc(hidden)]
-$test_visibility fn project_world_point(
-    world: Vec3,
-    view_proj: Mat4,
-    width: f32,
-    height: f32,
-) -> Option<(i32, i32)> {
-    let point = project_world_point_exact(world, view_proj, width, height)?;
-    Some((point[0].round() as i32, point[1].round() as i32))
-}
-
-/// Where `world` lands on a `width` by `height` screen, unrounded.
-#[doc(hidden)]
-$test_visibility fn project_world_point_exact(
-    world: Vec3,
-    view_proj: Mat4,
-    width: f32,
-    height: f32,
-) -> Option<[f32; 2]> {
-    let clip = view_proj * world.extend(1.0);
-    if clip.w <= 0.0 {
-        return None;
-    }
-    let ndc = clip.truncate() / clip.w;
-    if !ndc.x.is_finite() || !ndc.y.is_finite() || ndc.z < -1.0 || ndc.z > 1.0 {
-        return None;
-    }
-    Some([(ndc.x + 1.0) * 0.5 * width, (1.0 - ndc.y) * 0.5 * height])
 }
     };
 }

@@ -50,7 +50,7 @@ impl ViewportRenderer {
         let (right, up) = if self.editor_2d_view_rect().is_some() {
             (Vec3::X, Vec3::Y)
         } else {
-            geometry::screen_axes(self.editor_view_projection_3d(), center)?
+            geometry::screen_axes(self.gizmo_camera_view().view_proj, center)?
         };
         let [a, b, c, d] = [right, -right, up, -up].map(|side| self.screen_position(center + side * radius));
         let (a, b, c, d) = (a?, b?, c?, d?);

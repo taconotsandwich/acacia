@@ -9,7 +9,6 @@ use super::*;
 use crate::managed_editor::ExtensionProvider;
 use crate::render_coordinator::VisibleRenderers;
 use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoDrawing};
-use crate::viewport_contract::GizmoLine;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor::test_play_backend::Backend;
@@ -187,10 +186,10 @@ fn draw_gizmo_runs_once_per_rendered_frame_for_a_selected_target() {
     }
     assert_eq!(
         render.test_views().viewport.extension_gizmos(),
-        [GizmoLine {
+        [GizmoShape::Line {
             from: [0.0; 3],
             to: [1.0, 0.0, 0.0],
-            rgba: [255, 0, 0, 255],
+            color: [1.0, 0.0, 0.0, 1.0],
         }]
     );
     render.shutdown();
@@ -337,4 +336,82 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     let cyclic = batches.borrow()[0].targets[0].clone();
     assert_eq!(cyclic.position, [1.0, 2.0, 0.0]);
     assert_eq!(cyclic.scale, [1.0, 1.0, 1.0]);
+}
+
+#[test]
+fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() {
+    struct Mixed {
+        shapes: Vec<GizmoShape>,
+    }
+
+    impl GizmoDrawing for Mixed {
+        fn draw(
+            &mut self,
+            _provider: ExtensionProvider,
+            _batch: &GizmoBatch,
+        ) -> Result<GizmoBatchResult, crate::render_coordinator::gizmos::GizmoDrawError> {
+            Ok(GizmoBatchResult {
+                shapes: self.shapes.clone(),
+                errors: Vec::new(),
+            })
+        }
+    }
+
+    let mut gizmos = ExtensionGizmos::new(
+        &[drawer(TURRET, "Game.Tools", "DrawMixed", true, true)],
+        &[ExtensionProvider::CoreClr],
+        Box::new(Mixed {
+            shapes: vec![
+                GizmoShape::WireDisc {
+                    center: [0.0; 3],
+                    normal: [0.0; 3],
+                    radius: 1.0,
+                    color: [1.0, 0.0, 0.0, 1.0],
+                },
+                GizmoShape::Marker {
+                    position: [0.0; 3],
+                    size_px: -4.0,
+                    shape: "diamond".into(),
+                    color: [1.0, 0.0, 0.0, 1.0],
+                },
+                GizmoShape::Marker {
+                    position: [0.0; 3],
+                    size_px: 8.0,
+                    shape: "pentagon".into(),
+                    color: [1.0, 0.0, 0.0, 1.0],
+                },
+                GizmoShape::Line {
+                    from: [0.0; 3],
+                    to: [1.0, 0.0, 0.0],
+                    color: [0.0, 1.0, 0.0, 1.0],
+                },
+            ],
+        }),
+    )
+    .expect("extension gizmos");
+
+    let mut node = Node::new(SELECTED, "Turret");
+    node.scripts.insert(TURRET.to_owned(), turret(1.0));
+    let mut snapshot = EditorState::default().snapshot();
+    snapshot.nodes = vec![node].into();
+
+    let first = gizmos.draw(&snapshot);
+    assert_eq!(first.errors.len(), 3, "{:?}", first.errors);
+    assert_eq!(
+        first.shapes,
+        [GizmoShape::Line {
+            from: [0.0; 3],
+            to: [1.0, 0.0, 0.0],
+            color: [0.0, 1.0, 0.0, 1.0],
+        }],
+        "only the valid line should pass"
+    );
+
+    let second = gizmos.draw(&snapshot);
+    assert!(
+        second.errors.is_empty(),
+        "errors must be reported once: {:?}",
+        second.errors
+    );
+    assert_eq!(second.shapes.len(), 1, "valid line should keep passing");
 }

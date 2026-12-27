@@ -672,6 +672,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.rendering3d-viewport"],
     ),
     (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/authoring_overlay.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
         "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/capture.rs",
         &["gpu.rendering3d-viewport"],
     ),

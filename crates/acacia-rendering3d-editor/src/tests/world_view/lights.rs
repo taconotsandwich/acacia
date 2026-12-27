@@ -27,9 +27,9 @@ impl WorldViewGuidePainter for Recorder {
 
     fn rectangle_2d(&mut self, _: [f32; 4], _: &WorldTransform2D, _: Vec2, _: [u8; 4]) {}
 
-    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: [u8; 4]) {}
 
-    fn segment_3d(&mut self, from: Vec3, to: Vec3, _: Mat4, color: [u8; 4]) {
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, color: [u8; 4]) {
         self.segments.push((from, to, color));
     }
 

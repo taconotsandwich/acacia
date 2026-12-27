@@ -312,10 +312,8 @@ pub struct ViewportRenderer {
     $test_visibility completed_readbacks: u64,
     pipeline_frame_pending: bool,
     painted_overlay: presentation::PaintedOverlay,
-    /// The segments and points edit-mode gizmo drawers drew for the current
-    /// world.
-    extension_gizmos: Vec<acacia_editor_host::viewport_contract::GizmoLine>,
-    extension_gizmo_points: Vec<acacia_editor_host::viewport_contract::GizmoPoint>,
+    /// The shapes edit-mode gizmo drawers drew for the current world.
+    extension_gizmos: Vec<acacia_editor_protocol::viewport::GizmoShape>,
     /// The shapes the active editor tool drew for the next frames.
     tool_shapes: Vec<acacia_editor_protocol::viewport::ToolShape>,
     /// The imported meshes tools drew, read on first use; `None` when the

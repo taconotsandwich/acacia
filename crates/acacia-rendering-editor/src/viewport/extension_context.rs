@@ -7,11 +7,11 @@ use acacia_editor_host::world_view::extensions::{
 };
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::RenderSurface;
-use super::drawing::{OverlayMarks, project_world_point_exact, world_point_to_screen_2d};
+use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
     /// The colors the viewport's gizmos, outlines, guides and extensions
@@ -117,9 +117,6 @@ impl WorldViewProjection for ViewportRenderer {
             .map(|rect| [rect.min().x, rect.min().y, rect.max().x, rect.max().y])
     }
 
-    fn view_projection_3d(&self) -> Mat4 {
-        self.editor_view_projection_3d()
-    }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         self.screen_camera_authoring_preview_rect()
     }
@@ -130,27 +127,29 @@ impl WorldViewProjection for ViewportRenderer {
         self.viewport_authoring_frame_rect()
     }
     fn screen_point(&self, world: Vec3) -> Option<[f32; 2]> {
-        match self.editor_2d_view_rect() {
-            Some(rect) => world_point_to_screen_2d(rect, Vec2::new(world.x, world.y), self.width, self.height)
-                .map(|(x, y)| [x as f32, y as f32]),
-            None => project_world_point_exact(
-                world,
-                self.editor_view_projection_3d(),
-                self.width.max(1) as f32,
-                self.height.max(1) as f32,
-            ),
-        }
+        self.gizmo_camera_view()
+            .world_to_screen(world)
+            .map(|point| point.to_array())
     }
 }
 
 pub(super) struct GuidePainter<'a> {
     renderer: &'a ViewportRenderer,
     marks: &'a mut OverlayMarks,
+    camera: &'a acacia_gizmos::GizmoCameraView,
 }
 
 impl<'a> GuidePainter<'a> {
-    pub(super) fn new(renderer: &'a ViewportRenderer, marks: &'a mut OverlayMarks) -> Self {
-        Self { renderer, marks }
+    pub(super) fn new(
+        renderer: &'a ViewportRenderer,
+        marks: &'a mut OverlayMarks,
+        camera: &'a acacia_gizmos::GizmoCameraView,
+    ) -> Self {
+        Self {
+            renderer,
+            marks,
+            camera,
+        }
     }
 }
 
@@ -169,16 +168,18 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
         );
     }
 
-    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
+    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, color: [u8; 4]) {
         self.renderer
-            .draw_canvas3d_rect(self.marks, transform, size.to_array(), projection, color);
+            .draw_canvas3d_rect(self.marks, transform, size.to_array(), self.camera, color);
     }
 
-    fn segment_3d(&mut self, from: Vec3, to: Vec3, projection: Mat4, color: [u8; 4]) {
-        if let (Some(from), Some(to)) = (
-            self.renderer.project_to_screen(from, projection),
-            self.renderer.project_to_screen(to, projection),
-        ) {
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, color: [u8; 4]) {
+        let project = |world: Vec3| {
+            self.camera
+                .world_to_screen(world)
+                .map(|point| (point.x.round() as i32, point.y.round() as i32))
+        };
+        if let (Some(from), Some(to)) = (project(from), project(to)) {
             self.marks.line(from, to, color);
         }
     }

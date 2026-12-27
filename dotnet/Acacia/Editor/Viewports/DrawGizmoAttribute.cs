@@ -6,7 +6,8 @@ namespace Acacia.Editor.Viewports;
 /// states <see cref="Type"/> names. The method is static and takes
 /// <c>(GizmoTarget&lt;T&gt; target, GizmoType type)</c>; several drawers may
 /// draw for one script type. Drawers run in edit mode, once per rendered
-/// frame.
+/// frame. Shapes are depth-tested (hidden behind 3D geometry) in the 3D view
+/// and drawn on top in the 2D view.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class DrawGizmoAttribute : Attribute

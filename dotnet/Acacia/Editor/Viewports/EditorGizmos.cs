@@ -5,7 +5,9 @@ namespace Acacia.Editor.Viewports;
 
 /// <summary>
 /// Shapes a <see cref="DrawGizmoAttribute"/> method draws in the Viewport, in
-/// world space. The editor theme's text color unless a color is given.
+/// world space. Shapes are depth-tested (hidden behind 3D geometry) in the 3D
+/// view and drawn on top in the 2D view. The editor theme's text color is
+/// used unless a color is given.
 /// </summary>
 public static class EditorGizmos
 {
@@ -95,7 +97,7 @@ public static class EditorGizmos
             new GizmoShape("point", GizmoShape.Of(color ?? DefaultColor), Position: GizmoShape.Of(position))
         );
 
-    /// <summary>An oriented box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
+    /// <summary>A filled oriented box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
     public static void DrawBox(Vector3 center, Quaternion rotation, Vector3 size, Color? color = null) =>
         GizmoDrawers.Add(
             new GizmoShape(
@@ -107,7 +109,7 @@ public static class EditorGizmos
             )
         );
 
-    /// <summary>A sphere outline of <paramref name="radius"/> around <paramref name="center"/>.</summary>
+    /// <summary>A filled sphere of <paramref name="radius"/> around <paramref name="center"/>.</summary>
     public static void DrawSphere(Vector3 center, float radius, Color? color = null) =>
         GizmoDrawers.Add(
             new GizmoShape(
@@ -231,7 +233,11 @@ public static class EditorGizmos
             )
         );
 
-    /// <summary>A screen-sized marker at <paramref name="position"/>.</summary>
+    /// <summary>
+    /// A screen-sized marker at <paramref name="position"/>. Accepted <paramref name="shape"/> values:
+    /// <c>"dot"</c>, <c>"circle"</c>, <c>"ring"</c>, <c>"diamond"</c>, <c>"cross"</c>, <c>"square"</c>,
+    /// <c>"squareOutline"</c>.
+    /// </summary>
     public static void DrawMarker(
         Vector3 position,
         float sizePx = 8.0f,

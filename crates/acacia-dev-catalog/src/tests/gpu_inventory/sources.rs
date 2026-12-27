@@ -309,6 +309,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/capture_convergence.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/coordinator.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/agentic_offscreen.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/authoring_overlay.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/capture.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/model_thumbnails.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/preview_markers.rs",

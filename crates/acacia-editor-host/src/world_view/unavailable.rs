@@ -14,12 +14,10 @@ use acacia_node::NodeFile;
 use acacia_profiler::{ProfilerSnapshot, ProfilerTarget};
 use glam::Vec3;
 
-use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
-};
+use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
-use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
 
 pub struct UnavailableWorldView {
     width: u32,
@@ -29,7 +27,7 @@ pub struct UnavailableWorldView {
     view_mode: ViewportViewMode,
     follow_game_camera_effects: bool,
     selection: Vec<String>,
-    extension_gizmos: Vec<GizmoLine>,
+    extension_gizmos: Vec<GizmoShape>,
 }
 
 impl UnavailableWorldView {
@@ -83,8 +81,8 @@ impl WorldView for UnavailableWorldView {
 
     /// Kept for the frame a rendering build would draw them over; this build
     /// draws none.
-    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
-        self.extension_gizmos = lines;
+    fn set_extension_gizmos(&mut self, shapes: Vec<GizmoShape>) {
+        self.extension_gizmos = shapes;
     }
 
     fn execute_command(&mut self, _input: &str) -> CommandResult {
@@ -378,7 +376,7 @@ impl WorldView for UnavailableWorldView {
         self.resize_with_scale(width, height, scale_factor);
     }
 
-    fn extension_gizmos(&self) -> &[GizmoLine] {
+    fn extension_gizmos(&self) -> &[GizmoShape] {
         &self.extension_gizmos
     }
 

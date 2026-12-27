@@ -159,7 +159,11 @@ fn gizmo_render_frame_splits_occluded_and_filters_by_camera_mask() {
     let overlay3 = overlay_batch_for_camera(&world, RenderViewSpace::World3D).expect("3d overlay");
     assert_eq!(overlay3.segments.len(), 1);
     let overlay2 = overlay_batch_for_camera(&world, RenderViewSpace::World2D).expect("2d overlay");
-    assert_eq!(overlay2.segments.len(), 1);
+    assert_eq!(
+        overlay2.segments.len(),
+        2,
+        "2D overlay includes batch_2d plus overlay-tagged batch_3d, excluding depth-tested 3D"
+    );
 }
 
 #[test]
@@ -222,7 +226,18 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     let mut g2 = Gizmos2D::new();
     g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
     g2.line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
-    world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
+    let mut g3 = Gizmos3D::new();
+    g3.line(Vec3::ZERO, Vec3::X, CoreColor::RED);
+    g3.with_depth_mode(GizmoDepthMode::Overlay)
+        .line(Vec3::ZERO, Vec3::Z, CoreColor::GREEN);
+    world.insert_resource(collect_frame(&g2, &g3));
+
+    let overlay2 = overlay_batch_for_camera(&world, RenderViewSpace::World2D).expect("2d overlay");
+    assert_eq!(
+        overlay2.segments.len(),
+        3,
+        "2D overlay includes both 2D lines and the overlay 3D line, not the depth-tested 3D line"
+    );
 
     let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {

@@ -87,22 +87,6 @@ pub struct AuthoringOverlay {
     pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
-/// A world-space segment a gizmo drawer paints over the viewport.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GizmoLine {
-    pub from: [f32; 3],
-    pub to: [f32; 3],
-    pub rgba: [u8; 4],
-}
-
-/// A world-space point a gizmo drawer marks over the viewport at a fixed
-/// screen size.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GizmoPoint {
-    pub position: [f32; 3],
-    pub rgba: [u8; 4],
-}
-
 /// A surface whose World View published a new frame: `kind`, `width` by
 /// `height`, with `overlay` drawn over it. The UI samples the frame where
 /// the World View that drew it publishes its frames.

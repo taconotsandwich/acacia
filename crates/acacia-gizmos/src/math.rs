@@ -1,7 +1,9 @@
 use acacia_core::GizmoTool;
 use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec3};
+use glam::{Vec2, Vec3};
+
+use crate::transform_gizmo::GizmoCameraView;
 
 pub fn gizmo_tool_from_str(s: &str) -> GizmoTool {
     match s {
@@ -73,10 +75,15 @@ pub fn gizmo_hit_test(
         camera_target[1] as f32,
         camera_target[2] as f32,
     );
-    let aspect = width as f32 / height as f32;
-    let view = look_at_mat4(eye, target, Vec3::Y);
-    let proj = perspective(camera_fov_y as f32, aspect, 0.1, 1000.0);
-    let vp = proj * view;
+    let camera = GizmoCameraView::perspective(
+        eye,
+        target,
+        Vec3::Y,
+        camera_fov_y as f32,
+        Vec2::new(width as f32, height as f32),
+        0.1,
+        1000.0,
+    );
 
     let gizmo_scale = gizmo_screen_scale(entity_pos, eye);
 
@@ -106,11 +113,18 @@ pub fn gizmo_hit_test(
                 let p0 = entity_pos + (*u_axis * angle0.cos() + *v_axis * angle0.sin()) * gizmo_scale;
                 let p1 = entity_pos + (*u_axis * angle1.cos() + *v_axis * angle1.sin()) * gizmo_scale;
 
-                let s0 = world_to_screen(p0, &vp, width, height);
-                let s1 = world_to_screen(p1, &vp, width, height);
+                let s0 = camera.world_to_screen(p0);
+                let s1 = camera.world_to_screen(p1);
 
                 if let (Some(a), Some(b)) = (s0, s1) {
-                    let dist = point_to_segment_dist(click_x, click_y, a.0, a.1, b.0, b.1);
+                    let dist = point_to_segment_dist(
+                        click_x,
+                        click_y,
+                        f64::from(a.x),
+                        f64::from(a.y),
+                        f64::from(b.x),
+                        f64::from(b.y),
+                    );
                     if dist < best_dist {
                         best_dist = dist;
                         best_axis = *axis;
@@ -124,11 +138,18 @@ pub fn gizmo_hit_test(
 
     for (dir, axis) in &axis_dirs {
         let tip = entity_pos + *dir * gizmo_scale;
-        let screen_start = world_to_screen(entity_pos, &vp, width, height);
-        let screen_end = world_to_screen(tip, &vp, width, height);
+        let screen_start = camera.world_to_screen(entity_pos);
+        let screen_end = camera.world_to_screen(tip);
 
         if let (Some(s), Some(e)) = (screen_start, screen_end) {
-            let dist = point_to_segment_dist(click_x, click_y, s.0, s.1, e.0, e.1);
+            let dist = point_to_segment_dist(
+                click_x,
+                click_y,
+                f64::from(s.x),
+                f64::from(s.y),
+                f64::from(e.x),
+                f64::from(e.y),
+            );
             if dist < best_dist {
                 best_dist = dist;
                 best_axis = *axis;
@@ -137,18 +158,6 @@ pub fn gizmo_hit_test(
     }
 
     best_axis
-}
-
-/// Project a world-space point to screen coordinates. Returns None if behind camera.
-fn world_to_screen(pos: Vec3, view_proj: &Mat4, width: u32, height: u32) -> Option<(f64, f64)> {
-    let clip = *view_proj * pos.extend(1.0);
-    if clip.w <= 0.0 {
-        return None;
-    }
-    let ndc = clip.truncate() / clip.w;
-    let x = ((ndc.x + 1.0) * 0.5 * width as f32) as f64;
-    let y = ((1.0 - ndc.y) * 0.5 * height as f32) as f64;
-    Some((x, y))
 }
 
 /// Distance from point (px, py) to the line segment (ax, ay)-(bx, by).

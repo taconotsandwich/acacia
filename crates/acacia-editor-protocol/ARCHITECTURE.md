@@ -102,8 +102,8 @@ Package: none. Zone: tooling.
 4. `run` of a job route ends with the spec's `result`, in an editor as on the
    command line. Code in the editor that calls the route gets the run job's id at
    once, or null for ended work. Every host takes the same arguments.
-5. Wire types are defined only here. Requests and responses reject unknown
-   fields, and refuse non-finite numbers rather than write null.
+5. Wire types live only here. Requests, responses, `ToolShape` and `GizmoShape` reject
+   unknown fields; `validate` checks shape values and non-finite numbers are refused.
 6. The registry is installed once; `ensure_editor_registry_with` builds it.
 7. The editor never waits on its launcher. A step or verdict is on disk when
    `record` returns, items at most every 50 ms; a failed write is logged once.

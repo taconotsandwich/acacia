@@ -48,7 +48,7 @@ impl ViewportRenderer {
         if !self.app.world.is_active_in_hierarchy(entity) {
             return Vec::new();
         }
-        view.light_handles(&self.app.world, entity, self.editor_view_projection_3d())
+        view.light_handles(&self.app.world, entity, self.gizmo_camera_view().view_proj)
             .into_iter()
             .filter_map(|handle| Some((handle, self.screen_position(handle.at)?)))
             .collect()

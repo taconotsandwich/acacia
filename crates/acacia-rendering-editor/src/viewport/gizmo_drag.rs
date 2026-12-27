@@ -59,10 +59,18 @@ impl GizmoCamera {
                 let tgt = Vec3::from_array(target.map(|v| v as f32));
                 let size = Vec2::new(width.max(1) as f32, height.max(1) as f32);
                 let view = if let Some(vp) = view_proj_3d {
-                    let fwd = (tgt - pos).try_normalize().unwrap_or(Vec3::Z);
+                    let fwd = (tgt - pos).try_normalize().unwrap_or(Vec3::NEG_Z);
                     GizmoCameraView::from_view_proj(pos, fwd, Vec3::Y, vp, size, fov as f32)
                 } else {
-                    GizmoCameraView::perspective(pos, tgt, Vec3::Y, fov as f32, size, 0.05, 1000.0)
+                    GizmoCameraView::perspective(
+                        pos,
+                        tgt,
+                        Vec3::Y,
+                        fov as f32,
+                        size,
+                        super::camera::EDITOR_CAMERA_NEAR,
+                        super::camera::EDITOR_CAMERA_FAR,
+                    )
                 };
                 view.with_scale_factor(scale_factor)
             }

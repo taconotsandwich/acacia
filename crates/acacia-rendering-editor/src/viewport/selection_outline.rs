@@ -2,10 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{rgba_f32, with_alpha};
 use acacia_render::{OutlineKind, OutlineShape, OutlineStyle, SelectionOutline};
-use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
-use super::drawing::project_world_point;
 use super::picking2d;
 
 /// Width of the ring around the selection, in logical pixels.
@@ -119,9 +117,5 @@ impl ViewportRenderer {
         };
         let [a, b, c, d] = corners.map(|corner| corner.extend(0.0).to_array());
         vec![[a, b, c], [a, c, d]]
-    }
-
-    pub(super) fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
-        project_world_point(world, view_proj, self.width.max(1) as f32, self.height.max(1) as f32)
     }
 }

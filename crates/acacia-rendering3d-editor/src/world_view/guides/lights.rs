@@ -84,7 +84,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
             transform.rotation(),
             light.range(),
             view_proj,
-            &mut |from, to| painter.segment_3d(from, to, view_proj, color),
+            &mut |from, to| painter.segment_3d(from, to, color),
         );
     });
 
@@ -96,10 +96,10 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         let inner = rgba_u8(with_alpha(view.palette.guide(view.selected(entity)), SPOT_INNER_ALPHA));
         let frame = Frame::of(&transform);
         spot_cone(frame, light.range(), light.outer_angle(), &mut |from, to| {
-            painter.segment_3d(from, to, view_proj, color)
+            painter.segment_3d(from, to, color)
         });
         spot_inner_circle(frame, light.range(), light.inner_angle(), &mut |from, to| {
-            painter.segment_3d(from, to, view_proj, inner)
+            painter.segment_3d(from, to, inner)
         });
     });
 
@@ -109,7 +109,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         directional_light(Frame::of(&transform), &mut |from, to| {
-            painter.segment_3d(from, to, view_proj, color)
+            painter.segment_3d(from, to, color)
         });
     });
 
@@ -120,7 +120,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
             return;
         };
         let color = color(entity);
-        let mut segment = |from, to| painter.segment_3d(from, to, view_proj, color);
+        let mut segment = |from, to| painter.segment_3d(from, to, color);
         geometry::wire_rect(transform.position(), transform.rotation(), light.size(), &mut segment);
         area_direction(Frame::of(&transform), &mut segment);
     });
@@ -129,7 +129,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
             return;
         };
         let color = color(entity);
-        let mut segment = |from, to| painter.segment_3d(from, to, view_proj, color);
+        let mut segment = |from, to| painter.segment_3d(from, to, color);
         let frame = Frame::of(&transform);
         geometry::wire_disc(frame.position, frame.forward, light.radius(), &mut segment);
         area_direction(frame, &mut segment);

@@ -24,12 +24,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
                         .world_placement()
                         .and_then(|entity| context.world.get_component::<acacia_ecs::WorldTransform3D>(entity))
                     {
-                        painter.rectangle_3d(
-                            &transform,
-                            glam::Vec2::from_array(canvas.world_size()),
-                            context.projection.view_projection_3d(),
-                            color,
-                        );
+                        painter.rectangle_3d(&transform, glam::Vec2::from_array(canvas.world_size()), color);
                     }
                 }
                 acacia_ui_mount::RenderMode::ScreenSpaceOverlay | acacia_ui_mount::RenderMode::ScreenSpaceCamera => {

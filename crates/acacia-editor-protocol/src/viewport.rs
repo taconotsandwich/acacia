@@ -109,12 +109,55 @@ pub struct ToolView {
     pub size: [f32; 2],
 }
 
+/// Marker shape names accepted by [`GizmoShape::Marker`].
+pub const GIZMO_MARKER_SHAPES: [&str; 7] = ["dot", "circle", "ring", "diamond", "cross", "square", "squareOutline"];
+
+/// Why a [`ToolShape`] or [`GizmoShape`] was rejected by host validation.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ShapeValidationError {
+    #[error("{shape} {field} must be finite")]
+    NonFinite { shape: &'static str, field: &'static str },
+    #[error("{shape} {field} must not be zero")]
+    ZeroVector { shape: &'static str, field: &'static str },
+    #[error("{shape} {field} must be finite and non-negative")]
+    NegativeValue { shape: &'static str, field: &'static str },
+    #[error("{shape} mesh must name a valid non-nil mesh asset")]
+    InvalidMeshAsset { shape: &'static str },
+    #[error("marker shape '{value}' is unknown")]
+    UnknownMarkerShape { value: String },
+}
+
+fn check_finite(shape: &'static str, field: &'static str, values: &[f32]) -> Result<(), ShapeValidationError> {
+    if values.iter().all(|value| value.is_finite()) {
+        Ok(())
+    } else {
+        Err(ShapeValidationError::NonFinite { shape, field })
+    }
+}
+
+fn check_non_zero(shape: &'static str, field: &'static str, values: &[f32]) -> Result<(), ShapeValidationError> {
+    check_finite(shape, field, values)?;
+    if values.iter().any(|value| *value != 0.0) {
+        Ok(())
+    } else {
+        Err(ShapeValidationError::ZeroVector { shape, field })
+    }
+}
+
+fn check_non_negative(shape: &'static str, field: &'static str, value: f32) -> Result<(), ShapeValidationError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(())
+    } else {
+        Err(ShapeValidationError::NegativeValue { shape, field })
+    }
+}
+
 /// A shape the active editor tool draws for one frame, in world space, with
 /// straight RGBA colours in 0..1. Overlay shapes draw over the frame; the others
 /// and meshes are depth-tested against the 3D world. Screen shapes keep their
 /// size, `pixels` logical pixels across, at any distance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum ToolShape {
     Line {
         from: [f32; 3],
@@ -213,7 +256,7 @@ pub struct GizmoBatchResult {
 /// A shape in world space; `color` is straight RGBA in 0..1 and `rotation` a
 /// quaternion as x, y, z, w.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum GizmoShape {
     Line {
         from: [f32; 3],
@@ -254,14 +297,14 @@ pub enum GizmoShape {
     },
     /// A marker of fixed screen size at `position`.
     Point { position: [f32; 3], color: [f32; 4] },
-    /// A solid/oriented box with `rotation` (x, y, z, w) and `size`.
+    /// A filled oriented box with `rotation` (x, y, z, w) and `size`.
     Box {
         center: [f32; 3],
         rotation: [f32; 4],
         size: [f32; 3],
         color: [f32; 4],
     },
-    /// A sphere outline of `radius` around `center`.
+    /// A filled sphere of `radius` around `center`.
     Sphere {
         center: [f32; 3],
         radius: f32,
@@ -327,7 +370,8 @@ pub enum GizmoShape {
         rotation: [f32; 4],
         length: f32,
     },
-    /// A screen-sized marker at `position` with pixel size and shape name.
+    /// A screen-sized marker at `position`. Accepted `shape` values:
+    /// `"dot"`, `"circle"`, `"ring"`, `"diamond"`, `"cross"`, `"square"`, `"squareOutline"`.
     Marker {
         position: [f32; 3],
         #[serde(rename = "sizePx")]
@@ -341,6 +385,264 @@ pub enum GizmoShape {
         text: String,
         color: [f32; 4],
     },
+}
+
+impl ToolShape {
+    /// Rejects non-finite coordinates, degenerate vectors, negative radii or
+    /// pixel sizes, and nil or malformed mesh asset identifiers. Box sizes may
+    /// be negative as long as they are finite.
+    pub fn validate(&self) -> Result<(), ShapeValidationError> {
+        match self {
+            Self::Line { from, to, color, .. } => {
+                check_finite("line", "from", from)?;
+                check_finite("line", "to", to)?;
+                check_finite("line", "color", color)
+            }
+            Self::Triangle { a, b, c, color, .. } => {
+                check_finite("triangle", "a", a)?;
+                check_finite("triangle", "b", b)?;
+                check_finite("triangle", "c", c)?;
+                check_finite("triangle", "color", color)
+            }
+            Self::WireBox {
+                center,
+                rotation,
+                size,
+                color,
+                ..
+            } => {
+                check_finite("wireBox", "center", center)?;
+                if let Some(rotation) = rotation {
+                    check_non_zero("wireBox", "rotation", rotation)?;
+                }
+                check_finite("wireBox", "size", size)?;
+                check_finite("wireBox", "color", color)
+            }
+            Self::WireSphere {
+                center,
+                rotation,
+                radius,
+                color,
+                ..
+            } => {
+                check_finite("wireSphere", "center", center)?;
+                if let Some(rotation) = rotation {
+                    check_non_zero("wireSphere", "rotation", rotation)?;
+                }
+                check_non_negative("wireSphere", "radius", *radius)?;
+                check_finite("wireSphere", "color", color)
+            }
+            Self::WireDisc {
+                center,
+                normal,
+                radius,
+                color,
+                ..
+            } => {
+                check_finite("wireDisc", "center", center)?;
+                check_non_zero("wireDisc", "normal", normal)?;
+                check_non_negative("wireDisc", "radius", *radius)?;
+                check_finite("wireDisc", "color", color)
+            }
+            Self::Mesh { mesh, world, tint } => {
+                if !uuid::Uuid::parse_str(mesh).is_ok_and(|id| !id.is_nil()) {
+                    return Err(ShapeValidationError::InvalidMeshAsset { shape: "mesh" });
+                }
+                check_finite("mesh", "world", world)?;
+                check_finite("mesh", "tint", tint)
+            }
+            Self::ScreenSquare { at, pixels, color } => {
+                check_finite("screenSquare", "at", at)?;
+                check_non_negative("screenSquare", "pixels", *pixels)?;
+                check_finite("screenSquare", "color", color)
+            }
+            Self::ScreenDisc { at, pixels, color } => {
+                check_finite("screenDisc", "at", at)?;
+                check_non_negative("screenDisc", "pixels", *pixels)?;
+                check_finite("screenDisc", "color", color)
+            }
+        }
+    }
+}
+
+impl GizmoShape {
+    /// Rejects non-finite coordinates, degenerate vectors, negative radii,
+    /// heights, lengths, head sizes or pixel sizes, and unknown marker shape
+    /// names. Box and rect sizes may be negative as long as they are finite.
+    pub fn validate(&self) -> Result<(), ShapeValidationError> {
+        match self {
+            Self::Line { from, to, color } => {
+                check_finite("line", "from", from)?;
+                check_finite("line", "to", to)?;
+                check_finite("line", "color", color)
+            }
+            Self::WireCube { center, size, color } => {
+                check_finite("wireCube", "center", center)?;
+                check_finite("wireCube", "size", size)?;
+                check_finite("wireCube", "color", color)
+            }
+            Self::WireBox {
+                center,
+                rotation,
+                size,
+                color,
+            } => {
+                check_finite("wireBox", "center", center)?;
+                check_non_zero("wireBox", "rotation", rotation)?;
+                check_finite("wireBox", "size", size)?;
+                check_finite("wireBox", "color", color)
+            }
+            Self::WireSphere { center, radius, color } => {
+                check_finite("wireSphere", "center", center)?;
+                check_non_negative("wireSphere", "radius", *radius)?;
+                check_finite("wireSphere", "color", color)
+            }
+            Self::WireDisc {
+                center,
+                normal,
+                radius,
+                color,
+            } => {
+                check_finite("wireDisc", "center", center)?;
+                check_non_zero("wireDisc", "normal", normal)?;
+                check_non_negative("wireDisc", "radius", *radius)?;
+                check_finite("wireDisc", "color", color)
+            }
+            Self::WireRect {
+                center,
+                rotation,
+                size,
+                color,
+            } => {
+                check_finite("wireRect", "center", center)?;
+                check_non_zero("wireRect", "rotation", rotation)?;
+                check_finite("wireRect", "size", size)?;
+                check_finite("wireRect", "color", color)
+            }
+            Self::Point { position, color } => {
+                check_finite("point", "position", position)?;
+                check_finite("point", "color", color)
+            }
+            Self::Box {
+                center,
+                rotation,
+                size,
+                color,
+            } => {
+                check_finite("box", "center", center)?;
+                check_non_zero("box", "rotation", rotation)?;
+                check_finite("box", "size", size)?;
+                check_finite("box", "color", color)
+            }
+            Self::Sphere { center, radius, color } => {
+                check_finite("sphere", "center", center)?;
+                check_non_negative("sphere", "radius", *radius)?;
+                check_finite("sphere", "color", color)
+            }
+            Self::Arrow {
+                from,
+                to,
+                head_size,
+                color,
+            } => {
+                check_finite("arrow", "from", from)?;
+                check_finite("arrow", "to", to)?;
+                check_non_negative("arrow", "headSize", *head_size)?;
+                check_finite("arrow", "color", color)
+            }
+            Self::Arc {
+                center,
+                normal,
+                from_dir,
+                radius,
+                angle,
+                color,
+            } => {
+                check_finite("arc", "center", center)?;
+                check_non_zero("arc", "normal", normal)?;
+                check_non_zero("arc", "fromDir", from_dir)?;
+                check_non_negative("arc", "radius", *radius)?;
+                check_finite("arc", "angle", &[*angle])?;
+                check_finite("arc", "color", color)
+            }
+            Self::Capsule {
+                center,
+                rotation,
+                radius,
+                height,
+                color,
+            } => {
+                check_finite("capsule", "center", center)?;
+                check_non_zero("capsule", "rotation", rotation)?;
+                check_non_negative("capsule", "radius", *radius)?;
+                check_non_negative("capsule", "height", *height)?;
+                check_finite("capsule", "color", color)
+            }
+            Self::Cylinder {
+                center,
+                rotation,
+                radius,
+                height,
+                color,
+            } => {
+                check_finite("cylinder", "center", center)?;
+                check_non_zero("cylinder", "rotation", rotation)?;
+                check_non_negative("cylinder", "radius", *radius)?;
+                check_non_negative("cylinder", "height", *height)?;
+                check_finite("cylinder", "color", color)
+            }
+            Self::Cone {
+                tip,
+                direction,
+                radius,
+                height,
+                color,
+            } => {
+                check_finite("cone", "tip", tip)?;
+                check_non_zero("cone", "direction", direction)?;
+                check_non_negative("cone", "radius", *radius)?;
+                check_non_negative("cone", "height", *height)?;
+                check_finite("cone", "color", color)
+            }
+            Self::Polyline { points, color, .. } => {
+                for point in points {
+                    check_finite("polyline", "points", point)?;
+                }
+                check_finite("polyline", "color", color)
+            }
+            Self::Cross { center, length, color } => {
+                check_finite("cross", "center", center)?;
+                check_non_negative("cross", "length", *length)?;
+                check_finite("cross", "color", color)
+            }
+            Self::Axes {
+                origin,
+                rotation,
+                length,
+            } => {
+                check_finite("axes", "origin", origin)?;
+                check_non_zero("axes", "rotation", rotation)?;
+                check_non_negative("axes", "length", *length)
+            }
+            Self::Marker {
+                position,
+                size_px,
+                shape,
+                color,
+            } => {
+                check_finite("marker", "position", position)?;
+                check_non_negative("marker", "sizePx", *size_px)?;
+                if !GIZMO_MARKER_SHAPES.contains(&shape.as_str()) {
+                    return Err(ShapeValidationError::UnknownMarkerShape { value: shape.clone() });
+                }
+                check_finite("marker", "color", color)
+            }
+            Self::Label { position, color, .. } => {
+                check_finite("label", "position", position)?;
+                check_finite("label", "color", color)
+            }
+        }
+    }
 }
 
 /// What an authoring gizmo of the scene view stands for. Each kind has its

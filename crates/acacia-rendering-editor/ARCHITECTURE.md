@@ -81,9 +81,9 @@ Package: `acacia-rendering`. Zone: tooling.
    transform gizmo's lengths, line widths, markers and hit radii; the CPU
    overlay scales the 2D gizmo fallback and the 2D grid's spacing and
    paints every line `round(scale factor)` pixels thick.
-8. A gizmo drawer's point (`SCRIPT_GIZMO_POINT_SIZE_PX` logical px square)
-   and `GuidePainter` screen lines, discs and rings (in render-buffer px)
-   are triangles, so translucent marks blend each pixel once.
+8. Extension gizmo shapes queue onto `Gizmos3D` (depth-tested in 3D, `Overlay`
+   in 2D, skipped during `frame_override`) with filled solids, `size_px` markers
+   and `ViewportPalette` axes; `GuidePainter` screen marks are single-pass triangles.
 9. The view mirrors the host's selection in order (`ViewportRenderer::set_selection`).
    Every selected node is outlined and its guides take the accent across the
    3D view and extensions. The last is the active node, which framing,
@@ -111,8 +111,8 @@ Package: `acacia-rendering`. Zone: tooling.
 15. `nodes_in_rect` meets an active loaded node by its framing sphere's
     screen rectangle or its icon. The marquee (`viewport/box_select.rs`) is
     drawn last on the authoring overlay: the accent at 0.12, ringed in it.
-16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or 3D
-    camera; `extension_pointer` hands a press to the first extension that takes it.
+16. `GizmoCameraView` (`gizmo_camera_view`) projects 2D, 3D and no-`view_3d` views for
+    `screen_point`, `tool_view`, tool shapes, gizmos, icons and `camera_ray`; `extension_pointer` runs first-match.
 
 ## Dependencies
 

@@ -6,7 +6,7 @@ use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};
 
@@ -30,7 +30,6 @@ pub struct WorldViewInfo {
 
 pub trait WorldViewProjection {
     fn rect_2d(&self) -> Option<[f32; 4]>;
-    fn view_projection_3d(&self) -> Mat4;
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])>;
     fn screen_camera_rect(&self, entity: Entity) -> Option<[u32; 4]>;
     fn viewport_frame_rect(&self) -> Option<[u32; 4]>;
@@ -63,8 +62,8 @@ pub trait WorldViewGuidePainter {
     /// them.
     fn shows(&self, kind: GizmoKind) -> bool;
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &WorldTransform2D, size: Vec2, color: [u8; 4]);
-    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, view_projection: Mat4, color: [u8; 4]);
-    fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);
+    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, color: [u8; 4]);
+    fn segment_3d(&mut self, from: Vec3, to: Vec3, color: [u8; 4]);
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
     /// A line `width` render-buffer pixels thick between two buffer pixels.
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]);

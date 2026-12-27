@@ -10,12 +10,10 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_profiler::{ProfilerSnapshot, ProfilerTarget};
 use glam::Vec3;
 
-use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
-};
+use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
-use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
@@ -74,7 +72,7 @@ pub struct TestWorldView {
     follow: bool,
     profiling: bool,
     available: bool,
-    gizmos: Vec<GizmoLine>,
+    gizmos: Vec<GizmoShape>,
     frame_override: Option<Box<dyn FrameOverride>>,
     pub(crate) pointer_ray: Option<PointerRay>,
     /// The light handle a press anywhere grabs; a drag sets its value to the
@@ -468,8 +466,8 @@ impl WorldView for TestWorldView {
         script.outcomes.pop_front().unwrap_or_default()
     }
 
-    fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
-        self.gizmos = lines;
+    fn set_extension_gizmos(&mut self, shapes: Vec<GizmoShape>) {
+        self.gizmos = shapes;
     }
 
     fn set_follow_game_camera_effects(&mut self, enabled: bool) {
@@ -580,7 +578,7 @@ impl WorldView for TestWorldView {
 
     fn zoom_view(&mut self, _delta: f32) {}
 
-    fn extension_gizmos(&self) -> &[GizmoLine] {
+    fn extension_gizmos(&self) -> &[GizmoShape] {
         &self.gizmos
     }
 

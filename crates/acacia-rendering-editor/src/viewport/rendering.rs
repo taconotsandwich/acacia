@@ -220,6 +220,7 @@ impl ViewportRenderer {
                 }
                 self.publish_selection_outline(true);
                 self.queue_tool_shapes();
+                self.queue_extension_gizmos();
             }
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();

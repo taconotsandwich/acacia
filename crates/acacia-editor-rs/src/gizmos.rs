@@ -24,6 +24,9 @@ thread_local! {
     static DRAWING: Cell<*const RefCell<Vec<GizmoShape>>> = const { Cell::new(std::ptr::null()) };
 }
 
+/// Immediate-mode shapes drawn from a `#[draw_gizmo]` callback. Shapes are
+/// depth-tested (hidden behind 3D geometry) in the 3D view and drawn on top in
+/// the 2D view.
 pub struct EditorGizmos;
 
 impl EditorGizmos {
@@ -115,7 +118,7 @@ impl EditorGizmos {
             color: color_or_default(color)?,
         })
     }
-    /// An oriented box around `center` turned by `rotation` (x, y, z, w).
+    /// A filled oriented box around `center` turned by `rotation` (x, y, z, w).
     pub fn draw_box(
         center: [f32; 3],
         rotation: [f32; 4],
@@ -132,7 +135,7 @@ impl EditorGizmos {
             color: color_or_default(color)?,
         })
     }
-    /// A sphere outline of `radius` around `center`.
+    /// A filled sphere of `radius` around `center`.
     pub fn draw_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(center)?;
         finite([radius])?;
@@ -270,7 +273,7 @@ impl EditorGizmos {
             length,
         })
     }
-    /// A screen-sized marker (`"circle"`, `"ring"`, `"square"`, `"diamond"`, `"cross"`, `"triangle"`).
+    /// A screen-sized marker (`"dot"`, `"circle"`, `"ring"`, `"diamond"`, `"cross"`, `"square"`, `"squareOutline"`).
     pub fn draw_marker(
         position: [f32; 3],
         size_px: f32,

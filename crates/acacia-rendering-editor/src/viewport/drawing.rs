@@ -21,10 +21,6 @@ $test_visibility use pixels::restore_rgba_rect;
 $test_visibility use projection::scale_screen_rect;
 #[doc(hidden)]
 $test_visibility use projection::screen_rect_from_world_rect;
-#[doc(hidden)]
-$test_visibility use projection::world_point_to_screen_2d;
-#[doc(hidden)]
-$test_visibility use projection::{project_world_point, project_world_point_exact};
     };
 }
 

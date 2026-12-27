@@ -1,5 +1,5 @@
-use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint};
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_host::world_view::WorldView;
+use acacia_editor_protocol::viewport::{GizmoShape, ToolShape};
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -100,58 +100,37 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
 }
 
 #[test]
-fn gizmo_drawer_lines_paint_the_overlay() {
+fn gizmo_drawer_lines_bypass_the_2d_overlay() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
-    let green = [0, 255, 0, 255];
-    r.set_extension_gizmos(
-        vec![GizmoLine {
-            from: [-1.0, 0.0, 0.0],
-            to: [1.0, 0.0, 0.0],
-            rgba: green,
-        }],
-        Vec::new(),
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [-1.0, 0.0, 0.0],
+        to: [1.0, 0.0, 0.0],
+        color: [0.0, 1.0, 0.0, 1.0],
+    }]);
+
+    assert!(
+        r.authoring_overlay().is_none(),
+        "gizmo drawer lines are depth-tested through Gizmos3D, not painted on the 2D overlay"
     );
-
-    let overlay = r
-        .authoring_overlay()
-        .expect("a gizmo drawer's line should paint an authoring overlay");
-    let drawn = overlay
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| **pixel == green)
-        .count();
-
-    assert!(drawn >= 16, "the line should cross the view, painted {drawn} pixels");
+    assert_eq!(r.extension_gizmos().len(), 1);
 }
 
-/// A gizmo point is a square of fixed screen size, wherever the camera is.
 #[test]
-fn gizmo_drawer_points_paint_a_fixed_size_square() {
+fn gizmo_drawer_points_bypass_the_2d_overlay() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
-    let blue = [0, 0, 255, 255];
-    let point = |position| GizmoPoint { position, rgba: blue };
-    let blue_pixels = |r: &mut ViewportRenderer| {
-        r.authoring_overlay()
-            .expect("a gizmo drawer's point should paint an authoring overlay")
-            .pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|pixel| **pixel == blue)
-            .count()
-    };
-
     let target = r.camera().target();
-    r.set_extension_gizmos(Vec::new(), vec![point(target.to_array())]);
-    assert_eq!(blue_pixels(&mut r), 49, "a 7 by 7 pixel square");
+    r.set_extension_gizmos(vec![GizmoShape::Point {
+        position: target.to_array(),
+        color: [0.0, 0.0, 1.0, 1.0],
+    }]);
 
-    let nearer = target.lerp(r.camera().eye(), 0.5);
-    r.set_extension_gizmos(Vec::new(), vec![point(nearer.to_array())]);
-    assert_eq!(blue_pixels(&mut r), 49, "the same square nearer the camera");
+    assert!(
+        r.authoring_overlay().is_none(),
+        "gizmo drawer points are depth-tested through Gizmos3D, not painted on the 2D overlay"
+    );
+    assert_eq!(r.extension_gizmos().len(), 1);
 }
 
 #[test]
@@ -178,5 +157,111 @@ fn the_active_tools_lines_paint_the_overlay() {
     assert!(
         r.authoring_overlay().is_none(),
         "a tool that draws nothing should leave no overlay"
+    );
+}
+
+#[test]
+fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(64, 64);
+    if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
+        return;
+    }
+    let material = acacia_render3d::components::MaterialId(acacia_core::AssetId::new());
+    r.app
+        .world
+        .get_resource_mut::<acacia_material::MaterialStore>()
+        .expect("editor viewport registers a MaterialStore")
+        .insert(
+            material,
+            acacia_material::UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
+        );
+    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, acacia_mesh::cube_mesh());
+    let cube = r.app.world.spawn();
+    r.app
+        .world
+        .add_component(cube, acacia_render3d::components::MeshFilter::new(mesh));
+    r.app.world.add_component(
+        cube,
+        acacia_render3d::components::MeshRenderer::default().with_material(material),
+    );
+    r.app.world.add_component(
+        cube,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(glam::Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(1.0))
+            .to_world(),
+    );
+    let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 50;
+    let count_yellow = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().filter(|px| is_yellow(**px)).count();
+    let yellow = [1.0, 1.0, 0.0, 1.0];
+
+    // Default editor camera sits at (1, 1, 1) looking at the origin.
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [0.55, 0.7, 0.85],
+        to: [0.85, 0.7, 0.55],
+        color: yellow,
+    }]);
+    let front_pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let front_yellow = count_yellow(&front_pixels);
+    assert!(
+        front_yellow > 0,
+        "a gizmo line in front of the cube must be visible (got {front_yellow} yellow pixels)"
+    );
+
+    r.set_extension_gizmos(vec![GizmoShape::Line {
+        from: [-0.85, -0.7, -0.55],
+        to: [-0.55, -0.7, -0.85],
+        color: yellow,
+    }]);
+    let behind_pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let behind_yellow = count_yellow(&behind_pixels);
+    assert_eq!(
+        behind_yellow, 0,
+        "a gizmo line behind the cube must be occluded (got {behind_yellow} yellow pixels)"
+    );
+}
+
+#[test]
+fn filled_gizmo_box_with_negative_size_is_visible() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(64, 64);
+    if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
+        return;
+    }
+    r.set_extension_gizmos(vec![GizmoShape::Box {
+        center: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        size: [-0.5, -0.5, -0.5],
+        color: [0.0, 1.0, 0.0, 1.0],
+    }]);
+    let pixels = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let green = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[1] > 180 && px[0] < 80 && px[2] < 80)
+        .count();
+    assert!(
+        green > 50,
+        "a filled gizmo box with negative size must not be culled (got {green} green pixels)"
     );
 }

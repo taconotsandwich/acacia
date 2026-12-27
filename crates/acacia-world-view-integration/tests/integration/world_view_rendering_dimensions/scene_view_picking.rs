@@ -1,9 +1,9 @@
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::at;
+use acacia_gizmos::GizmoCameraView;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::camera::perspective_pose;
-use acacia_rendering_editor::viewport::drawing::project_world_point;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::assert_bounds_near;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::framed_height;
@@ -28,6 +28,40 @@ fn the_3d_view_picks_a_sprite_where_the_ray_crosses_its_plane() {
 
     assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("sprite"));
     assert_eq!(r.pick_node_at(2.0, 2.0), None);
+}
+
+#[test]
+fn the_2d_view_projects_and_picks_nodes_across_the_full_ortho_depth() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(256, 256);
+    r.set_view_mode(ViewportViewMode::D2);
+    spawn_cube_node(&mut r, "near_cube", Vec3::new(0.0, 0.0, 500.0), 1.0);
+    r.configure_editor_camera_2d();
+    assert_eq!(
+        r.screen_point([0.0, 0.0, 500.0]),
+        Some([128, 128]),
+        "node at z = 500 must project in the 2D view"
+    );
+    assert_eq!(
+        r.pick_node_at(128.0, 128.0).as_deref(),
+        Some("near_cube"),
+        "node at z = 500 must be pickable in the 2D view"
+    );
+
+    let mut r_far = ViewportRenderer::new(256, 256);
+    r_far.set_view_mode(ViewportViewMode::D2);
+    spawn_cube_node(&mut r_far, "far_cube", Vec3::new(0.0, 0.0, -950.0), 1.0);
+    r_far.configure_editor_camera_2d();
+    assert_eq!(
+        r_far.screen_point([0.0, 0.0, -950.0]),
+        Some([128, 128]),
+        "node at z = -950 must project in the 2D view"
+    );
+    assert_eq!(
+        r_far.pick_node_at(128.0, 128.0).as_deref(),
+        Some("far_cube"),
+        "node at z = -950 must be pickable in the 2D view"
+    );
 }
 
 #[test]
@@ -115,8 +149,19 @@ fn the_3d_view_outlines_a_selected_sprite() {
 
     let (transform, projection, lens) = camera_of(perspective_pose(r.editor_camera.world_transform(), 1.0));
     let view_proj = view_projection(&transform, projection, lens);
+    let camera = GizmoCameraView::from_view_proj(
+        r.editor_camera.eye(),
+        (r.editor_camera.target() - r.editor_camera.eye()).normalize(),
+        Vec3::Y,
+        view_proj,
+        Vec2::new(256.0, 256.0),
+        std::f32::consts::FRAC_PI_3,
+    );
     let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
-        project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0).expect("the square is in view")
+        let point = camera
+            .world_to_screen(Vec3::new(0.32 * x, 0.32 * y, 0.0))
+            .expect("the square is in view");
+        (point.x.round() as i32, point.y.round() as i32)
     });
     let expected = square
         .iter()

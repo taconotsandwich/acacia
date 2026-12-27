@@ -262,7 +262,7 @@ impl RenderCoordinator {
         };
         state.extension_gizmos = gizmos;
         if let Some(views) = state.views.as_mut() {
-            views.viewport.set_extension_gizmos(Vec::new(), Vec::new());
+            views.viewport.set_extension_gizmos(Vec::new());
         }
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
     }

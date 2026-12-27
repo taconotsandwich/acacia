@@ -28,9 +28,9 @@ use crate::pipeline::SpriteTargetSpace;
 pub use crate::units::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 
 /// Default ortho near plane (matches pinned 2D convention).
-pub const DEFAULT_NEAR: f32 = -1000.0;
+pub const DEFAULT_NEAR: f32 = -acacia_core::engine::VIEW_2D_DEPTH;
 /// Default ortho far plane (matches pinned 2D convention).
-pub const DEFAULT_FAR: f32 = 1000.0;
+pub const DEFAULT_FAR: f32 = acacia_core::engine::VIEW_2D_DEPTH;
 /// Default zoom (matches pinned 2D convention).
 pub const DEFAULT_ZOOM: f32 = 1.0;
 /// 2D camera marker + zoom + clear color.

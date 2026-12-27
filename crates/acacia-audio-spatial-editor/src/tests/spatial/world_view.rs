@@ -8,7 +8,6 @@ use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
 use acacia_editor_host::world_view::geometry::CIRCLE_SEGMENTS;
 use acacia_editor_theme::viewport::ViewportPalette;
-use glam::Mat4;
 
 use super::*;
 
@@ -20,9 +19,6 @@ struct Flat;
 impl WorldViewProjection for Flat {
     fn rect_2d(&self) -> Option<[f32; 4]> {
         None
-    }
-    fn view_projection_3d(&self) -> Mat4 {
-        Mat4::IDENTITY
     }
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         None
@@ -59,8 +55,8 @@ impl WorldViewGuidePainter for Recording {
         kind == GizmoKind::Audio && self.shows
     }
     fn rectangle_2d(&mut self, _: [f32; 4], _: &WorldTransform2D, _: Vec2, _: [u8; 4]) {}
-    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
-    fn segment_3d(&mut self, _: Vec3, _: Vec3, _: Mat4, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: [u8; 4]) {}
+    fn segment_3d(&mut self, _: Vec3, _: Vec3, _: [u8; 4]) {}
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
         self.lines.push(Line {
