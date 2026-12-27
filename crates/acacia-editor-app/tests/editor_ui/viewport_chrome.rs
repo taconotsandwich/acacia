@@ -257,7 +257,11 @@ fn game_view_toolbar_follows_slint() {
     activity::show(&mut app, "game-view");
     let panel = rect(&app, entity, "game-panel");
     assert_eq!(place(&app, entity, "game-profile", panel), [8.0, 2.0, 168.0, 22.0]);
-    assert_eq!(place(&app, entity, "game-stats", panel), [327.0, 2.0, 28.0, 22.0]);
+    assert_eq!(
+        place(&app, entity, "game-scale-integer", panel),
+        [230.0, 2.0, 32.0, 22.0]
+    );
+    assert_eq!(place(&app, entity, "game-stats", panel), [365.0, 2.0, 28.0, 22.0]);
     let stage = place(&app, entity, "game-stage", panel);
     assert_eq!(stage[1], 26.0, "the stage starts under the toolbar");
     assert_eq!(
@@ -273,6 +277,10 @@ fn game_view_toolbar_follows_slint() {
     assert_eq!(
         hint(&mut app, entity, "game-profile").as_deref(),
         Some("Choose Game View preview profile")
+    );
+    assert_eq!(
+        hint(&mut app, entity, "game-scale-integer").as_deref(),
+        Some("Lock Game View to whole-number physical pixel multiples")
     );
     assert_eq!(
         hint(&mut app, entity, "game-stats").as_deref(),
@@ -414,6 +422,33 @@ fn camera_effects_chip_follows_the_host_and_project_capability() {
         .viewport_follows_game_camera_effects = follows();
     run_until_idle(&mut app);
     assert!(!state(&app, entity, id).0);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn pixel_snap_chip_shows_only_in_2d_view_and_toggles_presentation() {
+    let (_temp, mut app, thread, entity) = project(&["acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"]);
+    let id = "viewport-pixel-snap";
+    assert!(!state(&app, entity, id).0, "pixel snap is hidden in 3D view");
+    assert!(!thread.handle().read().snapshot.presentation.pixel_snap_2d);
+
+    app.world.resource_mut::<EditorSurfaces>().viewport_view = (1, false);
+    run_until_idle(&mut app);
+    assert_eq!(state(&app, entity, id), (true, true, false));
+    assert_eq!(
+        hint(&mut app, entity, id).as_deref(),
+        Some("Snap 2D gizmos to pixel grid (1/PPU)")
+    );
+
+    press(&mut app, entity, id);
+    assert!(thread.handle().read().snapshot.presentation.pixel_snap_2d);
+    assert_eq!(state(&app, entity, id), (true, true, true));
+
+    press(&mut app, entity, id);
+    assert!(!thread.handle().read().snapshot.presentation.pixel_snap_2d);
+    assert_eq!(state(&app, entity, id), (true, true, false));
+
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -263,6 +263,8 @@ pub struct ViewportRenderer {
     gizmo_pivot: GizmoPivotMode,
     /// Snap specification active during gizmo drags.
     gizmo_snap: GizmoSnapSpec,
+    /// Snap 2D World View drags to `1 / PPU` art-pixel boundaries.
+    pixel_snap_2d: bool,
     /// Gizmo handle part currently hovered by the pointer.
     gizmo_hovered: TransformGizmoPart,
     /// Gizmo handle part currently pressed/dragged.

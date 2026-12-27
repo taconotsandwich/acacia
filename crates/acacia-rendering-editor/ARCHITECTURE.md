@@ -76,11 +76,10 @@ Package: `acacia-rendering`. Zone: tooling.
    extension. The 2D grid (`draw_editor_2d_grid`), CPU 2D gizmo fallback
    (`EDITOR_GIZMO_2D_*`) and camera clear color (`EDITOR_CAMERA_CLEAR_COLOR`)
    read the theme's equal constants; `src/tests/viewport/palette.rs` checks every contributor.
-7. Overlay sizes are logical pixels. The gizmo camera carries the
-   window's scale factor into `GizmoCameraView`, which scales the
-   transform gizmo's lengths, line widths, markers and hit radii; the CPU
-   overlay scales the 2D gizmo fallback and the 2D grid's spacing and
-   paints every line `round(scale factor)` pixels thick.
+7. Overlay sizes are logical pixels. `GizmoCameraView` scales 3D gizmos;
+   the CPU overlay scales 2D gizmos and the 2D grid (`1/PPU` minor lines when
+   an art pixel spans >= 6 logical px, else 1-2-5 ladder), painted
+   `round(scale factor)` px thick. `pixel_snap_2d` snaps 2D gizmo drags to `1/PPU`.
 8. Extension gizmo shapes queue onto `Gizmos3D` (depth-tested in 3D, `Overlay`
    in 2D, skipped during `frame_override`) with filled solids, `size_px` markers
    and `ViewportPalette` axes; `GuidePainter` screen marks are single-pass triangles.

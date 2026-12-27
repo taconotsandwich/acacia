@@ -32,6 +32,7 @@ pub mod scene_view_mode;
 pub mod script_build;
 pub mod session_thread;
 pub mod snapshot_queries;
+pub mod sprite_preview;
 pub mod startup;
 pub mod thumbnails;
 pub mod viewport_contract;

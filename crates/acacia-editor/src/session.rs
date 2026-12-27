@@ -302,6 +302,15 @@ impl EditorSession {
         &mut self.presentation
     }
 
+    /// Enable or disable `1 / PPU` pixel snapping for 2D World View drags,
+    /// publishing a fresh snapshot only when the setting changes.
+    pub fn set_pixel_snap_2d(&mut self, enabled: bool) {
+        if self.presentation.pixel_snap_2d != enabled {
+            self.presentation.pixel_snap_2d = enabled;
+            self.publish_snapshot();
+        }
+    }
+
     /// Show the recent projects of `launcher`'s list, and take projects off
     /// it.
     pub fn with_launcher(mut self, launcher: impl SessionLauncher + 'static) -> Self {

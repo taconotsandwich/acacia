@@ -15,9 +15,12 @@ Package: `acacia-rendering2d`. Zone: tooling.
   Play (`runtime`).
 - Adds to the World View (`world-view`): the sprite plugins and feature
   constructors, the world-sprite and `Camera2D` layer features, the
-  editor's 2D camera, the camera icon of `Camera2D` nodes, sprite and
-  world-space canvas picking, sprite loading and counters, and the
-  composition the project's player draws with.
+  editor's 2D camera (reporting `pixels_per_unit` and `Camera2D` virtual
+  reference rects), safe-frame brackets and selected `SpriteRenderer`
+  pivot/9-slice/size-handle guides and gestures (`sprite_gesture`), the
+  camera icon of `Camera2D` nodes, sprite and world-space canvas picking,
+  sprite loading and counters, and the composition the project's player
+  draws with.
 - Binds a 2D camera's projection for the tween preview (`tweening`).
 
 ## Layout
@@ -25,10 +28,11 @@ Package: `acacia-rendering2d`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`, which adds each enabled provider |
-| `world_transform`, `camera_status`, `tween_preview` | The transform, status line and tween providers |
+| `world_transform`, `camera_status`, `sprite_gesture`, `tween_preview` | The transform, status line, undoable `SpriteRenderer` pivot/size gesture and tween providers |
 | `src/world_view/stages.rs` | App stages and pipeline features |
 | `src/world_view/composition.rs` | Where the 2D layer draws, as the project's player draws it |
-| `src/world_view/view.rs` | The editor's 2D camera; the `GizmoIconComponent` marking `Camera2D` |
+| `src/world_view/view.rs` | The editor's 2D camera (`pixels_per_unit`, `camera_guides`); the `GizmoIconComponent` marking `Camera2D` |
+| `src/world_view/guides2d.rs` | `Guides2dExtension`: non-`Free` `Camera2D` safe-frame corner brackets, 9-slice border lines, and Select-tool `SpriteRenderer` pivot/size handles |
 | `src/world_view/picking.rs`, `src/world_view/geometry.rs` | Sprite and canvas picking; quad hit tests |
 | `src/world_view/assets.rs`, `src/world_view/stats.rs` | Sprite loading status; sprite counters |
 
@@ -63,8 +67,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol` and `acacia-ecs`; with `host`
-  `acacia-editor` and `acacia-node`; with `world-view` also
-  `acacia-editor-host`, `acacia-render2d`, `acacia-render`
+  `acacia-editor`, `acacia-node` and `serde_json`; with `world-view` also
+  `acacia-editor-host`, `acacia-editor-theme`, `acacia-render2d`, `acacia-render`
   (`immediate`), `acacia-app`, `acacia-gpu`, `acacia-loader`,
   `acacia-project`, `acacia-core`; with `runtime`
   `acacia-editor-runtime`; with `tweening` `acacia-tween` and
@@ -79,7 +83,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: world transforms, inspector sections, quad geometry,
-  sprite picking and the `Camera2D` icon entry.
+  sprite picking, `Camera2D` virtual reference rects and `Guides2dExtension`
+  brackets and undoable `SpriteRenderer` handle gestures.
   `tests/integration/` (`runtime`): `camera_status`.
 - Steps: `breadth.acacia-rendering2d-editor`, with `runtime`, `host`,
   `world-view` and `tweening`.

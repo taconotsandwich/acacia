@@ -120,3 +120,73 @@ fn scale_uses_physical_pixels_while_surface_measurement_stays_at_the_stage_size(
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn integer_scale_button_toggles_integer_fit_and_formats_whole_multiple() {
+    use acacia_editor::presentation::{GameViewSize, game_view::GameViewScale};
+    let (_temp, mut app, thread, entity) = project(&[]);
+    activity::show(&mut app, "game-view");
+    thread
+        .handle()
+        .with_session(|session| {
+            session
+                .upsert_game_view_custom(None, "Tiny", GameViewSize::Fixed { width: 160, height: 90 })
+                .unwrap();
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+
+    let scale_label = |app: &App| {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui_mount::presentation_binding(document, acacia_ui_api::UIBindingId::from_name("game-scale-label"))
+            .unwrap()
+            .unwrap()
+            .as_text()
+            .unwrap()
+            .to_owned()
+    };
+
+    assert_eq!(scale_label(&app), "Fit");
+    assert!(!state(&app, entity, "game-scale-integer").2);
+
+    press(&mut app, entity, "game-scale-integer");
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.game_view.scale,
+        GameViewScale::IntegerFit
+    );
+    assert!(state(&app, entity, "game-scale-integer").2);
+    let label = scale_label(&app);
+    assert!(
+        label.ends_with('x') && label[..label.len() - 1].chars().all(|c| c.is_ascii_digit()),
+        "IntegerFit formats whole multiple, got {label:?}"
+    );
+    let factor: f32 = label[..label.len() - 1].parse().unwrap();
+    assert!(factor >= 1.0);
+    assert_eq!(rect(&app, entity, "game-input").width.get(), 160.0 * factor);
+
+    // Clicking again toggles back to Fit.
+    press(&mut app, entity, "game-scale-integer");
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.game_view.scale,
+        GameViewScale::Fit
+    );
+    assert!(!state(&app, entity, "game-scale-integer").2);
+    assert_eq!(scale_label(&app), "Fit");
+
+    // Re-enable IntegerFit then verify #game-scale-fit resets to Fit.
+    press(&mut app, entity, "game-scale-integer");
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.game_view.scale,
+        GameViewScale::IntegerFit
+    );
+    press(&mut app, entity, "game-scale-fit");
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.game_view.scale,
+        GameViewScale::Fit
+    );
+    assert_eq!(scale_label(&app), "Fit");
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

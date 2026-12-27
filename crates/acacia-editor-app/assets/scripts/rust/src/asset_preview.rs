@@ -6,13 +6,171 @@ use acacia_editor::{
     },
     state::EditorPanelSnapshot,
 };
-use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_host::{
+    session_thread::SessionHandle,
+    sprite_preview::{
+        SpritePreviewGuides, format_sprite_border, format_sprite_pivot, image_preview_dimensions,
+        parse_sprite_preview_guides,
+    },
+};
 use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::element_layout_rect;
 
 use crate::presentation::{self, SHOWN};
+
+const SPRITE_PIVOT_HIT_PX: f32 = 8.0;
+const SPRITE_BORDER_HIT_PX: f32 = 6.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpritePreviewHandle {
+    Pivot,
+    BorderLeft,
+    BorderRight,
+    BorderBottom,
+    BorderTop,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct SpritePreviewTarget {
+    asset_id: String,
+    project_path: String,
+    asset_path: String,
+    import_sha: String,
+    image_size: [f32; 2],
+    guides: SpritePreviewGuides,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct SpritePreviewDrag {
+    asset_id: String,
+    handle: SpritePreviewHandle,
+    image_size: [f32; 2],
+    start_guides: SpritePreviewGuides,
+    current_guides: SpritePreviewGuides,
+}
+
+/// Drawn image rectangle `[origin_x, origin_y, drawn_w, drawn_h]` in preview-local
+/// logical coordinates under `object-fit: contain`, `scale`, and `pan`.
+pub fn sprite_preview_image_rect(viewport: [f32; 2], image: [f32; 2], scale: f32, pan: [f32; 2]) -> Option<[f32; 4]> {
+    if !scale.is_finite()
+        || scale <= 0.0
+        || viewport.iter().chain(image.iter()).any(|v| !v.is_finite() || *v <= 0.0)
+        || pan.iter().any(|v| !v.is_finite())
+    {
+        return None;
+    }
+    let fit = (viewport[0] / image[0]).min(viewport[1] / image[1]) * scale;
+    let drawn_w = image[0] * fit;
+    let drawn_h = image[1] * fit;
+    let origin_x = (viewport[0] - drawn_w) / 2.0 + pan[0];
+    let origin_y = (viewport[1] - drawn_h) / 2.0 + pan[1];
+    Some([origin_x, origin_y, drawn_w, drawn_h])
+}
+
+/// Map preview-local pointer coordinates into source image pixel coordinates
+/// `(img_x, img_y)` with top-left origin `(0, 0)`.
+pub fn sprite_preview_pointer_to_image(
+    point: [f32; 2],
+    viewport: [f32; 2],
+    image: [f32; 2],
+    scale: f32,
+    pan: [f32; 2],
+) -> Option<[f32; 2]> {
+    let [ox, oy, dw, dh] = sprite_preview_image_rect(viewport, image, scale, pan)?;
+    Some([(point[0] - ox) / dw * image[0], (point[1] - oy) / dh * image[1]])
+}
+
+/// Hit-test a preview-local pointer press against the pivot handle first (within
+/// 8 logical px), then against the four 9-slice border lines (within 6 logical px).
+pub fn sprite_preview_hit_test(
+    point: [f32; 2],
+    viewport: [f32; 2],
+    image: [f32; 2],
+    scale: f32,
+    pan: [f32; 2],
+    guides: SpritePreviewGuides,
+) -> Option<SpritePreviewHandle> {
+    let [ox, oy, dw, dh] = sprite_preview_image_rect(viewport, image, scale, pan)?;
+    let px = ox + guides.pivot[0].clamp(0.0, 1.0) * dw;
+    let py = oy + (1.0 - guides.pivot[1].clamp(0.0, 1.0)) * dh;
+    if (point[0] - px).hypot(point[1] - py) <= SPRITE_PIVOT_HIT_PX {
+        return Some(SpritePreviewHandle::Pivot);
+    }
+
+    let in_x_span = point[0] >= ox - SPRITE_BORDER_HIT_PX && point[0] <= ox + dw + SPRITE_BORDER_HIT_PX;
+    let in_y_span = point[1] >= oy - SPRITE_BORDER_HIT_PX && point[1] <= oy + dh + SPRITE_BORDER_HIT_PX;
+    if !in_x_span || !in_y_span {
+        return None;
+    }
+
+    let fit_x = dw / image[0];
+    let fit_y = dh / image[1];
+    let x_left = ox + guides.border[0].clamp(0.0, image[0]) * fit_x;
+    let x_right = ox + (image[0] - guides.border[2].clamp(0.0, image[0])) * fit_x;
+    let y_top = oy + guides.border[3].clamp(0.0, image[1]) * fit_y;
+    let y_bottom = oy + (image[1] - guides.border[1].clamp(0.0, image[1])) * fit_y;
+
+    let candidates = [
+        (SpritePreviewHandle::BorderLeft, (point[0] - x_left).abs()),
+        (SpritePreviewHandle::BorderRight, (point[0] - x_right).abs()),
+        (SpritePreviewHandle::BorderBottom, (point[1] - y_bottom).abs()),
+        (SpritePreviewHandle::BorderTop, (point[1] - y_top).abs()),
+    ];
+    candidates
+        .into_iter()
+        .filter(|(_, dist)| *dist <= SPRITE_BORDER_HIT_PX)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(handle, _)| handle)
+}
+
+/// Apply one dragged source-image pixel position to `start`, clamping 9-slice
+/// borders to whole pixels (`left + right <= w`, `bottom + top <= h`) and pivot
+/// coordinates to `[0.0..=1.0]`.
+pub fn sprite_preview_apply_drag(
+    handle: SpritePreviewHandle,
+    img_point: [f32; 2],
+    image: [f32; 2],
+    start: SpritePreviewGuides,
+) -> SpritePreviewGuides {
+    let w = image[0].max(1.0);
+    let h = image[1].max(1.0);
+    let mut next = start;
+    match handle {
+        SpritePreviewHandle::Pivot => {
+            next.pivot = [
+                (img_point[0] / w).clamp(0.0, 1.0),
+                (1.0 - img_point[1] / h).clamp(0.0, 1.0),
+            ];
+        }
+        SpritePreviewHandle::BorderLeft => {
+            let right = start.border[2].round().clamp(0.0, w);
+            let left = img_point[0].round().clamp(0.0, (w - right).max(0.0));
+            next.border[0] = left;
+            next.border[2] = right;
+        }
+        SpritePreviewHandle::BorderRight => {
+            let left = start.border[0].round().clamp(0.0, w);
+            let right = (w - img_point[0]).round().clamp(0.0, (w - left).max(0.0));
+            next.border[0] = left;
+            next.border[2] = right;
+        }
+        SpritePreviewHandle::BorderBottom => {
+            let top = start.border[3].round().clamp(0.0, h);
+            let bottom = (h - img_point[1]).round().clamp(0.0, (h - top).max(0.0));
+            next.border[1] = bottom;
+            next.border[3] = top;
+        }
+        SpritePreviewHandle::BorderTop => {
+            let bottom = start.border[1].round().clamp(0.0, h);
+            let top = img_point[1].round().clamp(0.0, (h - bottom).max(0.0));
+            next.border[1] = bottom;
+            next.border[3] = top;
+        }
+    }
+    next
+}
 
 #[derive(Clone, Default)]
 pub struct AssetPreview {
@@ -22,6 +180,8 @@ pub struct AssetPreview {
     has_image: bool,
     skeleton: bool,
     hovered: Option<u64>,
+    sprite: Option<SpritePreviewTarget>,
+    sprite_drag: Option<SpritePreviewDrag>,
 }
 
 impl AssetPreview {
@@ -57,6 +217,7 @@ impl AssetPreview {
         self.control.last = None;
         self.control.dragged = false;
         self.hovered = None;
+        self.sprite_drag = None;
     }
 
     pub fn input(
@@ -90,6 +251,9 @@ impl AssetPreview {
             } else if event.event_type() == "pointerleave" {
                 self.hovered = None;
             }
+            if let Some(result) = self.handle_sprite_drag(event, session) {
+                return Some(result);
+            }
         }
         let transition = if event.event_type() == "command" {
             match event.authored_id() {
@@ -116,6 +280,104 @@ impl AssetPreview {
             return None;
         };
         Some(self.transition(transition, session))
+    }
+
+    fn handle_sprite_drag(
+        &mut self,
+        event: &UIEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
+        if self.sprite_drag.is_some() {
+            match event.event_type() {
+                "pointercancel" | "blur" => {
+                    self.sprite_drag = None;
+                    return Some(Ok(()));
+                }
+                "pointermove" => {
+                    let pointer = event.as_pointer()?;
+                    let point = [pointer.client_x - self.bounds[0], pointer.client_y - self.bounds[1]];
+                    self.update_sprite_drag(point);
+                    return Some(Ok(()));
+                }
+                "pointerup" => {
+                    let pointer = event.as_pointer()?;
+                    if pointer.button != UIPointerButton::Primary {
+                        return None;
+                    }
+                    let point = [pointer.client_x - self.bounds[0], pointer.client_y - self.bounds[1]];
+                    self.update_sprite_drag(point);
+                    let drag = self.sprite_drag.take()?;
+                    return Some(self.commit_sprite_drag(drag, session));
+                }
+                _ => return None,
+            }
+        }
+        if event.event_type() != "pointerdown" || !self.has_image || self.skeleton {
+            return None;
+        }
+        let pointer = event.as_pointer()?;
+        if pointer.button != UIPointerButton::Primary {
+            return None;
+        }
+        let target = self.sprite.as_ref()?;
+        let point = [pointer.client_x - self.bounds[0], pointer.client_y - self.bounds[1]];
+        let handle = sprite_preview_hit_test(
+            point,
+            [self.bounds[2], self.bounds[3]],
+            target.image_size,
+            self.control.scale,
+            self.control.pan,
+            target.guides,
+        )?;
+        self.sprite_drag = Some(SpritePreviewDrag {
+            asset_id: target.asset_id.clone(),
+            handle,
+            image_size: target.image_size,
+            start_guides: target.guides,
+            current_guides: target.guides,
+        });
+        Some(Ok(()))
+    }
+
+    fn update_sprite_drag(&mut self, point: [f32; 2]) {
+        let Some(drag) = self.sprite_drag.as_mut() else {
+            return;
+        };
+        let Some(img_point) = sprite_preview_pointer_to_image(
+            point,
+            [self.bounds[2], self.bounds[3]],
+            drag.image_size,
+            self.control.scale,
+            self.control.pan,
+        ) else {
+            return;
+        };
+        drag.current_guides = sprite_preview_apply_drag(drag.handle, img_point, drag.image_size, drag.start_guides);
+    }
+
+    fn commit_sprite_drag(
+        &mut self,
+        drag: SpritePreviewDrag,
+        session: &SessionHandle,
+    ) -> Result<(), crate::actions::ShellActionError> {
+        if drag.current_guides == drag.start_guides {
+            return Ok(());
+        }
+        let (field_key, formatted) = match drag.handle {
+            SpritePreviewHandle::Pivot => ("/sprite/pivot", format_sprite_pivot(drag.current_guides.pivot)),
+            SpritePreviewHandle::BorderLeft
+            | SpritePreviewHandle::BorderRight
+            | SpritePreviewHandle::BorderBottom
+            | SpritePreviewHandle::BorderTop => ("/sprite/border", format_sprite_border(drag.current_guides.border)),
+        };
+        if let Some(target) = self.sprite.as_mut().filter(|target| target.asset_id == drag.asset_id) {
+            target.guides = drag.current_guides;
+        }
+        let asset_id = drag.asset_id;
+        session
+            .command(move |session| session.set_asset_field(&asset_id, field_key, &formatted))
+            .map(crate::actions::result)
+            .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Editor session has stopped.")))
     }
 
     fn transition(
@@ -172,6 +434,7 @@ impl AssetPreview {
         self.selectable = asset.is_some_and(|asset| structure.authorable && structure.asset_id == asset.id);
         self.skeleton = skeleton || snapshot.skeleton_inspection.is_some();
         self.has_image = has_preview && source.is_none();
+        self.sync_sprite_target(snapshot, asset);
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
         self.control.transition(
             Event::Sync,
@@ -225,4 +488,50 @@ impl AssetPreview {
         ];
         presentation::rect(doc, "asset-preview", rect);
     }
+
+    fn sync_sprite_target(&mut self, snapshot: &EditorPanelSnapshot, asset: Option<&acacia_editor::state::AssetEntry>) {
+        let Some(asset) = asset.filter(|_| self.has_image && !self.skeleton) else {
+            self.sprite = None;
+            self.sprite_drag = None;
+            return;
+        };
+        let Some(guides) = parse_sprite_preview_guides(asset) else {
+            self.sprite = None;
+            self.sprite_drag = None;
+            return;
+        };
+        let cached_size = self
+            .sprite
+            .as_ref()
+            .filter(|prev| {
+                prev.asset_id == asset.id
+                    && prev.project_path == snapshot.project_path
+                    && prev.asset_path == asset.path
+                    && prev.import_sha == asset.import_action_sha256
+            })
+            .map(|prev| prev.image_size);
+        let image_size = cached_size.or_else(|| {
+            image_preview_dimensions(&snapshot.project_path, &asset.path).map(|(w, h)| [w as f32, h as f32])
+        });
+        let Some(image_size) = image_size else {
+            self.sprite = None;
+            self.sprite_drag = None;
+            return;
+        };
+        if self.sprite_drag.as_ref().is_some_and(|drag| drag.asset_id != asset.id) {
+            self.sprite_drag = None;
+        }
+        self.sprite = Some(SpritePreviewTarget {
+            asset_id: asset.id.clone(),
+            project_path: snapshot.project_path.clone(),
+            asset_path: asset.path.clone(),
+            import_sha: asset.import_action_sha256.clone(),
+            image_size,
+            guides,
+        });
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/asset_preview.rs"]
+mod tests;

@@ -111,6 +111,7 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
             200,
             Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
             scale_factor,
+            None,
         );
         (0..200_usize)
             .map(|x| frame[(10 * 200 + x) * 4 + 3])
@@ -122,6 +123,73 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
     let axis = (0.75_f32 * 255.0).round() as u8;
     assert_eq!(columns(1.0), [(0, minor), (50, minor), (100, axis), (150, minor)]);
     assert_eq!(columns(2.0), [(0, minor), (100, axis)]);
+}
+
+#[test]
+fn the_2d_grid_draws_one_over_ppu_pixel_lines_when_zoomed_in_and_falls_back_when_zoomed_out() {
+    use crate::viewport::drawing::draw_editor_2d_grid;
+    use acacia_core::Rect;
+    use glam::Vec2;
+
+    let minor = (0.06_f32 * 255.0).round() as u8;
+    let major = (0.12_f32 * 255.0).round() as u8;
+    let axis = (0.75_f32 * 255.0).round() as u8;
+
+    // PPU = 4 on rect [-2, 2] over 160px -> 40px/unit -> 10px per art pixel (>= 6px).
+    // Vertical lines at world = line / 4: x = 0 (-2.0, major), 10..30 (minor), 40 (-1.0, major),
+    // 50..70 (minor), 80 (0.0, axis), 90..110 (minor), 120 (1.0, major), 130..150 (minor).
+    let mut zoomed_in = vec![0_u8; 160 * 160 * 4];
+    draw_editor_2d_grid(
+        &mut zoomed_in,
+        160,
+        160,
+        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        1.0,
+        Some(4.0),
+    );
+    let cols: Vec<(usize, u8)> = (0..160_usize)
+        .map(|x| zoomed_in[(5 * 160 + x) * 4 + 3])
+        .enumerate()
+        .filter(|(_, alpha)| *alpha != 0)
+        .collect();
+    assert_eq!(
+        cols,
+        [
+            (0, major),
+            (10, minor),
+            (20, minor),
+            (30, minor),
+            (40, major),
+            (50, minor),
+            (60, minor),
+            (70, minor),
+            (80, axis),
+            (90, minor),
+            (100, minor),
+            (110, minor),
+            (120, major),
+            (130, minor),
+            (140, minor),
+            (150, minor),
+        ]
+    );
+
+    // At scale_factor = 2.0, 10px per art pixel < 6 * 2 = 12px -> falls back to world-unit ladder.
+    let mut zoomed_out = vec![0_u8; 160 * 160 * 4];
+    draw_editor_2d_grid(
+        &mut zoomed_out,
+        160,
+        160,
+        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        2.0,
+        Some(4.0),
+    );
+    let fallback_cols: Vec<(usize, u8)> = (0..160_usize)
+        .map(|x| zoomed_out[(5 * 160 + x) * 4 + 3])
+        .enumerate()
+        .filter(|(_, alpha)| *alpha != 0)
+        .collect();
+    assert_eq!(fallback_cols, [(80, axis)]);
 }
 
 /// The alpha of every pixel of a 16 by 16 frame `paint` draws on, row by row.

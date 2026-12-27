@@ -116,6 +116,7 @@ impl ViewportRenderer {
             gizmo_space: acacia_core::TransformSpace::Global,
             gizmo_pivot: acacia_core::GizmoPivotMode::Pivot,
             gizmo_snap: acacia_gizmos::GizmoSnapSpec::default(),
+            pixel_snap_2d: false,
             gizmo_hovered: acacia_gizmos::TransformGizmoPart::None,
             gizmo_active: acacia_gizmos::TransformGizmoPart::None,
             selection: Vec::new(),

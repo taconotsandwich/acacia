@@ -2,7 +2,9 @@ use acacia_editor::{
     project_capabilities::{navigation_overlay_capability_for_project, render_authoring_capabilities_for_project},
     state::{BuiltinTool, EditorPanelSnapshot},
 };
-use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
+use acacia_editor_host::{
+    editor_services::EditorServices, render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST, session_thread::SessionHandle,
+};
 use acacia_ui_api::{UIActionId, UIEvent};
 use acacia_ui_mount::dom::Document;
 
@@ -43,9 +45,10 @@ pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), cra
             .map(|tool| tool.id().to_owned())
     };
     let view_index = named("viewport-view-", &VIEWS);
+    let pixel_snap = action == UIActionId::from_name("--viewport-pixel-snap");
     let navigation = action == UIActionId::from_name("--viewport-navigation");
     let camera_effects = action == UIActionId::from_name("--viewport-camera-effects");
-    if picked.is_none() && view_index.is_none() && !navigation && !camera_effects {
+    if picked.is_none() && view_index.is_none() && !pixel_snap && !navigation && !camera_effects {
         return None;
     }
     Some(
@@ -58,6 +61,16 @@ pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), cra
                         .set_viewport_view_mode(index)
                         .map(|_| ())
                         .map_err(ShellActionError::ViewportViewMode)
+                } else if pixel_snap {
+                    let snapshot = {
+                        let mut editor = services.session().borrow_mut();
+                        let next = !editor.snapshot().presentation.pixel_snap_2d;
+                        editor.set_pixel_snap_2d(next);
+                        editor.snapshot()
+                    };
+                    services.render().with_viewport(|view| view.sync_snapshot(&snapshot));
+                    services.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                    Ok(())
                 } else if navigation {
                     let visible = services.render().viewport_view_state().1;
                     services.set_navigation_overlay_visible(!visible);
@@ -91,11 +104,13 @@ pub fn publish(
         let id = format!("viewport-view-{name}");
         text(doc, &id, active(index as i32 == view.0));
     }
+    text(doc, "viewport-pixel-snap", active(snapshot.presentation.pixel_snap_2d));
     text(doc, "viewport-navigation", active(view.1));
     text(doc, "viewport-camera-effects", active(follows_game_camera_effects));
     let root = std::path::Path::new(&snapshot.project_path);
     let capabilities = render_authoring_capabilities_for_project(root).unwrap_or_default();
     let view_modes = capabilities.0;
+    flag(doc, "viewport-pixel-snap-available", view_modes && view.0 == 1);
     flag(
         doc,
         "viewport-camera-effects-available",

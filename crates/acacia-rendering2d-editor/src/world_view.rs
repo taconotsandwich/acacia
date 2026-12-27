@@ -6,6 +6,7 @@
 mod assets;
 mod composition;
 mod geometry;
+mod guides2d;
 mod picking;
 mod stages;
 mod stats;
@@ -14,6 +15,7 @@ mod view;
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     assets::register(registry);
     composition::register(registry);
+    guides2d::register(registry);
     picking::register(registry);
     stages::register(registry);
     stats::register(registry);

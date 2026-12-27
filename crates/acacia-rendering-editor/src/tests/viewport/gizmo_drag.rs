@@ -43,3 +43,77 @@ fn gizmo_sizes_follow_the_window_scale_factor() {
     assert_eq!(perspective.to_camera_view(None).scale_factor, 1.5);
     assert_eq!(perspective.to_camera_view(Some(glam::Mat4::IDENTITY)).scale_factor, 1.5);
 }
+
+#[test]
+fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
+    use super::GizmoDrag;
+    use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
+    use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
+    use glam::Quat;
+
+    // View [-1, 1] x [-1, 1] across 200 x 200 px => 100 px per world unit.
+    let flat = GizmoCamera::Flat {
+        rect: Rect::from_min_max(Vec2::splat(-1.0), Vec2::splat(1.0)),
+        width: 200,
+        height: 200,
+        scale_factor: 1.0,
+    };
+    let ppu = 16.0_f32;
+    let step = 1.0 / ppu;
+    let snap = GizmoSnapSpec {
+        enabled: true,
+        move_step: step,
+        ..GizmoSnapSpec::default()
+    };
+    // Off-grid start at (0.03, 0.07): screen x = (0.03 + 1) * 100 = 103, y = (1 - 0.07) * 100 = 93.
+    let start_pos = Vec3::new(0.03, 0.07, 0.0);
+    let start = NodePose3D::new(start_pos, Quat::IDENTITY, Vec3::ONE);
+
+    let axis_drag = GizmoDrag::begin(
+        GizmoTool::Move,
+        TransformGizmoPart::AxisX,
+        TransformSpace::Global,
+        snap,
+        103.0,
+        93.0,
+        start,
+        start_pos,
+        &flat,
+    )
+    .unwrap()
+    .with_pixel_grid_snap_2d(true);
+    // Drag to screen x = 114 => world x = 0.14 => snaps to 2/16 = 0.125.
+    let moved_axis = axis_drag.transform_at(114.0, 93.0, &flat).unwrap();
+    assert!(
+        (moved_axis.position.x - 0.125).abs() < 1e-5,
+        "{:?}",
+        moved_axis.position
+    );
+    assert!((moved_axis.position.y - 0.07).abs() < 1e-5, "{:?}", moved_axis.position);
+
+    let plane_drag = GizmoDrag::begin(
+        GizmoTool::Move,
+        TransformGizmoPart::PlaneXY,
+        TransformSpace::Global,
+        snap,
+        103.0,
+        93.0,
+        start,
+        start_pos,
+        &flat,
+    )
+    .unwrap()
+    .with_pixel_grid_snap_2d(true);
+    // Drag to screen (114, 80) => world (0.14, 0.20) => snaps to (2/16, 3/16) = (0.125, 0.1875).
+    let moved_plane = plane_drag.transform_at(114.0, 80.0, &flat).unwrap();
+    assert!(
+        (moved_plane.position.x - 0.125).abs() < 1e-5,
+        "{:?}",
+        moved_plane.position
+    );
+    assert!(
+        (moved_plane.position.y - 0.1875).abs() < 1e-5,
+        "{:?}",
+        moved_plane.position
+    );
+}

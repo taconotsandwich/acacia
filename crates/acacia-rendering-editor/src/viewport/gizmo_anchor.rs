@@ -98,17 +98,19 @@ impl ViewportRenderer {
         };
         let part = self.gizmo_part_at(x, y);
         let start = NodePose3D::new(anchor.position, Quat::IDENTITY, Vec3::ONE);
+        let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
         let Some(drag) = GizmoDrag::begin(
             GizmoTool::Move,
             part,
             TransformSpace::Global,
-            self.gizmo_snap,
+            snap,
             x,
             y,
             start,
             anchor.position,
             &self.gizmo_camera(),
-        ) else {
+        )
+        .map(|drag| drag.with_pixel_grid_snap_2d(pixel_grid_snap_2d)) else {
             return false;
         };
         self.gizmo_drag = Some(drag);

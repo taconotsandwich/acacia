@@ -42,6 +42,42 @@ impl ViewportRenderer {
         self.gizmo_snap = snap;
     }
 
+    /// Enable or disable `1 / PPU` pixel snapping for 2D World View drags.
+    #[doc(hidden)]
+    pub fn set_pixel_snap_2d(&mut self, enabled: bool) {
+        self.pixel_snap_2d = enabled;
+    }
+
+    /// Whether `1 / PPU` pixel snapping is active for 2D World View drags.
+    #[doc(hidden)]
+    pub fn pixel_snap_2d(&self) -> bool {
+        self.pixel_snap_2d
+    }
+
+    /// Effective gizmo snap spec and whether 2D absolute `1 / PPU` grid
+    /// snapping is active.
+    pub(super) fn effective_gizmo_snap(&self) -> (GizmoSnapSpec, bool) {
+        if self.pixel_snap_2d && self.editor_2d_view_rect().is_some() {
+            let ppu = self
+                .view_2d
+                .as_ref()
+                .and_then(|view| view.pixels_per_unit(&self.app.world))
+                .unwrap_or(100.0)
+                .max(f32::EPSILON);
+            let pixel_step = 1.0 / ppu;
+            (
+                GizmoSnapSpec {
+                    enabled: true,
+                    move_step: pixel_step,
+                    ..self.gizmo_snap
+                },
+                true,
+            )
+        } else {
+            (self.gizmo_snap, false)
+        }
+    }
+
     /// Show or hide the transform gizmo. Hidden in the Select tool so clicks only
     /// pick; shown for transform tools. Cancels any in-flight drag when hiding.
     #[doc(hidden)]
@@ -154,17 +190,19 @@ impl ViewportRenderer {
         let Some(origin) = self.selected_world_position() else {
             return false;
         };
+        let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
         let Some(drag) = GizmoDrag::begin(
             self.gizmo_tool,
             part,
             self.gizmo_space,
-            self.gizmo_snap,
+            snap,
             x,
             y,
             start,
             origin,
             &self.gizmo_camera(),
-        ) else {
+        )
+        .map(|drag| drag.with_pixel_grid_snap_2d(pixel_grid_snap_2d)) else {
             return false;
         };
         self.gizmo_active = part;
@@ -202,11 +240,12 @@ impl ViewportRenderer {
             Some(drag) => (drag.start_pose(), drag.last_delta_angle(), true),
             None => (pose, 0.0, false),
         };
+        let (snap, _) = self.effective_gizmo_snap();
         let state = TransformGizmoState {
             tool: target.tool,
             space: target.space,
             pivot_mode: self.gizmo_pivot,
-            snap: self.gizmo_snap,
+            snap,
             hovered: self.gizmo_hovered,
             active: self.gizmo_active,
             pose,

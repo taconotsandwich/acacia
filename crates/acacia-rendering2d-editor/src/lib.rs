@@ -7,6 +7,8 @@
 
 #[cfg(feature = "runtime")]
 mod camera_status;
+#[cfg(feature = "host")]
+mod sprite_gesture;
 #[cfg(feature = "tweening")]
 mod tween_preview;
 #[cfg(feature = "host")]
@@ -21,6 +23,8 @@ mod tests;
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "runtime")]
     camera_status::register(_registry);
+    #[cfg(feature = "host")]
+    sprite_gesture::register(_registry);
     #[cfg(feature = "tweening")]
     tween_preview::register(_registry);
     #[cfg(feature = "host")]

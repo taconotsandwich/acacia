@@ -24,12 +24,28 @@ use image::RgbaImage;
 const THUMB_SIZE: u32 = 64;
 const PREVIEW_MAX_EDGE: u32 = 4096;
 
+struct RawImagePreview {
+    asset_id: String,
+    import_action_sha256: String,
+    source_dimensions: (u32, u32),
+    pixels: RgbaImage,
+}
+
+struct CachedImagePreview<I> {
+    import_action_sha256: String,
+    guide_signature: String,
+    image: I,
+}
+
 pub struct ThumbnailCache<I: Clone> {
     image_from_rgba: fn(RgbaImage) -> I,
     /// Decoded image previews keyed by `(asset_id, import_action_sha256)`.
     images: RefCell<HashMap<(String, String), I>>,
-    /// Full-size image previews keyed by `(asset_id, import_action_sha256)`.
-    previews: RefCell<HashMap<(String, String), I>>,
+    /// Raw decoded preview pixels retained only for the asset shown last.
+    last_raw_preview: RefCell<Option<RawImagePreview>>,
+    /// Full-size image previews keyed by `asset_id`; a new action digest or
+    /// guide signature replaces that asset's older preview.
+    previews: RefCell<HashMap<String, CachedImagePreview<I>>>,
     /// Memoized per-kind placeholder swatches keyed by asset kind.
     placeholders: RefCell<HashMap<String, I>>,
     /// GPU-rendered 3D model thumbnails keyed by `(asset_id, import_action_sha256)`.
@@ -49,6 +65,7 @@ impl<I: Clone> ThumbnailCache<I> {
         Self {
             image_from_rgba,
             images: RefCell::new(HashMap::new()),
+            last_raw_preview: RefCell::new(None),
             previews: RefCell::new(HashMap::new()),
             placeholders: RefCell::new(HashMap::new()),
             renders: RefCell::new(HashMap::new()),
@@ -113,14 +130,47 @@ impl<I: Clone> ThumbnailCache<I> {
         if !is_image_path(&asset.path) {
             return None;
         }
-        let key = (asset.id.clone(), asset.import_action_sha256.clone());
-        if let Some(image) = self.previews.borrow().get(&key) {
-            return Some(image.clone());
+        let guides = crate::sprite_preview::parse_sprite_preview_guides(asset);
+        let signature = guides.map_or_else(String::new, |g| g.signature());
+        if let Some(entry) = self.previews.borrow().get(&asset.id)
+            && entry.import_action_sha256 == asset.import_action_sha256
+            && entry.guide_signature == signature
+        {
+            return Some(entry.image.clone());
         }
-        let image = decode_image_preview(project_path, &asset.path)
-            .map(self.image_from_rgba)
+        let decoded = {
+            let borrowed = self.last_raw_preview.borrow();
+            borrowed
+                .as_ref()
+                .filter(|raw| raw.asset_id == asset.id && raw.import_action_sha256 == asset.import_action_sha256)
+                .map(|raw| (raw.pixels.clone(), raw.source_dimensions))
+        }
+        .or_else(|| {
+            decode_image_preview(project_path, &asset.path).inspect(|(rgba, source_dimensions)| {
+                *self.last_raw_preview.borrow_mut() = Some(RawImagePreview {
+                    asset_id: asset.id.clone(),
+                    import_action_sha256: asset.import_action_sha256.clone(),
+                    source_dimensions: *source_dimensions,
+                    pixels: rgba.clone(),
+                });
+            })
+        });
+        let image = decoded
+            .map(|(mut rgba, source_dimensions)| {
+                if let Some(guides) = guides {
+                    crate::sprite_preview::paint_sprite_preview_guides(&mut rgba, source_dimensions, guides);
+                }
+                (self.image_from_rgba)(rgba)
+            })
             .unwrap_or_else(|| self.thumbnail_for(asset, project_path));
-        self.previews.borrow_mut().insert(key, image.clone());
+        self.previews.borrow_mut().insert(
+            asset.id.clone(),
+            CachedImagePreview {
+                import_action_sha256: asset.import_action_sha256.clone(),
+                guide_signature: signature,
+                image: image.clone(),
+            },
+        );
         Some(image)
     }
 
@@ -161,6 +211,7 @@ impl<I: Clone> ThumbnailCache<I> {
     /// Release every cached image before the frontend image context is torn down.
     pub fn clear_all(&self) {
         self.images.borrow_mut().clear();
+        *self.last_raw_preview.borrow_mut() = None;
         self.previews.borrow_mut().clear();
         self.placeholders.borrow_mut().clear();
         self.renders.borrow_mut().clear();
@@ -181,14 +232,12 @@ impl<I: Clone> ThumbnailCache<I> {
 }
 
 fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<RgbaImage> {
-    let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let full = project_asset_source_path(project_path, source);
+    let full = project_asset_source_path(project_path, asset_path);
     fit_thumbnail(image::open(&full).ok()?)
 }
 
 fn decode_package_thumbnail(decoder: &ThumbnailDecoder, project_path: &str, asset_path: &str) -> Option<RgbaImage> {
-    let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let full = project_asset_source_path(project_path, source);
+    let full = project_asset_source_path(project_path, asset_path);
     fit_thumbnail(image::DynamicImage::ImageRgba8((decoder.decode)(&full)?))
 }
 
@@ -201,9 +250,8 @@ fn fit_thumbnail(decoded: image::DynamicImage) -> Option<RgbaImage> {
     Some(thumb)
 }
 
-fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<RgbaImage> {
-    let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let full = project_asset_source_path(project_path, source);
+fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<(RgbaImage, (u32, u32))> {
+    let full = project_asset_source_path(project_path, asset_path);
     let decoded = image::open(&full).ok()?;
     let (width, height) = decoded.dimensions();
     if width == 0 || height == 0 {
@@ -220,10 +268,11 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<RgbaImag
     } else {
         decoded.to_rgba8()
     };
-    Some(rgba)
+    Some((rgba, (width, height)))
 }
 
-fn project_asset_source_path(project_path: &str, source: &str) -> std::path::PathBuf {
+pub(crate) fn project_asset_source_path(project_path: &str, asset_path: &str) -> std::path::PathBuf {
+    let source = asset_path.split('#').next().unwrap_or(asset_path);
     let source = source.strip_prefix("assets/").unwrap_or(source);
     Path::new(project_path).join("assets").join(source)
 }

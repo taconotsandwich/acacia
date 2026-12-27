@@ -88,3 +88,23 @@ fn invalid_saved_entry_is_dropped_with_one_console_message_and_choice_falls_back
         1
     );
 }
+
+#[test]
+fn integer_fit_scale_persists_at_schema_zero() {
+    let temp = tempfile::tempdir().unwrap();
+    let paths = AcaciaPaths::from_root(temp.path().join("editor-state"));
+    let root = temp.path().join("project-integer-fit");
+    let mut session = open(&root, &paths);
+    session.set_game_view_scale(GameViewScale::IntegerFit).unwrap();
+
+    let saved_path = paths.scene_view_file(&root).with_file_name("game-view.toml");
+    let text = std::fs::read_to_string(&saved_path).unwrap();
+    assert!(text.contains("schema = 0"), "{text}");
+    assert!(text.contains("mode = \"integer-fit\""), "{text}");
+
+    let restored = open(&root, &paths);
+    assert_eq!(
+        restored.snapshot().presentation.game_view.scale,
+        GameViewScale::IntegerFit
+    );
+}

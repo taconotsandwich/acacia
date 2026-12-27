@@ -43,6 +43,8 @@ pub struct EditorPresentation {
     pub asset_preview: Option<preview::provider::AssetPreviewStatus>,
     /// Whether the editor's World View draws 3D, so the 3D previews render.
     pub renders_3d: bool,
+    /// Whether 2D World View drags snap to `1 / PPU` art-pixel boundaries.
+    pub pixel_snap_2d: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
