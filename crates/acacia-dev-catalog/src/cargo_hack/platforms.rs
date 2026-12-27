@@ -145,7 +145,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-xatlas"
         | "acacia-zone-editor" => Ok(false),
         "acacia"
-        | "acacia-acl"
         | "acacia-animation-core"
         | "acacia-animation-ffi"
         | "acacia-animation2d"

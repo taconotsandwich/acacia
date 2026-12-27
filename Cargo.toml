@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/acacia-acl",
     "crates/acacia-engine-identity",
     "crates/acacia-core",
     "crates/acacia-inspection",
@@ -344,6 +343,7 @@ smallvec = { version = "=1.16.4", features = ["union"] }
 time = { version = "=0.3.55", default-features = false, features = ["large-dates"] }
 thiserror = "=2.0.21"
 encase = "=0.13.0"
+gidgee = { version = "=0.1.1", default-features = false }
 glam = { version = "=0.34.2", features = ["serde"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_with = { version = "=3.24.0", default-features = false, features = ["macros", "alloc"] }

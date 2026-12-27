@@ -3,6 +3,8 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Mat4;
 
 mod acl_curve;
+mod acl_keyframes;
+mod acl_v10_fixtures;
 mod compression;
 
 fn kf<T>(time: f32, value: T) -> CurveKey<T> {

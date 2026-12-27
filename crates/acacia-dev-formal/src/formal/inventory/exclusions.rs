@@ -36,13 +36,6 @@ struct ExclusionIdentity {
 
 const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
     ExclusionRow {
-        package: "acacia-acl",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-acl build script checks the vendored ACL and RTM sources and compiles the native bridge; it has no independent target selector and acacia-acl tests exercise its output.",
-    },
-    ExclusionRow {
         package: "acacia-animation2d",
         target: "build-script-build",
         target_kind: "custom-build",

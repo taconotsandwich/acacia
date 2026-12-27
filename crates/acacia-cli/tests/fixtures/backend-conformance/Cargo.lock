@@ -39,15 +39,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-acl"
-version = "0.1.0"
-dependencies = [
- "cc",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "acacia-animation-core"
 version = "0.1.0"
 dependencies = [
@@ -103,7 +94,6 @@ dependencies = [
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
- "acacia-acl",
  "acacia-animation-core",
  "acacia-api-desc",
  "acacia-app",
@@ -119,6 +109,7 @@ dependencies = [
  "acacia-reflect",
  "acacia-script-host",
  "acacia-value",
+ "gidgee",
  "glam 0.34.2",
  "serde",
  "thiserror 2.0.21",
@@ -2312,7 +2303,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2766,12 +2757,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "gidgee"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32b5e60c78c9f29e979db31bb16c5ecc46e711efdb836e7e48e28602a67c439f"
+dependencies = [
+ "approx",
+ "bytemuck",
+ "glam 0.33.7",
+ "half",
+ "libm",
+ "mulga",
+ "wide",
+]
+
+[[package]]
 name = "glam"
 version = "0.33.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e762b9b188634fc508d4ec54b62ea3d352c43fd431d18d05d46f559f217f4725"
 dependencies = [
  "approx",
+ "bytemuck",
  "libm",
 ]
 
@@ -2792,6 +2799,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28d74079318e3a077bd3d15faa90fde24fa37bb9f157f92f853e6019a15fd413"
 dependencies = [
  "approx",
+ "bytemuck",
  "glam 0.33.7",
  "num-traits",
  "simba",
@@ -2842,6 +2850,7 @@ version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b"
 dependencies = [
+ "bytemuck",
  "cfg-if",
  "crunchy",
  "num-traits",
@@ -3394,6 +3403,21 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mulga"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a4eb4c2b989b71fac61621dee5307e4163c6d3559460d048d640cf250df01c9"
+dependencies = [
+ "approx",
+ "bytemuck",
+ "glam 0.33.7",
+ "glamx",
+ "half",
+ "libm",
+ "wide",
 ]
 
 [[package]]
@@ -4352,15 +4376,6 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
-
-[[package]]
-name = "safe_arch"
-version = "1.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42c6efa15875e6ecb39ca61fb0b0c1a40b84fac5a5ffe71eef7d1000c8eb3f5f"
-dependencies = [
- "bytemuck",
-]
 
 [[package]]
 name = "same-file"
@@ -5412,12 +5427,11 @@ dependencies = [
 
 [[package]]
 name = "wide"
-version = "1.7.1"
+version = "1.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d920ac99c3c8edce110cb8d07dbb324d6d026011dce85b1e9355b70f0adacc4f"
+checksum = "bbd369bff78f02972ae98b7c4f78e737b626266f55d779fb1e40e91babb72a09"
 dependencies = [
  "bytemuck",
- "safe_arch",
 ]
 
 [[package]]

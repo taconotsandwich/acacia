@@ -217,7 +217,7 @@ fn configure_android_runtime_build_env(command: &mut std::process::Command) -> R
 
     command.env("ANDROID_NDK_HOME", &toolchain.ndk_root);
     command.env("CC_aarch64_linux_android", &toolchain.cc);
-    // C++ deps (`acacia-acl`) compile through the `cc` crate,
+    // C++ deps compile through the `cc` crate,
     // which needs the C++ driver explicitly. Without `CXX_*` cc-rs falls back to
     // the GNU-style name `aarch64-linux-android-clang++`, which the NDK does not
     // ship (its drivers carry the API-level suffix, e.g. `...android26-clang++`),
@@ -233,7 +233,7 @@ fn configure_android_runtime_build_env(command: &mut std::process::Command) -> R
 ///
 /// Cross-linking a Windows binary from a Unix host needs MinGW-w64's GCC as the
 /// Rust linker, and the same driver as the C/C++ compiler for the `cc`-built
-/// native deps (`acacia-acl`, etc.). Absolute paths are resolved so the build works
+/// native deps. Absolute paths are resolved so the build works
 /// even when the caller's PATH omits the toolchain directory (the editor invokes
 /// the CLI with a controlled PATH).
 fn configure_windows_runtime_build_env(command: &mut std::process::Command) -> Result<(), BuildError> {

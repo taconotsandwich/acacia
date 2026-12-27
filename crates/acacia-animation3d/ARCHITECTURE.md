@@ -24,7 +24,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
 | `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton3D` and its LOD layouts; `Skin3D` (the mesh's `SkinInfluences` and bind correction; bytes of another shape fail as `AssetError::Deserialize`), `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer` and `PoseArena`; lerp, additive and masked blends |
-| `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
+| `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`, `src/clip/acl_keyframes.rs` over `gidgee` for ACL v10/v13) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter` (`AnimationVector3`); `authoring` with `graph-authoring` |
 | `components` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D` |
 | `montage`, `root_motion`, `socket` | `Montage3D` and `MontageSection3D`; `RootMotionDelta`; `SocketAttachmentCache` |
@@ -106,7 +106,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl` always; `runtime` adds
+- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve` always (plus `gidgee` for ACL key storage); `runtime` adds
   `acacia-animation-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`,
   `acacia-derive`, `acacia-reflect`, `acacia-events`, `acacia-inspection`; `runtime-render` adds `acacia-gpu`,
   `acacia-mesh`, `acacia-render3d`; `physics` adds `acacia-physics3d` and `acacia-animation-core/physics`;

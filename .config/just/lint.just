@@ -79,7 +79,6 @@ lint_host := os()
 _lint-runtime *args:
     @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
         -p acacia \
-        -p acacia-acl \
         -p acacia-animation-core \
         -p acacia-animation-ffi \
         -p acacia-animation2d \
